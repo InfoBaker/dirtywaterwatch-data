@@ -1,7 +1,8 @@
 """DCNR park swimming notices from the JSON read by each park's alerts page.
 
 The API publishes only IsAlert and Message (HTML), with no notice ID, structured
-clock or point. Our content-based IDs survive unchanged reads and row reordering.
+clock or point. Saved source/action bindings preserve dated revision IDs;
+undated notices retain content-based IDs through unchanged reads and reordering.
 Only explicit dates in the notice become source dates; undated notices stay
 undated. Disappearance and failed reads never supply an end. Each park is read
 independently so a failed park cannot erase or reconfirm its previous notices.
@@ -18,6 +19,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import requests
 
@@ -76,25 +78,88 @@ def validate(rows):
 
 
 def clauses(message):
-    """Keep abbreviations such as E. coli intact and source punctuation verbatim."""
-    return re.split(r'(?<!\b[A-Za-z]\.)(?<=[.!?])\s+|;\s*|\s+(?:but|and)\s+(?=no\b)', message, flags=re.I)
+    """Sentence boundaries, preserving initials and abbreviated month dates."""
+    protected = re.sub(r"\b(?:E|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.(?=\s+(?:coli|\d))",
+                       lambda m: m[0].replace('.', '\u2024'), message, flags=re.I)
+    return [s.replace('\u2024', '.') for s in re.split(r'(?<=[.!?])\s+|;\s*', protected)]
+
+
+HAZARD = re.compile(r'\b(?:bacteri\w*|E\.\s*coli|enterococc\w*|sewage|sewer overflow|'
+                    r'harmful algal bloom|algal bloom|blue.green algae|cyanobacteria|HAB|spill)\b', re.I)
+CAUSAL = re.compile(r'\b(?:due to|because(?: of)?|caused by|owing to|for)\b', re.I)
+
+
+def propositions(sentence):
+    # Negation belongs to its own predicate, not another reason in the sentence.
+    return re.split(r'\s+(?:but(?!\s+also\b)|despite|although|however)\s+|\s+and\s+'
+                    r'(?=(?:the|no|not|water|beach|swimming|has|have|will|may|might|could|reopened)\b)|'
+                    r',\s*(?=with\b|no\b|not\b)|'
+                    r'\s+(?=if\b|unless\b|with no\b|without\b)', sentence, flags=re.I)
+
+
+def swimming_action(part):
+    if not SWIMMING.search(part) or not ACTION.search(part):
+        return False
+    # These nouns qualify the action's subject, not a later causal statement.
+    subject = part[:ACTION.search(part).start()]
+    return not re.search(r'\b(?:smok\w*|tobacco|parking|bathhouse|restroom|pool)\b', subject, re.I)
+
+
+def affirmative_reason(part):
+    """Keep only current, affirmative hazard predicates or causal statements."""
+    if re.match(r'\s*(?:if|when|unless)\b', part, re.I):
+        return False
+    hazard = HAZARD.search(part)
+    if not hazard:
+        return False
+    before, after = part[:hazard.start()], part[hazard.end():]
+    causal = list(CAUSAL.finditer(before))
+    local = before[causal[-1].end():] if causal else before
+    if re.search(r'\b(?:no|without|neither)\s+(?:\w+\s+){0,3}$|\bnot\s+(?:because of|due to)\s*$', before, re.I):
+        return False
+    if re.search(r'\b(?:not|never)\s+(?:found|detected|confirmed|reported)\b|\bnot\s*$', local, re.I) or re.match(
+            r'\s+(?:(?:was|were|is|are|has|have|been|being)\s+)*(?:not|never|absent)\b', after, re.I):
+        return False
+    if causal:
+        return True
+    return bool(re.search(r'\b(?:confirmed|detected|exceed(?:s|ed)?|present)\b', part, re.I)
+                and not re.search(r'\b(?:(?:may|might|could)\s+(?:be|have|occur|contain|exceed)|weekly|routinely)\b', part, re.I))
 
 
 def action_text(message):
-    """Only the swimming action's affirmative wording supplies its reason/type."""
+    """Use sentence-local reasons about the swimming action or its water."""
     selected = []
-    for clause in clauses(message):
-        # A later reopening predicate must not erase the initial action/reason.
-        clause = re.split(r'\s+and\s+(?=[^.!?]*\b(?:reopened|lifted)\b)', clause, flags=re.I)[0]
-        if re.search(r'\b(?:smok\w*|tobacco|parking|bathhouse|restroom|pool)\b', clause, re.I):
-            continue
-        if SWIMMING.search(clause) and ACTION.search(clause) and not re.search(r'\breopened|\blifted', clause, re.I):
-            # A negative finding in the action's sentence is not its reason.
-            clause = re.split(r'[,;]\s*(?:no|not)\b|\b(?:with|found|detected)\s+no\b', clause, flags=re.I)[0]
-            selected.append(clause.strip())
-        elif BLOOM.search(clause) and not re.search(r'\b(?:no|not|without)\b', clause, re.I) and re.search(
-                r'avoid|advisory|closed|toxins (?:are )?present', clause, re.I):
-            selected.append(clause.strip())
+    action_numbers = None
+    has_action = False
+    for sentence in clauses(message):
+        sentence_action = False
+        for part in propositions(sentence):
+            if re.match(r'\s*(?:if|when|unless)\b', part, re.I):
+                continue
+            if re.search(r'\breopened|\blifted', part, re.I):
+                continue
+            action = swimming_action(part)
+            numbers = set(re.findall(r'\bbeach\s+(\d+)\b', part, re.I))
+            if action_numbers is not None and numbers and numbers != action_numbers:
+                continue
+            related = action or (sentence_action and CAUSAL.search(part)) or (has_action and bool(re.search(
+                r'\b(?:the|this) (?:closure|advisory|beach|swimming area|water)\b', part, re.I)))
+            # An explicit current bloom finding in lake water is itself a warning.
+            bloom_warning = bool(BLOOM.search(part) and re.search(r'\b(?:lake|water|swimming)\b', part, re.I)
+                                 and affirmative_reason(part))
+            if not (related or bloom_warning):
+                continue
+            if action:
+                has_action = True
+                sentence_action = True
+                if action_numbers is None:
+                    action_numbers = numbers
+            if HAZARD.search(part) and not affirmative_reason(part):
+                # Keep the action for listing, but no rejected hazard keywords in cause.
+                if not action:
+                    continue
+                part = HAZARD.sub('', part)
+            selected.append(part.strip())
     return ' '.join(selected)
 
 
@@ -103,14 +168,21 @@ def is_notice(message, park):
 
 
 def reopening_text(message):
-    """Require an explicit swimming subject and completed, affirmative predicate."""
+    """A dated affirmative swimming predicate; never a date from another sentence."""
     subject = r'(?:beach(?:es)?(?:\s+\d+)?|swimming area|swim area)'
     completed = r'(?:(?:has|have)(?: been)? |was |were |is now |are now )?reopened'
-    lift = r'(?:advisory|closure|restriction) (?:was |has been |is now )?lifted'
-    return ' '.join(clause for clause in clauses(message)
-                    if not re.search(r'\b(?:parking|bathhouse|restroom|pool)\b', clause, re.I)
-                    and re.search(r'\b(?:' + subject + r'\s+' + completed + r'|' + lift + r')\b', clause, re.I)
-                    and not re.search(r'\b(?:not|never|will|may|might|could|expected|scheduled|if)\b', clause, re.I))
+    restriction = r'(?:advisory|closure|restriction)'
+    lift_subject = (r'(?:' + subject + r' ' + restriction + r'|(?:swimming )?' + restriction
+                    + r' for (?:the )?' + subject + r'|swimming ' + restriction + r')')
+    lift = lift_subject + r' (?:(?:was|were|has been|have been|is now|are now) )?(?:lifted|ended)'
+    predicate = re.compile(r'\b(?:' + subject + r'\s+' + completed + r'|' + lift + r')\s+(?:on|as of)\s+' + DATE, re.I)
+    selected = []
+    for sentence in clauses(message):
+        for part in propositions(sentence):
+            match = predicate.search(part)
+            if match and not re.search(r'\b(?:if|unless|whether|not|never|denied)\b', part[:match.start()], re.I):
+                selected.append(part.strip())
+    return ' '.join(selected)
 
 
 def locate(message, park, beaches):
@@ -135,11 +207,11 @@ def build(rows, park, fetched, previous, beaches):
         beach = locate(message, park, beaches)
         beach_mention = re.search(re.escape(park['park_name']) + r'(?: State Park)?(?:[’\x27]s)?\s+(?:swimming\s+)?beach\b', message, re.I)
         beach_name = beach['name'] if beach else beach_mention[0] if beach_mention else None
-        start, start_precision = source_date(message, r'\b(?:closed|closure began|advisory (?:issued|began))\s+(?:on|since|as of|effective)')
+        cause = action_text(message)
+        start, start_precision = source_date(cause, r'\b(?:closed|closure began|advisory (?:issued|began))\s+(?:on|since|as of|effective)')
         posted, posted_precision = source_date(message, r'\b(?:posted|published)')
         updated, updated_precision = source_date(message, r'\bupdated')
         actual = reopening_text(message)
-        cause = action_text(message)
         action_beach = locate(cause, park, beaches)
         reopened_beach = locate(actual, park, beaches) if actual else None
         action_numbers = set(re.findall(r'\bbeach\s+(\d+)\b', cause, re.I))
@@ -147,8 +219,8 @@ def build(rows, park, fetched, previous, beaches):
         if ((action_beach and reopened_beach and action_beach['name'] != reopened_beach['name'])
                 or (reopened_numbers and reopened_numbers != action_numbers)):
             actual = ''
-        end, end_precision = source_date(actual, r'\b(?:reopened|(?:advisory|closure|restriction) (?:was |has been |is now )?lifted)\s+(?:on|as of)')
-        lifted = bool(actual)
+        end, end_precision = source_date(actual, r'\b(?:reopened|lifted|ended)\s+(?:on|as of)')
+        lifted = bool(end)
         kind = 'hab_advisory' if BLOOM.search(cause) else 'beach_closure' if re.search(r'clos(?:ed|ure)|not permitted|prohibited', cause, re.I) else 'beach_advisory'
         water = beach.get('water') if beach else None
         slugs, notes = pa_waters.match_waters(water or message)
@@ -178,7 +250,7 @@ def build(rows, park, fetched, previous, beaches):
             raw.update(point_url=beach['source_url'], point_basis=beach['point_basis'], beach=copy.deepcopy(beach))
         if end:
             raw.update(ended_at_precision=end_precision, end_basis='The reopening or lifting date stated in the notice.')
-        future = bool(re.search(r'\b(?:will be closed|will close|scheduled to close)\b', message, re.I))
+        future = bool(re.search(r'\b(?:will be closed|will close|scheduled to close)\b', cause, re.I))
         rec = event(source_id=SOURCE_ID, source_record_id=rid, event_type=kind,
                     status='advisory_lifted' if lifted else 'unknown' if future else 'advisory_active',
                     outfall_name=beach_name, waterbody_text=water,
@@ -192,31 +264,76 @@ def build(rows, park, fetched, previous, beaches):
     return resolve_identities(pending, previous, fetched)
 
 
+def normalized_address(url):
+    parts = urlsplit(url or '')
+    query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+                   if k.lower() not in {'t', 'v', 'ts', '_', 'cachebuster'})
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, urlencode(query), ''))
+
+
+def binding(rec):
+    """The endpoint serves many rows: bind its address to a dated beach/action.
+
+    Reason families disambiguate simultaneous sewage/bacteria notices. Undated
+    rows have no revision key in this API and retain their content-derived ID.
+    """
+    cause = action_text(text(rec['raw']['row']['Message']))
+    families = sorted(set('bloom' if BLOOM.fullmatch(m[0]) else
+                          'sewage' if re.search(r'sewage|sewer', m[0], re.I) else
+                          'bacteria' if re.search(r'bacter|coli|enterococc', m[0], re.I) else 'spill'
+                          for m in HAZARD.finditer(cause)))
+    return {'address': normalized_address(rec.get('source_url') or rec['raw'].get('source_url')),
+            'park': rec['raw'].get('park_id'), 'beach': rec.get('outfall_name'),
+            'numbers': sorted(set(re.findall(r'\bbeach\s+(\d+)\b', cause, re.I))),
+            'start': rec.get('started_at'), 'reasons': families,
+            'action': 'closure' if re.search(r'\bclos(?:ed|ure)\b', cause, re.I) else 'advisory'}
+
+
+def saved_binding(rec):
+    value = copy.deepcopy(rec['raw'].get('source_binding') or binding(rec))
+    value['address'] = normalized_address(value['address'])
+    return value
+
+
+def older_revision(rec, prior):
+    # Source version time takes precedence over a later fetch of an old document.
+    new_time, old_time = rec.get('source_updated_at'), prior.get('source_updated_at')
+    if new_time and old_time:
+        def stamp(value):
+            dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            return dt.replace(tzinfo=ZoneInfo('America/New_York')) if dt.tzinfo is None else dt
+        if stamp(new_time) < stamp(old_time):
+            return True
+    return rec['raw']['row'] in prior['raw'].get('previous_messages', [])
+
+
 def resolve_identities(pending, previous, fetched):
-    """Reserve published identities before allocating any new collision suffix."""
+    """Match saved document/action bindings before allocating collision IDs."""
     old = {p['event_id']: p for p in previous}
     used = set()
     matches = {}
-    # Exact source text also preserves IDs when a parser correction changes type.
     for i, rec in enumerate(pending):
-        exact = [p for p in previous if p['event_id'] not in used and
-                 text(p['raw']['row']['Message']) == rec['advice_text']]
-        if len(exact) == 1:
-            matches[i] = exact[0]
-            used.add(exact[0]['event_id'])
-    for i, rec in enumerate(pending):
-        if i in matches or not rec['started_at'] or not rec['outfall_name']:
-            continue
+        key = binding(rec)
+        rec['raw']['source_binding'] = key
         candidates = [p for p in previous if p['event_id'] not in used
-                      and p['started_at'] == rec['started_at']
-                      and p['outfall_name'] == rec['outfall_name']
-                      and action_text(text(p['raw']['row']['Message'])) == rec['raw']['cause']]
+                      and key in [saved_binding(p), *p['raw'].get('previous_bindings', [])]
+                      and (key['start'] and key['beach'] or p['event_id'] == rec['event_id'])]
+        if not candidates and key['start'] and key['beach'] and any(
+                re.search(r'\bcorrect(?:ion|ed)\b', sentence, re.I) and swimming_action(sentence)
+                for sentence in clauses(rec['advice_text'])):
+            core = {k: v for k, v in key.items() if k != 'reasons'}
+            candidates = [p for p in previous if p['event_id'] not in used and
+                          {k: v for k, v in saved_binding(p).items() if k != 'reasons'} == core]
+        # Ambiguous bindings cannot establish which saved row was revised.
         if len(candidates) == 1:
             matches[i] = candidates[0]
             used.add(candidates[0]['event_id'])
     records = {}
     for i, rec in enumerate(pending):
         prior = matches.get(i)
+        if prior and older_revision(rec, prior):
+            records[prior['event_id']] = copy.deepcopy(prior)
+            continue
         if prior:
             rec['source_record_id'] = prior['source_record_id']
             rec['event_id'] = prior['event_id']
@@ -232,6 +349,27 @@ def resolve_identities(pending, previous, fetched):
                 n += 1
             rec['event_id'] = SOURCE_ID + ':' + rec['source_record_id']
             rec['parse_error'] = 'Multiple notices give the same beach, action type and start date.'
+        if prior:
+            history = list(prior['raw'].get('previous_bindings', []))
+            if saved_binding(prior) != rec['raw']['source_binding'] and saved_binding(prior) not in history:
+                history.append(saved_binding(prior))
+            if history:
+                rec['raw']['previous_bindings'] = history
+            # Omission is not a withdrawal of a saved source measurement.
+            volume_withdrawn = any(re.search(
+                r'\b(?:correction|corrected)\b.*\b(?:volume|gallons?)\b.*\b(?:withdrawn|retracted|invalid)\b',
+                sentence, re.I) for sentence in clauses(rec['advice_text']))
+            if rec.get('volume_gal') is None and not volume_withdrawn:
+                for field in ('volume_gal', 'volume_text', 'estimate_flag'):
+                    rec[field] = prior.get(field)
+            if (prior.get('ended_at') and not rec.get('ended_at')
+                    and prior['raw']['row'] != rec['raw']['row']
+                    and reopening_text(text(prior['raw']['row']['Message']))):
+                rec['ended_at'] = prior['ended_at']
+                rec['status'] = prior['status']
+                for field in ('ended_at_precision', 'end_basis'):
+                    if field in prior['raw']:
+                        rec['raw'][field] = prior['raw'][field]
         if prior and prior['raw'].get('row') != rec['raw']['row']:
             rec['raw']['previous_messages'] = list(prior['raw'].get('previous_messages', [])) + [prior['raw']['row']]
         elif prior and prior['raw'].get('previous_messages'):

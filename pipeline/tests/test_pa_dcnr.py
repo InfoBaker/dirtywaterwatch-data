@@ -309,3 +309,162 @@ def test_review_unregistered_numbered_beach_reopening_is_unrelated():
     beaches = [dict(BEACH, name='Beach 6', aliases=['Beach 6'])]
     r = build([notice('Beach 6 closed on July 1, 2026 due to bacteria. Beach 7 reopened on July 3, 2026.')], beaches=beaches)[0]
     assert r['ended_at'] is None and r['status'] == 'advisory_active'
+
+
+def test_final_may_reopening_ends_intervals():
+    r = build([notice('Beach closed on May 1, 2026 due to bacteria. The beach reopened on May 3, 2026.')])[0]
+    assert r['ended_at'] == '2026-05-03'
+    assert intervals(r)
+    assert all(i['end'] and i['end'] <= datetime.fromisoformat('2026-05-04T04:00:00+00:00') for i in intervals(r))
+
+
+def test_final_punctuation_revision_preserves_saved_binding():
+    original = 'Beach closed on July 1, 2026 due to bacteria.'
+    old = build([notice(original)])
+    revised = build([notice(original[:-1] + ' and the beach reopened on July 3, 2026.')], old)
+    assert len(revised) == 1
+    assert revised[0]['event_id'] == old[0]['event_id']
+    assert all(i['end'] and i['end'] <= datetime.fromisoformat('2026-07-04T04:00:00+00:00') for i in intervals(revised[0]))
+
+
+def test_final_separate_sentence_reason():
+    from build import beach_reason, status
+    r = build([notice('Beach closed on July 1, 2026. The closure is due to high bacteria levels.')])[0]
+    assert beach_reason.judge(r, status.load_rules())['stated']
+    assert intervals(r)
+
+
+@pytest.mark.parametrize('tail', [
+    'The fishing restriction was lifted on July 3, 2026.',
+    'The beach reopened. The fishing restriction was lifted on July 3, 2026.',
+    'The beach reopened. Posted July 3, 2026.',
+    'If the beach reopened on July 3, 2026, swimming would resume.',
+])
+def test_final_only_dated_affirmative_swimming_end(tail):
+    r = build([notice('Beach closed on July 1, 2026 due to bacteria. ' + tail)])[0]
+    assert r['ended_at'] is None and r['status'] == 'advisory_active'
+    assert any(i['end'] is None or i['end'] > datetime.fromisoformat('2026-07-04T04:00:00+00:00') for i in intervals(r))
+
+
+@pytest.mark.parametrize('message', [
+    'Beach closed on July 1, 2026 for construction despite no bacteria being detected.',
+    'Beach closed on July 1, 2026 for construction. If bacteria exceed the limit, the beach closes.',
+    'Beach closed on July 1, 2026 for construction. Bacteria sampling is done weekly.',
+    'Beach closed on July 1, 2026 for construction because bacteria were not detected.',
+    'Beach 6 closed on July 1, 2026 for construction. Beach 7 is closed due to bacteria.',
+])
+def test_final_negative_conditional_unrelated_reasons_do_not_colour(message):
+    assert intervals(build([notice(message)])[0]) == []
+
+
+@pytest.mark.parametrize('reason', ['bacteria', 'sewage', 'a harmful algal bloom'])
+@pytest.mark.parametrize('tail', [
+    ' No smoking is permitted on the beach.',
+    ' despite no damage to the parking lot.',
+    ' and no harmful algal bloom was detected.',
+])
+def test_final_affirmative_reason_survives_unrelated_negation(reason, tail):
+    r = build([notice('Beach closed on July 1, 2026 due to ' + reason + tail)])[0]
+    assert intervals(r)
+    assert (r['event_type'] == 'hab_advisory') is ('bloom' in reason)
+
+
+def test_final_revision_cannot_be_undone_by_old_read():
+    original = notice('Beach closed on July 1, 2026 due to bacteria. Updated July 2, 2026.')
+    old = build([original])
+    new = notice('Beach closed on July 1, 2026 due to bacteria and the beach reopened on July 3, 2026. Updated July 4, 2026.')
+    revised = build([new], old)
+    reread = build([original], revised)
+    assert len(reread) == 1
+    assert reread[0]['event_id'] == old[0]['event_id']
+    assert reread[0]['ended_at'] == '2026-07-03'
+    assert reread[0]['raw']['row'] == new
+
+
+def test_final_normalized_address_and_saved_binding(monkeypatch):
+    original = notice('Beach closed on July 1, 2026 due to bacteria.')
+    old = build([original])
+    for rec in old:
+        rec['source_url'] += '&t=1&v=old&ts=123'
+        rec['raw']['source_url'] = rec['source_url']
+    revised = build([notice('Beach closed on July 1, 2026 due to high bacteria levels and the beach reopened on July 3, 2026.')], old)
+    assert len(revised) == 1
+    assert revised[0]['event_id'] == old[0]['event_id']
+    assert revised[0]['ended_at'] == '2026-07-03'
+
+
+def test_final_absent_measurement_retained_until_explicit_correction():
+    old = build([notice('Beach closed on July 1, 2026 due to 5,000 gallons of sewage.')])
+    revised = build([notice('Beach closed on July 1, 2026 due to sewage. Updated July 2, 2026.')], old)
+    assert len(revised) == 1 and revised[0]['volume_gal'] == 5000
+    corrected = build([notice('Beach closed on July 1, 2026 due to sewage. Correction: the previously reported sewage volume was withdrawn. Updated July 3, 2026.')], revised)
+    assert len(corrected) == 1 and corrected[0]['volume_gal'] is None
+    assert build([], corrected)[0]['event_id'] == old[0]['event_id']
+    assert build([old[0]['raw']['row']], corrected)[0]['volume_gal'] is None
+
+
+@pytest.mark.parametrize('tail', [
+    ' with no harmful algal bloom detected.',
+    ', but sampling for harmful algal blooms is done weekly.',
+    ' without a harmful algal bloom.',
+])
+def test_final_negation_and_boilerplate_do_not_change_affirmative_reason(tail):
+    r = build([notice('Beach closed on July 1, 2026 due to bacteria' + tail)])[0]
+    assert r['event_type'] == 'beach_closure' and intervals(r)
+
+
+@pytest.mark.parametrize('tail', [
+    'The advisory for the beach was lifted on May 3, 2026.',
+    'The swimming area closure ended on May 3, 2026.',
+    'The beach was reopened on May 3, 2026 despite no repairs to the parking lot.',
+])
+def test_final_explicit_swimming_lift_forms(tail):
+    r = build([notice('Beach closed on May 1, 2026 due to bacteria. ' + tail)])[0]
+    assert r['ended_at'] == '2026-05-03'
+
+
+def test_final_denied_reopening_report_is_not_an_end():
+    r = build([notice('Beach closed on July 1, 2026 due to bacteria. It is not true that the beach reopened on July 3, 2026.')])[0]
+    assert r['ended_at'] is None
+
+
+def test_final_unrelated_action_date_cannot_start_swimming_notice():
+    r = build([notice('The parking lot closed on May 1, 2026. Beach closed on July 1, 2026 due to bacteria.')])[0]
+    assert r['started_at'] == '2026-07-01'
+
+
+def test_final_explicit_reason_correction_keeps_row_id_and_old_read_cannot_revert():
+    original = notice('Beach closed on July 1, 2026 due to bacteria. Updated July 2, 2026.')
+    old = build([original])
+    row = notice('Correction: Beach closed on July 1, 2026 for construction, not because of bacteria. Updated July 3, 2026.')
+    corrected = build([row], old)
+    assert len(corrected) == 1 and corrected[0]['event_id'] == old[0]['event_id']
+    assert intervals(corrected[0]) == []
+    reread = build([original], corrected)
+    assert len(reread) == 1 and intervals(reread[0]) == []
+
+
+@pytest.mark.parametrize('reason', ['sewage', 'a harmful algal bloom'])
+def test_final_affirmative_replacement_reason_in_same_sentence(reason):
+    r = build([notice('Beach closed on July 1, 2026 not due to bacteria but because of ' + reason + '.')])[0]
+    assert intervals(r)
+    assert reason in r['raw']['cause']
+    assert (r['event_type'] == 'hab_advisory') is ('bloom' in reason)
+
+
+def test_final_may_month_in_affirmative_current_finding():
+    r = build([notice('Beach closed on May 1, 2026. The beach water contained bacteria confirmed on May 1, 2026.')])[0]
+    assert intervals(r)
+
+
+def test_final_month_name_without_day_is_not_negation():
+    r = build([notice('Beach closed on May 1, 2026. The beach water contained bacteria confirmed in May.')])[0]
+    assert intervals(r)
+
+
+@pytest.mark.parametrize('additional', ['sewage', 'a harmful algal bloom'])
+def test_final_not_only_is_an_affirmative_reason(additional):
+    r = build([notice('Beach closed on July 1, 2026 due to not only bacteria but also ' + additional + '.')])[0]
+    assert intervals(r)
+    assert additional in r['raw']['cause']
+    assert (r['event_type'] == 'hab_advisory') is ('bloom' in additional)
