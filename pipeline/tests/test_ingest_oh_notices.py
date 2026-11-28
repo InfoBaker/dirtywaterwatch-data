@@ -258,7 +258,7 @@ def test_lakewood_last_ended_within_48_hours_bounds_the_open_event(tmp_path):
     green = _swap_card(ONGOING, "CSO-052", LIVE).replace("11/12/2026 7:10 PM", "6/16/2026 1:10 AM")
     recs, _ = _poll(green, "2026-06-16T06:47:49Z", state)
     r = _ids(recs)["cso-052:20260615T1220"]
-    assert r["ended_at"] == "2026-06-16T01:10:00-04:00" and r["raw"]["ended_at_precision"] == "bound"
+    assert r["ended_at"] is None and r["raw"]["estimated_end"]["at"] == "2026-06-16T01:10:00-04:00"
     assert "at or before" in r["raw"]["_end_basis"] and r["volume_gal"] is None
     assert not any(k.startswith("cso-052:end:") for k in _ids(recs))     # the same event, not a second record
 
@@ -282,7 +282,7 @@ def test_lakewood_newer_start_bounds_an_earlier_open_event_only_within_48_hours(
     recs, _ = _poll(newer, "2026-06-16T19:10:00Z", state)
     ids = _ids(recs)
     old = ids["cso-052:20260615T1220"]
-    assert old["ended_at"] == "2026-06-16T15:00:00-04:00" and old["raw"]["ended_at_precision"] == "bound"
+    assert old["ended_at"] is None and old["raw"]["estimated_end"]["at"] == "2026-06-16T15:00:00-04:00"
     assert ids["cso-052:20260616T1500"]["status"] == "ongoing"
 
 

@@ -1,5 +1,5 @@
 """Ohio: NEORSD's CSO alerts layers (snapshot to dated records, metered or modelled, day-bounded rows, end revisions,
-the house-number scrub, the excluded staff fields), Akron's overflow-status layer (status 1 opens, 0 ends at the poll,
+public-record field retention), Akron's overflow-status layer (status 1 opens, 0 ends at the poll,
 status 0 alone makes nothing, an undecoded status is caution only), Ohio EPA's spills layer (the sewage rows, the
 waterway's county number, cases with two rows, a missing spill day) and ODH BeachGuard (types to categories, the lift at
 the poll, an empty list held, the comment scrub). No network: the fixtures are real rows with invented names and
@@ -70,15 +70,15 @@ def test_neorsd_day_bounded_row_is_day_precision(tmp_path):
 def test_neorsd_future_edit_time_is_not_the_source_time(tmp_path):
     recs, _ = NE.run(_neorsd_docs(), NOW, tmp_path / "s.json")
     assert all(r["source_updated_at"] is None for r in recs)      # LAST_EDITED_DATE is never used (review P3-4)
-    assert all("update_time_note" in r["raw"] and "LAST_EDITED_DATE" not in r["raw"]["layer"] for r in recs)
+    assert all("update_time_note" in r["raw"] and "LAST_EDITED_DATE" in r["raw"]["layer"] for r in recs)
 
 
-def test_neorsd_house_number_and_staff_fields_never_reach_records(tmp_path):
+def test_neorsd_published_location_and_editor_fields_are_retained(tmp_path):
     recs, _ = NE.run(_neorsd_docs(), NOW, tmp_path / "s.json")
     text = json.dumps(recs) + (tmp_path / "s.json").read_text()
     assert "1234" in text and "[house number removed] W. 114th St." not in text
-    assert "EXAMPLE.PERSON" not in text and "Example Person" not in text
-    assert "LAST_EDITED_USER" not in text and "CREATED_USER" not in text
+    assert "EXAMPLE.PERSON" in text
+    assert "LAST_EDITED_USER" in text and "CREATED_USER" in text
     assert NE.scrub_location("West of E. 81 St. & Vista Ave.") == "West of E. 81 St. & Vista Ave."
     assert NE.scrub_location("Approx. 300 Yds West of Beach") == "Approx. 300 Yds West of Beach"
     assert NE.scrub_location("9999 Example Road") == '9999 Example Road'
@@ -116,7 +116,7 @@ def _cso057(docs):
 
 def test_neorsd_missed_end_is_bounded_by_the_next_start(tmp_path):
     """Review P2-1 (a): an overflow seen running, then a newer start at the next successful poll (its end never seen):
-    the earlier record is no longer ongoing; it ends at the newer start, precision bound."""
+    the earlier record is no longer ongoing; the computed upper bound is separate from the source end."""
     st = tmp_path / "s.json"
     docs = _neorsd_docs()
     a = _cso057(docs)
@@ -128,8 +128,9 @@ def test_neorsd_missed_end_is_bounded_by_the_next_start(tmp_path):
              CURRENTLYOVERFLOWING=0.0)
     recs, meta = NE.run(docs, LATER, st)
     old = _by_id(recs)[first["source_record_id"]]
-    assert old["status"] == "ended" and old["ended_at"] == NE.iso(NE.utc(s2))
-    assert old["raw"]["ended_at_precision"] == "bound" and "at or before" in old["raw"]["_end_basis"]
+    assert old["status"] == "unknown" and old["ended_at"] is None
+    assert old["raw"]["estimated_end"]["at"] == NE.iso(NE.utc(s2))
+    assert "ended_at_precision" not in old["raw"] and "at or before" in old["raw"]["_end_basis"]
     assert old["volume_gal"] is None and meta["poll"]["bounded"] == 1
     assert not [r for r in recs if r["status"] == "ongoing"]
 

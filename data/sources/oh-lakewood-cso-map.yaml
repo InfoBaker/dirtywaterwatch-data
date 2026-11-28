@@ -1,28 +1,47 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
-id: "oh-lakewood-cso-map"
-name: "Lakewood CSO Alerts & Status"
-url: "https://cso.lakewoodoh.gov/"
-homepage: "https://cso.lakewoodoh.gov/"
-kind: "html"
-level: "municipal"
-# Feed row: written by pipeline/ingest/oh_lakewood_cso.py (data/build/events/oh-lakewood-cso-map.json).
-# Built 2026-11-16: hourly; the page's 24 site cards (CSO outfalls CSO-002 to CSO-059, regulator meters LEWS and
-#   RRES), rendered in the page itself (no data call behind it). Ongoing card: start, discharge location, receiving
-#   water; completed card (kept 48 hours): start, end, total volume in million gallons; then only "Last event ended".
-#   One cso record per site and start, kept in data/build/oh-lakewood-cso-state.json; a start-less record for a last
-#   end no read saw begin. Eastern time, minute. CSO-nnn tied to registry outfall nnn of OH0026018 only when exactly
-#   that number is an open CSO outfall with its own point and the card's water agrees; meters and CSO-056A/B untied.
-#   The page answers GitHub's runner (probe 43941639288, 2026-11-16); this machine cannot resolve the host.
-# Columns: the card rows only; the footer names a city office with a telephone and e-mail, never read.
-cadence: "1 hour"
-license: "none stated"
-attribution: "City of Lakewood"
+# Public source fields are retained; requested removals are handled by the export removal service.
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description:
+  - source_text
+  - cause
+  - comments
+  - appendix_a
+  - public_access_notes
+id: oh-lakewood-cso-map
+name: Lakewood CSO Alerts & Status
+url: https://cso.lakewoodoh.gov/
+homepage: https://cso.lakewoodoh.gov/
+kind: html
+level: municipal
+cadence: Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.
+license: none stated
+attribution: City of Lakewood
 enabled: true
-role: "events"
-event_types: ["cso"]
-states: ["OH"]
-access: ["html"]
-access_detail: "Server-rendered cards (div.modal id popup_<n>): h4 site name; rows Event status (Ongoing, Completed, Unknown), Event start, Event end, Total CSO event volume, Discharge Location, Receiving Water, Public access areas affected, Last event ended, Current status, Data last updated."
+role: events
+event_types:
+- cso
+states:
+- OH
+access:
+- html
+- pdf
+access_detail: 'Server-rendered site cards (24 on 2026-11-16): an ongoing event''s start, discharge location and
+  receiving water; a completed event''s start, end and total volume for 48 hours; then the last end only. No data
+  call behind the page. Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized,
+  retained on errors and reread weekly for corrections.'
 machine_readable: false
-legal_basis: "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree"
-checked: "2026-11-16"
+legal_basis: 40 CFR 122.38(b), annual notice; Great Lakes CSO public notification program.
+checked: '2026-11-28'
+history: 'All annual reports linked by the index: 2018–2025, plus every map event observed.'
+annual_history:
+  index: https://cso.lakewoodoh.gov/
+  refresh_days: 7
+  retained_on_failure: true
+  time_precision: minute
+  published_fields:
+  - volume
+  - duration
+  - cause
+  - outfall
+  - receiving water when named
