@@ -1,0 +1,41 @@
+[
+  {
+    "alert_date": "",
+    "status": "Overflows have ceased; Waterways may still be impaired.",
+    "in": "07/03/2023 - 02:32 pm",
+    "out": "07/03/2033 - 04:33 pm",
+    "dry": null,
+    "archive_year": 2023,
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+    "notification_id": "1044949973979148",
+    "sent_at": null,
+    "message_body": "Overflows have ceased; Waterways may still be impaired. In: 07/03/2023 - 02:32 pm Out: 07/03/2033 - 04:33 pm",
+    "archive_row": 41
+  },
+  {
+    "alert_date": "",
+    "status": "System is in dry weather operation; No advisories are in effect",
+    "in": "07/03/02023 - 02:32 pm",
+    "out": "07/03/2023 - 04:33 pm",
+    "dry": "07/05/2023 - 04:33 pm",
+    "archive_year": 2023,
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+    "notification_id": "1044812535060897",
+    "sent_at": null,
+    "message_body": "System is in dry weather operation; No advisories are in effect In: 07/03/02023 - 02:32 pm Out: 07/03/2023 - 04:33 pm Dry: 07/05/2023 - 04:33 pm",
+    "archive_row": 51
+  },
+  {
+    "alert_date": "",
+    "status": "Overflows are in effect; Minimize contact with waterways",
+    "in": "07/03/2023 - 02:32 pm",
+    "out": null,
+    "dry": null,
+    "archive_year": 2023,
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+    "notification_id": "1044812535023038",
+    "sent_at": null,
+    "message_body": "Overflows are in effect; Minimize contact with waterways In: 07/03/2023 - 02:32 pm",
+    "archive_row": 52
+  }
+]

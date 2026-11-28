@@ -47,7 +47,9 @@ river (NHDPlus tidal 1 in a StreamRiver area, 460, or in no area) no longer ends
 river, its segments marked tidal_river (no travel time), and is still cut at an estuary, the coastline, a lake or
 reservoir, tidal water that is not a river channel ("tidal_water"), tidal water in an area of unknown type
 ("tidal") or the cap; a trace that starts in tidal water is unchanged
-("tidal_at_outfall"). Segments below a tidal flowline (even one of no length) are marked below_tide and carry no
+("tidal_at_outfall") unless reach.tidal_outfalls explicitly lists its water. That separate rule draws
+both main-stem directions to its NOAA-derived excursion distance, with upstream navigation cached in
+data/build/tidal-navigation for 30 days under the same NLDI reserve and request counters. Segments below a tidal flowline (even one of no length) are marked below_tide and carry no
 travel time either. A record traced under the rule carries tidal_river: TIDAL_RULE and tidal_off (its rule-off
 trace: segment count, cut, river); with the switch on, a cached trace cut at "tidal" without the mark is due again;
 with it off, load_reaches() reads a marked record as its rule-off trace; a record marked by an earlier version of the
@@ -105,6 +107,7 @@ import requests
 
 import common
 from build import shoreline as SH
+from build import tidal_outfalls as TO
 from common import BUILD_DIR, DATA_DIR, HEADERS, now_iso, read_json, write_json
 from common import error_detail, error_text
 from ingest import outfall_water_corrections as HAND
@@ -297,8 +300,8 @@ TIDAL_RIVER_DEFAULTS = {
                   "the estimate goes on along the tidal river to the 40 kilometre limit, and still stops at an estuary "
                   "or the sea, a lake or reservoir, or tidal water that is not a river channel. No travel time is given "
                   "in tidal water or below it: the tide moves the water both ways there, and the travel-time method "
-                  "(Jobson 1996) is for rivers that flow one way. An outlet that discharges directly into tidal water "
-                  "gets no stretch, as before."),
+                  "(Jobson 1996) is for rivers that flow one way. Outlets directly in tidal water follow our "
+                  "separately listed tidal-outfall rules; other tidal outlets get no stretch."),
     "source": ("U.S. Geological Survey, NHDPlus Version 2 (tidal flag, water body type and mean annual flow); NOAA Tides "
                "and Currents, tide predictions"),
     "label": ("Tidal water: the tide moves water back and forth here, and the river carries it downstream overall. No "
@@ -1142,6 +1145,10 @@ def trace(o: dict, cap: float, prev: dict | None = None) -> dict:
         attrs = fetch_attrs(sorted({ln["comid"] for ln in lines}))
         if rec["start_comid"] is None:
             rec["start_comid"] = lines[0]["comid"]
+        if TO.entry(o, load_rules()):
+            start_attrs = attrs.get(rec["start_comid"]) or {}
+            if start_attrs.get("tidal") is None or river_area(start_attrs) is None:
+                raise ValueError("tidal river attributes unavailable at the starting flowline")
         if stop:
             segs, why, info = stretch_segments(lines, attrs, cap, o.get("name"), (stop["lon"], stop["lat"]),
                                                (o["lon"], o["lat"]) if o.get("lat") is not None else None)
@@ -1152,6 +1159,10 @@ def trace(o: dict, cap: float, prev: dict | None = None) -> dict:
         else:
             segs = None
             rec.update(river_trace(lines, attrs, cap, tidal_river_on()))
+            rule = TO.entry(o, load_rules())
+            if rule and rec.get("cut_reason") == "tidal_at_outfall":
+                rec = TO.trace(o, rec, lines, attrs, cap, rule)
+                rec["tidal_outfall_checked"] = rule
         if segs is not None:
             rec["segments"], rec["cut_reason"] = segs, why
             rec["length_km"] = round(segs[-1]["km_end"], 3) if segs else 0.0
@@ -1190,11 +1201,12 @@ def tidal_due_points(cached: dict[str, dict], have: set[str], now: datetime, lim
     the rule's mark, so it is not named twice. At most `limit` a run, the most recently traced first (the newest
     events, whose cautions may still be in effect), and plan() puts them after the run's new event points, so the
     catch-up never takes the hour from a new report (review 2026-11-17). Rule off: none."""
-    if not tidal_river_on():
+    rules = load_rules()
+    if not tidal_river_on(rules) and not (rules.get("reach", {}).get("tidal_outfalls") or {}).get("enabled"):
         return []
     due = [(d.get("fetched_at") or "", key) for key, d in cached.items()
            if key not in have and d.get("sources") == ["event-point"] and d.get("lat") is not None
-           and d.get("lon") is not None and tidal_due(d, True, now)]
+           and d.get("lon") is not None and tidal_due(d, tidal_river_on(rules), now, rules)]
     out = []
     for _, key in sorted(due, key=lambda x: (x[0], x[1]), reverse=True)[:max(0, limit)]:
         d = cached[key]
@@ -1336,15 +1348,16 @@ META_FIELDS = ("water_slug", "name", "sources", "state", "outfall_kind", "file",
                "rain_caution", "advisory", "stretch", "event_ids", "rule")
 
 
-def tidal_due(d: dict | None, tidal_river: bool, now: datetime) -> bool:
+def tidal_due(d: dict | None, tidal_river: bool, now: datetime, rules: dict | None = None) -> bool:
     """A cached trace the tidal-river rule wants traced again: with it on, one cut at the head of tide before the rule
     (no mark); on or off, one marked by an earlier version of the rule (current_tidal false), which cannot be read
     back exactly. One whose last attempt failed waits RETRY_FAIL_DAYS, as any failed retrace does (run_traces keeps
     the old trace)."""
     if not d or d.get("kind") == ADVISORY_KIND:
         return False
+    direct_due = TO.due(d, load_rules() if rules is None else rules)
     stale_mark = bool(d.get("tidal_river")) and not current_tidal(d)
-    if not (stale_mark or (tidal_river and d.get("cut_reason") == "tidal" and not d.get("tidal_river"))):
+    if not (direct_due or stale_mark or (tidal_river and d.get("cut_reason") == "tidal" and not d.get("tidal_river"))):
         return False
     t = _t((d.get("last_attempt") or {}).get("at"))
     return t is None or now - t >= timedelta(days=RETRY_FAIL_DAYS)
@@ -1360,13 +1373,14 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
     an outfall that has waited for its first trace). With the rule off the order is the earlier one: a record
     marked by an earlier version of the rule is due with the old traces."""
     todo, touch = [], []
+    rules = load_rules()
     for c in cands:
         d = cached.get(c["key"])
         kind = 1 if c.get("outfall_kind") == "plant" else 0
         if c.get("sources") == ["event-point"]:
             if not d or not fresh_rec(d, now):
                 todo.append(((0, 0, ""), c))
-            elif tidal_due(d, tidal_river, now):  # a traced point redone under the rule: after the new points
+            elif tidal_due(d, tidal_river, now, rules):  # a traced point redone under the rule: after the new points
                 todo.append(((0, 1, ""), c))
             continue
         if c.get("kind") == ADVISORY_KIND:        # an advisory's stretch: as an event point, again when an end moves
@@ -1378,7 +1392,7 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
         if not d or moved(c, d) or d.get("model") == SH.MODEL:     # a shoreline stretch whose water is now a river
             todo.append(((2, kind, ""), c))
             continue
-        due_tidal = tidal_due(d, tidal_river, now)
+        due_tidal = tidal_due(d, tidal_river, now, rules)
         if due_tidal and tidal_river:             # before the freshness test: a stale trace cut at tidal is one too
             todo.append(((1, kind, ""), c))
             continue
@@ -1396,6 +1410,9 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
 
 
 def fresh_rec(d: dict, now: datetime) -> bool:
+    attempt = _t((d.get("last_attempt") or {}).get("at"))
+    if attempt is not None:
+        return now - attempt < timedelta(days=RETRY_FAIL_DAYS)
     t = _t(d.get("fetched_at"))
     return t is not None and now - t < timedelta(days=retry_days(d))
 
@@ -1668,7 +1685,8 @@ def load_reaches() -> dict[str, dict]:
     out = {}
     if not REACH_DIR.exists():
         return out
-    on = tidal_river_on()
+    rules = load_rules()
+    on = tidal_river_on(rules)
     for p in sorted(REACH_DIR.glob("*.json")):
         try:
             d = read_json(p)
@@ -1676,7 +1694,8 @@ def load_reaches() -> dict[str, dict]:
             continue
         if not d:
             continue
-        out[d.get("key") or p.stem] = d if on else without_tidal_river(d)
+        d = TO.read_record(d, rules)
+        out[d.get("key") or p.stem] = d if on or d.get("model") == TO.MODEL else without_tidal_river(d)
     return out
 
 
@@ -2393,7 +2412,6 @@ def run_traces(cands: list[dict], cap: float, budget: Budget, force: bool = Fals
         if rec["cut_reason"] == "no_trace" and outcome(prev) in ("traced", "tidal_at_outfall", "lake_at_outfall"):
             # a transient failure never replaces a good cached trace (or a tidal / lake answer); retried tomorrow
             prev["last_attempt"] = {"at": rec["fetched_at"], "error": rec["error"]}
-            prev["fetched_at"] = (datetime.now(UTC) - timedelta(days=CACHE_DAYS - RETRY_FAIL_DAYS)).isoformat()
             prev.update({f: c[f] for f in (*META_FIELDS, "lat", "lon", "stop") if f in c})  # retried by age, not as moved
             rec = prev
         write_json(path, rec)

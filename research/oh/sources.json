@@ -217,9 +217,9 @@
   "url": "https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/",
   "access": [
    "arcgis",
-   "map_only"
+   "pdf"
   ],
-  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh).",
+  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh). Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": true,
   "sample_record": {
    "OBJECTID": 251,
@@ -287,7 +287,14 @@
    "DWOVERFLOW",
    "CURRENTLYOVERFLOWING",
    "CREATED_DATE",
-   "LAST_EDITED_DATE"
+   "LAST_EDITED_DATE",
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
   ],
   "fills_event_fields": [
    "source_record_id",
@@ -297,23 +304,25 @@
    "waterbody",
    "coordinates",
    "source_updated_at",
-   "location_text"
+   "location_text",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
   ],
   "cannot_fill": [
-   "advice_text",
-   "revision_history"
+   "Annual clock start and end are not published."
   ],
   "has_coordinates": true,
   "has_outfall_ids": true,
-  "cadence": "Hourly refresh; holds only the last wet-weather and dry-weather overflow per outfall (LASTOVERFLOWSTART/END, volume in MG, duration h), so history must be built by snapshots.",
-  "history": "Last event per outfall only; annual CSO report PDFs.",
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "2025 annual notice linked by the current index, plus every map event observed.",
   "license": "Item licence: 'This information is for display purposes only ... makes no warranties ... expressly disclaims any liability'.",
-  "legal_basis": "40 CFR 122.38; NEORSD permit OH0043991 and consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Ohio permit 3PA00002*JD, Part II D (OH0043991).",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_neorsd_cso.py (layers 4 and 5, safe fields): each new last wet- or dry-weather overflow per outfall becomes a dated cso record with NEORSD's start, end and volume, labelled metered (24 outfalls) or modelled (88) by NEORSD; 148 records from the first poll on 2026-11-08 (102 of them in 2026). The 112 outfalls' points and receiving waters improve EPA's rows (data/outfalls-oh.json).",
+  "status_reason": "We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends.",
   "verified": "fetched",
-  "checked": "2026-11-08",
-  "notes": "Lat/long in the attribute table are DMS strings; use the geometry. Volume units million gallons. Only 24 of 112 outfalls are metered ('Monitored'); others are modeled."
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. Annual rows retain source precision, thresholds, comments and source citations. Existing map identities remain. Multiple events at one outfall on one day are not collapsed. Computed end bounds are separate from source ends. EPA monthly records remain aggregate context."
  },
  {
   "id": "oh-akron-cso-notifications",
@@ -395,25 +404,42 @@
   "water_slugs": [],
   "url": "https://cso.lakewoodoh.gov/",
   "access": [
-   "html"
+   "html",
+   "pdf"
   ],
-  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page.",
+  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page. Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": false,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
+  ],
+  "cannot_fill": [
+   "Annual table does not name receiving water for each site.",
+   "Unambiguous publication date for the 2025 report."
+  ],
   "has_coordinates": false,
   "has_outfall_ids": true,
-  "cadence": null,
-  "history": null,
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "All annual reports linked by the index: 2018–2025, plus every map event observed.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Great Lakes CSO public notification program.",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_lakewood_cso.py from 2026-11-16: each event a card shows becomes a dated record (start, end, volume, receiving water); the history grows from the first read. The first read on 2026-11-16 found no event in progress or in the past 48 hours; four sites gave only the end of their last event (the newest CSO-052, 2026-11-12 19:10).",
+  "status_reason": "We read hourly site cards and all eight linked annual reports. The reports contain 3,475 timestamped rows for 2018–2025, including one repeated 2023 row; 416 rows start in 2025. Annual starts use the same identities as map starts. Exact site/end matches link end-only map observations to annual records.",
   "verified": "fetched",
-  "checked": "2026-11-16",
-  "notes": "The host does not resolve from a developer's machine; GitHub's runner reads it (probe 43941639288). The ongoing and completed card layouts were checked on Internet Archive captures of 2026-05-11 and 2026-06-16."
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. The 2020 report uses 24-hour times; other reports use AM/PM. The 2025 cover date conflicts with its version date, so neither is assigned as publication time. The annual tables lack a per-site receiving-water column; named waters and public-access footnotes are retained, with site water joined only from a matching map record or registry outfall. Regulator meter names and CSO-056A/B are not treated as permitted outfall 056."
  },
  {
   "id": "oh-willard-cso-notices",
@@ -973,7 +999,7 @@
   "role": "advisories",
   "event_types": [
    "beach_advisory",
-   "hab"
+   "hab_advisory"
   ],
   "waters_covered": "192 public beaches (Lake Erie and inland, including state parks)",
   "water_slugs": [],
@@ -982,7 +1008,7 @@
    "api",
    "map_only"
   ],
-  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-21, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
+  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-28, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
   "machine_readable": true,
   "sample_record": {
    "id": "-3509472276091755669",
@@ -1045,11 +1071,15 @@
    "coordinates",
    "waterbody",
    "source_status",
-   "advice_text"
+   "advice_text",
+   "cause",
+   "ended_at"
   ],
   "cannot_fill": [
-   "ended_at",
-   "volume"
+   "volume",
+   "reported_at",
+   "published_at",
+   "source_updated_at"
   ],
   "has_coordinates": true,
   "has_outfall_ids": false,
@@ -1058,10 +1088,10 @@
   "license": null,
   "legal_basis": null,
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_odh_beachguard.py: current advisories, lifted at the first poll that no longer lists them; bacteria as beach advisories, HAB types as blooms. The full list of past advisories (8,657 since 2008 on 2026-11-21) is read by pages on --backfill and weekly, each past advisory ended at the reopening BeachGuard gives.",
+  "status_reason": "Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown.",
   "verified": "fetched",
-  "checked": "2026-11-21",
-  "notes": "Endpoint 'acceptadvisorynotifications' in the app code suggests an advisory notification sign-up."
+  "checked": "2026-11-28",
+  "notes": "The Nov. 28, 2026 API read returned 468 starts in the last year: 398 High bacteria levels, 62 Predictive Model, five Algal Bloom/Toxin, one Sewage and two without reasonTypeText (other source text is retained). No dedicated reporter-contact or customer-identifier keys occur in the advisory endpoint. Public comments remain intact. EPA BEACON's existing copy matching links corresponding federal records to these stable advisory IDs. Sample ingestion was not added."
  },
  {
   "id": "oh-epa-hab-program",
