@@ -1,0 +1,26 @@
+# Feed row: written by pipeline/ingest/oh_sandusky_cso.py
+raw_fields:
+  reporter_contact: ["source_text"]
+  customer_identifier: []
+  description: ["source_text", "source_row", "cause", "public_access_areas"]
+id: "oh-sandusky-cso-notices"
+name: "Sandusky CSO notices and alert"
+url: "https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php"
+homepage: "https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php"
+kind: "pdf"
+level: "municipal"
+cadence: "1 hour"
+license: "None stated"
+attribution: "City of Sandusky"
+enabled: true
+role: "events"
+event_types: ["cso"]
+states: ["OH"]
+access: ["html", "pdf"]
+access_detail: "The Sewer Notification Plan page and Community Alert link current notice PDFs and an annual notice. Current PDFs checked hourly, annual PDFs weekly. System notices identify potentially affected waters and access areas, but not which of 14 possible outfalls discharged; one record per published start. Annual table volumes and causes are retained as published, including flagged inconsistent dates."
+machine_readable: false
+legal_basis: "40 CFR 122.38, Great Lakes CSO public notification; city CSO notification plan"
+checked: "2026-11-28"
+history: "Current linked annual notice has 22 dated 2025 events. The Nov. 26, 2026 alert reports a continuing event at 2:30 p.m. Current notices are retained after leaving the page."
+time_zone: "Not published; source wall-clock times retained without an offset."
+registry_ids: ["oh-sandusky-cso-notices"]

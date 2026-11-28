@@ -1,0 +1,26 @@
+# Feed row: written by pipeline/ingest/oh_euclid_cso.py
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description: ["source", "public_access_areas"]
+id: "oh-euclid-cso-notification"
+name: "Euclid CSO station events"
+url: "https://www.euclidgis.com:8088/csostationdata"
+homepage: "https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification"
+kind: "json"
+level: "municipal"
+cadence: "1 hour"
+license: "None stated"
+attribution: "City of Euclid"
+enabled: true
+role: "events"
+event_types: ["cso"]
+states: ["OH"]
+access: ["html", "json"]
+access_detail: "Public station JSON behind the city map. Each of 17 stations gives its latest start, end, receiving water, public access area and data time; some give total volume in gallons. We retain successive observations. Station coordinates can identify inland regulators, not shoreline outlets."
+machine_readable: true
+legal_basis: "40 CFR 122.38, Great Lakes CSO public notification"
+checked: "2026-11-28"
+history: "Each station retains only its latest event. We retain every event observed; the first read held 17 starts in 2026, not a complete year."
+time_zone: "Not published; source wall-clock times retained without an offset."
+registry_ids: ["oh-euclid-cso-notification"]

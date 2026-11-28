@@ -9,8 +9,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
-           'oh-akron-cso-notifications', 'oh-toledo-cso'}
-PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0023833', 'OH0027740'}
+           'oh-akron-cso-notifications', 'oh-toledo-cso',
+           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices'}
+PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0023833', 'OH0027740',
+           'OH0031062', 'OH0024899', 'OH0027332'}
 ZONE = ZoneInfo('America/New_York')
 ALIAS_URL = ('https://www.neorsd.org/I_Library.php?SOURCE=library/RY2025%20CSO%20Notification%20Rule%20'
              'Annual%20Notice_FINAL.pdf&a=download_file&LIBRARY_RECORD_ID=8180')
@@ -36,7 +38,8 @@ def date(e):
     if not t:
         return None
     try:
-        return t if len(t)==10 else datetime.fromisoformat(t.replace('Z','+00:00')).astimezone(ZONE).date().isoformat()
+        dt = datetime.fromisoformat(t.replace('Z','+00:00'))
+        return (dt.astimezone(ZONE) if dt.tzinfo else dt).date().isoformat()
     except (ValueError, TypeError):
         return None
 
@@ -92,7 +95,7 @@ def find_duplicates(events):
             matches=[c for c in city if same_water(e,c) and instant(e) is not None and instant(e)==instant(c)]
             if not matches and len(city)==1:
                 c=city[0]
-                if same_water(e,c) and (instant(e) is None or instant(c) is None):
+                if same_water(e,c) and (e.get('time_precision')=='day' or c.get('time_precision')=='day'):
                     matches=[c]
             if len(matches)==1:
                 candidates[e['event_id']]=(e,matches[0])
