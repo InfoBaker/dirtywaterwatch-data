@@ -1,0 +1,24 @@
+# Feed row: eSMR sewage discharge results; all source columns retained.
+id: "ca-swrcb-esmr"
+name: "California eSMR sewage discharge monitoring results"
+url: "https://data.ca.gov/dataset/water-quality-effluent-electronic-self-monitoring-report-esmr-data"
+homepage: "https://www.waterboards.ca.gov/ciwqs/"
+kind: "json"
+level: "state"
+role: "events"
+event_types: ["cso", "plant_bypass", "blended"]
+states: ["CA"]
+access: ["api"]
+enabled: true
+machine_readable: true
+cadence: "Monthly publication; annual resource versions checked each refresh. Reports can lag events by several months."
+license: "Public agency records; retain State Water Board attribution."
+attribution: "California State Water Resources Control Board, CIWQS electronic self-monitoring reports"
+registry_ids: ["ca-swrcb-esmr"]
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description: ["comments", "location_description", "rows[].comments", "rows[].location_desc"]
+legal_basis: "NPDES permit monitoring requirements, including Sacramento CA0079111 Order R5-2026-0003 Attachment E. Public archive publication is separate from incident notification."
+checked: "2026-11-28"
+notes: "Sampling dates retain their source precision and Pacific zone. Monthly results use the monthly mark. No end is inferred from duration; rates are not volumes. Only reviewed sewage discharge locations qualify. Source rows, comments, SMR document IDs and CKAN resource references are retained."

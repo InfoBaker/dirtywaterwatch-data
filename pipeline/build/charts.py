@@ -123,6 +123,7 @@ STATUS_LABEL = "Discharge or advisory reported"
 
 # Public names, spelled out (the chart footers and caveats are public copy: public-copy review 2026-11-02).
 SOURCE_LABEL = {
+    "ca-swrcb-esmr": "California State Water Resources Control Board eSMR monitoring results",
     "ma-massdep": "Massachusetts Department of Environmental Protection sewage notification portal",
     "vt-dec": "Vermont Department of Environmental Conservation sewage overflow page",
     "ct-deep": "Connecticut Department of Energy and Environmental Protection sewage overflow dashboard",
@@ -177,6 +178,7 @@ VOLUME_NOTE_ALWAYS = {"me-cbep-portland-cso"}
 # EPA's per-state DMR files (ingest/echo_dmr_cso_states.py): one note for every state they cover
 STATE_FILE_TOTAL_NOTE = ("Monthly figures each operator files for each combined sewer outlet (number of discharges, hours and million gallons in discharge monitoring reports, published by the U.S. Environmental Protection Agency weeks after the month). They are shown here and never added to the discharge counts. A figure filed only as a daily maximum, an average or a rate is not a monthly total and is left out of these sums. A month with no row is one with no discharge or no report, which the reports do not tell apart, so it is left blank, never shown as zero.")
 TOTAL_NOTES = {
+    "ca-swrcb-esmr": "Monthly monitoring results are shown separately from records with sampling dates and are never added to incident counts. Missing months mean no result was found, not zero discharges.",
     "me-dep-cso-annual": "Maine's Department of Environmental Protection reports one total per community and year, for all of its combined sewer outlets; the total is shown in full on each water the community's outlets reach. Event-days: calendar days with any combined sewer discharge in the community.",
     "echo-cso-dmr-monthly": "Monthly totals each operator files with the U.S. Environmental Protection Agency for each outlet (discharge monitoring reports). They describe the same discharges the state notices report, so they are shown here and never added to the discharge counts. A month with no row counts as zero inside the date range.",
     "nh-permittees": "Portsmouth publishes monthly combined sewer overflow volumes for each outlet, not individual discharges.",
@@ -773,7 +775,7 @@ def total_measures(ev: dict) -> dict[str, float]:
 
 # monthly-total sources whose missing periods and missing measures are null in the totals chart, not zero
 # (Indiana's DMR totals, re-review 2026-11-14 P2-5); every other source's series are as before
-UNKNOWN_IS_NULL_SOURCES = frozenset({"in-echo-dmr-cso",
+UNKNOWN_IS_NULL_SOURCES = frozenset({"ca-swrcb-esmr", "in-echo-dmr-cso",
                                      # EPA's per-state DMR files (ingest/echo_dmr_cso_states.py): the same reports
                                      "oh-echo-dmr-cso", "ky-echo-dmr-cso", "il-echo-dmr-cso", "tn-echo-dmr-cso",
                                      "ks-echo-dmr-cso", "ga-echo-dmr-cso", "ma-echo-dmr-cso-files"})

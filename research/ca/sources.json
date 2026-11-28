@@ -1126,5 +1126,88 @@
         "cause"
       ]
     }
+  },
+  {
+    "id": "ca-swrcb-esmr",
+    "name": "California State Water Board eSMR sewage discharge monitoring results",
+    "jurisdiction": "CA",
+    "operator": "California State Water Resources Control Board",
+    "operator_type": "state",
+    "role": "events",
+    "event_types": [
+      "cso",
+      "plant_bypass",
+      "blended"
+    ],
+    "waters_covered": "Sacramento River; San Francisco Bay and its named receiving waters; Pacific Ocean; San Lorenzo Creek; Alamo Canal; Old Alameda Creek; Miller Creek",
+    "water_slugs": [],
+    "url": "https://data.ca.gov/dataset/water-quality-effluent-electronic-self-monitoring-report-esmr-data",
+    "access": [
+      "api"
+    ],
+    "access_detail": "Public CKAN package_show discovers yearly datastore resources. Keyset-paged SELECT * reads reviewed discharge parameters and flow candidates; unchanged resource versions reuse complete cached rows. Development reads use the approved proxy helper. All 2006–2026 resources read November 28, 2026; no bot challenge encountered. The 2025 resource answered via a datacenter proxy after direct refusal.",
+    "machine_readable": true,
+    "sample_record": "pipeline/tests/fixtures/ca_esmr.json",
+    "fields": [
+      "facility_place_id",
+      "location_place_id",
+      "location",
+      "parameter",
+      "result",
+      "units",
+      "qualifier",
+      "calculated_method",
+      "sampling_date",
+      "sampling_time",
+      "report_name",
+      "smr_document_id",
+      "comments",
+      "location_desc",
+      "latitude",
+      "longitude",
+      "receiving_water_body"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "discharger_name",
+      "npdes_permit",
+      "outfall_id",
+      "sampled_at",
+      "started_at",
+      "time_precision",
+      "volume",
+      "units",
+      "waterbody",
+      "coordinates",
+      "raw_record"
+    ],
+    "cannot_fill": [
+      "confirmed incident start",
+      "incident end",
+      "cause unless source states it",
+      "receipt time",
+      "record publication time"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": true,
+    "cadence": "Resource versions checked each refresh; source publishes monthly and reports can lag by several months.",
+    "history": "Queried 2006–2026 annual resources. Reviewed discharge records found from 2014; absence of rows in earlier years is not evidence of no discharges.",
+    "license": "Public agency monitoring records; credit the State Water Resources Control Board.",
+    "legal_basis": "NPDES permit monitoring requirements; Sacramento CA0079111, Order R5-2026-0003 Attachment E. Public archive publication is distinct from permit public notification.",
+    "status": "used",
+    "status_reason": "Read by ingest.ca_esmr; source sampling precision and units retained. Monthly totals link to dated records without adding to incident counts.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "comments",
+        "location_description",
+        "rows[].comments",
+        "rows[].location_desc"
+      ]
+    },
+    "notes": "Reviewed facilities: Sacramento CSS, EBMUD wet-weather facilities, West County Agency common outfall, Central Marin blending outlet, Las Gallinas blending outlet, Morro Bay SAFE blending, Oro Loma wet-weather outlet, LAVWMA intermittent outlets and Alvarado wet-weather outlet. Coordinates and receiving waters come from the existing permit registry; Morro Bay outfall 001 is filled from adopted Order R3-2022-0029 Table 1. Las Gallinas identifies either 001 or 002, so both possible points remain in raw and no single point is chosen. Santa Cruz EFF-001B is secondary-treated wastewater mixed with reverse-osmosis concentrate, not a primary-treatment bypass (adopted Order R3-2023-0001, Attachment E Table E-1); those rows, internal treatment flows, hatchery/industrial flows and test-facility rows are excluded. Older EBMUD MGD-coded rows explicitly labeled Total Event Discharge (MG) in source comments retain that discrepancy; gallon conversion cites the stated event-total unit. No end is calculated from duration. All published columns and comments are retained; no contact or customer-account columns occur in this schema."
   }
 ]
