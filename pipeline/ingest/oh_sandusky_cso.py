@@ -13,7 +13,7 @@ import re
 from datetime import datetime,timedelta
 from html import unescape
 from pathlib import Path
-from urllib.parse import quote,urljoin,urlsplit,urlunsplit
+from urllib.parse import parse_qsl,quote,urlencode,urljoin,urlsplit,urlunsplit
 import requests
 from common import BUILD_DIR,event,now_iso,read_json,save_raw,error_text
 from ingest import oh_city_cso_common as C
@@ -99,12 +99,63 @@ def parse_annual(text,url,now):
     if not rows: raise ValueError('annual dated event table not found')
     return rows
 
+def document_address(url):
+    """Cache versions do not identify a different document; other query keys do."""
+    u=urlsplit(url)
+    query=sorted((k,v) for k,v in parse_qsl(u.query,keep_blank_values=True)
+                 if k.lower() not in {'t','v','ts'})
+    return urlunsplit((u.scheme.lower(),u.netloc.lower(),u.path,urlencode(query),''))
+
 def notice_documents(rec):
     """Saved bindings also survive loss of the separate document/state cache."""
     urls=list(rec['raw'].get('notice_documents',[]))
     if rec['raw'].get('notice_kind') in ('initial','supplemental'):
         urls.append(rec['source_url'])
-    return list(dict.fromkeys(urls))
+    return list(dict.fromkeys(document_address(url) for url in urls))
+
+ASSERTION_FIELDS=('started_at','ended_at','status','volume_gal','volume_text',
+                  'waterbody_text','water_slugs','water_match','time_precision')
+
+def assertions(rec):
+    return {key:rec.get(key) for key in ASSERTION_FIELDS}
+
+def retain_corrected_fields(old,rec):
+    """A reread is not a correction of an unchanged measurement in an older notice.
+
+    Persist parsed assertions per address in the event, independently of the cache.
+    Only a changed assertion from a bound document can revise a superseded value.
+    On migration, an initial notice cannot override a supplemental or annual notice.
+    Fetch clocks and wording changes do not establish document chronology.
+    """
+    snapshots=dict(old['raw'].get('document_assertions',{}))
+    old_address=document_address(old['source_url'])
+    if old_address not in snapshots:
+        original=old
+        if old['raw'].get('source_text') and old['raw'].get('notice_kind') in ('initial','supplemental'):
+            original=parse_notice(old['raw']['source_text'],old['source_url'],old['fetched_at'])
+        snapshots[old_address]=assertions(original)
+    address=document_address(rec['source_url'])
+    incoming=assertions(rec)
+    previous=snapshots.get(address)
+    rank={'initial':0,'supplemental':1,'annual':2}
+    older=(rank.get(rec['raw'].get('notice_kind'),0)<rank.get(old['raw'].get('notice_kind'),0))
+    retained=dict(old['raw'].get('retained_published_fields',{}))
+    for key in ASSERTION_FIELDS:
+        # Empty fields do not withdraw a saved value. The common merge handles
+        # missing end/volume and explicit ended status, including their citations.
+        if rec.get(key)==old.get(key): continue
+        unchanged=previous is not None and incoming[key]==previous.get(key)
+        if old.get(key) not in (None,'',[]) and (unchanged or (previous is None and older)):
+            retained.setdefault(key,{'value':old[key],'source_url':old['source_url'],
+                                    'source_record_id':old['source_record_id'],'fetched_at':old['fetched_at']})
+            # Leave the common merge's ended-status retention/provenance intact.
+            if key=='status' and old[key]=='ended' and not rec.get('ended_at'): continue
+            rec[key]=old[key]
+        else:
+            retained.pop(key,None)
+    snapshots[address]=incoming
+    rec['raw']['document_assertions']=snapshots
+    if retained: rec['raw']['retained_published_fields']=retained
 
 def merge_records(state,rows):
     held=state.setdefault('events',{})
@@ -123,11 +174,15 @@ def merge_records(state,rows):
         if old:
             rec['event_id']=old['event_id'];rec['source_record_id']=old['source_record_id']
             urls=notice_documents(old)+urls
+            retain_corrected_fields(old,rec)
             revisions=list(old['raw'].get('published_start_revisions',[]))
             if old['started_at']!=rec['started_at']:
-                revisions.append({key:old[key] for key in ('started_at','source_url','source_record_id','fetched_at')})
+                prior=old['raw'].get('retained_published_fields',{}).get('started_at',old)
+                revisions.append({'started_at':old['started_at'],
+                    **{key:prior[key] for key in ('source_url','source_record_id','fetched_at')}})
             if revisions: rec['raw']['published_start_revisions']=revisions
         if urls: rec['raw']['notice_documents']=list(dict.fromkeys(urls))
+        rec['raw'].setdefault('document_assertions',{document_address(rec['source_url']):assertions(rec)})
         C.merge(state,[rec])
 
 def run(get,now,state_path=STATE,out=None,text_of=None):

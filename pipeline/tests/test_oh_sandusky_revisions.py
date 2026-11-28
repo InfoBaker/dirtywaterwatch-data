@@ -158,3 +158,90 @@ def test_archive_precedes_parsing_even_when_document_is_unreadable(tmp_path, mon
     monkeypatch.setattr(S, 'parse_annual', fail)
     assert replay({ANNUAL[0]['source_url']: 'Unreadable annual table'},
                   tmp_path / 'state.json', tmp_path / 'out.json') == 1
+
+
+@pytest.mark.parametrize('cache_query', ['t=202611291506280', 'v=2&ts=3', 'ts=4&t=5&v=6'])
+@pytest.mark.parametrize('lose_state', [False, True])
+def test_revised_cache_query_keeps_saved_identity(tmp_path, cache_query, lose_state):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    write_json(out, {'records': copy.deepcopy(SAVED)})
+    url, text = INITIAL['source_url'], INITIAL['raw']['source_text']
+    assert replay({url: text}, state, out) == 0
+    if lose_state:
+        state.unlink()
+    revised_url = url.split('?')[0] + '?' + cache_query
+    corrected = re.sub(r'(:\s*)continuing\b', r'\1ended', text.replace('02:30 PM', '02:35 PM'))
+    corrected = corrected.replace('ended:', 'ended: 11/27/26 03:00 AM')
+    assert replay({revised_url: corrected}, state, out, LATER) == 0
+    rows = read_json(out)['records']
+    assert {r['event_id'] for r in rows} == {r['event_id'] for r in SAVED}
+    row = next(r for r in rows if r['event_id'] == INITIAL['event_id'])
+    assert row['source_record_id'] == INITIAL['source_record_id']
+    assert row['started_at'] == '2026-11-26T14:35:00'
+    assert row['ended_at'] == '2026-11-27T03:00:00'
+    assert all(i['rule'] != 'ongoing' for i in status.event_intervals(
+        row, 'OH', datetime.fromisoformat(LATER.replace('Z', '+00:00'))))
+
+
+@pytest.mark.parametrize('supplemental_first', [False, True])
+@pytest.mark.parametrize('lose_state', [False, True])
+def test_old_bound_initial_cannot_restore_superseded_values(tmp_path, supplemental_first, lose_state):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    write_json(out, {'records': copy.deepcopy(SAVED)})
+    url, text = INITIAL['source_url'], INITIAL['raw']['source_text']
+    supplemental = url.replace('CSO%20Event', 'CSO%20Supplemental')
+    later_text = text.replace('Initial', 'Supplemental')
+    assert replay({url: text, supplemental: later_text}, state, out) == 0
+    corrected = later_text.replace('02:30 PM', '02:35 PM')
+    corrected = corrected.replace('Sandusky Bay and Pipe Creek', 'Sandusky Bay')
+    assert replay({supplemental: corrected}, state, out, LATER) == 0
+    expected = next(r for r in read_json(out)['records'] if r['event_id'] == INITIAL['event_id'])
+    assert expected['started_at'] == '2026-11-26T14:35:00'
+    if lose_state:
+        state.unlink()
+    older_text = text.replace('Public Access Areas', 'Public  Access Areas')
+    docs = [(url, older_text), (supplemental, corrected)]
+    if supplemental_first:
+        docs.reverse()
+    for documents in [dict(docs), {url: older_text}]:
+        assert replay(documents, state, out, '2026-11-30T20:00:00Z') == 0
+        rows = read_json(out)['records']
+        assert {r['event_id'] for r in rows} == {r['event_id'] for r in SAVED}
+        row = next(r for r in rows if r['event_id'] == INITIAL['event_id'])
+        assert row['started_at'] == expected['started_at']
+        assert row['waterbody_text'] == expected['waterbody_text']
+        assert row['water_slugs'] == expected['water_slugs']
+        assert status.event_intervals(row, 'OH', datetime.fromisoformat(LATER.replace('Z', '+00:00'))) == status.event_intervals(expected, 'OH', datetime.fromisoformat(LATER.replace('Z', '+00:00')))
+
+
+def test_stale_reread_keeps_corrected_start_citation_for_next_revision(tmp_path):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    url, text = INITIAL['source_url'], INITIAL['raw']['source_text']
+    supplemental = url.replace('CSO%20Event', 'CSO%20Supplemental')
+    updated = text.replace('Initial', 'Supplemental')
+    assert replay({url: text, supplemental: updated}, state, out) == 0
+    updated = updated.replace('02:30 PM', '02:35 PM')
+    assert replay({supplemental: updated}, state, out, LATER) == 0
+    assert replay({url: text}, state, out, '2026-11-30T20:00:00Z') == 0
+    assert replay({supplemental: updated.replace('02:35 PM', '02:40 PM')}, state, out, '2026-12-01T20:00:00Z') == 0
+    row = read_json(out)['records'][0]
+    revision = row['raw']['published_start_revisions'][-1]
+    assert revision['started_at'] == '2026-11-26T14:35:00'
+    assert revision['source_url'] == supplemental
+    assert revision['fetched_at'] == LATER
+
+
+def test_document_address_retains_functional_query_parameters():
+    base = INITIAL['source_url'].split('?')[0]
+    assert S.document_address(base+'?id=1&t=9&v=3&ts=2') == base+'?id=1'
+    assert S.document_address(base+'?id=1') != S.document_address(base+'?id=2')
+
+
+def test_missing_annual_row_retains_saved_measurement(tmp_path):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    write_json(out, {'records': copy.deepcopy(SAVED)})
+    missing = ANNUAL[0]
+    text = annual_text().replace(missing['raw']['source_row'], '')
+    assert replay({missing['source_url']: text}, state, out) == 0
+    rows = read_json(out)['records']
+    assert next(r for r in rows if r['event_id'] == missing['event_id']) == missing
