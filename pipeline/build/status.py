@@ -3221,6 +3221,8 @@ class Resolver:
 
     def resolve(self, ev: dict) -> dict:
         out = self._resolve(ev)
+        from build.ca_ciwqs_place import apply as ciwqs_place
+        out = ciwqs_place(ev, out, self)
         hits = extent_hits(ev, self.waters, event_state(ev))
         if hits is not None:
             # an advisory the authority drew as an area or a line (West Virginia DEP's bloom map only,
@@ -5852,6 +5854,7 @@ def placement_stamp(waters, outfalls, discharger_towns, discharger_waters, rules
     import sys as _sys
     from build import redact as _redact
     from build import placement_cache as _pc
+    from build import ca_ciwqs_place as _ciwqs
     from ingest import hi_doh_cwb_events as _hi
     water_inputs = [(s, {k: sorted(set(w.get(k) or [])) if k in ("aliases", "slug_aliases") else w.get(k)
                         for k in PLACEMENT_WATER_KEYS}) for s, w in sorted(waters.items())]
@@ -5887,7 +5890,7 @@ def placement_stamp(waters, outfalls, discharger_towns, discharger_waters, rules
     fingerprints = {k: hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()
                     for k, v in inputs.items()}
     code = hashlib.sha256()
-    for f in (Path(__file__), Path(_redact.__file__), Path(_sys.modules["common"].__file__), Path(_hi.__file__), Path(_pc.__file__)):
+    for f in (Path(__file__), Path(_redact.__file__), Path(_sys.modules["common"].__file__), Path(_hi.__file__), Path(_pc.__file__), Path(_ciwqs.__file__)):
         code.update(f.read_bytes() if f.exists() else b"-")
     fingerprints["code"] = code.hexdigest()
     if parts is not None:
