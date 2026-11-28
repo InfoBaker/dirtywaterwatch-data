@@ -127,8 +127,13 @@ def trace(outfall, record, downstream, attrs, cap, rule):
     start=record['start_comid'];a=attrs.get(start) or {}
     # A broad legacy "tidal_at_outfall" also means estuary/coast: only known river channels qualify.
     if (a.get('tidal')!=1 or R.river_area(a) is not True or a.get('fcode')==R.COASTLINE_FCODE
-            or outfall.get('lat') is None or outfall.get('lon') is None
-            or (rule.get('name') and a.get('gnis_name') != rule['name'])):
+            or outfall.get('lat') is None or outfall.get('lon') is None):
+        return record
+    # A missing name cannot establish that this channel is outside the named rule.
+    # Fail the refresh so the trace driver retains the saved reach and retries.
+    if rule.get('name') and not a.get('gnis_name'):
+        raise ValueError('tidal river attributes unavailable at the starting flowline')
+    if rule.get('name') and a.get('gnis_name') != rule['name']:
         return record
     dist=int(math.ceil(min(rule['each_way_km'],cap)+5))
     up=upstream(start,dist)

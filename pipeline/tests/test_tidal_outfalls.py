@@ -204,7 +204,7 @@ def test_unnamed_outlet_order_uses_downstream_arm_only():
     assert {s['direction'] for s in a['segments']}=={'upstream','downstream'}
 
 
-@pytest.mark.parametrize('missing', ['upstream_row', 'upstream_tidal', 'upstream_area_type', 'downstream_row', 'start_row', 'start_tidal', 'start_area_type'])
+@pytest.mark.parametrize('missing', ['upstream_row', 'upstream_tidal', 'upstream_area_type', 'downstream_row', 'start_row', 'start_tidal', 'start_area_type', 'start_name'])
 def test_partial_attribute_refresh_preserves_saved_reach_and_retries(monkeypatch, tmp_path, missing):
     from datetime import timedelta
     from build import tidal_outfalls as T
@@ -238,6 +238,8 @@ def test_partial_attribute_refresh_preserves_saved_reach_and_retries(monkeypatch
         attrs.pop(2)
     elif missing == 'start_tidal':
         attrs[2]['tidal'] = None
+    elif missing == 'start_name':
+        attrs[2].pop('gnis_name')
     else:
         attrs[2]['wbarea_ftype'] = None
     _, cached = R.run_traces([o], 40, R.Budget(0,0), force=True, log=lambda msg:None)
