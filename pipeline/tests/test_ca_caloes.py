@@ -1,7 +1,9 @@
-"""Synthetic reports, containing no real contacts or customer identifiers."""
+"""Synthetic and trimmed saved reports, without real contacts or street addresses."""
 import io
 import json
 import zipfile
+from copy import deepcopy
+from pathlib import Path
 
 import pytest
 from ingest import ca_caloes as C
@@ -101,7 +103,7 @@ def test_explicit_link_requires_actual_target_and_unique_control():
 
 
 def test_exact_date_place_volume_link_not_city_or_similar_volume():
-    target = ciwqs(raw={})
+    target = ciwqs(raw={'municipality': 'Example City'})
     assert C.build([doc([legacy()])], FETCH, [], [target])[0]['duplicate_of'] == target['event_id']
     for bad in [dict(target, volume_gal=1201), dict(target, outfall_name='Example City'),
                 dict(target, started_at='2024-01-05T08:10:00-08:00')]:
@@ -432,3 +434,110 @@ def test_modern_quantity_inequality_keeps_substance_and_qualifier():
     assert a['material']=='Raw Sewage'
     assert a['volume_text']=='Raw Sewage >= 1200 Gallon(s) N/A Sewage'
     assert a['volume_gal'] is None
+
+
+def saved_review_document(sid):
+    # Trimmed saved agency rows and PDF text: no contacts or street addresses.
+    fixture = json.loads((Path(__file__).parent / 'fixtures/ca_caloes_review.json').read_text())[sid]
+    evidence = fixture['reports'][0]
+    return {**{k:v for k,v in evidence.items() if k != 'row'},
+            'rows': [e['row'] for e in fixture['reports'] if e['url'] == evidence['url']],
+            'details': {sid: fixture['details']}}
+
+
+@pytest.mark.parametrize('shortened', [False, True])
+@pytest.mark.parametrize('published_format', [False, True])
+def test_saved_260539_retains_pdf_and_original_after_degraded_read(shortened, published_format):
+    document = saved_review_document('26-0539')
+    previous = C.build([document], FETCH, [], [])
+    before = previous[0]
+    if published_format:
+        before['raw'].pop('pdf_reports', None)
+    assert before['waterbody_text'] == 'Storm Drain; Santa Cruz Harbor'
+    assert before['reported_at'] == '2026-02-02T20:53:00-08:00'
+    degraded = {**document, 'details': {}, 'fetched_at': '2026-11-29T17:00:00Z'}
+    if shortened:
+        degraded['rows'] = [row for row in document['rows'] if row['Original/Update'] == 'Update']
+    after = C.build([degraded], '2026-11-29T17:00:00Z', previous, [])[0]
+    for key in ('event_id', 'started_at', 'ended_at', 'reported_at', 'source_updated_at', 'waterbody_text'):
+        assert after[key] == before[key], key
+    for key in ('Description', 'pdf_text', 'pdf_source_url', '_pdf_field_sources'):
+        assert after['raw'][key] == before['raw'][key], key
+    assert [e['row'] for e in after['raw']['reports']] == [e['row'] for e in before['raw']['reports']]
+    assert len(C.build([degraded], FETCH, [after], [])[0]['raw']['reports']) == 2
+
+
+def test_same_workbook_update_only_keeps_original_report_clock():
+    original = modern()
+    update = modern(**{'Original/Update': 'Update', 'Created': '46297.5'})
+    old = C.build([doc([original, update])], FETCH, [], [])
+    new = C.build([doc([update])], FETCH, old, [])[0]
+    assert new['reported_at'] == old[0]['reported_at']
+    assert len(new['raw']['reports']) == 2
+
+
+@pytest.mark.parametrize('target_raw', [
+    {'municipality': 'Other City'},
+    {'municipality': 'Other City', 'caloes_control_number': '24-9999'},
+    {'municipality': 'Example City', 'caloes_control_number': '24-9999'},
+    {},
+])
+def test_fallback_needs_geographic_agreement_and_no_conflicting_control(target_raw):
+    target = ciwqs(raw=target_raw)
+    record = C.build([doc([legacy()])], FETCH, [], [target])[0]
+    assert record['duplicate_of'] is None
+    assert record['event_id'] == C.SOURCE_ID + ':24-0123'
+
+
+def test_saved_240022_legacy_gallons_and_qualified_quantity():
+    document = saved_review_document('24-0022')
+    record = C.build([document], FETCH, [], [])[0]
+    assert record['volume_gal'] == 1430
+    assert record['volume_text'] == '1430 Gal(s)'
+    qualified = deepcopy(document)
+    qualified['rows'][0]['1. Quantity'] = '< 1430'
+    assert C.build([qualified], FETCH, [], [])[0]['volume_gal'] is None
+
+
+def test_multiple_modern_substances_do_not_attribute_last_quantity_to_first():
+    quantity = 'Oil = 1200 Gallon(s) N/A Petroleum; Sewage = 15 Gallon(s) N/A Sewage'
+    record = C.build([doc([modern(**{'Substance/QTY/Measure/Rate/Type': quantity})])], FETCH, [], [])[0]
+    assert record['volume_gal'] is None
+    assert record['volume_text'] == quantity
+
+
+def test_pdf_revisions_retain_evidence_and_prefer_latest_read():
+    url = 'https://download.veoci.com/example/reports.pdf#page=1'
+    first = {'pdf_source_url': url, 'Description': 'Sewage entered Example Creek.',
+             'Incident Date': '10/01/2026', '_pdf_field_sources': {'Incident Date': url}}
+    changed = {**first, 'Description': 'Sewage entered Example Bay.'}
+    records = []
+    for fields in (first, changed, first):
+        records = C.build([doc([modern()], details={'26-0123': fields})], FETCH, records, [])
+        assert records[0]['raw']['Description'] == fields['Description']
+    assert len(records[0]['raw']['pdf_reports']) == 2
+    partial = {'pdf_source_url': url, 'CAUSE': 'Blockage', '_pdf_field_sources': {'CAUSE': url}}
+    record = C.build([doc([modern()], details={'26-0123': partial})], FETCH, records, [])[0]
+    assert record['raw']['Description'] == first['Description']
+    assert record['raw']['_pdf_field_sources'] == {'Incident Date': url, 'CAUSE': url}
+    assert record['started_at'] == '2026-10-01'
+    assert record['ended_at'] is None
+
+
+def test_fallback_rejects_conflicting_county_even_when_city_matches():
+    target = ciwqs(raw={'municipality': 'Example City', 'county': 'Other County'})
+    assert C.build([doc([legacy()])], FETCH, [], [target])[0]['duplicate_of'] is None
+
+
+def test_pdf_read_is_independent_of_control_missing_from_shortened_workbook():
+    document = saved_review_document('26-0539')
+    old = C.build([document], FETCH, [], [])
+    addition = {'Description': 'Sewage entered Example Bay.',
+                'pdf_source_url': 'https://download.veoci.com/example/later.pdf#page=2'}
+    partial = {**document, 'rows': [], 'details': {'26-0539': addition}}
+    record = C.build([partial], FETCH, old, [])[0]
+    assert record['raw']['Description'] == addition['Description']
+    assert record['raw']['reports'] == old[0]['raw']['reports']
+    assert len(record['raw']['pdf_reports']) == 2
+    assert record['reported_at'] == old[0]['reported_at']
+    assert record['event_id'] == old[0]['event_id']

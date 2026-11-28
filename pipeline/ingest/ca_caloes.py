@@ -241,7 +241,7 @@ def water_evidence(row):
 
 
 def numeric_gallons(qty, unit):
-    if text(unit).lower() not in {'gallon(s)', 'gallons', 'gallon', 'gal'}:
+    if text(unit).lower() not in {'gallon(s)', 'gallons', 'gallon', 'gal', 'gal(s)'}:
         return None
     v = text(qty)
     if not re.fullmatch(r'(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?',v):
@@ -255,7 +255,7 @@ def substance(row):
         # Keep inequalities, rate, type and multiple substances verbatim. Updates are
         # not a total; even an exact number may be an additional or daily quantity.
         material = re.split(r'\s[=<>]+\s', modern, maxsplit=1)[0]
-        match = re.fullmatch(r'.+? = ([\d,.]+)\s+Gallon\(s\)\s+N/A\s+Sewage', modern, re.I)
+        match = re.fullmatch(r'[^=<>;]+ = ([\d,.]+)\s+Gallon\(s\)\s+N/A\s+Sewage', modern, re.I)
         gallons = numeric_gallons(match[1], 'gallons') if match and row.get('Original/Update') == 'Original' else None
         return material, modern, gallons
     parts = [(text(row.get(f'{i}. Substance')), text(row.get(f'{i}. Quantity')),
@@ -274,10 +274,16 @@ def norm_place(v):
     return re.sub(r'\W+', ' ', text(v).casefold()).strip()
 
 
-def link_ciwqs(records, targets):
-    """Unique explicit IDs first; otherwise exact local incident date, location, total.
+def municipality(raw):
+    name = norm_place(raw.get('municipality') or raw.get('City') or raw.get('city') or raw.get('CITY'))
+    return name if name not in {'', 'unknown', 'na', 'n a', 'none', 'unincorporated'} else None
 
-    A city/agency alone is insufficient. Never manufacture an absent target record.
+
+def link_ciwqs(records, targets):
+    """Unique explicit IDs first; otherwise exact date, location, municipality, total.
+
+    Conflicting controls or counties exclude fallback candidates. A city/agency
+    alone is insufficient. Never manufacture an absent target record.
     Ambiguous matches remain separate, with candidate IDs for review.
     """
     targets = [t for t in targets if t.get('source_id') in CIWQS_SOURCES]
@@ -290,7 +296,7 @@ def link_ciwqs(records, targets):
         return target['event_id']
     # Index the historical and current snapshots once. Repeatedly scanning the
     # full CIWQS history for every control makes an otherwise cached read slow.
-    by_control, by_spill, by_facts = defaultdict(dict), defaultdict(dict), defaultdict(dict)
+    by_control, by_spill, by_facts = defaultdict(dict), defaultdict(dict), defaultdict(list)
     for target in targets:
         traw = target.get('raw') or {}
         eid = canonical(target)
@@ -301,8 +307,9 @@ def link_ciwqs(records, targets):
         start = target.get('started_at')
         place = norm_place(target.get('outfall_name') or traw.get('location_name'))
         volume = target.get('volume_gal')
-        if start and place and volume is not None:
-            by_facts[start[:10], place, volume][eid] = 'the same incident date, exact location and stated total gallons'
+        city = municipality(traw)
+        if start and place and city and volume is not None:
+            by_facts[start[:10], place, city, volume].append((eid, controls, traw))
     for r in records:
         r['duplicate_of'] = None
         raw = r['raw']
@@ -316,7 +323,15 @@ def link_ciwqs(records, targets):
                 explicit.setdefault(eid, basis)
         start = r.get('started_at')
         place = norm_place(raw.get('Location'))
-        exact = by_facts.get(((start or '')[:10], place, r.get('volume_gal')), {})
+        exact = {}
+        for eid, controls, traw in by_facts.get(((start or '')[:10], place, municipality(raw), r.get('volume_gal')), []):
+            if any(control(c) != r['source_record_id'] for c in controls):
+                continue
+            county = norm_place(raw.get('county') or raw.get('County'))
+            target_county = norm_place(traw.get('county') or traw.get('COUNTY'))
+            if county and target_county and county != target_county:
+                continue
+            exact[eid] = 'the same incident date, exact location, municipality and stated total gallons'
         matches = explicit or exact
         if len(matches) == 1:
             eid, basis = next(iter(matches.items()))
@@ -568,39 +583,70 @@ def read_pdf(content, url):
     return result
 
 
+def saved_pdf_reports(raw):
+    """Read attachment evidence, including snapshots published before it was separate."""
+    if 'pdf_reports' in raw:
+        return deepcopy(raw['pdf_reports'])
+    if not raw.get('pdf_source_url'):
+        return []
+    fields = set(raw.get('_pdf_field_sources', {})) | {
+        'pdf_text', 'pdf_source_url', 'pdf_reported_at', 'pdf_fetched_at',
+        'pdf_published_at', '_pdf_field_sources', 'Description', 'Incident Date',
+        'Time', 'Water Way', 'Location', 'CAUSE', 'Responsible Party',
+        'reporter_contact', 'responsible_party_as_published', 'known_impact'}
+    return [{k:deepcopy(v) for k,v in raw.items() if k in fields}]
+
+
+def retain_evidence(evidence, key):
+    # Repeated reads replace identical evidence's fetch metadata, while missing
+    # rows and older versions remain available with their original citations.
+    unique = {}
+    for item in evidence:
+        identity = key(item)
+        unique.pop(identity, None)
+        unique[identity] = item
+    return list(unique.values())
+
+
 def build(documents, fetched_at, previous, targets):
-    grouped = defaultdict(list)
-    successful_urls = {d['url'] for d in documents}
+    grouped, pdfs = defaultdict(list), defaultdict(list)
+    touched = {control(row.get('Control#') or row.get('Control #'))
+               for d in documents for row in d['rows']}
+    touched.update(sid for d in documents for sid in d.get('details', {}))
     for old in previous:
-        for evidence in old['raw'].get('reports', []):
-            if evidence['url'] not in successful_urls:
-                grouped[old['source_record_id']].append(deepcopy(evidence))
+        sid = old['source_record_id']
+        if sid in touched:
+            grouped[sid].extend(deepcopy(old['raw'].get('reports', [])))
+            pdfs[sid].extend(saved_pdf_reports(old['raw']))
     for document in documents:
+        for sid, details in document.get('details', {}).items():
+            pdfs[sid].append({**deepcopy(details),
+                             **{k:document[k] for k in ('pdf_fetched_at', 'pdf_published_at') if k in document}})
         for row in document['rows']:
             sid = control(row.get('Control#') or row.get('Control #'))
             if sid:
                 grouped[sid].append({'row': row, 'url': document['url'],
                                      'published_at': document.get('published_at'),
                                      'file_updated_at': document.get('file_updated_at'),
-                                     'details': {**document.get('details', {}).get(sid, {}),
-                                                 **({k:document.get(k) for k in ('pdf_fetched_at','pdf_published_at')}
-                                                    if document.get('details', {}).get(sid) else {})},
                                      'fetched_at': document.get('fetched_at', fetched_at)})
     out = {r['source_record_id']: deepcopy(r) for r in previous}
     for sid, reports in grouped.items():
+        reports = retain_evidence(reports, lambda x: (x['url'], json.dumps(x['row'], sort_keys=True)))
+        details = retain_evidence(pdfs[sid], lambda x: json.dumps(
+            {k:v for k,v in x.items() if k not in ('pdf_fetched_at', 'pdf_published_at')}, sort_keys=True))
         # Blank update cells are not a negative finding. Eligibility is across the
         # control's published rows, not a guessed forward-fill of adjacent records.
-        if not any(sewage(x['row']) for x in reports) or not any(water_evidence(x['row']) or water_evidence(x.get('details') or {}) for x in reports):
+        if not any(sewage(x['row']) for x in reports) or not any(water_evidence(x) for x in [r['row'] for r in reports] + details):
             continue
-        reports = sorted(reports, key=lambda x: (row_time(x['row']) or '', x['url'], json.dumps(x['row'], sort_keys=True)))
-        merged = {k:v for k,v in (out.get(sid, {}).get('raw') or {}).items()
-                  if k in ('Incident Date', 'Time', 'Water Way', 'Location', 'CAUSE', 'Responsible Party',
-                           'pdf_text', 'pdf_source_url', 'pdf_reported_at', 'reporter_contact',
-                           'responsible_party_as_published', 'known_impact', 'pdf_fetched_at', 'pdf_published_at', '_pdf_field_sources')}
+        reports = sorted(reports, key=lambda x: (row_time(x['row']) or '', x['url']))
+        merged = {}
         for evidence in reports:
             merged.update({k:v for k,v in evidence['row'].items() if text(v)})
-        for evidence in reports:
-            merged.update(evidence.get('details') or {})
+        for fields in details:
+            sources = {**merged.get('_pdf_field_sources', {}), **fields.get('_pdf_field_sources', {})}
+            merged.update({k:v for k,v in fields.items() if text(v)})
+            if sources:
+                merged['_pdf_field_sources'] = sources
         start, precision = local_time(merged.get('Incident Date'), merged.get('Time'))
         original = [x for x in reports if x['row'].get('Original/Update', 'Original').lower() == 'original']
         reported = next((row_time(x['row']) for x in original if row_time(x['row'])), None)
@@ -613,16 +659,18 @@ def build(documents, fetched_at, previous, targets):
         if impact and re.search(r'\b(?:creek|river|lake|ocean|bay|reservoir|stream|canal|pond|lagoon|sound|estuary|harbor|harbour)\b', impact, re.I):
             water_names.append(impact)
         narrated = None
-        for evidence in reversed(reports):
-            narrated = narrative_water(evidence.get('details') or {}) or narrative_water(evidence['row'])
+        for evidence in reversed([r['row'] for r in reports] + details):
+            narrated = narrative_water(evidence)
             if narrated:
                 break
         if narrated:
             water_names.append(narrated[0])
         water_name = '; '.join(dict.fromkeys(n for n in water_names if n)) or None
-        # Full PDF text is retained once per event, not repeated on every update row.
+        # Attachment evidence stays separate from workbook rows, so a shortened
+        # workbook or unreadable PDF cannot remove earlier published evidence.
         row_evidence = [{k:v for k,v in evidence.items() if k != 'details'} for evidence in reports]
-        raw = {**merged, 'reports': row_evidence, 'county': merged.get('County'), 'municipality': merged.get('City'),
+        raw = {**merged, 'reports': row_evidence, 'pdf_reports': details,
+               'county': merged.get('County'), 'municipality': merged.get('City'),
                'time_zone': 'America/Los_Angeles',
                'reached_water': any(text(x['row'].get('Water?') or x['row'].get('Water')).lower() in ('yes','y','true') for x in reports),
                '_time_basis': 'Pacific local time as published; dates without a time stay dates.',
