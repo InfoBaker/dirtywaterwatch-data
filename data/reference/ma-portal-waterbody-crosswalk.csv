@@ -37,8 +37,11 @@ LYNN HARBOR,lynn-harbor-ma,high,
 NAHANT BAY,nahant-bay-ma,high,
 SAUGUS RIVER,saugus-river-ma,high,
 GLOUCESTER HARBOR,gloucester-harbor-ma,high,
-INNER HARBOR,gloucester-harbor-ma,medium,Gloucester CSO records
-HARBOR COVE,gloucester-harbor-ma,medium,Gloucester
+INNER HARBOR,,none,"a bare name several harbors carry (Boston, Gloucester, Falmouth): placed only by the reporting town's row below"
+INNER HARBOR@GLOUCESTER,gloucester-harbor-ma,medium,Gloucester CSO and SSO records ('Inner harbor (SSO 009)'): Gloucester's inner harbor is part of gloucester-harbor-ma
+INNER HARBOR@BOSTON,boston-inner-harbor-ma,medium,Boston's Inner Harbor: the record boston-inner-harbor-ma
+HARBOR COVE,,none,a bare generic name: placed only by the reporting town's row below
+HARBOR COVE@GLOUCESTER,gloucester-harbor-ma,medium,Gloucester's Harbor Cove opens on Gloucester Harbor
 SALEM SOUND,,none,no slug (salem-harbor-ma is nearby)
 SANDY BAY,sandy-bay-ma,high,Rockport
 MANCHESTER BAY,,none,no slug
