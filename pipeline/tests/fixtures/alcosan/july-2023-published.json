@@ -1,0 +1,202 @@
+[
+  {
+    "event_id": "pa-alcosan:soak-20230703T1432",
+    "source_id": "pa-alcosan",
+    "source_record_id": "soak-20230703T1432",
+    "parent_event_id": null,
+    "event_type": "cso",
+    "status": "ended",
+    "discharger_id": "pa-alcosan",
+    "discharger_name": "Allegheny County Sanitary Authority (ALCOSAN)",
+    "npdes_permit": "PA0025984",
+    "outfall_id": null,
+    "outfall_name": null,
+    "waterbody_text": "Allegheny, Monongahela and Ohio rivers (ALCOSAN service area, system-wide)",
+    "water_slugs": [
+      "allegheny-river-pa",
+      "monongahela-river-pa",
+      "ohio-river-pa"
+    ],
+    "water_match": "inferred",
+    "lat": null,
+    "lon": null,
+    "coord_source": null,
+    "coord_precision_m": null,
+    "started_at": "2023-07-03T14:32:00-04:00",
+    "ended_at": null,
+    "time_precision": "minute",
+    "reported_at": null,
+    "published_at": null,
+    "source_updated_at": null,
+    "fetched_at": "2026-11-28T15:46:09Z",
+    "material": null,
+    "volume_gal": null,
+    "volume_text": null,
+    "estimate_flag": "unknown",
+    "authority": "ALCOSAN sewer overflow advisories",
+    "advice_text": "Overflows have ceased; Waterways may still be impaired.",
+    "advice_window_hours": 48,
+    "advice_window_basis": "ALCOSAN advisory log (Dry = Out + 48 h)",
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+    "raw": {
+      "entries": [
+        {
+          "alert_date": "",
+          "status": "Overflows are in effect; Minimize contact with waterways",
+          "in": "07/03/2023 - 02:32 pm",
+          "out": null,
+          "dry": null,
+          "stage": "effect"
+        },
+        {
+          "alert_date": "",
+          "status": "Overflows have ceased; Waterways may still be impaired.",
+          "in": "07/03/2023 - 02:32 pm",
+          "out": "07/03/2033 - 04:33 pm",
+          "dry": null,
+          "stage": "ceased"
+        }
+      ],
+      "stage": "ceased",
+      "dry_at": null,
+      "time_corrections": [],
+      "entry_problems": [
+        {
+          "alert_date": "",
+          "status": "Overflows have ceased; Waterways may still be impaired.",
+          "problem": "out: out: year 2033 is outside annual archive 2023; not used"
+        }
+      ],
+      "system_wide": true,
+      "water_basis": "The SOAK log is one system-wide status for the ALCOSAN service area, not per outfall; the three rivers at Pittsburgh are inferred from that scope.",
+      "timezone_note": "The log states no time zone; times are read as America/New_York.",
+      "time_zone": "America/New_York",
+      "alert_dates_note": "Alert dates are the posting days (day only); overnight changes are posted at 8 a.m.",
+      "archive_entries": [
+        {
+          "alert_date": "",
+          "status": "Overflows are in effect; Minimize contact with waterways",
+          "in": "07/03/2023 - 02:32 pm",
+          "out": null,
+          "dry": null,
+          "archive_year": 2023,
+          "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+          "notification_id": "1044812535023038",
+          "sent_at": null,
+          "message_body": "Overflows are in effect; Minimize contact with waterways In: 07/03/2023 - 02:32 pm",
+          "archive_row": 52,
+          "fetched_at": "2026-11-28T15:46:09Z"
+        },
+        {
+          "alert_date": "",
+          "status": "Overflows have ceased; Waterways may still be impaired.",
+          "in": "07/03/2023 - 02:32 pm",
+          "out": "07/03/2033 - 04:33 pm",
+          "dry": null,
+          "archive_year": 2023,
+          "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+          "notification_id": "1044949973979148",
+          "sent_at": null,
+          "message_body": "Overflows have ceased; Waterways may still be impaired. In: 07/03/2023 - 02:32 pm Out: 07/03/2033 - 04:33 pm",
+          "archive_row": 41,
+          "fetched_at": "2026-11-28T15:46:09Z"
+        }
+      ],
+      "source_urls": [
+        "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2"
+      ],
+      "archive_note": "Annual SOAK advisories describe the whole system. They do not establish which outfalls spilled. Effective times are not posting times."
+    },
+    "parse_error": "overflows ceased but no readable Out time in any entry of this period; : out: out: year 2033 is outside annual archive 2023; not used",
+    "duplicate_of": null
+  },
+  {
+    "event_id": "pa-alcosan:soak-unparsed-2023-1044812535060897",
+    "source_id": "pa-alcosan",
+    "source_record_id": "soak-unparsed-2023-1044812535060897",
+    "parent_event_id": null,
+    "event_type": "unknown",
+    "status": "ended",
+    "discharger_id": "pa-alcosan",
+    "discharger_name": "Allegheny County Sanitary Authority (ALCOSAN)",
+    "npdes_permit": "PA0025984",
+    "outfall_id": null,
+    "outfall_name": null,
+    "waterbody_text": "Allegheny, Monongahela and Ohio rivers (ALCOSAN service area, system-wide)",
+    "water_slugs": [
+      "allegheny-river-pa",
+      "monongahela-river-pa",
+      "ohio-river-pa"
+    ],
+    "water_match": "inferred",
+    "lat": null,
+    "lon": null,
+    "coord_source": null,
+    "coord_precision_m": null,
+    "started_at": null,
+    "ended_at": "2023-07-03T16:33:00-04:00",
+    "time_precision": "minute",
+    "reported_at": null,
+    "published_at": null,
+    "source_updated_at": null,
+    "fetched_at": "2026-11-28T15:46:09Z",
+    "material": null,
+    "volume_gal": null,
+    "volume_text": null,
+    "estimate_flag": "unknown",
+    "authority": "ALCOSAN sewer overflow advisories",
+    "advice_text": "System is in dry weather operation; No advisories are in effect",
+    "advice_window_hours": 48,
+    "advice_window_basis": "ALCOSAN advisory log (Dry = Out + 48 h)",
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+    "raw": {
+      "entries": [
+        {
+          "alert_date": "",
+          "status": "System is in dry weather operation; No advisories are in effect",
+          "in": "07/03/02023 - 02:32 pm",
+          "out": "07/03/2023 - 04:33 pm",
+          "dry": "07/05/2023 - 04:33 pm",
+          "stage": "dry"
+        }
+      ],
+      "stage": "dry",
+      "dry_at": "2023-07-05T16:33:00-04:00",
+      "time_corrections": [],
+      "entry_problems": [
+        {
+          "alert_date": "",
+          "status": "System is in dry weather operation; No advisories are in effect",
+          "problem": "in: unreadable date in '07/03/02023 - 02:32 pm'"
+        }
+      ],
+      "system_wide": true,
+      "water_basis": "The SOAK log is one system-wide status for the ALCOSAN service area, not per outfall; the three rivers at Pittsburgh are inferred from that scope.",
+      "timezone_note": "The log states no time zone; times are read as America/New_York.",
+      "time_zone": "America/New_York",
+      "alert_dates_note": "Alert dates are the posting days (day only); overnight changes are posted at 8 a.m.",
+      "archive_entries": [
+        {
+          "alert_date": "",
+          "status": "System is in dry weather operation; No advisories are in effect",
+          "in": "07/03/02023 - 02:32 pm",
+          "out": "07/03/2023 - 04:33 pm",
+          "dry": "07/05/2023 - 04:33 pm",
+          "archive_year": 2023,
+          "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2",
+          "notification_id": "1044812535060897",
+          "sent_at": null,
+          "message_body": "System is in dry weather operation; No advisories are in effect In: 07/03/02023 - 02:32 pm Out: 07/03/2023 - 04:33 pm Dry: 07/05/2023 - 04:33 pm",
+          "archive_row": 51,
+          "fetched_at": "2026-11-28T15:46:09Z"
+        }
+      ],
+      "source_urls": [
+        "https://www.alcosan.org/docs/default-source/cso-advisories/cso-alerts-2023.pdf?sfvrsn=ca025eee_2"
+      ],
+      "archive_note": "Annual SOAK advisories describe the whole system. They do not establish which outfalls spilled. Effective times are not posting times."
+    },
+    "parse_error": "no readable In time in any entry of this period; : in: unreadable date in '07/03/02023 - 02:32 pm'",
+    "duplicate_of": null
+  }
+]

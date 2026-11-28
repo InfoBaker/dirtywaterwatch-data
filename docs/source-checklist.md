@@ -1069,7 +1069,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
 | `pa-alcosan-news-advisories` | ALCOSAN news posts for non-routine discharges (e.g. 2026-03-06 plant power outage) | used | fetched | events | Off-season and non-CSO discharges appear only as news posts; poll the ALCOSAN news listing. |
-| `pa-alcosan-soak-log` | ALCOSAN Sewer Overflow Advisory Key (SOAK) online overflow log | used | fetched | events | Best PA event record: real start/end times for every overflow period, three-stage wording, season-long history. HTML scrape only; one system-wide status, not per outfall. |
+| `pa-alcosan-soak-log` | ALCOSAN Sewer Overflow Advisory Key (SOAK) log and annual alert archives | used | fetched | events | We read the current SOAK log and annual alert PDFs from 2015 in the same feed. One advisory covers the ALCOSAN system; it does not establish which outfalls spilled. Source time errors remain flagged, and missing ends stay missing. |
 | `pa-dep-cso-faq` | PA DEP Combined Sewer Overflows FAQ (Dec 14, 2020, v1.0) | used | fetched | law | DEP's own statement of what CSO notification means in PA. |
 | `pa-dep-cso-program-page` | PA DEP Combined Sewer Overflows program page | used | fetched | permits | Program context and the link to the statewide permittee list. |
 | `pa-dep-cso-status-spreadsheet` | PA DEP CSO Status Spreadsheet (existing and former CSO permittees) | used | fetched | permits | Authoritative state list of CSO permittees and outfall counts; basis of dischargers.json. |
