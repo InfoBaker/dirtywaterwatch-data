@@ -75,6 +75,56 @@ def tomorrow(monkeypatch):
     monkeypatch.setattr(C, 'now_iso', lambda: '2026-11-29T17:00:00Z')
 
 
+@pytest.mark.parametrize('prior_validators', [False, True])
+@pytest.mark.parametrize('pdf_failure', ['http', 'decode'])
+def test_pdf_failure_refetches_workbook_for_narrative_only_control(
+        run_env, monkeypatch, prior_validators, pdf_failure):
+    pdf = URL.replace('.xlsx', '.pdf')
+    if prior_validators:
+        saved([])
+        C.write_state({'files': {URL: {'etag': 'old', 'last_modified': 'old',
+                                      'fetched_at': '2026-11-27T17:00:00Z'}}})
+    first = Session(changed=[URL], failed=[pdf] if pdf_failure == 'http' else [])
+    setup_pull(monkeypatch, first)
+    row = legacy(**{'Water?': 'No', 'Water Way': ''})
+    monkeypatch.setattr(C, 'read_rows', lambda content: [row] if b'2024' in content else [
+        legacy(**{'Control#': '25-0123'})])
+    if pdf_failure == 'decode':
+        def invalid_pdf(*args):
+            raise ValueError('invalid PDF')
+        monkeypatch.setattr(C, 'read_pdf', invalid_pdf)
+    assert C.main([]) == 1
+    assert [r['source_record_id'] for r in records()] == ['25-0123']
+    partial_state = C.read_json(C.STATE_FILE, {})
+    monkeypatch.setattr(C.requests, 'Session', lambda: pytest.fail('retried before due'))
+    assert C.main([]) == 0
+
+    tomorrow(monkeypatch)
+    recovered = Session()
+    monkeypatch.setattr(C.requests, 'Session', lambda: recovered)
+    monkeypatch.setattr(C, 'read_pdf', lambda *args: {
+        '24-0123': {'Description': 'Sewage threatens Example Creek.',
+                    'pdf_source_url': pdf + '#page=1'}})
+    assert C.main([]) == 0
+    result = records()
+    assert [r['source_record_id'] for r in result] == ['24-0123', '25-0123']
+    assert result[0]['raw']['Description'] == 'Sewage threatens Example Creek.'
+    assert result[0]['raw']['threatens_water'] is True
+    assert result[0]['raw']['reports'][0]['row'] == row
+    assert URL not in partial_state['files']
+    assert partial_state['last_attempt_at'] == FETCH
+    assert next(kw['headers'] for url, kw in recovered.calls if url == URL) == {}
+
+    monkeypatch.setattr(C, 'now_iso', lambda: '2026-11-30T17:00:00Z')
+    unchanged = Session()
+    monkeypatch.setattr(C.requests, 'Session', lambda: unchanged)
+    monkeypatch.setattr(C, 'read_rows', lambda *args: pytest.fail('unchanged workbook decoded'))
+    monkeypatch.setattr(C, 'read_pdf', lambda *args: pytest.fail('unchanged PDF decoded'))
+    assert C.main([]) == 0
+    assert records() == result
+    assert all(kw['headers']['If-None-Match'] for _, kw in unchanged.calls[2:])
+
+
 def test_restore_unchanged_decodes_nothing_and_changed_decodes_only_itself(run_env, monkeypatch):
     setup_pull(monkeypatch, Session())
     assert C.main([]) == 0
@@ -142,7 +192,11 @@ def test_failures_preserve_records_and_daily_attempt_clock(run_env, monkeypatch,
     monkeypatch.setattr(C.requests, 'Session', lambda: pytest.fail('failed attempt retried too soon'))
     assert C.main([]) == 0
     assert records() == previous
-    assert C.read_json(C.STATE_FILE, {})['files'][URL]['etag'] == 'v1'
+    files = C.read_json(C.STATE_FILE, {})['files']
+    if failure == 'dashboard':
+        assert files[URL]['etag'] == 'v1'
+    else:
+        assert URL not in files
 
 
 def test_validator_budget_is_enforced_without_replacing_good_state(run_env):
@@ -186,7 +240,7 @@ def test_partial_success_keeps_failed_records_and_commits_only_read_validators(r
     assert records()[0]['raw']['reports'][-1]['row']['CAUSE'] == 'Changed workbook cause'
     assert records()[1] == previous[1]
     files = C.read_json(C.STATE_FILE, {})['files']
-    assert files[URL]['etag'] == 'v2' and files[other]['etag'] == 'v1'
+    assert files[URL]['etag'] == 'v2' and other not in files
 
 
 def test_build_failure_does_not_acknowledge_changed_file(run_env, monkeypatch):

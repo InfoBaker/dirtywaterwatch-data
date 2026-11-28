@@ -805,6 +805,11 @@ def fetch_documents(sess, since_year, validators):
                 document.update(details=details or {}, pdf_url=pdf['url'], pdf_fetched_at=pdf_at,
                                 pdf_published_at=pdf.get('published_at'))
         except Exception as exc:  # preserve successful files and last-known events
+            # Excluded rows are not saved in events. If this workbook or its
+            # companion failed, a later 304 could hide rows that need the PDF
+            # to qualify. Drop even older validators so the next due pull reads
+            # the workbook unconditionally; keep the daily attempt clock.
+            validators.pop(file['url'], None)
             failures.append({'url': attempted_url, 'error': error_text(exc)})
     if not documents and not failures:
         raise ValueError('no public spreadsheets in the requested year range')
