@@ -32,7 +32,7 @@ def test_reported_volume_duration_sample_time_water_and_no_invented_end():
     e=next(e for e in read() if e['npdes_permit']=='CA0079111')
     assert e['outfall_id']=='006'
     assert e['sampled_at']=='2026-01-04T18:00:00-08:00'
-    assert e['started_at']==e['sampled_at']
+    assert e['started_at'] is None
     assert e['raw']['date_basis']=='Source sampling date and time; not a confirmed discharge start.'
     assert e['time_precision']=='minute'
     assert e['raw']['time_zone']=='America/Los_Angeles'
@@ -50,7 +50,7 @@ def test_reported_volume_duration_sample_time_water_and_no_invented_end():
 def test_ebmud_units_monthly_mark_and_no_rate_as_volume():
     events=read()
     month=next(e for e in events if e['time_precision']=='month' and e['outfall_id']=='003')
-    assert month['started_at']=='2026-01-01'
+    assert month['started_at'] is None
     assert month['ended_at'] is None
     assert month['volume_text']=='4.1 MGM (Monthly Discharge)'
     assert month['volume_gal']==4100000
@@ -113,6 +113,8 @@ def test_exact_cross_source_links_and_month_context_without_fuzzy_date_matches()
     target=copy.deepcopy(esmr)
     target.update(event_id='ca-swrcb-ciwqs-spills-flatfile:123',source_id='ca-swrcb-ciwqs-spills-flatfile',source_record_id='123')
     target['raw']={}
+    target['started_at']=esmr['sampled_at']
+    target.pop('sampled_at', None)
     # A sample timestamp is not evidence of an exact incident start.
     M.link_records([esmr],[target])
     assert esmr['duplicate_of'] is None

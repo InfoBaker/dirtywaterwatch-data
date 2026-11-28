@@ -144,10 +144,14 @@ def resolve(row, outfalls):
     return permit, kind, of, outfalls[(permit, of)]
 
 
+def rejected(row):
+    return bool({'R', 'U'} & set(re.split(r'[,;\s]+', text(row.get('qa_codes')))))
+
+
 def usable(row):
     n = number(row.get('result'))
     return (n is not None and n > 0 and text(row.get('qualifier')) in {'', '=', '>', '>='}
-            and not ({'R', 'U'} & set(re.split(r'[,;\s]+', text(row.get('qa_codes'))))))
+            and not rejected(row))
 
 
 def precision(row):
@@ -169,7 +173,7 @@ def eligible(row):
     return str(row.get('facility_place_id')) in {'215234', '213889', '236598'} and method in {'', 'daily average (mean)'}
 
 
-def normalize(rows, resource_id):
+def normalize(rows, resource_id, previous_ids=()):
     outfalls, operators = registry()
     groups, excluded, latest = defaultdict(list), Counter(), {}
     for original in rows:
@@ -185,15 +189,15 @@ def normalize(rows, resource_id):
         when, prec, note = sample(row)
         monthly = precision(row) == 'month'
         if monthly and when and (usable(row) or
-                (number(row.get('result')) == 0 and text(row.get('qualifier')) in {'', '='})):
+                (number(row.get('result')) == 0 and not rejected(row) and text(row.get('qualifier')) in {'', '='})):
             ym = when[:7]
             key = f'{permit}|{of}'
             if key not in latest or latest[key]['month'] <= ym:
                 prev = latest.get(key, {})
                 latest[key] = {'month': ym, 'discharged': usable(row) or
                                (prev.get('month') == ym and prev.get('discharged', False))}
-        if not usable(row):
-            continue
+        # Group even explicit zero/rejected results so an existing identity can
+        # be corrected instead of being mistaken for an absent source row.
         # A common-outlet day is one monitoring record even when its tributaries
         # have their own measurements. Otherwise preserve the source clock.
         key_date = (when[:7] if monthly else when) if when else str(row.get('sampling_date')) + '|' + str(row.get('sampling_time'))
@@ -205,19 +209,24 @@ def normalize(rows, resource_id):
         # Stable ordering prevents a datastore reload from changing selected values.
         values.sort(key=lambda r: (text(r.get('location')), text(r.get('parameter')),
                                    text(r.get('calculated_method')), str(r.get('result')), str(r.get('smr_document_id'))))
+        srid = f'{facility}:{of}:{mode}:{key_date}'
+        accepted = [v for v in values if usable(v)]
+        explicit = any(number(v.get('result')) is not None or
+                       rejected(v) for v in values)
+        if not accepted and (f'{SOURCE_ID}:{srid}' not in previous_ids or not explicit):
+            continue
         row = values[0]
         _, kind, _, outlet = resolve(row, outfalls)
         sampled, prec, note = sample(row)
-        started = key_date + '-01' if mode == 'month' and sampled else sampled
         if mode == 'month':
             prec = 'month'
         elif permit == 'CA0038539' and sampled:
-            started, prec = key_date, 'day'
+            prec = 'day'
         # Keep every distinct source result. Conflicting totals are not summed or
         # resolved by an unstable CKAN row number or an undocumented document order.
-        durations = [v for v in values if v['parameter'] == 'Duration of Discharge' or
+        durations = [v for v in accepted if v['parameter'] == 'Duration of Discharge' or
                      (v['parameter'] == 'Flow' and text(v['units']).lower() in {'minutes', 'seconds', 'hours'})]
-        volumes = [v for v in values if v['parameter'] in {'Flow', 'Discharge Volume'} and v not in durations]
+        volumes = [v for v in accepted if v['parameter'] in {'Flow', 'Discharge Volume'} and v not in durations]
         if permit == 'CA0038539':
             volumes = [v for v in volumes if v['location'].upper() == 'EFF-001B']
         totals = {(str(v['result']), v['units'], text(v.get('qualifier'))): v for v in volumes
@@ -252,7 +261,8 @@ def normalize(rows, resource_id):
                'duration_results': durations,
                'duration_text': '; '.join(sorted({f"{v['result']} {v['units']}" +
                     (' (source parameter: Flow)' if v['parameter'] == 'Flow' else '') for v in durations})) or None,
-               'discharged': True, 'volume_conversion': conversion,
+               'monitoring_only': True, 'discharged': bool(accepted), 'volume_conversion': conversion,
+               'result_state': 'positive' if accepted else 'withdrawn',
                'outfall_basis': {'source': 'State Water Board permit, Table 1' if outlet.get('coords_source_url') else 'EPA ICIS-NPDES outfall registry', 'url': outlet.get('coords_source_url') or outlet.get('echo_url'),
                                 'permit': permit, 'outfall': of},
                'location_description': row.get('location_desc'),
@@ -265,9 +275,10 @@ def normalize(rows, resource_id):
         if mode == 'month':
             raw['month'] = key_date
             raw['date_basis'] = 'Monthly monitoring result; individual discharge dates are not given by this result.'
+        if not accepted:
+            raw['date_basis'] += ' The current source results do not support a positive discharge measurement; earlier values remain in the correction history.'
         if len(totals) > 1:
             raw['volume_note'] = 'The source gives conflicting totals; we retain each result without choosing or adding them.'
-        srid = f'{facility}:{of}:{mode}:{key_date}'
         records.append(event(source_id=SOURCE_ID, source_record_id=srid, event_type=kind,
             status='unknown', discharger_id=operators.get(permit), discharger_name=row.get('facility_name'),
             npdes_permit=permit, outfall_id=of, outfall_name=row.get('location_desc'),
@@ -276,7 +287,7 @@ def normalize(rows, resource_id):
             water_match='outfall_registry' if outlet.get('water_slug') else 'none',
             lat=outlet.get('lat'), lon=outlet.get('lon'),
             coord_source='outfall_layer' if outlet.get('lat') is not None else None,
-            started_at=started, sampled_at=sampled, ended_at=None, time_precision=prec,
+            started_at=None, sampled_at=sampled, ended_at=None, time_precision=prec,
             material=('combined wastewater and stormwater' if kind == 'cso' else
                       'partly treated wastewater' if kind == 'blended' or facility == '222130' else
                       'treated wastewater'),
@@ -306,11 +317,11 @@ def link_records(records, targets):
         r['duplicate_of'] = None
         for key in ('related_records', 'related_monthly_records', 'related_event_records', '_duplicate_basis'):
             raw.pop(key, None)
-        d = (r.get('started_at') or '')[:10]
+        d = (r.get('sampled_at') or r.get('started_at') or '')[:10]
         same = [t for t in all_records if t['event_id'] != r['event_id']
                 and t.get('npdes_permit') == r.get('npdes_permit') and t.get('outfall_id') == r.get('outfall_id')]
         for t in same:
-            td = (t.get('started_at') or '')[:10]
+            td = (t.get('sampled_at') or t.get('started_at') or '')[:10]
             monthly = r.get('time_precision') == 'month' or t.get('time_precision') == 'month'
             if not d or not td or (d[:7] != td[:7] if monthly else d != td):
                 continue
@@ -341,6 +352,10 @@ def payload(response):
     return response['result']
 
 
+def coverage_meta():
+    return {'statewide': False, 'covers_permits': sorted({spec[0] for spec in FACILITIES.values()})}
+
+
 def collect(since_year=2006, snapshot_dir=None, session=None):
     session = session or requests.Session()
     session.headers.update(HEADERS)
@@ -356,6 +371,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
                  and int(r['name'][:4]) >= since_year]
     if not resources:
         raise ValueError('No annual eSMR resources found')
+    previous_ids = {r['event_id'] for r in (read_json(EVENTS_DIR / f'{SOURCE_ID}.json', {}) or {}).get('records', [])}
     records, years, excluded, latest, versions = [], {}, Counter(), {}, {}
     for res in sorted(resources, key=lambda r: r['name']):
         year, rid = res['name'][:4], res['id']
@@ -391,7 +407,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
             write_json(cache, {'modified': version, 'query': WHERE, 'rows': clean(rows)})
         if any(not REQUIRED <= r.keys() for r in rows):
             raise ValueError('eSMR columns changed')
-        rs, meta = normalize(rows, rid)
+        rs, meta = normalize(rows, rid, previous_ids)
         for r in rs:
             r['raw']['resource_updated_at'] = version  # resource update is not a record publication time
         records.extend(rs)
@@ -401,7 +417,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
             if k not in latest or v['month'] > latest[k]['month']:
                 latest[k] = v
         versions[year] = {'resource_id': rid, 'last_modified': version, 'rows_read': len(rows)}
-    return records, {'registry_ids': [SOURCE_ID], 'years': years, 'resources': versions,
+    return records, {'registry_ids': [SOURCE_ID], **coverage_meta(), 'years': years, 'resources': versions,
                      'latest_month_by_outfall': latest, 'excluded_locations': dict(excluded),
                      'cadence': 'Monthly publication; resource versions checked each refresh.',
                      'date_basis': 'Sampling dates; monthly totals are not individual incidents.'}
@@ -420,9 +436,23 @@ def main(argv=None):
         # the same identity; absent records remain explicitly marked as retained.
         current = {r['event_id']: r for r in records}
         for old in previous.get('records', []):
-            if old['event_id'] not in current:
+            new = current.get(old['event_id'])
+            if new is None:
                 old.setdefault('raw', {})['_retained_not_in_latest_read'] = True
+                # Migrate earlier sampling-as-start records without changing their IDs.
+                old['started_at'] = None
+                old['raw']['monitoring_only'] = True
                 current[old['event_id']] = old
+                continue
+            old_raw = old.get('raw') or {}
+            history = list(old_raw.get('correction_history') or [])
+            if old_raw.get('rows') != new['raw']['rows']:
+                history.append({'rows': old_raw.get('rows'), 'source_url': old.get('source_url'),
+                                'resource_id': old_raw.get('resource_id'),
+                                'resource_updated_at': old_raw.get('resource_updated_at'),
+                                'fetched_at': old.get('fetched_at')})
+            if history:
+                new['raw']['correction_history'] = history
         records = list(current.values())
         targets = []
         for p in EVENTS_DIR.glob('*.json'):
@@ -433,7 +463,7 @@ def main(argv=None):
         print(f'{SOURCE_ID}: {len(records)} monitoring records; by year {meta["years"]}')
         return 0
     except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as exc:
-        write_events(SOURCE_ID, [], ok=False, error=error_text(exc), path=path)
+        write_events(SOURCE_ID, [], ok=False, error=error_text(exc), meta=coverage_meta(), path=path)
         print(f'{SOURCE_ID}: {error_text(exc)}; previous records kept', file=sys.stderr)
         return 1
 

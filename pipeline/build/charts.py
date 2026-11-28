@@ -64,7 +64,7 @@ from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, COARSE_PRECISI
                           colours_whole_water, point_extent_only, end_not_credible, event_intervals, event_state, find_duplicates,
                           future_start, load_events, live_waters, load_rules, load_waters, make_resolver, parse_time, resolve_revisions)
 from common import (BUILD_DIR, DATA_DIR, OUT_DIR, discharger_alias_map, now_iso, read_json, rules_live_states,
-                    system_wide_advisory, write_json)
+                    system_wide_advisory, monitoring_only, write_json)
 from common import error_detail
 
 CHARTS_DIR = OUT_DIR / "charts"
@@ -322,6 +322,16 @@ def when(ev: dict) -> datetime | None:
     return parse_time(ev.get("started_at")) or parse_time(ev.get("reported_at")) or parse_time(ev.get("published_at"))
 
 
+def total_date(ev: dict):
+    if monitoring_only(ev):
+        sampled = ev.get("sampled_at") or ev.get("started_at")
+        if ev.get("time_precision") == "month" and sampled:
+            # Chart bins follow the source calendar month, including late Pacific clocks.
+            return parse_time(sampled[:7] + "-01")
+        return parse_time(sampled)
+    return parse_time(ev.get("started_at"))
+
+
 def is_total(ev: dict) -> bool:
     return ev.get("event_type") == "annual_total" or ev.get("time_precision") in COARSE_PRECISION
 
@@ -484,11 +494,15 @@ def gather(data: Data):
     stats = Counter()
     # 1. candidates
     disch_sources = {ev.get("source_id") for ev in data.events
-                     if ev.get("event_type") in DISCHARGE_TYPES and not is_total(ev)}
+                     if ev.get("event_type") in DISCHARGE_TYPES and not is_total(ev) and not monitoring_only(ev)}
     cands = []
     for ev in data.events:
         eid = ev["event_id"]
         et = ev.get("event_type") or "unknown"
+        if monitoring_only(ev):
+            stats["monitoring_only"] += 1
+            data.dropped[eid] = "monitoring_only"
+            continue
         if is_total(ev) or system_wide_advisory(ev):
             continue            # a system-wide advisory is counted with the advisories, never as a discharge
         if (ev.get("raw") or {}).get("_advice_not_a_discharge") is True:
@@ -608,6 +622,8 @@ def gather(data: Data):
 
     # totals
     for ev in data.events:
+        if monitoring_only(ev) and (ev.get("raw") or {}).get("discharged") is False:
+            continue
         if not is_total(ev) or ev["event_id"] in data.superseded:
             continue
         st = event_state(ev)
@@ -1136,17 +1152,17 @@ def build_entity(bucket: Bucket, data: Data, spans: dict, per: dict, name: str |
     for ev in bucket.totals:
         groups[(ev.get("source_id"), "year" if ev.get("time_precision") == "year" or ev.get("event_type") == "annual_total" else "month")].append(ev)
     for (sid, period), evs in sorted(groups.items()):
-        starts = [parse_time(e.get("started_at")) for e in evs if parse_time(e.get("started_at"))]
+        starts = [total_date(e) for e in evs if total_date(e)]
         if not starts:
             continue
         lo = min(starts)
-        hi = max(parse_time(e.get("ended_at")) or parse_time(e.get("started_at")) for e in evs if parse_time(e.get("started_at")))
+        hi = max(parse_time(e.get("ended_at")) or total_date(e) for e in evs if total_date(e))
         if period == "year":
             x = [str(y) for y in range(local(lo).year, local(hi).year + 1)]
-            keyf = lambda e: str(local(parse_time(e["started_at"])).year)
+            keyf = lambda e: str(local(total_date(e)).year)
         else:
             x = month_range(local(lo).year, local(lo).month, local(hi).year, local(hi).month)
-            keyf = lambda e: month_key(parse_time(e["started_at"]))
+            keyf = lambda e: month_key(total_date(e))
         xi = {k: i for i, k in enumerate(x)}
         nx = len(x)
         meas = defaultdict(lambda nx=nx: [0.0] * nx)
