@@ -1,0 +1,679 @@
+{
+  "version": 1,
+  "method": "A report point or named registered outfall must be within one measured local channel width plus 34 m of the facing record. Width is the containing polygon cross-section perpendicular to the river line; use the nearest sample within 2 km. The 34 m allowance is twice the Delaware records\u2019 17 m geometry simplification tolerance. Without width evidence or geometry, no cross-bank attribution is added.",
+  "rivers": [
+    {
+      "id": "delaware-river",
+      "name": "Delaware River",
+      "enabled": true,
+      "members": [
+        "delaware-river-de",
+        "delaware-river-nj",
+        "delaware-river-ny",
+        "delaware-river-pa"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "rationale": "We list reports on both facing state records of this boundary river. DRBC studies the Philadelphia-Camden waterfront as one reach; Penn describes tidal transport of fecal bacteria. This is local river membership, not a claim of uniform mixing or a limit to contamination.",
+      "sources": [
+        {
+          "name": "Delaware River Basin Commission, bacteria monitoring",
+          "url": "https://www.nj.gov/drbc/programs/quality/bacteria.html"
+        },
+        {
+          "name": "Water Center at Penn, Delaware River bacteria study",
+          "url": "https://watercenter.sas.upenn.edu/node/442"
+        }
+      ],
+      "width_file": "reference/delaware-river-widths.json",
+      "identity": {
+        "gnis_id": "217887"
+      }
+    },
+    {
+      "id": "ohio-river",
+      "name": "Ohio River",
+      "enabled": false,
+      "members": [
+        "ohio-river-il",
+        "ohio-river-in",
+        "ohio-river-ky",
+        "ohio-river-oh",
+        "ohio-river-pa",
+        "ohio-river-wv"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "425264"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 425264",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/425264"
+        }
+      ]
+    },
+    {
+      "id": "potomac-river",
+      "name": "Potomac River",
+      "enabled": false,
+      "members": [
+        "potomac-river-dc",
+        "potomac-river-md",
+        "potomac-river-va",
+        "potomac-river-wv"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "597915"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 597915",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/597915"
+        }
+      ]
+    },
+    {
+      "id": "hudson-river",
+      "name": "Hudson River",
+      "enabled": false,
+      "members": [
+        "hudson-river-jersey-city-nj",
+        "hudson-river-nj",
+        "hudson-river-ny"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "970226"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 970226",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/970226"
+        }
+      ]
+    },
+    {
+      "id": "mississippi-river",
+      "name": "Mississippi River",
+      "enabled": false,
+      "members": [
+        "mississippi-river-1629903-ms",
+        "mississippi-river-ar",
+        "mississippi-river-ia",
+        "mississippi-river-il",
+        "mississippi-river-ky",
+        "mississippi-river-la",
+        "mississippi-river-mn",
+        "mississippi-river-mo",
+        "mississippi-river-ms",
+        "mississippi-river-prairie-du-chien-wi",
+        "mississippi-river-tn",
+        "mississippi-river-transylvania-la",
+        "mississippi-river-wi"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1629903"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1629903",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1629903"
+        }
+      ]
+    },
+    {
+      "id": "missouri-river",
+      "name": "Missouri River",
+      "enabled": false,
+      "members": [
+        "missouri-river-756398-sd",
+        "missouri-river-ia",
+        "missouri-river-ks",
+        "missouri-river-mo",
+        "missouri-river-mt",
+        "missouri-river-nd",
+        "missouri-river-ne",
+        "missouri-river-sd"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "756398"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 756398",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/756398"
+        }
+      ]
+    },
+    {
+      "id": "columbia-river",
+      "name": "Columbia River",
+      "enabled": false,
+      "members": [
+        "columbia-river-or",
+        "columbia-river-umatilla-or",
+        "columbia-river-wa"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1140014"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1140014",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1140014"
+        }
+      ]
+    },
+    {
+      "id": "connecticut-river",
+      "name": "Connecticut River",
+      "enabled": false,
+      "members": [
+        "connecticut-river-ct",
+        "connecticut-river-ma",
+        "connecticut-river-nh",
+        "connecticut-river-vt"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "206425"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 206425",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/206425"
+        }
+      ]
+    },
+    {
+      "id": "savannah-river",
+      "name": "Savannah River",
+      "enabled": false,
+      "members": [
+        "savannah-river-ga",
+        "savannah-river-sc"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1253486"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1253486",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1253486"
+        }
+      ]
+    },
+    {
+      "id": "st-croix-river",
+      "name": "St. Croix River",
+      "enabled": false,
+      "members": [
+        "saint-croix-river-mn",
+        "saint-croix-river-wi"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "662324"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 662324",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/662324"
+        }
+      ]
+    },
+    {
+      "id": "wabash-river",
+      "name": "Wabash River",
+      "enabled": false,
+      "members": [
+        "wabash-river-il",
+        "wabash-river-in",
+        "wabash-river-oh"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "449850"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 449850",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/449850"
+        }
+      ]
+    },
+    {
+      "id": "red-river",
+      "name": "Red River",
+      "enabled": false,
+      "members": [
+        "red-river-ar",
+        "red-river-bois-d-arc-ar",
+        "red-river-burkburnett-tx",
+        "red-river-e-la",
+        "red-river-la",
+        "red-river-ok",
+        "red-river-tx"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "558728"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 558728",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/558728"
+        }
+      ]
+    },
+    {
+      "id": "snake-river",
+      "name": "Snake River",
+      "enabled": false,
+      "members": [
+        "snake-river-blackfoot-id",
+        "snake-river-id",
+        "snake-river-or",
+        "snake-river-south-park-wy",
+        "snake-river-wa",
+        "snake-river-wy"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1533479"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1533479",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1533479"
+        }
+      ]
+    },
+    {
+      "id": "chattahoochee-river",
+      "name": "Chattahoochee River",
+      "enabled": false,
+      "members": [
+        "chattahoochee-river-al",
+        "chattahoochee-river-fl",
+        "chattahoochee-river-ga"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "354236"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 354236",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/354236"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-river",
+      "name": "St. Marys River",
+      "enabled": false,
+      "members": [
+        "saint-marys-river-fl",
+        "saint-marys-river-ga"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "306327"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 306327",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/306327"
+        }
+      ]
+    },
+    {
+      "id": "sabine-river",
+      "name": "Sabine River",
+      "enabled": false,
+      "members": [
+        "sabine-river-la",
+        "sabine-river-tx"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "555872"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 555872",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/555872"
+        }
+      ]
+    },
+    {
+      "id": "pearl-river",
+      "name": "Pearl River",
+      "enabled": false,
+      "members": [
+        "pearl-river-la",
+        "pearl-river-ms"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1627887"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1627887",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1627887"
+        }
+      ]
+    },
+    {
+      "id": "big-sandy-river",
+      "name": "Big Sandy River",
+      "enabled": false,
+      "members": [
+        "big-sandy-river-ky",
+        "big-sandy-river-wv"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "487249"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 487249",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/487249"
+        }
+      ]
+    },
+    {
+      "id": "tug-fork",
+      "name": "Tug Fork",
+      "enabled": false,
+      "members": [
+        "tug-fork-ky",
+        "tug-fork-wv"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing."
+    },
+    {
+      "id": "st-louis-river",
+      "name": "St. Louis River",
+      "enabled": false,
+      "members": [
+        "saint-louis-river-mn",
+        "saint-louis-river-wi"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "662334"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 662334",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/662334"
+        }
+      ]
+    },
+    {
+      "id": "st-francis-river",
+      "name": "St. Francis River",
+      "enabled": false,
+      "members": [
+        "saint-francis-river-ar",
+        "saint-francis-river-madison-ar",
+        "saint-francis-river-mo",
+        "st-francis-river-ar",
+        "st-francis-river-dixie-ar",
+        "st-francis-river-lake-city-ar",
+        "st-francis-river-parkin-ar"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "83266"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 83266",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/83266"
+        }
+      ]
+    },
+    {
+      "id": "piscataqua-river",
+      "name": "Piscataqua River",
+      "enabled": false,
+      "members": [
+        "piscataqua-river-me",
+        "piscataqua-river-nh"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "869224"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 869224",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/869224"
+        }
+      ]
+    },
+    {
+      "id": "colorado-river",
+      "name": "Colorado River",
+      "enabled": false,
+      "members": [
+        "colorado-river-az",
+        "colorado-river-bullhead-city-az",
+        "colorado-river-ca",
+        "colorado-river-co",
+        "colorado-river-nv",
+        "colorado-river-ut"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "45730"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 45730",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/45730"
+        }
+      ]
+    },
+    {
+      "id": "red-river-of-the-north",
+      "name": "Red River of the North",
+      "enabled": false,
+      "members": [
+        "red-river-mn",
+        "red-river-nd"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing."
+    },
+    {
+      "id": "perdido-river",
+      "name": "Perdido River",
+      "enabled": false,
+      "members": [
+        "perdido-river-al",
+        "perdido-river-fl"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "288720"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 288720",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/288720"
+        }
+      ]
+    },
+    {
+      "id": "chattooga-river",
+      "name": "Chattooga River",
+      "enabled": false,
+      "members": [
+        "chattooga-river-ga",
+        "chattooga-river-sc",
+        "chattooga-river-nc"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "1010187"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 1010187",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1010187"
+        }
+      ]
+    },
+    {
+      "id": "tugaloo-river",
+      "name": "Tugaloo River",
+      "enabled": false,
+      "members": [
+        "tugaloo-river-ga",
+        "tugaloo-river-sc"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "330061"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 330061",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/330061"
+        }
+      ]
+    },
+    {
+      "id": "salmon-falls-river",
+      "name": "Salmon Falls River",
+      "enabled": false,
+      "members": [
+        "salmon-falls-river-me",
+        "salmon-falls-river-nh"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "869752"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 869752",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/869752"
+        }
+      ]
+    },
+    {
+      "id": "menominee-river",
+      "name": "Menominee River",
+      "enabled": false,
+      "members": [
+        "menominee-river-mi",
+        "menominee-river-wi"
+      ],
+      "width_search_m": 2000,
+      "geometry_tolerance_m": 34,
+      "width_source": "OpenStreetMap river-area polygons, offline Geofabrik state extracts October 2026; transverse sections at 1 km spacing.",
+      "identity": {
+        "gnis_id": "632106"
+      },
+      "rationale": "The water records identify parts of the same GNIS river. Cross-bank membership requires a local width and a facing record; this group is not enabled.",
+      "sources": [
+        {
+          "name": "U.S. Geological Survey, GNIS feature 632106",
+          "url": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/632106"
+        }
+      ]
+    }
+  ]
+}
