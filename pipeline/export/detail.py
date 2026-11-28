@@ -416,6 +416,8 @@ SOURCES: dict[str, dict] = {
     "ca-santa-barbara-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
     "ca-slo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
     "ca-san-mateo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "pa-dcnr-swimming": {"cause": text("cause"),
+                          "location_description": joined(text("park_name"), text("beach_name"))},
     "ca-sdcounty-beachinfo": {"cause": text("cause"),
                                "town": text("row.City.Label"),
                                "location_description": text("row.Site.LocationName")},

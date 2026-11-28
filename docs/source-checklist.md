@@ -21,7 +21,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | hydrography | 17 | 21 | 10 | 6 | 1 | 55 |
 | ny | 15 | 6 | 18 | 2 | 1 | 42 |
 | nj | 14 | 6 | 11 | 7 | 4 | 42 |
-| pa | 17 | 3 | 20 | 14 | 3 | 57 |
+| pa | 18 | 3 | 20 | 14 | 3 | 58 |
 | md | 11 | 8 | 15 | 11 | 4 | 49 |
 | va | 22 | 11 | 28 | 7 | 1 | 69 |
 | dc | 24 | 7 | 25 | 12 | 5 | 73 |
@@ -1064,12 +1064,13 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `nj-njdep-dataminer-njems` | NJDEP DataMiner (njems.nj.gov) - DMR data by NJPDES number and designator, complaints, incidents | unreachable | fetched | permits | Bot wall (Imperva). Same DMR values are available from EPA ECHO. |
 | `nj-raritan-riverkeeper` | Raritan Riverkeeper | unreachable | fetched | monitoring | No site; see nj-nynj-baykeeper and nj-lrwp-raritan-pathogens. |
 
-## pa: Pennsylvania (57)
+## pa: Pennsylvania (58)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
 | `pa-alcosan-news-advisories` | ALCOSAN news posts for non-routine discharges (e.g. 2026-03-06 plant power outage) | used | fetched | events | Off-season and non-CSO discharges appear only as news posts; poll the ALCOSAN news listing. |
 | `pa-alcosan-soak-log` | ALCOSAN Sewer Overflow Advisory Key (SOAK) log and annual alert archives | used | fetched | events | We read the current SOAK log and annual alert PDFs from 2015 in the same feed. One advisory covers the ALCOSAN system; it does not establish which outfalls spilled. Source time errors remain flagged, and missing ends stay missing. |
+| `pa-dcnr-swimming` | Pennsylvania DCNR state park swimming notices | used | fetched | advisories | We read swimming notices from the API used by park alerts pages and retain earlier records through partial failures and removals. Seasonal and other non-water-quality closures are listed without colour. |
 | `pa-dep-cso-faq` | PA DEP Combined Sewer Overflows FAQ (Dec 14, 2020, v1.0) | used | fetched | law | DEP's own statement of what CSO notification means in PA. |
 | `pa-dep-cso-program-page` | PA DEP Combined Sewer Overflows program page | used | fetched | permits | Program context and the link to the statewide permittee list. |
 | `pa-dep-cso-status-spreadsheet` | PA DEP CSO Status Spreadsheet (existing and former CSO permittees) | used | fetched | permits | Authoritative state list of CSO permittees and outfall counts; basis of dischargers.json. |
