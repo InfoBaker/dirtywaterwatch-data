@@ -409,6 +409,8 @@ _mt_density.with_record = True
 
 
 SOURCES: dict[str, dict] = {
+    "pa-dcnr-swimming": {"cause": text("cause"),
+                          "location_description": joined(text("park_name"), text("beach_name"))},
     "ca-sdcounty-beachinfo": {"cause": text("cause"),
                                "town": text("row.City.Label"),
                                "location_description": text("row.Site.LocationName")},

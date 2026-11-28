@@ -1241,6 +1241,15 @@
     "kind": "program",
     "basis": "The Oregon Beach Monitoring Program's advisories follow its bacteria samples; its SEWAGE status reads “Sewage spills or major pollution events occurred.”"
    },
+   "pa-dcnr-swimming": {
+    "kind": "fields",
+    "fields": ["cause"],
+    "read": "The park notice's stated reason for this swimming advisory or closure",
+    "labels": {
+     "beach_closure": "Beach closed; the notice gives no water-quality reason",
+     "beach_advisory": "Advisory listed; the notice gives no water-quality reason"
+    }
+   },
    "pa-erie-beaches": {
     "kind": "program",
     "basis": "Erie County Department of Health's advisories and restrictions follow its E. coli samples; each record carries the sample's result."
