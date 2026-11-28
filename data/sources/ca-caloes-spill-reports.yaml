@@ -12,7 +12,7 @@ states: ["CA"]
 enabled: true
 access: ["xlsx", "pdf", "api"]
 machine_readable: true
-cadence: "Monthly files; an incident may appear about five weeks later. Public links are checked each refresh; cached files use conditional requests. This is not a real-time feed."
+cadence: "Monthly files; an incident may appear about five weeks later. Public links are checked at most once daily; files use conditional requests and unchanged reports are retained. This is not a real-time feed."
 license: "No explicit reuse license found on the public spill-report pages. California public records; cite Cal OES."
 attribution: "California Governor's Office of Emergency Services"
 legal_basis: "Water Code 13271; 23 CCR 2250; Order WQ 2022-0103-DWQ Attachment E1 section 1.1. These require qualifying spills to be reported to Cal OES; they do not establish a public dashboard posting deadline."

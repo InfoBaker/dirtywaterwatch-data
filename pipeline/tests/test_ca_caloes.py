@@ -123,6 +123,7 @@ def test_down_source_retains_records_and_last_success(tmp_path, monkeypatch):
     path.write_text(json.dumps({'records': old, 'last_ok_at': FETCH, 'meta': {}}))
     monkeypatch.setattr(C, 'EVENTS_DIR', tmp_path)
     monkeypatch.setattr(C, 'CACHE_DIR', tmp_path / 'cache')
+    monkeypatch.setattr(C, 'STATE_FILE', tmp_path / 'state.json')
     def fail(*args, **kwargs):
         raise RuntimeError('source unavailable')
     monkeypatch.setattr(C, 'fetch_documents', fail)
@@ -295,7 +296,7 @@ def test_pdf_field_provenance_keeps_publication_and_fetch_times_apart():
     assert a['reported_at'] == '2026-10-01T14:07:00-07:00'
 
 
-def test_parsed_pdf_cache_survives_without_bulk_pdf_in_build_state(tmp_path, monkeypatch):
+def test_pdf_validators_preserve_fetch_clock_without_saved_decoded_or_bulk_pdf(tmp_path, monkeypatch):
     monkeypatch.setattr(C,'CACHE_DIR',tmp_path/'build')
     monkeypatch.setattr(C,'read_pdf',lambda content,url:{'26-0123':{'CAUSE':'Blockage'}})
     def raw_save(source,content,ext):
@@ -312,9 +313,10 @@ def test_parsed_pdf_cache_survives_without_bulk_pdf_in_build_state(tmp_path, mon
             self.calls.append(kwargs)
             r=Response();r.status_code=200 if len(self.calls)==1 else 304;return r
     sess=Session()
-    a,at=C.cached_get(sess,'https://download.veoci.com/public/test.pdf','pdf')
-    b,bt=C.cached_get(sess,'https://download.veoci.com/public/test.pdf','pdf')
-    assert a==b=={'26-0123':{'CAUSE':'Blockage'}} and at==bt
+    files={}
+    a,at=C.cached_get(sess,'https://download.veoci.com/public/test.pdf','pdf',files)
+    b,bt=C.cached_get(sess,'https://download.veoci.com/public/test.pdf','pdf',files)
+    assert a=={'26-0123':{'CAUSE':'Blockage'}} and b is None and at==bt
     assert sess.calls[1]['headers']['If-None-Match']=='example-tag'
     assert not list((tmp_path/'build').glob('*.pdf'))
     assert (tmp_path/'raw'/'original.pdf').exists()
