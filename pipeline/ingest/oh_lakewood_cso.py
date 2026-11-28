@@ -1,72 +1,13 @@
-"""City of Lakewood CSO alerts and status -> data/build/events/oh-lakewood-cso-map.json.
+"""Lakewood hourly CSO cards and all linked annual reports, under the existing source identity.
 
-Public-record policy: downloaded source text is retained, including published names, contacts and addresses.
-Structured event classification still uses the documented source fields. Requested removals apply at export.
-
-
-Source (registry oh-lakewood-cso-map; 40 CFR 122.38, the Great Lakes CSO public notice rule)
-  Lakewood's "CSO Alerts & Status" site, https://cso.lakewoodoh.gov/ (an ASP.NET page by Verdantas; 200 to GitHub's
-  runner, probe 43941639288 of 2026-11-16; this machine cannot resolve the host). The page is rendered on the server:
-  each monitored site (24 on 2026-11-16: the CSO outfalls CSO-002 to CSO-059 and the regulator meters "LEWS nnnn"
-  and "RRES nnnn") has a card (a modal, id popup_<n>) with its name and a table of labelled rows. No data call behind
-  the page was found: the Leaflet markers and the cards are both in the page. The cards come in four states, by the
-  "Event status" or "Current status" row:
-    Ongoing    "A combined sewer overflow (CSO) has begun ...": Event start, Discharge Location, Receiving Water,
-               Public access areas affected, Data last updated (red marker);
-    Completed  "... has ended ...": Event start, Event end, Total CSO event volume ("0.059 million gallons"),
-               Discharge Location, Receiving Water, Public access areas affected, Data last updated (yellow: an
-               event in the past 48 hours);
-    not active "There are no overflow events in the past 48 hours": Last event ended, Current status "Overflow not
-               active", Data last updated (green);
-    Unknown    "The current status of this site is unknown ...": Data last updated (white: incomplete meter data).
-  The Ongoing and Completed layouts were checked on the Internet Archive's captures of 2026-05-11 and 2026-06-16 (the
-  live page showed only the last two states on 2026-11-16). The page says events are "based on a 6-hour window
-  between activations". The page's footer names a city office with a telephone and an e-mail: never read or saved.
-
-Records (a status snapshot turned into dated records, as oh_neorsd_cso does; the state keeps every event seen)
-  - One cso record per site and start: source_record_id "<site slug>:<start, local YYYYMMDDTHHMM>". An Ongoing card
-    opens it (status ongoing, ended_at null); the Completed card for the same start ends it (status ended,
-    ended_at the card's end, minute) and gives the volume; a later card never erases an end it gave, and a changed
-    end is kept in raw.end_revisions. While the site's card shows no state for that start (Unknown, or not active
-    with a different end) the record keeps its end as last given; with none it is status unknown (end not confirmed).
-  - When a site shows a newer start while an earlier record of the site still has no end, the earlier one ended at or
-    before the newer start (raw.ended_at_precision bound, raw._end_basis says so). When a not-active card's "Last
-    event ended" is at or after the start of a record with no end, that record ended at or before that time, the same
-    way. Either bound is used only when it falls within 48 hours (BOUND_HOURS, the page's own window for a completed
-    event) of the last read that showed the record ongoing: a bound months later (a meter outage, a feed outage)
-    would colour the months between, so the record stays end not confirmed (status unknown) and raw.later_bound notes
-    the bound. No other end is ever invented.
-  - A not-active card's "Last event ended" that ends no record of the site (the first read, an outage of more than
-    48 hours, or a bound not used above) is a record of its own: source_record_id "<site slug>:end:<end, local YYYYMMDDTHHMM>",
-    started_at null (raw.start_note: the page gives no start), ended_at the time given, status ended. It carries no
-    colour (no start); it is history.
-  - Times: the page writes local wall-clock times with no zone; Lakewood is in Ohio, Eastern time: read as
-    America/New_York (an hour that repeats when daylight time ends is read as its first occurrence; raw.time_zone).
-    source_updated_at the card's "Data last updated" at the latest read that showed the event; reported_at and
-    published_at null; fetched_at and raw._last_seen_in_source the last poll that showed it.
-  - Volume: "Total CSO event volume" as written (volume_text); volume_gal from million gallons; estimate_flag
-    unknown (the page does not say whether it is metered or modelled).
-  - Place: permit OH0026018 (City of Lakewood; data/dischargers.json oh-lakewood-wwtp-oh0026018). A card named
-    "CSO-nnn" is tied to the registry's outfall nnn of that permit only when exactly that number is an open CSO
-    outfall with its own permitted-feature point (002, 052, 053, 055, 056, 057, 058, 059 on 2026-11-16): outfall_id
-    and the registry's point (coord_source outfall_layer). "CSO-056A" and "CSO-056B" are not 056, and the LEWS and
-    RRES meters are not registry outfalls: no outfall, no point (the page's own marker points are not used).
-    A tie needs the receiving water known (the card's, or the page's other cards for the site) and refuses one that is
-    not the registry row's water (raw.place_basis says
-    which). waterbody_text is the card's "Receiving Water" as named; a start-less record (below) whose card gives
-    none takes the water the page names for the same site on its other events (raw.water_basis); raw.discharge_location the card's street description
-    (a house number in it is removed); raw.public_access_areas_affected as written ("Unknown").
-  - advice_text null: the cards give no advice.
-
-State: data/build/oh-lakewood-cso-state.json (every event seen; the archive). Do not delete it.
-Failures: a failed request, a page with fewer than 10 cards or more than 3 fewer than the last read (truncated), or a card whose labels or status the reader does not know is a
-  failed read for that card or page: a page with no readable card writes ok=False and keeps the previous records; one
-  unknown card is named in the error, the rest are read, and health stays false (partial) until it reads.
-History: the page shows only the latest event per site (48 hours for a completed one); it has no archive, so there is
-  no --backfill. The hourly read is what makes the history.
-Run from pipeline/: python -m ingest.oh_lakewood_cso [--file saved.html ... --out events.json] (saved pages are read as
-  successive polls at the time of the run: use run() with each page's own read time to replay captures)
-Cadence: hourly with the refresh (Ohio is live; the cards update every few minutes).
+Map and annual timestamps share site:local-YYYYMMDDTHHMM identities. Site/end-only sightings
+link only to a unique complete record with the same published end. Published time precision
+is minute, zone America/New_York. Regulator meters and CSO-056A/B are not conflated with
+permitted outfalls. Receiving water is kept as named; exact registry joins supply points.
+Computed end bounds stay in raw.estimated_end, never ended_at. Public text is preserved;
+requested removals apply only at export. See oh_cso_history for annual discovery, fields,
+weekly correction checks and retention. A failed snapshot or PDF keeps previous records and
+marks feed health false; the other part can still update. State is the durable archive.
 """
 from __future__ import annotations
 
@@ -318,7 +259,7 @@ def to_record(key: str, ev: dict, points: dict[str, dict], site_water: dict[str,
     if not water and (site_water or {}).get(ev["site"]):
         water = water_from_site = site_water[ev["site"]]
     o = tie(ev["site"], points, water)
-    status = "ongoing" if ev.get("running") else ("ended" if end else "unknown")
+    status = "ongoing" if ev.get("running") else ("ended" if end and not bound else "unknown")
     raw = {"source_text": ev.get("source_text"), "site": ev["site"], "time_zone": TZ_NAME, "state": "OH", "_first_seen_at": ev["first_seen_at"],
            "_last_seen_in_source": ev["last_seen_at"], "last_card_state": ev.get("last_state"),
            "discharge_location": strip_house_numbers(ev["location"]) if ev.get("location") else None,
@@ -331,8 +272,12 @@ def to_record(key: str, ev: dict, points: dict[str, dict], site_water: dict[str,
     if water_from_site:
         raw["water_basis"] = (f"this card gave no receiving water; the page names {water_from_site} for the same site "
                               "on its other events")
-    if end:
-        raw["ended_at_precision"] = "bound" if bound else "minute"
+    if end and not bound:
+        raw["ended_at_precision"] = "minute"
+    if bound:
+        raw["estimated_end"] = {"at": end, "calculated_by": "DirtyWaterWatch",
+                                "formula": "upper bound = later published start or last end at the same site",
+                                "inputs": {"later_time": end, "basis": basis}}
     if basis == "bound":
         raw["_end_basis"] = (f"the page later showed a newer event at {ev['site']}, starting {end}; this one ended at "
                              "or before then (its own end was not seen)")
@@ -358,16 +303,19 @@ def to_record(key: str, ev: dict, points: dict[str, dict], site_water: dict[str,
         discharger_name=DISCHARGER, npdes_permit=PERMIT, outfall_id=o["outfall"] if o else None,
         outfall_name=ev["site"], waterbody_text=water,
         lat=o["lat"] if o else None, lon=o["lon"] if o else None, coord_source="outfall_layer" if o else None,
-        started_at=st.isoformat() if st else None, ended_at=end, time_precision="minute",
+        started_at=st.isoformat() if st else None, ended_at=None if bound else end, time_precision="minute",
         reported_at=None, published_at=None, source_updated_at=ev.get("updated"), fetched_at=ev["last_seen_at"],
         material=MATERIAL, volume_gal=gal, volume_text=vol if vol and not bound else None, estimate_flag="unknown",
         authority=CREDIT, advice_text=None, source_url=URL, raw=raw)
 
 
 def run(cards: list[dict], now: str, state_path: Path, registry: list[dict] | None = None) -> tuple[list[dict], dict]:
+    from ingest import oh_cso_history as history
     state = read_json(state_path, {}) or {}
     counts = poll(state, cards, now)
-    state["last_poll"] = {"at": now, "cards": len(cards), **counts}
+    if cards:
+        state["last_poll"] = {"at": now, "cards": len(cards), **counts}
+    state.setdefault("last_poll", {"at": None, "cards": 0})
     write_json(state_path, state)
     points = outfall_points(registry if registry is not None else load_outfall_registry())
     site_water = {}
@@ -375,9 +323,37 @@ def run(cards: list[dict], now: str, state_path: Path, registry: list[dict] | No
         if ev.get("water"):
             site_water[ev["site"]] = ev["water"]          # the latest the page named for the site
     recs = [to_record(k, ev, points, site_water) for k, ev in state["events"].items()]
+    recs = history.combine(recs, history.held(state_path), registry)
     recs.sort(key=lambda r: (r["started_at"] or r["ended_at"] or "", r["event_id"]), reverse=True)
     return recs, {"registry_ids": [SOURCE_ID], "url": URL, "poll": state["last_poll"], "credit": CREDIT,
                   "tied_outfalls": sorted(points)}
+
+
+def live(state_path: Path, out: Path | None = None) -> int:
+    from ingest import oh_cso_history as history
+    sess = requests.Session()
+    sess.headers.update(HEADERS)
+    now = now_iso()
+    page, cards, errors = None, [], []
+    try:
+        response = sess.get(URL, timeout=(20,90))
+        response.raise_for_status()
+        page = response.text
+        cards, unread = parse(page)
+        complete([(cards,unread)], state_path)
+        errors.extend(unread)
+        save_raw(SOURCE_ID, json.dumps(cards), 'json')
+    except (requests.RequestException, LayoutError, OSError) as e:
+        cards = []
+        errors.append(f'page: {error_text(e)}')
+    _, annual_meta = history.refresh('lakewood', URL, state_path, now, sess, page=page)
+    errors.extend(f'annual: {value}' for value in annual_meta['errors'].values())
+    recs, meta = run(cards, now, state_path)
+    meta['annual_history'] = annual_meta
+    path = write_events(SOURCE_ID, recs, ok=not errors, partial=bool(errors),
+                        error='; '.join(errors) or None, meta=meta, path=out)
+    print(f'{SOURCE_ID}: {len(recs)} records; {len(errors)} read errors -> {path}')
+    return int(bool(errors))
 
 
 def main(argv=None) -> int:
@@ -389,6 +365,8 @@ def main(argv=None) -> int:
         ap.error("--file needs --out")
     out = Path(a.out) if a.out else None
     state_path = out.with_suffix(".state.json") if out else STATE_PATH
+    if not a.file:
+        return live(state_path, out)
     pages = []
     try:
         if a.file:

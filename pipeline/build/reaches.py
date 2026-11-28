@@ -47,7 +47,9 @@ river (NHDPlus tidal 1 in a StreamRiver area, 460, or in no area) no longer ends
 river, its segments marked tidal_river (no travel time), and is still cut at an estuary, the coastline, a lake or
 reservoir, tidal water that is not a river channel ("tidal_water"), tidal water in an area of unknown type
 ("tidal") or the cap; a trace that starts in tidal water is unchanged
-("tidal_at_outfall"). Segments below a tidal flowline (even one of no length) are marked below_tide and carry no
+("tidal_at_outfall") unless reach.tidal_outfalls explicitly lists its water. That separate rule draws
+both main-stem directions to its NOAA-derived excursion distance, with upstream navigation cached in
+data/build/tidal-navigation for 30 days under the same NLDI reserve and request counters. Segments below a tidal flowline (even one of no length) are marked below_tide and carry no
 travel time either. A record traced under the rule carries tidal_river: TIDAL_RULE and tidal_off (its rule-off
 trace: segment count, cut, river); with the switch on, a cached trace cut at "tidal" without the mark is due again;
 with it off, load_reaches() reads a marked record as its rule-off trace; a record marked by an earlier version of the
@@ -105,8 +107,10 @@ import requests
 
 import common
 from build import shoreline as SH
+from build import tidal_outfalls as TO
 from common import BUILD_DIR, DATA_DIR, HEADERS, now_iso, read_json, write_json
 from common import error_detail, error_text
+from ingest import outfall_water_corrections as HAND
 
 NLDI = "https://api.water.usgs.gov/nldi/linked-data"
 EPA_ATTRS = "https://watersgeo.epa.gov/arcgis/rest/services/NHDPlus/NHDPlus/MapServer/2/query"
@@ -296,8 +300,8 @@ TIDAL_RIVER_DEFAULTS = {
                   "the estimate goes on along the tidal river to the 40 kilometre limit, and still stops at an estuary "
                   "or the sea, a lake or reservoir, or tidal water that is not a river channel. No travel time is given "
                   "in tidal water or below it: the tide moves the water both ways there, and the travel-time method "
-                  "(Jobson 1996) is for rivers that flow one way. An outlet that discharges directly into tidal water "
-                  "gets no stretch, as before."),
+                  "(Jobson 1996) is for rivers that flow one way. Outlets directly in tidal water follow our "
+                  "separately listed tidal-outfall rules; other tidal outlets get no stretch."),
     "source": ("U.S. Geological Survey, NHDPlus Version 2 (tidal flag, water body type and mean annual flow); NOAA Tides "
                "and Currents, tide predictions"),
     "label": ("Tidal water: the tide moves water back and forth here, and the river carries it downstream overall. No "
@@ -716,13 +720,19 @@ def reported_outfalls(days: int = REPORTED_DAYS) -> set:
     return out
 
 
+# a registry row tied by the permit's statement alone, its point away from the water (candidate_outfalls)
+PERMIT_STATED_OFF_WATER = "permit_stated_off_water"
+
+
 @publication_inputs
 def candidate_outfalls(waters: dict | None = None, registry: list[dict] | None = None, live: set | None = None,
                        skipped: dict | None = None, reported: set | None = None,
                        plants: bool | None = None, shore: dict | None = None) -> list[dict]:
     """The outfalls to trace (module docstring). `skipped` (if given) receives {key: {permit, outfall,
     state, kind, status, why}} for registry outfalls in live states that are not traced: closed,
-    coords_problem, not_river (its water record is a bay, sound, lake or pond), no_location. An outfall
+    coords_problem, not_river (its water record is a bay, sound, lake or pond), no_location,
+    permit_stated_off_water (tied by the permit's statement alone, its point beyond the tie distance of the water:
+    ingest.outfall_water_corrections.stated_off_water). An outfall
     the registry lists as closed but a recent report names (`reported`, reported_outfalls()) is traced:
     it is open in fact (Vermont reports discharges from outfalls ECHO lists as closed). Treatment-plant
     outfalls (outfall_kind "plant") are traced only with plants=True (TRACE_PLANTS; --plants), else
@@ -810,6 +820,13 @@ def candidate_outfalls(waters: dict | None = None, registry: list[dict] | None =
             continue
         if o.get("coords_problem"):
             skip[k] = {**base, "why": "coords_problem", "note": str(o["coords_problem"])[:300]}
+            continue
+        if HAND.stated_off_water(o):
+            skip[k] = {**base, "why": PERMIT_STATED_OFF_WATER,
+                       "note": (f"tied to {o.get('water_slug')} by the permit's statement; its point is "
+                                + (f"{o['distance_m']} m from" if o.get("distance_m") is not None else "at an unknown "
+                                   "distance from") + f" the water, beyond the {HAND.TIE_M} m tie distance: no stretch "
+                                "is modeled from a point the outfall is not at")}
             continue
         add(permit, oid, o.get("lat"), o.get("lon"), o.get("water_slug"), "echo", o.get("outfall_name"), row=o)
         if k in out and is_closed(o):
@@ -1128,6 +1145,10 @@ def trace(o: dict, cap: float, prev: dict | None = None) -> dict:
         attrs = fetch_attrs(sorted({ln["comid"] for ln in lines}))
         if rec["start_comid"] is None:
             rec["start_comid"] = lines[0]["comid"]
+        if TO.entry(o, load_rules()):
+            start_attrs = attrs.get(rec["start_comid"]) or {}
+            if start_attrs.get("tidal") is None or river_area(start_attrs) is None:
+                raise ValueError("tidal river attributes unavailable at the starting flowline")
         if stop:
             segs, why, info = stretch_segments(lines, attrs, cap, o.get("name"), (stop["lon"], stop["lat"]),
                                                (o["lon"], o["lat"]) if o.get("lat") is not None else None)
@@ -1138,6 +1159,10 @@ def trace(o: dict, cap: float, prev: dict | None = None) -> dict:
         else:
             segs = None
             rec.update(river_trace(lines, attrs, cap, tidal_river_on()))
+            rule = TO.entry(o, load_rules())
+            if rule and rec.get("cut_reason") == "tidal_at_outfall":
+                rec = TO.trace(o, rec, lines, attrs, cap, rule)
+                rec["tidal_outfall_checked"] = rule
         if segs is not None:
             rec["segments"], rec["cut_reason"] = segs, why
             rec["length_km"] = round(segs[-1]["km_end"], 3) if segs else 0.0
@@ -1176,11 +1201,12 @@ def tidal_due_points(cached: dict[str, dict], have: set[str], now: datetime, lim
     the rule's mark, so it is not named twice. At most `limit` a run, the most recently traced first (the newest
     events, whose cautions may still be in effect), and plan() puts them after the run's new event points, so the
     catch-up never takes the hour from a new report (review 2026-11-17). Rule off: none."""
-    if not tidal_river_on():
+    rules = load_rules()
+    if not tidal_river_on(rules) and not (rules.get("reach", {}).get("tidal_outfalls") or {}).get("enabled"):
         return []
     due = [(d.get("fetched_at") or "", key) for key, d in cached.items()
            if key not in have and d.get("sources") == ["event-point"] and d.get("lat") is not None
-           and d.get("lon") is not None and tidal_due(d, True, now)]
+           and d.get("lon") is not None and tidal_due(d, tidal_river_on(rules), now, rules)]
     out = []
     for _, key in sorted(due, key=lambda x: (x[0], x[1]), reverse=True)[:max(0, limit)]:
         d = cached[key]
@@ -1322,15 +1348,16 @@ META_FIELDS = ("water_slug", "name", "sources", "state", "outfall_kind", "file",
                "rain_caution", "advisory", "stretch", "event_ids", "rule")
 
 
-def tidal_due(d: dict | None, tidal_river: bool, now: datetime) -> bool:
+def tidal_due(d: dict | None, tidal_river: bool, now: datetime, rules: dict | None = None) -> bool:
     """A cached trace the tidal-river rule wants traced again: with it on, one cut at the head of tide before the rule
     (no mark); on or off, one marked by an earlier version of the rule (current_tidal false), which cannot be read
     back exactly. One whose last attempt failed waits RETRY_FAIL_DAYS, as any failed retrace does (run_traces keeps
     the old trace)."""
     if not d or d.get("kind") == ADVISORY_KIND:
         return False
+    direct_due = TO.due(d, load_rules() if rules is None else rules)
     stale_mark = bool(d.get("tidal_river")) and not current_tidal(d)
-    if not (stale_mark or (tidal_river and d.get("cut_reason") == "tidal" and not d.get("tidal_river"))):
+    if not (direct_due or stale_mark or (tidal_river and d.get("cut_reason") == "tidal" and not d.get("tidal_river"))):
         return False
     t = _t((d.get("last_attempt") or {}).get("at"))
     return t is None or now - t >= timedelta(days=RETRY_FAIL_DAYS)
@@ -1346,13 +1373,14 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
     an outfall that has waited for its first trace). With the rule off the order is the earlier one: a record
     marked by an earlier version of the rule is due with the old traces."""
     todo, touch = [], []
+    rules = load_rules()
     for c in cands:
         d = cached.get(c["key"])
         kind = 1 if c.get("outfall_kind") == "plant" else 0
         if c.get("sources") == ["event-point"]:
             if not d or not fresh_rec(d, now):
                 todo.append(((0, 0, ""), c))
-            elif tidal_due(d, tidal_river, now):  # a traced point redone under the rule: after the new points
+            elif tidal_due(d, tidal_river, now, rules):  # a traced point redone under the rule: after the new points
                 todo.append(((0, 1, ""), c))
             continue
         if c.get("kind") == ADVISORY_KIND:        # an advisory's stretch: as an event point, again when an end moves
@@ -1364,7 +1392,7 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
         if not d or moved(c, d) or d.get("model") == SH.MODEL:     # a shoreline stretch whose water is now a river
             todo.append(((2, kind, ""), c))
             continue
-        due_tidal = tidal_due(d, tidal_river, now)
+        due_tidal = tidal_due(d, tidal_river, now, rules)
         if due_tidal and tidal_river:             # before the freshness test: a stale trace cut at tidal is one too
             todo.append(((1, kind, ""), c))
             continue
@@ -1382,6 +1410,9 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
 
 
 def fresh_rec(d: dict, now: datetime) -> bool:
+    attempt = _t((d.get("last_attempt") or {}).get("at"))
+    if attempt is not None:
+        return now - attempt < timedelta(days=RETRY_FAIL_DAYS)
     t = _t(d.get("fetched_at"))
     return t is not None and now - t < timedelta(days=retry_days(d))
 
@@ -1486,7 +1517,13 @@ def stale_traces(cached: dict[str, dict], cands: list[dict], skipped: dict[str, 
          (a renamed slug: plan()'s touch path writes the new one) is not changed water; a record with no path (tidal
          or lake at the outfall) of a row still traced is only relabelled by the touch path, since its answer comes
          from the point, not the water;
-      3. the outfall is gone from the registry (a live state's outfall no registry file lists; only when every
+      3. the row is tied by the permit's statement alone and the trace's own start point is known to lie beyond the
+         tie distance of the water (skipped as permit_stated_off_water, and the trace starts at the point the row's
+         distance was measured from, ingest.outfall_water_corrections.point_off_water: Euclid's regulators; a stretch
+         from that point is drawn where the outfall is not). A row skipped so for an unknown distance (no point now,
+         or a point other than the measured one) keeps a trace of the same water (Astra review 2026-11-28 pass 2: an
+         unknown distance blocks a new stretch but does not remove one);
+      4. the outfall is gone from the registry (a live state's outfall no registry file lists; only when every
          registry file was read, registry_complete).
     A closed outfall's trace is retire_closed()'s. Event points, advisory stretches and the separate sewer caution's
     points are not registry outfalls: never here.
@@ -1527,6 +1564,11 @@ def stale_traces(cached: dict[str, dict], cands: list[dict], skipped: dict[str, 
             continue
         if c is None and ((v is not None and v.get("why") == "closed") or (r is not None and is_closed(r))):
             continue                                # retire_closed
+        if c is None and v is not None and v.get("why") == PERMIT_STATED_OFF_WATER and r is not None \
+                and HAND.point_off_water(r, d.get("lat"), d.get("lon")) is True:
+            out[k] = ("traced from a point the outfall is not at: the row is tied to its water by the permit's "
+                      "statement alone, and its point lies beyond the tie distance of the water")
+            continue        # not known off (the row lost its point, or moved): the water checks below decide (pass 2)
         if r is not None:
             row_slug = r.get("water_slug")
         else:
@@ -1567,7 +1609,8 @@ def retire_stale(cached: dict[str, dict], cands: list[dict], skipped: dict[str, 
 def write_index(cands: list[dict], skipped: dict[str, dict], cached: dict[str, dict], live: set, run: dict | None) -> dict:
     """data/build/reach-outfalls.json: every live-state registry outfall's trace state (traced,
     tidal_at_outfall, lake_at_outfall, no_trace, pending; or why it is not traced: closed,
-    coords_problem, not_river, no_location), counts by state, and the last runs' request counts."""
+    coords_problem, not_river, no_location, permit_stated_off_water), counts by state, and the last runs' request
+    counts."""
     prev = read_json(REACH_INDEX) or {}
     rows = {}
     for c in cands:
@@ -1601,6 +1644,8 @@ def write_index(cands: list[dict], skipped: dict[str, dict], cached: dict[str, d
                         "coords_problem": "the registry flags the outfall's coordinates: not traced",
                         "not_river": "its water record is a bay, sound, lake or pond: not traced",
                         "no_location": "no coordinates and no EPA reach id: not traced",
+                        PERMIT_STATED_OFF_WATER: "tied to its water by the permit's statement alone, its point beyond "
+                        "the tie distance of the water: not traced (no stretch from a point the outfall is not at)",
                         "plant_deferred": "treatment-plant outfall: not traced yet (--plants)"},
            "counts": {"total": dict(Counter(r["status"] for r in rows.values())),
                       "by_state": {s: dict(c) for s, c in sorted(by_state.items())}},
@@ -1640,7 +1685,8 @@ def load_reaches() -> dict[str, dict]:
     out = {}
     if not REACH_DIR.exists():
         return out
-    on = tidal_river_on()
+    rules = load_rules()
+    on = tidal_river_on(rules)
     for p in sorted(REACH_DIR.glob("*.json")):
         try:
             d = read_json(p)
@@ -1648,7 +1694,8 @@ def load_reaches() -> dict[str, dict]:
             continue
         if not d:
             continue
-        out[d.get("key") or p.stem] = d if on else without_tidal_river(d)
+        d = TO.read_record(d, rules)
+        out[d.get("key") or p.stem] = d if on or d.get("model") == TO.MODEL else without_tidal_river(d)
     return out
 
 
@@ -2365,7 +2412,6 @@ def run_traces(cands: list[dict], cap: float, budget: Budget, force: bool = Fals
         if rec["cut_reason"] == "no_trace" and outcome(prev) in ("traced", "tidal_at_outfall", "lake_at_outfall"):
             # a transient failure never replaces a good cached trace (or a tidal / lake answer); retried tomorrow
             prev["last_attempt"] = {"at": rec["fetched_at"], "error": rec["error"]}
-            prev["fetched_at"] = (datetime.now(UTC) - timedelta(days=CACHE_DAYS - RETRY_FAIL_DAYS)).isoformat()
             prev.update({f: c[f] for f in (*META_FIELDS, "lat", "lon", "stop") if f in c})  # retried by age, not as moved
             rec = prev
         write_json(path, rec)

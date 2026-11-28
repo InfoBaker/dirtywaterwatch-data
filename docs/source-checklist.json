@@ -38880,7 +38880,7 @@
  },
  {
   "id": "pa-alcosan-soak-log",
-  "name": "ALCOSAN Sewer Overflow Advisory Key (SOAK) online overflow log",
+  "name": "ALCOSAN Sewer Overflow Advisory Key (SOAK) log and annual alert archives",
   "jurisdiction": "PA",
   "operator": "Allegheny County Sanitary Authority (ALCOSAN)",
   "operator_type": "utility",
@@ -38900,7 +38900,7 @@
    "pdf",
    "email"
   ],
-  "access_detail": "Server-rendered HTML (Sitefinity). Five log entries per page; older pages at /clean-water-plan/sewer-overflow-advisories/{n} (n=2..). Pages 1-32 fetched 2026-11-02: 160 entries back to 2025-07-08; deeper pages continue. No JSON/RSS. Annual PDFs (Everbridge export with Notification ID) for 2014-2025 plus a 1995-2013 summary under /docs/default-source/cso-advisories/. Old URL /our-plan/sewer-overflow-advisories redirects.",
+  "access_detail": "Live read Nov. 28, 2026: 50 HTML pages (250 status entries) and all 11 labeled annual PDFs, 2015-2025. The 2015-2018 effective-time tables use embedded status symbols; 2019-2024 give notification IDs and messages; the labeled 2025 PDF gives Sent On timestamps and messages. We read each format deterministically and join PDF and HTML entries by overflow start, keeping one pa-alcosan event and both citations. Archive PDFs are cached and rechecked monthly or with --backfill; failed reads retain the last successful entries. The index also links 2014 and a 1995-2013 summary, outside this history read.",
   "machine_readable": false,
   "sample_record": {
    "alert_date": "October 14, 2026",
@@ -38916,19 +38916,22 @@
    "Dry",
    "(PDF) Notification ID",
    "(PDF) Incident Template",
-   "(PDF) Message Body"
+   "(PDF) Message Body",
+   "(2015-2018 PDF) effective date and time, status symbol",
+   "(2025 PDF) Sent On"
   ],
   "fills_event_fields": [
    "event_type (cso, system-wide)",
    "source_status (three stages)",
    "started_at (In)",
    "ended_at (Out)",
-   "valid_until (Dry = Out + 48 h)",
    "published_at (alert date only, no time)",
    "advice_text",
    "authority",
    "source_url",
-   "source_record_id (PDF Notification ID only)"
+   "source_record_id (soak-YYYYMMDDTHHMM, shared with HTML; notification IDs retained as citations)",
+   "reported_at and source_updated_at (2025 Sent On only)",
+   "raw.dry_at (source-stated Dry time)"
   ],
   "cannot_fill": [
    "coordinates",
@@ -38936,19 +38939,21 @@
    "volume",
    "waterbody per outfall",
    "timezone (implied America/New_York)",
-   "source_updated_at"
+   "cause",
+   "notification send time before 2025",
+   "per-outfall attribution"
   ],
   "has_coordinates": false,
   "has_outfall_ids": false,
   "cadence": "Status posted 8 a.m.-7 p.m. daily, April 1-October 31; changes outside those hours posted at 8 a.m. next day. Hand-typed times: typos seen (e.g. '07:33 AN', '06/22/2016', '08/17:2025', '08/20/205', '9/3/26 - 6:30' without AM/PM, '06/18/2026' for 07/18).",
-  "history": "HTML pagination reaches back through 2025 at least; PDFs 2014-2025; summary 1995-2013.",
+  "history": "Collected annual alert PDFs 2015-2025 and live HTML through 2026. Older 2014 and 1995-2013 links are not read.",
   "license": "No data licence or terms statement found on the page.",
   "legal_basis": "ALCOSAN NPDES permit PA0025984 / 2008 consent decree; CSO Nine Minimum Controls public notification (EPA CSO Control Policy 1994). Not a state statute.",
   "status": "used",
-  "status_reason": "Best PA event record: real start/end times for every overflow period, three-stage wording, season-long history. HTML scrape only; one system-wide status, not per outfall.",
+  "status_reason": "We read the current SOAK log and annual alert PDFs from 2015 in the same feed. One advisory covers the ALCOSAN system; it does not establish which outfalls spilled. Source time errors remain flagged, and missing ends stay missing.",
   "verified": "fetched",
-  "checked": "2026-11-02",
-  "notes": "Advisory wording ties to 'orange CSO flags' at nine sites. Allegheny County Health Department gives a different post-event window. ALCOSAN signs at 259 CSO and 53 SSO structures; dry-weather hotline 888-936-9363.",
+  "checked": "2026-11-28",
+  "notes": "Advisory wording ties to 'orange CSO flags' at nine sites. Allegheny County Health Department gives a different post-event window. ALCOSAN signs at 259 CSO and 53 SSO structures; dry-weather hotline 888-936-9363. Archive symbols are matched by exact SHA-256 of their embedded image streams; unknown symbols fail the document. We keep malformed source strings with parse flags. Neither the report year nor the effective date is treated as publication time. No reporter-contact or customer-identifier columns occur in these alert tables; notification IDs identify notices, not customers. Public-record messages are preserved.",
   "area": "pa"
  },
  {
@@ -41176,6 +41181,78 @@
   "verified": "fetched",
   "checked": "2026-11-02",
   "notes": "",
+  "area": "pa"
+ },
+ {
+  "id": "pa-echo-violations",
+  "name": "EPA ECHO Pennsylvania single-event sewer violations",
+  "jurisdiction": "PA",
+  "operator": "U.S. EPA, with Pennsylvania DEP state-entered violations",
+  "operator_type": "federal",
+  "role": "events",
+  "event_types": [
+   "sso",
+   "bypass",
+   "unknown"
+  ],
+  "waters_covered": "Pennsylvania permits; no dedicated receiving-water or outfall columns. One historical comment names Singer Run and a manhole.",
+  "water_slugs": [],
+  "url": "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip",
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Public ZIP, no key. Comments are preserved, including the named water Singer Run in one historical row. HTTP ranges read all rows of NPDES_SE_VIOLATIONS.csv and NPDES_SICS.csv; PA prefix, codes F024S/A0020 (SSO); F036S/A0011 (generic bypass) and D0011 (discharge without a valid permit) require sewerage SIC 4952. No permit census limit. Validator checks avoid rereading unchanged archives.",
+  "machine_readable": true,
+  "fields": [
+   "NPDES_ID",
+   "NPDES_VIOLATION_ID",
+   "VIOLATION_TYPE_CODE",
+   "VIOLATION_CODE",
+   "VIOLATION_DESC",
+   "SINGLE_EVENT_VIOLATION_DATE",
+   "SINGLE_EVENT_END_DATE",
+   "SINGLE_EVENT_VIOLATION_COMMENT",
+   "SINGLE_EVENT_AGENCY_TYPE_CODE",
+   "RNC_DETECTION_CODE",
+   "RNC_DETECTION_DESC",
+   "RNC_DETECTION_DATE",
+   "RNC_RESOLUTION_CODE",
+   "RNC_RESOLUTION_DESC",
+   "RNC_RESOLUTION_DATE"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "npdes_permit",
+   "event_type from explicit code; D0011 remains unknown",
+   "started_at (violation start, day precision)",
+   "source_end_date (regulatory violation closure, not discharge end)",
+   "source_updated_at (archive Last-Modified only)",
+   "authority",
+   "source_url",
+   "raw"
+  ],
+  "cannot_fill": [
+   "clock times",
+   "confirmed discharge end",
+   "per-event volume",
+   "cause",
+   "receiving water",
+   "outfall",
+   "coordinates",
+   "publication date",
+   "receipt date"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "Hourly validator check; EPA archive usually weekly, violations entered weeks to months after the event.",
+  "history": "Live ZIP contains historical violations; retained records survive later disappearance and outages.",
+  "license": "U.S. federal government data (public domain); cite EPA ECHO.",
+  "legal_basis": "Compliance records reported to regulators, not a public-notice channel named by the reviewed Pennsylvania law or permit.",
+  "status": "used",
+  "status_reason": "Reads the PA bulk violation file and sewerage SIC join. Preserves each violation ID and regulatory dates; no invented volume or discharge end. Links compatible utility reports and separately flags uncertain matches. Multiple codes per permit/start day with compatible reported locations are grouped for counting as our interpretation; conflicting waters or outlets remain separate.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Follows Rhode Island ECHO DFR field conventions but uses the full bulk file. The ALCOSAN March 2026 power-outage violation is linked to its March 6 utility notice despite the EPA March 7 date. Its July 17 regulatory closure is not used as a discharge end. PWD poll records and routine Erie/ALCOSAN CSOs are not automatically equated with SSOs. The shared ZIP reader and row-selection function can later serve other states; only PA is enabled.",
   "area": "pa"
  },
  {
@@ -52640,29 +52717,70 @@
   "event_types": [
    "sso"
   ],
-  "waters_covered": null,
+  "waters_covered": "Statewide sewage spills reported as reaching or threatening water, including treatment plants and private facilities.",
   "water_slugs": [],
-  "url": "https://www.caloes.ca.gov/office-of-the-director/operations/response-operations/fire-rescue/hazardous-materials/spill-release-reporting/",
+  "url": "https://p.veoci.com/SpillReleases",
   "access": [
-   "html"
+   "xlsx",
+   "pdf",
+   "api"
   ],
-  "access_detail": "Cal OES publishes daily spill report logs (historically by year as PDFs/Excel). Not fetched in time; the CIWQS rows already carry the Cal OES control number (ASSIGNED_CONTROL_NUMBER).",
-  "machine_readable": false,
+  "access_detail": "Public Veoci dashboard JSON discovers XLSX and PDF downloads without authentication. The Cal OES reporting page links annual spreadsheets. The agency 2024 file is fuller than its dashboard mirror. Companion PDF forms provide incident times, named waters, cause and suspected responsible party absent from monthly XLSX columns.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "Control# / Control #",
+   "Incident Date",
+   "Time",
+   "Notified Date / Created",
+   "Original/Update",
+   "Water? / Water",
+   "Water Way",
+   "known_impact",
+   "1–3. Substance / Quantity / Measure / Type",
+   "Substance/QTY/Measure/Rate/Type",
+   "CAUSE",
+   "CAUSE_Other",
+   "Description",
+   "County",
+   "City",
+   "Location",
+   "Agency",
+   "Responsible Party"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "started_at (when provided)",
+   "reported_at",
+   "published_at (public file-sharing creation time, when supplied)",
+   "source_updated_at (report update time)",
+   "fetched_at",
+   "material",
+   "volume_text",
+   "volume_gal (unqualified stated gallons only)",
+   "waterbody_text",
+   "outfall_name",
+   "discharger_name (suspected responsible party, not reporting agency)",
+   "raw_record",
+   "duplicate_of (unique evidence-backed CIWQS link)"
+  ],
+  "cannot_fill": [
+   "end time from stopped/contained or cleanup status",
+   "original public posting time for legacy agency files",
+   "unpublished incident or receiving-water fields",
+   "coordinates without source coordinates"
+  ],
   "has_coordinates": false,
   "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": null,
-  "status": "watch",
-  "status_reason": "Potentially faster (hours) than CIWQS for >= 1,000 gal; format and reuse unconfirmed.",
-  "verified": "search_only",
-  "checked": "2026-11-03",
-  "notes": "",
+  "cadence": "Monthly publication; an incident may appear about five weeks later. The October 2026 file-sharing timestamp is Nov. 4 UTC. Conditional fetches retain decoded source records. This is not a live warning service.",
+  "history": "Default collection starts with 2024. Earlier linked XLSX years can be requested with --since-year; pre-2019 XLS files are not read. The 2024 agency workbook has 6,772 rows (one lacks a control number and is not sewage); its dashboard mirror has only 4,129 rows.",
+  "license": "No explicit reuse license found on the public spill-report pages; California public records, attributed to Cal OES.",
+  "legal_basis": "Water Code 13271; 23 CCR 2250; Order WQ 2022-0103-DWQ Attachment E1 section 1.1. Notification to Cal OES is required for qualifying spills; public monthly publication is a separate agency practice.",
+  "status": "used",
+  "status_reason": "Public spreadsheets and companion report forms are read with stable control-number identities, separate clocks, outage retention and conservative CIWQS links.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Live 2026-11-28, before narrative inclusion and cross-file deduplication: the 2024 agency workbook has 582 sewage controls marked for water involvement (576 first-substance Sewage plus six mixed or differently classified reports explicitly naming sewage); the 2025 workbook has 491; October 2026 has 29. These gross workbook counts include carryover control years. Affirmative published text can establish water involvement despite a stale No flag; its source words and our caution basis are retained. Source text is preserved; reporter_contact, responsible_party_as_published and pdf_text are declared contact-bearing raw keys. No customer-account keys are present. No end, total volume or receiving-water name is inferred from silence.",
   "area": "ca"
  },
  {
@@ -52967,67 +53085,124 @@
   "role": "advisories",
   "event_types": [
    "beach_advisory",
-   "sso"
+   "beach_closure"
   ],
   "waters_covered": null,
   "water_slugs": [],
-  "url": "https://www.sdbeachinfo.com/",
+  "url": "https://cosdapps.sandiegocounty.gov/sdbeachinfo/",
   "access": [
-   "html"
+   "api"
   ],
-  "access_detail": "Redirects to an OutSystems React app (cosdapps.sandiegocounty.gov/sdbeachinfo/); guessed /api paths 404. The CivicData 'Beach and Bay Postings' resource cd5f21db-... has 780 rows but the tail rows are empty.",
-  "machine_readable": false,
-  "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
-  "has_coordinates": false,
+  "access_detail": "Verified anonymous OutSystems MainFlow.Home calls: moduleinfo manifest and component scripts provide version values; BlockNotification/ScreenDataSetGetEventsList with EventTypeId 1, 2, 3 and StartIndex/MaxRecords. Home counters validate completeness. LastUpdate is UTC. No login or static credential.",
+  "machine_readable": true,
+  "sample_record": "pipeline/tests/fixtures/ca_county_beaches/sd_notifications.json",
+  "fields": [
+   "StationID",
+   "BeachName",
+   "LocationName",
+   "Latitude",
+   "Longitude",
+   "EventType.Id",
+   "Event.IssueDateTime",
+   "Event.LiftedDateTime",
+   "Event.DescriptionIssue",
+   "Event.Reason",
+   "LastUpdate"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "started_at",
+   "ended_at where supplied",
+   "waterbody_text as named",
+   "authority",
+   "advice_text",
+   "volume_gal where stated"
+  ],
+  "cannot_fill": [
+   "discharge start/end from beach action dates",
+   "reported_at",
+   "published_at"
+  ],
+  "has_coordinates": true,
   "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": null,
-  "status": "watch",
-  "status_reason": "Live closures (incl. sewage and Tijuana closures) but no documented API; Beach Watch carries the same records later. The prompt's 'API' lead was not confirmed.",
+  "cadence": "Hourly current list",
+  "history": "Current snapshot: starts 1997, 2025 and 2026; not a complete action archive.",
+  "license": "No explicit dataset redistribution license found; public read access, county attribution retained.",
+  "legal_basis": "California Health and Safety Code 115885 and 17 CCR 7958; the web page is voluntary (law names a hotline and signs).",
+  "status": "used",
+  "status_reason": "Built ca_sd_beaches hourly reader; native live read Nov. 28: 7 advisories, 6 closures, no warnings. Most rows have no current-event reason and are listed without color.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": "",
+  "checked": "2026-11-28",
+  "notes": "No inferred end on disappearance. Our station/type/issue-time keys avoid zero placeholder IDs. Source narrative preserves the 160,000-gallon San Diego River sewage release. Conservative post-feed Beach Watch links; BEACON linker follows. Regional IBWC spill totals are different records from beach closures.",
   "area": "ca"
  },
  {
   "id": "ca-lacounty-beach",
-  "name": "Los Angeles County Public Health ocean water quality and beach closures",
+  "name": "Los Angeles County beach water quality map and ocean notices",
   "jurisdiction": "CA",
   "operator": "Los Angeles County Department of Public Health",
   "operator_type": "municipal",
   "role": "advisories",
   "event_types": [
    "beach_advisory",
+   "beach_closure",
+   "rain_advisory",
    "sso"
   ],
-  "waters_covered": null,
+  "waters_covered": "Los Angeles County coastal beaches",
   "water_slugs": [],
-  "url": "http://publichealth.lacounty.gov/phcommon/public/eh/water_quality/beach_grades.cfm",
+  "url": "https://admin.publichealth.lacounty.gov/phcommon/public/eh/water_quality/beach_grades.cfm",
   "access": [
-   "html"
+   "html",
+   "kml"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Public KML linked from the county page, with station IDs and source coordinates; paged ocean release index with native prid identifiers. No login. The local archive retains prior years when the live index rolls over.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
-  "has_coordinates": false,
+  "fields": [
+   "station_id",
+   "name",
+   "status",
+   "cause",
+   "source update date"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "published_at",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "advisory start time",
+   "discharge end time",
+   "receipt date"
+  ],
+  "has_coordinates": true,
   "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": null,
-  "status": "watch",
-  "status_reason": "Closures for sewage spills in LA County; not fetched in the time box. LA County also publishes 'sewage discharge reporting guidelines'.",
-  "verified": "search_only",
-  "checked": "2026-11-03",
-  "notes": "",
+  "cadence": "Hourly; current map and complete current-year press-release index. New notices fetched once, recent notices rechecked daily.",
+  "history": "Current-year ocean notices plus our retained observations and cached prior-year notices.",
+  "license": "No explicit reuse license found; public agency notices.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern health-officer beach posting and closure; the website is voluntary. The law names signs and a telephone hotline.",
+  "status": "used",
+  "status_reason": "Read hourly by pipeline/ingest/ca_lacounty_beaches.py; paged archive and KML checked live November 28, 2026: 176 notices and 97 stations.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Public text is preserved. Unknown starts and ends remain null. Notice dates, source updates and observations stay separate. The source-linking pass reconciles exact station/area and dated action evidence with Beach Watch.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "notices[].text",
+    "notice.text",
+    "notice.body_html",
+    "row.fields.Location",
+    "extent"
+   ]
+  },
   "area": "ca"
  },
  {
@@ -53039,31 +53214,58 @@
   "role": "advisories",
   "event_types": [
    "beach_advisory",
-   "sso"
+   "beach_closure"
   ],
   "waters_covered": null,
   "water_slugs": [],
-  "url": "https://www.ocbeachinfo.com/",
+  "url": "https://ocbeachinfo.com/",
   "access": [
-   "html"
+   "html",
+   "pdf"
   ],
-  "access_detail": null,
-  "machine_readable": false,
-  "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "access_detail": "Home page CLOSURES/WARNINGS/ADVISORIES and annual closure PDF links from /download/. Web client verified one current Aliso Beach advisory, three chart spills in 2024, two in 2025, one in 2026. Requests to both host forms and the PDF timed out from the Mac.",
+  "machine_readable": true,
+  "sample_record": "pipeline/tests/fixtures/ca_county_beaches/oc_current.html",
+  "fields": [
+   "notice section",
+   "posted on",
+   "affected area",
+   "spill number",
+   "date closed",
+   "date opened",
+   "agency/reason",
+   "amount spilled",
+   "amount recovered",
+   "amount released",
+   "closure phases"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "started_at",
+   "ended_at where supplied",
+   "waterbody_text as named",
+   "authority",
+   "advice_text",
+   "volume_gal where stated"
+  ],
+  "cannot_fill": [
+   "discharge start/end from beach action dates",
+   "reported_at",
+   "published_at",
+   "coordinates"
+  ],
   "has_coordinates": false,
   "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": null,
-  "status": "watch",
-  "status_reason": "Sewage-spill closures with extent; not fetched.",
-  "verified": "search_only",
-  "checked": "2026-11-03",
-  "notes": "",
+  "cadence": "Hourly current notices; daily closure charts",
+  "history": "Charts listed 1999-2026; 2024-2026 read through web client, default ingestion requests current and previous year. Current page has no archive.",
+  "license": "No explicit dataset redistribution license found; public read access, county attribution retained.",
+  "legal_basis": "California Health and Safety Code 115885 and 17 CCR 7958; the web page is voluntary (law names a hotline and signs).",
+  "status": "used",
+  "status_reason": "Built ca_oc_beaches reader with strict table validation and retention on failure. Native HTML/PDF extraction awaits runner verification; real-record fixtures are trimmed public-text transcriptions.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Charts group closure extent phases by source spill number; source revisions override initial volume, without arithmetic. Unknown layout fails visibly. No coordinates invented. No reporter-contact or customer-identifier structured keys occur in the read schema; public free text is preserved.",
   "area": "ca"
  },
  {
@@ -53201,6 +53403,69 @@
   "verified": "fetched",
   "checked": "2026-11-03",
   "notes": "",
+  "area": "ca"
+ },
+ {
+  "id": "ca-long-beach-water-quality",
+  "name": "Long Beach recreational water conditions",
+  "jurisdiction": "CA",
+  "operator": "Long Beach Department of Health and Human Services",
+  "operator_type": "municipal",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "rain_advisory"
+  ],
+  "waters_covered": "Long Beach ocean and bay sampling locations",
+  "water_slugs": [],
+  "url": "https://www.longbeach.gov/health/inspections-and-reporting/inspections/recreational-water-samples/",
+  "access": [
+   "html"
+  ],
+  "access_detail": "Public HTML conditions table; station ID, location, and dot position under Open, Advisory, Rain Advisory or Closed. Current snapshot only; monthly sample sheets are not historical advisories.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "station_id",
+   "name",
+   "status",
+   "cause",
+   "source update date"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "published_at",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "advisory start time",
+   "discharge end time",
+   "receipt date"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "Hourly observations; page dated to the day, sampling generally weekly.",
+  "history": "Current conditions only. Our observations accumulate from first collection.",
+  "license": "No explicit reuse license found; public agency page.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern health-officer beach posting and closure; the web page is voluntary.",
+  "status": "used",
+  "status_reason": "Read hourly by pipeline/ingest/ca_long_beach_water_quality.py; 15 stations, all Open, updated November 25, 2026, read November 28.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Public text is preserved. Unknown starts and ends remain null. Notice dates, source updates and observations stay separate. The source-linking pass reconciles exact station/area and dated action evidence with Beach Watch.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "row.status_definition",
+    "cause"
+   ]
+  },
   "area": "ca"
  },
  {
@@ -60807,9 +61072,9 @@
   "url": "https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/",
   "access": [
    "arcgis",
-   "map_only"
+   "pdf"
   ],
-  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh).",
+  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh). Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": true,
   "sample_record": {
    "OBJECTID": 251,
@@ -60877,7 +61142,14 @@
    "DWOVERFLOW",
    "CURRENTLYOVERFLOWING",
    "CREATED_DATE",
-   "LAST_EDITED_DATE"
+   "LAST_EDITED_DATE",
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
   ],
   "fills_event_fields": [
    "source_record_id",
@@ -60887,23 +61159,25 @@
    "waterbody",
    "coordinates",
    "source_updated_at",
-   "location_text"
+   "location_text",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
   ],
   "cannot_fill": [
-   "advice_text",
-   "revision_history"
+   "Annual clock start and end are not published."
   ],
   "has_coordinates": true,
   "has_outfall_ids": true,
-  "cadence": "Hourly refresh; holds only the last wet-weather and dry-weather overflow per outfall (LASTOVERFLOWSTART/END, volume in MG, duration h), so history must be built by snapshots.",
-  "history": "Last event per outfall only; annual CSO report PDFs.",
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "2025 annual notice linked by the current index, plus every map event observed.",
   "license": "Item licence: 'This information is for display purposes only ... makes no warranties ... expressly disclaims any liability'.",
-  "legal_basis": "40 CFR 122.38; NEORSD permit OH0043991 and consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Ohio permit 3PA00002*JD, Part II D (OH0043991).",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_neorsd_cso.py (layers 4 and 5, safe fields): each new last wet- or dry-weather overflow per outfall becomes a dated cso record with NEORSD's start, end and volume, labelled metered (24 outfalls) or modelled (88) by NEORSD; 148 records from the first poll on 2026-11-08 (102 of them in 2026). The 112 outfalls' points and receiving waters improve EPA's rows (data/outfalls-oh.json).",
+  "status_reason": "We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends.",
   "verified": "fetched",
-  "checked": "2026-11-08",
-  "notes": "Lat/long in the attribute table are DMS strings; use the geometry. Volume units million gallons. Only 24 of 112 outfalls are metered ('Monitored'); others are modeled.",
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. Annual rows retain source precision, thresholds, comments and source citations. Existing map identities remain. Multiple events at one outfall on one day are not collapsed. Computed end bounds are separate from source ends. EPA monthly records remain aggregate context.",
   "area": "oh"
  },
  {
@@ -60987,25 +61261,42 @@
   "water_slugs": [],
   "url": "https://cso.lakewoodoh.gov/",
   "access": [
-   "html"
+   "html",
+   "pdf"
   ],
-  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page.",
+  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page. Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": false,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
+  ],
+  "cannot_fill": [
+   "Annual table does not name receiving water for each site.",
+   "Unambiguous publication date for the 2025 report."
+  ],
   "has_coordinates": false,
   "has_outfall_ids": true,
-  "cadence": null,
-  "history": null,
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "All annual reports linked by the index: 2018–2025, plus every map event observed.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Great Lakes CSO public notification program.",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_lakewood_cso.py from 2026-11-16: each event a card shows becomes a dated record (start, end, volume, receiving water); the history grows from the first read. The first read on 2026-11-16 found no event in progress or in the past 48 hours; four sites gave only the end of their last event (the newest CSO-052, 2026-11-12 19:10).",
+  "status_reason": "We read hourly site cards and all eight linked annual reports. The reports contain 3,475 timestamped rows for 2018–2025, including one repeated 2023 row; 416 rows start in 2025. Annual starts use the same identities as map starts. Exact site/end matches link end-only map observations to annual records.",
   "verified": "fetched",
-  "checked": "2026-11-16",
-  "notes": "The host does not resolve from a developer's machine; GitHub's runner reads it (probe 43941639288). The ongoing and completed card layouts were checked on Internet Archive captures of 2026-05-11 and 2026-06-16.",
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. The 2020 report uses 24-hour times; other reports use AM/PM. The 2025 cover date conflicts with its version date, so neither is assigned as publication time. The annual tables lack a per-site receiving-water column; named waters and public-access footnotes are retained, with site water joined only from a matching map record or registry outfall. Regulator meter names and CSO-056A/B are not treated as permitted outfall 056.",
   "area": "oh"
  },
  {
@@ -61342,25 +61633,56 @@
   "water_slugs": [],
   "url": "https://msdgc.org/programs/cso-notification-program/",
   "access": [
-   "map_only"
+   "json"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Public Power BI publish-to-web querydata POST (model 346), CSOs and CSO_Info joined by facility_id; complete 5000-row windows with no sign-in. https://wabi-us-north-central-k-primary-api.analysis.windows.net/public/reports/querydata?synchronous=true",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
-  "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
+  "fields": [
+   "facility_id",
+   "Current State",
+   "timestamp",
+   "Site Status",
+   "Overflow Timer",
+   "Active Status",
+   "State",
+   "asset_type",
+   "facility_name",
+   "facility_name_edmr",
+   "watershed",
+   "sewershed",
+   "latitude",
+   "longitude",
+   "event_trigger",
+   "include_in_cso_dashboard",
+   "raingauge_name"
+  ],
+  "fills_event_fields": [
+   "status",
+   "outfall_name",
+   "lat",
+   "lon",
+   "source_updated_at"
+  ],
+  "cannot_fill": [
+   "volume_gal",
+   "cause",
+   "reported_at",
+   "published_at",
+   "exact event start",
+   "exact event end"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": true,
+  "cadence": "hourly",
+  "history": "Current snapshot only; history accumulates from our first active observation. Recent-only sites do not have a known start.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "watch",
-  "status_reason": "Power BI embed (app.powerbi.com/view?r=...), updated hourly, outfalls active now or in the past 72 hours; no machine-readable output. MSD advises avoiding streams for 72 hours after rain.",
+  "legal_basis": "MSDGC consent-decree report Q3 2026, section G.2, CSO Public Notification Program (Ohio River basin; 40 CFR 122.38 does not apply).",
+  "status": "used",
+  "status_reason": "We read the public query hourly and retain suspected-overflow events. Active observations open events; a later Recently Active observation confirms water levels returned to normal and bounds the stop. Missing or unavailable readings retain ongoing events. No volume or cause is supplied.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": "",
+  "checked": "2026-11-28",
+  "notes": "Live read: 205 sites (200 CSO, 4 RTC, 1 HRT), 199 points; 4 Currently Active. Source legend describes suspected overflows and possible false alerts. Numeric timestamps are interpreted as Eastern wall time, with seconds retained; event boundaries have poll precision. The 72-hour timer is preserved without deriving event dates. Numbered CSOs join OH0105457 in the registry; OH0025461 (Mill Creek), OH0025453 (Little Miami) and OH0025470 (Muddy Creek) are treatment-plant links from sewershed, not replacements for the outfall permit. Receiving water comes from the matched registry, not sewershed. Monthly DMRs remain separate context; uniquely matched dated notices link as duplicates. Program: https://msdgc.org/programs/cso-notification-program/ ; consent report: https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2026.pdf",
   "area": "oh"
  },
  {
@@ -61550,7 +61872,7 @@
   "role": "advisories",
   "event_types": [
    "beach_advisory",
-   "hab"
+   "hab_advisory"
   ],
   "waters_covered": "192 public beaches (Lake Erie and inland, including state parks)",
   "water_slugs": [],
@@ -61559,7 +61881,7 @@
    "api",
    "map_only"
   ],
-  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-21, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
+  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-28, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
   "machine_readable": true,
   "sample_record": {
    "id": "-3509472276091755669",
@@ -61622,11 +61944,15 @@
    "coordinates",
    "waterbody",
    "source_status",
-   "advice_text"
+   "advice_text",
+   "cause",
+   "ended_at"
   ],
   "cannot_fill": [
-   "ended_at",
-   "volume"
+   "volume",
+   "reported_at",
+   "published_at",
+   "source_updated_at"
   ],
   "has_coordinates": true,
   "has_outfall_ids": false,
@@ -61635,10 +61961,10 @@
   "license": null,
   "legal_basis": null,
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_odh_beachguard.py: current advisories, lifted at the first poll that no longer lists them; bacteria as beach advisories, HAB types as blooms. The full list of past advisories (8,657 since 2008 on 2026-11-21) is read by pages on --backfill and weekly, each past advisory ended at the reopening BeachGuard gives.",
+  "status_reason": "Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown.",
   "verified": "fetched",
-  "checked": "2026-11-21",
-  "notes": "Endpoint 'acceptadvisorynotifications' in the app code suggests an advisory notification sign-up.",
+  "checked": "2026-11-28",
+  "notes": "The Nov. 28, 2026 API read returned 468 starts in the last year: 398 High bacteria levels, 62 Predictive Model, five Algal Bloom/Toxin, one Sewage and two without reasonTypeText (other source text is retained). No dedicated reporter-contact or customer-identifier keys occur in the advisory endpoint. Public comments remain intact. EPA BEACON's existing copy matching links corresponding federal records to these stable advisory IDs. Sample ingestion was not added.",
   "area": "oh"
  },
  {

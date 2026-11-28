@@ -1,5 +1,5 @@
 """Ohio: NEORSD's CSO alerts layers (snapshot to dated records, metered or modelled, day-bounded rows, end revisions,
-the house-number scrub, the excluded staff fields), Akron's overflow-status layer (status 1 opens, 0 ends at the poll,
+public-record field retention), Akron's overflow-status layer (status 1 opens, 0 ends at the poll,
 status 0 alone makes nothing, an undecoded status is caution only), Ohio EPA's spills layer (the sewage rows, the
 waterway's county number, cases with two rows, a missing spill day) and ODH BeachGuard (types to categories, the lift at
 the poll, an empty list held, the comment scrub). No network: the fixtures are real rows with invented names and
@@ -70,15 +70,15 @@ def test_neorsd_day_bounded_row_is_day_precision(tmp_path):
 def test_neorsd_future_edit_time_is_not_the_source_time(tmp_path):
     recs, _ = NE.run(_neorsd_docs(), NOW, tmp_path / "s.json")
     assert all(r["source_updated_at"] is None for r in recs)      # LAST_EDITED_DATE is never used (review P3-4)
-    assert all("update_time_note" in r["raw"] and "LAST_EDITED_DATE" not in r["raw"]["layer"] for r in recs)
+    assert all("update_time_note" in r["raw"] and "LAST_EDITED_DATE" in r["raw"]["layer"] for r in recs)
 
 
-def test_neorsd_house_number_and_staff_fields_never_reach_records(tmp_path):
+def test_neorsd_published_location_and_editor_fields_are_retained(tmp_path):
     recs, _ = NE.run(_neorsd_docs(), NOW, tmp_path / "s.json")
     text = json.dumps(recs) + (tmp_path / "s.json").read_text()
     assert "1234" in text and "[house number removed] W. 114th St." not in text
-    assert "EXAMPLE.PERSON" not in text and "Example Person" not in text
-    assert "LAST_EDITED_USER" not in text and "CREATED_USER" not in text
+    assert "EXAMPLE.PERSON" in text
+    assert "LAST_EDITED_USER" in text and "CREATED_USER" in text
     assert NE.scrub_location("West of E. 81 St. & Vista Ave.") == "West of E. 81 St. & Vista Ave."
     assert NE.scrub_location("Approx. 300 Yds West of Beach") == "Approx. 300 Yds West of Beach"
     assert NE.scrub_location("9999 Example Road") == '9999 Example Road'
@@ -116,7 +116,7 @@ def _cso057(docs):
 
 def test_neorsd_missed_end_is_bounded_by_the_next_start(tmp_path):
     """Review P2-1 (a): an overflow seen running, then a newer start at the next successful poll (its end never seen):
-    the earlier record is no longer ongoing; it ends at the newer start, precision bound."""
+    the earlier record is no longer ongoing; the computed upper bound is separate from the source end."""
     st = tmp_path / "s.json"
     docs = _neorsd_docs()
     a = _cso057(docs)
@@ -128,8 +128,9 @@ def test_neorsd_missed_end_is_bounded_by_the_next_start(tmp_path):
              CURRENTLYOVERFLOWING=0.0)
     recs, meta = NE.run(docs, LATER, st)
     old = _by_id(recs)[first["source_record_id"]]
-    assert old["status"] == "ended" and old["ended_at"] == NE.iso(NE.utc(s2))
-    assert old["raw"]["ended_at_precision"] == "bound" and "at or before" in old["raw"]["_end_basis"]
+    assert old["status"] == "unknown" and old["ended_at"] is None
+    assert old["raw"]["estimated_end"]["at"] == NE.iso(NE.utc(s2))
+    assert "ended_at_precision" not in old["raw"] and "at or before" in old["raw"]["_end_basis"]
     assert old["volume_gal"] is None and meta["poll"]["bounded"] == 1
     assert not [r for r in recs if r["status"] == "ongoing"]
 
@@ -285,20 +286,20 @@ def test_beachguard_comment_scrub_keeps_measurements():
     assert "countyId" not in text and "thisObject" not in text
 
 
-def test_beachguard_lift_at_poll_and_empty_list_held():
+def test_beachguard_disappearance_has_no_source_end_and_empty_list_held():
     state = {}
     rows = BG.rows_of(_load("oh_odh_beachguard.json"))
     BG.run(state, rows, NOW)
     recs, _ = BG.run(state, rows[:1], LATER)                 # the bacteria advisory is no longer listed
-    lifted = [r for r in recs if r["status"] == "advisory_lifted"]
-    assert len(lifted) == 1 and lifted[0]["ended_at"] == LATER
-    assert lifted[0]["raw"]["ended_at_precision"] == "poll" and lifted[0]["raw"]["lift_observed_between"] == [NOW, LATER]
+    lifted = [r for r in recs if r["status"] == "unknown"]
+    assert len(lifted) == 1 and lifted[0]["ended_at"] is None
+    assert "ended_at_precision" not in lifted[0]["raw"] and lifted[0]["raw"]["lift_observed_between"] == [NOW, LATER]
     held = copy.deepcopy(state)
     recs, meta = BG.run(held, [], "2026-11-08T02:10:00Z")      # one empty answer lifts nothing
     assert meta["poll"].get("held") == 1 and sum(r["status"] == "advisory_active" for r in recs) == 1
-    recs, _ = BG.run(held, [], "2026-11-08T03:10:00Z")         # the second empty answer lifts, dated at the first
-    assert all(r["status"] == "advisory_lifted" for r in recs)
-    assert next(r for r in recs if r["event_type"] == "hab_advisory")["ended_at"] == "2026-11-08T02:10:00Z"
+    recs, _ = BG.run(held, [], "2026-11-08T03:10:00Z")         # the second empty answer confirms absence, observed at the first
+    assert all(r["status"] == "unknown" and r["ended_at"] is None for r in recs)
+    assert next(r for r in recs if r["event_type"] == "hab_advisory")["raw"]["lift_observed_between"][1] == "2026-11-08T02:10:00Z"
 
 
 # ODH BeachGuard history: the paged list of every advisory (own-fixes 2026-11-21: the feed held 5 of 2026's 468) ------
@@ -362,10 +363,10 @@ def test_beachguard_a_polled_advisory_takes_the_issuers_reopening_only_within_th
     recs, _ = BG.run(copy.deepcopy(state), rows[:1], LATER, history=past)
     r = next(x for x in recs if x["source_record_id"] == "3707863259281249333")
     assert r["ended_at"] == "2026-11-07T19:40:00-05:00" and r["raw"]["ended_at_precision"] == "minute"
-    row["reopenDate"] = "11/01/2026 8:00 AM"         # before our last sighting in the current list: the poll stands
+    row["reopenDate"] = "11/01/2026 8:00 AM"         # before our last sighting in the current list: no source end is confirmed
     recs, _ = BG.run(copy.deepcopy(state), rows[:1], LATER, history=past)
     r = next(x for x in recs if x["source_record_id"] == "3707863259281249333")
-    assert r["ended_at"] == LATER and r["raw"]["ended_at_precision"] == "poll" and "reopen_note" in r["raw"]
+    assert r["ended_at"] is None and r["status"] == "unknown" and "reopen_note" in r["raw"]
 
 
 def test_beachguard_backfill_reads_history_and_a_failed_history_read_fails_the_backfill(tmp_path, monkeypatch):
@@ -438,10 +439,10 @@ def test_review_a_date_only_reopening_counts_as_its_whole_day_inside_the_lift_wi
     recs, _ = BG.run(copy.deepcopy(state), rows[:1], LATER, history=past)
     r = next(x for x in recs if x["source_record_id"] == "3707863259281249333")
     assert r["ended_at"] == "2026-11-07T00:00:00-05:00" and r["raw"]["ended_at_precision"] == "day"
-    row["reopenDate"] = "11/05/2026"                                  # a day before the last listing: the poll stands
+    row["reopenDate"] = "11/05/2026"                                  # a day before the last listing: no source end is confirmed
     recs, _ = BG.run(copy.deepcopy(state), rows[:1], LATER, history=past)
     r = next(x for x in recs if x["source_record_id"] == "3707863259281249333")
-    assert r["ended_at"] == LATER and r["raw"]["ended_at_precision"] == "poll"
+    assert r["ended_at"] is None and r["status"] == "unknown"
 
 
 # County-aware placement (build/status.py COUNTY_STATES) --------------------------------------------------------------
@@ -620,9 +621,12 @@ def test_register_monitors_the_operator_pages_and_clyde_has_its_real_permit():
     by_permit = {}
     for r in rows:
         by_permit.setdefault(r.get("permit"), []).append(r)
-    for permit in ("OH0024686", "OH0105457", "OH0020001"):
+    for permit in ("OH0024686", "OH0020001"):
         mon = [r for r in by_permit[permit] if r["monitored"]]
         assert mon and all(r.get("records") is False and r["urls"] for r in mon), permit
+    # MSD Cincinnati's CSO activity map has been read by its own feed since 2026-11-28 (oh_msdgc_cso): its row is the
+    # feed's, no longer a monitored page
+    assert "oh-msdgc-cso-activity-map" in [r.get("feed_source_id") for r in by_permit["OH0105457"]]
     assert [r.get("feed_source_id") for r in by_permit["OH0026018"]] == ["oh-lakewood-cso-map"]
     clyde = by_permit["OH0024686"]
     assert any(r.get("feed_source_id") == "oh-clyde-cso-notification" for r in clyde)

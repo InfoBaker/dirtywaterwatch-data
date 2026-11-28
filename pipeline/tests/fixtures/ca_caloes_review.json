@@ -1,0 +1,91 @@
+{
+  "26-0539": {
+    "reports": [
+      {
+        "row": {
+          "Control #": "26 - 0539",
+          "Original/Update": "Original",
+          "Created": "46055.870138888888",
+          "Water": "Yes",
+          "Type": "Other"
+        },
+        "url": "https://download.veoci.com/EAKtttrGtGGx7HNw/Public%20Spill%20Releases%20January%20February%20March%202026.xlsx",
+        "published_at": "2026-04-12T02:19:38Z",
+        "file_updated_at": "2026-04-12T02:19:38Z",
+        "fetched_at": "2026-11-28T15:50:04Z"
+      },
+      {
+        "row": {
+          "Control #": "26 - 0539",
+          "Original/Update": "Update",
+          "Created": "46061.459722222222",
+          "Water": "Yes",
+          "Substance/QTY/Measure/Rate/Type": "Disinfected Secondary Effluent Wastewater = 90150   Gallon(s) N/A Sewage,Other"
+        },
+        "url": "https://download.veoci.com/EAKtttrGtGGx7HNw/Public%20Spill%20Releases%20January%20February%20March%202026.xlsx",
+        "published_at": "2026-04-12T02:19:38Z",
+        "file_updated_at": "2026-04-12T02:19:38Z",
+        "fetched_at": "2026-11-28T15:50:04Z"
+      }
+    ],
+    "details": {
+      "pdf_source_url": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1436",
+      "Water Way": "Storm Drain",
+      "pdf_fetched_at": "2026-11-28T15:50:14Z",
+      "pdf_published_at": "2026-04-12T02:19:37Z",
+      "Incident Date": "2026-Feb-02",
+      "Time": "18:56",
+      "Description": "Per reporting party, a vehicle struck an above ground air release valve on a pipeline causing a release of an unknown amount of Disinfected Secondary Effluent Wastewater (at least 1,000 gallons) onto the road into two storm drains - which release into Arana Gulch. The pipeline is isolated however, the pipeline between the two isolation points is still draining. Police Department arrived on scene. Clean-up is unrecoverable. Incident is ongoing.",
+      "pdf_text": "All Updates:\nThe\nsubstance entered two storm\ndrains which lead to Arana\nGulch, eventually leading to\nthe Santa Cruz Harbor.",
+      "_pdf_field_sources": {
+        "pdf_text": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1436",
+        "pdf_source_url": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1436",
+        "Description": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1434",
+        "Incident Date": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1437",
+        "Time": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1434",
+        "Water Way": "https://download.veoci.com/NacITSP3EwFxXrlK/Public%20Spill%20Releases%20Jan%20Feb%20Mar%202026.pdf#page=1437"
+      }
+    }
+  },
+  "24-0022": {
+    "reports": [
+      {
+        "row": {
+          "Control#": "'24-0022",
+          "Notified Date": "45293.665277777778",
+          "1. Substance": "Sewer Water",
+          "1. Quantity": "1430",
+          "1. Measure": "Gal(s)",
+          "1. Type": "SEWAGE",
+          "Water?": "Yes",
+          "Water Way": "Storm Drain",
+          "Incident Date": "45293",
+          "Time": "700"
+        },
+        "url": "https://download.veoci.com/Nj97oCept3CrnFAN/2024-HazMat-Spill-Reports.xlsx",
+        "published_at": "2024-12-18T20:38:57Z",
+        "file_updated_at": "2024-12-18T20:38:57Z",
+        "fetched_at": "2026-11-28T15:51:39Z"
+      },
+      {
+        "row": {
+          "Control#": "'24-0022",
+          "Notified Date": "45293.665277777778",
+          "1. Substance": "Sewer Water",
+          "1. Quantity": "1430",
+          "1. Measure": "Gal(s)",
+          "1. Type": "SEWAGE",
+          "Water?": "Yes",
+          "Water Way": "Storm Drain",
+          "Incident Date": "45293",
+          "Time": "700"
+        },
+        "url": "https://www.caloes.ca.gov/wp-content/uploads/Fire-Rescue/Documents/2024-HazMat-Spill-Reports.xlsx",
+        "published_at": null,
+        "file_updated_at": null,
+        "fetched_at": "2026-11-28T16:42:17Z"
+      }
+    ],
+    "details": {}
+  }
+}

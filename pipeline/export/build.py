@@ -279,7 +279,8 @@ def stop_text(r: dict, cap: float) -> str:
 def tidal_path_props(r: dict) -> dict:
     """A path's tidal stretch (reach.tidal_river): where it starts and its label; none for a trace without one."""
     k = next((sg["km_start"] for sg in r.get("segments") or [] if sg.get("tidal_river") or sg.get("below_tide")), None)
-    return {} if k is None else {"tidal_from_km": k, "tidal_label": TIDAL_RIVER_TEXT}
+    from build.tidal_outfalls import public_props
+    return {**({} if k is None else {"tidal_from_km": k, "tidal_label": TIDAL_RIVER_TEXT}), **public_props(r)}
 # shoreline stretches on the Great Lakes (build/shoreline.py; data/rules.json reach.shoreline): their own wording
 SHORE_STOP_TEXT = {
     "shoreline_limit": "The modeled shoreline stretch stops here ({each:g} km along the shore from the outfall): the "
@@ -457,7 +458,10 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                  if a.get("reach_basis") else {})
         for sg, band in zip(r["segments"], a["segments"]):
             where_from = f"outfall {r['outfall']}" if r.get("outfall") else "the reported location"
-            if sg.get("tidal_river") or band.get("tidal_river"):
+            if r.get("model") == "tidal_outfall":
+                label = (f"Our modeled tidal stretch {sg['direction']} of {where_from}. "
+                         "The tide moves water both ways here. No travel time is given.")
+            elif sg.get("tidal_river") or band.get("tidal_river"):
                 below_tide = True
                 label = (f"Modeled downstream of {where_from}. {TIDAL_RIVER_TEXT} The river is not necessarily "
                          f"unsafe here, and it is not necessarily safe outside the line.")
@@ -491,13 +495,24 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                               "flow_cfs": a.get("flow_cfs"), "flow_time": a.get("flow_time"),
                               "flow_basis": a.get("flow_basis"), "cut_reason": r.get("cut_reason"),
                               "line_text": LINE_TEXT, "label": label, "fixture": bool(e.get("fixture")),
-                              **({"tidal_river": True} if sg.get("tidal_river") else {}), **basis}})
-        last = r["segments"][-1]["coords"][-1]
-        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": last},
-                      "properties": {"category": "sewage", "feature": "stop", "event_id": a["event_id"], "reach": a["reach"],
-                                     "status": a["status"], "cut_reason": r.get("cut_reason"),
-                                     "km_from_outfall": r.get("length_km"),
-                                     "label": stop_text(r, cap), **basis}})
+                              **({"tidal_river": True} if sg.get("tidal_river") else {}),
+                              **({"model": "tidal_outfall", "direction": sg["direction"],
+                                  "line_text": tidal_path_props(r)["line_text"],
+                                  "tidal_outfall_rule": r.get("tidal_outfall")}
+                                 if r.get("model") == "tidal_outfall" else {}), **basis}})
+        if r.get("model") == "tidal_outfall":
+            for stop in tidal_path_props(r)["stops"]:
+                feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": stop["coordinates"]},
+                              "properties": {"category": "sewage", "feature": "stop", "event_id": a["event_id"],
+                                  "reach": a["reach"], "status": a["status"], "model": "tidal_outfall",
+                                  **{k: v for k, v in stop.items() if k != "coordinates"}, **basis}})
+        else:
+            last = r["segments"][-1]["coords"][-1]
+            feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": last},
+                          "properties": {"category": "sewage", "feature": "stop", "event_id": a["event_id"], "reach": a["reach"],
+                                         "status": a["status"], "cut_reason": r.get("cut_reason"),
+                                         "km_from_outfall": r.get("length_km"),
+                                         "label": stop_text(r, cap), **basis}})
     status_by_reach = st.get("reaches") or {}
     paths = []
     for key, r in sorted(cached.items()):
@@ -841,9 +856,16 @@ def public_record(e: dict, pl: dict, r: Redactor, swaps=()) -> dict:
     rec["fixture"] = bool(e.get("_fixture"))
     rec["state"] = status_mod.event_state(e)
     rec["category"] = status_mod.category_of(e.get("event_type"))       # sewage, beach or bloom (§2.z)
+    # Our conversion of the operator's reported point, separate from source detail.
+    operator_place = (e.get("raw") or {}).get("_place_from_operator_coords")
+    if isinstance(operator_place, dict) and e.get("lat") is not None and e.get("lon") is not None:
+        rec.update({k: operator_place[k] for k in
+                    ("place_basis", "place_tier", "place_method", "place_precision_m") if k in operator_place})
     rec["water_slugs"] = pl.get("water_slugs", rec.get("water_slugs") or [])
     rec["water_match"] = pl.get("water_match", rec.get("water_match"))
     rec["placement_note"] = pl.get("note")
+    if pl.get("shared_river"):
+        rec["shared_river"] = pl["shared_river"]
     if pl.get("validation_error"):
         rec["parse_error"] = "; ".join(x for x in (rec.get("parse_error"), pl["validation_error"]) if x)
     rec["unplaced_reason"] = pl.get("unplaced_reason")
@@ -1473,7 +1495,8 @@ def status_inputs() -> list[Path]:
     """Every file the status build reads: events, rules, waters, outfalls, source registry, the
     reach cache and gauge readings."""
     from build import reaches as reaches_mod
-    paths = list(EVENTS_DIR.glob("*.json")) + [DATA_DIR / "rules.json", reaches_mod.GAUGES_BY_RIVER,
+    paths = list(EVENTS_DIR.glob("*.json")) + [DATA_DIR / "rules.json", DATA_DIR / "shared-rivers.json",
+                                               DATA_DIR / "reference/delaware-river-widths.json", reaches_mod.GAUGES_BY_RIVER,
                                                reaches_mod.GAUGES_LATEST]
     paths += list(DATA_DIR.glob(OUTFALL_REGISTRY_GLOB)) + [DATA_DIR / REPORTED_OUTFALLS]   # the outfall registry
     paths += list(DATA_DIR.glob("waters-*.json")) + list((DATA_DIR / "sources").glob("*.yaml"))
@@ -1648,7 +1671,9 @@ def outfall_lists(outfalls: list[dict], aliases: dict[str, str] | None = None) -
     counts and the reports); one without a permit is listed under its operator (discharger_id, aliases resolved)."""
     aliases = aliases or {}
     by_water, by_permit, by_operator = defaultdict(list), defaultdict(list), defaultdict(list)
+    from reported_places import public_place
     for o in outfalls:
+        o = public_place(o, listing=True) if is_provisional(o) else o
         if o.get("outfall_kind") == "other":
             continue                    # a row EPA flags CSO that is no sewage outfall (kind_note)
         slug = status_mod.SLUG_ALIASES.get(o["water_slug"], o["water_slug"]) if o.get("water_slug") else None

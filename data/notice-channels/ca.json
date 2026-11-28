@@ -2382,27 +2382,53 @@
    "barrier": "no_web_page"
   },
   {
+   "id": "ca-caloes-emergency-notification",
    "state": "CA",
    "operator_id": null,
    "agency": "California Governor's Office of Emergency Services",
    "permit": null,
-   "checked": "2026-11-04",
-   "id": "ca-caloes-spill-releases",
-   "name": "Cal OES spill release reports",
+   "name": "Qualifying sewage spill notification to Cal OES",
    "channel_kind": "state_alert_page",
    "urls": [],
    "method": null,
+   "legal_basis": "Order WQ 2022-0103-DWQ, Attachment E1 section 1.1: notify Cal OES \"no later than two (2) hours after\" knowledge of a spill of 1,000 gallons or more that discharges or probably will discharge to waters of the State, when notification can be made without substantially impeding cleanup or emergency measures. Implements Water Code 13271. https://www.waterboards.ca.gov/board_decisions/adopted_orders/water_quality/2022/wqo_2022-0103-dwq.pdf",
+   "basis_kind": "permit",
+   "monitored": false,
+   "unmonitored_reason": "other",
+   "publishes": "unknown",
+   "note": "By telephone only: immediate notification to Cal OES; no public web form. This shared recipient covers enrollees subject to the statewide order. The separate monthly Cal OES archive publishes reports later; an immediate call does not establish a public posting time.",
+   "checked": "2026-11-28",
+   "barrier": "phone_only",
+   "sources": [
+    "ca-caloes-spill-reports",
+    "ca-water-code-13271"
+   ]
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "California Governor's Office of Emergency Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-caloes-spill-releases",
+   "name": "Cal OES spill release reports",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://p.veoci.com/SpillReleases"
+   ],
+   "method": "html",
    "legal_basis": null,
    "basis_kind": "voluntary",
    "monitored": false,
-   "unmonitored_reason": "other",
+   "unmonitored_reason": "feed_ingested",
    "publishes": "notices",
-   "note": "Cal OES receives the 2-hour notice of every spill of 1,000 gallons or more to waters of the State (Water Code 13271) and publishes spill releases on a script-driven dashboard (https://p.veoci.com/SpillReleases) and in yearly spreadsheets (latest found: 2022). It may be faster than the CIWQS file for large spills; not verified in the research (the dashboard needs a browser and its data service was not traced). Voluntary publication: the law requires notice to Cal OES, not publication. (research/ca/report.md §4)",
+   "note": "Cal OES publishes monthly spreadsheets and report forms; an incident may appear about five weeks later. We read the sewage reports reaching or threatening water and link confirmed CIWQS duplicates. This public archive is voluntary publication; the qualifying-spill duty to notify Cal OES is a separate channel. Public files were accessible without signing in on Nov. 28, 2026.",
    "sources": [
     "ca-caloes-spill-reports",
     "ca-water-code-13271"
    ],
-   "barrier": "not_verified"
+   "barrier": null,
+   "feed_source_id": "ca-caloes-spill-reports"
   },
   {
    "state": "CA",
@@ -8766,27 +8792,28 @@
    "operator_id": null,
    "agency": "Los Angeles County Department of Public Health",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-lacounty-beach-grades",
    "name": "Los Angeles County beach water quality",
    "channel_kind": "local_health_page",
    "urls": [
-    "http://publichealth.lacounty.gov/phcommon/public/eh/water_quality/beach_grades.cfm"
+    "https://admin.publichealth.lacounty.gov/phcommon/public/eh/water_quality/beach_grades.cfm"
    ],
    "method": "html",
    "legal_basis": null,
    "basis_kind": "voluntary",
-   "monitored": true,
-   "unmonitored_reason": null,
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
    "publishes": "status",
    "records": false,
    "every_hours": 24,
    "noun": "Voluntary page",
-   "note": "The county's beach status page (closures, rain advisories and grades); answered 200 on 2026-11-04. Watched for changes; no records made. Voluntary. (research/ca/report.md §2.5)",
+   "note": "Voluntary county map and ocean press releases, read hourly. HSC 115885 names beach signs and a telephone hotline; it does not require this web page.",
    "sources": [
     "ca-lacounty-beach"
    ],
-   "barrier": null
+   "barrier": null,
+   "feed_source_id": "ca-lacounty-beach"
   },
   {
    "state": "CA",
@@ -9795,6 +9822,34 @@
    ],
    "note": "No web form: Long Beach Utilities Department: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "Long Beach Department of Health and Human Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-long-beach-water-quality",
+   "name": "Long Beach recreational water conditions",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://www.longbeach.gov/health/inspections-and-reporting/inspections/recreational-water-samples/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 24,
+   "noun": "Voluntary page",
+   "note": "Voluntary city health conditions page, read hourly. HSC 115885 names beach signs and a telephone hotline; it does not require this web page.",
+   "sources": [
+    "ca-long-beach-water-quality"
+   ],
+   "barrier": null,
+   "feed_source_id": "ca-long-beach-water-quality"
   },
   {
    "state": "CA",
@@ -11961,7 +12016,7 @@
    "operator_id": null,
    "agency": "OC Health Care Agency",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-oc-beach-info",
    "name": "Orange County beach closures and advisories (ocbeachinfo)",
    "channel_kind": "local_health_page",
@@ -11971,17 +12026,18 @@
    "method": "html",
    "legal_basis": null,
    "basis_kind": "voluntary",
-   "monitored": true,
-   "unmonitored_reason": null,
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
    "publishes": "status",
    "records": false,
-   "every_hours": 24,
+   "every_hours": 1,
    "noun": "Voluntary page",
-   "note": "The county's closures (sewage spills) and advisories; answered 200 on 2026-11-04. Watched for changes; no records made. Voluntary. (research/ca/report.md §2.5)",
+   "note": "Current beach notices read hourly; annual sewage closure charts checked daily. Refused from the Mac on Nov. 28, 2026 (timeout); web client read the page and charts. Native extraction awaits runner verification. The statute names signs and a hotline; this web channel is voluntary.",
    "sources": [
     "ca-ocbeachinfo"
    ],
-   "barrier": null
+   "barrier": null,
+   "feed_source_id": "ca-ocbeachinfo"
   },
   {
    "state": "CA",
@@ -16529,7 +16585,7 @@
    "operator_id": null,
    "agency": "County of San Diego Department of Environmental Health and Quality",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-sdcounty-beach-info",
    "name": "San Diego County beach and bay water quality",
    "channel_kind": "local_health_page",
@@ -16539,17 +16595,18 @@
    "method": "html",
    "legal_basis": null,
    "basis_kind": "voluntary",
-   "monitored": true,
-   "unmonitored_reason": null,
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
    "publishes": "status",
    "records": false,
-   "every_hours": 24,
+   "every_hours": 1,
    "noun": "Voluntary page",
-   "note": "The county's current closures, advisories and warnings, including sewage-spill closures and the Tijuana River flows; an application page with no documented data service. Watched for changes; no records made. Voluntary (the law asks for a hotline). (research/ca/report.md §2.5)",
+   "note": "Current beach actions read hourly through the public app data calls, including Tijuana-border stations. The statute names signs and a hotline; this web channel is voluntary.",
    "sources": [
     "ca-sdcounty-beachinfo"
    ],
-   "barrier": null
+   "barrier": null,
+   "feed_source_id": "ca-sdcounty-beachinfo"
   },
   {
    "state": "CA",

@@ -289,7 +289,9 @@ def red_rule_for(ev: dict, state: str | None, rules: dict) -> dict:
     if ev.get("advice_window_hours") is not None:
         return {"rule": "red.event", "hours": float(ev["advice_window_hours"]),
                 "rationale": ev.get("advice_window_basis") or "stated in the source record",
-                "source": ev.get("source_url"), "clock": "end_of_discharge"}
+                "source": ev.get("source_url"),
+                "clock": ("observed_return_to_normal" if ev.get("source_id") == "oh-msdgc-cso-activity-map"
+                          else "end_of_discharge")}
     by_d = (rules.get("red") or {}).get("by_discharger") or {}
     did = ev.get("discharger_id")
     if did not in by_d and ev.get("discharger_id_source") in by_d:    # a rule written under the ingester's id
@@ -841,6 +843,7 @@ def load_events(events_dir: Path = EVENTS_DIR, include_fixtures: bool = False, i
                     continue
             events.append(r)
     settle_dropped_notices(events, dropped_notices)
+    prefer_msdgc_observations(events)
     carry_map_ends(events)
     return files, events, problems
 
@@ -873,6 +876,28 @@ def settle_dropped_notices(events: list[dict], dropped: set) -> None:
                     "_ended_before_basis": raw.get("_ended_before_basis"),
                     "_ended_before_from": e["event_id"]}
         t.update(status="ended", time_precision="bound")
+
+
+def prefer_msdgc_observations(events: list[dict]) -> None:
+    """Keep the map's observed status/bounds when a linked dated report has no end.
+
+    Reverse only an explicit, bounded same-outfall link from the MSDGC reader.
+    Both IDs and both source records survive; no dates are copied or invented.
+    This runs on load for both status and public export. A reported end wins.
+    """
+    by_id = {e["event_id"]: e for e in events}
+    for e in events:
+        t = by_id.get(e.get("duplicate_of"))
+        if (e.get("source_id") != "oh-msdgc-cso-activity-map" or t is None or t is e
+                or t.get("source_id") == e["source_id"] or t.get("duplicate_of")
+                or t.get("ended_at") or t.get("status") not in {"unknown", "ongoing"}
+                or e.get("status") not in {"ongoing", "ended"}):
+            continue
+        e["duplicate_of"] = None
+        t["duplicate_of"] = e["event_id"]
+        raw = dict(t.get("raw") or {})
+        raw["duplicate_basis"] = "The linked MSDGC map record retains the observed activity and return to normal water levels."
+        t["raw"] = raw
 
 
 # operator sources whose linked duplicates give their end to the shown record (ingest/ma_springfield_aquasight.py)
@@ -1429,6 +1454,10 @@ def outfall_name_id(row: dict) -> str | None:
     return norm_oid(m.group(1)) if m else None
 
 
+# Permits whose overflow feed numbers an outfall without the registry's suffix A ('OF 107' for '107A'): the Narragansett
+# Bay Commission's (ri-nbc; Resolver.outfall_rows)
+NBC_A_SUFFIX_PERMITS = {"RI0100072", "RI0100315"}
+
 # States whose reports carry an island (raw.island) and no point: a name resolves only to a record on that island
 ISLAND_STATES = {"HI"}
 
@@ -1570,8 +1599,10 @@ COUNTY_FIELD_STATES.add("IA")
 COUNTY_STATES["ID"] = "id-counties.json"       # Idaho: DEQ's bloom table gives each water's county
 COUNTY_FIELD_STATES.add("ID")
 # States whose river remainder records (covers_part_of) step aside for their main record where it reaches the report
-# (Resolver.merge_remainders; Tennessee's two Cumberland River records, final audit 2026-11-08 P2-3)
-REMAINDER_MERGE_STATES = {"TN"}
+# (Resolver.merge_remainders; Tennessee's two Cumberland River records, final audit 2026-11-08 P2-3). Michigan
+# (untraced-outfall fixes 2026-11-28, research/mi/untraced-outfall-waters-2026-11-28.json): Port Huron's St. Clair
+# River, the main Rouge at Dearborn and Birmingham, Niles' St. Joseph River
+REMAINDER_MERGE_STATES = {"TN", "MI"}
 _COUNTIES: dict[str, list] = {}
 _RECORD_COUNTIES: dict[tuple, frozenset] = {}
 
@@ -2463,6 +2494,12 @@ class Resolver:
         hit = [r for r in rows if norm_oid(r.get("outfall")) == want or outfall_name_id(r) == want]
         if not hit and oid_key(oid) and not re.search(r"\d-\d", str(oid)):      # "002-1" is not outfall 021
             hit = [r for r in rows if oid_key(r.get("outfall")) == oid_key(oid) and outfall_name_id(r) in (None, want)]
+        if not hit and permit in NBC_A_SUFFIX_PERMITS and re.fullmatch(r"(?:OF)?\d+", want):
+            # the Narragansett Bay Commission's feed says 'OF 107' for the registry's '107A' (untraced-outfall fixes
+            # 2026-11-28): the number with the suffix A, when the permit has exactly one such row
+            k = oid_key(oid)
+            a = [r for r in rows if oid_key(r.get("outfall")) == (k[0], "A")]
+            hit = a if len(a) == 1 else []
         return hit
 
     def canon(self, slug):
@@ -2636,7 +2673,7 @@ class Resolver:
                 if not slugs:
                     continue
             if state in REMAINDER_MERGE_STATES and len(slugs) > 1:
-                slugs = self.merge_remainders(slugs, lat, lon)
+                slugs = self.remainder_pick(slugs, state, lat, lon, ev or {})
             if len(slugs) == 1:
                 out.append(slugs[0])
                 continue
@@ -2675,6 +2712,58 @@ class Resolver:
             if slugs:
                 found[n] = slugs
         return found
+
+    def permit_points(self, ev: dict) -> list[tuple[float, float]]:
+        """The registry outfall points of the report's permit (outfall_rows for the report's outfall when it names one
+        the registry has, else every row of the permit), rows with flagged coordinates left out."""
+        permit = ev.get("npdes_permit")
+        if not permit:
+            return []
+        rows = self.outfall_rows(permit, ev.get("outfall_id")) or self.by_permit.get(permit) or []
+        return [(o["lat"], o["lon"]) for o in rows if isinstance(o.get("lat"), (int, float))
+                and isinstance(o.get("lon"), (int, float)) and not o.get("coords_problem")]
+
+    def remainder_pick(self, slugs: list, state, lat, lon, ev: dict) -> list:
+        """The records of a name a river's main record and its remainder (covers_part_of) share, in a
+        REMAINDER_MERGE_STATES state. With a point: merge_remainders. With none (Astra review 2026-11-28, P2: Algonac's
+        'St. Clair River' went to the main record because Algonac is in no record's town list; missing town data must
+        not decide): (a) the discharger's town, where it picks exactly one record (GLWA's 'Rouge River' in Detroit is
+        the Detroit remainder); (b) else the record nearest the permit's registry outfall points (permit_points), when
+        it lies within NAME_MATCH_M of one of them and no other record is as near (Port Huron's outfall 001 lies 262 m
+        from the main record, Algonac's 001 on the Algonac remainder), and only when the records are one river's main
+        record and its remainders (one_family; Astra review 2026-11-28 pass 2, P2: two unrelated 'Mill Creek' records
+        are not settled by a registry point the report does not name); (c) else in Tennessee the remainder steps aside
+        for its main record (merge_remainders, final audit 2026-11-08 P2-3); in other states every record stays, and
+        the name is ambiguous unless a later step settles it."""
+        if lat is not None:
+            return self.merge_remainders(slugs, lat, lon)
+        towns = self.event_towns(ev)
+        by_town = [x for x in slugs if towns & water_town_keys(self.waters[x].get("towns"))]
+        if len(by_town) == 1:
+            return by_town
+        pts = self.permit_points(ev) if self.one_family(slugs) else []
+        if pts:
+            best = {}
+            for x in slugs:
+                ds = [d for d in (self.distance_m(x, a, b) for a, b in pts) if d is not None]
+                if ds:
+                    best[x] = min(ds)
+            if best:
+                m = min(best.values())
+                near = [x for x, d in best.items() if d == m]
+                if m <= NAME_MATCH_M and len(near) == 1:
+                    return near
+        if state == "TN":
+            return self.merge_remainders(slugs, lat, lon)
+        return slugs
+
+    def one_family(self, slugs: list) -> bool:
+        """Whether the records are one river: a main record and its remainders, each remainder's covers_part_of naming
+        that main record, which is among them. Unrelated records of one name are not."""
+        if len(slugs) < 2:
+            return False
+        roots = {self.waters[x].get("covers_part_of") or x for x in slugs}
+        return len(roots) == 1 and next(iter(roots)) in slugs
 
     def merge_remainders(self, slugs: list, lat, lon) -> list:
         """A river's remainder record (covers_part_of: the NHD record of the part the main record lacks) and its
@@ -2825,6 +2914,8 @@ class Resolver:
         wm = str(row.get("water_match") or "")
         step = wm.split(":", 1)[0].strip() if by.startswith("ingest.outfall_waters") and ":" in wm[:40] else \
             (row.get("match") or "registry")
+        if step == "permit_stated":     # a hand tie on the permit's own statement (ingest.outfall_water_corrections)
+            step = "the water its permit names"
         d = row.get("distance_m")
         return f"{step}, " + (f"{d} m from the point" if d is not None else "no point") + f"; {by}"
 
@@ -3300,6 +3391,11 @@ class Resolver:
 
         state = event_state(ev)
         point = []                          # by_point, computed once when needed
+        operator_point = (ev.get("raw") or {}).get("_place_from_operator_coords")
+        operator_point = operator_point if isinstance(operator_point, dict) and operator_point.get("place_tier") == 1 \
+            and ev.get("coord_source") == "source" and ev.get("lat") is not None and ev.get("lon") is not None else None
+        operator_named_water = bool(operator_point and (known or
+                                    (ev.get("waterbody_text") and not no_water_text(ev["waterbody_text"]))))
 
         def on_a_water():
             if not point:
@@ -3309,15 +3405,14 @@ class Resolver:
 
         def yields_to_point(slugs, relaxed):
             """A named water kept only beyond NAME_MATCH_M gives way to a point that lies on a water."""
-            if slugs and all(x in relaxed for x in slugs) and on_a_water():
+            if not operator_point and slugs and all(x in relaxed for x in slugs) and on_a_water():
                 aside.extend((x, relaxed[x].replace("named in the report; ", "named in the report but not used: ")
                               + "; the report's point lies on another water") for x in slugs)
                 return True
             return False
 
-        # a source whose rule places a report only on the water it names (raw._placement named_water_only: Texas's TCEQ
-        # table, which gives no point or outfall): never on its permit's outfalls' water, never by a point (final
-        # audit 2026-11-07 P1-1); a report naming no water stays unplaced, listed with its county
+        # named_water_only excludes permit/plant fallback. The operator-coordinate
+        # exception below can use the report's own point after trying its named water.
         named_only = named_water_only(ev)
         own_only = own_place_only(ev)
         yielded = False
@@ -3353,9 +3448,12 @@ class Resolver:
             if slugs:
                 return placed(slugs, "name", nnote or note, [relaxed[x] for x in slugs if x in relaxed],
                               outfalls=self.named_water_outfalls(ev, state, slugs))
-        near = None if named_only else on_a_water()
+        # Houston's operator coordinates are source points. Keep the named-only guard
+        # for registry/plant fallback and give an explicit named water first priority.
+        near = None if (named_only and not operator_point) or operator_named_water else on_a_water()
         if near:
-            return placed([near[1]], "geometry", f"point {round(near[0])} m from the water")
+            return placed([near[1]], "geometry", f"point {round(near[0])} m from the water",
+                          [operator_point["place_basis"]] if operator_point else [])
         reason = None
         text = (ev.get("waterbody_text") or "").strip()
         names_none = not text or (placeholder_text(text) and ev.get("event_type") == "cso")
@@ -3383,7 +3481,9 @@ class Resolver:
             out.pop("unplaced_reason", None)
             out["no_receiving_water"] = nw
             return out
-        if named_only and not text and not out.get("unplaced_reason"):
+        if operator_point and not out.get("unplaced_reason"):
+            out["unplaced_reason"] = "the operator's reported location did not match a water in our records"
+        if named_only and not operator_point and not text and not out.get("unplaced_reason"):
             out["unplaced_reason"] = NAMED_ONLY_NONE
         if own_only and not text and not out.get("unplaced_reason"):
             out["unplaced_reason"] = OWN_PLACE_NONE
@@ -4138,6 +4238,19 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                 return out + ([note] if note["end"] > note["start"] else [])
             return [_iv(ev, start, None, rule, red, yellow)]
         if st == "advisory_lifted":
+            raw = ev.get("raw") or {}
+            if not ev.get("started_at") and raw.get("_publication_anchored_advisory") is True:
+                # A dated local beach warning followed by an explicit lifting keeps
+                # its observed history; publication remains separate from the unknown start.
+                published = pt(ev.get("published_at"))
+                lifted = end
+                if lifted is None and et == "sso":
+                    # The closure's lifting is not the sewage discharge's end.
+                    lifted = pt(raw.get("closure_lifted_at"))
+                    if lifted is not None and ev.get("time_precision") == "day":
+                        lifted = end_of_local_day(lifted, tz)
+                return ([_iv(ev, published, lifted, rule, red, yellow)]
+                        if published is not None and lifted is not None and lifted > published else [])
             # needs its own (or inherited) start; ends at ended_at, else when the lifting was reported
             real_start = pt(ev.get("started_at"))
             if real_start is None:
@@ -4155,6 +4268,31 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
             return out
         if end:
             return [_iv(ev, start, end, rule, red, yellow)]
+        if st == "unknown" and ev.get("source_id") == "oh-odh-beachguard":
+            # Disappearance is an observation bound, not the issuer's reopening.
+            # Preserve the previously confirmed advisory interval without putting
+            # a poll time into ended_at, including archives with legacy poll ends.
+            raw = ev.get("raw") or {}
+            window = raw.get("lift_observed_between")
+            listed = pt(raw.get("_last_seen_in_source"))
+            if isinstance(window, list) and len(window) == 2:
+                seen, missing = pt(window[0]), pt(window[1])
+                if seen is not None and missing is not None and listed == seen and start <= seen <= missing:
+                    cap = seen + timedelta(days=CONFIRM_DAYS)
+                    observed_red = dict(red, rationale=(
+                        "We retain the advisory history through its observed disappearance, limited to "
+                        f"{CONFIRM_DAYS} days after our last read that listed it. The source end is not confirmed."))
+                    iv = _iv(ev, start, min(missing, cap), rule, observed_red, yellow)
+                    iv["confirmed"] = iso(seen)
+                    iv["ended_by"] = "no longer listed at our read; the source end is not confirmed"
+                    iv["observation_bounds"] = {"last_listed_at": iso(seen), "first_missing_at": iso(missing)}
+                    out = [iv]
+                    note_until = min(missing, max(cap, start + timedelta(days=NOTE_DAYS)))
+                    if note_until > cap:
+                        note = _iv(ev, cap, note_until, "not_reconfirmed", observed_red, yellow)
+                        note["confirmed"] = iso(seen)
+                        out.append(note)
+                    return out
         return [_iv(ev, start, start + timedelta(days=ADVISORY_NO_END_DAYS), "advisory_unconfirmed", red, yellow)]
 
     u = rules.get("unresolved") or {}
@@ -4359,8 +4497,23 @@ def event_reaches(ev: dict, pl: dict, reach_index: dict) -> list[tuple[dict, str
     (None: it carries every river water the record is placed on, one outfall); else one per registry outfall the
     placement used (placements[].outfalls: a report naming its outfalls in its name or volume text, perhaps
     several), each carrying its own outfall's water."""
-    r = reach_index.get(reach_lookup_key(ev)) or reach_index.get(("event", ev["event_id"]))
-    if r:
+    def matches(r):
+        if not r or r.get("model") != "tidal_outfall":
+            return bool(r)
+        # Numeric outlet aliases can collide (PWD T_08 on Tacony Creek versus Delaware 008).
+        # A newly modeled tidal path must agree with the report's water and available point.
+        if r.get("water_slug") not in (pl.get("water_slugs") or []):
+            return False
+        if all(x is not None for x in (ev.get("lon"), ev.get("lat"), r.get("lon"), r.get("lat"))):
+            from build.shared_rivers import distance_m
+            if distance_m((ev["lon"], ev["lat"]), (r["lon"], r["lat"])) > PERMIT_OUTLET_NEAR_KM * 1000:
+                return False
+        return True
+
+    r = reach_index.get(reach_lookup_key(ev))
+    if not matches(r):
+        r = reach_index.get(("event", ev["event_id"]))
+    if matches(r):
         return [(r, None)]
     out, seen = [], set()
     for o in pl.get("outfalls") or []:
@@ -4368,7 +4521,7 @@ def event_reaches(ev: dict, pl: dict, reach_index: dict) -> list[tuple[dict, str
             continue
         k = oid_key(o["outfall"])
         r = reach_index.get((ev["npdes_permit"], k if k else norm_oid(o["outfall"])))
-        if r and r.get("key") not in seen:
+        if matches(r) and r.get("key") not in seen:
             seen.add(r.get("key"))
             out.append((r, o.get("water_slug")))
     return out
@@ -4548,6 +4701,11 @@ def most_upstream(cands: list[dict]) -> dict | None:
     established: no outlet is chosen)."""
     if len(cands) == 1:
         return cands[0]
+    if any(c.get("model") == "tidal_outfall" for c in cands):
+        from build.tidal_outfalls import downstream_view
+        views = [downstream_view(c) for c in cands]
+        chosen = most_upstream(views) if all(views) else None
+        return next((c for c in cands if chosen and c["key"] == chosen["key"]), None)
     for a in cands:
         if all(_order(a, b)[0] == 1 for b in cands if b is not a):
             return a
@@ -4986,7 +5144,7 @@ def _comid_in(comid, w: dict) -> bool:
         return False
 
 
-def reach_waters(reach: dict, waters: dict) -> list[str]:
+def reach_waters(reach: dict, waters: dict, shared=None) -> list[str]:
     """River water records a reach runs along: a segment's midpoint within REACH_WATER_M of the
     water's geometry (openboatlaunch or waters-extra) and, when the NHDPlus flowline is named, the
     same name (so a Connecticut River reach passing the Westfield's mouth does not flag the
@@ -4995,8 +5153,10 @@ def reach_waters(reach: dict, waters: dict) -> list[str]:
     key = reach["key"]
     if reach.get("model") == SH.MODEL:      # a shoreline stretch: its lake and the same lake's records it reaches
         return [s for s in (reach.get("waters") or [reach.get("water_slug")]) if s in waters]
+    from build.shared_rivers import SharedRivers
+    membership = shared or SharedRivers(waters)
     if key in _REACH_WATERS:
-        return _REACH_WATERS[key]
+        return membership.reach_waters(reach, _REACH_WATERS[key])
     from shapely.geometry import Point
     pad = 0.01
     segs = reach.get("segments") or []
@@ -5029,8 +5189,8 @@ def reach_waters(reach: dict, waters: dict) -> list[str]:
             g = water_geometry(slug, waters)
             if g is not None and g.distance(Point(c[0], c[1])) * 111_320 <= REACH_WATER_M:
                 found.append(slug)
-    _REACH_WATERS[key] = found
-    return found
+    _REACH_WATERS[key] = found  # cache geometric matches, never a switched cross-bank addition
+    return membership.reach_waters(reach, found)
 
 
 # sources whose records keep the authority's own multipart extent (raw.agency_extent, GeoJSON) for placement by part
@@ -5339,13 +5499,24 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     the ground, a storm drain): the dry-land record is linked as the duplicate of the ECHO report instead, so the
     water keeps its colour (GA review 2026-11-04 P2-11). Two reports that name
     different particular waters (waters_differ) are not linked at all: they may be two spills of one system."""
+    from build import oh_cso_links
+    ohio_permits = {e.get("npdes_permit") for e in events if e.get("source_id") in oh_cso_links.SOURCES}
+    if "OH0043991" in ohio_permits:
+        ohio_permits.update({"OH0024643", "OH0024660"})
+    ohio_duplicates = oh_cso_links.find_duplicates(events) if ohio_permits else {}
     groups = defaultdict(list)
     for ev in events:
+        # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
+        if ev.get("source_id") == "pa-echo-violations":
+            continue
+        if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
+            continue
         if ev.get("_fixture") or ev.get("time_precision") in COARSE_PRECISION or ev.get("duplicate_of"):
             continue
         if citizen_report(ev):
             continue        # a member of the public's report never absorbs (nor is absorbed by) an operator's report
-        if ev.get("event_type") not in DISCHARGE_TYPES or not ev.get("npdes_permit") or system_wide_advisory(ev):
+        if (ev.get("event_type") not in DISCHARGE_TYPES or not ev.get("npdes_permit")
+                or system_wide_advisory(ev) or (ev.get("raw") or {}).get("system_wide") is True):
             continue        # a system-wide advisory is no discharge report (review 2026-11-08 P2-1)
         tz = event_zone(ev)
         t = ev_time(ev, "started_at", tz=tz)
@@ -5362,6 +5533,16 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         return dry[e["event_id"]]
 
     def same_place(a, b):
+        # Preserve external copies on other dates, but never bridge an unknown
+        # outfall into an Ohio municipal match through the broad permit/day rule.
+        if a.get("npdes_permit") in ohio_permits:
+            if oh_cso_links.place(a) is None or oh_cso_links.place(a) != oh_cso_links.place(b):
+                return False
+            # Ambiguous municipal day-only rows cannot justify merging
+            # external reports whose explicit clock starts conflict.
+            a_start, b_start = oh_cso_links.instant(a), oh_cso_links.instant(b)
+            if a_start is not None and b_start is not None and a_start != b_start:
+                return False
         return not (a.get("outfall_id") and b.get("outfall_id") and norm_oid(a["outfall_id"]) != norm_oid(b["outfall_id"])) \
             and not waters_differ(a, b)
 
@@ -5399,6 +5580,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         while dup[k] in dup and dup[k] not in seen:
             seen.add(dup[k])
             dup[k] = dup[dup[k]]
+    dup.update(ohio_duplicates)
     return dup
 
 
@@ -5857,6 +6039,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         by_id[ev["event_id"]] = ev
 
     superseded, effective = resolve_revisions(events, by_id)
+    from build.shared_rivers import SharedRivers
+    shared = SharedRivers(waters, placement_outfalls)
     placements, per_water_events, intervals = {}, defaultdict(list), defaultdict(list)
     unknown_slugs = defaultdict(int)
     invalid_times = defaultdict(int)
@@ -5901,6 +6085,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             cache_new[eid] = [h, copy.deepcopy(pl), group]
         else:
             pl = resolver.resolve(ev)
+        pl = shared.place(ev, pl)  # geometry membership is fresh; source placement cache stays unchanged
         placements[eid] = {k: v for k, v in pl.items() if k != "unknown_slugs"}
         if pl.get("set_aside"):
             aside_events[ev["source_id"]][("still placed" if pl["water_slugs"] else "left unplaced")] += 1
@@ -6104,7 +6289,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                     else "unmodeled"
             elif is_discharge and waters[slug].get("kind") in ("bay", "sound"):
                 tag = "tidal"
-            for iv in event_intervals(eff, waters[slug].get("state"), now, water={**waters[slug], "slug": slug},
+            window_state = event_state(eff) if pl.get("shared_river") else waters[slug].get("state")
+            for iv in event_intervals(eff, window_state, now, water={**waters[slug], "slug": slug},
                                       rules=rules):
                 iv["placement"] = tag
                 intervals[slug].append(iv)
@@ -6121,10 +6307,11 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                 start_slug = reach.get("water_slug") if reach.get("water_slug") in waters else \
                     (carries[0] if carries else None)
                 w0 = {**waters[start_slug], "slug": start_slug} if start_slug else None
-                ivs = event_intervals(eff, w0.get("state") if w0 else event_state(ev), now, water=w0, rules=rules)
+                ivs = event_intervals(eff, event_state(eff) if pl.get("shared_river") else
+                                      (w0.get("state") if w0 else event_state(ev)), now, water=w0, rules=rules)
                 for iv in ivs:
                     reach_ivs[reach["key"]].append({**iv, "placement": "reach", "reach": reach["key"], **basis_tag})
-                on_reach = set(reach_waters(reach, waters)) | ({start_slug} if start_slug else set())
+                on_reach = set(reach_waters(reach, waters, shared)) | ({start_slug} if start_slug else set())
                 for slug in sorted(on_reach | set(carries)):
                     if eid not in per_water_events[slug]:
                         per_water_events[slug].append(eid)
@@ -6551,7 +6738,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         if by_event:
             from build import reaches as reaches_mod
             try:        # a travel estimate never stops the status build
-                if r.get("model") == SH.MODEL or r.get("kind") == ADVISORY_STRETCH:
+                if r.get("model") in (SH.MODEL, "tidal_outfall") or r.get("kind") == ADVISORY_STRETCH:
                     raise _NoTravel()   # a lake shore (no flow) or an advisory's named stretch: no travel time
                 flow = reaches_mod.flow_for(r, gauges, latest, now)
                 band = reaches_mod.travel(r["segments"], flow["q_ratio"])

@@ -1,0 +1,31 @@
+[
+  {
+    "alert_date": "",
+    "status": "Overflows are in effect; Minimize contact with waterways",
+    "in": "10/31/2018 - 4:47 p.m.",
+    "out": null,
+    "dry": null,
+    "archive_year": 2018,
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/csoadvisories2018b.pdf?sfvrsn=c5855b8f_2",
+    "effective_row": {
+      "stage": "effect",
+      "effective": "October 31, 2018 - 4:47 p.m.",
+      "page": 11,
+      "row": 1,
+      "symbol_sha256": "315187eca72a25475071d07e670cfb3c48820a369b2ea09bfbc9cc33ea6cc29b"
+    }
+  },
+  {
+    "alert_date": "",
+    "status": "Overflows have ceased; Waterways may still be impaired.",
+    "in": "4/30/19 - 9:39 a.m.",
+    "out": "4/30/19 - 9:41 a.m.",
+    "dry": null,
+    "archive_year": 2019,
+    "source_url": "https://www.alcosan.org/docs/default-source/cso-advisories/csoadvisories2019.pdf?sfvrsn=4c9c47a_2",
+    "notification_id": "333568635085207",
+    "sent_at": null,
+    "message_body": "Overflows have ceased; Waterways may still be impaired. In: 4/30/19 - 9:39 a.m. Out: 4/30/19 - 9:41 a.m.",
+    "archive_row": 1
+  }
+]

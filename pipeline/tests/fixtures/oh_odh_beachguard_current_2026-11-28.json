@@ -1,0 +1,66 @@
+{
+  "source_url": "https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist",
+  "fetched_at": "2026-11-28T15:37:50.261261+00:00",
+  "queryResults": [
+    {
+      "id": "-3509472276091755669",
+      "beachId": "195",
+      "beachName": "Grand Lake St. Marys - Main East",
+      "waterBodyName": "Grand Lake",
+      "startDate": "05/20/2026 11:10 AM",
+      "reopenDate": "Ongoing",
+      "typeId": "HAB_WARNING_ADV",
+      "typeText": "Recreational Public Health Advisory",
+      "reasonTypeText": "Algal Bloom/Toxin",
+      "isCurrentAdvisory": true
+    },
+    {
+      "id": "-2819753385190586048",
+      "beachId": "197",
+      "beachName": "Grand Lake St. Marys - Camp",
+      "waterBodyName": "Grand Lake",
+      "startDate": "05/20/2026 11:11 AM",
+      "reopenDate": "Ongoing",
+      "typeId": "HAB_WARNING_ADV",
+      "typeText": "Recreational Public Health Advisory",
+      "reasonTypeText": "Algal Bloom/Toxin",
+      "isCurrentAdvisory": true
+    },
+    {
+      "id": "-1024777812128659314",
+      "beachId": "196",
+      "beachName": "Grand Lake St. Marys - Main West",
+      "waterBodyName": "Grand Lake",
+      "startDate": "05/20/2026 11:11 AM",
+      "reopenDate": "Ongoing",
+      "typeId": "HAB_WARNING_ADV",
+      "typeText": "Recreational Public Health Advisory",
+      "reasonTypeText": "Algal Bloom/Toxin",
+      "isCurrentAdvisory": true
+    },
+    {
+      "id": "1820013845589727030",
+      "beachId": "256",
+      "beachName": "Grand Lake St. Marys - Windy Point",
+      "waterBodyName": "Grand Lake",
+      "startDate": "05/20/2026 11:12 AM",
+      "reopenDate": "Ongoing",
+      "typeId": "HAB_WARNING_ADV",
+      "typeText": "Recreational Public Health Advisory",
+      "reasonTypeText": "Algal Bloom/Toxin",
+      "isCurrentAdvisory": true
+    },
+    {
+      "id": "3707863259281249333",
+      "beachId": "278",
+      "beachName": "Crystal Lake Club",
+      "waterBodyName": "Crystal Lake",
+      "startDate": "07/31/2026 11:37 AM",
+      "reopenDate": "Ongoing",
+      "typeId": "CONTAM_ADV",
+      "typeText": "Bacteria Contamination Advisory",
+      "reasonTypeText": "High bacteria levels",
+      "isCurrentAdvisory": true
+    }
+  ]
+}

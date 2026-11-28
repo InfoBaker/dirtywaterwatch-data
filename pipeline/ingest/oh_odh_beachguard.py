@@ -7,7 +7,7 @@ Source (registry oh-odh-beachguard; research/oh/report.md section 2.5)
   Fields read (SAFE_FIELDS): id (the advisory's own id), beachId, beachName, beachAccessTypeId, parkName,
   waterBodyName, waterBodyTypeId, countyName, issuingOrganizationName, typeId, typeText, typeSeverityLevel,
   reasonTypeText, pollutionSourceTypeText, startDate ("05/20/2026 11:10 AM", Ohio's wall clock), reopenDate
-  ("Ongoing" or a date), comment (free text, scrubbed: below), latitudeCenter, longitudeCenter. Excluded: metadata and
+  ("Ongoing" or a date), comment (published free text), latitudeCenter, longitudeCenter. Excluded: metadata and
   thisObject (the API's own scaffolding), the lookup ids (countyId, issuingOrganizationId, reasonTypeId,
   pollutionSourceTypeId) and daysUnderAdvisory (derived from the start); isCurrentAdvisory is kept (true on the
   current list; on the full list it tells a past advisory from one in effect).
@@ -26,25 +26,25 @@ Records (the authority's own advisory, red while it stands: plan section 2)
   - One record per advisory id: started_at the start date (America/New_York, minute; raw.time_zone), status
     advisory_active while the list shows it; source_updated_at null (the list gives no update time); fetched_at and
     raw._last_seen_in_source the last poll that listed it.
-  - When the list stops showing it, advisory_lifted with ended_at the first poll that did not list it
-    (raw.ended_at_precision poll, raw.lift_observed_between). A reopenDate the list gave is kept in raw (the issuer's
-    expected reopening), never used as the end. A list that empties at once lifts nothing until the next poll is
-    empty too (dated at the first empty poll); a failed fetch lifts nothing.
+  - When the list stops showing it, status unknown with no ended_at; raw.lift_observed_between keeps our
+    observation window. Our observation is not the source's reopening time. A reopenDate on the current list is
+    kept in raw (the issuer's expected reopening), never used as the end. A list that empties at once changes no
+    status until the next poll is empty too (the window ends at the first empty poll); a failed fetch changes none.
   - A past advisory (the full list, isCurrentAdvisory false) is a record too: advisory_lifted, started_at its start
     date, ended_at its reopenDate (the issuing organisation's reopening; the default of the Ohio decisions, item 7:
     the issuer's end for past advisories), raw.ended_at_precision minute, or day where the list gives a date only
     (5,157 starts before 2022 are dates only: time_precision day). One the polls saw in the current list keeps the
-    poll's lift unless the reopening falls between the last poll that listed it and the poll that lifted it (then the
-    reopening, the issuer's time, is the end; the poll window stays in raw). A past advisory with no reopening date is
-    kept with status unknown and says so. The full list never opens, re-confirms or lifts an advisory in effect: the
+    observation window; only a reopening within that window becomes ended_at (the issuer's time, with the poll
+    window retained in raw). A past advisory with no reopening date is kept with status unknown and says so. The full list never opens, re-confirms or lifts an advisory in effect: the
     current list decides those.
   - Place: the beach's centre point (coord_source source), waterbody_text the water body's name (a bare "Lake" or
     "Pond" is none); raw.county; authority the issuing organisation "(Ohio BeachGuard)". A point is a marker; the
     status build draws no whole-water colour from it beyond its rules.
-  Privacy: only SAFE_FIELDS are kept and the raw save holds only them; the comment runs through Illinois's
-  BeachGuard scrub (il_idph_beachguard.scrub_comment: a name after "call" or "contact", then
-  mi_egle_mienviro.free_text) before it is stored, with measurements ("252 cfu/100mL") shielded from the address
-  rule; common.event runs strip_personal.
+  Reason: raw.cause and raw.reason carry reasonTypeText, pollutionSourceTypeText and comment in the source's
+  words; advice_text keeps the comment. Every refresh rebuilds saved records under the same advisory ids.
+  Published text is retained; requested removals run through the common export removal service. SAFE_FIELDS selects
+  source fields and omits API scaffolding and unused lookup ids, not published comments. The source YAML declares
+  raw description paths; this endpoint has no dedicated reporter-contact or customer-identifier fields.
 
 State: data/build/oh-odh-beachguard-state.json (every advisory seen, current or past; history.read_at): the archive,
 do not delete.
@@ -122,10 +122,6 @@ def _t(iso: str) -> datetime:
     return datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
 
 
-# a measurement ("252 cfu/100mL", "8.2 ug/L") is no house number: shielded from the address scrub, then restored
-MEASURE = re.compile(r"(?i)\b\d+(?:\.\d+)?(?=\s*(?:cfu|mpn|colonies|ug/?l|\u00b5g/?l|ppb|mg/?l|cells|%))")
-
-
 def clean_comment(v) -> str | None:
     """Keep published comments; a blank field remains absent."""
     return v or None
@@ -149,7 +145,7 @@ def rows_of(doc) -> list[dict]:
 
 def fetch_history(sess, page_size: int = PAGE_SIZE) -> list[dict]:
     """Every advisory on BeachGuard's full list, page by page ("top", "skip", ordered by id), until the answer says
-    hasResultsRemaining false or a page comes back empty; each row cut to SAFE_FIELDS and scrubbed (rows_of). A row
+    hasResultsRemaining false or a page comes back empty; each row selected by SAFE_FIELDS (rows_of). A row
     met twice (the list moved while it was read) is kept once. ValueError on an error answer or a list longer than
     MAX_PAGES."""
     out, seen = [], set()
@@ -275,11 +271,10 @@ def _end(r: dict, a: dict, raw: dict) -> tuple[str, str | None, str | None]:
     if past and reopen and _in_window(reopen, rprec, listed, lifted):
         raw.update(ended_at_precision=rprec, end_basis=REOPEN_BASIS)
         return "advisory_lifted", reopen, None
-    raw["ended_at_precision"] = "poll"
     if a.get("reopenDate") and str(a["reopenDate"]).strip().lower() != "ongoing" and "reopen_note" not in raw:
         raw["reopen_note"] = (f"BeachGuard listed a reopening date of {a['reopenDate']}; it is not used as the end "
                               "(it falls outside the polls that last listed it and then lifted it)")
-    return "advisory_lifted", lifted, None
+    return "unknown", None, "BeachGuard stopped listing this advisory; its end is not confirmed"
 
 
 def _in_window(reopen: str, prec: str, listed: str, lifted: str) -> bool:
@@ -315,6 +310,9 @@ def to_record(key: str, r: dict) -> dict:
                                    f"source: {a['pollutionSourceTypeText']}" if a.get("pollutionSourceTypeText") else None,
                                    a.get("comment")) if x)
     raw["reason"] = reason or None
+    # The same source wording is read by the beach rules and the public cause field.
+    # Rebuilt from the archive on every refresh, including records absent from the current list.
+    raw["cause"] = reason or None
     beach = " - ".join(x for x in (a.get("beachName"), a.get("parkName")) if x)
     org = a.get("issuingOrganizationName")
     lat, lon = a.get("latitudeCenter"), a.get("longitudeCenter")
@@ -328,7 +326,7 @@ def to_record(key: str, r: dict) -> dict:
         fetched_at=r.get("last_listed_at") or r.get("history_seen_at"), parse_error=problem,
         authority=(f"{org} (Ohio BeachGuard)" if org else CREDIT) + (f": {a['typeText']}" if a.get("typeText") else ""),
         outfall_name=beach or None,
-        advice_text=a.get("comment") or None,   # the issuer's own words only; the type and reason are in raw
+        advice_text=a.get("comment") or None,   # the issuer's own comment; the cause is kept separately in raw
         source_url=PAGE_URL, raw=raw)
 
 
@@ -342,8 +340,9 @@ def run(state: dict, rows: list[dict], now: str, history: list[dict] | None = No
     meta = {"registry_ids": [SOURCE_ID], "api": API, "poll": state["last_poll"], "credit": CREDIT,
             "history": state.get("history"),
             "time_note": "Start dates are BeachGuard's (Eastern time). A past advisory ends at the reopening BeachGuard "
-                         "gives; one in effect when we polled ends at the first poll that no longer listed it, or at "
-                         "the reopening when that falls between the two polls."}
+                         "gives. For an advisory we saw in effect, that reopening must fall between our last sighting "
+                         "and its disappearance. Our polls record when we observed its disappearance; without a "
+                         "confirmed reopening, its end remains unknown."}
     return recs, meta
 
 
