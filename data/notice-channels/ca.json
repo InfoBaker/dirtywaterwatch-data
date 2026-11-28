@@ -15617,6 +15617,34 @@
   },
   {
    "state": "CA",
+   "operator_id": null,
+   "agency": "San Mateo County Environmental Health Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-san-mateo-beach",
+   "name": "San Mateo County beach and creek postings",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://smchealth.org/8-27-beach-and-creek-updates/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-san-mateo-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-san-mateo-beach"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "CA",
    "operator_id": "ca-san-mateo-county-dpw",
    "agency": null,
    "permit": null,
@@ -15902,6 +15930,34 @@
    ],
    "note": "No web form: Santa Ana Watershed Project Authority: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "Santa Barbara County Environmental Health Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-santa-barbara-beach",
+   "name": "Santa Barbara County ocean water monitoring",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://services.arcgis.com/KkJhFbLnXVqahKz2/ArcGIS/rest/services/Ocean_Water_Quality_Points_Public/FeatureServer/0"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-santa-barbara-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-santa-barbara-beach"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",
@@ -17185,6 +17241,34 @@
    ],
    "note": "No web form: City of Simi Valley: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "San Luis Obispo County Public Health Department",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-slo-beach",
+   "name": "San Luis Obispo County SurfSafeSLO",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://services6.arcgis.com/M6e56DqzbdJf20YO/ArcGIS/rest/services/SurfSafeSLO_Public_View/FeatureServer/0"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-slo-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-slo-beach"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",
@@ -20236,6 +20320,34 @@
    ],
    "note": "No web form: Vandenberg Village CSD: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "Ventura County Environmental Health Division",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-ventura-beach",
+   "name": "Ventura County beach postings and rainfall advisories",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://rma.venturacounty.gov/divisions/environmental-health/log-of-beach-postings-rainfall-advisories/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-ventura-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-ventura-beach"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",

@@ -1,0 +1,20 @@
+id: "ca-slo-beach"
+name: "San Luis Obispo County SurfSafeSLO"
+url: "https://services6.arcgis.com/M6e56DqzbdJf20YO/ArcGIS/rest/services/SurfSafeSLO_Public_View/FeatureServer/0"
+kind: "arcgis"
+level: "county"
+cadence: "Hourly observations; county updates as conditions change."
+license: "No explicit reuse license found; public county records."
+attribution: "San Luis Obispo County Public Health Department"
+enabled: true
+role: "advisories"
+event_types: ["beach_advisory", "beach_closure", "rain_advisory"]
+states: ["CA"]
+access: ["json"]
+access_detail: "Public ArcGIS station view and coded advisory-message definitions. Closed explicitly means a confirmed sewage release; rain advisories remain separate. Layer edit time is not a per-station issue date."
+machine_readable: true
+legal_basis: "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary."
+checked: "2026-11-28"
+raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": ["row", "cause"]}
+# Reader: pipeline/ingest/ca_slo_beaches.py
+# Public-record text is preserved. No structured reporter-contact or customer keys are read.

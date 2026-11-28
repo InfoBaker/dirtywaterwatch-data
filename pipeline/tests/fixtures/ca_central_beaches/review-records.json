@@ -1,0 +1,68 @@
+{
+  "ventura_removal_errors": [
+    {
+      "posted": "9/29/2026",
+      "removed": "10/01/20206",
+      "days": "2",
+      "beach": "S. B. State Beach-San Jon Rd.",
+      "indicator": "Ec., Ent.",
+      "station_id": "19000"
+    },
+    {
+      "posted": "04/21/2026",
+      "removed": "04/24/20206",
+      "days": "4",
+      "beach": "Port Hueneme Beach Park",
+      "indicator": "Sewage Release",
+      "station_id": "41000"
+    },
+    {
+      "posted": "07/23/2024",
+      "removed": "07/25/2023",
+      "days": "2",
+      "beach": "Promenade Park Beach-California St",
+      "indicator": "Ent.",
+      "station_id": "17000"
+    },
+    {
+      "posted": "07/23/2024",
+      "removed": "07/24/2023",
+      "days": "1",
+      "beach": "Rincon Beach- Creek",
+      "indicator": "Tc",
+      "station_id": "1000"
+    }
+  ],
+  "ventura_pair": [
+    {
+      "posted": "9/10/2019",
+      "removed": "9/11/2019",
+      "days": "1",
+      "beach": "Peninsula Beach/Harbor Cove",
+      "indicator": "Ent, Ratio",
+      "station_id": "23000"
+    }
+  ],
+  "beachwatch_56302": {
+    "Advisory id": 56302,
+    "AdvisoryType": "Posting",
+    "AdvisoryCause": "Bacterial Standards Violation",
+    "DateofAdvisory": "2019-09-10",
+    "TimeofAdvisory": "14:30",
+    "DateOpened": "2019-09-11",
+    "TimeOpened": "17:00",
+    "County": "Ventura",
+    "Station_Name": "23000",
+    "Beach_Name": "Penninsula Beach",
+    "Station_UpperLat": 34.24641,
+    "Station_UpperLon": -119.2680511,
+    "Beach_UpperLat": 34.248024,
+    "Beach_UpperLon": -119.26843,
+    "WaterBodyName": "Pacific Ocean"
+  },
+  "ventura_point": {
+    "lat": 34.246410370000035,
+    "lon": -119.26805109999998,
+    "name": "Peninsula Beach/Harbor Cove"
+  }
+}
