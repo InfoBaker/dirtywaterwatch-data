@@ -49,7 +49,7 @@ Record rules
     point is a possible copy only: both are listed, raw._possible_copy_of {event_id, reason}. The same SPILL ID
     under another WDID or in another year is never a match. meta.overlap_with_2022_order counts both kinds.
   - Times are Pacific local time as typed ("MM/DD/YYYY HH:MM"), written with their offset, time_precision "minute"
-    (a start typed as midnight with no end, or an end also at midnight, is read at day precision). started_at = START
+    (date-only values retain day precision; a midnight clock remains minute precision). started_at = START
     DT, ended_at = EST END DT. A start after the read, or before 2006 (the order's year: a typing error in the year),
     is not used (raw._start_not_used) and the report is kept with no start.
   - Status: an end at or after the start -> ended (a report not certified says in raw._end_basis that the end is the
@@ -385,11 +385,9 @@ def _record(a: dict, base: dict, raw: dict, fetched_at: str, wdids: dict[str, st
     else:
         status, ended_at = "unknown", None
         raw["_end_basis"] = "the file gives no end for this spill; none is used"
-    precision = "minute"
-    if start is not None and (start.hour, start.minute) == (0, 0) and \
-            (end is None or implausible or (end.hour, end.minute) == (0, 0)):
-        precision = "day"
-        notes.append("the times are typed as midnight; read as dates")
+    precision = L.source_precision(a.get("start_at") if start else a.get("end_at"))
+    if end is not None:
+        raw["ended_at_precision"] = L.source_precision(a.get("end_at"))
     if notes:
         raw["_time_notes"] = notes
     raw["_time_basis"] = "Pacific local time as the file gives it, written with its UTC offset"

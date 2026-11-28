@@ -18198,7 +18198,7 @@
    "operator_id": null,
    "agency": "California State Water Resources Control Board",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-swrcb-ciwqs-spill-file",
    "name": "California State Water Board (CIWQS sanitary sewer spill reports)",
    "channel_kind": "state_alert_page",
@@ -18214,10 +18214,11 @@
    "feed_source_id": "ca-swrcb-ciwqs-spills-flatfile",
    "publishes": "notices",
    "noun": "State page",
-   "note": "The Board's nightly file of every Category 1, 2 and 3 spill reported under the Statewide Sanitary Sewer Systems General Order since June 2023, with start, end once certified, a point, volumes and the receiving water; it covers every enrollee (public agencies, and private systems the Board requires to enroll). Drafts arrive within 3 business days of a spill (median 2 days from its start in 2026); the end and the receiving water come only with certification, within 15 days of the spill's end. Category 4 spills (under 50 gallons, no surface water) are reported as monthly counts only. (research/ca/report.md §2.2)",
+   "note": "The Board's nightly file of every Category 1, 2 and 3 spill reported under the Statewide Sanitary Sewer Systems General Order since June 2023, with start, end once certified, a point, volumes and the receiving water; it covers every enrollee (public agencies, and private systems the Board requires to enroll). Drafts arrive within 3 business days of a spill (median 2 days from its start in 2026); the end and the receiving water come only with certification, within 15 days of the spill's end. Category 4 spills (under 50 gallons, no surface water) are reported as monthly counts only. (research/ca/report.md §2.2) The source origin and up to four destination points are used to check the receiving-water name. Public report text is retained; requested removals use our private removal service. Historical Category 1 reports under the 2006 order are also read from SSO.txt, with our nearest-water associations labelled separately from the source.",
    "sources": [
     "ca-swrcb-ciwqs-spills-flatfile",
-    "ca-go-2022-0103-dwq"
+    "ca-go-2022-0103-dwq",
+    "ca-swrcb-ciwqs-sso-2006-order"
    ],
    "barrier": null
   },

@@ -41,7 +41,7 @@ Record rules
     versions as rows with status Amended): the highest SPILL_REPORT_VERSION is the record, the others are listed in
     raw._versions. Across runs a change of the tracked fields is kept in raw._revisions.
   - Times are Pacific local time as typed ("MM/DD/YYYY HH:MM"), written with their offset, time_precision "minute"
-    (a start typed as midnight with no end, or with an end also at midnight, is read at day precision). A local time
+    (date-only values retain day precision; midnight with a time remains minute precision). A local time
     that happened twice or not at all at a clock change is noted (raw._time_notes).
     started_at = ESTIMATED_SPILL_START_DATE_AND_TIME; ended_at = SPILL_END_DATE_AND_TIME.
   - Status: an end at or after the start -> ended (a report not yet certified says in raw._end_basis that the end is
@@ -257,6 +257,11 @@ def parse_local(v) -> tuple[datetime | None, str | None]:
     elif a.astimezone(UTC).astimezone(TZ).replace(tzinfo=None) != naive:
         note = f"{clean(v)} did not exist at the clock change; read with the standard-time offset"
     return dt, note
+
+
+def source_precision(value) -> str:
+    """Use the supplied fields, never infer day precision from a midnight clock."""
+    return "minute" if re.search(r"\d{1,2}:\d{2}", clean(value)) else "day"
 
 
 def parse_day(v) -> date | None:
@@ -516,11 +521,9 @@ def _record(a: dict, base: dict, raw: dict, fetched_at: str, wdids: dict[str, st
         raw["_end_basis"] = ("no end reported: the General Order asks for the spill end only in the certified report, "
                              "due within 15 calendar days of the spill end; until then the end is not known, so none "
                              "is used")
-    precision = "minute"
-    if start is not None and (start.hour, start.minute) == (0, 0) and \
-            (end is None or implausible or (end.hour, end.minute) == (0, 0)):
-        precision = "day"
-        notes.append("the times are typed as midnight; read as dates")
+    precision = source_precision(a.get("start_at") if start else a.get("end_at"))
+    if end is not None:
+        raw["ended_at_precision"] = source_precision(a.get("end_at"))
     if notes:
         raw["_time_notes"] = notes
     raw["_time_basis"] = "Pacific local time as the file gives it, written with its UTC offset"
