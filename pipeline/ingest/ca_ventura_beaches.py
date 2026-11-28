@@ -2,7 +2,7 @@
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from common import event
 from ingest import ca_county_beach_common as C
 
@@ -43,15 +43,20 @@ def stations(document):
 
 def build(rows, points, fetched, previous):
     records = {}
-    names = defaultdict(set)
     def base_key(row):
         try:
             posted = C.day(row['posted'])
         except ValueError:
             posted = row['posted']
         return C.digest(row['station_id'] or 'countywide', posted)
-    for row in rows:
-        names[base_key(row)].add(row['beach'])
+    # Reuse published keys, including the original unsuffixed station/date keys.
+    # New keys always include the name, independent of this response's inventory.
+    saved_keys = {}
+    for old in previous:
+        raw = old.get('raw') or {}
+        for row in raw.get('source_rows') or [raw.get('row')]:
+            if row:
+                saved_keys[(base_key(row), row['beach'])] = old['source_record_id']
     for row in sorted(rows, key=lambda r: tuple(r.values())):
         raw = dict(state='CA', county='Ventura', time_zone='America/Los_Angeles', row=row,
                    station_id=row['station_id'], cause=row['indicator'] if row['indicator'] not in ('', '*') else row['beach'],
@@ -82,16 +87,15 @@ def build(rows, points, fetched, previous):
         if point:
             raw.update(coordinate_source_url=POINTS, coordinate_station=point,
                        coordinate_basis='The county sampling map point with the same station ID as the posting log.')
-        key = base_key(row)
-        if len(names[key]) > 1:
-            key += '-' + C.digest(row['beach'])
-            raw['identity_note'] = 'The log repeats this station and date for different beach rows.'
+        base = base_key(row)
+        key = saved_keys.get((base, row['beach']), base + '-' + C.digest(row['beach']))
         if errors:
             raw['parse_error'] = '; '.join(errors)
+            raw['status_basis'] = 'The archive gives an unreadable or reversed date; rereading it does not confirm an active advisory.'
         if not start:
             kind = 'unknown'
         rec = event(source_id=SOURCE_ID, source_record_id=key, event_type=kind,
-                    status=('advisory_lifted' if end else 'advisory_active') if start else 'unknown',
+                    status=('advisory_lifted' if end else 'advisory_active') if start and not errors else 'unknown',
                     outfall_name=row['beach'], waterbody_text=row['beach'], started_at=start, ended_at=end,
                     reported_at=None, published_at=None, source_updated_at=None, fetched_at=fetched,
                     time_precision='day', lat=point.get('lat'), lon=point.get('lon'),

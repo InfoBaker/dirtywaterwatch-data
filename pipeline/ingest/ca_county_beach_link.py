@@ -17,7 +17,7 @@ import re
 import math
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from common import EVENTS_DIR, read_json, write_json
 from ingest.ca_county_beach_common import TZ, day
@@ -36,12 +36,25 @@ def norm(value):
 
 
 def local_day(value):
+    t = local_time(value)
+    return t.date().isoformat() if t else None
+
+
+def local_time(value):
     if not value:
         return None
     t = datetime.fromisoformat(value.replace('Z', '+00:00'))
     if t.tzinfo is None:
         t = t.replace(tzinfo=TZ)
-    return t.astimezone(TZ).date().isoformat()
+    return t.astimezone(TZ)
+
+
+def clear_link(record, marker):
+    raw = record.setdefault('raw', {})
+    if raw.pop(marker, None) == MARKER:
+        record['duplicate_of'] = None
+        for key in ('_duplicate_basis', 'related_record', 'copy_of', '_other_source_record', '_coordinate_comparison'):
+            raw.pop(key, None)
 
 
 def preserves_placement(record, target):
@@ -63,6 +76,10 @@ def preserves_placement(record, target):
 
 
 def link(state_records, county_records):
+    for r in state_records:
+        clear_link(r, '_county_linker')
+    for r in county_records:
+        clear_link(r, '_county_precision_linker')
     candidates = defaultdict(list)
     for r in county_records:
         sid = r.get('source_id')
@@ -86,10 +103,6 @@ def link(state_records, county_records):
     counts = link_snapshots(state_records, county_records)
     for r in state_records:
         raw = r.setdefault('raw', {})
-        if raw.get('_county_linker') == MARKER:
-            r['duplicate_of'] = None
-            for key in ('_county_linker', '_duplicate_basis', 'related_record', 'copy_of', '_other_source_record', '_coordinate_comparison'):
-                raw.pop(key, None)
         if r.get('duplicate_of'):
             continue
         a = raw.get('advisory') or {}
@@ -118,9 +131,33 @@ def link(state_records, county_records):
                 if same_place:
                     basis += ' The published points for this station are within our 200-meter matching limit; both source points are retained.'
         if ends_agree and same_place:
-            r['duplicate_of'] = other['event_id']
-            raw['_duplicate_basis'] = basis + ' The reopening dates agree, or neither source gives one.'
-            raw['copy_of'] = {'event_id': other['event_id'], 'source_id': other['source_id'], 'source_url': other['source_url']}
+            copy_record, target = r, other
+            if (other.get('source_id') == VENTURA and other.get('time_precision') == 'day'
+                    and r.get('time_precision') in ('minute', 'hour')):
+                # The county's day-only window must not replace explicit state times.
+                # An open state archive cannot replace a current county confirmation.
+                if not r.get('ended_at'):
+                    raw['related_record'] = dict(event_id=other['event_id'], source_id=other['source_id'],
+                                                 source_url=other['source_url'],
+                                                 basis=basis + ' Neither source gives a reopening date; both records remain listed to preserve their separate confirmations.')
+                    counts['different_confirmation'] += 1
+                    continue
+                # Do not reverse a link that would lose the county's spatial evidence.
+                comparison = ventura_point_comparison(other, r)
+                reverse_place = preserves_placement(other, r) or (comparison and comparison['distance_m'] <= comparison['limit_m'])
+                if not reverse_place or other.get('duplicate_of'):
+                    raw['related_record'] = dict(event_id=other['event_id'], source_id=other['source_id'],
+                                                 source_url=other['source_url'], basis=basis + ' Both records remain listed to preserve their evidence.')
+                    counts['different_placement'] += 1
+                    continue
+                copy_record, target = other, r
+                other['raw']['_county_precision_linker'] = MARKER
+                if comparison:
+                    other['raw']['_coordinate_comparison'] = comparison
+                basis += ' We retain the state record because it gives the time of day.'
+            copy_record['duplicate_of'] = target['event_id']
+            copy_record['raw']['_duplicate_basis'] = basis + ' The reopening dates agree, or neither source gives one.'
+            copy_record['raw']['copy_of'] = {'event_id': target['event_id'], 'source_id': target['source_id'], 'source_url': target['source_url']}
             counts['duplicates'] += 1
         else:
             raw['related_record'] = {'event_id': other['event_id'], 'source_id': other['source_id'],
@@ -173,7 +210,7 @@ def link_snapshots(state_records, county_records):
                 raw.pop(key, None)
         if r.get('duplicate_of'):
             continue
-        first, last = local_day(raw.get('observed_since')), local_day(raw.get('_last_seen_in_source'))
+        first, last = local_time(raw.get('observed_since')), local_time(raw.get('_last_seen_in_source'))
         if not first or not last:
             continue
         matches = []
@@ -187,9 +224,17 @@ def link_snapshots(state_records, county_records):
             same_name = norm(a.get('Beach_Name')) == norm(r.get('outfall_name'))
             if not (same_station or same_name):
                 continue
-            start = local_day(state.get('started_at'))
-            end = local_day(state.get('ended_at') or state.get('raw', {}).get('_table_current_to'))
-            if start and end and start <= first <= last <= end:
+            start = local_time(state.get('started_at'))
+            end_value = state.get('ended_at') or state.get('raw', {}).get('_table_current_to')
+            end = local_time(end_value)
+            start_precision = state.get('time_precision')
+            end_precision = (state.get('raw', {}).get('ended_at_precision') or start_precision) if state.get('ended_at') else ('day' if end_value and len(end_value) == 10 else 'minute')
+            if start and start_precision == 'day':
+                start = start.replace(hour=0, minute=0, second=0, microsecond=0)
+            if end and end_precision == 'day':
+                end = end.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            # Reopening (or the end of its day) is exclusive, like status intervals.
+            if start and end and start <= first <= last < end:
                 matches.append(state)
         if len(matches) != 1:
             continue
@@ -216,7 +261,7 @@ def main():
     counts = link(state.get('records', []), county)
     state.setdefault('meta', {})['county_links'] = dict(counts)
     write_json(path, state)
-    for sid in SNAPSHOTS:
+    for sid in (*SNAPSHOTS, VENTURA):
         county_path = EVENTS_DIR / f'{sid}.json'
         doc = read_json(county_path, {}) or {}
         if doc:

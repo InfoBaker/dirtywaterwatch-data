@@ -3,6 +3,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime
+from html.parser import HTMLParser
 from urllib.parse import urljoin
 from ingest import ca_county_beach_common as C
 
@@ -18,6 +19,35 @@ def identity(name):
     name = re.sub(r'\s*\(.*?\)', '', name).strip().upper()
     name = {'AQUATIC PARK': 'PARKSIDE AQUATIC PARK', 'GAZOS CREEK BEACH': 'GAZOS CREEK BEACH ACCESS'}.get(name, name)
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
+
+
+class PostingList(HTMLParser):
+    """HTML permits an li to end at the next li or its enclosing ul."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.items = []
+        self.current = None
+        self.unparsed = []
+
+    def finish_item(self):
+        if self.current is not None:
+            self.items.append(' '.join(' '.join(self.current).split()))
+            self.current = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'li':
+            self.finish_item()
+            self.current = []
+
+    def handle_endtag(self, tag):
+        if tag in ('li', 'ul'):
+            self.finish_item()
+
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current.append(data)
+        elif data.strip():
+            self.unparsed.append(data)
 
 
 def parse(body):
@@ -39,8 +69,14 @@ def parse(body):
         if header not in expected:
             continue
         found.add(header)
-        for item in re.findall(r'(?is)<li\b[^>]*>(.*?)</li>', listing):
-            name = C.text(item)
+        if listing.lower().startswith('<p>'):
+            continue  # Explicit None, matched by the section grammar above.
+        parser = PostingList()
+        parser.feed(listing)
+        parser.close()
+        if parser.unparsed or any(not name for name in parser.items):
+            raise ValueError('Unparsed San Mateo posting list')
+        for name in parser.items:
             if name.lower().rstrip('.') in ('none', 'no postings'):
                 continue
             rows.append(dict(station_id=identity(name), name=name, status='ADVISORY', cause=CAUSE,
