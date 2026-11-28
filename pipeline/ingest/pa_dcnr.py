@@ -75,19 +75,42 @@ def validate(rows):
     return rows
 
 
-def is_notice(message, park):
-    if BLOOM.search(message) and re.search(r'avoid|advisory|closed|toxins (?:are )?present|toxins present', message, re.I):
-        return True
-    # A parking/access project or smoking rule is not a swimming closure.
-    clauses = re.split(r'[.!?](?:\s|$)', message)
-    for clause in clauses:
+def clauses(message):
+    """Keep abbreviations such as E. coli intact and source punctuation verbatim."""
+    return re.split(r'(?<!\b[A-Za-z]\.)(?<=[.!?])\s+|;\s*|\s+(?:but|and)\s+(?=no\b)', message, flags=re.I)
+
+
+def action_text(message):
+    """Only the swimming action's affirmative wording supplies its reason/type."""
+    selected = []
+    for clause in clauses(message):
+        # A later reopening predicate must not erase the initial action/reason.
+        clause = re.split(r'\s+and\s+(?=[^.!?]*\b(?:reopened|lifted)\b)', clause, flags=re.I)[0]
         if re.search(r'\b(?:smok\w*|tobacco|parking|bathhouse|restroom|pool)\b', clause, re.I):
             continue
-        if SWIMMING.search(clause) and ACTION.search(clause):
-            return True
-        if BLOOM.search(clause) and re.search(r'advisory|avoid contact|closed', clause, re.I):
-            return True
-    return False
+        if SWIMMING.search(clause) and ACTION.search(clause) and not re.search(r'\breopened|\blifted', clause, re.I):
+            # A negative finding in the action's sentence is not its reason.
+            clause = re.split(r'[,;]\s*(?:no|not)\b|\b(?:with|found|detected)\s+no\b', clause, flags=re.I)[0]
+            selected.append(clause.strip())
+        elif BLOOM.search(clause) and not re.search(r'\b(?:no|not|without)\b', clause, re.I) and re.search(
+                r'avoid|advisory|closed|toxins (?:are )?present', clause, re.I):
+            selected.append(clause.strip())
+    return ' '.join(selected)
+
+
+def is_notice(message, park):
+    return bool(action_text(message)) or bool(reopening_text(message))
+
+
+def reopening_text(message):
+    """Require an explicit swimming subject and completed, affirmative predicate."""
+    subject = r'(?:beach(?:es)?(?:\s+\d+)?|swimming area|swim area)'
+    completed = r'(?:(?:has|have)(?: been)? |was |were |is now |are now )?reopened'
+    lift = r'(?:advisory|closure|restriction) (?:was |has been |is now )?lifted'
+    return ' '.join(clause for clause in clauses(message)
+                    if not re.search(r'\b(?:parking|bathhouse|restroom|pool)\b', clause, re.I)
+                    and re.search(r'\b(?:' + subject + r'\s+' + completed + r'|' + lift + r')\b', clause, re.I)
+                    and not re.search(r'\b(?:not|never|will|may|might|could|expected|scheduled|if)\b', clause, re.I))
 
 
 def locate(message, park, beaches):
@@ -104,7 +127,7 @@ def locate(message, park, beaches):
 
 def build(rows, park, fetched, previous, beaches):
     validate(rows)
-    records = {}
+    pending = []
     for row in sorted(rows, key=lambda r: text(r['Message'])):
         message = text(row['Message'])
         if not is_notice(message, park):
@@ -115,12 +138,18 @@ def build(rows, park, fetched, previous, beaches):
         start, start_precision = source_date(message, r'\b(?:closed|closure began|advisory (?:issued|began))\s+(?:on|since|as of|effective)')
         posted, posted_precision = source_date(message, r'\b(?:posted|published)')
         updated, updated_precision = source_date(message, r'\bupdated')
-        # Remove explicitly negated or proposed lifting phrases from the clock/status
-        # reading only; the public text remains verbatim in row and advice_text.
-        actual = re.sub(r'\b(?:has not|have not|not|never|will be|may be|might be|expected to be|scheduled to be)\s+(?:reopened|lifted)\b', '', message, flags=re.I)
-        end, end_precision = source_date(actual, r'\b(?:reopened|(?:advisory|closure|restriction) (?:was |has been )?lifted)\s+(?:on|as of)')
-        lifted = bool(re.search(r'\b(?:reopened|(?:advisory|closure|restriction) (?:was |has been )?lifted)\b', actual, re.I))
-        kind = 'hab_advisory' if BLOOM.search(message) else 'beach_closure' if re.search(r'clos(?:ed|ure)|reopened|not permitted|prohibited', message, re.I) else 'beach_advisory'
+        actual = reopening_text(message)
+        cause = action_text(message)
+        action_beach = locate(cause, park, beaches)
+        reopened_beach = locate(actual, park, beaches) if actual else None
+        action_numbers = set(re.findall(r'\bbeach\s+(\d+)\b', cause, re.I))
+        reopened_numbers = set(re.findall(r'\bbeach\s+(\d+)\b', actual, re.I))
+        if ((action_beach and reopened_beach and action_beach['name'] != reopened_beach['name'])
+                or (reopened_numbers and reopened_numbers != action_numbers)):
+            actual = ''
+        end, end_precision = source_date(actual, r'\b(?:reopened|(?:advisory|closure|restriction) (?:was |has been |is now )?lifted)\s+(?:on|as of)')
+        lifted = bool(actual)
+        kind = 'hab_advisory' if BLOOM.search(cause) else 'beach_closure' if re.search(r'clos(?:ed|ure)|not permitted|prohibited', cause, re.I) else 'beach_advisory'
         water = beach.get('water') if beach else None
         slugs, notes = pa_waters.match_waters(water or message)
         if not water and len(slugs) == 1:
@@ -137,7 +166,7 @@ def build(rows, park, fetched, previous, beaches):
         digest = hashlib.sha256(key.encode()).hexdigest()[:24]
         rid = f"{park['icsorg']}:{digest}"
         raw = {'row': copy.deepcopy(row), 'park_id': str(park['icsorg']), 'park_name': park['park_name'],
-               'beach_name': beach_name, 'cause': message,
+               'beach_name': beach_name, 'cause': cause or None,
                'state': 'PA', 'time_zone': 'America/New_York',
                'time_zone_basis': 'Pennsylvania local time for notice clocks without a stated zone.',
                'published_at_precision': posted_precision, 'source_updated_at_precision': updated_precision,
@@ -159,14 +188,51 @@ def build(rows, park, fetched, previous, beaches):
                     published_at=posted, source_updated_at=updated, fetched_at=fetched,
                     volume_gal=volume, volume_text=volume_text, estimate_flag=estimate,
                     authority=AUTHORITY, advice_text=message, source_url=API + str(park['icsorg']), raw=raw)
-        if rec['event_id'] in records and records[rec['event_id']]['raw']['row'] != row:
-            # Two notices in the same response with the same dated identity are
-            # ambiguous; retain the extra notice rather than silently overwrite it.
-            rec['source_record_id'] += ':' + hashlib.sha256(message.encode()).hexdigest()[:12]
+        pending.append(rec)
+    return resolve_identities(pending, previous, fetched)
+
+
+def resolve_identities(pending, previous, fetched):
+    """Reserve published identities before allocating any new collision suffix."""
+    old = {p['event_id']: p for p in previous}
+    used = set()
+    matches = {}
+    # Exact source text also preserves IDs when a parser correction changes type.
+    for i, rec in enumerate(pending):
+        exact = [p for p in previous if p['event_id'] not in used and
+                 text(p['raw']['row']['Message']) == rec['advice_text']]
+        if len(exact) == 1:
+            matches[i] = exact[0]
+            used.add(exact[0]['event_id'])
+    for i, rec in enumerate(pending):
+        if i in matches or not rec['started_at'] or not rec['outfall_name']:
+            continue
+        candidates = [p for p in previous if p['event_id'] not in used
+                      and p['started_at'] == rec['started_at']
+                      and p['outfall_name'] == rec['outfall_name']
+                      and action_text(text(p['raw']['row']['Message'])) == rec['raw']['cause']]
+        if len(candidates) == 1:
+            matches[i] = candidates[0]
+            used.add(candidates[0]['event_id'])
+    records = {}
+    for i, rec in enumerate(pending):
+        prior = matches.get(i)
+        if prior:
+            rec['source_record_id'] = prior['source_record_id']
+            rec['event_id'] = prior['event_id']
+        elif rec['event_id'] in old or rec['event_id'] in records:
+            if rec['event_id'] in records and records[rec['event_id']]['advice_text'] == rec['advice_text']:
+                continue
+            suffix = hashlib.sha256(rec['advice_text'].encode()).hexdigest()[:12]
+            base = rec['source_record_id'] + ':' + suffix
+            rec['source_record_id'] = base
+            n = 1
+            while SOURCE_ID + ':' + rec['source_record_id'] in old or SOURCE_ID + ':' + rec['source_record_id'] in records:
+                rec['source_record_id'] = base + ':' + str(n)
+                n += 1
             rec['event_id'] = SOURCE_ID + ':' + rec['source_record_id']
             rec['parse_error'] = 'Multiple notices give the same beach, action type and start date.'
-        prior = next((p for p in previous if p['event_id'] == rec['event_id']), None)
-        if prior and prior['raw'].get('row') != row:
+        if prior and prior['raw'].get('row') != rec['raw']['row']:
             rec['raw']['previous_messages'] = list(prior['raw'].get('previous_messages', [])) + [prior['raw']['row']]
         elif prior and prior['raw'].get('previous_messages'):
             rec['raw']['previous_messages'] = prior['raw']['previous_messages']

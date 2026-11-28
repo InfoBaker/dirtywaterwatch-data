@@ -1,5 +1,6 @@
 """Verified Message/IsAlert shape; synthetic notices exercise date semantics."""
 import json
+from datetime import datetime
 import pytest
 from ingest import pa_dcnr as D
 AT = '2026-11-28T18:00:00Z'
@@ -183,3 +184,128 @@ def test_each_park_keeps_its_own_read_time(tmp_path, monkeypatch):
     assert D.run([PARK, dict(PARK, icsorg='6205', park_name='Keystone')], [], path=out, pause=0) == 0
     records = json.loads(out.read_text())['records']
     assert {r['fetched_at'] for r in records} == {'2026-11-28T18:00:00Z', '2026-11-28T18:01:00Z'}
+
+
+def intervals(record):
+    from datetime import datetime, timezone
+    from build import status
+    return status.event_intervals(record, 'PA', datetime(2026, 7, 5, tzinfo=timezone.utc))
+
+
+@pytest.mark.parametrize('phrase', [
+    'The beach will not be reopened on July 3, 2026.',
+    'The beach has not yet reopened on July 3, 2026.',
+    'The parking lot reopened on July 3, 2026.',
+    'The beach parking lot reopened on July 3, 2026.',
+])
+def test_review_unrelated_or_negated_reopening_keeps_active_intervals(phrase):
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria. ' + phrase)])[0]
+    assert r['ended_at'] is None
+    assert r['status'] == 'advisory_active'
+    assert any(i['rule'] == 'advisory_active' and
+               (i['end'] is None or i['end'] > datetime.fromisoformat('2026-07-05T00:00:00+00:00')) for i in intervals(r))
+
+
+def test_review_advisory_reopening_keeps_id_and_stops_intervals():
+    original = 'Beach 6 advisory issued on July 1, 2026 due to bacteria.'
+    beach = dict(BEACH, name='Beach 6', aliases=['Beach 6'])
+    first = build([notice(original)], beaches=[beach])
+    revised = build([notice(original + ' The beach reopened on July 3, 2026.')], first, [beach])
+    assert len(revised) == 1
+    r = revised[0]
+    assert r['event_id'] == first[0]['event_id']
+    assert r['source_record_id'] == first[0]['source_record_id']
+    assert r['event_type'] == 'beach_advisory'
+    assert r['ended_at'] == '2026-07-03'
+    assert intervals(r)
+    assert all(i['end'] and i['end'] <= datetime.fromisoformat('2026-07-04T04:00:00+00:00') for i in intervals(r))
+
+
+@pytest.mark.parametrize('survivor', ['bacteria', 'sewage'])
+def test_review_collisions_keep_saved_ids_through_missing_and_outage(tmp_path, monkeypatch, survivor):
+    p = tmp_path / 'events.json'
+    rows = [notice(f'Beach 6 closed on July 1, 2026 due to {reason}.') for reason in ('bacteria', 'sewage')]
+    beach = dict(BEACH, name='Beach 6', aliases=['Beach 6'])
+    monkeypatch.setattr(D, 'fetch', lambda park: rows)
+    assert D.run([PARK], [beach], path=p, pause=0) == 0
+    first = json.loads(p.read_text())
+    ids = {r['advice_text']: r['event_id'] for r in first['records']}
+    monkeypatch.setattr(D, 'fetch', lambda park: (_ for _ in ()).throw(ConnectionError('down')))
+    assert D.run([PARK], [beach], path=p, pause=0) == 1
+    outage = json.loads(p.read_text())
+    assert outage['records'] == first['records']
+    assert outage['last_ok_at'] == first['last_ok_at']
+    for reason in (survivor, 'sewage' if survivor == 'bacteria' else 'bacteria'):
+        row = next(row for row in rows if reason in row['Message'])
+        monkeypatch.setattr(D, 'fetch', lambda park: [row])
+        assert D.run([PARK], [beach], path=p, pause=0) == 0
+        current = json.loads(p.read_text())['records']
+        assert len(current) == 2
+        assert {r['advice_text']: r['event_id'] for r in current} == ids
+        assert sum(r['advice_text'] == row['Message'] for r in current) == 1
+
+
+@pytest.mark.parametrize('message,kind,coloured', [
+    ('Posted July 1, 2026. Beach 6 is closed for construction. Water testing found no bacteria.', 'beach_closure', False),
+    ('Beach 6 closed on July 1, 2026 due to E. coli. No harmful algal bloom was detected.', 'beach_closure', True),
+])
+def test_review_only_affirmative_action_reason_sets_category_and_colour(message, kind, coloured):
+    from build import beach_reason, status
+    r = build([notice(message)])[0]
+    assert r['event_type'] == kind
+    assert status.category_of(r['event_type']) == 'beach'
+    assert beach_reason.judge(r, status.load_rules())['stated'] is coloured
+    assert bool(intervals(r)) is coloured
+    assert r['advice_text'] == message and r['raw']['row']['Message'] == message
+
+
+@pytest.mark.parametrize('tail', [
+    'Beach 7 reopened on July 3, 2026.',
+    'The swimming advisory for Beach 7 was lifted on July 3, 2026.',
+])
+def test_review_lift_must_be_for_affected_beach(tail):
+    beaches = [dict(BEACH, name=f'Beach {n}', aliases=[f'Beach {n}']) for n in (6, 7)]
+    r = build([notice('Beach 6 closed on July 1, 2026 due to bacteria. ' + tail)], beaches=beaches)[0]
+    assert r['ended_at'] is None and r['status'] == 'advisory_active'
+
+
+@pytest.mark.parametrize('tail', [
+    ' and no harmful algal bloom was detected.',
+    ', with no harmful algal bloom detected.',
+])
+def test_review_negative_reason_in_same_sentence(tail):
+    r = build([notice('The beach closed on July 1, 2026 due to E. coli' + tail)])[0]
+    assert r['event_type'] == 'beach_closure'
+
+
+def test_review_new_collision_cannot_take_missing_saved_id():
+    old = build([notice('The beach closed on July 1, 2026 due to sewage.')])
+    revised = build([notice('The beach closed on July 1, 2026 due to bacteria.')], old)
+    assert len(revised) == 2
+    assert next(r for r in revised if r['event_id'] == old[0]['event_id'])['advice_text'] == old[0]['advice_text']
+
+
+@pytest.mark.parametrize('message', [
+    'Beach 6 closed on July 1, 2026 for construction, with no bacteria detected.',
+    'Beach 6 closed on July 1, 2026 for construction and water testing found no bacteria.',
+    'Beach 6 closed on July 1, 2026 for construction, not because of bacteria.',
+])
+def test_review_negated_reason_in_action_sentence_never_colours(message):
+    assert intervals(build([notice(message)])[0]) == []
+
+
+def test_review_collision_reopening_keeps_published_suffix():
+    rows = [notice(f'The beach closed on July 1, 2026 due to {cause}.') for cause in ('bacteria', 'sewage')]
+    old = build(rows)
+    revised = build([notice(rows[1]['Message'] + ' The beach reopened on July 3, 2026.')], old)
+    survivor = next(r for r in old if 'sewage' in r['advice_text'])
+    assert len(revised) == 2
+    r = next(r for r in revised if r['event_id'] == survivor['event_id'])
+    assert r['ended_at'] == '2026-07-03'
+    assert r['raw']['previous_messages'] == [rows[1]]
+
+
+def test_review_unregistered_numbered_beach_reopening_is_unrelated():
+    beaches = [dict(BEACH, name='Beach 6', aliases=['Beach 6'])]
+    r = build([notice('Beach 6 closed on July 1, 2026 due to bacteria. Beach 7 reopened on July 3, 2026.')], beaches=beaches)[0]
+    assert r['ended_at'] is None and r['status'] == 'advisory_active'
