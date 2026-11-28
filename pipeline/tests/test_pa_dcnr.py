@@ -1,0 +1,185 @@
+"""Verified Message/IsAlert shape; synthetic notices exercise date semantics."""
+import json
+import pytest
+from ingest import pa_dcnr as D
+AT = '2026-11-28T18:00:00Z'
+PARK = {'icsorg': '6413', 'park_name': 'Tuscarora', 'swimming': 'Yes', 'swim_beach': 'Yes'}
+BEACH = {'park_id': '6413', 'name': 'Tuscarora Lake beach', 'aliases': ['Tuscarora Lake beach'], 'water': 'Tuscarora Lake', 'lat': 40.0, 'lon': -76.0, 'source_url': 'https://example.gov/beaches/1', 'point_basis': 'Synthetic fixture beach point'}
+def notice(message, alert=True):
+    return {'IsAlert': alert, 'Message': message}
+def build(rows, previous=None, beaches=None):
+    return D.build(rows, PARK, AT, previous or [], beaches or [BEACH])
+def test_stable_identity_order_and_raw_text():
+    rows = [notice('<p>Tuscarora Lake beach is closed due to high bacteria levels.</p>'), notice('<p>Firewood quarantine.</p>', False)]
+    a = build(rows)
+    b = build(list(reversed(rows)), a)
+    assert len(a) == 1 and a[0]['event_id'] == b[0]['event_id']
+    assert a[0]['raw']['row'] == rows[0]
+    assert a[0]['started_at'] is None and a[0]['published_at'] is None
+    assert a[0]['reported_at'] is None and a[0]['volume_gal'] is None
+    assert b[0]['raw']['_first_seen_at'] == AT
+    assert a[0]['raw']['cause'] == 'Tuscarora Lake beach is closed due to high bacteria levels.'
+def test_dates_precision_zone_volume_water_and_point():
+    r = build([notice('<p>Posted: July 2, 2026. Tuscarora Lake beach closed on July 1, 2026 due to approximately 5,000 gallons of sewage entering Tuscarora Lake.</p>')])[0]
+    assert r['published_at'] == '2026-07-02'
+    assert r['started_at'] == '2026-07-01' and r['time_precision'] == 'day'
+    assert r['raw']['time_zone'] == 'America/New_York'
+    assert r['ended_at'] is None and r['reported_at'] is None
+    assert r['volume_gal'] == 5000 and r['estimate_flag'] == 'estimated'
+    assert r['waterbody_text'] == 'Tuscarora Lake'
+    assert (r['lat'], r['lon']) == (40.0, -76.0)
+    assert r['raw']['point_url'] == BEACH['source_url']
+def test_only_published_lift_ends_notice_and_never_schedule():
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria. The beach reopened on July 3, 2026.')])[0]
+    assert r['status'] == 'advisory_lifted' and r['ended_at'] == '2026-07-03'
+    assert r['raw']['ended_at_precision'] == 'day'
+    scheduled = build([notice('Tuscarora Lake beach is closed due to bacteria. The beach is expected to reopen on July 3, 2026.')])[0]
+    assert scheduled['ended_at'] is None and scheduled['status'] == 'advisory_active'
+    missing = build([], [scheduled])[0]
+    assert missing['ended_at'] is None and missing['status'] == 'advisory_active'
+    assert missing['raw']['_missing_from_source_since'] == AT
+def test_bloom_bacteria_other_and_non_notices():
+    bloom = build([notice('Tuscarora Lake beach is closed due to a harmful algal bloom.')])[0]
+    bacteria = build([notice('Tuscarora Lake beach swimming advisory due to E. coli.')])[0]
+    other = build([notice('Tuscarora Lake beach is closed for the season.')])[0]
+    assert bloom['event_type'] == 'hab_advisory'
+    assert bacteria['event_type'] == 'beach_advisory'
+    assert other['event_type'] == 'beach_closure'
+    assert build([notice('Swimming is permitted from Memorial Day to Labor Day.', False)]) == []
+    assert build([notice('The swimming pool is closed due to maintenance.')]) == []
+    assert build([notice('The beach parking lot is closed for repairs.')]) == []
+def test_ambiguous_beach_does_not_get_park_office_point():
+    second = dict(BEACH, name='Second beach', aliases=['Second beach'], lon=-76.1)
+    r = build([notice('The beach is closed due to bacteria.')], beaches=[BEACH, second])[0]
+    assert r['lat'] is None and r['lon'] is None and r['waterbody_text'] is None
+    assert r['raw']['park_id'] == '6413'
+@pytest.mark.parametrize('bad', [{}, None, [None], [{'Message': 'Closed'}], [{'IsAlert': True, 'Message': None}]])
+def test_bad_response_is_failure(bad):
+    with pytest.raises(ValueError):
+        build(bad)
+def test_failure_retains_records_and_health(tmp_path, monkeypatch):
+    from common import write_events
+    p = tmp_path / 'events.json'
+    records = build([notice('Tuscarora Lake beach is closed due to bacteria.')])
+    write_events(D.SOURCE_ID, records, path=p)
+    before = json.loads(p.read_text())
+    monkeypatch.setattr(D, 'fetch', lambda *a: (_ for _ in ()).throw(ConnectionError('down')))
+    assert D.run([PARK], [BEACH], path=p) == 1
+    after = json.loads(p.read_text())
+    assert after['records'] == before['records']
+    assert after['last_ok_at'] == before['last_ok_at'] and after['ok'] is False
+def test_partial_success_does_not_mark_failed_park_missing(tmp_path, monkeypatch):
+    from common import write_events
+    p = tmp_path / 'events.json'
+    old = build([notice('Tuscarora Lake beach is closed due to bacteria.')])
+    write_events(D.SOURCE_ID, old, path=p)
+    other = dict(PARK, icsorg='6205', park_name='Keystone')
+    def fetch(park):
+        if park['icsorg'] == '6413':
+            raise ConnectionError('down')
+        return []
+    monkeypatch.setattr(D, 'fetch', fetch)
+    assert D.run([PARK, other], [BEACH], path=p, pause=0) == 1
+    got = json.loads(p.read_text())
+    assert got['records'] == old
+    assert got['meta']['parks_read'] == 1
+
+def test_live_hab_warning_and_future_drawdown():
+    from pathlib import Path
+    fix = Path(__file__).parent / 'fixtures' / 'pa_dcnr'
+    hab = json.loads((fix / '6401.json').read_text())
+    records = D.build(hab, dict(PARK, icsorg='6401', swim_beach='No'), AT, [], [])
+    assert len(records) == 1 and records[0]['event_type'] == 'hab_advisory'
+    assert records[0]['started_at'] is None
+    future = build(json.loads((fix / '6420.json').read_text()))[0]
+    assert future['status'] == 'unknown' and future['started_at'] is None
+    assert build(json.loads((fix / '6118.json').read_text())) == []
+
+
+def test_minute_time_and_zone_are_not_rounded_to_day():
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 at 2:30 PM due to bacteria.')])[0]
+    assert r['started_at'] == '2026-07-01T14:30:00-04:00'
+    assert r['time_precision'] == 'minute'
+
+def test_negative_or_planned_reopening_is_not_a_lift():
+    for words in ('has not reopened', 'will be reopened', 'may be reopened'):
+        r = build([notice(f'Tuscarora Lake beach is closed due to bacteria and {words} on July 3, 2026.')])[0]
+        assert r['ended_at'] is None and r['status'] == 'advisory_active'
+
+
+def test_existing_beacon_linker_recognizes_dcnr_copy():
+    from ingest.fed_beacon_beach_actions import link_copies
+    state = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria.')])[0]
+    # Name-only fixture uses the existing post-feed linker's state and date rules.
+    state['lat'] = state['lon'] = None
+    federal = dict(state, event_id='fed-beacon-beach-actions:fixture', source_id='fed-beacon-beach-actions',
+                   raw={'jurisdiction': 'PA', 'beach_name': BEACH['name'], 'beach_id': 'FIXTURE', 'time_zone': 'America/New_York'})
+    link_copies([federal], [state], {})
+    assert federal['duplicate_of'] == state['event_id']
+
+
+def test_pa_links_only_same_action_with_matching_placement_and_dates():
+    from ingest.pa_dcnr_link import link
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria. The beach reopened on July 3, 2026.')])[0]
+    other = dict(r, event_id='pa-erie-beaches:fixture', source_id='pa-erie-beaches')
+    link([r], [other])
+    assert r['duplicate_of'] == other['event_id']
+    other['ended_at'] = '2026-07-04'
+    link([r], [other])
+    assert r['duplicate_of'] is None and r['raw']['related_record']['event_id'] == other['event_id']
+    other['lat'] = 41.0
+    link([r], [other])
+    assert r['duplicate_of'] is None and 'related_record' not in r['raw']
+
+def test_dated_notice_revision_keeps_identity_and_source_lift():
+    first = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria.')])
+    revised = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria. The beach reopened on July 3, 2026.')], first)
+    assert len(revised) == 1
+    assert revised[0]['event_id'] == first[0]['event_id']
+    assert revised[0]['ended_at'] == '2026-07-03'
+
+
+def test_multiple_beaches_are_not_collapsed_to_one_point():
+    second = dict(BEACH, name='Second beach', aliases=['Second beach'], lon=-76.1)
+    r = build([notice('Tuscarora Lake beach and Second beach are closed due to bacteria.')], beaches=[BEACH, second])[0]
+    assert r['lat'] is None and r['lon'] is None
+
+def test_named_beach_without_point_keeps_source_identity_and_water_spelling():
+    park = dict(PARK, park_name='Little Pine', icsorg='6114')
+    r = D.build([notice('Little Pine State Park swimming beach is closed due to sedimentation in Little Pine Lake.')], park, AT, [], [])[0]
+    assert r['outfall_name'] == 'Little Pine State Park swimming beach'
+    assert r['waterbody_text'] == 'Little Pine Lake'
+    assert r['lat'] is None
+
+def test_hour_precision_and_bacteria_avoidance_notice():
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 at 2 PM due to bacteria.')])[0]
+    assert r['started_at'] == '2026-07-01T14:00:00-04:00' and r['time_precision'] == 'hour'
+    r = build([notice('Swimming is not recommended at Tuscarora Lake beach due to bacteria.')])[0]
+    assert r['event_type'] == 'beach_advisory'
+
+def test_explicit_clock_zone_and_colliding_notices_keep_evidence():
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 at 14:30 UTC due to bacteria.')])[0]
+    assert r['started_at'] == '2026-07-01T14:30:00+00:00'
+    rows = [notice('Tuscarora Lake beach closed on July 1, 2026 due to bacteria.'),
+            notice('Tuscarora Lake beach closed on July 1, 2026 due to sewage.')]
+    a = build(rows)
+    b = build(list(reversed(rows)))
+    assert len(a) == 2
+    assert {r['advice_text']:r['event_id'] for r in a} == {r['advice_text']:r['event_id'] for r in b}
+
+def test_doh_sample_episode_is_related_evidence_not_duplicate_notice():
+    from ingest.pa_dcnr_link import link
+    r = build([notice('Tuscarora Lake beach closed on July 1, 2026 due to a harmful algal bloom.')])[0]
+    other = dict(r, event_id='pa-doh-habs:fixture', source_id='pa-doh-habs', outfall_name=None)
+    link([r], [other])
+    assert r['duplicate_of'] is None
+    assert r['raw']['related_record']['event_id'] == other['event_id']
+
+def test_each_park_keeps_its_own_read_time(tmp_path, monkeypatch):
+    stamps = iter(['2026-11-28T18:00:00Z', '2026-11-28T18:01:00Z'])
+    monkeypatch.setattr(D, 'now_iso', lambda: next(stamps))
+    monkeypatch.setattr(D, 'fetch', lambda p: [notice('The beach is closed due to bacteria.')])
+    out = tmp_path / 'events.json'
+    assert D.run([PARK, dict(PARK, icsorg='6205', park_name='Keystone')], [], path=out, pause=0) == 0
+    records = json.loads(out.read_text())['records']
+    assert {r['fetched_at'] for r in records} == {'2026-11-28T18:00:00Z', '2026-11-28T18:01:00Z'}

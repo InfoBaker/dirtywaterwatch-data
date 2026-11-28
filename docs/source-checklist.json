@@ -41256,6 +41256,60 @@
   "area": "pa"
  },
  {
+  "id": "pa-dcnr-swimming",
+  "name": "Pennsylvania DCNR state park swimming notices",
+  "jurisdiction": "PA",
+  "operator": "Pennsylvania Department of Conservation and Natural Resources",
+  "operator_type": "state_agency",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "hab_advisory"
+  ],
+  "waters_covered": "Swimming waters at Pennsylvania state parks; all 51 swimming parks are checked, including 36 with beaches and 15 with pools. Pool schedules are excluded.",
+  "water_slugs": [],
+  "url": "https://services.dcnr.pa.gov/ParkAddresses/api/ParkAdvisory/get?id=6413",
+  "access": [
+   "json"
+  ],
+  "access_detail": "Each park alerts page reads this API with its icsorg ID. Only IsAlert and HTML Message are published; no structured notice ID, date or point. Reads through the data-centre proxy are intermittent; the Mac is refused directly. The public page uses Origin https://www.pa.gov and Referer https://www.pa.gov/. Runner probe 46150995493 returned 200.",
+  "machine_readable": true,
+  "fields": [
+   "IsAlert",
+   "Message"
+  ],
+  "fills_event_fields": [
+   "park identity (directory icsorg)",
+   "advice_text and raw cause (Message)",
+   "event_type",
+   "started_at and ended_at only from fully stated action dates",
+   "published_at only when explicitly labelled",
+   "source_updated_at only when explicitly labelled",
+   "volume_gal only from a source-stated gallon total",
+   "beach identity and point where a separate cited beach record identifies it"
+  ],
+  "cannot_fill": [
+   "historical annual action totals",
+   "unpublished posting or lifting dates",
+   "structured advisory identifier",
+   "beach coordinates from the advisories API",
+   "a beach-specific point from a park-office coordinate"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "Hourly snapshots; DCNR posting schedule not stated.",
+  "history": "Current notices only, retained from our first successful observation onward. Absence never supplies a lift date.",
+  "license": "No explicit reuse license found; public agency notices.",
+  "legal_basis": "Voluntary online park notices; no law or permit requiring this API was identified.",
+  "status": "used",
+  "status_reason": "We read swimming notices from the API used by park alerts pages and retain earlier records through partial failures and removals. Seasonal and other non-water-quality closures are listed without colour.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The audit estimate of 20–60 actions a year is not a measured API count. The live directory lists 51 swimming parks, of which 36 have beaches; awo_id is not the API ID. No structured reporter-contact or customer-identifier keys occur in the two-field advisory response. Public-record text is preserved. Explicitly dated revisions at the same identified beach keep one identity; undated revised text cannot be reliably assigned to an earlier notice.",
+  "area": "pa"
+ },
+ {
   "id": "md-law-env-9-331-1",
   "name": "Md. Code, Environment § 9-331.1 (sewer overflow and treatment plant bypass reporting and public notification)",
   "jurisdiction": "MD",

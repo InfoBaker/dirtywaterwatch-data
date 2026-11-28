@@ -1,0 +1,649 @@
+{
+ "source_url": "https://data.pa.gov/resource/7wkw-sb9y.json?$limit=200",
+ "checked": "2026-11-28",
+ "note": "The directory coordinates identify park offices, not beaches; they are not used for beach placement. 51 swimming parks: 36 with swim_beach Yes, 15 with pools. API IDs are icsorg, not awo_id.",
+ "parks": [
+  {
+   "park_name": "Yellow Creek",
+   "icsorg": "6216",
+   "awo_id": "880216",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/YellowCreekStatePark"
+  },
+  {
+   "park_name": "Laurel Hill",
+   "icsorg": "6207",
+   "awo_id": "880207",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LaurelHillStatePark"
+  },
+  {
+   "park_name": "Marsh Creek",
+   "icsorg": "6418",
+   "awo_id": "880418",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/MarshCreekStatePark"
+  },
+  {
+   "park_name": "Worlds End",
+   "icsorg": "6423",
+   "awo_id": "880423",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/WorldsEndStatePark"
+  },
+  {
+   "park_name": "Codorus",
+   "icsorg": "6316",
+   "awo_id": "880316",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/CodorusStatePark"
+  },
+  {
+   "park_name": "Ole Bull",
+   "icsorg": "6116",
+   "awo_id": "880116",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/OleBullStatePark"
+  },
+  {
+   "park_name": "Black Moshannon",
+   "icsorg": "6102",
+   "awo_id": "880102",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/BlackMoshannonStatePark"
+  },
+  {
+   "park_name": "Shawnee",
+   "icsorg": "6313",
+   "awo_id": "880313",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/ShawneeStatePark"
+  },
+  {
+   "park_name": "Beltzville",
+   "icsorg": "6433",
+   "awo_id": "880433",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/BeltzvilleStatePark"
+  },
+  {
+   "park_name": "Poe Valley",
+   "icsorg": "6118",
+   "awo_id": "880118",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PoeValleyStatePark"
+  },
+  {
+   "park_name": "Clear Creek",
+   "icsorg": "6201",
+   "awo_id": "880201",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/ClearCreekStatePark"
+  },
+  {
+   "park_name": "Pine Grove Furnace",
+   "icsorg": "6310",
+   "awo_id": "880310",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PineGroveFurnaceStatePark"
+  },
+  {
+   "park_name": "Nockamixon",
+   "icsorg": "6422",
+   "awo_id": "880422",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/NockamixonStatePark"
+  },
+  {
+   "park_name": "Locust Lake",
+   "icsorg": "6428",
+   "awo_id": "880428",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LocustLakeStatePark"
+  },
+  {
+   "park_name": "Little Buffalo",
+   "icsorg": "6317",
+   "awo_id": "880317",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LittleBuffaloStatePark"
+  },
+  {
+   "park_name": "Tuscarora",
+   "icsorg": "6413",
+   "awo_id": "880413",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/TuscaroraStatePark"
+  },
+  {
+   "park_name": "Lyman Run",
+   "icsorg": "6115",
+   "awo_id": "880115",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LymanRunStatePark"
+  },
+  {
+   "park_name": "Raymond B. Winter",
+   "icsorg": "6120",
+   "awo_id": "880120",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/RaymondBWinterStatePark"
+  },
+  {
+   "park_name": "Promised Land",
+   "icsorg": "6414",
+   "awo_id": "880414",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PromisedLandStatePark"
+  },
+  {
+   "park_name": "Gifford Pinchot",
+   "icsorg": "6306",
+   "awo_id": "880306",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/GiffordPinchotStatePark"
+  },
+  {
+   "park_name": "Ricketts Glen",
+   "icsorg": "6417",
+   "awo_id": "880417",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/RickettsGlenStatePark"
+  },
+  {
+   "park_name": "Pymatuning",
+   "icsorg": "6226",
+   "awo_id": "880226",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PymatuningStatePark"
+  },
+  {
+   "park_name": "Ryerson Station",
+   "icsorg": "6214",
+   "awo_id": "880214",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/RyersonStationStatePark"
+  },
+  {
+   "park_name": "Prince Gallitzin",
+   "icsorg": "6311",
+   "awo_id": "880311",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PrinceGallitzinStatePark"
+  },
+  {
+   "park_name": "Sizerville",
+   "icsorg": "6124",
+   "awo_id": "880124",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/SizervilleStatePark"
+  },
+  {
+   "park_name": "Hickory Run",
+   "icsorg": "6409",
+   "awo_id": "880409",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/HickoryRunStatePark"
+  },
+  {
+   "park_name": "Little Pine",
+   "icsorg": "6114",
+   "awo_id": "880114",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LittlePineStatePark"
+  },
+  {
+   "park_name": "Hyner Run",
+   "icsorg": "6110",
+   "awo_id": "880110",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/HynerRunStatePark"
+  },
+  {
+   "park_name": "Tobyhanna",
+   "icsorg": "6420",
+   "awo_id": "880420",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/TobyhannaStatePark"
+  },
+  {
+   "park_name": "Lackawanna",
+   "icsorg": "6429",
+   "awo_id": "880429",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/LackawannaStatePark"
+  },
+  {
+   "park_name": "Hills Creek",
+   "icsorg": "6109",
+   "awo_id": "880109",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/HillsCreekStatePark"
+  },
+  {
+   "park_name": "Frances Slocum",
+   "icsorg": "6401",
+   "awo_id": "880401",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/FrancesSlocumStatePark"
+  },
+  {
+   "park_name": "Keystone",
+   "icsorg": "6205",
+   "awo_id": "880205",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/KeystoneStatePark"
+  },
+  {
+   "park_name": "Bald Eagle",
+   "icsorg": "6133",
+   "awo_id": "880133",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/BaldEagleStatePark"
+  },
+  {
+   "park_name": "Mount Pisgah",
+   "icsorg": "6132",
+   "awo_id": "880132",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/MountPisgahStatePark"
+  },
+  {
+   "park_name": "Bendigo",
+   "icsorg": "6101",
+   "awo_id": "880101",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/BendigoStatePark"
+  },
+  {
+   "park_name": "Presque Isle",
+   "icsorg": "6220",
+   "awo_id": "880220",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/PresqueIsleStatePark"
+  },
+  {
+   "park_name": "Chapman",
+   "icsorg": "6104",
+   "awo_id": "880104",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/ChapmanStatePark"
+  },
+  {
+   "park_name": "Whipple Dam",
+   "icsorg": "6315",
+   "awo_id": "880315",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/WhippleDamStatePark"
+  },
+  {
+   "park_name": "Blue Knob",
+   "icsorg": "6302",
+   "awo_id": "880302",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/BlueKnobStatePark"
+  },
+  {
+   "park_name": "Caledonia",
+   "icsorg": "6303",
+   "awo_id": "880303",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/CaledoniaStatePark"
+  },
+  {
+   "park_name": "Raccoon Creek",
+   "icsorg": "6213",
+   "awo_id": "880213",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/RaccoonCreekStatePark"
+  },
+  {
+   "park_name": "Neshaminy",
+   "icsorg": "6410",
+   "awo_id": "880410",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/NeshaminyStatePark"
+  },
+  {
+   "park_name": "Moraine",
+   "icsorg": "6210",
+   "awo_id": "880210",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/MoraineStatePark"
+  },
+  {
+   "park_name": "Parker Dam",
+   "icsorg": "6117",
+   "awo_id": "880117",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/ParkerDamStatePark"
+  },
+  {
+   "park_name": "Canoe Creek",
+   "icsorg": "6318",
+   "awo_id": "880318",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/CanoeCreekStatePark"
+  },
+  {
+   "park_name": "Gouldsboro",
+   "icsorg": "6408",
+   "awo_id": "880408",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/GouldsboroStatePark"
+  },
+  {
+   "park_name": "Cowans Gap",
+   "icsorg": "6305",
+   "awo_id": "880305",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/CowansGapStatePark"
+  },
+  {
+   "park_name": "Greenwood Furnace",
+   "icsorg": "6307",
+   "awo_id": "880307",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/GreenwoodFurnaceStatePark"
+  },
+  {
+   "park_name": "French Creek",
+   "icsorg": "6406",
+   "awo_id": "880406",
+   "swimming": "Yes",
+   "swim_beach": "No",
+   "swim_pool": "Yes",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/FrenchCreekStatePark"
+  },
+  {
+   "park_name": "Colonel Denning",
+   "icsorg": "6304",
+   "awo_id": "880304",
+   "swimming": "Yes",
+   "swim_beach": "Yes",
+   "swim_pool": "No",
+   "park_web_link": "https://www.dcnr.pa.gov/StateParks/FindAPark/ColonelDenningStatePark"
+  }
+ ],
+ "beaches": [
+  {
+   "park_id": "6220",
+   "name": "BEACH 11",
+   "aliases": [
+    "BEACH 11",
+    "BEACH 11"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.1625,
+   "lon": -80.078641,
+   "epa_beach_id": "PA102094",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA102094: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 6",
+   "aliases": [
+    "BEACH 6",
+    "BEACH 6"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.142215,
+   "lon": -80.139956,
+   "epa_beach_id": "PA168215",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA168215: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 7 (WATER WORKS BEACH)",
+   "aliases": [
+    "BEACH 7 (WATER WORKS BEACH)",
+    "BEACH 7"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.147724,
+   "lon": -80.136076,
+   "epa_beach_id": "PA230422",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA230422: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 1",
+   "aliases": [
+    "BEACH 1",
+    "BEACH 1"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.11679567,
+   "lon": -80.15336726,
+   "epa_beach_id": "PA232114",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA232114: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 10 (BUDNY BEACH)",
+   "aliases": [
+    "BEACH 10 (BUDNY BEACH)",
+    "BEACH 10"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.172783,
+   "lon": -80.089919,
+   "epa_beach_id": "PA330452",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA330452: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 1 WEST EAST",
+   "aliases": [
+    "BEACH 1 WEST EAST",
+    "BEACH 1"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.1136,
+   "lon": -80.1555,
+   "epa_beach_id": "PA331010",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA331010: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 1 EAST",
+   "aliases": [
+    "BEACH 1 EAST",
+    "BEACH 1"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.1161,
+   "lon": -80.1538,
+   "epa_beach_id": "PA429993",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA429993: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 9 (PINE TREE BEACH)",
+   "aliases": [
+    "BEACH 9 (PINE TREE BEACH)",
+    "BEACH 9"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.169666,
+   "lon": -80.105933,
+   "epa_beach_id": "PA469760",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA469760: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 2",
+   "aliases": [
+    "BEACH 2",
+    "BEACH 2"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.128426,
+   "lon": -80.147065,
+   "epa_beach_id": "PA639246",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA639246: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  },
+  {
+   "park_id": "6220",
+   "name": "BEACH 8 (PETTINATO BEACH)",
+   "aliases": [
+    "BEACH 8 (PETTINATO BEACH)",
+    "BEACH 8"
+   ],
+   "water": "Lake Erie",
+   "lat": 42.152302,
+   "lon": -80.132501,
+   "epa_beach_id": "PA995339",
+   "source_url": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+   "point_basis": "EPA BEACON Beach Attributes, 2026, beach PA995339: the source's beach start point.",
+   "cited": {
+    "report": "BEACON Beach Attributes",
+    "year": 2026
+   }
+  }
+ ],
+ "beach_point_limits": "EPA beach-start points are available for numbered Presque Isle beaches. Inland beach points have not yet been verified. A park-office point is never substituted."
+}

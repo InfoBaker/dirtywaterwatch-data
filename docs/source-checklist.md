@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1762 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1763 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -21,7 +21,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | hydrography | 17 | 21 | 10 | 6 | 1 | 55 |
 | ny | 15 | 6 | 18 | 2 | 1 | 42 |
 | nj | 14 | 6 | 11 | 7 | 4 | 42 |
-| pa | 17 | 3 | 20 | 14 | 3 | 57 |
+| pa | 18 | 3 | 20 | 14 | 3 | 58 |
 | md | 11 | 8 | 15 | 11 | 4 | 49 |
 | va | 22 | 11 | 28 | 7 | 1 | 69 |
 | dc | 24 | 7 | 25 | 12 | 5 | 73 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **663** | **240** | **544** | **236** | **79** | **1762** |
+| **all** | **664** | **240** | **544** | **236** | **79** | **1763** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1064,12 +1064,13 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `nj-njdep-dataminer-njems` | NJDEP DataMiner (njems.nj.gov) - DMR data by NJPDES number and designator, complaints, incidents | unreachable | fetched | permits | Bot wall (Imperva). Same DMR values are available from EPA ECHO. |
 | `nj-raritan-riverkeeper` | Raritan Riverkeeper | unreachable | fetched | monitoring | No site; see nj-nynj-baykeeper and nj-lrwp-raritan-pathogens. |
 
-## pa: Pennsylvania (57)
+## pa: Pennsylvania (58)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
 | `pa-alcosan-news-advisories` | ALCOSAN news posts for non-routine discharges (e.g. 2026-03-06 plant power outage) | used | fetched | events | Off-season and non-CSO discharges appear only as news posts; poll the ALCOSAN news listing. |
 | `pa-alcosan-soak-log` | ALCOSAN Sewer Overflow Advisory Key (SOAK) log and annual alert archives | used | fetched | events | We read the current SOAK log and annual alert PDFs from 2015 in the same feed. One advisory covers the ALCOSAN system; it does not establish which outfalls spilled. Source time errors remain flagged, and missing ends stay missing. |
+| `pa-dcnr-swimming` | Pennsylvania DCNR state park swimming notices | used | fetched | advisories | We read swimming notices from the API used by park alerts pages and retain earlier records through partial failures and removals. Seasonal and other non-water-quality closures are listed without colour. |
 | `pa-dep-cso-faq` | PA DEP Combined Sewer Overflows FAQ (Dec 14, 2020, v1.0) | used | fetched | law | DEP's own statement of what CSO notification means in PA. |
 | `pa-dep-cso-program-page` | PA DEP Combined Sewer Overflows program page | used | fetched | permits | Program context and the link to the statewide permittee list. |
 | `pa-dep-cso-status-spreadsheet` | PA DEP CSO Status Spreadsheet (existing and former CSO permittees) | used | fetched | permits | Authoritative state list of CSO permittees and outfall counts; basis of dischargers.json. |
