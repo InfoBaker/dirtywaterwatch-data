@@ -45,7 +45,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | or | 7 | 1 | 5 | 1 | 0 | 14 |
 | ky | 8 | 0 | 3 | 1 | 1 | 13 |
 | tn | 7 | 2 | 3 | 1 | 0 | 13 |
-| oh | 17 | 2 | 7 | 1 | 1 | 28 |
+| oh | 18 | 1 | 7 | 1 | 1 | 28 |
 | mn | 7 | 0 | 6 | 4 | 1 | 18 |
 | nd | 6 | 0 | 7 | 1 | 1 | 15 |
 | mo | 7 | 0 | 4 | 2 | 0 | 13 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **663** | **240** | **544** | **236** | **79** | **1762** |
+| **all** | **664** | **239** | **544** | **236** | **79** | **1762** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1705,7 +1705,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
-| `oh-akron-cso-notifications` | City of Akron CSO Notifications (Akron Waterways Renewed overflow status map) | used | fetched | events | Read hourly by pipeline/ingest/oh_akron_cso.py: a site at status 1 opens a cso record dated by Akron's update time, ended at the first update back at 0 (poll precision); status 0 is no report. All 28 sites at 0 on 2026-11-08, so no record yet. The per-site PDFs are linked, not parsed. |
+| `oh-akron-cso-notifications` | City of Akron CSO Notifications (Akron Waterways Renewed overflow status map) | used | fetched | events | We read the hourly map, its 26 linked site logs and three daily-volume tables, and the 2025 annual matrix. The matrix has 269 outfall-date cells with positive duration or volume. The map remains the live trigger. Most logs give minute starts and stops in Akron time; OCIT gives dates only. Annual corrected totals take precedence over provisional daily volumes and remain daily context when several logged intervals share a day. |
 | `oh-avon-lake-cso-notices` | Avon Lake Regional Water CSO notices, Form B (PDF) | used | fetched | events | Read hourly by pipeline/ingest/oh_avon_lake_cso.py from 2026-11-16: 26 overflows from 46 forms (2020 to 2026-08-22) at outfall 17, Lake Erie; 20 forms give a start time without a date and make no record. |
 | `oh-bowling-green-cso-events` | Bowling Green CSO Events yearly reporting table | used | fetched | events | Read daily by pipeline/ingest/oh_bowling_green_cso.py: 37 overflows at Mercer and Poe roads, 2019 to 2026-07-21, each with begin, end and estimated volume; placed on the permit's one CSO outfall (OH0024139 002, North Branch Portage River). |
 | `oh-clyde-cso-notification` | Clyde CSO Notification System | used | fetched | events | Read daily by pipeline/ingest/oh_clyde_cso.py: 9 overflows of Clyde's one CSO (OH0024686 outfall 010, Raccoon Creek) in 2017 to 2026 (the newest 2026-04-01), each with start, end and volume; the counts match each page's own statement. |
@@ -1721,9 +1721,9 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `oh-msdgc-cso-activity-map` | MSD of Greater Cincinnati CSO Activity Map (Power BI) | used | fetched | events | We read the public query hourly and retain suspected-overflow events. Active observations open events; a later Recently Active observation confirms water levels returned to normal and bounds the stop. Missing or unavailable readings retain ongoing events. No volume or cause is supplied. |
 | `oh-neorsd-cso-notification-map` | NEORSD CSO Alerts: map and status of outfalls (ArcGIS) | used | fetched | events | We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends. |
 | `oh-odh-beachguard` | Ohio Department of Health BeachGuard public (bathing beach and HAB advisories) | used | fetched | advisories | Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown. |
+| `oh-toledo-cso` | Toledo Combined Sewer Overflows page | used | fetched | events | We read the daily CSO report archive and the 2025 annual CSO and SSO reports. SSO Table 2 has 136 source rows on 130 distinct site-days; repeated same-site/day rows stay together. Daily rows do not establish continuous-event boundaries. The annual CSO report gives 25 outfall-year summaries, kept apart from dated reports. Basement-backup tables are not water-discharge records. |
 | `oh-willard-cso-notices` | Willard CSO public notifications | used | fetched | events | Read hourly by pipeline/ingest/oh_willard_cso.py from 2026-11-16: 2 overflows from 4 notices (2025-04-05, 11.24 million gallons; 2026-04-01, 7.78 million gallons), each initial and supplemental notice pair one record. |
 | `oh-lima-cso-activity` | Lima Combined Sewer Overflow Activity Report | candidate | fetched | events | Page lists 2026 '4 hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF polling. |
-| `oh-toledo-cso` | Toledo Combined Sewer Overflows page | candidate | fetched | events | Status line ('Last updated: 11/03/2026 There are no combined sewer overflows at this time. The public will be notified within four hours of a documented CSO event.') and dated daily CSO report PDFs (latest 09 05 26). |
 | `oh-bills-136ga` | Ohio 136th General Assembly bills on sewage notice | watch | search_only | law | No sewage-overflow notification bill found by search; HB 92 surfaced but its subject was not confirmed. |
 | `oh-defiance-cso` | Defiance Combined Sewer Overflows page | watch | search_only | events | Connection reset on 2026-11-03. The pipeline's runner (GitHub) was answered on 2026-11-16; the earlier failure was met from a development machine. |
 | `oh-elyria-cso` | Elyria Combined Sewer Overflow page | watch | fetched | events | Annual CSO reports and notification plan; links Lorain County Emergency Alerting System; Ordinance 521.11 prohibits swimming in the Black River within city limits. |
