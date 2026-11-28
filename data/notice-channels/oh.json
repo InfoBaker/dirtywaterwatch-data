@@ -1658,7 +1658,7 @@
    "operator_id": null,
    "agency": "Ohio Department of Health",
    "permit": null,
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-odh-beachguard",
    "name": "Ohio Department of Health (BeachGuard)",
    "channel_kind": "state_alert_page",
@@ -1673,7 +1673,7 @@
    "feed_source_id": "oh-odh-beachguard",
    "publishes": "notices",
    "noun": "Beach advisories",
-   "note": "BeachGuard's public pages and the JSON behind them: the bacteria and algal-bloom advisories in effect at Ohio's bathing beaches, entered by local health districts and ODNR, with start dates and points (5 on 2026-11-08). Read hourly by the feed. (oh-odh-beachguard)",
+   "note": "BeachGuard's public advisory API carries bacteria and algal-bloom advisories entered by local health districts and ODNR, with source reasons, named waters, start dates, reopening dates and beach points. Read hourly, with the full history read weekly. The Nov. 28, 2026 read returned five current advisories and 8,657 historical IDs. Disappearance alone leaves the end unknown. (oh-odh-beachguard)",
    "sources": [
     "oh-odh-beachguard"
    ],
