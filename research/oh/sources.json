@@ -341,7 +341,7 @@
    "arcgis",
    "pdf"
   ],
-  "access_detail": "Instant app bc566e306a7b45b8bd4e3634b1a80f78 -> web map 057a895d131a4b1b9a4627ed00ddb82c -> https://agis.akronohio.gov/server/rest/services/City_of_Akron_CSO_Notifications/MapServer/0 (fields name, lat, long, status, icon, note, updatetime, URL1, URL2). Each point links per-site PDFs (e.g. .../overflow/pdfs/Basin02.pdf) and daily totals PDFs. updatetime 2026-11-03 18:40 on all rows.",
+  "access_detail": "All published attributes of the public ArcGIS status layer; URL1 per-site logs and URL2 daily totals; annual matrix linked from the status page.",
   "machine_readable": true,
   "sample_record": {
    "name": "Cuyahoga St Storage Facility",
@@ -356,39 +356,41 @@
    "ESRI_OID": 1
   },
   "fields": [
-   "name",
-   "lat",
-   "long",
-   "status",
-   "icon",
-   "note",
-   "updatetime",
-   "URL1",
-   "URL2",
-   "ESRI_OID"
+   "layer attributes",
+   "Date / Time",
+   "Status",
+   "Outfall Number",
+   "Receiving Water",
+   "daily volume MG",
+   "Station/Rack",
+   "date",
+   "duration hours",
+   "annual volume MG",
+   "dry-weather cause"
   ],
   "fills_event_fields": [
-   "source_status",
-   "coordinates",
+   "started_at",
+   "outfall_id",
    "waterbody",
-   "source_updated_at"
+   "volume",
+   "cause",
+   "time_precision"
   ],
   "cannot_fill": [
-   "started_at",
-   "ended_at",
-   "volume"
+   "clock times in day-only tables",
+   "ends where no stop is published"
   ],
   "has_coordinates": true,
-  "has_outfall_ids": false,
-  "cadence": "Near real time; page: 'the real-time data has not yet been reviewed for accuracy. The official, verified data can be found in the monthly reports submitted by the City of Akron to the Ohio EPA.'",
-  "history": null,
+  "has_outfall_ids": true,
+  "cadence": "Hourly map and index; linked logs and daily totals every 24 hours; annual report weekly.",
+  "history": "Linked history retained across failed reads and removed documents.",
   "license": null,
-  "legal_basis": "40 CFR 122.38; Akron consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Akron CSO Notification Plan Annual Report 2025.",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_akron_cso.py: a site at status 1 opens a cso record dated by Akron's update time, ended at the first update back at 0 (poll precision); status 0 is no report. All 28 sites at 0 on 2026-11-08, so no record yet. The per-site PDFs are linked, not parsed.",
+  "status_reason": "We read the hourly map, its 26 linked site logs and three daily-volume tables, and the 2025 annual matrix. The matrix has 269 outfall-date cells with positive duration or volume. The map remains the live trigger. Most logs give minute starts and stops in Akron time; OCIT gives dates only. Annual corrected totals take precedence over provisional daily volumes and remain daily context when several logged intervals share a day.",
   "verified": "fetched",
-  "checked": "2026-11-08",
-  "notes": "icon field uses a green Google marker for status 0; never map that to green."
+  "checked": "2026-11-28",
+  "notes": "Live reads on 2026-11-28 answered directly from the Mac. Source text is retained. Computed sums are labeled and are never source-stated event volumes. The linked logs and daily totals currently end in July 2026 despite a more recent live map. Annual matrices before 2025 are outside this reader."
  },
  {
   "id": "oh-lakewood-cso-map",
@@ -656,32 +658,53 @@
   "operator_type": "municipal",
   "role": "events",
   "event_types": [
-   "cso"
+   "cso",
+   "sso",
+   "annual_total"
   ],
-  "waters_covered": null,
+  "waters_covered": "Maumee River, Ottawa River, Swan Creek, Heilman Ditch, Hill Ditch and Delaware Creek",
   "water_slugs": [],
   "url": "https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos",
   "access": [
    "html",
    "pdf"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Daily PDF links harvested from the CSO page dropdown; annual CSO Table 1 and annual SSO Table 2.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "CSO report day",
+   "NPDES outfall code",
+   "regulator",
+   "minutes/day",
+   "MG",
+   "SSO identification number",
+   "receiving water",
+   "annual occurrence count"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "outfall_id",
+   "waterbody",
+   "volume",
+   "cause",
+   "time_precision"
+  ],
+  "cannot_fill": [
+   "clock times in day-only tables",
+   "ends where no stop is published"
+  ],
   "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
+  "has_outfall_ids": true,
+  "cadence": "Hourly page check; report documents cached seven days; new links read on discovery.",
+  "history": "Linked history retained across failed reads and removed documents.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "candidate",
-  "status_reason": "Status line ('Last updated: 11/03/2026 There are no combined sewer overflows at this time. The public will be notified within four hours of a documented CSO event.') and dated daily CSO report PDFs (latest 09 05 26).",
+  "legal_basis": "40 CFR 122.38(a)-(b), Great Lakes CSO notices and annual notice; annual SSO report filed under Ohio NPDES permit 2PF00000*OD (EPA Form 4238).",
+  "status": "used",
+  "status_reason": "We read the daily CSO report archive and the 2025 annual CSO and SSO reports. SSO Table 2 has 136 source rows on 130 distinct site-days; repeated same-site/day rows stay together. Daily rows do not establish continuous-event boundaries. The annual CSO report gives 25 outfall-year summaries, kept apart from dated reports. Basement-backup tables are not water-discharge records.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": ""
+  "checked": "2026-11-28",
+  "notes": "Live reads on 2026-11-28 answered directly from the Mac. Source text is retained. Computed sums are labeled and are never source-stated event volumes. The 2025 annual CSO scan uses a visually checked, SHA-256-bound table transcription; changed scans require review. Annual event totals other than 2025 are not imported; the 2019 annual Table 1 supplies the published receiving-water reference for historical Magnolia outfall 026. The SSO table gives no event cause or clock end."
  },
  {
   "id": "oh-euclid-cso-notification",

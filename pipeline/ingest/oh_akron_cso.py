@@ -1,37 +1,10 @@
-"""City of Akron CSO overflow-status map -> data/build/events/oh-akron-cso-notifications.json.
+"""Akron live map trigger, linked minute logs, daily totals and annual corrections.
 
-Source (registry oh-akron-cso-notifications; research/oh/report.md section 2.3)
-  The layer behind Akron Waterways Renewed's overflow status page (https://www.akronwaterwaysrenewed.com/
-  overflow-status): https://agis.akronohio.gov/server/rest/services/City_of_Akron_CSO_Notifications/MapServer/0,
-  no token. One row per site (28 on 2026-11-08: racks, storage basins, tunnels): name, point (lat, long and the
-  geometry), status ("0" or "1"), icon (a marker colour), note ("The receiving water for this overflow is the Little
-  Cuyahoga River."), updatetime (local wall-clock text, "2026-11-07 19:04:00", read in America/New_York), URL1 (the
-  site's own PDF of overflow history) and URL2 (a daily-totals PDF). Akron's page says the real-time data "has not
-  yet been reviewed for accuracy"; every record quotes it.
-  Fields read: ESRI_OID, name, status, note, updatetime, URL1, URL2 and the point. Excluded: icon (a marker colour:
-  status 0 is a green dot on Akron's map, which is never shown green here; a status-0 site is "no report", grey),
-  lat and long (text copies of the point). No field names a person.
-
-Records (a status snapshot turned into events; il_mwrd_possible_cso.py is the pattern)
-  - A site whose status is "1" opens a cso record (status ongoing) keyed "<site>:<start>", started_at the row's
-    updatetime at the first poll that showed it (the time Akron's system marked the overflow: it began at or before
-    it), time_precision poll, raw.start_basis says so. When a later poll shows the site at "0", the record ends at
-    that row's updatetime (raw.ended_at_precision poll; raw.end_bounds the last update at "1" and the first at "0":
-    the overflow ended between them), status ended. No end is invented: a site that leaves the layer keeps its
-    record open, with raw.left_layer_at.
-  - Any other status value opens the same record with raw.code_undecoded (Akron does not publish what it means), so
-    the status build gives it the site's caution only, never red.
-  - Status "0" makes no record: no current report, grey. The PDFs (URL1, URL2) are linked in raw, not parsed.
-  - Place: the layer's point (coord_source source); npdes_permit OH0023833 (Akron's CSO permit); outfall_id null
-    (the site names do not map to the permit's outfall numbers in any public table); waterbody_text from the note.
-  - Times: raw.time_zone America/New_York; reported_at and published_at null; source_updated_at the row's
-    updatetime; fetched_at and raw._last_seen_in_source the poll.
-  Privacy: only the fields above are requested and the raw save holds only them; common.event runs strip_personal.
-
-State: data/build/oh-akron-cso-state.json (every overflow seen): the archive, do not delete.
-Failures: a failed request writes ok=False and keeps the previous records.
-Run from pipeline/: python -m ingest.oh_akron_cso [--file saved.json --out events.json]
-Cadence: hourly with the refresh (an overflow shorter than the gap between polls can be missed).
+The map archive keeps its established identities. Poll-observed quiet updates are
+bounds in raw.observed_end, never reported ends. A log supplies the actual minute
+start/stop where available. History and source revisions survive failed reads.
+The linked PDF helper joins daily aggregates without counting them again as events.
+All published layer attributes are retained; the source's icon is not a site color.
 """
 from __future__ import annotations
 
@@ -46,12 +19,11 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
-from common import error_detail, error_text
+from common import error_text
 
 SOURCE_ID = "oh-akron-cso-notifications"
 LAYER = "https://agis.akronohio.gov/server/rest/services/City_of_Akron_CSO_Notifications/MapServer/0"
 PAGE_URL = "https://www.akronwaterwaysrenewed.com/overflow-status"
-SAFE_FIELDS = ["ESRI_OID", "name", "status", "note", "updatetime", "URL1", "URL2"]
 PERMIT = "OH0023833"
 TZ_NAME = "America/New_York"
 TZ = ZoneInfo(TZ_NAME)
@@ -87,7 +59,7 @@ def water_of(note: str | None) -> str | None:
 
 def fetch(sess) -> dict:
     r = sess.get(LAYER + "/query", timeout=(20, 120),
-                 params={"where": "1=1", "outFields": ",".join(SAFE_FIELDS), "outSR": 4326, "returnGeometry": "true",
+                 params={"where": "1=1", "outFields": "*", "outSR": 4326, "returnGeometry": "true",
                          "f": "json"})
     r.raise_for_status()
     doc = r.json()
@@ -101,7 +73,7 @@ def rows_of(doc: dict) -> list[dict]:
         raise ValueError("no features list in the layer's answer")
     out = []
     for f in doc["features"]:
-        a = {k: (f.get("attributes") or {}).get(k) for k in SAFE_FIELDS}
+        a = dict(f.get("attributes") or {})
         g = f.get("geometry") or {}
         a["_lat"], a["_lon"] = g.get("y"), g.get("x")
         out.append(a)
@@ -158,7 +130,9 @@ def to_record(key: str, ev: dict) -> dict:
                            "the first poll that showed the site overflowing (the row gave no update time)"),
            "pdfs": [x for x in (a.get("URL1"), a.get("URL2")) if x]}
     if ended:
-        raw.update(ended_at_precision="poll", end_bounds=ev.get("end_bounds"),
+        raw.update(observed_end={"at": ended, "precision": "poll", "bounds": ev.get("end_bounds"),
+                                 "basis": "First source update observed at status 0, not a reported stop time."},
+                   end_bounds=ev.get("end_bounds"),
                    end_basis="the first update showing the site back at status 0; the overflow ended between the "
                              "last update at 1 and this one")
     if ev.get("left_layer_at"):
@@ -172,25 +146,49 @@ def to_record(key: str, ev: dict) -> dict:
         discharger_name="City of Akron", npdes_permit=PERMIT, outfall_id=None, outfall_name=a.get("name"),
         waterbody_text=water_of(a.get("note")),
         lat=a.get("_lat"), lon=a.get("_lon"), coord_source="source" if a.get("_lat") is not None else None,
-        started_at=ev["start"], ended_at=ended, time_precision="poll",
+        started_at=ev["start"], ended_at=None, time_precision="poll",
         reported_at=None, published_at=None, source_updated_at=local_time(a.get("updatetime")),
         fetched_at=ev["last_seen_at"], material=MATERIAL, authority=CREDIT, advice_text=ADVICE,
         source_url=PAGE_URL, raw=raw)
 
 
-def run(doc: dict, now: str, state_path: Path) -> tuple[list[dict], dict]:
+def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]:
     state = read_json(state_path, {}) or {}
-    rows = rows_of(doc)
-    counts = poll(state, rows, now)
-    state["last_poll"] = {"at": now, "sites": len(rows),
-                          "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
-                          **counts}
+    from ingest import oh_akron_history as history
+    from ingest.oh_cso_history import held
+    reports = held(state_path)
+    # Seed the identity archive from pre-upgrade state before applying this poll.
+    published = state.get('published_records') or history.combine(
+        [to_record(k, ev) for k, ev in state.get('events', {}).items()], reports, state.get('last_sites', []))
+    if doc is not None:
+        rows = rows_of(doc)
+        saved = {site_key(r): r for r in state.get('last_sites', [])}
+        missing = sorted(saved.keys() - {site_key(r) for r in rows})
+        degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
+        for row in rows:
+            key = site_key(row)
+            merged = {**saved.get(key, {}), **{k: v for k, v in row.items() if v is not None}}
+            if row.get('_lat') is None or row.get('_lon') is None:
+                for field in ('_lat', '_lon'):
+                    merged[field] = saved.get(key, {}).get(field)
+                    row[field] = merged[field]
+            saved[key] = merged
+        counts = poll(state, rows, now)
+        state['last_sites'] = list(saved.values())
+        state["last_poll"] = {"at": now, "sites": len(rows),
+                              "incomplete": bool(missing or degraded_geometry or doc.get('exceededTransferLimit')),
+                              "retained_missing_sites": missing,
+                              "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
+                              **counts}
+    rows = state.get('last_sites', [])
+    recs = [to_record(k, ev) for k, ev in state.get("events", {}).items()]
+    recs = history.combine(recs, reports, rows, published)
+    state['published_records'] = recs
     write_json(state_path, state)
-    recs = [to_record(k, ev) for k, ev in state["events"].items()]
     recs.sort(key=lambda r: (r["started_at"] or "", r["event_id"]), reverse=True)
-    meta = {"registry_ids": [SOURCE_ID], "layer": LAYER, "poll": state["last_poll"], "credit": CREDIT,
+    meta = {"registry_ids": [SOURCE_ID], "layer": LAYER, "poll": state.get("last_poll", {}), "credit": CREDIT,
             "caveat": CAVEAT,
-            "empty_note": "No record means no site showed an overflow at any poll; status 0 is no report, never clean."}
+            "empty_note": "No record means no overflow was found in the map archive or the documents read; a quiet status is not a water-quality finding."}
     return recs, meta
 
 
@@ -208,20 +206,42 @@ def main(argv=None) -> int:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
         print(f"{SOURCE_ID}: {len(recs)} records (file) -> {out}")
         return 0
+    from ingest import oh_akron_history as history
     sess = requests.Session()
     sess.headers.update(HEADERS)
+    errors = {}
+    doc = None
     try:
         doc = fetch(sess)
-        rows = rows_of(doc)
+        rows_of(doc)
     except (requests.RequestException, ValueError) as e:
-        write_events(SOURCE_ID, [], ok=False, error=f"layer: {error_text(e)}")
-        print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
-        return 1
-    save_raw(SOURCE_ID, json.dumps(rows), "json")
-    recs, meta = run(doc, now, STATE_PATH)
-    path = write_events(SOURCE_ID, recs, meta=meta)
-    print(f"{SOURCE_ID}: {len(recs)} records, {meta['poll']['overflowing']} of {len(rows)} sites overflowing now -> {path}")
-    return 0
+        errors['layer'] = error_text(e)
+        doc = None
+    if doc is not None:
+        save_raw(SOURCE_ID, json.dumps(doc), 'json')
+    run(doc, now, STATE_PATH)
+    state = read_json(STATE_PATH, {}) or {}
+    try:
+        response = sess.get(PAGE_URL, timeout=(20, 90))
+        response.raise_for_status()
+        docs = history.discover(response.text, PAGE_URL, state.get('last_sites', []))
+        if not any(kind == 'annual' for _, kind, _ in docs):
+            raise ValueError('Akron index has no annual report links')
+        _, history_meta = history.refresh_documents(docs, STATE_PATH, now, sess)
+        errors.update(history_meta['errors'])
+    except (requests.RequestException, ValueError) as e:
+        errors['history_index'] = error_text(e)
+        history_meta = {'errors': errors}
+    recs, meta = run(None, now, STATE_PATH)
+    if meta['poll'].get('incomplete'):
+        errors['layer_partial'] = error_text(ValueError('The map answer is incomplete; we retained saved site details.'))
+    meta['history'] = history_meta
+    ok = not errors
+    path = write_events(SOURCE_ID, recs, ok=ok, partial=not ok and bool(recs),
+                        error=error_text(ValueError('; '.join(errors.values()))) if errors else None, meta=meta)
+    print(f"{SOURCE_ID}: {len(recs)} records, {len(errors)} errors -> {path}")
+    return 0 if ok else 1
+
 
 
 if __name__ == "__main__":

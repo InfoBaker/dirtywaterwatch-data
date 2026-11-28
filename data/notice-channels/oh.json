@@ -8,14 +8,15 @@
    "operator_id": "oh-akron-water-reclamation-facility-oh0023833",
    "agency": null,
    "permit": "OH0023833",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-akron-water-reclamation-facility-oh0023833-overflow-status",
    "name": "City of Akron",
    "legal_basis": "40 CFR 122.38 (Great Lakes CSO public notification): \"initial notification ... as soon as possible but no later than four hours after becoming aware\" of a combined sewer overflow discharge, under the permittee's public notification plan",
    "basis_kind": "law",
    "channel_kind": "operator_page",
    "urls": [
-    "https://www.akronwaterwaysrenewed.com/overflow-status"
+    "https://www.akronwaterwaysrenewed.com/overflow-status",
+    "https://www.akronwaterwaysrenewed.com/sites/default/files/docs/Combined%20Sewer%20Overflow%20Notification%20Plan%20Annual%20Report%202025.pdf"
    ],
    "method": "json",
    "monitored": false,
@@ -26,7 +27,7 @@
    "sources": [
     "oh-akron-cso-notifications"
    ],
-   "note": "Akron's overflow status map: 28 sites with a status (overflowing or not), the receiving water and per-site PDFs; the real-time data \"has not yet been reviewed for accuracy\". Read hourly by the feed. (oh-akron-cso-notifications)",
+   "note": "We read the hourly map, its 26 linked site logs and three daily-volume tables, and the 2025 annual matrix. The matrix has 269 outfall-date cells with positive duration or volume. The map remains the live trigger. Most logs give minute starts and stops in Akron time; OCIT gives dates only. Annual corrected totals take precedence over provisional daily volumes and remain daily context when several logged intervals share a day.",
    "barrier": null
   },
   {
@@ -1984,27 +1985,58 @@
    "operator_id": "oh-toledo-bay-view-park-wwtp-oh0027740",
    "agency": null,
    "permit": "OH0027740",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-toledo-bay-view-park-wwtp-oh0027740-cso-status",
    "name": "City of Toledo",
    "legal_basis": "40 CFR 122.38 (Great Lakes CSO public notification): \"initial notification ... as soon as possible but no later than four hours after becoming aware\" of a combined sewer overflow discharge, under the permittee's public notification plan",
    "basis_kind": "law",
    "channel_kind": "operator_page",
    "urls": [
-    "https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos"
+    "https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos",
+    "https://cdn.toledo.oh.gov/uploads/documents/Public-Utilities/CSO/2025-City-of-Toledo-Annual-CSO-Report.pdf"
    ],
    "method": "html",
-   "monitored": true,
-   "unmonitored_reason": null,
-   "publishes": "status",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "documents",
    "every_hours": 1,
-   "noun": "CSO status line",
+   "noun": "Daily CSO reports",
    "sources": [
     "oh-toledo-cso"
    ],
    "status_pattern": "There (?:are|is) (?:no )?combined sewer overflows?[^.]*\\.",
-   "note": "Toledo's CSO page: a dated status line (\"Last updated: 11/06/2026 There are no combined sewer overflows at this time. The public will be notified within four hours of a documented CSO event.\") and dated CSO report PDFs (latest 09 05 26). Watched hourly. (oh-toledo-cso)",
-   "barrier": null
+   "note": "We read the daily CSO report archive and the 2025 annual CSO and SSO reports. SSO Table 2 has 136 source rows on 130 distinct site-days; repeated same-site/day rows stay together. Daily rows do not establish continuous-event boundaries. The annual CSO report gives 25 outfall-year summaries, kept apart from dated reports. Basement-backup tables are not water-discharge records.",
+   "barrier": null,
+   "feed_source_id": "oh-toledo-cso",
+   "records": false
+  },
+  {
+   "state": "OH",
+   "operator_id": "oh-toledo-bay-view-park-wwtp-oh0027740",
+   "agency": null,
+   "permit": "OH0027740",
+   "checked": "2026-11-28",
+   "id": "oh-toledo-bay-view-park-wwtp-oh0027740-sso-annual",
+   "name": "City of Toledo",
+   "legal_basis": "Ohio NPDES permit 2PF00000*OD; 2025 Sanitary Sewer Overflow Annual Report, EPA Form 4238, submitted March 17, 2026. Table 2 records SSO dates, identification numbers, receiving waters and volumes.",
+   "basis_kind": "permit",
+   "channel_kind": "operator_page",
+   "urls": [
+    "https://cdn.toledo.oh.gov/uploads/documents/Public-Utilities/Sewers/2025-Annual-SSO-Report-Toledo.pdf"
+   ],
+   "method": "pdf",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "documents",
+   "every_hours": 1,
+   "noun": "Annual SSO report",
+   "sources": [
+    "oh-toledo-cso"
+   ],
+   "note": "We read SSO Table 2 and retain its daily observations. The separate water-in-basement tables do not establish sewage discharges to a water.",
+   "barrier": null,
+   "feed_source_id": "oh-toledo-cso",
+   "records": false
   },
   {
    "state": "OH",

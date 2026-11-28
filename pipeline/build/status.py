@@ -2236,6 +2236,12 @@ def no_release(ev: dict) -> str | None:
     (NO_RELEASE_TEXT). Such a report is kept with its page but colours no water and gets no reach."""
     if ev.get("event_type") not in DISCHARGE_TYPES | {"unknown"}:
         return None
+    if (ev.get("source_id") == "oh-akron-cso-notifications"
+            and isinstance((ev.get("raw") or {}).get("annual_zero_correction"), dict)):
+        return "Akron's reviewed annual matrix reports zero duration and zero volume for this outfall-day"
+    if (ev.get("source_id") == "oh-toledo-cso"
+            and isinstance((ev.get("raw") or {}).get("zero_discharge_report"), dict)):
+        return "Toledo's daily report gives zero duration and zero volume for this outfall-day"
     vt = str(ev.get("volume_text") or "").strip()
     parts = volume_outfall_parts(vt)
     if parts and ALL_NO_RELEASE.fullmatch(RAIN_PREFIX.sub("", vt)):

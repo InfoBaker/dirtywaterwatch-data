@@ -179,13 +179,13 @@ def test_akron_overflow_opens_and_ends_at_the_poll(tmp_path):
     assert r["started_at"] == "2026-11-08T08:15:00-05:00" and r["raw"]["time_zone"] == "America/New_York"
     assert r["npdes_permit"] == "OH0023833" and r["waterbody_text"] == "Little Cuyahoga River"
     assert "not yet been reviewed for accuracy" in r["advice_text"]
-    assert "icon" not in r["raw"]["layer"] and "green" not in json.dumps(r)
+    assert r["raw"]["layer"]["icon"] == doc["features"][0]["attributes"]["icon"]
     doc2 = _load("oh_akron_cso.json")
     doc2["features"][0]["attributes"].update(status="0", updatetime="2026-11-08 10:04:00")
     recs, _ = AK.run(doc2, LATER, st)
     r = recs[0]
-    assert r["status"] == "ended" and r["ended_at"] == "2026-11-08T10:04:00-05:00"
-    assert r["raw"]["ended_at_precision"] == "poll"
+    assert r["status"] == "ended" and r["ended_at"] is None
+    assert r["raw"]["observed_end"]["precision"] == "poll"
     assert r["raw"]["end_bounds"] == ["2026-11-08T08:15:00-05:00", "2026-11-08T10:04:00-05:00"]
 
 

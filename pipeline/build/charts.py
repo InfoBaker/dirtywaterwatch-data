@@ -62,7 +62,7 @@ from datetime import UTC, datetime, timedelta
 from build.status import annotate_beach_reasons
 from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, COARSE_PRECISION, DISCHARGE_TYPES, LOCAL, POINT_ADVISORY_TYPES,
                           colours_whole_water, point_extent_only, end_not_credible, event_intervals, event_state, find_duplicates,
-                          future_start, load_events, live_waters, load_rules, load_waters, make_resolver, parse_time, resolve_revisions)
+                          future_start, load_events, live_waters, load_rules, load_waters, make_resolver, no_release, parse_time, resolve_revisions)
 from common import (BUILD_DIR, DATA_DIR, OUT_DIR, discharger_alias_map, now_iso, read_json, rules_live_states,
                     system_wide_advisory, monitoring_only, write_json)
 from common import error_detail
@@ -519,6 +519,10 @@ def gather(data: Data):
             data.dropped[eid] = "duplicate"
             continue
         eff = data.effective.get(eid, ev)
+        if eff.get("source_id") in ("oh-akron-cso-notifications", "oh-toledo-cso") and no_release(eff):
+            stats["no_release"] += 1
+            data.dropped[eid] = "no_release"
+            continue
         if when(eff) is None:
             stats["undated"] += 1
             data.dropped[eid] = "undated"
