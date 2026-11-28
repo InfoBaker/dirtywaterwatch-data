@@ -192,21 +192,82 @@ def parse_lakewood(text: str, url: str, now: str) -> list[dict]:
     return rows
 
 
+def retained_rows(doc) -> list[dict]:
+    """Recover omitted identities from older versions, with newest values winning.
+
+    Keep repeated rows in their newest version too: Lakewood cites each occurrence.
+    """
+    rows, seen = [], set()
+    while doc:
+        rows.extend(r for r in doc['records'] if r['event_id'] not in seen)
+        seen.update(r['event_id'] for r in doc['records'])
+        doc = doc.get('previous')
+    return rows
+
+
 def held(path: Path) -> list[dict]:
     state = read_json(path, {}) or {}
-    return [r for doc in state.get('annual_reports', {}).values() for r in doc['records']]
+    return [r for doc in state.get('annual_reports', {}).values() for r in retained_rows(doc)]
+
+
+def reconcile_neorsd(rows, saved):
+    """Match source cells before allocating ordinals; page/order are not identity.
+
+    An unmatched row may be new or corrected. Without evidence of which old row it
+    replaces, give it a fresh ordinal and retain the unmatched old record.
+    """
+    candidates, highest = defaultdict(list), Counter()
+
+    def key(r):
+        return r['source_record_id'].rsplit(':', 1)[0]
+
+    def cells(r):
+        return tuple(' '.join(str(r['raw'].get(k) or '').split()) for k in
+                     ('rainfall_in', 'duration_h', 'volume_mg', 'measurement', 'cause', 'comments'))
+
+    for r in saved:
+        if r['source_id'] == NE_ID:
+            group = key(r)
+            candidates[(group, cells(r))].append(r)
+            highest[group] = max(highest[group], int(r['source_record_id'].rsplit(':', 1)[1]))
+    for r in rows:
+        if r['source_id'] != NE_ID:
+            continue
+        group = key(r)
+        matches = candidates[(group, cells(r))]
+        if matches:
+            old = matches.pop(0)
+            r['source_record_id'], r['event_id'] = old['source_record_id'], old['event_id']
+        else:
+            highest[group] += 1
+            r['source_record_id'] = f'{group}:{highest[group]}'
+            r['event_id'] = f'{NE_ID}:{r["source_record_id"]}'
+    return rows
 
 
 def store_reports(path: Path, reports: dict, now: str):
     state = read_json(path, {}) or {}
+    incomplete = {}
     for url, rows in reports.items():
         previous = state.setdefault('annual_reports', {}).get(url)
-        doc = {'records': rows, 'fetched_at': now}
-        if previous and previous['records'] != rows:
-            # Keep the prior source version, without changing any record's identity.
-            doc['previous'] = {'records': previous['records'], 'fetched_at': previous['fetched_at']}
+        saved = retained_rows(previous)
+        rows = reconcile_neorsd(copy.deepcopy(rows), saved)
+        seen = {r['event_id'] for r in rows}
+        missing = [r for r in saved if r['event_id'] not in seen]
+        doc = {'records': rows + missing, 'fetched_at': now,
+               'retained_missing_ids': sorted({r['event_id'] for r in missing})}
+        if missing:
+            incomplete[url] = error_text(ValueError(
+                f'Annual report reread omitted {len(doc["retained_missing_ids"])} saved records; we retained them.'))
+        if previous:
+            # Preserve the entire revision chain, including on unchanged rereads.
+            if previous['records'] != doc['records']:
+                doc['previous'] = previous
+            elif previous.get('previous'):
+                doc['previous'] = previous['previous']
         state['annual_reports'][url] = doc
     write_json(path, state)
+    return incomplete
 
 
 def refresh(kind, index, path, now, session=None, *, force=False, page=None):
@@ -228,14 +289,14 @@ def refresh(kind, index, path, now, session=None, *, force=False, page=None):
         return held(path), meta
     for url in urls:
         old = reports.get(url)
-        if old and not force and (datetime.fromisoformat(now.replace('Z','+00:00')) -
+        if old and not old.get('retained_missing_ids') and not force and (datetime.fromisoformat(now.replace('Z','+00:00')) -
                     datetime.fromisoformat(old['fetched_at'].replace('Z','+00:00'))).total_seconds() < 7*86400:
             continue
         try:
             r = session.get(url, timeout=(20,90)); r.raise_for_status()
             text = pdf_text(r.content)
             rows = (parse_neorsd if kind=='neorsd' else parse_lakewood)(text,url,now)
-            store_reports(path, {url:rows}, now)
+            meta['errors'].update(store_reports(path, {url:rows}, now))
             save_raw(NE_ID if kind=='neorsd' else LW_ID, r.content, hashlib.sha256(url.encode()).hexdigest()[:12]+'.pdf')
             meta['fetched'].append(url)
         except (requests.RequestException, ValueError, OSError, PdfReadError) as e:

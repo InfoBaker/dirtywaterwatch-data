@@ -5038,9 +5038,10 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     ohio_permits = {e.get("npdes_permit") for e in events if e.get("source_id") in oh_cso_links.SOURCES}
     if "OH0043991" in ohio_permits:
         ohio_permits.update({"OH0024643", "OH0024660"})
+    ohio_duplicates = oh_cso_links.find_duplicates(events) if ohio_permits else {}
     groups = defaultdict(list)
     for ev in events:
-        if ev.get("npdes_permit") in ohio_permits:
+        if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue
         if ev.get("_fixture") or ev.get("time_precision") in COARSE_PRECISION or ev.get("duplicate_of"):
             continue
@@ -5063,6 +5064,11 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         return dry[e["event_id"]]
 
     def same_place(a, b):
+        # Preserve external copies on other dates, but never bridge an unknown
+        # outfall into an Ohio municipal match through the broad permit/day rule.
+        if a.get("npdes_permit") in ohio_permits:
+            if oh_cso_links.place(a) is None or oh_cso_links.place(a) != oh_cso_links.place(b):
+                return False
         return not (a.get("outfall_id") and b.get("outfall_id") and norm_oid(a["outfall_id"]) != norm_oid(b["outfall_id"])) \
             and not waters_differ(a, b)
 
@@ -5100,8 +5106,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         while dup[k] in dup and dup[k] not in seen:
             seen.add(dup[k])
             dup[k] = dup[dup[k]]
-    if ohio_permits:
-        dup.update(oh_cso_links.find_duplicates(events))
+    dup.update(ohio_duplicates)
     return dup
 
 

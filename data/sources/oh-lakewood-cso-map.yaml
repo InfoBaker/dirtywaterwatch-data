@@ -14,7 +14,7 @@ url: https://cso.lakewoodoh.gov/
 homepage: https://cso.lakewoodoh.gov/
 kind: html
 level: municipal
-cadence: Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.
+cadence: 1 hour
 license: none stated
 attribution: City of Lakewood
 enabled: true
