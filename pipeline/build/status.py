@@ -3500,6 +3500,10 @@ class Resolver:
 # ---------------------------------------------------------------- rules
 
 def _iv(ev, start, end, rule, red=None, yellow=None):
+    if (ev.get("raw") or {}).get("_county_snapshot_undated") is True:
+        red = {**(red or {}), "rule": "county_status_observation", "hours": None,
+               "rationale": "Our observation of the county's current advisory; the source gives no issue or lifting time.",
+               "source": ev.get("source_url"), "clock": "observation"}
     color, label = RULES[rule]
     return {"start": start, "end": end, "color": color, "rule": rule, "label": label,
             "category": category_of(ev.get("event_type")),
@@ -4032,6 +4036,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
     if et == "unknown" and st != "ongoing":
         return []                 # an unparsed record colours only while it says ongoing
     start = pt(ev.get("started_at")) or pt(ev.get("reported_at")) or pt(ev.get("published_at"))
+    if start is None and (ev.get("raw") or {}).get("_county_snapshot_undated") is True:
+        start = pt((ev.get("raw") or {}).get("observed_since"))
     if start is None:
         return []
     end = pt(ev.get("ended_at"))

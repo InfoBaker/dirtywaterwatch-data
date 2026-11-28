@@ -409,6 +409,10 @@ _mt_density.with_record = True
 
 
 SOURCES: dict[str, dict] = {
+    "ca-ventura-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-santa-barbara-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-slo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-san-mateo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
     "ca-sdcounty-beachinfo": {"cause": text("cause"),
                                "town": text("row.City.Label"),
                                "location_description": text("row.Site.LocationName")},

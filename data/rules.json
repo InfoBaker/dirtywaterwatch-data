@@ -1022,6 +1022,10 @@
    },
    "ca-lacounty-beach": {"kind": "fields", "fields": ["cause"], "read": "The county notice's reason and its beach map legend; a closure without a specific water-quality reason is listed only."},
    "ca-long-beach-water-quality": {"kind": "fields", "fields": ["cause"], "read": "The city's condition legend: Advisory means bacterial levels outside state standards; Closed gives no specific water-quality reason."},
+   "ca-ventura-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-santa-barbara-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-slo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-san-mateo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
    "ca-sdcounty-beachinfo": {
     "kind": "fields",
     "fields": ["row.Event.Reason", "row.Event.DescriptionIssue"],
