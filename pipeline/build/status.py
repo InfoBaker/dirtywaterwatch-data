@@ -5034,8 +5034,14 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     the ground, a storm drain): the dry-land record is linked as the duplicate of the ECHO report instead, so the
     water keeps its colour (GA review 2026-11-04 P2-11). Two reports that name
     different particular waters (waters_differ) are not linked at all: they may be two spills of one system."""
+    from build import oh_cso_links
+    ohio_permits = {e.get("npdes_permit") for e in events if e.get("source_id") in oh_cso_links.SOURCES}
+    if "OH0043991" in ohio_permits:
+        ohio_permits.update({"OH0024643", "OH0024660"})
     groups = defaultdict(list)
     for ev in events:
+        if ev.get("npdes_permit") in ohio_permits:
+            continue
         if ev.get("_fixture") or ev.get("time_precision") in COARSE_PRECISION or ev.get("duplicate_of"):
             continue
         if citizen_report(ev):
@@ -5094,6 +5100,8 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         while dup[k] in dup and dup[k] not in seen:
             seen.add(dup[k])
             dup[k] = dup[dup[k]]
+    if ohio_permits:
+        dup.update(oh_cso_links.find_duplicates(events))
     return dup
 
 
