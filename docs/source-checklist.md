@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1763 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1770 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -30,7 +30,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | fl | 6 | 0 | 5 | 1 | 0 | 12 |
 | mi | 6 | 2 | 5 | 2 | 0 | 15 |
 | wa | 6 | 3 | 4 | 1 | 0 | 14 |
-| ca | 15 | 1 | 6 | 3 | 0 | 25 |
+| ca | 20 | 1 | 6 | 3 | 0 | 30 |
 | il | 11 | 1 | 11 | 3 | 2 | 28 |
 | az | 3 | 1 | 3 | 3 | 1 | 11 |
 | sd | 3 | 1 | 5 | 0 | 0 | 9 |
@@ -45,7 +45,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | or | 7 | 1 | 5 | 1 | 0 | 14 |
 | ky | 8 | 0 | 3 | 1 | 1 | 13 |
 | tn | 7 | 2 | 3 | 1 | 0 | 13 |
-| oh | 17 | 2 | 7 | 1 | 1 | 28 |
+| oh | 21 | 1 | 5 | 1 | 1 | 29 |
 | mn | 7 | 0 | 6 | 4 | 1 | 18 |
 | nd | 6 | 0 | 7 | 1 | 1 | 15 |
 | mo | 7 | 0 | 4 | 2 | 0 | 13 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **664** | **240** | **544** | **236** | **79** | **1763** |
+| **all** | **674** | **239** | **542** | **236** | **79** | **1770** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1430,7 +1430,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `wa-spokane-annual-cso` | City of Spokane annual CSO reports | watch | search_only | monitoring | Annual totals per outfall (2015-2017 PDFs seen in search). |
 | `wa-ecology-erts` | Ecology Environmental Report Tracking System (ERTS) | rejected | search_only | events | Intake system for complaints and spill reports; no public list found; the sewage spill website is its public output for permitted facilities. |
 
-## ca: California (25)
+## ca: California (30)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
@@ -1443,11 +1443,16 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ca-long-beach-water-quality` | Long Beach recreational water conditions | used | fetched | advisories | Read hourly by pipeline/ingest/ca_long_beach_water_quality.py; 15 stations, all Open, updated November 25, 2026, read November 28. |
 | `ca-ocbeachinfo` | Orange County Health Care Agency ocean and bay water closures (ocbeachinfo.com) | used | fetched | advisories | Built ca_oc_beaches reader with strict table validation and retention on failure. Native HTML/PDF extraction awaits runner verification; real-record fixtures are trimmed public-text transcriptions. |
 | `ca-sacramento-css-permit` | City of Sacramento Combined Wastewater Collection and Treatment System, Order R5-2026-0003 (NPDES CA0079111) | used | fetched | permits | Read the public notification clause. |
+| `ca-san-mateo-beach` | San Mateo County beach and creek postings | used | fetched | advisories | Read by pipeline/ingest/ca_san_mateo_beaches.py; live checked November 28, 2026. |
+| `ca-santa-barbara-beach` | Santa Barbara County ocean water monitoring | used | fetched | advisories | Read by pipeline/ingest/ca_santa_barbara_beaches.py; live checked November 28, 2026. |
 | `ca-sdcounty-beachinfo` | San Diego County DEHQ beach and bay status (sdbeachinfo.com) | used | fetched | advisories | Built ca_sd_beaches hourly reader; native live read Nov. 28: 7 advisories, 6 closures, no warnings. Most rows have no current-event reason and are listed without color. |
 | `ca-sfpuc-beach-map` | SFPUC San Francisco Beach Water Quality map (combined sewer discharge flags) and getBeaches service | used | fetched | events | Read hourly by pipeline/ingest/ca_sfpuc_beaches.py as a snapshot: the combined sewer discharge sign per station (SFPUC's own 24-72 hour window, red while shown) and the postings (beach advisories). 20 stations, no flag on 2026-11-04. |
+| `ca-slo-beach` | San Luis Obispo County SurfSafeSLO | used | fetched | advisories | Read by pipeline/ingest/ca_slo_beaches.py; live checked November 28, 2026. |
 | `ca-swrcb-ciwqs-spills-flatfile` | State Water Board CIWQS Sanitary Sewer System spill data: Cat1-2-3-Spills.txt (nightly flat file) | used | fetched | events | Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 3,645 unique spills: 1,312 Category 1, 469 Category 2 and 1,864 Category 3. Up to four source destination points accompany the origin. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We match receiving-water names at the source origin or destination points using the shared water registry. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. |
 | `ca-swrcb-ciwqs-sso-2006-order` | State Water Board CIWQS Sanitary Sewer System spill data under Order 2006-0003-DWQ, 2007 to June 5, 2023: SSO.txt (flat file) | used | fetched | events | Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 10,537 Category 1 spills retained from 69,321 rows; no receiving-water name column. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We retain source points and existing placements. For previously unplaced spills naming no water, we associate the unique nearest mapped water within 2 km; waters within 100 m of the same nearest distance remain ambiguous. This is our geographic determination, not a reported receiving water or a demonstrated flow path. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. |
+| `ca-swrcb-esmr` | California State Water Board eSMR sewage discharge monitoring results | used | fetched | events | Read by ingest.ca_esmr; source sampling precision and units retained. Monthly totals link to dated records without adding to incident counts. |
 | `ca-swrcb-fhab` | Surface Water - Freshwater Harmful Algal Blooms (FHAB bloom reports, cases, advisories) | used | fetched | advisories | Read by pipeline/ingest/ca_swrcb_fhab.py when the table changes (about daily): Caution, Warning, Danger and mat-alert advisories (1,304 on 2026-11-04) and new reports not yet assessed; reports with no advisory counted, not shown. Blooms, not sewage. |
+| `ca-ventura-beach` | Ventura County beach postings and rainfall advisories | used | fetched | advisories | Read by pipeline/ingest/ca_ventura_beaches.py; live checked November 28, 2026. |
 | `ca-water-code-13271` | Water Code 13271 and 23 CCR 2250 (Cal OES notification, 1,000 gallons) | used | search_only | law | Regulator notice: 1,000 gallons or more of sewage to waters of the State to Cal OES; Cal OES then tells the regional board and the health officer. |
 | `ca-sd-regional-board-ibwc-spills` | San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico | candidate | fetched | events | The shared-water (US-Mexico) case the owner's rule covers; small HTML table, poll weekly. |
 | `ca-heal-the-bay` | Heal the Bay Beach Report Card and River Report Card | watch | search_only | prior_art | Prior art: weekly grades; their app shows closures. |
@@ -1703,19 +1708,21 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `tn-harpeth-conservancy` | Harpeth Conservancy sewer overflow transparency page | watch | search_only | prior_art | Advocates real-time public reporting; notes Franklin and Brentwood post overflows with signs and web notice within days. |
 | `tn-orsanco-na` | ORSANCO (Tennessee is not on the Ohio main stem) | rejected | inferred | monitoring | TN is an ORSANCO member state but its waters are Cumberland/Tennessee; no TN sampling site. |
 
-## oh: Ohio (28)
+## oh: Ohio (29)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
-| `oh-akron-cso-notifications` | City of Akron CSO Notifications (Akron Waterways Renewed overflow status map) | used | fetched | events | Read hourly by pipeline/ingest/oh_akron_cso.py: a site at status 1 opens a cso record dated by Akron's update time, ended at the first update back at 0 (poll precision); status 0 is no report. All 28 sites at 0 on 2026-11-08, so no record yet. The per-site PDFs are linked, not parsed. |
+| `oh-akron-cso-notifications` | City of Akron CSO Notifications (Akron Waterways Renewed overflow status map) | used | fetched | events | We read the hourly map, its 26 linked site logs and three daily-volume tables, and the 2025 annual matrix. The matrix has 269 outfall-date cells with positive duration or volume. The map remains the live trigger. Most logs give minute starts and stops in Akron time; OCIT gives dates only. Annual corrected totals take precedence over provisional daily volumes and remain daily context when several logged intervals share a day. |
 | `oh-avon-lake-cso-notices` | Avon Lake Regional Water CSO notices, Form B (PDF) | used | fetched | events | Read hourly by pipeline/ingest/oh_avon_lake_cso.py from 2026-11-16: 26 overflows from 46 forms (2020 to 2026-08-22) at outfall 17, Lake Erie; 20 forms give a start time without a date and make no record. |
 | `oh-bowling-green-cso-events` | Bowling Green CSO Events yearly reporting table | used | fetched | events | Read daily by pipeline/ingest/oh_bowling_green_cso.py: 37 overflows at Mercer and Poe roads, 2019 to 2026-07-21, each with begin, end and estimated volume; placed on the permit's one CSO outfall (OH0024139 002, North Branch Portage River). |
 | `oh-clyde-cso-notification` | Clyde CSO Notification System | used | fetched | events | Read daily by pipeline/ingest/oh_clyde_cso.py: 9 overflows of Clyde's one CSO (OH0024686 outfall 010, Raccoon Creek) in 2017 to 2026 (the newest 2026-04-01), each with start, end and volume; the counts match each page's own statement. |
 | `oh-columbus-sewer-overflow` | Columbus Sewer Overflow Discharge Information (SSO/CSO) and overflow map | used | fetched | events | Read daily by pipeline/ingest/oh_columbus_overflows.py: 8,542 recorded overflows (4,462 CSO, 4,080 SSO; 291 in 2026 to 2026-09-29), each dated by the day the city found it at inspection (day precision, no end), with volume in million gallons on 4,742; CSO rows carry their permit and outfall by Ohio EPA's station code (Jackson Pike OH0024732, Southerly OH0024741); the site's point (46 of 50 sites) or EPA's outfall point; the city updates the data monthly, usually after the 15th. |
+| `oh-defiance-cso` | Defiance public CSO export | used | fetched | events | Eight enabled reports in the public map JavaScript: 200030, 200032, 200034, 200036, 200038, 200040, 200042 and 200044. Daily 30-day recent range, retained by source event ID, with resumable year-by-year historical reads. Ohio EPA permit 2PD00013*VD, Part II E, supplies the outfall crosswalk; A-16 discharges to Maumee River. |
 | `oh-echo-dmr-cso` | EPA ECHO monthly DMR CSO figures for Ohio CSO permits (EPA's state DMR file) | used | verified | events | Read by echo_dmr_cso_states (2026-11-21, decision 45): 4,514 outfall-months with a discharge from 53 of 66 permits, 2025-01 to 2026-09, received a median 15 days after the month. Month precision: the monthly mark only. |
 | `oh-epa-cso-inventory` | EPA National CSO Inventory (Ohio extract) | used | fetched | outfalls | Outfall points statewide. |
 | `oh-epa-gl-cso-ohio` | EPA: Combined Sewer Overflows in the Great Lakes Basin, Ohio (operator list with websites and annual reports) | used | fetched | outfalls | Seeds the channel column for the Lake Erie basin operators. |
 | `oh-epa-spills-opendata` | Ohio EPA Spills (current year and previous years), Office of Emergency Response | used | fetched | events | Read daily by pipeline/ingest/oh_epa_spills.py as a supplementary source: the SEWAGE HUMAN, SEWAGE SLUDGE / BIOSOLIDS and WASTE WATER rows of both layers (1,121 cases, 2017 to 2026-11-05; 121 in 2026), day precision, no end, the call time in Ohio's wall clock, the waterway named on 218; WASTE WATER is kept as a possible sewage release with the product stated; AIR ODOR SEWAGE rows are not read. |
+| `oh-euclid-cso-notification` | Euclid CSO station events | used | fetched | events | Public station JSON behind the city map. Each of 17 stations gives its latest start, end, receiving water, public access area and data time; some give total volume in gallons. We retain successive observations. Station coordinates can identify inland regulators, not shoreline outlets. |
 | `oh-fremont-cso-notices` | Fremont CSO notifications (PDF) | used | fetched | events | Read hourly by pipeline/ingest/oh_fremont_cso.py from 2026-11-16: 9 overflows from 10 notices of 2026 (2026-03-11 to 2026-08-09) on the Sandusky River; one notice is a scanned image with no text. |
 | `oh-lakewood-cso-map` | Lakewood CSO Alerts & Status | used | fetched | events | We read hourly site cards and all eight linked annual reports. The reports contain 3,475 timestamped rows for 2018–2025, including one repeated 2023 row; 416 rows start in 2025. Annual starts use the same identities as map starts. Exact site/end matches link end-only map observations to annual records. |
 | `oh-law-40cfr122-38` | 40 CFR 122.38 Great Lakes CSO public notification (Lake Erie basin permittees) | used | inferred | law | 4-hour public notice for Ohio CSO permittees in the Lake Erie basin (42 operators on EPA's Ohio list); implemented through their public notification plans. |
@@ -1723,14 +1730,13 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `oh-msdgc-cso-activity-map` | MSD of Greater Cincinnati CSO Activity Map (Power BI) | used | fetched | events | We read the public query hourly and retain suspected-overflow events. Active observations open events; a later Recently Active observation confirms water levels returned to normal and bounds the stop. Missing or unavailable readings retain ongoing events. No volume or cause is supplied. |
 | `oh-neorsd-cso-notification-map` | NEORSD CSO Alerts: map and status of outfalls (ArcGIS) | used | fetched | events | We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends. |
 | `oh-odh-beachguard` | Ohio Department of Health BeachGuard public (bathing beach and HAB advisories) | used | fetched | advisories | Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown. |
+| `oh-sandusky-cso-notices` | Sandusky CSO notices and alert | used | fetched | events | The Sewer Notification Plan page and Community Alert link current notice PDFs and an annual notice. Current PDFs checked hourly, annual PDFs weekly. System notices identify potentially affected waters and access areas, but not which of 14 possible outfalls discharged; one record per published start. Annual table volumes and causes are retained as published, including flagged inconsistent dates. |
+| `oh-toledo-cso` | Toledo Combined Sewer Overflows page | used | fetched | events | We read the daily CSO report archive and the 2025 annual CSO and SSO reports. SSO Table 2 has 136 source rows on 130 distinct site-days; repeated same-site/day rows stay together. Daily rows do not establish continuous-event boundaries. The annual CSO report gives 25 outfall-year summaries, kept apart from dated reports. Basement-backup tables are not water-discharge records. |
 | `oh-willard-cso-notices` | Willard CSO public notifications | used | fetched | events | Read hourly by pipeline/ingest/oh_willard_cso.py from 2026-11-16: 2 overflows from 4 notices (2025-04-05, 11.24 million gallons; 2026-04-01, 7.78 million gallons), each initial and supplemental notice pair one record. |
 | `oh-lima-cso-activity` | Lima Combined Sewer Overflow Activity Report | candidate | fetched | events | Page lists 2026 '4 hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF polling. |
-| `oh-toledo-cso` | Toledo Combined Sewer Overflows page | candidate | fetched | events | Status line ('Last updated: 11/03/2026 There are no combined sewer overflows at this time. The public will be notified within four hours of a documented CSO event.') and dated daily CSO report PDFs (latest 09 05 26). |
 | `oh-bills-136ga` | Ohio 136th General Assembly bills on sewage notice | watch | search_only | law | No sewage-overflow notification bill found by search; HB 92 surfaced but its subject was not confirmed. |
-| `oh-defiance-cso` | Defiance Combined Sewer Overflows page | watch | search_only | events | Connection reset on 2026-11-03. The pipeline's runner (GitHub) was answered on 2026-11-16; the earlier failure was met from a development machine. |
 | `oh-elyria-cso` | Elyria Combined Sewer Overflow page | watch | fetched | events | Annual CSO reports and notification plan; links Lorain County Emergency Alerting System; Ordinance 521.11 prohibits swimming in the Black River within city limits. |
 | `oh-epa-noncompliance-sso-notification` | Ohio EPA NPDES non-compliance and SSO notification (24-hour report to Ohio EPA; SSO 5-day follow-up form) | watch | search_only | law | Regulator-only reports; no public output found. |
-| `oh-euclid-cso-notification` | Euclid Combined Sewer Overflow Public Notification | watch | fetched | events | Describes 17 CSO structures and the notification plan; no event list seen in the fetched page. |
 | `oh-sso-annual-reports` | Municipal SSO annual reports (Dayton, Elyria, Willoughby, Wooster, Middlefield, Montgomery County) | watch | search_only | events | Annual PDFs required by permits; annual precision only. |
 | `oh-upper-sandusky-cso-reports` | Upper Sandusky CSO public notification reports by year | watch | search_only | events | Yearly CSO report pages (2023-2025) per search. |
 | `oh-echo-sobe` | EPA SOBE (eRule Phase 2) sewer overflow events, Ohio | rejected | inferred | events | 0 Ohio rows on 2026-11-03; Ohio collects through its own channels (email/phone 24-hour notice, STREAMS annual SSO report). |
