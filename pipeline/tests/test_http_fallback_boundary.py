@@ -15,6 +15,18 @@ import common
 from test_http_fallback import URL, getter, http, response
 
 
+@pytest.fixture
+def monitored_channel():
+    # The LA county page now has a dedicated feed and is deliberately no longer monitored.
+    # Keep these transport/writer regressions independent of register migrations.
+    return {'id': 'ca-test-page', 'state': 'CA', 'operator_id': None, 'agency': 'Test agency',
+            'name': 'Test agency notices', 'permit': None, 'channel_kind': 'local_health_page',
+            'urls': ['http://agency.example.gov/notices'], 'method': 'html', 'legal_basis': None,
+            'basis_kind': 'voluntary', 'monitored': True, 'unmonitored_reason': None,
+            'publishes': 'status', 'records': False, 'note': None, 'checked': '2026-11-28',
+            'barrier': None}
+
+
 class Adapter(requests.adapters.BaseAdapter):
     def __init__(self, answer):
         self.answer = answer
@@ -196,13 +208,13 @@ def test_proxy_redirect_credentials_never_reach_next_request(monkeypatch, http, 
 
 
 @pytest.mark.parametrize('redirect', [False, True])
-def test_reread_notification_writers_never_receive_proxy_credentials(http, monkeypatch, tmp_path, redirect):
+def test_reread_notification_writers_never_receive_proxy_credentials(
+        http, monkeypatch, tmp_path, redirect, monitored_channel):
     from ingest import notification_pages as pages
     _, state = http
     credentials = ['192.0.2.90', '18888', 'synthetic-user', 'synthetic-pass', state.proxies['proxy-datacenter']]
     diagnostic = '<html><p>Proxy diagnostic: ' + ' '.join(credentials) + '</p></html>'
-    channel = next(row for row in pages.load_register(common.ROOT / 'data/notice-channels')['channels']
-                   if row['id'] == 'ca-lacounty-beach-grades')
+    channel = monitored_channel
     writes, raws = [], []
     def writer(path, document):
         writes.append(json.dumps(document))
@@ -335,12 +347,12 @@ def test_nontransport_errors_without_response_do_not_enable_proxy(http, monkeypa
 
 
 @pytest.mark.parametrize('redirect', [False, True])
-def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect):
+@pytest.mark.parametrize('session_factory', [False, True])
+def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect, session_factory, monitored_channel):
     from email.message import Message
     from types import SimpleNamespace
     from ingest import notification_pages as pages
-    channel = next(row for row in pages.load_register(common.ROOT / 'data/notice-channels')['channels']
-                   if row['id'] == 'ca-lacounty-beach-grades')
+    channel = monitored_channel
     writes, raws = [], []
     monkeypatch.setattr(pages, 'write_json', lambda path, doc: writes.append(json.dumps(doc)))
     def raw_writer(source, body, ext):
@@ -361,6 +373,9 @@ def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect):
         return streamed(request, body=('<html>Agency report ' + request.headers.get('Cookie', '') + '</html>').encode())
     adapter = Adapter(answer)
     monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+    if session_factory:
+        session_class = requests.Session
+        monkeypatch.setattr(requests, 'Session', lambda: session_class())
     with requests.Session() as session:
         session.trust_env = False
         session.auth = ('synthetic-origin', 'synthetic-origin-password')

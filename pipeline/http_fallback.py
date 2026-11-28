@@ -19,6 +19,8 @@ from html.parser import HTMLParser
 from urllib.parse import quote, quote_plus, unquote, unquote_plus, urljoin, urlsplit
 
 import requests
+# Readers may replace the public factory before common.http_get lazily imports this module.
+from requests.sessions import Session as _REQUESTS_SESSION
 from urllib3.connection import HTTPSConnection
 from urllib3.exceptions import ConnectTimeoutError, ReadTimeoutError
 from urllib3.util.ssl_match_hostname import CertificateError
@@ -113,8 +115,8 @@ def _direct_get(getter, url, kwargs, shared=None, host=None):
     opts = dict(kwargs)
     received = []
     session = getattr(getter, '__self__', None)
-    if getter is _REQUESTS_GET or isinstance(session, requests.Session):
-        hooks = dict(kwargs.get('hooks') or (session.hooks if isinstance(session, requests.Session) else {}))
+    if getter is _REQUESTS_GET or isinstance(session, _REQUESTS_SESSION):
+        hooks = dict(kwargs.get('hooks') or (session.hooks if isinstance(session, _REQUESTS_SESSION) else {}))
         prior = hooks.get('response') or []
         prior = [prior] if callable(prior) else list(prior)
 
@@ -580,11 +582,11 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
 
 def _proxy_get(get, url, kwargs, address, shared, host, values, received):
     caller = getattr(get, '__self__', None)
-    if isinstance(caller, requests.Session) or get is _REQUESTS_GET:
-        with requests.Session() as session:
-            if isinstance(caller, requests.Session):
+    if isinstance(caller, _REQUESTS_SESSION) or get is _REQUESTS_GET:
+        with _REQUESTS_SESSION() as session:
+            if isinstance(caller, _REQUESTS_SESSION):
                 # Copy outbound configuration only. Pools and all response/redirect state belong to this attempt.
-                for name in requests.Session.__attrs__:
+                for name in _REQUESTS_SESSION.__attrs__:
                     if name != 'adapters':
                         setattr(session, name, copy.deepcopy(getattr(caller, name)))
             return _session_proxy_get(session, url, kwargs, address, shared, host, values, received)
