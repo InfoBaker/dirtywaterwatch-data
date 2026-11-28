@@ -1,0 +1,16 @@
+{
+  "_id": 357081,
+  "facility_place_id": 213889,
+  "facility_name": "Central Marin San. Agcy. WWTP",
+  "location_place_id": 783078,
+  "location": "EFF-002b",
+  "parameter": "Flow",
+  "result": 5.66,
+  "units": "MGD",
+  "sampling_date": "2026-01-01",
+  "sampling_time": "00:00:00",
+  "calculated_method": "NA",
+  "smr_document_id": 2763383,
+  "qualifier": "=",
+  "qa_codes": "NA"
+}

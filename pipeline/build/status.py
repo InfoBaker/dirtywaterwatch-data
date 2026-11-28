@@ -57,7 +57,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, ROOT, SOURCES_DIR, discharg
                     system_wide_advisory, no_ok_read_since, error_text, public_error,
                     now_iso, read_json, rules_live_states, write_json)
 from build import beach_reason as BR
-from common import error_detail, no_discharge_notice
+from common import error_detail, no_discharge_notice, monitoring_only
 from build import shoreline as SH
 from build.redact import REDACTED, person_shaped
 
@@ -587,6 +587,8 @@ def unresolved_days(rules: dict) -> float:
 def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
     """When the site assumes a discharge with no reported end ended (unresolved_yellow_days after it began), if
     that is past; None for a record with an end (or a bound), a month or year total, or an advisory."""
+    if monitoring_only(ev):
+        return None
     et = ev.get("event_type")
     if not (et in DISCHARGE_TYPES or (et == "unknown" and ev.get("status") == "ongoing")):
         return None
@@ -605,12 +607,13 @@ def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
 
 def month_of(ev: dict) -> tuple[datetime, datetime, str] | None:
     """(first instant, first instant of the next month, "YYYY-MM") of a month-precision record's month, local time."""
-    t = parse_time(ev.get("started_at"))
+    zone = event_zone(ev)
+    t = (ev_time(ev, "sampled_at", tz=zone) if monitoring_only(ev) else None) or ev_time(ev, "started_at", tz=zone)
     if t is None:
         return None
-    loc = t.astimezone(LOCAL)
-    start = datetime(loc.year, loc.month, 1, tzinfo=LOCAL)
-    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=LOCAL)
+    loc = t.astimezone(zone)
+    start = datetime(loc.year, loc.month, 1, tzinfo=zone)
+    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=zone)
     return start.astimezone(UTC), nxt.astimezone(UTC), f"{loc.year:04d}-{loc.month:02d}"
 
 
@@ -623,6 +626,8 @@ def monthly_mark(ev: dict) -> dict | None:
     say (the label then says the receipt date is not given); published_at and retrieved_at (the site's fetch time)
     are kept apart."""
     if ev.get("time_precision") != "month" or ev.get("event_type") not in DISCHARGE_TYPES:
+        return None
+    if monitoring_only(ev) and (ev.get("raw") or {}).get("discharged") is False:
         return None
     m = month_of(ev)
     if m is None:
@@ -3923,6 +3928,8 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     caution window). end None = open (in effect now). A published end that is not credible (end_not_credible) is
     not used: the intervals are those of a record with no end, each with end_not_used (the published end, why, and
     the rule)."""
+    if monitoring_only(ev):
+        return []
     rules = load_rules() if rules is None else rules
     if listed_without_reason(ev, rules):
         return []           # beach_reason: listed, not coloured (decision 40)
@@ -5509,7 +5516,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
-        if ev.get("source_id") == "pa-echo-violations":
+        if ev.get("source_id") == "pa-echo-violations" or monitoring_only(ev):
             continue
         if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue

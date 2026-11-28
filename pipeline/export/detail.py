@@ -409,6 +409,9 @@ _mt_density.with_record = True
 
 
 SOURCES: dict[str, dict] = {
+    "ca-swrcb-esmr": {"duration_text": text("duration_text"), "notes": text("comments"),
+                      "description": text("date_basis"),
+                      "location_description": text("location_description")},
     "ca-sdcounty-beachinfo": {"cause": text("cause"),
                                "town": text("row.City.Label"),
                                "location_description": text("row.Site.LocationName")},
