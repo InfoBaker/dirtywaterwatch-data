@@ -251,6 +251,7 @@ def discover(page,base,layer_rows):
 
 def combine(current,reports,layer_rows,published=()):
     reports=copy.deepcopy(reports);current=copy.deepcopy(current)
+    published_ids={r['event_id'] for r in published}
     attrs={site(Path(r['URL1']).stem):r for r in layer_rows if r.get('URL1')}
     bysite={r['raw'].get('site'):r for r in reports if r.get('outfall_id')}
     for r in reports+current:
@@ -324,14 +325,17 @@ def combine(current,reports,layer_rows,published=()):
             for r in matches:
                 if r is not owner:r['raw'].setdefault('related_daily_records',[]).append(owner['event_id'])
         else:
-            if best['raw'].get('zero_cell') and all(r['raw'].get('zero_cell') for r in group):continue
+            # A zero cell alone creates no event, but an explicit revision of a
+            # published row must replace that value before archive restoration.
+            if (best['raw'].get('zero_cell') and all(r['raw'].get('zero_cell') for r in group)
+                    and not any(r['event_id'] in published_ids for r in group)):continue
             best['raw']['daily_reports']=evidence
             # Keep the previously established daily identity when a corrected annual cell arrives.
             provisional=next((r for r in group if r['raw']['report_kind']=='daily_total'),None)
             if provisional:best.update(event_id=provisional['event_id'],source_record_id=provisional['source_record_id'])
             if best['raw'].get('zero_cell'):
                 best['raw']['annual_zero_correction']={'source_url':best['source_url'],'page':best['raw']['page'],
-                    'basis':'The reviewed annual matrix reports zero duration and zero volume, correcting the provisional daily report.'}
+                    'basis':'The reviewed annual matrix reports zero duration and zero volume for this outfall-day, correcting the earlier report.'}
             out[best['event_id']]=best
     for r in reports:
         if r['raw'].get('report_kind')=='annual_dry':out[r['event_id']]=r

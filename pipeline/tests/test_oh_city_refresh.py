@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import pytest
-from common import DATA_DIR
+from common import DATA_DIR, write_events
 from build import status as S
 from ingest import oh_akron_cso as AK, oh_akron_history as A
 from ingest import oh_toledo_cso as T, oh_cso_history as H
@@ -136,3 +136,60 @@ def test_zero_correction_contributes_no_chart_discharge():
     for row in (positive_duration, threshold, tiny_positive):
         assert S.no_release(row) is None
         assert len(chart_counts([row])[0]) == 1
+
+
+def test_annual_only_positive_then_zero_then_outage(tmp_path, monkeypatch):
+    path = tmp_path / 'akron.json'
+    content = (F / 'akron-matrix.pdf').read_bytes()
+    key = '075:annual:2025-02-13'
+    positive = next(r for r in A.parse_annual(content, A.ANNUAL_URL, NOW)
+                    if r['source_record_id'] == key)
+    assert positive['volume_gal'] == 25200
+    H.store_reports(path, {A.ANNUAL_URL: [positive]}, NOW)
+    first, _ = AK.run(None, NOW, path)
+    assert len(chart_counts(first)[0]) == 1
+
+    # Change precisely the saved matrix's duration/volume cells, then parse again.
+    extract = A.matrix_text
+    monkeypatch.setattr(A, 'matrix_text', lambda page: extract(page).replace('0.7 0.0252', '0 0'))
+    later = '2026-11-29T20:00:00Z'
+    correction = next(r for r in A.parse_annual(content, A.ANNUAL_URL, later, include_zero=True)
+                      if r['source_record_id'] == key)
+    assert correction['raw']['zero_cell'] and correction['volume_gal'] == 0
+    H.store_reports(path, {A.ANNUAL_URL: [correction]}, later)
+    second, _ = AK.run(None, later, path)
+    third, _ = AK.run(None, '2026-11-30T20:00:00Z', path)
+    assert second == third and len(second) == 1
+    row = second[0]
+    assert (row['event_id'], row['source_record_id']) == (positive['event_id'], key)
+    assert row['volume_gal'] == 0 and row['raw']['duration_h'] == '0'
+    assert row['raw']['source_text'] == correction['raw']['source_text']
+    assert row['fetched_at'] == later and row['source_url'] == A.ANNUAL_URL
+    assert row['raw']['annual_zero_correction']['page'] == correction['raw']['page']
+    assert row['reported_at'] is None and row['ended_at'] is None
+    assert S.no_release(row)
+    placement = S.Resolver({}, []).resolve(row)
+    assert placement['no_release'] and placement['water_slugs'] == []
+    assert chart_counts(second)[0] == []
+    # Build near the source day so historical colour cannot escape the check by aging out.
+    events = tmp_path / 'events'
+    write_events(AK.SOURCE_ID, second, path=events / 'akron.json')
+    waters = S.load_waters()
+    status, history = S.build(events_dir=events, write=False, placement_cache=False,
+                             now=datetime.fromisoformat('2025-02-14T20:00:00Z'),
+                             waters={'cuyahoga-river-oh': waters['cuyahoga-river-oh']})
+    assert status['placements'][row['event_id']]['no_release']
+    assert not any(history['intervals'].values())
+
+
+def test_annual_row_omission_retains_positive_and_unpublished_zero_stays_absent(tmp_path):
+    path = tmp_path / 'akron.json'
+    rows = A.parse_annual((F / 'akron-matrix.pdf').read_bytes(), A.ANNUAL_URL, NOW, include_zero=True)
+    positive = next(r for r in rows if r['source_record_id'] == '075:annual:2025-02-13')
+    zero = next(r for r in rows if r['raw']['zero_cell'])
+    H.store_reports(path, {A.ANNUAL_URL: [positive, zero]}, NOW)
+    first, _ = AK.run(None, NOW, path)
+    assert [r['event_id'] for r in first] == [positive['event_id']]
+    assert H.store_reports(path, {A.ANNUAL_URL: [zero]}, '2026-11-29T20:00:00Z')
+    second, _ = AK.run(None, '2026-11-30T20:00:00Z', path)
+    assert second == first and second[0]['volume_gal'] == 25200
