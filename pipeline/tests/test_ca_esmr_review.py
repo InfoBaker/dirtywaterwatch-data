@@ -219,3 +219,145 @@ def test_legacy_sample_date_cannot_absorb_an_echo_incident():
     incident.update(source_id='echo-cso-events', event_id='echo-cso-events:test', source_record_id='test')
     incident['raw'] = {}
     assert S.find_duplicates([sample, incident]) == {}
+
+
+@pytest.mark.parametrize('mode', ['sample', 'month'])
+@pytest.mark.parametrize('reread', ['zero_only', 'positive_only', 'null_volume', 'correct_volume'])
+def test_partial_group_only_corrects_the_matching_measurement(tmp_path, monkeypatch, mode, reread):
+    from tests.test_ca_esmr import ROWS
+    duration, volume = copy.deepcopy(ROWS[:2])
+    duration['result'] = 0
+    if mode == 'month':
+        for row in (duration, volume):
+            row['calculated_method'] = 'Monthly Discharge'
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    snapshot(folder, [duration, volume])
+    args = ['--snapshot-dir', str(folder)]
+    assert M.main(args) == 0
+    path = M.EVENTS_DIR/f'{M.SOURCE_ID}.json'
+    old = json.loads(path.read_text())['records'][0]
+    rows = {'zero_only': [duration], 'positive_only': [volume],
+            'null_volume': [duration, {**volume, 'result': None}],
+            'correct_volume': [{**volume, 'result': 0}]}[reread]
+    snapshot(folder, rows)
+    assert M.main(args) == 0
+    e = json.loads(path.read_text())['records'][0]
+    assert e['event_id'] == old['event_id']
+    assert duration in e['raw']['rows']
+    if reread == 'correct_volume':
+        assert e['volume_gal'] is None and not e['raw']['discharged']
+        assert volume not in e['raw']['rows']
+    else:
+        assert e['volume_gal'] == 59600000
+        assert e['raw']['discharged'] and e['raw']['result_state'] == 'positive'
+        assert volume in e['raw']['rows']
+        if mode == 'month':
+            assert S.monthly_mark(e)['discharged']
+    assert S.event_intervals(e, 'CA', NOW) == []
+    assert M.main(args) == 0
+    again = json.loads(path.read_text())['records'][0]
+    assert again['raw']['rows'] == e['raw']['rows']
+    assert again['raw'].get('correction_history') == e['raw'].get('correction_history')
+
+
+def test_older_resource_read_cannot_undo_a_measurement_correction(tmp_path, monkeypatch):
+    from tests.test_ca_esmr import ROWS
+    volume = copy.deepcopy(ROWS[1])
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    snapshot(folder, [volume])
+    args = ['--snapshot-dir', str(folder)]
+    assert M.main(args) == 0
+    corrected = {**volume, '_id': 900001, 'smr_document_id': 4000000, 'result': 0}
+    snapshot(folder, [corrected])
+    package = json.loads((folder/'package.json').read_text())
+    package['result']['resources'][0]['last_modified'] = '2026-11-20'
+    (folder/'package.json').write_text(json.dumps(package))
+    assert M.main(args) == 0
+    path = M.EVENTS_DIR/f'{M.SOURCE_ID}.json'
+    corrected_record = json.loads(path.read_text())['records'][0]
+    assert not corrected_record['raw']['discharged']
+    snapshot(folder, [volume])
+    assert M.main(args) == 0
+    e = json.loads(path.read_text())['records'][0]
+    assert e['event_id'] == corrected_record['event_id']
+    assert e['volume_gal'] is None and not e['raw']['discharged']
+    assert e['raw']['rows'] == [corrected]
+    assert e['raw']['correction_history'] == corrected_record['raw']['correction_history']
+
+
+def test_superseded_document_cannot_undo_correction_in_same_resource_version(tmp_path, monkeypatch):
+    from tests.test_ca_esmr import ROWS
+    volume = copy.deepcopy(ROWS[1])
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    args = ['--snapshot-dir', str(folder)]
+    snapshot(folder, [volume])
+    assert M.main(args) == 0
+    corrected = {**volume, '_id': 900001, 'smr_document_id': 4000000, 'result': 0}
+    snapshot(folder, [corrected])
+    assert M.main(args) == 0
+    snapshot(folder, [volume])
+    assert M.main(args) == 0
+    e = json.loads((M.EVENTS_DIR/f'{M.SOURCE_ID}.json').read_text())['records'][0]
+    assert e['raw']['rows'] == [corrected]
+    assert e['volume_gal'] is None and not e['raw']['discharged']
+
+
+def test_partial_read_keeps_original_measurement_citations(tmp_path, monkeypatch):
+    from tests.test_ca_esmr import ROWS
+    duration, volume = copy.deepcopy(ROWS[:2])
+    duration['result'] = 0
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    args = ['--snapshot-dir', str(folder)]
+    snapshot(folder, [duration, volume])
+    assert M.main(args) == 0
+    path = M.EVENTS_DIR/f'{M.SOURCE_ID}.json'
+    old = json.loads(path.read_text())['records'][0]
+    snapshot(folder, [duration])
+    assert M.main(args) == 0
+    e = json.loads(path.read_text())['records'][0]
+    assert e['raw']['measurement_sources'] == old['raw']['measurement_sources']
+    assert all(s['fetched_at'] == old['fetched_at'] for s in e['raw']['measurement_sources'])
+    assert not e['raw'].get('correction_history')
+
+
+@pytest.mark.parametrize('read_index', [0, 1])
+def test_absent_conflicting_total_is_not_resolved_by_partial_read(tmp_path, monkeypatch, read_index):
+    from tests.test_ca_esmr import ROWS
+    a = copy.deepcopy(ROWS[1])
+    b = {**a, '_id': 900002, 'smr_document_id': 4000001, 'result': 123}
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    args = ['--snapshot-dir', str(folder)]
+    snapshot(folder, [a, b])
+    assert M.main(args) == 0
+    snapshot(folder, [[a, b][read_index]])
+    assert M.main(args) == 0
+    e = json.loads((M.EVENTS_DIR/f'{M.SOURCE_ID}.json').read_text())['records'][0]
+    assert a in e['raw']['rows'] and b in e['raw']['rows']
+    assert e['volume_gal'] is None and e['raw']['volume_note']
+    assert e['raw']['discharged']
+
+
+def test_saved_binding_does_not_depend_on_cache_query_or_narrative(tmp_path, monkeypatch):
+    from tests.test_ca_esmr import ROWS
+    volume = copy.deepcopy(ROWS[1])
+    monkeypatch.setattr(M, 'EVENTS_DIR', tmp_path/'events')
+    folder = tmp_path/'snapshot'
+    args = ['--snapshot-dir', str(folder)]
+    snapshot(folder, [volume])
+    assert M.main(args) == 0
+    path = M.EVENTS_DIR/f'{M.SOURCE_ID}.json'
+    saved = json.loads(path.read_text())
+    saved['records'][0]['source_url'] += '?t=1&v=2&ts=3'
+    path.write_text(json.dumps(saved))
+    corrected = {**volume, 'result': 0, 'comments': 'Corrected monitoring result.',
+                 '_id': 900001, 'smr_document_id': 4000000}
+    snapshot(folder, [corrected])
+    assert M.main(args) == 0
+    e = json.loads(path.read_text())['records'][0]
+    assert e['event_id'] == saved['records'][0]['event_id']
+    assert e['raw']['rows'] == [corrected] and not e['raw']['discharged']

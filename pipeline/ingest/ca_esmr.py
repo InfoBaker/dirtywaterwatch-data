@@ -25,7 +25,7 @@ import time
 from collections import Counter, defaultdict
 from decimal import Decimal
 from functools import lru_cache
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -173,8 +173,93 @@ def eligible(row):
     return str(row.get('facility_place_id')) in {'215234', '213889', '236598'} and method in {'', 'daily average (mean)'}
 
 
-def normalize(rows, resource_id, previous_ids=()):
+def measurement_key(row):
+    """Bind a measurement independently of reload IDs, document IDs and result text.
+
+    Different locations, sample clocks, methods or units are separate evidence.
+    Ambiguous simultaneous results need a matching document before replacement.
+    """
+    return tuple(text(row.get(k)).casefold() for k in (
+        'facility_place_id', 'location_place_id', 'location', 'parameter',
+        'sampling_date', 'sampling_time', 'calculated_method',
+        'analytical_method_code', 'units'))
+
+
+def source_version(value):
+    try:
+        dt = datetime.fromisoformat(value)
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+    except (TypeError, ValueError):
+        return None
+
+
+def reconcile_measurements(values, old, resource_id, version):
+    """Absence and unreadable results cannot withdraw a saved measurement.
+
+    A numeric/QA correction applies only to its bound measurement. A source version
+    older than the saved evidence cannot undo that evidence, regardless of fetch time.
+    Keep per-row citations because a group may combine several source reads.
+    """
+    raw = (old or {}).get('raw') or {}
+    prior = raw.get('measurement_sources')
+    if prior is None:
+        prior = [{'row': row, 'source_url': old.get('source_url'),
+                  'resource_id': raw.get('resource_id'),
+                  'resource_updated_at': raw.get('resource_updated_at'),
+                  'fetched_at': old.get('fetched_at')} for row in raw.get('rows', [])]
+    incoming, saved = defaultdict(list), defaultdict(list)
+    superseded = {(measurement_key(row), text(row.get('smr_document_id')))
+                  for revision in raw.get('correction_history', [])
+                  for row in revision.get('rows') or []}
+    current = {(measurement_key(item['row']), text(item['row'].get('smr_document_id')))
+               for item in prior}
+    superseded -= current
+    for row in values:
+        if (measurement_key(row), text(row.get('smr_document_id'))) in superseded:
+            continue
+        incoming[measurement_key(row)].append(row)
+    for item in prior:
+        saved[measurement_key(item['row'])].append(item)
+    sources = []
+    for key in sorted(saved.keys() | incoming.keys()):
+        fresh, previous = incoming[key], saved[key]
+        now = source_version(version)
+        if any(source_version(item.get('resource_updated_at')) is not None and
+               (now is None or now < source_version(item['resource_updated_at'])) for item in previous):
+            sources.extend(previous)
+            continue
+        used = set()
+        for item in previous:
+            candidates = [i for i, row in enumerate(fresh)
+                          if text(row.get('smr_document_id')) == text(item['row'].get('smr_document_id'))]
+            same_document = sum(text(p['row'].get('smr_document_id')) ==
+                                text(item['row'].get('smr_document_id')) for p in previous)
+            if len(fresh) == len(previous) == 1:
+                candidates = [0]
+            elif len(candidates) != 1 or same_document != 1:
+                candidates = []
+            if candidates:
+                i = candidates[0]
+                row = fresh[i]
+                used.add(i)
+                if number(row.get('result')) is not None or rejected(row):
+                    # An unchanged measurement keeps its original observation citation.
+                    if row != item['row']:
+                        sources.append({'row': row, 'source_url': f'{URL}/resource/{resource_id}',
+                                        'resource_id': resource_id, 'resource_updated_at': version})
+                        continue
+            sources.append(item)
+        for i, row in enumerate(fresh):
+            if i not in used and not any(item['row'] == row for item in sources):
+                sources.append({'row': row, 'source_url': f'{URL}/resource/{resource_id}',
+                                'resource_id': resource_id, 'resource_updated_at': version})
+    return [item['row'] for item in sources], sources
+
+
+def normalize(rows, resource_id, previous_ids=(), *, previous_records=(), resource_updated_at=None):
     outfalls, operators = registry()
+    previous = {r['event_id']: r for r in previous_records}
+    previous_ids = set(previous_ids) | previous.keys()
     groups, excluded, latest = defaultdict(list), Counter(), {}
     for original in rows:
         row = clean(original)
@@ -188,14 +273,6 @@ def normalize(rows, resource_id, previous_ids=()):
         permit, kind, of, outlet = place
         when, prec, note = sample(row)
         monthly = precision(row) == 'month'
-        if monthly and when and (usable(row) or
-                (number(row.get('result')) == 0 and not rejected(row) and text(row.get('qualifier')) in {'', '='})):
-            ym = when[:7]
-            key = f'{permit}|{of}'
-            if key not in latest or latest[key]['month'] <= ym:
-                prev = latest.get(key, {})
-                latest[key] = {'month': ym, 'discharged': usable(row) or
-                               (prev.get('month') == ym and prev.get('discharged', False))}
         # Group even explicit zero/rejected results so an existing identity can
         # be corrected instead of being mistaken for an absent source row.
         # A common-outlet day is one monitoring record even when its tributaries
@@ -206,10 +283,21 @@ def normalize(rows, resource_id, previous_ids=()):
         groups[(str(row['facility_place_id']), permit, of, 'month' if monthly else 'sample', key_date)].append(row)
     records = []
     for (facility, permit, of, mode, key_date), values in sorted(groups.items()):
+        srid = f'{facility}:{of}:{mode}:{key_date}'
+        values, sources = reconcile_measurements(values, previous.get(f'{SOURCE_ID}:{srid}'),
+                                                resource_id, resource_updated_at)
+        for v in values:
+            when = sample(v)[0]
+            if mode == 'month' and when and (usable(v) or
+                    (number(v.get('result')) == 0 and not rejected(v) and text(v.get('qualifier')) in {'', '='})):
+                ym, key = when[:7], f'{permit}|{of}'
+                if key not in latest or latest[key]['month'] <= ym:
+                    prev = latest.get(key, {})
+                    latest[key] = {'month': ym, 'discharged': usable(v) or
+                                   (prev.get('month') == ym and prev.get('discharged', False))}
         # Stable ordering prevents a datastore reload from changing selected values.
         values.sort(key=lambda r: (text(r.get('location')), text(r.get('parameter')),
                                    text(r.get('calculated_method')), str(r.get('result')), str(r.get('smr_document_id'))))
-        srid = f'{facility}:{of}:{mode}:{key_date}'
         accepted = [v for v in values if usable(v)]
         explicit = any(number(v.get('result')) is not None or
                        rejected(v) for v in values)
@@ -295,6 +383,10 @@ def normalize(rows, resource_id, previous_ids=()):
             authority='California State Water Resources Control Board, CIWQS eSMR',
             source_url=f'{URL}/resource/{resource_id}', raw=raw,
             parse_error=note if sampled is None else None))
+        for item in sources:
+            if 'fetched_at' not in item:
+                item['fetched_at'] = records[-1]['fetched_at']
+        raw['measurement_sources'] = sources
     link_records(records, [])
     return records, {'excluded_locations': dict(excluded), 'latest_month_by_outfall': latest}
 
@@ -371,7 +463,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
                  and int(r['name'][:4]) >= since_year]
     if not resources:
         raise ValueError('No annual eSMR resources found')
-    previous_ids = {r['event_id'] for r in (read_json(EVENTS_DIR / f'{SOURCE_ID}.json', {}) or {}).get('records', [])}
+    previous = (read_json(EVENTS_DIR / f'{SOURCE_ID}.json', {}) or {}).get('records', [])
     records, years, excluded, latest, versions = [], {}, Counter(), {}, {}
     for res in sorted(resources, key=lambda r: r['name']):
         year, rid = res['name'][:4], res['id']
@@ -407,7 +499,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
             write_json(cache, {'modified': version, 'query': WHERE, 'rows': clean(rows)})
         if any(not REQUIRED <= r.keys() for r in rows):
             raise ValueError('eSMR columns changed')
-        rs, meta = normalize(rows, rid, previous_ids)
+        rs, meta = normalize(rows, rid, previous_records=previous, resource_updated_at=version)
         for r in rs:
             r['raw']['resource_updated_at'] = version  # resource update is not a record publication time
         records.extend(rs)
@@ -450,6 +542,7 @@ def main(argv=None):
                 history.append({'rows': old_raw.get('rows'), 'source_url': old.get('source_url'),
                                 'resource_id': old_raw.get('resource_id'),
                                 'resource_updated_at': old_raw.get('resource_updated_at'),
+                                'measurement_sources': old_raw.get('measurement_sources'),
                                 'fetched_at': old.get('fetched_at')})
             if history:
                 new['raw']['correction_history'] = history
