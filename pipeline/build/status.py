@@ -605,12 +605,13 @@ def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
 
 def month_of(ev: dict) -> tuple[datetime, datetime, str] | None:
     """(first instant, first instant of the next month, "YYYY-MM") of a month-precision record's month, local time."""
-    t = parse_time(ev.get("started_at"))
+    zone = event_zone(ev)
+    t = ev_time(ev, "started_at", tz=zone)
     if t is None:
         return None
-    loc = t.astimezone(LOCAL)
-    start = datetime(loc.year, loc.month, 1, tzinfo=LOCAL)
-    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=LOCAL)
+    loc = t.astimezone(zone)
+    start = datetime(loc.year, loc.month, 1, tzinfo=zone)
+    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=zone)
     return start.astimezone(UTC), nxt.astimezone(UTC), f"{loc.year:04d}-{loc.month:02d}"
 
 
