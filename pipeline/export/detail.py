@@ -502,6 +502,16 @@ SOURCES: dict[str, dict] = {
                     "overflow_point": text("sewage[].component"), "town": text("report.city")},
     "ga-epd-spills": {"cause": text("row.cause"), "overflow_point": text("row.spill_source"), "town": text("row.city")},
     "wa-ecology-sewage-spills": {"duration_text": with_unit("row.final_event_duration_hours", "hours", singular="hour")},
+    "oh-euclid-cso-notification": {
+        "location_description": joined(text("source.dischargeLocation"), text("source.publicAccessArea")),
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"))},
+    "oh-defiance-cso": {
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"))},
+    "oh-sandusky-cso-notices": {
+        "cause": text("cause"), "report_kind": text("notice_kind"),
+        "duration_text": with_unit("duration_hours", "hours", singular="hour"),
+        "location_description": text("public_access_areas"),
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"), text("outfall_scope"))},
     "oh-bowling-green-cso-events": {"rainfall_in": plain_inches("row.RAINFALL_BEFORE_EVENT"),
                                     "rainfall_label": lambda raw: "Rainfall before the event" if plain_inches("row.RAINFALL_BEFORE_EVENT")(raw) else None},
     "oh-clyde-cso-notification": {"cause": text("row.cause"), "rainfall_in": plain_inches("row.rain_total_in"),
