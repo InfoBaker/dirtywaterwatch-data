@@ -5040,7 +5040,8 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
             continue
         if citizen_report(ev):
             continue        # a member of the public's report never absorbs (nor is absorbed by) an operator's report
-        if ev.get("event_type") not in DISCHARGE_TYPES or not ev.get("npdes_permit") or system_wide_advisory(ev):
+        if (ev.get("event_type") not in DISCHARGE_TYPES or not ev.get("npdes_permit")
+                or system_wide_advisory(ev) or (ev.get("raw") or {}).get("system_wide") is True):
             continue        # a system-wide advisory is no discharge report (review 2026-11-08 P2-1)
         tz = event_zone(ev)
         t = ev_time(ev, "started_at", tz=tz)
