@@ -30,7 +30,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | fl | 6 | 0 | 5 | 1 | 0 | 12 |
 | mi | 6 | 2 | 5 | 2 | 0 | 15 |
 | wa | 6 | 3 | 4 | 1 | 0 | 14 |
-| ca | 9 | 1 | 10 | 3 | 0 | 23 |
+| ca | 10 | 1 | 9 | 3 | 0 | 23 |
 | il | 11 | 1 | 11 | 3 | 2 | 28 |
 | az | 3 | 1 | 3 | 3 | 1 | 11 |
 | sd | 3 | 1 | 5 | 0 | 0 | 9 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **656** | **240** | **549** | **236** | **79** | **1760** |
+| **all** | **657** | **240** | **548** | **236** | **79** | **1760** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1433,6 +1433,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
 | `ca-beachwatch-advisories` | Beach Watch: Beach Advisories (Postings and Closures) and Beach Water Quality Monitoring (data.ca.gov) | used | fetched | advisories | Read by pipeline/ingest/ca_beachwatch.py when the table changes (last two years each time; --backfill since 1985): county postings and closures with cause. Months behind (newest 2026-03-06 on 2026-11-04): history, not current status. |
+| `ca-caloes-spill-reports` | Cal OES Hazardous Materials Spill Reports | used | fetched | events | Public spreadsheets and companion report forms are read with stable control-number identities, separate clocks, outage retention and conservative CIWQS links. |
 | `ca-go-2022-0103-dwq` | Statewide Sanitary Sewer Systems General Order WQ 2022-0103-DWQ (effective 2023-06-05), Attachment E1 | used | fetched | law | Defines categories and deadlines: Cat 1 = any volume reaching surface water; Cat 2 >= 1,000 gal not reaching water; Cat 3 50 to 999 gal; Cat 4 < 50 gal. |
 | `ca-hsc-115885` | Health and Safety Code 115885 and 17 CCR 7956-7961 (AB 411 beach posting and closure) | used | fetched | law | The public duty in California: the health officer posts and closes beaches after a known sewage release and runs a closure hotline. |
 | `ca-hsc-5411-5` | Health and Safety Code 5411.5 (notice to local health officer) | used | fetched | law | Duty to tell the health officer, not the public. |
@@ -1442,7 +1443,6 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ca-swrcb-fhab` | Surface Water - Freshwater Harmful Algal Blooms (FHAB bloom reports, cases, advisories) | used | fetched | advisories | Read by pipeline/ingest/ca_swrcb_fhab.py when the table changes (about daily): Caution, Warning, Danger and mat-alert advisories (1,304 on 2026-11-04) and new reports not yet assessed; reports with no advisory counted, not shown. Blooms, not sewage. |
 | `ca-water-code-13271` | Water Code 13271 and 23 CCR 2250 (Cal OES notification, 1,000 gallons) | used | search_only | law | Regulator notice: 1,000 gallons or more of sewage to waters of the State to Cal OES; Cal OES then tells the regional board and the health officer. |
 | `ca-sd-regional-board-ibwc-spills` | San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico | candidate | fetched | events | The shared-water (US-Mexico) case the owner's rule covers; small HTML table, poll weekly. |
-| `ca-caloes-spill-reports` | Cal OES Hazardous Materials Spill Reports | watch | search_only | events | Potentially faster (hours) than CIWQS for >= 1,000 gal; format and reuse unconfirmed. |
 | `ca-heal-the-bay` | Heal the Bay Beach Report Card and River Report Card | watch | search_only | prior_art | Prior art: weekly grades; their app shows closures. |
 | `ca-lacounty-beach` | Los Angeles County Public Health ocean water quality and beach closures | watch | search_only | advisories | Closures for sewage spills in LA County; not fetched in the time box. LA County also publishes 'sewage discharge reporting guidelines'. |
 | `ca-ocbeachinfo` | Orange County Health Care Agency ocean and bay water closures (ocbeachinfo.com) | watch | search_only | advisories | Sewage-spill closures with extent; not fetched. |

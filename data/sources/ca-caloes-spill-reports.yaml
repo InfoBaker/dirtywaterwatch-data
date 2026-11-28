@@ -1,0 +1,25 @@
+# Feed row: pipeline/ingest/ca_caloes.py. Run after CIWQS so links use this refresh's records.
+id: "ca-caloes-spill-reports"
+registry_ids: ["ca-caloes-spill-reports"]
+name: "Cal OES hazardous materials spill reports: sewage reaching or threatening water"
+url: "https://p.veoci.com/SpillReleases"
+homepage: "https://www.caloes.ca.gov/office-of-the-director/operations/response-operations/fire-rescue/hazardous-materials/spill-release-reporting/"
+kind: "html"
+level: "state"
+role: "events"
+event_types: ["sso"]
+states: ["CA"]
+enabled: true
+access: ["xlsx", "pdf", "api"]
+machine_readable: true
+cadence: "Monthly files; an incident may appear about five weeks later. Public links are checked each refresh; cached files use conditional requests. This is not a real-time feed."
+license: "No explicit reuse license found on the public spill-report pages. California public records; cite Cal OES."
+attribution: "California Governor's Office of Emergency Services"
+legal_basis: "Water Code 13271; 23 CCR 2250; Order WQ 2022-0103-DWQ Attachment E1 section 1.1. These require qualifying spills to be reported to Cal OES; they do not establish a public dashboard posting deadline."
+checked: "2026-11-28"
+raw_fields:
+  reporter_contact: ["reporter_contact", "responsible_party_as_published", "pdf_text"]
+  customer_identifier: []
+  description: ["Description", "CAUSE_Other"]
+access_detail: "Public Veoci dashboard API discovers monthly XLSX and companion PDF links without authentication. Agency reporting page supplies annual XLSX links; its 2024 workbook is fuller than the dashboard mirror. No login-only live views are read."
+notes: "One identity per Cal OES control number; original reports and updates retain source citations. Sewage in any substance slot qualifies when the record reports water involvement or explicitly threatens water. Affirmative published text can establish water involvement despite a stale No flag; the source words and our caution basis are retained. Industrial wastewater alone does not qualify. Incident and report times are Pacific local times; dates without times stay dates. File-sharing creation time is publication evidence, not incident time. Stopped or contained is not an end timestamp. Reporting agency and suspected responsible party remain distinct. CIWQS links require a unique explicit control/CIWQS ID or exact incident date, location and source-stated gallons. Ambiguous matches remain separate. No values are summed from update quantities. Published text is preserved; requested removals use the shared private removal service. The full PDF text contains contact fields, so its raw key is declared as reporter contact for Record details; it remains in downloads. No customer-account keys occur in these schemas."

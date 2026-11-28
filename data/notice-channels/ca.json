@@ -2382,27 +2382,53 @@
    "barrier": "no_web_page"
   },
   {
+   "id": "ca-caloes-emergency-notification",
    "state": "CA",
    "operator_id": null,
    "agency": "California Governor's Office of Emergency Services",
    "permit": null,
-   "checked": "2026-11-04",
-   "id": "ca-caloes-spill-releases",
-   "name": "Cal OES spill release reports",
+   "name": "Qualifying sewage spill notification to Cal OES",
    "channel_kind": "state_alert_page",
    "urls": [],
    "method": null,
+   "legal_basis": "Order WQ 2022-0103-DWQ, Attachment E1 section 1.1: notify Cal OES \"no later than two (2) hours after\" knowledge of a spill of 1,000 gallons or more that discharges or probably will discharge to waters of the State, when notification can be made without substantially impeding cleanup or emergency measures. Implements Water Code 13271. https://www.waterboards.ca.gov/board_decisions/adopted_orders/water_quality/2022/wqo_2022-0103-dwq.pdf",
+   "basis_kind": "permit",
+   "monitored": false,
+   "unmonitored_reason": "other",
+   "publishes": "unknown",
+   "note": "By telephone only: immediate notification to Cal OES; no public web form. This shared recipient covers enrollees subject to the statewide order. The separate monthly Cal OES archive publishes reports later; an immediate call does not establish a public posting time.",
+   "checked": "2026-11-28",
+   "barrier": "phone_only",
+   "sources": [
+    "ca-caloes-spill-reports",
+    "ca-water-code-13271"
+   ]
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "California Governor's Office of Emergency Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-caloes-spill-releases",
+   "name": "Cal OES spill release reports",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://p.veoci.com/SpillReleases"
+   ],
+   "method": "html",
    "legal_basis": null,
    "basis_kind": "voluntary",
    "monitored": false,
-   "unmonitored_reason": "other",
+   "unmonitored_reason": "feed_ingested",
    "publishes": "notices",
-   "note": "Cal OES receives the 2-hour notice of every spill of 1,000 gallons or more to waters of the State (Water Code 13271) and publishes spill releases on a script-driven dashboard (https://p.veoci.com/SpillReleases) and in yearly spreadsheets (latest found: 2022). It may be faster than the CIWQS file for large spills; not verified in the research (the dashboard needs a browser and its data service was not traced). Voluntary publication: the law requires notice to Cal OES, not publication. (research/ca/report.md §4)",
+   "note": "Cal OES publishes monthly spreadsheets and report forms; an incident may appear about five weeks later. We read the sewage reports reaching or threatening water and link confirmed CIWQS duplicates. This public archive is voluntary publication; the qualifying-spill duty to notify Cal OES is a separate channel. Public files were accessible without signing in on Nov. 28, 2026.",
    "sources": [
     "ca-caloes-spill-reports",
     "ca-water-code-13271"
    ],
-   "barrier": "not_verified"
+   "barrier": null,
+   "feed_source_id": "ca-caloes-spill-reports"
   },
   {
    "state": "CA",
