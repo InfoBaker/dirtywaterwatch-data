@@ -48,7 +48,7 @@ def getter(*answers):
 
 def test_direct_datacenter_isp_order_and_meta(http, tmp_path):
     h, state = http
-    get = getter(requests.Timeout(), response(503), response())
+    get = getter(requests.Timeout(), requests.ConnectTimeout(), response())
     got = common.http_get(URL, get=get, timeout=17)
     assert got.url == URL and got.content == b'id\n1\n'
     assert ['proxies' in c.kwargs for c in get.call_args_list] == [False, True, True]
@@ -83,7 +83,7 @@ def test_bot_check_stops_all_requests(http, code, body, headers):
 
 def test_proxy_bot_check_does_not_try_isp(http):
     h, state = http
-    get = getter(response(403), response(202, b'', {'x-amzn-waf-action': 'challenge'}))
+    get = getter(requests.ConnectTimeout(), response(202, b'', {'x-amzn-waf-action': 'challenge'}))
     with pytest.raises(h.BotCheck):
         common.http_get(URL, get=get)
     assert get.call_count == 2
@@ -102,9 +102,8 @@ def test_no_key_is_exact_original_call(http, monkeypatch, answer):
     get.assert_called_once_with(URL, timeout=(10, 20))
 
 
-@pytest.mark.parametrize('error', [requests.exceptions.SSLError(),
-    requests.ConnectionError(socket.gaierror(socket.EAI_NONAME, 'Name or service not known'))])
-def test_permanent_dns_and_tls_do_not_fallback(http, error):
+@pytest.mark.parametrize('error', [requests.ConnectionError(socket.gaierror(socket.EAI_NONAME, 'Name or service not known'))])
+def test_permanent_dns_does_not_fallback(http, error):
     get = getter(error)
     with pytest.raises(type(error)):
         common.http_get(URL, get=get)
@@ -330,7 +329,7 @@ def test_all_loaded_credentials_get_masked_and_masks_redact_later_lines(http, mo
 
 def test_interleaved_feeds_keep_their_own_route(http, tmp_path):
     common.http_get(URL, source_id='swim', get=getter(requests.Timeout(), response()))
-    common.http_get(URL, source_id='beach', get=getter(requests.Timeout(), response(403), response()))
+    common.http_get(URL, source_id='beach', get=getter(requests.Timeout(), requests.ConnectTimeout(), response()))
     beach, swim, unrelated = (tmp_path / name for name in ('beach.json', 'swim.json', 'other.json'))
     common.write_events('beach', [], path=beach)
     common.write_events('other', [], path=unrelated)
@@ -399,10 +398,10 @@ def test_connect_refusal_has_http_kind_without_credentials(http, status):
     error = requests.exceptions.ProxyError(
         f'Tunnel connection failed: {status} at http://synthetic-user:synthetic-pass@192.0.2.90:18888')
     answers = [requests.Timeout(), error]
-    if status == 403:
-        answers.append(error)
+    get = getter(*answers)
     with pytest.raises(h.ProxyFetchError, match=f'HTTP {status} at agency.example.gov'):
-        common.http_get(URL, get=getter(*answers))
+        common.http_get(URL, get=get)
+    assert get.call_count == 2
 
 
 @pytest.mark.parametrize('cross_host', [False, True])
@@ -661,7 +660,7 @@ def test_notification_threads_aggregate_transport_into_main_feed(
         if 'proxies' not in kwargs:
             raise requests.Timeout()
         if 'isp.' in url and kwargs['proxies']['https'].endswith(':18888'):
-            return response(403, url=url)
+            raise requests.ConnectTimeout()
         return response(body=b'<p>Agency reports</p>', url=url)
 
     monkeypatch.setattr(requests, 'get', transport)
