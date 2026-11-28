@@ -505,6 +505,7 @@ SOURCES: dict[str, dict] = {
                                       "overflow_point": text("appearance_points")},
     "or-deq-oers-spills-2013-2025": {"cause": text("cause")},
     "ca-beachwatch-advisories": {"cause": text("cause")},
+    "oh-odh-beachguard": {"cause": text("cause", "reason")},
     "nj-beaches": NJ,
     "hi-doh-cwb-events-api": {"cause": text("row.cause")},
     "me-healthy-beaches": {"cause": beach_comment("comment", "cause"), "notes": beach_comment("comment", "notes")},

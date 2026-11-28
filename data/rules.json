@@ -1082,6 +1082,7 @@
    "oh-odh-beachguard": {
     "kind": "fields",
     "fields": [
+     "cause",
      "advisory.typeText",
      "reason"
     ],
