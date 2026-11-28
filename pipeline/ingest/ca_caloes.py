@@ -589,11 +589,20 @@ def saved_pdf_reports(raw):
         return deepcopy(raw['pdf_reports'])
     if not raw.get('pdf_source_url'):
         return []
+    # Flattened snapshots mix workbook and PDF fields. Copy cited fields, not
+    # workbook values that would override later workbook corrections.
     fields = set(raw.get('_pdf_field_sources', {})) | {
         'pdf_text', 'pdf_source_url', 'pdf_reported_at', 'pdf_fetched_at',
-        'pdf_published_at', '_pdf_field_sources', 'Description', 'Incident Date',
-        'Time', 'Water Way', 'Location', 'CAUSE', 'Responsible Party',
+        'pdf_published_at', '_pdf_field_sources',
         'reporter_contact', 'responsible_party_as_published', 'known_impact'}
+    # Older collectors could keep an earlier PDF value while replacing its
+    # citation map with a later form's map. Retain those values only when no
+    # saved workbook row accounts for them; do not invent a field citation.
+    for key in ('Description', 'Incident Date', 'Time', 'Water Way', 'Location',
+                'CAUSE', 'Responsible Party'):
+        if text(raw.get(key)) and not any(
+                evidence['row'].get(key) == raw[key] for evidence in raw.get('reports', [])):
+            fields.add(key)
     return [{k:deepcopy(v) for k,v in raw.items() if k in fields}]
 
 

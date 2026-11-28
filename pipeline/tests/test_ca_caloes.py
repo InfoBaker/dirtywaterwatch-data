@@ -445,6 +445,57 @@ def saved_review_document(sid):
             'details': {sid: fixture['details']}}
 
 
+@pytest.mark.parametrize('pdf_available', [True, False])
+def test_flattened_pdf_migration_allows_corrected_workbook_facts(pdf_available):
+    url = 'https://download.veoci.com/example/reports.pdf#page=1'
+    details = {'pdf_source_url': url, 'pdf_text': 'A sewage release was reported.',
+               'Description': 'A sewage release was reported.',
+               '_pdf_field_sources': {'Description': url}}
+    original = legacy()
+    previous = C.build([doc([original, legacy(**{'Control#': '24-0124'})],
+                            details={'24-0123': details})], FETCH, [], [])
+    # Parent-format snapshots have flattened PDF fields, without pdf_reports.
+    for record in previous:
+        record['raw'].pop('pdf_reports', None)
+    before = previous[0]
+    corrected = legacy(**{'Incident Date': '01/05/2024', 'Water Way': 'Correct Creek',
+                          'Time': '0910', 'Location': 'Correct Road at Park Road',
+                          'CAUSE': 'Equipment failure'})
+    refreshed = doc([corrected], details={'24-0123': details} if pdf_available else {})
+    records = C.build([refreshed], '2026-11-29T17:00:00Z', previous, [])
+    after = records[0]
+    assert after['started_at'] == '2024-01-05T09:10:00-08:00'
+    assert after['waterbody_text'] == 'Correct Creek'
+    assert after['outfall_name'] == corrected['Location']
+    assert after['raw']['CAUSE'] == corrected['CAUSE']
+    assert after['event_id'] == before['event_id']
+    assert after['reported_at'] == before['reported_at']
+    assert after['ended_at'] is None
+    assert records[1] == previous[1]  # A partial workbook never deletes a control.
+    assert [e['row'] for e in after['raw']['reports']] == [original, corrected]
+    for key, value in details.items():
+        assert after['raw'][key] == value
+    for evidence in after['raw']['pdf_reports']:
+        assert not {'Incident Date', 'Time', 'Water Way', 'Location', 'CAUSE'} & evidence.keys()
+    assert C.build([refreshed], '2026-11-29T17:00:00Z', records, []) == records
+
+
+def test_flattened_pdf_migration_retains_fields_missing_from_later_citations():
+    url = 'https://download.veoci.com/example/reports.pdf#page=1'
+    details = {'pdf_source_url': url, 'Incident Date': '10/01/2026', 'Time': '0810',
+               'Description': 'A sewage release was reported.',
+               '_pdf_field_sources': {'Incident Date': url}}
+    # Older collectors retained earlier PDF values but replaced the citation map
+    # with the later form's map. The workbook has neither a clock nor description.
+    previous = C.build([doc([modern()], details={'26-0123': details})], FETCH, [], [])
+    previous[0]['raw'].pop('pdf_reports')
+    after = C.build([doc([modern()])], FETCH, previous, [])[0]
+    assert after['started_at'] == previous[0]['started_at']
+    assert after['raw']['Description'] == details['Description']
+    assert after['event_id'] == previous[0]['event_id']
+    assert after['ended_at'] is None
+
+
 @pytest.mark.parametrize('shortened', [False, True])
 @pytest.mark.parametrize('published_format', [False, True])
 def test_saved_260539_retains_pdf_and_original_after_degraded_read(shortened, published_format):
