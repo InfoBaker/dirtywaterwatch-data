@@ -249,7 +249,7 @@ def discover(page,base,layer_rows):
     return list(docs.values())
 
 
-def combine(current,reports,layer_rows):
+def combine(current,reports,layer_rows,published=()):
     reports=copy.deepcopy(reports);current=copy.deepcopy(current)
     attrs={site(Path(r['URL1']).stem):r for r in layer_rows if r.get('URL1')}
     bysite={r['raw'].get('site'):r for r in reports if r.get('outfall_id')}
@@ -335,4 +335,22 @@ def combine(current,reports,layer_rows):
             out[best['event_id']]=best
     for r in reports:
         if r['raw'].get('report_kind')=='annual_dry':out[r['event_id']]=r
+    # A later log or reviewed total can absorb a previously published record.
+    # Keep that address as linked evidence; the existing duplicate path excludes
+    # it from discharge counts, volume totals and colour.
+    links={}
+    for r in out.values():
+        for evidence in r['raw'].get('daily_reports',[]):
+            links[evidence['event_id']]=r['event_id']
+        if r['raw'].get('log_record_id'):
+            links[r['raw']['log_record_id']]=r['event_id']
+    for previous in published:
+        eid=previous['event_id']
+        if eid in out:continue
+        retained=copy.deepcopy(previous)
+        target=links.get(eid) or links.get(previous.get('duplicate_of')) or previous.get('duplicate_of')
+        if target and target != eid:
+            retained['duplicate_of']=target
+            retained['raw']['duplicate_basis']='The same site and reporting day are included in the linked overflow record.'
+        out[eid]=retained
     return sorted(out.values(),key=lambda r:(r['started_at'] or '',r['event_id']))

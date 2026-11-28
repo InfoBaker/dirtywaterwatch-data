@@ -51,10 +51,13 @@ def parse_daily(text,url,now):
                     raise ValueError(f'Toledo daily page {page_no}: unreadable numeric outfall row')
                 continue
             oid,name,duration,vol,note=m.groups();oid=oid.zfill(3)
-            if float(duration.replace(',',''))==0 and float(vol.lstrip('< '))==0:continue
+            zero = Decimal(duration.replace(',',''))==0 and not vol.startswith('<') and Decimal(vol)==0
             raw=A.raw_base('daily_cso',url,now,page_no,line.strip())
             raw.update(duration_minutes=duration,volume_mg=vol,volume_note=note,reporting_unit='outfall-day',cause=None,
                 time_note='The report gives minutes and volume on this day, not clock starts, ends or separate episode boundaries.')
+            if zero:
+                raw['zero_discharge_report'] = {'source_url':url,'page':page_no,
+                    'basis':'The daily report gives zero duration and zero volume for this outfall-day.'}
             rows.append(make(f'cso:{oid}:{date}',url,now,raw,event_type='cso',outfall_id=oid,
                 outfall_name=name.strip(),started_at=date,time_precision='day',
                 material='combined sewage and stormwater',volume_gal=H.gallons(vol),volume_text=f'{vol} MG',

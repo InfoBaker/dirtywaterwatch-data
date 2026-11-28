@@ -154,20 +154,37 @@ def to_record(key: str, ev: dict) -> dict:
 
 def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]:
     state = read_json(state_path, {}) or {}
-    if doc is not None:
-        rows = rows_of(doc)
-        counts = poll(state, rows, now)
-        state['last_sites'] = rows
-        state["last_poll"] = {"at": now, "sites": len(rows),
-                              "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
-                              **counts}
-    else:
-        rows = state.get('last_sites', [])
-    write_json(state_path, state)
-    recs = [to_record(k, ev) for k, ev in state.get("events", {}).items()]
     from ingest import oh_akron_history as history
     from ingest.oh_cso_history import held
-    recs = history.combine(recs, held(state_path), rows)
+    reports = held(state_path)
+    # Seed the identity archive from pre-upgrade state before applying this poll.
+    published = state.get('published_records') or history.combine(
+        [to_record(k, ev) for k, ev in state.get('events', {}).items()], reports, state.get('last_sites', []))
+    if doc is not None:
+        rows = rows_of(doc)
+        saved = {site_key(r): r for r in state.get('last_sites', [])}
+        missing = sorted(saved.keys() - {site_key(r) for r in rows})
+        degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
+        for row in rows:
+            key = site_key(row)
+            merged = {**saved.get(key, {}), **{k: v for k, v in row.items() if v is not None}}
+            if row.get('_lat') is None or row.get('_lon') is None:
+                for field in ('_lat', '_lon'):
+                    merged[field] = saved.get(key, {}).get(field)
+                    row[field] = merged[field]
+            saved[key] = merged
+        counts = poll(state, rows, now)
+        state['last_sites'] = list(saved.values())
+        state["last_poll"] = {"at": now, "sites": len(rows),
+                              "incomplete": bool(missing or degraded_geometry or doc.get('exceededTransferLimit')),
+                              "retained_missing_sites": missing,
+                              "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
+                              **counts}
+    rows = state.get('last_sites', [])
+    recs = [to_record(k, ev) for k, ev in state.get("events", {}).items()]
+    recs = history.combine(recs, reports, rows, published)
+    state['published_records'] = recs
+    write_json(state_path, state)
     recs.sort(key=lambda r: (r["started_at"] or "", r["event_id"]), reverse=True)
     meta = {"registry_ids": [SOURCE_ID], "layer": LAYER, "poll": state.get("last_poll", {}), "credit": CREDIT,
             "caveat": CAVEAT,
@@ -216,6 +233,8 @@ def main(argv=None) -> int:
         errors['history_index'] = error_text(e)
         history_meta = {'errors': errors}
     recs, meta = run(None, now, STATE_PATH)
+    if meta['poll'].get('incomplete'):
+        errors['layer_partial'] = error_text(ValueError('The map answer is incomplete; we retained saved site details.'))
     meta['history'] = history_meta
     ok = not errors
     path = write_events(SOURCE_ID, recs, ok=ok, partial=not ok and bool(recs),
