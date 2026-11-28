@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -48,6 +49,13 @@ echo '{}' > data/raw/va-deq-prep/bulk.json
 # REFRESH_WIPES: a refresh that removes data/build whole and still ends well
 [ -z "$REFRESH_WIPES" ] || rm -rf data/build
 [ -z "$REFRESH_FAILS" ] || exit 1
+"""
+INGEST_STANDIN = """
+if [ "${1:-}" = --ingest-only ]; then
+  [ -z "$INGEST_SKIPS" ] || { echo skipped=1 >> "$GITHUB_OUTPUT"; exit 0; }
+  [ -z "$INGEST_FAILS" ] || { echo 'ingestion fixture failed'; exit 1; }
+  exit 0
+fi
 """
 BATCH_STANDIN = """
 mkdir -p data/raw/nhd-waters/nldi data/build/batch/out
@@ -121,17 +129,21 @@ def simulate(workflow: str, tmp: Path, env: dict | None = None, event: str = "sc
     """Run the job's steps in order in a checkout at tmp; returns {step label: outcome}, the outputs and the log.
     tools: extra stand-in commands {name: script} put first on the path."""
     job = next(iter(load(workflow)["jobs"].values()))
+    # Replace the workload, not the workflow's shell: exercise proxy_run, pipefail,
+    # log redaction and the ingestion output passed to the publication step.
+    (tmp / "scripts/refresh-data.sh").write_text(INGEST_STANDIN + STANDINS["Refresh ("])
     bin_dir = tmp / "bin"
     bin_dir.mkdir(exist_ok=True)
     for name, text in {"wrangler": WRANGLER, "date": DATE, **(tools or {})}.items():
         w = bin_dir / name
         w.write_text(text)
         w.chmod(w.stat().st_mode | stat.S_IEXEC)
-    base = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_R2": str(tmp / "r2"),
+    base = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL") if k in os.environ}
+    base.update({"PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_R2": str(tmp / "r2"),
             "CLOUDFLARE_API_TOKEN": "t", "CLOUDFLARE_ACCOUNT_ID": "a", "STATE_FETCH_RETRY_S": "0",
             "R2_S3_ENDPOINT": "https://r2.invalid", "STATE_NOW": NOW, "GITHUB_RUN_ID": "1234", "GITHUB_RUN_ATTEMPT": "1",
             "COPYFILE_DISABLE": "1",          # a Mac's tar adds AppleDouble members the runner's GNU tar never writes
-            **(env or {})}
+            **(env or {})})
     github_env = tmp / "github_env"
     github_env.write_text("")
     results, outputs, ran, log = {}, {}, [], []
@@ -146,6 +158,8 @@ def simulate(workflow: str, tmp: Path, env: dict | None = None, event: str = "sc
             continue
         name = step.get("name") or step["run"]
         script = next((v for k, v in STANDINS.items() if name.startswith(k)), step["run"])
+        if name.startswith("Refresh ("):
+            script = step["run"]
         out_file = tmp / f"out-{i}"
         out_file.write_text("")
         senv = {**base, **{k: str(v) for k, v in (job.get("env") or {}).items() if "${{" not in str(v)},
@@ -174,9 +188,24 @@ def checkout(tmp: Path) -> Path:
     (tmp / "pipeline/export").mkdir(parents=True)
     shutil.copy(ROOT / "pipeline/export/removals.py", tmp / "pipeline/export/removals.py")
     shutil.copy(ROOT / "pipeline/common.py", tmp / "pipeline/common.py")
-    # S3 routing/masking has its own tests; this fixture's object store is WRANGLER.
-    (tmp / "scripts/wrangler_redact.py").write_text(
-        "import subprocess, sys\nsys.exit(subprocess.call(['wrangler', *sys.argv[1:]]))\n")
+    for path in ("pipeline/obl_api.py", "pipeline/proxy_run.py", "pipeline/http_fallback.py",
+                 "scripts/log_redact.py", "scripts/wrangler_redact.py",
+                 ".github/workflows/refresh.yml", ".github/workflows/state-build.yml"):
+        dest = tmp / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / path, dest)
+    # The install is a stand-in, but the workflow's supervisor uses this exact path.
+    (tmp / "pipeline/.venv/bin").mkdir(parents=True)
+    python = tmp / "pipeline/.venv/bin/python"
+    python.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
+    python.chmod(0o755)
+    # Only storage transport is fake. Keep the real importable account filter for
+    # log_redact; importing the old executable stub would launch wrangler and exit.
+    wrapper = tmp / "scripts/wrangler_redact.py"
+    text = wrapper.read_text()
+    entry = "sys.exit(main(sys.argv[1:]))"
+    assert entry in text
+    wrapper.write_text(text.replace(entry, "sys.exit(subprocess.call(['wrangler', *sys.argv[1:]]))"))
     (tmp / "r2" / "state").mkdir(parents=True)
     return tmp
 
@@ -247,6 +276,7 @@ def test_refresh_first_run_with_no_state_objects(tmp_path):
     tmp = checkout(tmp_path)
     r = simulate("refresh.yml", tmp)
     assert not r["failed"], r["log"]
+    assert "Traceback" not in r["log"] and "can't open file" not in r["log"]
     assert "no state yet" in r["log"] and "no raw cache yet" in r["log"]
     assert "nothing to compare" in r["log"]                          # the history guard: no restored state
     # the first save of the day and of the month: both copies after the save, each followed by its marker
@@ -321,6 +351,27 @@ def test_refresh_failed_run_saves_nothing(tmp_path):
     seed(tmp)
     r = simulate("refresh.yml", tmp, {"REFRESH_FAILS": "1"})
     assert r["failed"] and puts(tmp) == []
+
+
+def test_ingest_failure_stops_refresh_publication_and_state_save(tmp_path):
+    tmp = checkout(tmp_path)
+    seed(tmp)
+    r = simulate("refresh.yml", tmp, {"INGEST_FAILS": "1"}, event="workflow_dispatch")
+    assert r["results"]["ingest"] == "failure", r["log"]
+    assert "ingestion fixture failed" in r["log"]
+    assert r["failed"] and r["results"]["refresh"] == "skipped"
+    assert puts(tmp) == [] and not (tmp / "release.done").exists()
+
+
+def test_ingest_skip_propagates_to_refresh_without_publication_or_state_save(tmp_path):
+    tmp = checkout(tmp_path)
+    seed(tmp)
+    r = simulate("refresh.yml", tmp, {"INGEST_SKIPS": "1"}, event="workflow_dispatch")
+    assert not r["failed"], r["log"]
+    assert r["outputs"]["ingest"] == {"skipped": "1"}
+    assert r["outputs"]["refresh"] == {"skipped": "1"}
+    assert not (tmp / "data/build/history-new.json").exists()
+    assert puts(tmp) == [] and not (tmp / "release.done").exists()
 
 
 def test_refresh_build_state_over_the_cap_is_still_saved(tmp_path):
@@ -824,7 +875,9 @@ def test_p1_2_a_run_close_to_its_time_limit_skips_the_optional_uploads_and_still
     import time
     tmp = checkout(tmp_path)
     seed(tmp, generations=False, events={"ca-spills": 300})
-    r = simulate("refresh.yml", tmp, {"REFRESH_DROPS": "1", "FAKE_EPOCH": str(int(time.time()) - 88 * 60)})
+    limit = load("refresh.yml")["jobs"]["refresh"]["timeout-minutes"]
+    r = simulate("refresh.yml", tmp, {"REFRESH_DROPS": "1",
+                 "FAKE_EPOCH": str(int(time.time()) - (limit - 12) * 60)})
     assert not r["failed"], r["log"]
     assert puts(tmp) == ["put state/out.tar.gz", "put state/build.tar.gz", "put state/raw-cache.tar.gz"]
     assert "skipped" in r["log"] and "the restored state could not be held" in r["log"]
