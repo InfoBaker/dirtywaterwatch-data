@@ -102,6 +102,9 @@ class Dependencies:
         if kind == 'point':
             lat, lon, state = args
             return self.resolver.point_candidates(lat, lon, state)
+        if kind == 'ciwqs_candidates':
+            from build.ca_ciwqs_place import candidates
+            return candidates(self.resolver, *args)
         if kind == 'person':
             return S.person_shaped(args[0])
         raise ValueError('unknown placement dependency')

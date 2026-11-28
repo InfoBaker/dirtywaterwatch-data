@@ -78,6 +78,13 @@ SFPUC_JSON = "https://infrastructure.sfwater.org/lims.asmx/getBeaches"
 SFPUC_PAGE = "https://www.sfpuc.gov/programs/ocean-and-beach-monitoring"
 
 AGENCY = [
+    {"id": "ca-swrcb-esmr", "checked": "2026-11-28", "agency": "California State Water Resources Control Board",
+     "name": "California eSMR discharge monitoring archive", "channel_kind": "state_alert_page",
+     "urls": ["https://data.ca.gov/dataset/water-quality-effluent-electronic-self-monitoring-report-esmr-data"],
+     "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
+     "unmonitored_reason": "feed_ingested", "feed_source_id": "ca-swrcb-esmr", "publishes": "notices",
+     "note": "Public release of permittee monitoring results. We read reviewed combined-system, wet-weather and blending outlets. Sample-dated measurements and monthly totals retain their precision; publication can lag by months. This archive does not replace a permit's public notification channel.",
+     "sources": ["ca-swrcb-esmr"]},
     {"id": "ca-swrcb-ciwqs-spill-file", "agency": "California State Water Resources Control Board",
      "name": "California State Water Board (CIWQS sanitary sewer spill reports)", "channel_kind": "state_alert_page",
      "urls": [FILE_URL, INDEX_URL], "method": "html", "legal_basis": Q_GO, "basis_kind": "law", "monitored": False,
@@ -294,13 +301,17 @@ def cso_rows(dis: list[dict]) -> list[dict]:
         ]
     if "ca-sacramento-css" in ids:
         rows.append(finish(base(
-            id="ca-sacramento-css-cso-public-notification", operator_id="ca-sacramento-css",
+            id="ca-sacramento-css-cso-public-notification", checked="2026-11-28", operator_id="ca-sacramento-css",
             name="City of Sacramento (combined system notification)", permit="CA0079111", channel_kind="operator_page",
             urls=[], method=None, legal_basis=Q_SAC, basis_kind="permit", monitored=False, unmonitored_reason="other",
             publishes="unknown", records=False, noun="CSO public notification", sources=["ca-sacramento-css-permit"],
-            note=("No web channel found: the City notifies downstream drinking-water agencies by phone, e-mail or fax "
-                  "within 2 hours of a discharge to the Sacramento River; no public web notice of outflows or CSOs "
-                  "was found. (research/ca/report.md §2.3)"))))
+            note=("No web channel found: the City notifies downstream drinking-water agencies by email or fax when it "
+                  "discharges to surface water. The permit specifically requires a phone call to Freeport Regional Water "
+                  "Authority/Sacramento County Water Agency within two hours of discharge to the Sacramento River. "
+                  "No public web notice of outflows or CSOs "
+                  "was found. Public eSMR monitoring results are now read separately; they can arrive months later "
+                  "and do not replace the permit's notification duty. The adopted permit was checked November 28, 2026. "
+                  "(research/ca/report.md §2.3)"))))
     return rows
 
 

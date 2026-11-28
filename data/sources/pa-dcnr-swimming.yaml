@@ -1,0 +1,35 @@
+# Feed row: pipeline/ingest/pa_dcnr.py
+id: pa-dcnr-swimming
+name: Pennsylvania state park swimming notices
+url: https://services.dcnr.pa.gov/ParkAddresses/api/ParkAdvisory/get?id=6413
+homepage: https://www.pa.gov/agencies/dcnr/recreation/what-to-do/swimming
+kind: json
+level: state
+states: [PA]
+role: advisories
+event_types: [beach_advisory, beach_closure, hab_advisory]
+enabled: true
+registry_ids: ["pa-dcnr-swimming"]
+cadence: Hourly current notices; DCNR posts changes without a fixed schedule.
+license: No explicit reuse license found; public agency notices.
+attribution: Pennsylvania Department of Conservation and Natural Resources
+access: [json]
+machine_readable: true
+access_detail: >-
+  The parks' alerts pages read IsAlert and Message from this API for each park's
+  icsorg identifier. We read all 51 parks with swimming in the DCNR directory
+  (36 with beaches and 15 with pools), excluding pool schedules and unrelated
+  park notices. Current notices only; no historical export was found. The API
+  gives no structured notice IDs, dates or beach coordinates. Each failed park
+  retains its last records. Development reads answer intermittently through the
+  data-centre proxy, with the public page's Origin and Referer headers; the Mac
+  is refused directly. GitHub runner probe 46150995493 received HTTP 200.
+legal_basis: Voluntary online park notices; no law or permit requiring this API was identified.
+checked: '2026-11-28'
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description: [row.Message, cause, "previous_messages[].Message"]
+# The live API has only Message and IsAlert; no structured contact/customer keys.
+# Preserve public-record text. Dates are read only when fully stated in the notice.
+# A removed notice never supplies ended_at. A lift is not a water-safety finding.

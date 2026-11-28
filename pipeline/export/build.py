@@ -759,6 +759,9 @@ def public_event(e: dict) -> dict:
     """Preserve public source fields while separating internal repository-path notes."""
     raw, _notes = split_path_notes(strip_personal(e.get("raw") or {}))
     out = {**e, "raw": raw}
+    if e.get("source_id") == "ca-swrcb-esmr":
+        # Saved records from before sampling and incident dates were separated.
+        out["started_at"] = None
     for k in FREE_TEXT_FIELDS:
         if isinstance(out.get(k), str):
             out[k] = scrub_residence_numbers(scrub_names(out[k]))

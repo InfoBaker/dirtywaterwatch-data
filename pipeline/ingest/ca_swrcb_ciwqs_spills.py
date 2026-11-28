@@ -39,9 +39,11 @@ Which reports are shown
 Record rules
   - Key: SPILL_EVENT_ID; the file repeats a spill once per report version (an amended report keeps its earlier
     versions as rows with status Amended): the highest SPILL_REPORT_VERSION is the record, the others are listed in
-    raw._versions. Across runs a change of the tracked fields is kept in raw._revisions.
+    raw._versions. Across runs a change of the tracked fields is kept in raw._revisions. A lower source version,
+    earlier certification at the same version, or older source file cannot replace the saved correction. The file's
+    last modification is retained in raw._file_last_modified, separately from our fetch time.
   - Times are Pacific local time as typed ("MM/DD/YYYY HH:MM"), written with their offset, time_precision "minute"
-    (a start typed as midnight with no end, or with an end also at midnight, is read at day precision). A local time
+    (date-only values retain day precision; midnight with a time remains minute precision). A local time
     that happened twice or not at all at a clock change is noted (raw._time_notes).
     started_at = ESTIMATED_SPILL_START_DATE_AND_TIME; ended_at = SPILL_END_DATE_AND_TIME.
   - Status: an end at or after the start -> ended (a report not yet certified says in raw._end_basis that the end is
@@ -260,6 +262,11 @@ def parse_local(v) -> tuple[datetime | None, str | None]:
     return dt, note
 
 
+def source_precision(value) -> str:
+    """Use the supplied fields, never infer day precision from a midnight clock."""
+    return "minute" if re.search(r"\d{1,2}:\d{2}", clean(value)) else "day"
+
+
 def parse_day(v) -> date | None:
     """'11-APR-25' -> date(2025, 4, 11)."""
     m = DMY.match(clean(v))
@@ -428,6 +435,23 @@ def wdid_index(rows: list[dict] | None = None) -> dict[str, str]:
     return {p: next(iter(v)) for p, v in seen.items() if len(v) == 1}
 
 
+def report_rank(row: dict) -> tuple:
+    """Source revision order, independent of when we downloaded the file."""
+    return (version_key(row.get("version")), parse_day(row.get("final_certified_on")) or date.min)
+
+
+def older_file(file_modified: str | None, prev: dict) -> bool:
+    """Compare source file times, never fetch times; missing dates prove no order."""
+    saved = (prev.get("raw") or {}).get("_file_last_modified")
+    if not file_modified or not saved:
+        return False
+    try:
+        return datetime.fromisoformat(file_modified.replace("Z", "+00:00")) < \
+            datetime.fromisoformat(saved.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return False
+
+
 def latest(rows: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
     """(one row per spill, the highest report version; {spill id: the earlier versions})."""
     by: dict[str, list[dict]] = {}
@@ -437,7 +461,7 @@ def latest(rows: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
             by.setdefault(sid, []).append(r)
     out, earlier = [], {}
     for sid, rs in by.items():
-        rs = sorted(rs, key=lambda x: (version_key(x.get("version")), clean(x.get("final_certified_on"))))
+        rs = sorted(rs, key=report_rank)
         out.append(rs[-1])
         if len(rs) > 1:
             earlier[sid] = rs[:-1]
@@ -455,6 +479,7 @@ def build_record(row: dict, fetched_at: str, prev: dict | None, wdids: dict[str,
     raw = dict(a)
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
     raw["_first_seen_in_file"] = p_raw.get("_first_seen_in_file") or file_modified
+    raw["_file_last_modified"] = file_modified or p_raw.get("_file_last_modified")
     revs = list(p_raw.get("_revisions") or [])
     if p_raw and any(clean(p_raw.get(k)) != clean(a.get(k)) for k in TRACKED):
         revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
@@ -517,11 +542,9 @@ def _record(a: dict, base: dict, raw: dict, fetched_at: str, wdids: dict[str, st
         raw["_end_basis"] = ("no end reported: the General Order asks for the spill end only in the certified report, "
                              "due within 15 calendar days of the spill end; until then the end is not known, so none "
                              "is used")
-    precision = "minute"
-    if start is not None and (start.hour, start.minute) == (0, 0) and \
-            (end is None or implausible or (end.hour, end.minute) == (0, 0)):
-        precision = "day"
-        notes.append("the times are typed as midnight; read as dates")
+    precision = source_precision(a.get("start_at") if start else a.get("end_at"))
+    if end is not None:
+        raw["ended_at_precision"] = source_precision(a.get("end_at"))
     if notes:
         raw["_time_notes"] = notes
     raw["_time_basis"] = "Pacific local time as the file gives it, written with its UTC offset"
@@ -634,6 +657,10 @@ def build(rows: list[dict], fetched_at: str, prev_records: list[dict], wdids: di
         seen.add(eid)
         if not backfill and eid not in prev and not in_window(row, today):
             skipped += 1
+            continue
+        if eid in prev and (older_file(file_modified, prev[eid]) or
+                            report_rank(row) < report_rank(prev[eid].get("raw") or {})):
+            records.append(prev[eid])
             continue
         records.append(build_record(row, fetched_at, prev.get(eid), wdids, earlier.get(sid, []), file_modified))
     kept = 0

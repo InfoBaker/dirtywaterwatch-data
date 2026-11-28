@@ -81,11 +81,22 @@ def build(docs: dict[int, dict], fetched_at: str) -> dict:
             "outfalls": rows}
 
 
+def keep_other_cities(out: dict, previous: dict) -> dict:
+    """A NEORSD layer refresh must retain the other city registries in this file."""
+    out['outfalls'].extend(r for r in previous.get('outfalls', []) if r.get('npdes_permit') != PERMIT)
+    out['outfalls'].sort(key=lambda r: (r['npdes_permit'], r['outfall']))
+    out['count'] = len(out['outfalls'])
+    out['paired_with_epa'] = sum(bool(r.get('supersedes')) for r in out['outfalls'])
+    if previous.get('city_source_notes'):
+        out['city_source_notes'] = previous['city_source_notes']
+    return out
+
+
 def main(argv) -> int:
     files = argv[1:3] if len(argv) >= 3 else [str(RAW / "q4.json"), str(RAW / "q5.json")]
     docs = {lid: json.loads(Path(f).read_text()) for lid, f in zip(LAYERS, files)}
     fetched = datetime.fromtimestamp(Path(files[0]).stat().st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    out = build(docs, fetched)
+    out = keep_other_cities(build(docs, fetched), json.loads(OUT.read_text()) if OUT.exists() else {})
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     print(f"{out['count']} NEORSD outfalls ({out['paired_with_epa']} paired with EPA's rows) -> {OUT.relative_to(ROOT)}")
     return 0

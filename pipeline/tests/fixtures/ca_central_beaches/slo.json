@@ -1,0 +1,192 @@
+{
+  "objectIdFieldName": "FID",
+  "uniqueIdField": {
+    "name": "FID",
+    "isSystemMaintained": true
+  },
+  "globalIdFieldName": "GlobalID_2",
+  "geometryType": "esriGeometryPoint",
+  "spatialReference": {
+    "wkid": 4326,
+    "latestWkid": 4326
+  },
+  "fields": [
+    {
+      "name": "FID",
+      "type": "esriFieldTypeOID",
+      "alias": "FID",
+      "sqlType": "sqlTypeInteger",
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Station",
+      "type": "esriFieldTypeString",
+      "alias": "Station ID",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 254,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Descriptio",
+      "type": "esriFieldTypeString",
+      "alias": "Site Description",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 254,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Longitude",
+      "type": "esriFieldTypeDouble",
+      "alias": "Longitude",
+      "sqlType": "sqlTypeFloat",
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Latitude",
+      "type": "esriFieldTypeDouble",
+      "alias": "Latitude",
+      "sqlType": "sqlTypeFloat",
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Station_Na",
+      "type": "esriFieldTypeString",
+      "alias": "Station Name",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 50,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "GlobalID_2",
+      "type": "esriFieldTypeGlobalID",
+      "alias": "GlobalID_2",
+      "sqlType": "sqlTypeOther",
+      "length": 38,
+      "domain": null,
+      "defaultValue": "NEWID() WITH VALUES"
+    },
+    {
+      "name": "Status",
+      "type": "esriFieldTypeString",
+      "alias": "Current Beach Status",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "domain": {
+        "type": "codedValue",
+        "name": "BeachEdit_Status_5cb5ed3c-ebb6-4b4e-9961-4900c1c85ecf",
+        "codedValues": [
+          {
+            "name": "Beach Open",
+            "code": "Beach Open"
+          },
+          {
+            "name": "Beach Health Advisory",
+            "code": "Beach Health Advisory"
+          },
+          {
+            "name": "Rain Advisory",
+            "code": "Rain Advisory"
+          },
+          {
+            "name": "Beach Closed",
+            "code": "Beach Closed"
+          },
+          {
+            "name": "Other Advisory",
+            "code": "Other Advisory"
+          }
+        ]
+      },
+      "defaultValue": "Beach Open"
+    },
+    {
+      "name": "AdvisoryMessage",
+      "type": "esriFieldTypeString",
+      "alias": "Advisory Message",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "domain": {
+        "type": "codedValue",
+        "name": "BeachEdit_AdvisoryMessage_21c57942-64d1-4074-8330-bf58c14f0848",
+        "codedValues": [
+          {
+            "name": "Beach Open: There is no advisory for this beach sampling site.",
+            "code": "Beach Open"
+          },
+          {
+            "name": "Beach Health Advisory: Due to the presence of elevated levels of bacteria, the San Luis Obispo County Health Department advises that ocean water contact be avoided at this time.  ",
+            "code": "Beach Health Advisory"
+          },
+          {
+            "name": "Countywide Rain Advisory: A countywide rain advisory applies to all beaches and bays in San Luis Obispo County (not just to beaches with beach water quality sampling sites).  The San Luis Obispo County Health Department advises that ocean water contact be avoided during and 72 hours following significant rain events.\u00a0 Rainstorm runoff is known to transport high levels of bacteria.\u00a0",
+            "code": "Countywide Rain Advisory"
+          },
+          {
+            "name": "Beach Closed: Due to a confirmed sewage release, the San Luis Obispo County Health Department advises that contact with ocean water and/or wet sand at this location poses a potential health threat.   Water contact activities are prohibited at this time.  ",
+            "code": "Beach Closed"
+          },
+          {
+            "name": "Other Advisory: This is a special beach advisory.  ",
+            "code": "Other Advisory"
+          }
+        ]
+      },
+      "defaultValue": null,
+      "description": "{\"value\":\"Canned advisory messaging\",\"fieldValueType\":\"\"}"
+    },
+    {
+      "name": "AdvisoryNotes",
+      "type": "esriFieldTypeString",
+      "alias": "Advisory Notes",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "domain": null,
+      "defaultValue": "There are no advisory notes at this time.",
+      "description": "{\"value\":\"A place to enter detailed advisory information for the \\\"Other Advisory\\\" beach status category as well as standard advisories.\",\"fieldValueType\":\"\"}"
+    }
+  ],
+  "features": [
+    {
+      "attributes": {
+        "FID": 1,
+        "Station": "OCB13",
+        "Descriptio": "350 yds north of Pier Ave",
+        "Longitude": null,
+        "Latitude": 35.10839,
+        "Station_Na": "Oceano Beach 13",
+        "GlobalID_2": "fda31a39-5ce2-413c-a2f2-f5df5cb67adb",
+        "Status": "Beach Open",
+        "AdvisoryMessage": "Beach Open",
+        "AdvisoryNotes": "There are no advisory notes at this time."
+      },
+      "geometry": {
+        "x": -120.63243097956592,
+        "y": 35.108394649931725
+      }
+    },
+    {
+      "attributes": {
+        "FID": 2,
+        "Station": "OCB12",
+        "Descriptio": "Pier Ave",
+        "Longitude": null,
+        "Latitude": 35.10536,
+        "Station_Na": "Oceano Beach 12",
+        "GlobalID_2": "d5073888-68fd-466b-ba32-996e6b964fcb",
+        "Status": "Beach Open",
+        "AdvisoryMessage": "Beach Open",
+        "AdvisoryNotes": "There are no advisory notes at this time."
+      },
+      "geometry": {
+        "x": -120.63170557470266,
+        "y": 35.10535471730176
+      }
+    }
+  ]
+}

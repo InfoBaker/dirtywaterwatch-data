@@ -230,7 +230,17 @@ def load_crosswalk() -> dict:
             cw[row["portal_waterBody"].strip().upper()] = v
             if "@" not in row["portal_waterBody"]:      # NAME@TOWN rows: the name in that town only (resolve_water)
                 cw.setdefault("N:" + norm_name(row["portal_waterBody"]), v)
+            else:                                       # and its normalised form, for 'Inner harbor (SSO 009)'
+                name, _, town = row["portal_waterBody"].rpartition("@")
+                cw.setdefault(f"N:{norm_name(name)}@{norm_name(town)}", v)
     return cw
+
+
+def name_forms(text: str) -> list[str]:
+    """The normalised waterbody text, then the same with its parenthetical notes dropped: Gloucester's portal text
+    'Inner harbor (SSO 009)' is the name 'INNER HARBOR' with the outfall in brackets (2026-11-28)."""
+    forms = [norm_name(text), norm_name(re.sub(r"\([^)]*\)", " ", str(text)))]
+    return [f for f in dict.fromkeys(forms) if f]
 
 
 def load_waters() -> dict:
@@ -358,8 +368,12 @@ def resolve_water(texts: list[tuple[str, str]], town: str | None, echo_rec: dict
         if blank(text):
             continue
         key = str(text).strip().upper()
-        # a NAME@TOWN row decides first: one name is several waters across the state (Springfield's Mill River)
-        hit = (cw.get(f"{key}@{town.strip().upper()}") if town else None) or cw.get(key) or cw.get("N:" + norm_name(text))
+        forms = name_forms(text)
+        # a NAME@TOWN row decides first: one name is several waters across the state (Springfield's Mill River,
+        # the Inner Harbor of Boston and of Gloucester); a bare generic name's own row has no slug
+        hit = ((cw.get(f"{key}@{town.strip().upper()}")
+                or next((cw[k] for f in forms if (k := f"N:{f}@{norm_name(town)}") in cw), None)) if town else None) \
+            or cw.get(key) or next((cw[k] for f in forms if (k := "N:" + f) in cw), None)
         if hit:
             slug, conf, why = hit
             if slug:
@@ -380,7 +394,7 @@ def resolve_water(texts: list[tuple[str, str]], town: str | None, echo_rec: dict
         if blank(text):
             continue
         key = str(text).strip().upper()
-        if key in cw or ("N:" + norm_name(text)) in cw:
+        if key in cw or any(("N:" + f) in cw for f in name_forms(text)):
             continue  # the crosswalk already decided this name has no slug
         names = [norm_name(text)]
         tail = re.split(r"\b(?:TO THE|TO)\b", norm_name(text))

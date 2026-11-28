@@ -30,11 +30,18 @@ def station_id(value):
     return re.sub(r'^DPH-?0*(\d+)', r'DPH\1', value)
 
 
-def snapshot(source, rows, updated, previous, fetched, url, authority):
+def snapshot(source, rows, updated, previous, fetched, url, authority, *, county='Los Angeles', complete=False):
     records = {r['event_id']: copy.deepcopy(r) for r in previous}
     active = {r['raw']['station_id']: r for r in records.values()
               if not r['raw'].get('_unlisted_since')}
+    seen = {r['station_id'] for r in rows}
+    if complete:
+        for sid, old in active.items():
+            if sid not in seen:
+                old['raw'].setdefault('_unlisted_since', fetched)
+                old['raw']['observation_end_basis'] = 'Our first read that no longer listed this station; the source gives no lifting time.'
     for row in rows:
+        row_updated = row.get('updated_at', updated)
         sid = row['station_id']
         old = active.get(sid)
         status = row['status']
@@ -46,7 +53,7 @@ def snapshot(source, rows, updated, previous, fetched, url, authority):
         if not on:
             continue
         if old:
-            old['source_updated_at'] = updated
+            old['source_updated_at'] = row_updated
             old['fetched_at'] = fetched
             old['raw'].update(row=row, cause=row.get('cause'), _last_seen_in_source=fetched)
             continue
@@ -55,10 +62,10 @@ def snapshot(source, rows, updated, previous, fetched, url, authority):
         rec = event(source_id=source, source_record_id=f'map-{sid}-{key}', event_type=kind,
                     status='advisory_active', outfall_name=row['name'], waterbody_text=row['name'],
                     lat=row.get('lat'), lon=row.get('lon'), coord_source='source' if row.get('lat') is not None else None,
-                    started_at=None, ended_at=None, reported_at=None, published_at=updated,
-                    source_updated_at=updated, time_precision=row.get('update_precision', 'day'), fetched_at=fetched,
+                    started_at=None, ended_at=None, reported_at=None, published_at=row.get('published_at', row_updated),
+                    source_updated_at=row_updated, time_precision=row.get('update_precision', 'day'), fetched_at=fetched,
                     authority=authority, source_url=url, advice_text=row.get('cause') or status,
-                    raw={'state': 'CA', 'county': 'Los Angeles', 'time_zone': TZ, 'station_id': sid,
+                    raw={'state': 'CA', 'county': county, 'time_zone': TZ, 'station_id': sid,
                          'row': row, 'cause': row.get('cause'), 'source_status': status,
                          'observed_since': fetched, '_first_seen_at': fetched, '_last_seen_in_source': fetched,
                          'publication_basis': 'The source dates this status snapshot; it gives no advisory start time.',

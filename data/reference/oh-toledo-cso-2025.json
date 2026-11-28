@@ -1,0 +1,220 @@
+{
+  "source_url": "https://cdn.toledo.oh.gov/uploads/documents/Public-Utilities/CSO/2025-City-of-Toledo-Annual-CSO-Report.pdf",
+  "sha256": "d6855977535e2cdafcd9afc0c6b3692769c00f291f10cb931a45ee293ed44490",
+  "year": 2025,
+  "published_at": "2026-05-01",
+  "method": "Table 1 transcribed from the image-only PDF and visually checked on 2026-11-28. Read only when the downloaded PDF matches this SHA-256; changed scans require review.",
+  "rows": [
+    {
+      "outfall_id": "004",
+      "description": "Paine Ave. and Front St.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "5",
+      "volume_mg": "0.11",
+      "page": 3
+    },
+    {
+      "outfall_id": "005",
+      "description": "Dearborn Ave. and Front St.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "5",
+      "volume_mg": "43.62",
+      "page": 3
+    },
+    {
+      "outfall_id": "006",
+      "description": "Main St., north of bridge,",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "7",
+      "volume_mg": "43.05",
+      "page": 3
+    },
+    {
+      "outfall_id": "007",
+      "description": "Nevada and Miami St.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "9",
+      "volume_mg": "58.75",
+      "page": 3
+    },
+    {
+      "outfall_id": "008",
+      "description": "Fassett St. and Miami St.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "6",
+      "volume_mg": "0.67",
+      "page": 3
+    },
+    {
+      "outfall_id": "009",
+      "description": "Oakdale Ave. and Miami St.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "2",
+      "volume_mg": "30.31",
+      "page": 3
+    },
+    {
+      "outfall_id": "011",
+      "description": "East Side P.S.",
+      "receiving_water": "East Side Maumee River",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 3
+    },
+    {
+      "outfall_id": "023",
+      "description": "Columbus St. and Summit St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "3",
+      "volume_mg": "5.20",
+      "page": 3
+    },
+    {
+      "outfall_id": "027",
+      "description": "Locust St. below Summit St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 3
+    },
+    {
+      "outfall_id": "028",
+      "description": "Jackson below Summit St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 4
+    },
+    {
+      "outfall_id": "029",
+      "description": "Adams St. below Summit St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 4
+    },
+    {
+      "outfall_id": "030",
+      "description": "Jefferson below Summit St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 4
+    },
+    {
+      "outfall_id": "031",
+      "description": "Monroe St. below Summit St",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "4",
+      "volume_mg": "0.29",
+      "page": 4
+    },
+    {
+      "outfall_id": "033",
+      "description": "Maumee Ave. and Orchard St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "2",
+      "volume_mg": "0.74",
+      "page": 4
+    },
+    {
+      "outfall_id": "042",
+      "description": "Erie St., south of Hamilton,",
+      "receiving_water": "Swan Creek",
+      "occurrences": "1",
+      "volume_mg": "0.02",
+      "page": 4
+    },
+    {
+      "outfall_id": "043",
+      "description": "Hamilton & Anthony Wayne Trail",
+      "receiving_water": "Swan Creek",
+      "occurrences": "3",
+      "volume_mg": "23.80",
+      "page": 4
+    },
+    {
+      "outfall_id": "045",
+      "description": "Ewing St. and Hamilton",
+      "receiving_water": "Swan Creek",
+      "occurrences": "0",
+      "volume_mg": "0",
+      "page": 4
+    },
+    {
+      "outfall_id": "046",
+      "description": "Hawley St., south of bridge",
+      "receiving_water": "Swan Creek",
+      "occurrences": "2",
+      "volume_mg": "0.20",
+      "page": 4
+    },
+    {
+      "outfall_id": "047",
+      "description": "Pere West, east of Gibbons St.",
+      "receiving_water": "Swan Creek",
+      "occurrences": "2",
+      "volume_mg": "1.65",
+      "page": 5
+    },
+    {
+      "outfall_id": "048",
+      "description": "Hillside and Chester St.",
+      "receiving_water": "Swan Creek",
+      "occurrences": "1",
+      "volume_mg": "0.35",
+      "page": 5
+    },
+    {
+      "outfall_id": "061",
+      "description": "Lagrange St. and Manhattan Blvd.",
+      "receiving_water": "Ottawa River",
+      "occurrences": "3",
+      "volume_mg": "3.47",
+      "page": 5
+    },
+    {
+      "outfall_id": "062",
+      "description": "Windermere and Manhattan Blvd.",
+      "receiving_water": "Ottawa River",
+      "occurrences": "3",
+      "volume_mg": "19.24",
+      "page": 5
+    },
+    {
+      "outfall_id": "065",
+      "description": "Ayers Ave. and South Cove Blvd.",
+      "receiving_water": "Ottawa River",
+      "occurrences": "2",
+      "volume_mg": "4.32",
+      "page": 5
+    },
+    {
+      "outfall_id": "068",
+      "description": "Lagrange and Water St.",
+      "receiving_water": "West Side Maumee River",
+      "occurrences": "1",
+      "volume_mg": "2.14",
+      "page": 5
+    },
+    {
+      "outfall_id": "069",
+      "description": "NE of Champion and Walbridge Ave.",
+      "receiving_water": "Swan Creek",
+      "occurrences": "1",
+      "volume_mg": "2.00",
+      "page": 5
+    }
+  ],
+  "historical_receiving_waters": [
+    {
+      "outfall_id": "026",
+      "description": "Magnolia St. and Summit St.",
+      "receiving_water": "West-side Maumee River",
+      "source_url": "https://cdn.toledo.oh.gov/uploads/documents/Public-Utilities/CSO/2019-City-of-Toledo-Annual-Combined-Sewer-Overflow-Report.pdf",
+      "page": 3,
+      "sha256": "c06134722222212660d9eda8c6e962402c77f6a70550b8d2e074d820a953f1c9",
+      "method": "2019 annual report Table 1, visually checked on 2026-11-28. Receiving-water reference only; no additional annual event imported."
+    }
+  ]
+}

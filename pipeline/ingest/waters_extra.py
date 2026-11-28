@@ -124,7 +124,8 @@ CHECKPOINT_EVERY = 3
 # name, state, kind, search box (south, west, north, east), towns from the reports; optional:
 # osm_names (other OSM names), aliases (names in the reports), slug, split (states), skip (reason),
 # exclude (OSM ids of same-named waters in the box that are not this one), continue_on (way ids of
-# a lower reach OSM names otherwise; only the part below the junction is kept), note.
+# a lower reach OSM names otherwise; only the part below the junction is kept), not_aliases (OSM names searched
+# for the shape but too generic to name this water in a report: another town's harbor), note.
 MOUNT_HOPE_COAST = {"cut_names": ["Mount Hope Bridge", "Sakonnet River Bridge", "Braga"]}
 
 SPECS: list[dict] = [
@@ -237,6 +238,7 @@ SPECS: list[dict] = [
     dict(name="Little River", state="MA", kind="river", towns=["Haverhill"], box=(42.76, -71.13, 42.88, -71.04)),
     dict(name="Boston Inner Harbor", state="MA", kind="bay", towns=["Boston"], box=(42.33, -71.08, 42.40, -70.98),
          osm_names=["Inner Harbor"], aliases=["Little Mystic Channel", "Reserved Channel"],
+         not_aliases=["Inner Harbor"],   # Gloucester's and Falmouth's reports say "Inner Harbor" for their own
          coast={"anchor": (-71.042, 42.362),
                 "cut_names": ["Tobin", "McArdle", "Chelsea Street Bridge", "Charlestown Bridge", "Northern Avenue",
                               "Moakley"],
@@ -765,7 +767,8 @@ def build_record(spec: dict, d: dict, states: States, ne: list[dict]) -> dict | 
         "length_km": round(length_km(geom), 2) if use == "lines" else None,
         "launches": [],
         "advisories": [],
-        "aliases": list(dict.fromkeys(list(spec.get("osm_names") or []) + list(spec.get("aliases") or []))),
+        "aliases": [a for a in dict.fromkeys(list(spec.get("osm_names") or []) + list(spec.get("aliases") or []))
+                    if a not in (spec.get("not_aliases") or [])],
         "source": "osm",
         "osm": sorted(ids, key=lambda x: (x[0], int(x[1:]))),
         "osm_timestamp": (d.get("osm3s") or {}).get("timestamp_osm_base"),

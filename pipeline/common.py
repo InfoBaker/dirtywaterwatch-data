@@ -534,6 +534,12 @@ def system_wide_advisory(ev: dict) -> bool:
     return raw.get("advisory_scope") == "system-wide"
 
 
+def monitoring_only(rec: dict) -> bool:
+    """Monitoring evidence without incident timing, including older saved eSMR records."""
+    return (rec.get("source_id") == "ca-swrcb-esmr"
+            or (rec.get("raw") or {}).get("monitoring_only") is True)
+
+
 def no_discharge_notice(rec: dict) -> bool:
     """A notice that says no discharge happened (raw.kind "all_clear": Manchester's "no CSO activations during the
     past 12 hours" post and e-mail, ingest/nh_permittees.py and ingest/mail/manchester.py). It is kept in its source's

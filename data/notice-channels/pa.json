@@ -159,6 +159,34 @@
    "barrier": null
   },
   {
+   "id": "pa-dcnr-swimming",
+   "state": "PA",
+   "operator_id": null,
+   "agency": "Pennsylvania Department of Conservation and Natural Resources",
+   "name": "DCNR park swimming notices",
+   "permit": null,
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://services.dcnr.pa.gov/ParkAddresses/api/ParkAdvisory/get?id=6413"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "pa-dcnr-swimming",
+   "publishes": "notices",
+   "note": "Voluntary notices on individual park alerts pages, read through their JSON API for all 51 parks with swimming. No law or permit naming this web channel was identified. Pool schedules and unrelated park notices are excluded.",
+   "checked": "2026-11-28",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Park swimming notice",
+   "sources": [
+    "pa-dcnr-swimming"
+   ],
+   "barrier": null
+  },
+  {
    "id": "pa-delaware-riverkeeper",
    "state": "PA",
    "operator_id": null,

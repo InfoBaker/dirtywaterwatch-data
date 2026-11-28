@@ -409,6 +409,15 @@ _mt_density.with_record = True
 
 
 SOURCES: dict[str, dict] = {
+    "ca-swrcb-esmr": {"duration_text": text("duration_text"), "notes": text("comments"),
+                      "description": text("date_basis"),
+                      "location_description": text("location_description")},
+    "ca-ventura-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-santa-barbara-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-slo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "ca-san-mateo-beach": {"cause": text("cause"), "location_description": text("row.attributes.Descriptio", "row.section"), "source_status": text("source_status"), "result_observed_at": text("observed_since")},
+    "pa-dcnr-swimming": {"cause": text("cause"),
+                          "location_description": joined(text("park_name"), text("beach_name"))},
     "ca-sdcounty-beachinfo": {"cause": text("cause"),
                                "town": text("row.City.Label"),
                                "location_description": text("row.Site.LocationName")},
@@ -502,10 +511,31 @@ SOURCES: dict[str, dict] = {
                     "overflow_point": text("sewage[].component"), "town": text("report.city")},
     "ga-epd-spills": {"cause": text("row.cause"), "overflow_point": text("row.spill_source"), "town": text("row.city")},
     "wa-ecology-sewage-spills": {"duration_text": with_unit("row.final_event_duration_hours", "hours", singular="hour")},
+    "oh-euclid-cso-notification": {
+        "location_description": joined(text("source.dischargeLocation"), text("source.publicAccessArea")),
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"))},
+    "oh-defiance-cso": {
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"))},
+    "oh-sandusky-cso-notices": {
+        "cause": text("cause"), "report_kind": text("notice_kind"),
+        "duration_text": with_unit("duration_hours", "hours", singular="hour"),
+        "location_description": text("public_access_areas"),
+        "notes": joined(text("time_note"), text("status_time_basis"), text("source_time_issue"), text("outfall_scope"))},
     "oh-bowling-green-cso-events": {"rainfall_in": plain_inches("row.RAINFALL_BEFORE_EVENT"),
                                     "rainfall_label": lambda raw: "Rainfall before the event" if plain_inches("row.RAINFALL_BEFORE_EVENT")(raw) else None},
     "oh-clyde-cso-notification": {"cause": text("row.cause"), "rainfall_in": plain_inches("row.rain_total_in"),
                                   "rainfall_label": lambda raw: "Total rainfall" if plain_inches("row.rain_total_in")(raw) else None},
+    "oh-akron-cso-notifications": {
+        "report_kind": text("report_label"),
+        "cause": joined(text("cause"), text("dry_weather_reports[].cause"),
+                        text("daily_reports[].dry_weather_reports[].cause")),
+        "duration_text": with_unit("duration_h", "hours", singular="hour"),
+        "notes": joined(text("time_note"), text("daily_report_summary"))},
+    "oh-toledo-cso": {
+        "report_kind": text("report_label"), "cause": text("cause"),
+        "duration_text": lambda raw: (str(raw["duration_minutes"]) + (" minute" if str(raw["duration_minutes"]) == "1" else " minutes")) if raw.get("duration_minutes") is not None else None,
+        "volume_method": text("volume_note"), "location_description": text("location_description"),
+        "notes": text("time_note")},
     "oh-msdgc-cso-activity-map": {"source_status": text("source_status"),
                                      "confirmation_method": text("confirmation_method"),
                                      "notes": text("source_words")},

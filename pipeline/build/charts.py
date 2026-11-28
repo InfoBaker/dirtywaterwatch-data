@@ -62,9 +62,9 @@ from datetime import UTC, datetime, timedelta
 from build.status import annotate_beach_reasons
 from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, COARSE_PRECISION, DISCHARGE_TYPES, LOCAL, POINT_ADVISORY_TYPES,
                           colours_whole_water, point_extent_only, end_not_credible, event_intervals, event_state, find_duplicates,
-                          future_start, load_events, live_waters, load_rules, load_waters, make_resolver, parse_time, resolve_revisions)
+                          future_start, load_events, live_waters, load_rules, load_waters, make_resolver, no_release, parse_time, resolve_revisions)
 from common import (BUILD_DIR, DATA_DIR, OUT_DIR, discharger_alias_map, now_iso, read_json, rules_live_states,
-                    system_wide_advisory, write_json)
+                    system_wide_advisory, monitoring_only, write_json)
 from common import error_detail
 
 CHARTS_DIR = OUT_DIR / "charts"
@@ -123,6 +123,7 @@ STATUS_LABEL = "Discharge or advisory reported"
 
 # Public names, spelled out (the chart footers and caveats are public copy: public-copy review 2026-11-02).
 SOURCE_LABEL = {
+    "ca-swrcb-esmr": "California State Water Resources Control Board eSMR monitoring results",
     "ma-massdep": "Massachusetts Department of Environmental Protection sewage notification portal",
     "vt-dec": "Vermont Department of Environmental Conservation sewage overflow page",
     "ct-deep": "Connecticut Department of Energy and Environmental Protection sewage overflow dashboard",
@@ -177,6 +178,7 @@ VOLUME_NOTE_ALWAYS = {"me-cbep-portland-cso"}
 # EPA's per-state DMR files (ingest/echo_dmr_cso_states.py): one note for every state they cover
 STATE_FILE_TOTAL_NOTE = ("Monthly figures each operator files for each combined sewer outlet (number of discharges, hours and million gallons in discharge monitoring reports, published by the U.S. Environmental Protection Agency weeks after the month). They are shown here and never added to the discharge counts. A figure filed only as a daily maximum, an average or a rate is not a monthly total and is left out of these sums. A month with no row is one with no discharge or no report, which the reports do not tell apart, so it is left blank, never shown as zero.")
 TOTAL_NOTES = {
+    "ca-swrcb-esmr": "Monthly monitoring results are shown separately from records with sampling dates and are never added to incident counts. Missing months mean no result was found, not zero discharges.",
     "me-dep-cso-annual": "Maine's Department of Environmental Protection reports one total per community and year, for all of its combined sewer outlets; the total is shown in full on each water the community's outlets reach. Event-days: calendar days with any combined sewer discharge in the community.",
     "echo-cso-dmr-monthly": "Monthly totals each operator files with the U.S. Environmental Protection Agency for each outlet (discharge monitoring reports). They describe the same discharges the state notices report, so they are shown here and never added to the discharge counts. A month with no row counts as zero inside the date range.",
     "nh-permittees": "Portsmouth publishes monthly combined sewer overflow volumes for each outlet, not individual discharges.",
@@ -318,6 +320,16 @@ def report_class(ev: dict) -> tuple[str | None, str | None]:
 
 def when(ev: dict) -> datetime | None:
     return parse_time(ev.get("started_at")) or parse_time(ev.get("reported_at")) or parse_time(ev.get("published_at"))
+
+
+def total_date(ev: dict):
+    if monitoring_only(ev):
+        sampled = ev.get("sampled_at") or ev.get("started_at")
+        if ev.get("time_precision") == "month" and sampled:
+            # Chart bins follow the source calendar month, including late Pacific clocks.
+            return parse_time(sampled[:7] + "-01")
+        return parse_time(sampled)
+    return parse_time(ev.get("started_at"))
 
 
 def is_total(ev: dict) -> bool:
@@ -482,11 +494,15 @@ def gather(data: Data):
     stats = Counter()
     # 1. candidates
     disch_sources = {ev.get("source_id") for ev in data.events
-                     if ev.get("event_type") in DISCHARGE_TYPES and not is_total(ev)}
+                     if ev.get("event_type") in DISCHARGE_TYPES and not is_total(ev) and not monitoring_only(ev)}
     cands = []
     for ev in data.events:
         eid = ev["event_id"]
         et = ev.get("event_type") or "unknown"
+        if monitoring_only(ev):
+            stats["monitoring_only"] += 1
+            data.dropped[eid] = "monitoring_only"
+            continue
         if is_total(ev) or system_wide_advisory(ev):
             continue            # a system-wide advisory is counted with the advisories, never as a discharge
         if (ev.get("raw") or {}).get("_advice_not_a_discharge") is True:
@@ -503,6 +519,10 @@ def gather(data: Data):
             data.dropped[eid] = "duplicate"
             continue
         eff = data.effective.get(eid, ev)
+        if eff.get("source_id") in ("oh-akron-cso-notifications", "oh-toledo-cso") and no_release(eff):
+            stats["no_release"] += 1
+            data.dropped[eid] = "no_release"
+            continue
         if when(eff) is None:
             stats["undated"] += 1
             data.dropped[eid] = "undated"
@@ -606,6 +626,8 @@ def gather(data: Data):
 
     # totals
     for ev in data.events:
+        if monitoring_only(ev) and (ev.get("raw") or {}).get("discharged") is False:
+            continue
         if not is_total(ev) or ev["event_id"] in data.superseded:
             continue
         st = event_state(ev)
@@ -773,7 +795,7 @@ def total_measures(ev: dict) -> dict[str, float]:
 
 # monthly-total sources whose missing periods and missing measures are null in the totals chart, not zero
 # (Indiana's DMR totals, re-review 2026-11-14 P2-5); every other source's series are as before
-UNKNOWN_IS_NULL_SOURCES = frozenset({"in-echo-dmr-cso",
+UNKNOWN_IS_NULL_SOURCES = frozenset({"ca-swrcb-esmr", "in-echo-dmr-cso",
                                      # EPA's per-state DMR files (ingest/echo_dmr_cso_states.py): the same reports
                                      "oh-echo-dmr-cso", "ky-echo-dmr-cso", "il-echo-dmr-cso", "tn-echo-dmr-cso",
                                      "ks-echo-dmr-cso", "ga-echo-dmr-cso", "ma-echo-dmr-cso-files"})
@@ -1134,17 +1156,17 @@ def build_entity(bucket: Bucket, data: Data, spans: dict, per: dict, name: str |
     for ev in bucket.totals:
         groups[(ev.get("source_id"), "year" if ev.get("time_precision") == "year" or ev.get("event_type") == "annual_total" else "month")].append(ev)
     for (sid, period), evs in sorted(groups.items()):
-        starts = [parse_time(e.get("started_at")) for e in evs if parse_time(e.get("started_at"))]
+        starts = [total_date(e) for e in evs if total_date(e)]
         if not starts:
             continue
         lo = min(starts)
-        hi = max(parse_time(e.get("ended_at")) or parse_time(e.get("started_at")) for e in evs if parse_time(e.get("started_at")))
+        hi = max(parse_time(e.get("ended_at")) or total_date(e) for e in evs if total_date(e))
         if period == "year":
             x = [str(y) for y in range(local(lo).year, local(hi).year + 1)]
-            keyf = lambda e: str(local(parse_time(e["started_at"])).year)
+            keyf = lambda e: str(local(total_date(e)).year)
         else:
             x = month_range(local(lo).year, local(lo).month, local(hi).year, local(hi).month)
-            keyf = lambda e: month_key(parse_time(e["started_at"]))
+            keyf = lambda e: month_key(total_date(e))
         xi = {k: i for i, k in enumerate(x)}
         nx = len(x)
         meas = defaultdict(lambda nx=nx: [0.0] * nx)

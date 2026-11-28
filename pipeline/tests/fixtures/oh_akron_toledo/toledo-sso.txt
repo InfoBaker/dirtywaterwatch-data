@@ -1,0 +1,145 @@
+358                                Swan Creek                       MH# 27810 Behind 3003 Airport Hwy North Side of Swan
+359                                Swan Creek                       Portable SSO from emergency pump hose change out near Arlington & Francis7/1/2025SSO Annual Report  - Data Entry Spreadsheet
+
+
+     Permit Number          2PF00000OD
+
+      Facility Name         City of Toledo Bayview Park, Toledo, Ohio, Lucas County
+
+    Reporting Period
+          From:             1/1/2025                                     To:                 12/31/2025
+
+Table 2: SSO Event Information
+       Event Date             Identification Number              Receiving Water               Volume (millions of gallons)
+                 4/2/2025   348                          Swan Creek                                                       0.015
+                 4/2/2025   349                          Heilman Ditch                                                   0.0075
+                 4/2/2025   349                          Heilman Ditch                                                    0.005
+                 4/3/2025   350                          Hill Ditch                                                       0.001
+                 4/3/2025   349                          Heilman Ditch                                                   0.0075
+                 4/3/2025   349                          Heilman Ditch                                                   0.0075
+                 4/3/2025   348                          Swan Creek                                                       0.015
+                 4/4/2025   351                          Delaware Creek                                                     0.02
+                 5/5/2025   348                          Swan Creek                                                         0.29
+                 5/5/2025   349                          Heilman Ditch                                                    0.002
+                 5/5/2025   349                          Heilman Ditch                                                    0.002
+                 5/5/2025   352                          Delaware Creek                                                   0.001
+                 5/5/2025   353                          Heilman Ditch                                                      0.01
+                 5/5/2025   354                          Delaware Creek                                                  0.0014
+                 5/6/2025   348                          Swan Creek                                                         0.29
+                 5/6/2025   349                          Heilman Ditch                                                    0.002
+                 5/6/2025   349                          Heilman Ditch                                                    0.002
+                 5/6/2025   353                          Heilman Ditch                                                      0.01
+                 5/6/2025   354                          Delaware Creek                                                   0.001
+                 5/7/2025   348                          Swan Creek                                                         0.29
+                 5/7/2025   355                          Heilman Ditch                                                      0.01
+                 5/7/2025   356                          Delaware Creek                                                     0.29
+                 5/7/2025   354                          Delaware Creek                                                  0.0014 5/8/2025   348                          Swan Creek                                                       0.29
+ 5/8/2025   355                          Heilman Ditch                                                    0.01
+ 5/8/2025   356                          Delaware Creek                                                   0.29
+ 5/8/2025   354                          Delaware Creek                                                0.0014
+ 5/9/2025   348                          Swan Creek                                                       0.29
+ 5/9/2025   355                          Heilman Ditch                                                    0.01
+ 5/9/2025   356                          Delaware Creek                                                   0.29
+ 5/9/2025   354                          Delaware Creek                                                0.0014
+5/10/2025   348                          Swan Creek                                                       0.29
+5/10/2025   355                          Heilman Ditch                                                    0.01
+5/10/2025   356                          Delaware Creek                                                   0.29
+5/10/2025   354                          Delaware Creek                                                0.0014
+5/11/2025   355                          Heilman Ditch                                                    0.01
+5/11/2025   354                          Delaware Creek                                                0.0014
+5/12/2025   355                          Heilman Ditch                                                    0.01
+5/12/2025   354                          Delaware Creek                                                0.0014
+5/13/2025   355                          Heilman Ditch                                                    0.01
+5/13/2025   354                          Delaware Creek                                                0.0014
+5/14/2025   348                          Swan Creek                                                       0.29
+5/14/2025   355                          Heilman Ditch                                                    0.01
+5/14/2025   349                          Heilman Ditch                                                   0.002
+5/14/2025   349                          Heilman Ditch                                                   0.002
+5/14/2025   356                          Delaware Creek                                                   0.29
+5/14/2025   354                          Delaware Creek                                                0.0014
+5/15/2025   348                          Swan Creek                                                       0.29
+5/15/2025   355                          Heilman Ditch                                                    0.01
+5/15/2025   349                          Heilman Ditch                                                   0.002
+5/15/2025   349                          Heilman Ditch                                                   0.002
+5/15/2025   356                          Delaware Creek                                                   0.29
+5/15/2025   354                          Delaware Creek                                                0.0014
+5/16/2025   348                          Swan Creek                                                       0.29
+5/16/2025   356                          Delaware Creek                                                   0.29
+5/17/2025   348                          Swan Creek                                                       0.29
+5/17/2025   356                          Delaware Creek                                                   0.295/18/2025   348                         Swan Creek                                                       0.29
+5/18/2025   356                         Delaware Creek                                                   0.29
+5/21/2025   348                         Swan Creek                                                       0.29
+5/21/2025   356                         Delaware Creek                                                   0.29
+5/22/2025   348                         Swan Creek                                                       0.29
+5/22/2025   356                         Delaware Creek                                                   0.29
+5/22/2025   354                         Delaware Creek                                                 0.0014
+5/23/2025   348                         Swan Creek                                                       0.29
+5/23/2025   356                         Delaware Creek                                                   0.29
+5/25/2025   348                         Swan Creek                                                       0.29
+5/25/2025   357                         Delaware Creek                                                 0.0014
+5/25/2025   356                         Delaware Creek                                                   0.29
+5/25/2025   354                         Delaware Creek                                                 0.0014
+5/26/2025   348                         Swan Creek                                                       0.29
+5/26/2025   357                         Delaware Creek                                                 0.0014
+5/26/2025   356                         Delaware Creek                                                   0.29
+5/26/2025   354                         Delaware Creek                                                 0.0014
+5/27/2025   348                         Swan Creek                                                       0.29
+5/27/2025   357                         Delaware Creek                                                 0.0014
+5/27/2025   356                         Delaware Creek                                                   0.29
+5/27/2025   354                         Delaware Creek                                                 0.0014
+5/28/2025   348                         Swan Creek                                                       0.29
+5/28/2025   357                         Delaware Creek                                                 0.0014
+5/28/2025   356                         Delaware Creek                                                   0.29
+5/28/2025   354                         Delaware Creek                                                 0.0014
+5/29/2025   348                         Swan Creek                                                       0.29
+5/29/2025   357                         Delaware Creek                                                 0.0014
+5/29/2025   356                         Delaware Creek                                                   0.29
+5/29/2025   354                         Delaware Creek                                                 0.0014
+5/30/2025   348                         Swan Creek                                                       0.29
+5/30/2025   357                         Delaware Creek                                                 0.0014
+5/30/2025   356                         Delaware Creek                                                   0.29
+5/30/2025   354                         Delaware Creek                                                 0.0014
+5/31/2025   348                         Swan Creek                                                       0.295/31/2025   357                         Delaware Creek                                                 0.0014
+5/31/2025   356                         Delaware Creek                                                    0.29
+5/31/2025   354                         Delaware Creek                                                 0.0014
+ 6/1/2025   348                         Swan Creek                                                        0.29
+ 6/1/2025   357                         Delaware Creek                                                 0.0014
+ 6/1/2025   356                         Delaware Creek                                                    0.29
+ 6/2/2025   356                         Delaware Creek                                                    0.29
+ 6/2/2025   348                         Swan Creek                                                        0.29
+ 6/2/2025   357                         Delaware Creek                                                 0.0014
+ 6/2/2025   354                         Delaware Creek                                                 0.0014
+ 6/3/2025   348                         Swan Creek                                                        0.29
+ 6/3/2025   357                         Delaware Creek                                                 0.0014
+ 6/3/2025   356                         Delaware Creek                                                    0.29
+ 6/3/2025   354                         Delaware Creek                                                 0.0014
+ 6/4/2025   348                         Swan Creek                                                        0.29
+ 6/4/2025   357                         Delaware Creek                                                 0.0014
+ 6/4/2025   356                         Delaware Creek                                                    0.29
+ 6/4/2025   354                         Delaware Creek                                                 0.0014
+ 6/5/2025   348                         Swan Creek                                                        0.29
+ 6/5/2025   357                         Delaware Creek                                                 0.0014
+ 6/5/2025   356                         Delaware Creek                                                    0.29
+ 6/5/2025   354                         Delaware Creek                                                 0.0014
+ 6/6/2025   358                         Swan Creek                                                        0.29
+ 6/6/2025   356                         Delaware Creek                                                    0.29
+6/14/2025   356                         Delaware Creek                                                    0.29
+6/14/2025   354                         Delaware Creek                                                  0.015
+6/14/2025   351                         Delaware Creek                                                     0.1
+6/18/2025   354                         Delaware Creek                                                  0.005
+6/18/2025   351                         Delaware Creek                                                    0.01
+6/19/2025   354                         Delaware Creek                                                  0.005
+6/19/2025   351                         Delaware Creek                                                    0.01
+6/26/2025   354                         Delaware Creek                                                  0.001
+6/26/2025   351                         Delaware Creek                                                  0.001
+6/27/2025   354                         Delaware Creek                                                  0.0016/27/2025   351                         Delaware Creek                                                  0.001
+6/30/2025   348                         Swan Creek                                                        0.29
+6/30/2025   356                         Delaware Creek                                                    0.29
+6/30/2025   354                         Delaware Creek                                                  0.025
+6/30/2025   351                         Delaware Creek                                                     0.1
+6/30/2025   359                         Swan Creek                                                      0.001
+ 7/1/2025   356                         Delaware Creek                                                    0.29
+ 7/1/2025   354                         Delaware Creek                                                  0.025
+ 7/1/2025   351                         Delaware Creek                                                    0.05
+ 7/1/2025   359                         Swan Creek                                                      0.001
+7/31/2025   354                         Delaware Creek                                                 0.0003

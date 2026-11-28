@@ -16,7 +16,7 @@
     "access": [
       "csv"
     ],
-    "access_detail": "Tab-delimited text, 95 columns, ~11 MB, no auth, no bot wall on the file (the HTML map page answered the pipeline's runner on 2026-11-16). Listing page https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php shows all files regenerated daily at about 06:00 Pacific (Last-Modified 2026-11-03 14:00 UTC). Sibling files: annualReports.txt, Enrollee_Info.txt, neworder_monthly_counts.txt, neworder_ssmps.txt, No_spill.txt, plps_spills.txt (private lateral spills), PLSD.txt. Trimmed sample: raw/ciwqs-cat1-2-3-spills-sample.json.",
+    "access_detail": "Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 3,645 unique spills: 1,312 Category 1, 469 Category 2 and 1,864 Category 3. Up to four source destination points accompany the origin. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys.",
     "machine_readable": true,
     "sample_record": {
       "REGION": "4",
@@ -96,15 +96,53 @@
     ],
     "has_coordinates": true,
     "has_outfall_ids": false,
-    "cadence": "File rebuilt nightly. Category 1 drafts are due within 3 business days; in 2026 the median gap from spill start to SUBMIT_DRAFT_DATE was 2 days (p90 10 days, n=340). A 2026-10-30 17:00 Long Beach spill was in the 2026-11-03 file. Cal OES notified a median 4.2 hours after start (n=265). Category 3 spills arrive monthly; Category 4 only annually and are not in this file.",
+    "cadence": "File rebuilt nightly; conditional hourly reads. Category 1 and 2 drafts are due within three business days; certified reports within 15 calendar days after the spill ends. Category 3 reports are certified monthly. Category 4 counts are published in a separate monthly file.",
     "history": "Reports under the 2022 order: start dates 2023-06-05 to 2026-10-30 (a few back to 2022). 3,708 rows: Category 1 1,382, Category 2 477, monthly Category 3 1,849. Older 2006-order spills are in other CIWQS reports (not fetched). 2026: 383 Category 1 or 2 spills to end of October.",
     "license": "No licence statement on the file listing; State Water Board public records. Quote as found: none.",
     "legal_basis": "Water Code 13263, 13267, 13383; Order WQ 2022-0103-DWQ Attachment E1",
     "status": "used",
-    "status_reason": "Statewide, event-level, machine-readable, public: read hourly by pipeline/ingest/ca_swrcb_ciwqs_spills.py (If-Modified-Since: the file changes once a day; 3,567 spills since June 2023 on 2026-11-04 with the backfill: 1,284 Category 1 shown, 459 Category 2 and 1,824 Category 3 kept as reaching no water). Narrative and certifier columns never read.",
+    "status_reason": "Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 3,645 unique spills: 1,312 Category 1, 469 Category 2 and 1,864 Category 3. Up to four source destination points accompany the origin. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We match receiving-water names at the source origin or destination points using the shared water registry. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service.",
     "verified": "fetched",
-    "checked": "2026-11-04",
-    "notes": "Drafts (Work In Progress, Draft Submitted) appear with empty receiving water and end time; they fill on certification (15 days). 141 rows of 3,708 share SPILL_EVENT_ID with another row (amended versions): key on SPILL_EVENT_ID and keep the highest SPILL_REPORT_VERSION. Date formats differ by column (MM/DD/YYYY HH:MM vs DD-MON-YY). CSO discharges from San Francisco and Sacramento are NOT in this file (they are NPDES permit events)."
+    "checked": "2026-11-28",
+    "notes": "We match receiving-water names at the source origin or destination points using the shared water registry. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. The water registry includes six additional NHD named features and eight named Alameda County creek records from the county map’s PRESENT flow-network layers; watershed polygons and historical channels are excluded.",
+    "raw_fields": {
+      "reporter_contact": [
+        "CERTIFIED_BY",
+        "CERTIFIER_TITLE"
+      ],
+      "customer_identifier": [],
+      "description": [
+        "DESCRIPTION_PHOTOGRAPHS_AND_GPS_COORDINATES_OF_THE_SYSTEM_LOCATION_WHERE_THE_SPILL_ORIGINATED",
+        "IF_OTHER_APPEARANCE_POINT_DESCRIBE",
+        "DESCRIPTION_AND_PHOTOGRAPHS_OF_SPILL_EXTENT_AND_SPILL_BOUNDARIES",
+        "DESCRIPTION_OF_THE_DRAINAGE_CONVEYANCE_SYSTEM_TRANSPORTING_THE_SPILL_AND_SYSTEM_ENTRY_LOCATION(S)",
+        "DESCRIPTION_AND_PHOTOGRAPHS_OF_ALL_DISCHARGE_POINT(S)_INTO_THE_SURFACE_WATER",
+        "IF_OTHER_SPILL_DESTINATION_DESCRIBE",
+        "DESCRIPTION_OF_THE_SPILL_EVENT_DESTINATION(S)",
+        "DESCRIPTION_OF_SPILL_VOLUME_ESTIMATIONS_CALCULATIONS",
+        "DESCRIPTION_OF_THE_METHODOLOGY(IES)_FOR_ESTIMATIONS_OF_SPILL_START_AND_END_TIME",
+        "IF_OTHER_CAUSE_DESCRIBE",
+        "IF_OTHER_FAILURE_LOCATION_DESCRIBE",
+        "DESCRIPTION_OF_THE_PIPE_MATERIAL_AT_THE_FAILURE_LOCATION",
+        "IF_OTHER_PIPE_MATERIAL_DESCRIBE",
+        "DESCRIPTION_OF_THE_IMPACT_OF_THE_SPILL",
+        "IF_OTHER_RESPONSE_ACTIVITY_DESCRIBE",
+        "DESCRIPTION_OF_SPILL_RESPONSE_ACTIVITIES",
+        "IF_OTHER_CORRECTIVE_ACTION_DESCRIBE",
+        "DESCRIPTION_OF_SPILL_CORRECTIVE_ACTION",
+        "DETAILED_NARRATIVE_OF_INVESTIGATION_AND_INVESTIGATION_FINDINGS_OF_CAUSE_OF_SPILL",
+        "IF_OTHER_RECEIVING_WATER_DESCRIBE",
+        "DESCRIPTION_OF_THE_WATER_BODY(S)",
+        "IF_OTHER_PUBLIC_ACCESS_IMPACT_DESCRIBE",
+        "DESCRIPTION_OF_SPILL_RESPONSE_ACTIVITIES_MODIFICATIONS"
+      ]
+    },
+    "placement_sources": [
+      "https://watersgeo.epa.gov/arcgis/rest/services/NHDPlus/NHDPlus/MapServer",
+      "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer",
+      "https://acfloodcontrol.org/resources/explore-watersheds/temescal-creek-watershed/",
+      "https://acfloodcontrol.org/wp-content/uploads/CreekWatershedMapWAC_v2.1.kmz"
+    ]
   },
   {
     "id": "ca-swrcb-sso-incident-map",
@@ -1123,6 +1161,453 @@
       "customer_identifier": [],
       "description": [
         "row.status_definition",
+        "cause"
+      ]
+    }
+  },
+  {
+    "jurisdiction": "CA",
+    "operator": "State Water Resources Control Board",
+    "operator_type": "state",
+    "role": "events",
+    "event_types": [
+      "sso",
+      "lateral_spill"
+    ],
+    "waters_covered": "statewide; all enrollees of the Sanitary Sewer Systems General Order (public systems over one mile of pipe)",
+    "license": "No licence statement on the file listing; State Water Board public records. Quote as found: none.",
+    "id": "ca-swrcb-ciwqs-sso-2006-order",
+    "water_slugs": [],
+    "has_coordinates": true,
+    "has_outfall_ids": false,
+    "fields": [
+      "REGION",
+      "WDID",
+      "STATUS",
+      "SPILL ID",
+      "STEP",
+      "SPILL CREATED DT",
+      "SUBMIT DRAFT DATE",
+      "ORIGINAL CERTIFIED DATE",
+      "CERT DT",
+      "SPILL TYPE",
+      "SPILL VOL REACH LAND",
+      "SPILL VOL",
+      "SPILL VOL RECOVER",
+      "SPILL VOL REACH SURF",
+      "REACH_SURFACE",
+      "REACH STORM DRAINPIPE",
+      "RETURN TO SSS",
+      "SPILL LOC NAME",
+      "LATTITUDE DECIMAL DEGREES",
+      "LONGITUDE DECIMAL DEGREES",
+      "COUNTY",
+      "REGIONAL BOARD",
+      "SSO NUMBER APPEAR POINTS",
+      "APPEAR PT",
+      "FINAL SPILL DEST",
+      "START DT",
+      "AGENCY NOTIFY DT",
+      "OPRTOR ARRVL DT",
+      "EST END DT",
+      "SPILL CAUSE",
+      "WHERE FAILURE OCCUR",
+      "SSO Storm Associated",
+      "RESPONSE COMPLETE DT",
+      "HEALTH WARNING POST",
+      "SSO IF IMPACT BEACH",
+      "OES CONTROL NUMBER",
+      "OES CONTROL DT"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "started_at",
+      "ended_at",
+      "reported_at",
+      "coordinates",
+      "volume",
+      "cause",
+      "raw_record"
+    ],
+    "cannot_fill": [
+      "receiving-water name",
+      "publication time per spill"
+    ],
+    "history": "Category 1 spills under the 2006 order, 2006 through June 2023; one invalid source start year is retained without a usable start.",
+    "name": "State Water Board CIWQS Sanitary Sewer System spill data under Order 2006-0003-DWQ, 2007 to June 5, 2023: SSO.txt (flat file)",
+    "url": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/SSO.txt",
+    "access": [
+      "csv"
+    ],
+    "access_detail": "Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 10,537 Category 1 spills retained from 69,321 rows; no receiving-water name column. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys.",
+    "machine_readable": true,
+    "cadence": "frozen: reporting under the 2006 order ended June 5, 2023; the Board writes the file again nightly, and the feed reads it at most weekly",
+    "legal_basis": "Order 2006-0003-DWQ (Statewide General Waste Discharge Requirements for Sanitary Sewer Systems) and its Monitoring and Reporting Program as amended by Order WQ 2013-0058-EXEC",
+    "checked": "2026-11-28",
+    "notes": "We retain source points and existing placements. For previously unplaced spills naming no water, we associate the unique nearest mapped water within 2 km; waters within 100 m of the same nearest distance remain ambiguous. This is our geographic determination, not a reported receiving water or a demonstrated flow path. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. The water registry includes six additional NHD named features and eight named Alameda County creek records from the county map’s PRESENT flow-network layers; watershed polygons and historical channels are excluded.",
+    "raw_fields": {
+      "reporter_contact": [
+        "CERT PERSON NAME",
+        "CERT PERSON TITLE",
+        "CERT LOCATION",
+        "CERT ID",
+        "SSO OPERATOR NAME",
+        "SSO OPERATOR PHONE"
+      ],
+      "customer_identifier": [],
+      "description": [
+        "SPILL LOC DESC",
+        "APPEAR PT EXPLAIN",
+        "FINAL SPILL DEST EXPL",
+        "SPILL CAUSE EXPLAIN",
+        "WHERE FAIL OCCUR EXP",
+        "RESPONSE ACTIVITIES EXPL",
+        "SSO CRCTIVE ACTION TAKEN EXPL",
+        "BEACH IMPACT",
+        "SURFACE WATER IMPACT"
+      ]
+    },
+    "status": "used",
+    "verified": "fetched",
+    "status_reason": "Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 10,537 Category 1 spills retained from 69,321 rows; no receiving-water name column. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We retain source points and existing placements. For previously unplaced spills naming no water, we associate the unique nearest mapped water within 2 km; waters within 100 m of the same nearest distance remain ambiguous. This is our geographic determination, not a reported receiving water or a demonstrated flow path. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service.",
+    "placement_sources": [
+      "https://watersgeo.epa.gov/arcgis/rest/services/NHDPlus/NHDPlus/MapServer",
+      "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer",
+      "https://acfloodcontrol.org/resources/explore-watersheds/temescal-creek-watershed/",
+      "https://acfloodcontrol.org/wp-content/uploads/CreekWatershedMapWAC_v2.1.kmz"
+    ]
+  },
+  {
+    "id": "ca-swrcb-esmr",
+    "name": "California State Water Board eSMR sewage discharge monitoring results",
+    "jurisdiction": "CA",
+    "operator": "California State Water Resources Control Board",
+    "operator_type": "state",
+    "role": "events",
+    "event_types": [
+      "cso",
+      "plant_bypass",
+      "blended"
+    ],
+    "waters_covered": "Sacramento River; San Francisco Bay and its named receiving waters; Pacific Ocean; San Lorenzo Creek; Alamo Canal; Old Alameda Creek; Miller Creek",
+    "water_slugs": [],
+    "url": "https://data.ca.gov/dataset/water-quality-effluent-electronic-self-monitoring-report-esmr-data",
+    "access": [
+      "api"
+    ],
+    "access_detail": "Public CKAN package_show discovers yearly datastore resources. Keyset-paged SELECT * reads reviewed discharge parameters and flow candidates; unchanged resource versions reuse complete cached rows. Development reads use the approved proxy helper. All 2006–2026 resources read November 28, 2026; no bot challenge encountered. The 2025 resource answered via a datacenter proxy after direct refusal.",
+    "machine_readable": true,
+    "sample_record": "pipeline/tests/fixtures/ca_esmr.json",
+    "fields": [
+      "facility_place_id",
+      "location_place_id",
+      "location",
+      "parameter",
+      "result",
+      "units",
+      "qualifier",
+      "calculated_method",
+      "sampling_date",
+      "sampling_time",
+      "report_name",
+      "smr_document_id",
+      "comments",
+      "location_desc",
+      "latitude",
+      "longitude",
+      "receiving_water_body"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "discharger_name",
+      "npdes_permit",
+      "outfall_id",
+      "sampled_at",
+      "started_at",
+      "time_precision",
+      "volume",
+      "units",
+      "waterbody",
+      "coordinates",
+      "raw_record"
+    ],
+    "cannot_fill": [
+      "confirmed incident start",
+      "incident end",
+      "cause unless source states it",
+      "receipt time",
+      "record publication time"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": true,
+    "cadence": "Resource versions checked each refresh; source publishes monthly and reports can lag by several months.",
+    "history": "Queried 2006–2026 annual resources. Reviewed discharge records found from 2014; absence of rows in earlier years is not evidence of no discharges.",
+    "license": "Public agency monitoring records; credit the State Water Resources Control Board.",
+    "legal_basis": "NPDES permit monitoring requirements; Sacramento CA0079111, Order R5-2026-0003 Attachment E. Public archive publication is distinct from permit public notification.",
+    "status": "used",
+    "status_reason": "Read by ingest.ca_esmr; source sampling precision and units retained. Monthly totals link to dated records without adding to incident counts.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "comments",
+        "location_description",
+        "rows[].comments",
+        "rows[].location_desc"
+      ]
+    },
+    "notes": "Reviewed facilities: Sacramento CSS, EBMUD wet-weather facilities, West County Agency common outfall, Central Marin blending outlet, Las Gallinas blending outlet, Morro Bay SAFE blending, Oro Loma wet-weather outlet, LAVWMA intermittent outlets and Alvarado wet-weather outlet. Coordinates and receiving waters come from the existing permit registry; Morro Bay outfall 001 is filled from adopted Order R3-2022-0029 Table 1. Las Gallinas identifies either 001 or 002, so both possible points remain in raw and no single point is chosen. Santa Cruz EFF-001B is secondary-treated wastewater mixed with reverse-osmosis concentrate, not a primary-treatment bypass (adopted Order R3-2023-0001, Attachment E Table E-1); those rows, internal treatment flows, hatchery/industrial flows and test-facility rows are excluded. Older EBMUD MGD-coded rows explicitly labeled Total Event Discharge (MG) in source comments retain that discrepancy; gallon conversion cites the stated event-total unit. No end is calculated from duration. All published columns and comments are retained; no contact or customer-account columns occur in this schema."
+  },
+  {
+    "id": "ca-ventura-beach",
+    "name": "Ventura County beach postings and rainfall advisories",
+    "jurisdiction": "CA",
+    "operator": "Ventura County Environmental Health Division",
+    "operator_type": "county",
+    "role": "advisories",
+    "event_types": [
+      "beach_advisory",
+      "beach_closure",
+      "rain_advisory"
+    ],
+    "waters_covered": "Ventura County beaches and monitored shore waters",
+    "water_slugs": [],
+    "url": "https://rma.venturacounty.gov/divisions/environmental-health/log-of-beach-postings-rainfall-advisories/",
+    "access": [
+      "html"
+    ],
+    "access_detail": "Dated HTML posting/removal log, including historical rows since 2018. Station IDs join county sampling-map points. Repeated rows collapse; invalid dates and conflicting station names remain flagged.",
+    "machine_readable": true,
+    "sample_record": null,
+    "fields": [
+      "beach identity",
+      "status",
+      "cause",
+      "source dates where stated",
+      "county map point"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "event_type",
+      "waterbody_text",
+      "lat",
+      "lon",
+      "source_updated_at",
+      "authority",
+      "source_url"
+    ],
+    "cannot_fill": [
+      "discharge end",
+      "receipt date",
+      "unstated spill volume"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": false,
+    "cadence": "Hourly observations; county updates as conditions change.",
+    "history": "2018 onward in the HTML log; older linked PDFs are not read.",
+    "license": "No explicit reuse license found; public county records.",
+    "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+    "status": "used",
+    "status_reason": "Read by pipeline/ingest/ca_ventura_beaches.py; live checked November 28, 2026.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "row",
+        "cause"
+      ]
+    }
+  },
+  {
+    "id": "ca-santa-barbara-beach",
+    "name": "Santa Barbara County ocean water monitoring",
+    "jurisdiction": "CA",
+    "operator": "Santa Barbara County Environmental Health Services",
+    "operator_type": "county",
+    "role": "advisories",
+    "event_types": [
+      "beach_advisory",
+      "beach_closure",
+      "rain_advisory"
+    ],
+    "waters_covered": "Santa Barbara County beaches and monitored shore waters",
+    "water_slugs": [],
+    "url": "https://services.arcgis.com/KkJhFbLnXVqahKz2/ArcGIS/rest/services/Ocean_Water_Quality_Points_Public/FeatureServer/0",
+    "access": [
+      "json"
+    ],
+    "access_detail": "Public ArcGIS current station status, StatusDate, notes, reported bacteria results and WGS84 geometry. StatusDate is a day-level status date, not an advisory start.",
+    "machine_readable": true,
+    "sample_record": null,
+    "fields": [
+      "beach identity",
+      "status",
+      "cause",
+      "source dates where stated",
+      "county map point"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "event_type",
+      "waterbody_text",
+      "lat",
+      "lon",
+      "source_updated_at",
+      "authority",
+      "source_url"
+    ],
+    "cannot_fill": [
+      "discharge end",
+      "receipt date",
+      "unstated spill volume"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": false,
+    "cadence": "Hourly observations; county updates as conditions change.",
+    "history": "Current snapshot; observations accumulate from first collection.",
+    "license": "No explicit reuse license found; public county records.",
+    "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+    "status": "used",
+    "status_reason": "Read by pipeline/ingest/ca_santa_barbara_beaches.py; live checked November 28, 2026.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "row",
+        "cause"
+      ]
+    }
+  },
+  {
+    "id": "ca-slo-beach",
+    "name": "San Luis Obispo County SurfSafeSLO",
+    "jurisdiction": "CA",
+    "operator": "San Luis Obispo County Public Health Department",
+    "operator_type": "county",
+    "role": "advisories",
+    "event_types": [
+      "beach_advisory",
+      "beach_closure",
+      "rain_advisory"
+    ],
+    "waters_covered": "San Luis Obispo County beaches and monitored shore waters",
+    "water_slugs": [],
+    "url": "https://services6.arcgis.com/M6e56DqzbdJf20YO/ArcGIS/rest/services/SurfSafeSLO_Public_View/FeatureServer/0",
+    "access": [
+      "json"
+    ],
+    "access_detail": "Public ArcGIS station view and coded advisory-message definitions. Closed explicitly means a confirmed sewage release; rain advisories remain separate. Layer edit time is not a per-station issue date.",
+    "machine_readable": true,
+    "sample_record": null,
+    "fields": [
+      "beach identity",
+      "status",
+      "cause",
+      "source dates where stated",
+      "county map point"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "event_type",
+      "waterbody_text",
+      "lat",
+      "lon",
+      "source_updated_at",
+      "authority",
+      "source_url"
+    ],
+    "cannot_fill": [
+      "discharge end",
+      "receipt date",
+      "unstated spill volume"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": false,
+    "cadence": "Hourly observations; county updates as conditions change.",
+    "history": "Current snapshot; observations accumulate from first collection.",
+    "license": "No explicit reuse license found; public county records.",
+    "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+    "status": "used",
+    "status_reason": "Read by pipeline/ingest/ca_slo_beaches.py; live checked November 28, 2026.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "row",
+        "cause"
+      ]
+    }
+  },
+  {
+    "id": "ca-san-mateo-beach",
+    "name": "San Mateo County beach and creek postings",
+    "jurisdiction": "CA",
+    "operator": "San Mateo County Environmental Health Services",
+    "operator_type": "county",
+    "role": "advisories",
+    "event_types": [
+      "beach_advisory",
+      "beach_closure",
+      "rain_advisory"
+    ],
+    "waters_covered": "San Mateo County beaches and monitored shore waters",
+    "water_slugs": [],
+    "url": "https://smchealth.org/8-27-beach-and-creek-updates/",
+    "access": [
+      "html"
+    ],
+    "access_detail": "Current bulletin discovered from the program page; body publication date, separate sample date and three posting lists. County-published KML supplies beach and creek points. URL dates are not used.",
+    "machine_readable": true,
+    "sample_record": null,
+    "fields": [
+      "beach identity",
+      "status",
+      "cause",
+      "source dates where stated",
+      "county map point"
+    ],
+    "fills_event_fields": [
+      "source_record_id",
+      "event_type",
+      "waterbody_text",
+      "lat",
+      "lon",
+      "source_updated_at",
+      "authority",
+      "source_url"
+    ],
+    "cannot_fill": [
+      "discharge end",
+      "receipt date",
+      "unstated spill volume"
+    ],
+    "has_coordinates": true,
+    "has_outfall_ids": false,
+    "cadence": "Hourly observations; county updates as conditions change.",
+    "history": "Current bulletin; observations accumulate from first collection.",
+    "license": "No explicit reuse license found; public county records.",
+    "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+    "status": "used",
+    "status_reason": "Read by pipeline/ingest/ca_san_mateo_beaches.py; live checked November 28, 2026.",
+    "verified": "fetched",
+    "checked": "2026-11-28",
+    "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+    "raw_fields": {
+      "reporter_contact": [],
+      "customer_identifier": [],
+      "description": [
+        "row",
         "cause"
       ]
     }

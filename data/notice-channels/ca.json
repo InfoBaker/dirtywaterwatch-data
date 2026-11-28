@@ -14732,7 +14732,7 @@
    "operator_id": "ca-sacramento-css",
    "agency": null,
    "permit": "CA0079111",
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-sacramento-css-cso-public-notification",
    "name": "City of Sacramento (combined system notification)",
    "channel_kind": "operator_page",
@@ -14748,7 +14748,7 @@
    "sources": [
     "ca-sacramento-css-permit"
    ],
-   "note": "No web channel found: the City notifies downstream drinking-water agencies by phone, e-mail or fax within 2 hours of a discharge to the Sacramento River; no public web notice of outflows or CSOs was found. (research/ca/report.md §2.3)",
+   "note": "No web channel found: the City notifies downstream drinking-water agencies by email or fax when it discharges to surface water. The permit specifically requires a phone call to Freeport Regional Water Authority/Sacramento County Water Agency within two hours of discharge to the Sacramento River. No public web notice of outflows or CSOs was found. Public eSMR monitoring results are now read separately; they can arrive months later and do not replace the permit's notification duty. The adopted permit was checked November 28, 2026. (research/ca/report.md §2.3)",
    "barrier": "no_web_page"
   },
   {
@@ -15617,6 +15617,34 @@
   },
   {
    "state": "CA",
+   "operator_id": null,
+   "agency": "San Mateo County Environmental Health Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-san-mateo-beach",
+   "name": "San Mateo County beach and creek postings",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://smchealth.org/8-27-beach-and-creek-updates/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-san-mateo-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-san-mateo-beach"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "CA",
    "operator_id": "ca-san-mateo-county-dpw",
    "agency": null,
    "permit": null,
@@ -15902,6 +15930,34 @@
    ],
    "note": "No web form: Santa Ana Watershed Project Authority: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "Santa Barbara County Environmental Health Services",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-santa-barbara-beach",
+   "name": "Santa Barbara County ocean water monitoring",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://services.arcgis.com/KkJhFbLnXVqahKz2/ArcGIS/rest/services/Ocean_Water_Quality_Points_Public/FeatureServer/0"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-santa-barbara-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-santa-barbara-beach"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",
@@ -17188,6 +17244,34 @@
   },
   {
    "state": "CA",
+   "operator_id": null,
+   "agency": "San Luis Obispo County Public Health Department",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-slo-beach",
+   "name": "San Luis Obispo County SurfSafeSLO",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://services6.arcgis.com/M6e56DqzbdJf20YO/ArcGIS/rest/services/SurfSafeSLO_Public_View/FeatureServer/0"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-slo-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-slo-beach"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "CA",
    "operator_id": "ca-snelling-community-services-district",
    "agency": null,
    "permit": null,
@@ -18198,7 +18282,7 @@
    "operator_id": null,
    "agency": "California State Water Resources Control Board",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-swrcb-ciwqs-spill-file",
    "name": "California State Water Board (CIWQS sanitary sewer spill reports)",
    "channel_kind": "state_alert_page",
@@ -18214,10 +18298,36 @@
    "feed_source_id": "ca-swrcb-ciwqs-spills-flatfile",
    "publishes": "notices",
    "noun": "State page",
-   "note": "The Board's nightly file of every Category 1, 2 and 3 spill reported under the Statewide Sanitary Sewer Systems General Order since June 2023, with start, end once certified, a point, volumes and the receiving water; it covers every enrollee (public agencies, and private systems the Board requires to enroll). Drafts arrive within 3 business days of a spill (median 2 days from its start in 2026); the end and the receiving water come only with certification, within 15 days of the spill's end. Category 4 spills (under 50 gallons, no surface water) are reported as monthly counts only. (research/ca/report.md §2.2)",
+   "note": "The Board's nightly file of every Category 1, 2 and 3 spill reported under the Statewide Sanitary Sewer Systems General Order since June 2023, with start, end once certified, a point, volumes and the receiving water; it covers every enrollee (public agencies, and private systems the Board requires to enroll). Drafts arrive within 3 business days of a spill (median 2 days from its start in 2026); the end and the receiving water come only with certification, within 15 days of the spill's end. Category 4 spills (under 50 gallons, no surface water) are reported as monthly counts only. (research/ca/report.md §2.2) The source origin and up to four destination points are used to check the receiving-water name. Public report text is retained; requested removals use our private removal service. Historical Category 1 reports under the 2006 order are also read from SSO.txt, with our nearest-water associations labelled separately from the source.",
    "sources": [
     "ca-swrcb-ciwqs-spills-flatfile",
-    "ca-go-2022-0103-dwq"
+    "ca-go-2022-0103-dwq",
+    "ca-swrcb-ciwqs-sso-2006-order"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "California State Water Resources Control Board",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-swrcb-esmr",
+   "name": "California eSMR discharge monitoring archive",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://data.ca.gov/dataset/water-quality-effluent-electronic-self-monitoring-report-esmr-data"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-swrcb-esmr",
+   "publishes": "notices",
+   "note": "Public release of permittee monitoring results. We read reviewed combined-system, wet-weather and blending outlets. Sample-dated measurements and monthly totals retain their precision; publication can lag by months. This archive does not replace a permit's public notification channel.",
+   "sources": [
+    "ca-swrcb-esmr"
    ],
    "barrier": null
   },
@@ -20210,6 +20320,34 @@
    ],
    "note": "No web form: Vandenberg Village CSD: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "Ventura County Environmental Health Division",
+   "permit": null,
+   "checked": "2026-11-28",
+   "id": "ca-ventura-beach",
+   "name": "Ventura County beach postings and rainfall advisories",
+   "channel_kind": "local_health_page",
+   "urls": [
+    "https://rma.venturacounty.gov/divisions/environmental-health/log-of-beach-postings-rainfall-advisories/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-ventura-beach",
+   "publishes": "status",
+   "records": false,
+   "every_hours": 1,
+   "noun": "Voluntary page",
+   "note": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+   "sources": [
+    "ca-ventura-beach"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",
