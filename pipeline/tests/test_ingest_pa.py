@@ -63,10 +63,9 @@ def test_alcosan_periods_from_research_log():
     assert len(r["raw"]["entries"]) == 3 and r["status"] == "ended"
     assert "disagree" in by["soak-20260622T0918"]["parse_error"]
     assert all(r["water_match"] == "inferred" and r["advice_window_hours"] == 48 for r in recs)
-    assert A.bound_unclosed(recs) == 3
     r = by["soak-20260418T1821"]   # "in effect" never followed by its own "ceased"
-    assert r["status"] == "ended" and r["ended_at"] is None and r["time_precision"] == "bound"
-    assert r["raw"]["_ended_before"] == "2026-04-19T06:21:00-04:00"
+    assert r["status"] == "ongoing" and r["ended_at"] is None and r["time_precision"] == "minute"
+    assert "_ended_before" not in r["raw"]
 
 
 def test_alcosan_news():

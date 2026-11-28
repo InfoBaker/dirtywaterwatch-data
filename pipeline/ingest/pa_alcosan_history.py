@@ -20,7 +20,7 @@ from pypdf import PdfReader, PdfWriter
 from common import error_detail, save_raw
 
 SITE = 'https://www.alcosan.org'
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 ICON_STAGES = {
     '315187eca72a25475071d07e670cfb3c48820a369b2ea09bfbc9cc33ea6cc29b': 'effect',
     'ffe8fb80543f242f86eded70005b16d3ecda30db05180617b2542afa573b5f4e': 'ceased',
@@ -139,13 +139,23 @@ def parse_pdf(content: bytes, year: int, url: str) -> list[dict]:
     return parse_messages('\n'.join(pages), year, url)
 
 
+def entry_identity(entry: dict) -> tuple:
+    """Source evidence, independent of row/page position, URL or our fetch timestamp.
+
+    Include the stated values as well as the notice ID: a partly extracted notice
+    with an intact ID must not erase previously readable times or wording.
+    """
+    return tuple(entry.get(k) for k in ('archive_year', 'notification_id', 'sent_at',
+                                      'status', 'in', 'out', 'dry'))
+
+
 def fetch_archives(sess, state: dict, links: dict[int, str], now: str, refresh=False) -> list[str]:
-    """Cache each successful PDF; failures keep its entries. Recheck monthly or on --backfill."""
+    """Replace only a read covering all cached evidence; retain missing entries on a partial read."""
     store = state.setdefault('archives', {})
     errors = []
     for year, url in sorted(links.items()):
         old = store.get(str(year), {})
-        if (not refresh and old.get('url') == url and old.get('parser_version') == PARSER_VERSION
+        if (not refresh and not old.get('partial') and old.get('url') == url and old.get('parser_version') == PARSER_VERSION
                 and old.get('checked_at') and datetime.fromisoformat(now.replace('Z','+00:00')) -
                 datetime.fromisoformat(old['checked_at'].replace('Z','+00:00')) < timedelta(days=30)):
             continue
@@ -157,10 +167,22 @@ def fetch_archives(sess, state: dict, links: dict[int, str], now: str, refresh=F
             entries = parse_pdf(content, year, url)
             if not entries:
                 raise ValueError('annual archive has no advisory entries')
-            if digest != old.get('sha256'):
+            if digest != old.get('last_attempt_sha256', old.get('sha256')):
                 save_raw('pa-alcosan', content, f'archive-{year}.pdf')
+            seen = {entry_identity(e) for e in entries}
+            missing = [e for e in old.get('entries', []) if entry_identity(e) not in seen]
+            if missing:
+                # Keep old evidence and its real fetch time; also retain newly read
+                # evidence. Neither a valid PDF nor a nonempty parse proves a full year.
+                retained = {entry_identity(e): dict(e, fetched_at=e.get('fetched_at') or old['checked_at'])
+                            for e in old['entries']}
+                for e in entries:
+                    retained.setdefault(entry_identity(e), dict(e, fetched_at=now))
+                store[str(year)] = {**old, 'entries': list(retained.values()), 'partial': True,
+                                    'last_attempt_at': now, 'last_attempt_sha256': digest}
+                raise ValueError(f'partial annual archive: {len(missing)} cached entries missing or changed; retained')
             store[str(year)] = {'url': url, 'sha256': digest, 'parser_version': PARSER_VERSION,
-                                'checked_at': now, 'entries': entries}
+                                'checked_at': now, 'entries': entries, 'partial': False}
         except Exception as exc:
             errors.append(f'archive {year}: {error_detail(exc)}')
     return errors
