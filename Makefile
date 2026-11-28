@@ -144,7 +144,9 @@
 #                  water, listed in Knox County; TDEC's copy of the same overflow is kept) and
 #                  tn_memphis_cd_quarterly (the City of Memphis's consent-decree quarterly SSO reports: date, time,
 #                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023)
-#                  Ohio: oh_msdgc_cso (MSDGC public Power BI state snapshots, suspected CSO events; runs after
+#                  Ohio: oh_euclid_cso (hourly station history), oh_defiance_cso (daily recent exports;
+#                  --backfill FIRST_YEAR LAST_YEAR for a resumable annual history read), oh_sandusky_cso
+#                  (hourly alerts and weekly annual notices), oh_msdgc_cso (MSDGC public Power BI state snapshots, suspected CSO events; runs after
 #                  other feeds to link dated copies), oh_neorsd_cso (NEORSD's CSO alerts layers: each outfall's last wet- and dry-weather overflow,
 #                  snapshotted hourly into dated records, metered or modelled), oh_akron_cso (Akron's overflow status
 #                  layer: status 1 opens, 0 ends at the poll), oh_columbus_overflows (Columbus's overflow events table
@@ -300,7 +302,7 @@ FIXTURES ?= 0
 FIXTURE_FLAG = $(if $(filter 1 yes true,$(FIXTURES)),--fixtures,) $(if $(filter 1 yes true,$(NHDES)),--include-nhdes,)
 INGEST_SKIP ?= outfalls waters_extra waters_from_nhd   # waters_from_nhd runs as waters-nhd (INGEST_EXTRA), with a budget
 INGEST_PRE = nj_outfalls             # registries the feeds join (not feeds), run before them
-INGEST_SNAPSHOTS = ca_caloes nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations   # snapshots read by build/ and links across feeds (not feeds), run after them
+INGEST_SNAPSHOTS = ca_caloes ca_esmr_link nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link pa_dcnr_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations   # snapshots read by build/ and links across feeds (not feeds), run after them
 # PA ECHO checks its archive validators hourly, then links after PWD, ALCOSAN and Erie have refreshed.
 INGEST_EXTRA = waters-nhd conditions rainfall   # not feeds (no events file), run after them
 # the NHD receiving-water build in the hourly run: new targets from this hour's reports, within a time budget (it stops

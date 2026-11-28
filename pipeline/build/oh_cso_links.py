@@ -1,4 +1,4 @@
-"""Conservative links for NEORSD and Lakewood dated reports and EPA/state copies.
+"""Conservative links for Ohio city dated reports and EPA/state copies.
 
 Monthly DMRs are aggregate context, never copies of a dated discharge. A state spill
 without a permit/outfall cannot be identified from city and day alone. Multiple events
@@ -8,8 +8,11 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map'}
-PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660'}
+SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
+           'oh-akron-cso-notifications', 'oh-toledo-cso',
+           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices'}
+PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0023833', 'OH0027740',
+           'OH0031062', 'OH0024899', 'OH0027332'}
 ZONE = ZoneInfo('America/New_York')
 ALIAS_URL = ('https://www.neorsd.org/I_Library.php?SOURCE=library/RY2025%20CSO%20Notification%20Rule%20'
              'Annual%20Notice_FINAL.pdf&a=download_file&LIBRARY_RECORD_ID=8180')
@@ -35,7 +38,8 @@ def date(e):
     if not t:
         return None
     try:
-        return t if len(t)==10 else datetime.fromisoformat(t.replace('Z','+00:00')).astimezone(ZONE).date().isoformat()
+        dt = datetime.fromisoformat(t.replace('Z','+00:00'))
+        return (dt.astimezone(ZONE) if dt.tzinfo else dt).date().isoformat()
     except (ValueError, TypeError):
         return None
 
@@ -52,7 +56,15 @@ def instant(e):
 
 def same_water(a,b):
     x,y=a.get('waterbody_text'),b.get('waterbody_text')
-    return not x or not y or x.strip().casefold()==y.strip().casefold()
+    def named(v):
+        v=v.strip().casefold()
+        return {'little cuyahoga':'little cuyahoga river',
+                'east side maumee river':'maumee river',
+                'west side maumee river':'maumee river',
+                'west-side maumee river':'maumee river',
+                'east-side maumee river':'maumee river',
+                'ohio canal':'ohio and erie canal'}.get(v,v)
+    return not x or not y or named(x)==named(y)
 
 
 def find_duplicates(events):
@@ -83,7 +95,7 @@ def find_duplicates(events):
             matches=[c for c in city if same_water(e,c) and instant(e) is not None and instant(e)==instant(c)]
             if not matches and len(city)==1:
                 c=city[0]
-                if same_water(e,c) and (instant(e) is None or instant(c) is None):
+                if same_water(e,c) and (e.get('time_precision')=='day' or c.get('time_precision')=='day'):
                     matches=[c]
             if len(matches)==1:
                 candidates[e['event_id']]=(e,matches[0])

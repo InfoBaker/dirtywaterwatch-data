@@ -1,0 +1,424 @@
+{
+  "features": [
+    {
+      "attributes": {
+        "name": "Cuyahoga St Storage Facility",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/CSSF.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 1
+      },
+      "geometry": {
+        "x": -81.52749999999997,
+        "y": 41.11277800000005
+      }
+    },
+    {
+      "attributes": {
+        "name": "Goodyear Retention Tank",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Basin02.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 2
+      },
+      "geometry": {
+        "x": -81.47472199999999,
+        "y": 41.05944400000004
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO3",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack03.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 3
+      },
+      "geometry": {
+        "x": -81.48138899999998,
+        "y": 41.063889000000074
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO4",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack04.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 4
+      },
+      "geometry": {
+        "x": -81.52027799999996,
+        "y": 41.08361000000008
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO6",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack06.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotalsSCADASites.pdf",
+        "ESRI_OID": 5
+      },
+      "geometry": {
+        "x": -81.48472199999998,
+        "y": 41.065000000000055
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO10",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack10.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 6
+      },
+      "geometry": {
+        "x": -81.48416699999996,
+        "y": 41.075000000000045
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO11",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack11.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 7
+      },
+      "geometry": {
+        "x": -81.48583299999996,
+        "y": 41.07916700000004
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO BASIN 12",
+        "status": "0",
+        "note": "The receiving water for this overflow is Camp Brook.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Basin12.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 8
+      },
+      "geometry": {
+        "x": -81.48347199999995,
+        "y": 41.09291700000006
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO BASIN 14",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Basin14.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 9
+      },
+      "geometry": {
+        "x": -81.49530599999997,
+        "y": 41.08544400000005
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO BASIN 15",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Basin15.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 10
+      },
+      "geometry": {
+        "x": -81.50444399999998,
+        "y": 41.09083300000003
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO16",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack16.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 11
+      },
+      "geometry": {
+        "x": -81.52305599999994,
+        "y": 41.07916700000004
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO17",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack17.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 12
+      },
+      "geometry": {
+        "x": -81.52305599999994,
+        "y": 41.07916700000004
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO18",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack18.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 13
+      },
+      "geometry": {
+        "x": -81.51916699999998,
+        "y": 41.086389000000054
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO19",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack19.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 14
+      },
+      "geometry": {
+        "x": -81.51916699999998,
+        "y": 41.086389000000054
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO BASIN 22",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Basin22.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 15
+      },
+      "geometry": {
+        "x": -81.51813899999996,
+        "y": 41.09286100000003
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO24",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack24.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 16
+      },
+      "geometry": {
+        "x": -81.52280599999995,
+        "y": 41.09475000000003
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO26",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack26.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 17
+      },
+      "geometry": {
+        "x": -81.52777799999996,
+        "y": 41.10138900000004
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO27",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": null,
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack27.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 18
+      },
+      "geometry": {
+        "x": -81.52722199999994,
+        "y": 41.104167000000075
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO28",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack28.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 19
+      },
+      "geometry": {
+        "x": -81.52777799999996,
+        "y": 41.104167000000075
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO29",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": null,
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack29.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 20
+      },
+      "geometry": {
+        "x": -81.52777799999996,
+        "y": 41.10833300000007
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO32",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack32.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotalsSCADASites.pdf",
+        "ESRI_OID": 21
+      },
+      "geometry": {
+        "x": -81.52222199999994,
+        "y": 41.117778000000044
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO33",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack33.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotalsSCADASites.pdf",
+        "ESRI_OID": 22
+      },
+      "geometry": {
+        "x": -81.51055599999995,
+        "y": 41.123056000000076
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO34",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack34.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotalsSCADASites.pdf",
+        "ESRI_OID": 23
+      },
+      "geometry": {
+        "x": -81.49861099999998,
+        "y": 41.12333300000006
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO35",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack35.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotalsSCADASites.pdf",
+        "ESRI_OID": 24
+      },
+      "geometry": {
+        "x": -81.49388899999997,
+        "y": 41.117778000000044
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSO37",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Ohio Canal.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/Rack37.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/RacksDailyTotals.pdf",
+        "ESRI_OID": 25
+      },
+      "geometry": {
+        "x": -81.52002799999997,
+        "y": 41.08050000000003
+      }
+    },
+    {
+      "attributes": {
+        "name": "Ohio Canal Interceptor Tunnel",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": "2026-11-28 15:36:00",
+        "URL1": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/OCIT.pdf",
+        "URL2": "https://www.akronwaterwaysrenewed.com/sites/default/files/overflow/pdfs/BasinsDailyTotals.pdf",
+        "ESRI_OID": 26
+      },
+      "geometry": {
+        "x": -81.52252799999997,
+        "y": 41.09469400000006
+      }
+    },
+    {
+      "attributes": {
+        "name": "CSSF Diversion Structure",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Little Cuyahoga River.",
+        "updatetime": null,
+        "URL1": null,
+        "URL2": null,
+        "ESRI_OID": 27
+      },
+      "geometry": {
+        "x": -81.52811099999997,
+        "y": 41.115417000000036
+      }
+    },
+    {
+      "attributes": {
+        "name": "Northside Interceptor Tunnel",
+        "status": "0",
+        "note": "The receiving water for this overflow is the Cuyahoga River.",
+        "updatetime": null,
+        "URL1": null,
+        "URL2": null,
+        "ESRI_OID": 28
+      },
+      "geometry": {
+        "x": -81.51391699999994,
+        "y": 41.12311100000005
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+ "source": "City-named receiving water missing from state extract",
+ "waters": [
+  {
+   "slug": "sandusky-bay-oh",
+   "name": "Sandusky Bay",
+   "kind": "bay",
+   "state": "OH",
+   "towns": [
+    "Sandusky"
+   ],
+   "bbox": [
+    -82.8412997,
+    41.4789403,
+    -82.8412997,
+    41.4789403
+   ],
+   "lat": 41.4789403,
+   "lon": -82.8412997,
+   "geometry": null,
+   "area_km2": null,
+   "launches": [],
+   "source": "OpenStreetMap node 368961727; City of Sandusky 2026 CSO annual notice",
+   "source_url": "https://www.openstreetmap.org/node/368961727",
+   "geometry_source": null,
+   "geometry_note": "No bay outline available in this record. The point and zero-area bounds locate the named bay using OpenStreetMap, not its extent.",
+   "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+   "checked": "2026-11-28"
+  }
+ ]
+}

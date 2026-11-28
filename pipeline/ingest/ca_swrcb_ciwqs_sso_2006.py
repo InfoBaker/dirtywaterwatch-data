@@ -38,7 +38,9 @@ Record rules
   - Key: SPILL ID. Rows sharing a SPILL ID, WDID and start minute are versions of one spill: the certified row
     with the latest certification date is the record, the others are listed in raw._versions. Rows sharing a SPILL
     ID with another WDID or start are different spills: each gets the key "<SPILL ID>-<WDID>-<YYYYMMDDHHMM>"
-    (raw._key_basis says so). Keys never move: when an ID that was one spill becomes several, the spill whose WDID
+    (raw._key_basis says so). A lower source report rank or older source file cannot undo a saved correction;
+    raw._file_last_modified keeps the source file time separately from our fetch time. Keys never move:
+    when an ID that was one spill becomes several, the spill whose WDID
     and start match the earlier record keeps the plain key, and a split key a previous record holds is kept. A row
     with no SPILL ID is kept under "noid-<WDID>-<YYYYMMDDHHMM>" with a parse_error saying so (meta
     rows_without_spill_id counts them). Two records under one event id fail the read (check_unique).
@@ -49,7 +51,7 @@ Record rules
     point is a possible copy only: both are listed, raw._possible_copy_of {event_id, reason}. The same SPILL ID
     under another WDID or in another year is never a match. meta.overlap_with_2022_order counts both kinds.
   - Times are Pacific local time as typed ("MM/DD/YYYY HH:MM"), written with their offset, time_precision "minute"
-    (a start typed as midnight with no end, or an end also at midnight, is read at day precision). started_at = START
+    (date-only values retain day precision; a midnight clock remains minute precision). started_at = START
     DT, ended_at = EST END DT. A start after the read, or before 2006 (the order's year: a typing error in the year),
     is not used (raw._start_not_used) and the report is kept with no start.
   - Status: an end at or after the start -> ended (a report not certified says in raw._end_basis that the end is the
@@ -60,11 +62,12 @@ Record rules
     else the first certification date, else the date the report was created in CIWQS (raw._reported_basis says
     which). published_at is null (the file gives no posting time). source_updated_at is the latest of the draft,
     first certification and certification dates.
-  - Water: the file names no receiving water (the only water texts are narratives, which are not read):
-    waterbody_text is null and the record carries its point. The status build places such a record by the point when
-    it lies within 400 m of a mapped water (GEOMETRY_MATCH_M), else on the operator's one listed receiving water; on
-    2026-11-21 that placed 2,141 of the 10,536 records by point and 1,313 on the operator's water, and left 7,082
-    unplaced (listed, colouring nothing).
+  - Water: the file has no receiving-water name column, so waterbody_text is null. Destination and impact
+    narratives remain in raw. The CIWQS status placement reads those fields before allowing a point/operator
+    association or nearest-water inference. A field can supply a water-name list; prose requires an affirmative
+    arrival statement in its own sentence. Denials, conditional/monitoring prose, watershed labels and a drain's
+    downstream destination supply no receiving-water assertion. Unresolved substantive text blocks geographic
+    fallback. Blank and NA/N/A fields do not supply a name. Source narratives and coordinates are unchanged.
   - Operator: npdes_permit is the enrollee's WDID (the General Order is not an NPDES permit); discharger_id is the
     data/dischargers.json California row that holds the WDID; discharger_name is that row's name, else the agency the
     2022 order's file names for the WDID (the 2006 file gives no agency name).
@@ -314,6 +317,7 @@ def build_record(key: str, row: dict, fetched_at: str, prev: dict | None, wdids:
     raw = dict(a)
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
     raw["_first_seen_in_file"] = p_raw.get("_first_seen_in_file") or file_modified
+    raw["_file_last_modified"] = file_modified or p_raw.get("_file_last_modified")
     revs = list(p_raw.get("_revisions") or [])
     if p_raw and any(L.clean(p_raw.get(k)) != L.clean(a.get(k)) for k in TRACKED):
         revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
@@ -385,11 +389,9 @@ def _record(a: dict, base: dict, raw: dict, fetched_at: str, wdids: dict[str, st
     else:
         status, ended_at = "unknown", None
         raw["_end_basis"] = "the file gives no end for this spill; none is used"
-    precision = "minute"
-    if start is not None and (start.hour, start.minute) == (0, 0) and \
-            (end is None or implausible or (end.hour, end.minute) == (0, 0)):
-        precision = "day"
-        notes.append("the times are typed as midnight; read as dates")
+    precision = L.source_precision(a.get("start_at") if start else a.get("end_at"))
+    if end is not None:
+        raw["ended_at_precision"] = L.source_precision(a.get("end_at"))
     if notes:
         raw["_time_notes"] = notes
     raw["_time_basis"] = "Pacific local time as the file gives it, written with its UTC offset"
@@ -558,6 +560,12 @@ def build(rows: list[dict], fetched_at: str, prev_records: list[dict], live_reco
     for key, row, earlier, note in current:
         eid = f"{SOURCE_ID}:{key}"
         seen.add(eid)
+        # A later download of an older report must not undo a saved correction,
+        # including an older category that would otherwise remove this record.
+        if eid in prev and (L.older_file(file_modified, prev[eid]) or
+                            report_rank(row) < report_rank(prev[eid].get("raw") or {})):
+            records.append(prev[eid])
+            continue
         cat = L.category(row.get("spill_type"))
         yes = L.clean(row.get("reached_surface_water")).lower() == "yes"
         if cat != "1":

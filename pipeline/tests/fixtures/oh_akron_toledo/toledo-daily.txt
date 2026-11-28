@@ -1,0 +1,37 @@
+CSO REPORT FOR:                              9/5/2026
+NPDES Code #       Regulator Name                  Minutes/day          Million Gals of Overflow
+4                  Paine
+5                  Dearborn                                        109                          0.4234
+6                  Main
+7                  Nevada
+8                  Fassett
+9                  Oakdale
+11                 EastSide Bypass
+23                 Columbus
+24
+25
+26
+27                 Locust
+28                 Jackson
+29                 Adams
+30                 Jefferson
+31                 Bostwick
+32
+33                 Maumee
+42                 Erie
+43                 Hamilton-CSO 3,4,& 5
+45                 Ewing
+46                 Hawley
+47                 Junction
+48                 Hillside
+50
+61                 Lagrange
+62                 Windemere
+63
+64
+65                 Ayers
+67
+68                 CSO Tunnel 1&2
+69                 CSO Tunnel 6&7
+70
+                   Sum Totals                                      109                          0.4234

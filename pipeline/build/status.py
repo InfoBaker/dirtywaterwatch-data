@@ -57,7 +57,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, ROOT, SOURCES_DIR, discharg
                     system_wide_advisory, no_ok_read_since, error_text, public_error,
                     now_iso, read_json, rules_live_states, write_json)
 from build import beach_reason as BR
-from common import error_detail, no_discharge_notice
+from common import error_detail, no_discharge_notice, monitoring_only
 from build import shoreline as SH
 from build.redact import REDACTED, person_shaped
 
@@ -587,6 +587,8 @@ def unresolved_days(rules: dict) -> float:
 def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
     """When the site assumes a discharge with no reported end ended (unresolved_yellow_days after it began), if
     that is past; None for a record with an end (or a bound), a month or year total, or an advisory."""
+    if monitoring_only(ev):
+        return None
     et = ev.get("event_type")
     if not (et in DISCHARGE_TYPES or (et == "unknown" and ev.get("status") == "ongoing")):
         return None
@@ -605,12 +607,13 @@ def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
 
 def month_of(ev: dict) -> tuple[datetime, datetime, str] | None:
     """(first instant, first instant of the next month, "YYYY-MM") of a month-precision record's month, local time."""
-    t = parse_time(ev.get("started_at"))
+    zone = event_zone(ev)
+    t = (ev_time(ev, "sampled_at", tz=zone) if monitoring_only(ev) else None) or ev_time(ev, "started_at", tz=zone)
     if t is None:
         return None
-    loc = t.astimezone(LOCAL)
-    start = datetime(loc.year, loc.month, 1, tzinfo=LOCAL)
-    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=LOCAL)
+    loc = t.astimezone(zone)
+    start = datetime(loc.year, loc.month, 1, tzinfo=zone)
+    nxt = datetime(loc.year + (loc.month == 12), loc.month % 12 + 1, 1, tzinfo=zone)
     return start.astimezone(UTC), nxt.astimezone(UTC), f"{loc.year:04d}-{loc.month:02d}"
 
 
@@ -623,6 +626,8 @@ def monthly_mark(ev: dict) -> dict | None:
     say (the label then says the receipt date is not given); published_at and retrieved_at (the site's fetch time)
     are kept apart."""
     if ev.get("time_precision") != "month" or ev.get("event_type") not in DISCHARGE_TYPES:
+        return None
+    if monitoring_only(ev) and (ev.get("raw") or {}).get("discharged") is False:
         return None
     m = month_of(ev)
     if m is None:
@@ -2231,6 +2236,12 @@ def no_release(ev: dict) -> str | None:
     (NO_RELEASE_TEXT). Such a report is kept with its page but colours no water and gets no reach."""
     if ev.get("event_type") not in DISCHARGE_TYPES | {"unknown"}:
         return None
+    if (ev.get("source_id") == "oh-akron-cso-notifications"
+            and isinstance((ev.get("raw") or {}).get("annual_zero_correction"), dict)):
+        return "Akron's reviewed annual matrix reports zero duration and zero volume for this outfall-day"
+    if (ev.get("source_id") == "oh-toledo-cso"
+            and isinstance((ev.get("raw") or {}).get("zero_discharge_report"), dict)):
+        return "Toledo's daily report gives zero duration and zero volume for this outfall-day"
     vt = str(ev.get("volume_text") or "").strip()
     parts = volume_outfall_parts(vt)
     if parts and ALL_NO_RELEASE.fullmatch(RAIN_PREFIX.sub("", vt)):
@@ -3221,6 +3232,8 @@ class Resolver:
 
     def resolve(self, ev: dict) -> dict:
         out = self._resolve(ev)
+        from build.ca_ciwqs_place import apply as ciwqs_place
+        out = ciwqs_place(ev, out, self)
         hits = extent_hits(ev, self.waters, event_state(ev))
         if hits is not None:
             # an advisory the authority drew as an area or a line (West Virginia DEP's bloom map only,
@@ -3500,6 +3513,10 @@ class Resolver:
 # ---------------------------------------------------------------- rules
 
 def _iv(ev, start, end, rule, red=None, yellow=None):
+    if (ev.get("raw") or {}).get("_county_snapshot_undated") is True:
+        red = {**(red or {}), "rule": "county_status_observation", "hours": None,
+               "rationale": "Our observation of the county's current advisory; the source gives no issue or lifting time.",
+               "source": ev.get("source_url"), "clock": "observation"}
     color, label = RULES[rule]
     return {"start": start, "end": end, "color": color, "rule": rule, "label": label,
             "category": category_of(ev.get("event_type")),
@@ -3921,6 +3938,8 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     caution window). end None = open (in effect now). A published end that is not credible (end_not_credible) is
     not used: the intervals are those of a record with no end, each with end_not_used (the published end, why, and
     the rule)."""
+    if monitoring_only(ev):
+        return []
     rules = load_rules() if rules is None else rules
     if listed_without_reason(ev, rules):
         return []           # beach_reason: listed, not coloured (decision 40)
@@ -4032,6 +4051,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
     if et == "unknown" and st != "ongoing":
         return []                 # an unparsed record colours only while it says ongoing
     start = pt(ev.get("started_at")) or pt(ev.get("reported_at")) or pt(ev.get("published_at"))
+    if start is None and (ev.get("raw") or {}).get("_county_snapshot_undated") is True:
+        start = pt((ev.get("raw") or {}).get("observed_since"))
     if start is None:
         return []
     end = pt(ev.get("ended_at"))
@@ -5507,7 +5528,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
-        if ev.get("source_id") == "pa-echo-violations":
+        if ev.get("source_id") == "pa-echo-violations" or monitoring_only(ev):
             continue
         if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue
@@ -5852,6 +5873,7 @@ def placement_stamp(waters, outfalls, discharger_towns, discharger_waters, rules
     import sys as _sys
     from build import redact as _redact
     from build import placement_cache as _pc
+    from build import ca_ciwqs_place as _ciwqs
     from ingest import hi_doh_cwb_events as _hi
     water_inputs = [(s, {k: sorted(set(w.get(k) or [])) if k in ("aliases", "slug_aliases") else w.get(k)
                         for k in PLACEMENT_WATER_KEYS}) for s, w in sorted(waters.items())]
@@ -5887,7 +5909,7 @@ def placement_stamp(waters, outfalls, discharger_towns, discharger_waters, rules
     fingerprints = {k: hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()
                     for k, v in inputs.items()}
     code = hashlib.sha256()
-    for f in (Path(__file__), Path(_redact.__file__), Path(_sys.modules["common"].__file__), Path(_hi.__file__), Path(_pc.__file__)):
+    for f in (Path(__file__), Path(_redact.__file__), Path(_sys.modules["common"].__file__), Path(_hi.__file__), Path(_pc.__file__), Path(_ciwqs.__file__)):
         code.update(f.read_bytes() if f.exists() else b"-")
     fingerprints["code"] = code.hexdigest()
     if parts is not None:

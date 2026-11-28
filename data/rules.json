@@ -520,6 +520,8 @@
     "tn-tdec-events-report",
     "oh-epa-spills-opendata",
     "oh-columbus-sewer-overflow",
+    "oh-akron-cso-notifications",
+    "oh-toledo-cso",
     "mn-wlssd-overflows",
     "mn-mces-spill-notices",
     "nd-deq-eir-legacy-general",
@@ -1022,6 +1024,10 @@
    },
    "ca-lacounty-beach": {"kind": "fields", "fields": ["cause"], "read": "The county notice's reason and its beach map legend; a closure without a specific water-quality reason is listed only."},
    "ca-long-beach-water-quality": {"kind": "fields", "fields": ["cause"], "read": "The city's condition legend: Advisory means bacterial levels outside state standards; Closed gives no specific water-quality reason."},
+   "ca-ventura-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-santa-barbara-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-slo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
+   "ca-san-mateo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "The county posting reason, reported bacteria indicators or published advisory definition. A status with no stated water-quality reason is listed only."},
    "ca-sdcounty-beachinfo": {
     "kind": "fields",
     "fields": ["row.Event.Reason", "row.Event.DescriptionIssue"],
@@ -1240,6 +1246,15 @@
    "or-oha-beach-monitoring": {
     "kind": "program",
     "basis": "The Oregon Beach Monitoring Program's advisories follow its bacteria samples; its SEWAGE status reads “Sewage spills or major pollution events occurred.”"
+   },
+   "pa-dcnr-swimming": {
+    "kind": "fields",
+    "fields": ["cause"],
+    "read": "The park notice's stated reason for this swimming advisory or closure",
+    "labels": {
+     "beach_closure": "Beach closed; the notice gives no water-quality reason",
+     "beach_advisory": "Advisory listed; the notice gives no water-quality reason"
+    }
    },
    "pa-erie-beaches": {
     "kind": "program",

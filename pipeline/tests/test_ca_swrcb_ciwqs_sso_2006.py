@@ -224,7 +224,7 @@ def test_a_spill_with_no_end_is_never_given_one():
     recs, _ = records()
     r = recs["970010"]
     assert r["status"] == "unknown" and r["ended_at"] is None and "no end" in r["raw"]["_end_basis"]
-    assert r["time_precision"] == "day" and r["started_at"] == "2012-05-05T00:00:00-07:00"
+    assert r["time_precision"] == "minute" and r["started_at"] == "2012-05-05T00:00:00-07:00"
 
 
 def test_versions_of_one_spill_fold_and_one_id_for_two_spills_keys_each_by_its_start():

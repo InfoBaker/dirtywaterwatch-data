@@ -1,0 +1,109 @@
+[
+  {
+    "source_id": "ca-swrcb-ciwqs-spills-flatfile",
+    "source_record_id": "903989",
+    "waterbody_text": "Temescal Creek",
+    "lat": 37.83775,
+    "lon": -122.20404,
+    "coord_source": "source",
+    "raw": {
+      "state": null,
+      "spill_category": "1",
+      "reached_water": true,
+      "destination_points": [
+        {
+          "lat": 37.83804,
+          "lon": -122.20382
+        }
+      ]
+    }
+  },
+  {
+    "source_id": "ca-swrcb-ciwqs-spills-flatfile",
+    "source_record_id": "898693",
+    "waterbody_text": "Coyote Creek",
+    "lat": 37.323176858004,
+    "lon": -121.840395906499,
+    "coord_source": "source",
+    "raw": {
+      "state": null,
+      "spill_category": "1",
+      "reached_water": true,
+      "destination_points": [
+        {
+          "lat": 37.322216493906,
+          "lon": -121.853446081865
+        }
+      ]
+    }
+  },
+  {
+    "source_id": "ca-swrcb-ciwqs-spills-flatfile",
+    "source_record_id": "907934",
+    "waterbody_text": "Carquinez Straights",
+    "lat": 38.081125,
+    "lon": -122.12433,
+    "coord_source": "source",
+    "raw": {
+      "state": null,
+      "spill_category": "1",
+      "reached_water": true,
+      "destination_points": [
+        {
+          "lat": 38.07756,
+          "lon": -122.11892
+        }
+      ]
+    }
+  },
+  {
+    "source_id": "ca-swrcb-ciwqs-spills-flatfile",
+    "source_record_id": "906788",
+    "waterbody_text": "Lake Don Pedro",
+    "lat": 37.99004,
+    "lon": -120.38458,
+    "coord_source": "source",
+    "raw": {
+      "state": null,
+      "spill_category": "1",
+      "reached_water": true,
+      "destination_points": [
+        {
+          "lat": 37.99003,
+          "lon": -120.38459
+        },
+        {
+          "lat": 37.99002,
+          "lon": -120.38462
+        },
+        {
+          "lat": 37.99063,
+          "lon": -120.38506
+        },
+        {
+          "lat": 37.89347,
+          "lon": -120.42726
+        }
+      ]
+    }
+  },
+  {
+    "source_id": "ca-swrcb-ciwqs-spills-flatfile",
+    "source_record_id": "907901",
+    "waterbody_text": "Newport Harbor",
+    "lat": 33.62184,
+    "lon": -117.91275,
+    "coord_source": "source",
+    "raw": {
+      "state": null,
+      "spill_category": "1",
+      "reached_water": true,
+      "destination_points": [
+        {
+          "lat": 33.62106,
+          "lon": -117.91142
+        }
+      ]
+    }
+  }
+]

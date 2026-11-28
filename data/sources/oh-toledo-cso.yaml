@@ -1,23 +1,37 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
-id: "oh-toledo-cso"
-name: "Toledo Combined Sewer Overflows page"
-url: "https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos"
-homepage: "https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos"
-kind: "html"
-level: "municipal"
-# Notes (research/oh, status candidate, verified fetched, checked 2026-11-03): Status line ('Last
-#   updated: 11/03/2026 There are no combined sewer overflows at this time. The public will be
-#   notified within four hours of a documented CSO event.') and dated daily CSO report PDFs (latest
-#   09 05 26).
-cadence: null
-license: "none stated"
-attribution: "City of Toledo"
+# Feed row: public source text retained; requested removals use the central removal service.
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description:
+  - source_text
+  - cause
+  - time_note
+  - location_description
+id: oh-toledo-cso
+name: City of Toledo daily CSO and annual CSO/SSO reports
+url: https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos
+homepage: https://toledo.oh.gov/residents/water/quality/combined-sewer-overflows-csos
+kind: html
+level: municipal
+cadence: Hourly page check; report documents cached seven days; new links read on
+  discovery.
+license: none stated
+attribution: City of Toledo
 enabled: true
-role: "events"
-event_types: ["cso"]
-states: ["OH"]
-access: ["html", "pdf"]
-access_detail: null
-machine_readable: false
-legal_basis: "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree"
-checked: "2026-11-03"
+role: events
+event_types:
+- cso
+- sso
+- annual_total
+states:
+- OH
+access:
+- html
+- pdf
+access_detail: Daily PDF links harvested from the CSO page dropdown; annual CSO Table
+  1 and annual SSO Table 2.
+machine_readable: true
+legal_basis: 40 CFR 122.38(a)-(b), Great Lakes CSO notices and annual notice; annual
+  SSO report filed under Ohio NPDES permit 2PF00000*OD (EPA Form 4238).
+checked: '2026-11-28'
+registry_ids: ["oh-toledo-cso"]
