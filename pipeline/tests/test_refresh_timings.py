@@ -73,3 +73,51 @@ def test_the_refresh_script_lists_the_longest_steps_at_the_end():
     s = (ROOT / "scripts" / "refresh-data.sh").read_text()
     assert "export TIMINGS_FILE" in s and "summary" in s.split("trap", 1)[1].split("\n", 1)[0]
     assert s.index(": > \"$TIMINGS_FILE\"") < s.index("make refresh")
+
+
+def test_both_refresh_phases_retain_ingestion_timings(tmp_path):
+    scripts = tmp_path / 'scripts'
+    scripts.mkdir()
+    for name in ('refresh-data.sh', 'timed.sh'):
+        shutil.copy(ROOT / 'scripts' / name, scripts)
+    (scripts / 'upload-current.sh').write_text('#!/bin/sh\nexit 0\n')
+    bin_dir = tmp_path / 'bin'
+    bin_dir.mkdir()
+    (bin_dir / 'python3').write_text('#!/bin/sh\nexit 0\n')
+    (bin_dir / 'make').write_text('''#!/bin/sh
+if [ "$1" = refresh ]; then
+  stages=${2#REFRESH_STAGES=}
+  for stage in $stages; do
+    printf 'stage.%s\\t1\\n' "$stage" >> "$TIMINGS_FILE"
+    if [ "$stage" = ingest ]; then
+      printf 'ingest.synthetic\\t1\\n' >> "$TIMINGS_FILE"
+    fi
+  done
+fi
+''')
+    for stub in bin_dir.iterdir():
+        stub.chmod(0o755)
+    timing = tmp_path / 'data/build/refresh-timings.tsv'
+    timing.parent.mkdir(parents=True)
+    timing.write_text('previous.run\t1\n')
+    env = {'PATH': f'{bin_dir}:/usr/bin:/bin'}
+
+    def phase(name):
+        result = subprocess.run(['/bin/sh', str(scripts / 'refresh-data.sh'), name],
+                                env=env, capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout
+
+    phase('--ingest-only')
+    first = timing.read_text()
+    assert 'previous.run' not in first
+    assert 'stage.ingest\t' in first and 'ingest.synthetic\t' in first
+    summary = phase('--after-ingest')
+    final = timing.read_text()
+    assert final.startswith(first)
+    names = [line.split('\t')[0] for line in final.splitlines()]
+    assert names == ['stage.obl-sync', 'stage.ingest', 'ingest.synthetic', 'stage.provisional-outfalls',
+                     'stage.reaches', 'stage.build', 'stage.charts', 'stage.export', 'tally', 'upload']
+    assert all(name in summary for name in names)
+    phase('--ingest-only')
+    assert timing.read_text() == first  # a new run resets the previous run's timings

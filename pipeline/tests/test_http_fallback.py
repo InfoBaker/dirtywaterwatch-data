@@ -2,6 +2,7 @@
 import io
 import json
 import socket
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -495,3 +496,193 @@ def test_legacy_reader_cannot_lose_bot_barrier_when_it_collapses_errors(http, tm
     out = tmp_path / 'feed.json'
     common.write_events('x', [], ok=False, error='all requests failed', path=out)
     assert 'bot check at agency.example.gov' in json.loads(out.read_text())['error']
+
+
+USERINFO = [':synthetic-password', 'synthetic-user:', ':', '', 'synthetic-user']
+
+
+@pytest.mark.parametrize('userinfo', USERINFO)
+@pytest.mark.parametrize('configured,proxy', [(False, False), (True, False), (True, True)])
+def test_userinfo_redirect_never_reaches_request_or_notification_snapshot(
+        http, monkeypatch, userinfo, proxy, configured):
+    from ingest import notification_pages as pages
+    from urllib3.response import HTTPResponse
+    if not configured:
+        monkeypatch.delenv('WEBSHARE_API')
+    calls = []
+    destination = f'https://{userinfo}@agency.example.gov/next'
+
+    class Adapter(requests.adapters.BaseAdapter):
+        def send(self, request, **kwargs):
+            calls.append(request.url)
+            if proxy and len(calls) == 1:
+                raise requests.Timeout()
+            redirect = len(calls) == (2 if proxy else 1)
+            r = requests.Response()
+            r.status_code, r.url, r.request = 302 if redirect else 200, request.url, request
+            r.headers['Content-Length'] = '2'
+            if redirect:
+                r.headers['Location'] = destination
+            r.raw = HTTPResponse(body=io.BytesIO(b'OK'), preload_content=False,
+                                 headers={'Content-Length': '2'})
+            return r
+
+        def close(self):
+            pass
+
+    with requests.Session() as session:
+        session.mount('https://', Adapter())
+        monkeypatch.setattr(requests, 'get', session.get)
+        result = pages.fetch(URL)
+    snap, _ = pages.observe(None, result, [], [])
+    assert len(calls) == (2 if proxy else 1)
+    assert not result['ok']
+    assert 'final_url' not in result and 'last_ok' not in snap
+    assert destination not in json.dumps([result, snap], default=str)
+    assert 'synthetic-password' not in json.dumps([result, snap], default=str)
+
+
+@pytest.mark.parametrize('userinfo', USERINFO)
+@pytest.mark.parametrize('configured', [False, True])
+def test_initial_userinfo_rejected_before_getter(http, monkeypatch, userinfo, configured):
+    h, _ = http
+    if not configured:
+        monkeypatch.delenv('WEBSHARE_API')
+    get = getter(response())
+    with pytest.raises(h.ProxyFetchError):
+        common.http_get(f'https://{userinfo}@agency.example.gov/start', get=get)
+    get.assert_not_called()
+
+
+@pytest.mark.parametrize('userinfo', USERINFO)
+def test_injectable_proxy_redirect_rejects_all_userinfo(http, userinfo):
+    h, _ = http
+    get = getter(requests.Timeout(), response(302, headers={
+        'Location': f'https://{userinfo}@agency.example.gov/next'}), response())
+    with pytest.raises(h.ProxyFetchError):
+        common.http_get(URL, get=get)
+    assert get.call_count == 2
+
+
+def test_response_userinfo_cannot_escape_injected_getter(http):
+    h, _ = http
+    get = getter(response(url='https://:synthetic-password@agency.example.gov/next'))
+    with pytest.raises(h.ProxyFetchError):
+        common.http_get(URL, get=get)
+
+
+@pytest.mark.parametrize('userinfo', USERINFO)
+def test_notification_rejects_userinfo_before_any_snapshot_storage(http, monkeypatch, tmp_path, userinfo):
+    from ingest import notification_pages as pages
+    from test_notification_pages import chan
+    h, _ = http
+    unsafe = f'https://{userinfo}@agency.example.gov/next'
+    fetcher = Mock(return_value={'at': '2026-11-28T12:00:00Z', 'ok': False, 'body': b''})
+    writer = Mock()
+    monkeypatch.setattr(pages, 'write_json', writer)
+    with pytest.raises(h.ProxyFetchError):
+        pages.run([chan(urls=[unsafe])], fetcher=fetcher, store=tmp_path)
+    fetcher.assert_not_called()
+    writer.assert_not_called()
+
+
+@pytest.mark.parametrize('userinfo', USERINFO)
+def test_notification_observe_rejects_userinfo_before_storage(http, userinfo):
+    from ingest import notification_pages as pages
+    h, _ = http
+    unsafe = f'https://{userinfo}@agency.example.gov/next'
+    result = {'at': '2026-11-28T12:00:00Z', 'ok': True, 'http_status': 200, 'final_url': unsafe}
+    with pytest.raises(h.ProxyFetchError):
+        pages.observe(None, result, [], [])
+
+
+CHALLENGE_FIXTURES = Path(__file__).parent / 'fixtures' / 'http_challenges'
+
+
+@pytest.mark.parametrize('fixture', sorted(p.name for p in CHALLENGE_FIXTURES.glob('gate-*.html')))
+def test_challenge_gate_fixture_stops_before_proxy_discovery(http, monkeypatch, fixture):
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    get = getter(response(403, (CHALLENGE_FIXTURES / fixture).read_bytes()), response())
+    with pytest.raises(h.BotCheck, match='bot check at agency.example.gov'):
+        common.http_get(URL, get=get, source_id='gate')
+    assert get.call_count == 1
+    discover.assert_not_called()
+    assert state.barrier('agency.example.gov')
+    assert h.take_barriers('gate') == ['bot check at agency.example.gov']
+    with pytest.raises(h.BotCheck):
+        common.http_get(URL, get=get, source_id='gate')
+    assert get.call_count == 1
+    h.take_barriers('gate')
+
+
+@pytest.mark.parametrize('fixture', sorted(p.name for p in CHALLENGE_FIXTURES.glob('agency-*.html')))
+def test_agency_contact_captcha_fixture_is_readable(http, fixture):
+    h, state = http
+    body = (CHALLENGE_FIXTURES / fixture).read_bytes()
+    get = getter(response(body=body))
+    assert common.http_get(URL, get=get).content == body
+    assert get.call_count == 1
+    assert not state.barrier('agency.example.gov')
+    assert h.take_barriers() == []
+
+
+def test_proxy_contact_form_is_not_mistaken_for_gate_mid_stream(http):
+    h, state = http
+    body = (b'<html><title>Agency reports</title><main><form><div class="g-recaptcha"></div><!--'
+            + b' ' * (h.CHUNK * 2)
+            + b'--><label>Message<textarea name="message"></textarea></label></form></main></html>')
+    get = getter(requests.Timeout(), response(body=body))
+    assert common.http_get(URL, get=get).content == body
+    assert not state.barrier('agency.example.gov')
+
+
+@pytest.mark.parametrize('routes,expected_route,barrier', [
+    (['datacenter'], 'proxy-datacenter', False),
+    (['isp', 'datacenter'], 'proxy-isp', False),
+    (['barrier'], None, True),
+    (['datacenter', 'barrier', 'direct'], 'proxy-datacenter', True),
+    (['direct'], None, False),
+])
+def test_notification_threads_aggregate_transport_into_main_feed(
+        http, monkeypatch, tmp_path, routes, expected_route, barrier):
+    from ingest import notification_pages as pages
+    from test_notification_pages import chan
+    h, _ = http
+    channels = [chan(id=f'nj-thread-{i}', urls=[f'https://{route}.example.gov/reports'])
+                for i, route in enumerate(routes)]
+
+    def transport(url, **kwargs):
+        if 'barrier.' in url:
+            return response(403, b'<title>Human verification</title>', url=url)
+        if 'direct.' in url:
+            return response(body=b'<p>Agency reports</p>', url=url)
+        if 'proxies' not in kwargs:
+            raise requests.Timeout()
+        if 'isp.' in url and kwargs['proxies']['https'].endswith(':18888'):
+            return response(403, url=url)
+        return response(body=b'<p>Agency reports</p>', url=url)
+
+    monkeypatch.setattr(requests, 'get', transport)
+    monkeypatch.setattr(pages, 'load_register', lambda _: {'channels': channels})
+    monkeypatch.setattr(pages, 'validate_layout', lambda *args: [])
+    monkeypatch.setattr(pages, 'validate_register', lambda *args: [])
+    run = pages.run
+    monkeypatch.setattr(pages, 'run', lambda rows, **kwargs: run(
+        rows, store=tmp_path / 'store', save=False, **kwargs))
+    documents = []
+    monkeypatch.setattr(common, 'write_json', lambda path, doc: documents.append(doc))
+    monkeypatch.setattr(pages, 'write_events', lambda source, records, **kwargs: common.write_events(
+        source, records, path=tmp_path / 'feed.json', **kwargs))
+    assert pages.main([]) == 0
+    doc = documents[-1]
+    assert doc['meta'].get('fetch_route') == expected_route
+    assert ('bot check at barrier.example.gov' in (doc.get('error') or '')) is barrier
+    assert doc['meta']['fetched'] == len(routes)
+    assert doc['meta']['reachable'] == len(routes) - routes.count('barrier')
+    common.write_events('unrelated', [], path=tmp_path / 'unrelated.json')
+    assert 'fetch_route' not in documents[-1]['meta']
+    assert not documents[-1].get('error')
+    assert h.take_route(pages.SOURCE_ID) is None
+    assert h.take_barriers(pages.SOURCE_ID) == []

@@ -23,7 +23,10 @@ fi
 # every feed and stage prints "timing: NAME SECONDS s" (scripts/timed.sh); the longest are listed again at the end
 TIMINGS_FILE="$(pwd)/data/build/refresh-timings.tsv"
 export TIMINGS_FILE
-: > "$TIMINGS_FILE"
+# The second Actions phase continues the same run; keep its ingestion/feed timings for the final summary.
+if [ "$PHASE" != --after-ingest ]; then
+  : > "$TIMINGS_FILE"
+fi
 summary() {
   [ -s "$TIMINGS_FILE" ] || return 0
   echo "timing summary, longest first (seconds; a stage includes the feeds and steps listed under it):"

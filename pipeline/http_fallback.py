@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 from contextvars import ContextVar
+from html.parser import HTMLParser
 from urllib.parse import quote, urljoin, urlsplit
 
 import requests
@@ -78,6 +79,53 @@ def _host(url):
     return url_host(url) or '[host]'
 
 
+def validate_url(url):
+    """Public source URLs must never carry userinfo, even an empty '@' or ':@'."""
+    try:
+        target = urlsplit(url)
+        valid = (target.scheme in {'http', 'https'} and target.hostname
+                 and target.username is None and target.password is None)
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        raise ProxyFetchError('invalid public source URL') from None
+
+
+def _validate_response_urls(response):
+    try:
+        if getattr(response, 'url', None):
+            validate_url(response.url)
+        if getattr(response, 'is_redirect', False):
+            # Check the raw Location before Requests can normalize away empty userinfo.
+            validate_url(urljoin(response.url, response.headers['Location']))
+    except ProxyFetchError:
+        response.close()
+        raise
+
+
+def _direct_get(getter, url, kwargs, shared=None, host=None):
+    opts = dict(kwargs)
+    session = getattr(getter, '__self__', None)
+    if getter is _REQUESTS_GET or isinstance(session, requests.Session):
+        hooks = dict(kwargs.get('hooks') or (session.hooks if isinstance(session, requests.Session) else {}))
+        prior = hooks.get('response') or []
+        prior = [prior] if callable(prior) else list(prior)
+
+        def guard(response, **unused):
+            _validate_response_urls(response)
+            if shared is not None:
+                _challenge(response, b'', shared, host)
+                _challenge(response, response.content, shared, host)
+            return response
+
+        hooks['response'] = [guard, *prior]
+        opts['hooks'] = hooks
+    response = getter(url, **opts)
+    for item in [*getattr(response, 'history', ()), response]:
+        _validate_response_urls(item)
+    return response
+
+
 def _permanent_dns(error):
     todo, seen = [error], set()
     while todo:
@@ -99,19 +147,74 @@ def _retry_error(error):
 
 
 _BOT = re.compile(
-    rb'<title[^>]*>[^<]*(?:just a moment|captcha|attention required|security check)|'
+    rb'<title[^>]*>[^<]*(?:just a moment|captcha|human verification|attention required|security check)|'
     rb'just a moment\.\.\.|incapsula incident id|/_Incapsula_Resource|'
     rb'cf-chl-|/cdn-cgi/challenge-platform/|'
     rb'(?:verify|verifying|confirm) (?:that )?you are (?:a )?human|'
     rb'(?:complete|solve|enter) (?:the |a )?captcha|'
-    rb'enable javascript and cookies to continue|awswaf.*challenge', re.I | re.S)
+    rb'please complete (?:the |a )?security check|'
+    rb'enable javascript and cookies to continue|awswaf.*challenge|'
+    rb'aws-waf-(?:captcha|challenge)|AwsWafIntegration|'
+    rb'awswaf\.com/(?:[^\s"<>]*/)?(?:captcha|challenge)\.js', re.I | re.S)
 
 
-def _bot(response, body=b''):
+class _ChallengePage(HTMLParser):
+    """Distinguish a page dominated by a challenge from a useful page with a contact widget."""
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.outside = []
+        self.title = []
+        self.widget = False
+        self.contact_fields = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        marker = ' '.join(attrs.get(k) or '' for k in ('id', 'class', 'name', 'action', 'src'))
+        if tag != 'script' and re.search(
+                r'g-recaptcha|h-captcha|cf-turnstile|frc-captcha|captcha|challenge-form', marker, re.I):
+            self.widget = True
+        if (tag == 'textarea' and not re.search(r'captcha|turnstile', marker, re.I)) or (tag == 'input' and (
+                attrs.get('type') in {'email', 'tel'} or attrs.get('name') in {'message', 'subject'})):
+            self.contact_fields = True
+        if tag not in {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'wbr'}:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in self.stack:
+            del self.stack[len(self.stack) - 1 - self.stack[::-1].index(tag):]
+
+    def handle_data(self, data):
+        if 'title' in self.stack:
+            self.title.append(data)
+        elif not {'head', 'script', 'style', 'noscript', 'form', 'nav', 'header', 'footer'}.intersection(self.stack):
+            self.outside.append(data)
+
+    def is_gate(self):
+        if not self.widget:
+            return False
+        if re.search(r'human verification|attention required|access denied|security check',
+                     ' '.join(self.title), re.I):
+            return True
+        # A widget alone is not a barrier. Short pages consisting of the challenge and its instructions are;
+        # ordinary forms have message/contact controls, and substantive agency pages have surrounding text.
+        return not self.contact_fields and len(' '.join(self.outside).split()) <= 40
+
+
+def _bot(response, body=b'', *, complete=True):
     headers = response.headers
-    return (headers.get('cf-mitigated', '').lower() == 'challenge'
+    complete = complete and len(body) <= 131072
+    body = body[:131072]
+    if (headers.get('cf-mitigated', '').lower() == 'challenge'
             or headers.get('x-amzn-waf-action', '').lower() in {'challenge', 'captcha'}
-            or bool(_BOT.search(body[:131072])))
+            or bool(_BOT.search(body))):
+        return True
+    # Dominance requires the complete page: a later contact field or agency content can change the meaning.
+    if not complete or not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
+        return False
+    page = _ChallengePage()
+    page.feed(body.decode('utf-8', errors='replace'))
+    return page.is_gate()
 
 
 class ProxyState:
@@ -226,8 +329,8 @@ def state():
     return _state
 
 
-def _challenge(r, body, shared, source_host):
-    if _bot(r, body):
+def _challenge(r, body, shared, source_host, *, complete=True):
+    if _bot(r, body, complete=complete):
         host = _host(r.url) if r.url else source_host
         shared.barrier(host, True)
         shared.barrier(source_host, True)
@@ -241,6 +344,7 @@ def _read_proxy(r, shared, host):
     Reservations precede reads. Failed reads keep their reservation (conservative). A stream with no stated
     length that exactly fills the budget fails closed; no extra read is made just to find its EOF.
     """
+    _validate_response_urls(r)
     _challenge(r, b'', shared, host)
     chunks, size = [], 0
     length = r.headers.get('Content-Length')
@@ -256,9 +360,10 @@ def _read_proxy(r, shared, host):
         chunks.append(chunk)
         size += len(chunk)
         if size <= 131072 + CHUNK:
-            _challenge(r, b''.join(chunks), shared, host)
+            _challenge(r, b''.join(chunks), shared, host, complete=False)
     r._content = b''.join(chunks)
     r._content_consumed = True
+    _challenge(r, r._content, shared, host)
     return r
 
 
@@ -274,9 +379,7 @@ def _session_proxy_get(session, url, kwargs, address, shared, host):
     proxies = {'http': address, 'https': address}
     history = []
     for _ in range(session.max_redirects + 1):
-        target = urlsplit(request.url)
-        if target.scheme not in {'http', 'https'} or target.username:
-            raise ProxyFetchError(f'redirects at {host}')
+        validate_url(request.url)
         if shared.barrier(_host(request.url)):
             raise BotCheck(f'bot check at {_host(request.url)}')
         settings = session.merge_environment_settings(request.url, proxies.copy(), True,
@@ -323,8 +426,7 @@ def _proxy_get(get, url, kwargs, address, shared, host):
             return r
         history.append(r)
         next_url = urljoin(r.url or url, r.headers['Location'])
-        if urlsplit(next_url).scheme not in {'http', 'https'} or urlsplit(next_url).username:
-            raise ProxyFetchError(f'redirects at {host}')
+        validate_url(next_url)
         if shared.barrier(_host(next_url)):
             raise BotCheck(f'bot check at {_host(next_url)}')
         if _host(next_url) != _host(url):
@@ -340,12 +442,13 @@ def _proxy_get(get, url, kwargs, address, shared, host):
 def _get(url, *, get=None, source_id=None, **kwargs):
     """Keep the caller's getter/session, headers, cookies, timeout and status handling.
 
-    No configuration means exactly the old call. With configuration, direct success is unchanged except that
-    a recognized challenge is a barrier. Only proxy failures are replaced with fixed, secret-free errors.
+    URL validation applies even without proxy configuration. With configuration, a recognized challenge is
+    a barrier. Only proxy failures are replaced with fixed, secret-free errors.
     """
     getter = get or requests.get
+    validate_url(url)
     if not (os.environ.get('WEBSHARE_API') or os.environ.get('WEBSHARE_SOCKET')):
-        return getter(url, **kwargs)
+        return _direct_get(getter, url, kwargs)
     shared, host = state(), _host(url)
     try:
         blocked = shared.barrier(host)
@@ -356,24 +459,9 @@ def _get(url, *, get=None, source_id=None, **kwargs):
     if blocked:
         raise BotCheck(f'bot check at {host}')
     direct_error, r = None, None
-    direct_opts = dict(kwargs)
-    session = getattr(getter, '__self__', None)
-    if getter is _REQUESTS_GET or isinstance(session, requests.Session):
-        # Response hooks run before Requests follows Location, including a challenge on a redirect.
-        hooks = dict(kwargs.get('hooks') or (session.hooks if isinstance(session, requests.Session) else {}))
-        prior = hooks.get('response') or []
-        prior = [prior] if callable(prior) else list(prior)
-
-        def guard(response, **unused):
-            _challenge(response, b'', shared, host)
-            _challenge(response, response.content, shared, host)
-            return response
-
-        hooks['response'] = [guard, *prior]
-        direct_opts['hooks'] = hooks
     try:
-        r = getter(url, **direct_opts)
-    except BotCheck:
+        r = _direct_get(getter, url, kwargs, shared, host)
+    except ProxyFetchError:
         raise
     except (requests.RequestException, OSError) as e:
         if not _retry_error(e):
