@@ -149,12 +149,86 @@ def test_partial_cache_unions_new_evidence_retries_and_recovers(monkeypatch, mod
                for e in retained['entries'])
     assert H.fetch_archives(session, state, {2024: cache['url']}, stamp)
     assert session.calls == 2
-    incoming = copy.deepcopy(retained['entries'])
+    # Recovery reads the real complete archive, never the accumulated damaged union.
+    incoming = copy.deepcopy(old_entries if mode == 'degraded_notice' else old_entries + [new])
     assert not H.fetch_archives(session, state, {2024: cache['url']}, stamp)
     assert not state['archives']['2024']['partial']
     assert state['archives']['2024']['checked_at'] == stamp
     assert not H.fetch_archives(session, state, {2024: cache['url']}, stamp)
     assert session.calls == 3
+
+
+def test_original_archive_recovers_health_ids_times_and_monthly_schedule(tmp_path, monkeypatch):
+    cache = saved('cache-2024.json')
+    previous = records(cache['entries'])
+    expected = {r['event_id']: (r['started_at'], r['ended_at']) for r in previous}
+    incoming = copy.deepcopy(cache['entries'])
+    assert incoming[1]['out']
+    incoming[1]['out'] = None
+    monkeypatch.setattr(H, 'parse_pdf', lambda *a: copy.deepcopy(incoming))
+    monkeypatch.setattr(A, 'now_iso', lambda: '2026-11-28T13:00:00Z')
+    code, payload, last_ok = run_saved(tmp_path, monkeypatch, {'2024': cache}, previous, b'damaged')
+    assert code == 1 and not payload['ok'] and payload['last_ok_at'] == last_ok
+    assert expected.items() <= {
+        r['event_id']: (r['started_at'], r['ended_at']) for r in payload['records']}.items()
+
+    # An ordinary run must retry immediately, using only the original full entries.
+    incoming = cache['entries']
+    calls = []
+    class Response:
+        content = b'restored original archive'
+        def raise_for_status(self): pass
+    def get(*a, **kw):
+        calls.append(a)
+        return Response()
+    monkeypatch.setattr(A.requests.Session, 'get', get)
+    recovered_at = '2026-11-28T14:00:00Z'
+    monkeypatch.setattr(A, 'now_iso', lambda: recovered_at)
+    assert A.main([]) == 0
+    payload = common.read_json(tmp_path / 'pa-alcosan.json')
+    stored = common.read_json(A.STATE_PATH)['archives']['2024']
+    assert payload['ok'] and not payload['meta']['archive_errors']
+    assert not stored['partial'] and stored['checked_at'] == recovered_at
+    assert expected.items() <= {
+        r['event_id']: (r['started_at'], r['ended_at']) for r in payload['records']}.items()
+    assert len(calls) == 1
+    assert A.main([]) == 0
+    assert len(calls) == 1  # recovered cache resumes the ordinary 30-day interval
+    monkeypatch.setattr(A, 'now_iso', lambda: '2026-12-28T14:00:00Z')
+    assert A.main([]) == 0
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize('change', [
+    {'notification_id': 'another-notice'}, {'archive_year': 2023},
+    {'sent_at': '2024-04-01T15:00:00-04:00'}, {'status': H.STATUS['effect']},
+    {'in': '04/02/2024 - 03:51 AM'}, {'dry': '04/03/2024 - 02:14 PM'},
+    {'notification_id': None},
+])
+def test_restored_variant_cannot_cover_conflicting_or_unidentified_notice(monkeypatch, change):
+    cache = saved('cache-2024.json')
+    original = copy.deepcopy(cache['entries'][1])
+    assert original['out']
+    degraded = {**original, 'out': None, **change}
+    # Include an old-format polluted cache: no new migration fields are required.
+    if change == {'notification_id': None}:
+        original['notification_id'] = None
+    cache['entries'] = [original, degraded]
+    cache['partial'] = True
+    state = {'archives': {'2024': cache}}
+    before = copy.deepcopy(cache)
+    class Response:
+        content = b'restored notice'
+        def raise_for_status(self): pass
+    class Session:
+        def get(self, *a, **kw): return Response()
+    monkeypatch.setattr(H, 'parse_pdf', lambda *a: [original])
+    monkeypatch.setattr(H, 'save_raw', lambda *a, **kw: None)
+    assert H.fetch_archives(Session(), state, {2024: cache['url']}, '2026-11-28T14:00:00Z')
+    stored = state['archives']['2024']
+    assert stored['partial'] and stored['checked_at'] == before['checked_at']
+    assert {H.entry_identity(e) for e in stored['entries']} == {
+        H.entry_identity(e) for e in before['entries']}
 
 
 def test_partial_run_retains_published_records_missing_from_cache(tmp_path, monkeypatch):

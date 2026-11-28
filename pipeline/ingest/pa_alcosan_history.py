@@ -149,6 +149,19 @@ def entry_identity(entry: dict) -> tuple:
                                       'status', 'in', 'out', 'dry'))
 
 
+def _covers(candidate: tuple, cached: tuple) -> bool:
+    """A restored notice covers a degraded variant without requiring its blanks.
+
+    Require the same year and source notice (notification ID or Sent On), and
+    every nonempty cached value in a single newly read notice. Conflicting values
+    and entries without a source identifier still need an exact match. This also
+    recovers caches already containing degraded variants from earlier reads.
+    """
+    return (candidate[:3] == cached[:3] and any(cached[1:3])
+            and all(old in (None, '') or new == old
+                    for new, old in zip(candidate[3:], cached[3:])))
+
+
 def fetch_archives(sess, state: dict, links: dict[int, str], now: str, refresh=False) -> list[str]:
     """Replace only a read covering all cached evidence; retain missing entries on a partial read."""
     store = state.setdefault('archives', {})
@@ -170,7 +183,9 @@ def fetch_archives(sess, state: dict, links: dict[int, str], now: str, refresh=F
             if digest != old.get('last_attempt_sha256', old.get('sha256')):
                 save_raw('pa-alcosan', content, f'archive-{year}.pdf')
             seen = {entry_identity(e) for e in entries}
-            missing = [e for e in old.get('entries', []) if entry_identity(e) not in seen]
+            missing = [e for e in old.get('entries', [])
+                       if entry_identity(e) not in seen
+                       and not any(_covers(candidate, entry_identity(e)) for candidate in seen)]
             if missing:
                 # Keep old evidence and its real fetch time; also retain newly read
                 # evidence. Neither a valid PDF nor a nonempty parse proves a full year.
