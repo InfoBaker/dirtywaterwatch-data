@@ -208,3 +208,54 @@ def test_santa_barbara_closure_requires_affirmative_reason(reason):
     assert r['event_type'] == 'beach_closure' and r['started_at'] is None
     assert beach_reason.judge(r, status.load_rules())['stated'] is bool(reason)
     assert bool(intervals(r)) is bool(reason)
+
+
+@pytest.mark.parametrize('notes,stated', [
+    ('Beach closed due to a sewage spill; do not enter the water.', True),
+    ('If bacteria exceed state standards, warning signs will be posted.', False),
+    ('Beach closed due to sewage. No increased oil was observed.', True),
+    ('No increased oil was observed. Beach closed due to bacteria.', True),
+    ('Beach closed due to a sewage spill, but no oil was observed.', True),
+    ('Beach closed due to a sewage spill and do not enter the water.', True),
+    ('Beach closed due to a sewage spill, do not enter the water.', True),
+    ('Beach closed due to a sewage spill with no reopening date announced.', True),
+    ('Beach closed due to bacteria, not sewage.', True),
+    ('On May 12, Jalama Beach was closed due to a sewage spill.', True),
+    ('Beach closed due to bacteria on May 12.', True),
+    ('Beach closed due to a harmful algal bloom; do not swim.', True),
+    ('Jalama Beach is closed because bacteria exceeded state standards.', True),
+    ('No swimming due to elevated bacteria.', True),
+    ('Bacteria exceed state standards.', True),
+    ('Bacteria do not exceed state standards.', False),
+    ('High bacteria levels were not detected.', False),
+    ('High bacteria levels were detected at Jalama Beach.', True),
+    ('Sewage reached the water; no oil was observed.', True),
+    ('No sewage spill was reported.', False),
+    ('Beach is not closed due to sewage.', False),
+    ('Beach closed for maintenance. If bacteria exceed standards, signs are posted.', False),
+    ('Sampling is done weekly for bacteria. Beach closed for maintenance.', False),
+    ('Warning signs are posted when bacteria exceed state standards.', False),
+    ('If a sample is taken and bacteria exceed state standards, signs are posted.', False),
+    ('If a sample is taken but bacteria exceed state standards, signs are posted.', False),
+    ('Beach closed due to sewage if a spill occurs.', False),
+    ('Beach closed due to bacteria when standards are exceeded.', False),
+    ('Beaches may close due to sewage spills.', False),
+    ('Other Beach is closed due to sewage. Jalama Beach is closed for maintenance.', False),
+    ('Beach closed. Sampling for sewage contamination is done weekly.', False),
+    ('No sewage spill was reported, but bacteria exceed state standards.', True),
+    ('If bacteria exceed standards, the beach will close; beach closed due to sewage.', True),
+])
+def test_saved_jalama_reason_is_an_affirmative_local_statement(notes, stated):
+    document = fixture('sb.json')
+    document['features'] = [next(f for f in document['features']
+                                 if f['attributes']['Beach_Name'] == 'Jalama Beach')]
+    a = document['features'][0]['attributes']
+    a.update(Beach_status='Closed', Notes=notes)
+    record = B.build(B.parse(document, fixture('sb-layer.json')), AT, [])[0]
+    assert record['raw']['row']['attributes']['Notes'] == notes
+    assert record['outfall_name'] == 'Jalama Beach'
+    assert record['started_at'] is None and record['ended_at'] is None
+    assert beach_reason.judge(record, status.load_rules())['stated'] is stated
+    assert any(iv['color'] == 'red' for iv in intervals(record)) is stated
+    if notes == 'Beach closed due to bacteria, not sewage.':
+        assert record['raw']['sewage_cause'] is False
