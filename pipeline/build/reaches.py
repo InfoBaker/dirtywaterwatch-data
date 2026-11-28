@@ -1118,6 +1118,10 @@ def trace(o: dict, cap: float, prev: dict | None = None) -> dict:
         attrs = fetch_attrs(sorted({ln["comid"] for ln in lines}))
         if rec["start_comid"] is None:
             rec["start_comid"] = lines[0]["comid"]
+        if TO.entry(o, load_rules()):
+            start_attrs = attrs.get(rec["start_comid"]) or {}
+            if start_attrs.get("tidal") is None or river_area(start_attrs) is None:
+                raise ValueError("tidal river attributes unavailable at the starting flowline")
         if stop:
             segs, why, info = stretch_segments(lines, attrs, cap, o.get("name"), (stop["lon"], stop["lat"]),
                                                (o["lon"], o["lat"]) if o.get("lat") is not None else None)
@@ -1377,6 +1381,9 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
 
 
 def fresh_rec(d: dict, now: datetime) -> bool:
+    attempt = _t((d.get("last_attempt") or {}).get("at"))
+    if attempt is not None:
+        return now - attempt < timedelta(days=RETRY_FAIL_DAYS)
     t = _t(d.get("fetched_at"))
     return t is not None and now - t < timedelta(days=retry_days(d))
 
@@ -2244,7 +2251,6 @@ def run_traces(cands: list[dict], cap: float, budget: Budget, force: bool = Fals
         if rec["cut_reason"] == "no_trace" and outcome(prev) in ("traced", "tidal_at_outfall", "lake_at_outfall"):
             # a transient failure never replaces a good cached trace (or a tidal / lake answer); retried tomorrow
             prev["last_attempt"] = {"at": rec["fetched_at"], "error": rec["error"]}
-            prev["fetched_at"] = (datetime.now(UTC) - timedelta(days=CACHE_DAYS - RETRY_FAIL_DAYS)).isoformat()
             prev.update({f: c[f] for f in (*META_FIELDS, "lat", "lon", "stop") if f in c})  # retried by age, not as moved
             rec = prev
         write_json(path, rec)

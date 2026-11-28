@@ -202,3 +202,55 @@ def test_unnamed_outlet_order_uses_downstream_arm_only():
     a['key']='upper';b['key']='lower'
     assert S.most_upstream([b,a]) is a
     assert {s['direction'] for s in a['segments']}=={'upstream','downstream'}
+
+
+@pytest.mark.parametrize('missing', ['upstream_row', 'upstream_tidal', 'upstream_area_type', 'downstream_row', 'start_row', 'start_tidal', 'start_area_type'])
+def test_partial_attribute_refresh_preserves_saved_reach_and_retries(monkeypatch, tmp_path, missing):
+    from datetime import timedelta
+    from build import tidal_outfalls as T
+    lines, attrs = network()
+    rule = {'id':'delaware','name':'Delaware River','members':['delaware-river-nj'],'each_way_km':10}
+    rules = {'reach':{'tidal_outfalls':{'enabled':True,'rivers':[rule]},'tidal_river':{'enabled':True}}}
+    monkeypatch.setattr(R, 'load_rules', lambda:rules)
+    monkeypatch.setattr(R, 'REACH_DIR', tmp_path)
+    monkeypatch.setitem(R.MODE, 'walk', False)
+    def start(o, rec, *args):
+        rec['start_comid'] = 2
+        return lines[1:]
+    monkeypatch.setattr(R, '_start_nldi', start)
+    monkeypatch.setattr(R, 'fetch_attrs', lambda ids:{i:attrs[i] for i in ids if i in attrs})
+    monkeypatch.setattr(T, 'upstream', lambda *args:list(reversed(lines[:2])))
+    o = {'key':'NJ0000001-001','permit':'NJ0000001','outfall':'001', 'lat':39.99,'lon':-75,
+         'water_slug':'delaware-river-nj'}
+    saved = R.trace(o, 40)
+    assert len(saved['segments']) == 4 and saved['length_km'] == pytest.approx(6.672, abs=.001)
+    R.write_json(tmp_path / f"{o['key']}.json", saved)
+    monkeypatch.setattr(R, 'load_reaches', lambda:{o['key']:R.read_json(tmp_path / f"{o['key']}.json")})
+    if missing == 'upstream_row':
+        attrs.pop(1)
+    elif missing == 'upstream_tidal':
+        attrs[1]['tidal'] = None
+    elif missing == 'upstream_area_type':
+        attrs[1]['wbarea_ftype'] = None
+    elif missing == 'downstream_row':
+        attrs.pop(3)
+    elif missing == 'start_row':
+        attrs.pop(2)
+    elif missing == 'start_tidal':
+        attrs[2]['tidal'] = None
+    else:
+        attrs[2]['wbarea_ftype'] = None
+    _, cached = R.run_traces([o], 40, R.Budget(0,0), force=True, log=lambda msg:None)
+    after = cached[o['key']]
+    assert after['segments'] == saved['segments']
+    for field in ['key','water_slug','stops','length_km','tidal_outfall','tidal_outfall_off','fetched_at']:
+        assert after[field] == saved[field]
+    assert 'attributes unavailable' in after['last_attempt']['error']
+    attempt = datetime.fromisoformat(after['last_attempt']['at'].replace('Z','+00:00'))
+    assert R.plan([o], cached, attempt + timedelta(hours=1), True)[0] == []
+    assert R.plan([o], cached, attempt + timedelta(days=1, seconds=1), True)[0] == [o]
+    assert R.read_json(tmp_path / f"{o['key']}.json") == after
+    attrs.clear(); attrs.update(network()[1])
+    _, retried = R.run_traces([o],40,R.Budget(0,0),force=True,log=lambda msg:None)
+    assert retried[o['key']]['segments'] == saved['segments']
+    assert 'last_attempt' not in retried[o['key']]

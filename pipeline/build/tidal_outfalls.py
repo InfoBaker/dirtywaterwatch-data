@@ -76,7 +76,7 @@ def upstream(comid, distance):
 
 def branches(downstream, upstream_lines, attrs, start_comid, lon, lat, each_way_km, cap):
     from build import reaches as R
-    segments=[];stops=[]
+    segments=[];stops=[];incomplete=False
     each=min(each_way_km,cap)  # the cap bounds distance from the outlet along either path
     for direction,lines in [('upstream',upstream_lines),('downstream',downstream)]:
         # NLDI returns both navigation directions starting at the outlet. Hydroseq can
@@ -90,7 +90,8 @@ def branches(downstream, upstream_lines, attrs, start_comid, lon, lat, each_way_
         km=0.;why='end_of_trace';arm=[]
         for i,f in enumerate(ordered):
             a=attrs.get(f['comid']) or {}
-            if not a or a.get('tidal') is None:why='attributes unavailable';break
+            if (not a or a.get('tidal') is None or R.river_area(a) is None):
+                why='attributes unavailable';incomplete=True;break
             ft=a.get('wbarea_ftype')
             if a.get('wbareacomid') and ft in R.LAKE_FTYPES:why='lake_or_reservoir';break
             if (a.get('wbareacomid') and ft in R.ESTUARY_FTYPES) or a.get('fcode')==R.COASTLINE_FCODE:why='estuary';break
@@ -116,7 +117,9 @@ def branches(downstream, upstream_lines, attrs, start_comid, lon, lat, each_way_
                             'km_from_outfall':round(km,3),'cut_reason':why})
     return {'model':MODEL,'segments':segments,'stops':stops,'each_way_km':each,
             'length_km':round(sum(x['km_from_outfall'] for x in stops),3),
-            'cut_reason':'tidal_excursion','river':(attrs.get(start_comid) or {}).get('gnis_name')}
+            'cut_reason':'no_trace' if incomplete else 'tidal_excursion',
+            **({'error':'tidal river attributes unavailable'} if incomplete else {}),
+            'river':(attrs.get(start_comid) or {}).get('gnis_name')}
 
 
 def trace(outfall, record, downstream, attrs, cap, rule):
@@ -131,6 +134,9 @@ def trace(outfall, record, downstream, attrs, cap, rule):
     up=upstream(start,dist)
     attrs={**attrs,**R.fetch_attrs(sorted({f['comid'] for f in up}))}
     result=branches(downstream,up,attrs,start,outfall['lon'],outfall['lat'],rule['each_way_km'],cap)
+    if result['cut_reason'] == 'no_trace':
+        # The trace driver records a failed attempt and preserves any complete saved reach.
+        raise ValueError(result['error'])
     return {**record,**result,'tidal_outfall':rule,'tidal_outfall_off':dict(record)}
 
 

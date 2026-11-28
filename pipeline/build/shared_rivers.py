@@ -22,8 +22,13 @@ def load_groups():
     if token == _GROUP_CACHE[0]:
         return previous
     groups = (read_json(path) or {}).get('rivers', [])
-    groups = [{**g, 'widths': (read_json(DATA_DIR / g['width_file']) or {}).get('samples', [])}
-              if g.get('width_file') else g for g in groups]
+    loaded = []
+    for g in groups:
+        profile = (read_json(DATA_DIR / g['width_file']) or {}) if g.get('width_file') else {}
+        loaded.append({**g, 'widths': profile.get('samples', g.get('widths', [])),
+                       'state_extents': profile.get('state_extents', {}),
+                       'state_extent_source': profile.get('state_extent_source')})
+    groups = loaded
     _GROUP_CACHE = (token, groups)
     return groups
 
@@ -42,6 +47,32 @@ class SharedRivers:
         for o in outfalls:
             self.rows.setdefault(o.get('npdes_permit'), []).append(o)
         self.memo = {}
+        from shapely.geometry import shape
+        self.state_extents = {(g['id'], st):shape(geom) for g in self.groups
+                              for st,geom in g.get('state_extents', {}).items()}
+
+    def local_width(self, group, lon, lat):
+        near = min(group.get('widths') or [],
+                   key=lambda x: distance_m((lon,lat),(x['lon'],x['lat'])), default=None)
+        return near if near and distance_m((lon,lat),(near['lon'],near['lat'])) <= group['width_search_m'] else None
+
+    def state_near(self, slug, lon, lat, width):
+        """A river record may extend past its state; require the state's actual local extent too."""
+        from build import status as S
+        from shapely.geometry import Point
+        from shapely.ops import nearest_points
+        group = self.by_slug.get(slug)
+        if not group or not group.get('state_extents'):
+            return True
+        extent = self.state_extents.get((group['id'], self.waters[slug].get('state')))
+        if extent is None or width is None:
+            return False
+        geom = S.water_geometry(slug,self.waters)
+        if geom is None:
+            return False
+        river_point = nearest_points(geom, Point(lon,lat))[0]
+        bank_point = nearest_points(extent, river_point)[0]
+        return distance_m((river_point.x,river_point.y),(bank_point.x,bank_point.y)) <= width + group.get('geometry_tolerance_m', 0)
 
     def facing(self, slug, lon, lat):
         from build import status as S
@@ -54,9 +85,8 @@ class SharedRivers:
         key = (slug, lon, lat)
         if key in self.memo:
             return self.memo[key]
-        widths = group.get('widths') or []
-        near = min(widths, key=lambda x: distance_m((lon,lat),(x['lon'],x['lat'])), default=None)
-        if near is None or distance_m((lon,lat),(near['lon'],near['lat'])) > group['width_search_m']:
+        near = self.local_width(group,lon,lat)
+        if near is None:
             self.memo[key] = []
             return []
         width = float(near['width_m'])
@@ -66,7 +96,8 @@ class SharedRivers:
             return (xy - np.array([lon,lat])) * np.array([scale,110574])
         p = Point(0,0)
         own = S.water_geometry(slug,self.waters)
-        if own is None or shapely.transform(own,project).distance(p) > width + tolerance:
+        if (own is None or shapely.transform(own,project).distance(p) > width + tolerance
+                or not self.state_near(slug,lon,lat,width)):
             return []
         out = []
         for target in group['members']:
@@ -76,10 +107,12 @@ class SharedRivers:
             if geom is None:
                 continue
             d = shapely.transform(geom,project).distance(p)
-            if d <= width + tolerance:
+            if d <= width + tolerance and self.state_near(target,lon,lat,width):
                 out.append({'group':group['id'],'from_water':slug,'water_slug':target,
                             'distance_m':round(d,1),'width_m':width,'tolerance_m':tolerance,
-                            'width_source':near.get('source') or group.get('width_source')})
+                            'width_source':near.get('source') or group.get('width_source'),
+                            **({'state_extent_source':group['state_extent_source']}
+                               if group.get('state_extent_source') else {})})
         self.memo[key] = out
         return out
 
@@ -115,15 +148,22 @@ class SharedRivers:
                      'Also listed on the facing state’s record of the same river, using the outlet or report point and the river’s measured width.') if x)}
 
     def reach_waters(self, reach, found):
-        out = list(found)
-        seeds = set(found) | {reach.get('water_slug')}
+        points = []
+        for sg in reach.get('segments') or []:
+            # Sample vertices and midpoints so a simplified segment cannot skip a bank.
+            coords = sg.get('coords') or []
+            points.extend(coords + [[(a[0]+b[0])/2,(a[1]+b[1])/2] for a,b in zip(coords,coords[1:])])
+        out = []
+        for slug in found:
+            group = self.by_slug.get(slug)
+            if (slug == reach.get('water_slug') or not group or not group.get('state_extents')
+                    or any(self.state_near(slug,lon,lat,(self.local_width(group,lon,lat) or {}).get('width_m'))
+                           for lon,lat in points)):
+                out.append(slug)
+        seeds = set(out) | {reach.get('water_slug')}
         for slug in seeds:
-            for sg in reach.get('segments') or []:
-                # Sample vertices plus segment midpoints so a long simplified segment cannot skip a bank.
-                coords = sg.get('coords') or []
-                points = coords + [[(a[0]+b[0])/2,(a[1]+b[1])/2] for a,b in zip(coords,coords[1:])]
-                for lon,lat in points:
-                    for hit in self.facing(slug,lon,lat):
-                        if hit['water_slug'] not in out:
-                            out.append(hit['water_slug'])
+            for lon,lat in points:
+                for hit in self.facing(slug,lon,lat):
+                    if hit['water_slug'] not in out:
+                        out.append(hit['water_slug'])
         return out

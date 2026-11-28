@@ -149,3 +149,65 @@ def test_disabled_catalogue_excludes_other_rivers_with_the_same_name():
     assert not members & {'delaware-river-ks','hudson-river-ga','saint-croix-river-me',
                          'chattooga-river-lafayette-ga','menominee-river-jamestown-wi'}
     assert [g['id'] for g in B.load_groups() if g['enabled']]==['delaware-river']
+
+
+@pytest.fixture
+def southern_delaware(monkeypatch):
+    from pathlib import Path
+    from build import shared_rivers as B
+    data = json.loads((Path(__file__).parent / 'fixtures/delaware-southern-bank.json').read_text())
+    S._GEOM_CACHE.clear()
+    S._REACH_WATERS.clear()
+    monkeypatch.setattr(B, '_GROUP_CACHE', (None, []))
+    return data, B.SharedRivers(data['waters'])
+
+
+def test_saved_southern_nldi_segment_status_belongs_to_de_not_pa(southern_delaware, tmp_path):
+    from build import reaches as R
+    data, shared = southern_delaware
+    line = data['segment']
+    assert line['comid'] == 24903444
+    lon, lat = line['coords'][0]
+    # Synthetic active notice on real saved geometry; no source dates are inferred.
+    e = event(source_id='nj-test', source_record_id='southern-reach', event_type='cso', status='ongoing',
+              water_slugs=['delaware-river-nj'], npdes_permit='NJ0000001', outfall_id='001',
+              lon=lon, lat=lat, started_at='2026-11-27T01:00:00Z')
+    r = {'key':'NJ0000001-001', 'permit':'NJ0000001', 'outfall':'001',
+         'water_slug':'delaware-river-nj', 'model':'tidal_outfall', 'lon':lon, 'lat':lat,
+         'segments':[R.segment(line['comid'], {'gnis_name':'Delaware River','tidal':1},
+                               line['coords'], 0, R.seg_km(line['coords']), True)],
+         'cut_reason':'tidal_excursion', 'river':'Delaware River', 'length_km':R.seg_km(line['coords'])}
+    found = S.reach_waters(r, data['waters'], shared)
+    assert 'delaware-river-pa' not in found
+    assert 'delaware-river-de' in found
+    assert S.reach_waters(r, data['waters'], shared) == found
+    (tmp_path/'nj-test.json').write_text(json.dumps({'source_id':'nj-test','ok':True,'records':[e]}))
+    rules = copy.deepcopy(S.load_rules())
+    rules['rain_likely']['enabled'] = False
+    st, _ = S.build(now=datetime(2026,11,28,tzinfo=UTC), write=False, events_dir=tmp_path,
+                    waters=data['waters'], outfalls=[], registry={}, reaches={r['key']:r}, flows=({},{}),
+                    rules=rules, discharger_towns={}, discharger_waters={}, placement_cache=False)
+    assert e['event_id'] in st['waters']['delaware-river-de']['events']
+    assert r['key'] in st['waters']['delaware-river-de']['reaches']
+    assert st['waters']['delaware-river-de']['status'] == 'red'
+    pa = st['waters'].get('delaware-river-pa', {})
+    assert e['event_id'] not in pa.get('events', [])
+    assert r['key'] not in pa.get('reaches', [])
+    assert pa.get('status', 'grey') == 'grey'
+    assert e['event_id'] == 'nj-test:southern-reach' and e['ended_at'] is None
+
+
+@pytest.mark.parametrize('permit', ['NJ0024023', 'NJ0021598', 'NJ0024635'])
+def test_saved_southern_outlet_and_reciprocal_de_geometry_have_width_coverage(southern_delaware, permit):
+    from shapely.geometry import Point
+    from shapely.ops import nearest_points
+    data, shared = southern_delaware
+    outlet = next(o for o in data['outfalls'] if o['npdes_permit'] == permit)
+    assert outlet['outfall'] == '001'
+    hits = shared.facing(outlet['water_slug'], outlet['lon'], outlet['lat'])
+    assert {h['water_slug'] for h in hits} == {'delaware-river-de'}
+    # Reciprocal point comes from the saved DE geometry, not a hand-placed coordinate.
+    point = nearest_points(S.water_geometry('delaware-river-de',data['waters']),
+                           Point(outlet['lon'],outlet['lat']))[0]
+    hits = shared.facing('delaware-river-de', point.x, point.y)
+    assert {h['water_slug'] for h in hits} == {'delaware-river-nj'}

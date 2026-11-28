@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "method": "A report point or named registered outfall must be within one measured local channel width plus 34 m of the facing record. Width is the containing polygon cross-section perpendicular to the river line; use the nearest sample within 2 km. The 34 m allowance is twice the Delaware records\u2019 17 m geometry simplification tolerance. Without width evidence or geometry, no cross-bank attribution is added.",
+  "method": "A report point or named registered outfall must be within one measured local channel width plus 34 m of the facing record. Width is the containing polygon cross-section perpendicular to the river line; use the nearest sample within 2 km. The 34 m allowance is twice the Delaware records\u2019 17 m geometry simplification tolerance. Without width evidence or geometry, no cross-bank attribution is added. The local river geometry must also lie within that distance of the receiving state\u2019s mapped extent where state extents are provided.",
   "rivers": [
     {
       "id": "delaware-river",
