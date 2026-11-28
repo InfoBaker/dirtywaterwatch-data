@@ -268,7 +268,7 @@
    "operator_id": "oh-city-of-euclid-wwtp-oh0031062",
    "agency": null,
    "permit": "OH0031062",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-city-of-euclid-wwtp-oh0031062-cso-notification",
    "name": "City of Euclid WWTP",
    "legal_basis": "40 CFR 122.38 (Great Lakes CSO public notification): \"initial notification ... as soon as possible but no later than four hours after becoming aware\" of a combined sewer overflow discharge, under the permittee's public notification plan",
@@ -278,17 +278,18 @@
     "https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification"
    ],
    "method": "html",
-   "monitored": true,
-   "unmonitored_reason": null,
-   "publishes": "none",
-   "every_hours": 24,
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "notices",
+   "every_hours": 1,
    "records": false,
    "noun": "CSO notification page",
    "sources": [
     "oh-euclid-cso-notification"
    ],
-   "note": "Euclid's CSO public notification page: its 17 CSO structures and the notification plan; no event list seen. Watched for changes. (oh-euclid-cso-notification)",
-   "barrier": null
+   "note": "Public station JSON behind the city map. Each of 17 stations gives its latest start, end, receiving water, public access area and data time; some give total volume in gallons. We retain successive observations. Station coordinates can identify inland regulators, not shoreline outlets.",
+   "barrier": null,
+   "feed_source_id": "oh-euclid-cso-notification"
   },
   {
    "state": "OH",
@@ -395,25 +396,28 @@
    "operator_id": "oh-city-of-sandusky-wpc-oh0027332",
    "agency": null,
    "permit": "OH0027332",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-city-of-sandusky-wpc-oh0027332-public-notice",
    "name": "City of Sandusky WPC",
    "channel_kind": "operator_page",
-   "urls": [],
-   "method": null,
+   "urls": [
+    "https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php"
+   ],
+   "method": "html",
    "legal_basis": "40 CFR 122.38 (Great Lakes CSO public notification): \"initial notification ... as soon as possible but no later than four hours after becoming aware\" of a combined sewer overflow discharge, under the permittee's public notification plan",
    "basis_kind": "law",
    "monitored": false,
-   "unmonitored_reason": "other",
-   "publishes": "unknown",
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "notices",
    "records": false,
    "noun": "Notice to the public",
    "sources": [
-    "oh-law-40cfr122-38",
-    "oh-epa-gl-cso-ohio"
+    "oh-sandusky-cso-notices"
    ],
-   "note": "No URL known (not searched individually): as a combined sewer permittee in the Lake Erie basin it owes an initial public notice within four hours of becoming aware of a discharge, under its public notification plan; whether it posts the notices online was not checked.",
-   "barrier": "not_verified"
+   "note": "The Sewer Notification Plan page and Community Alert link current notice PDFs and an annual notice. Current PDFs checked hourly, annual PDFs weekly. System notices identify potentially affected waters and access areas, but not which of 14 possible outfalls discharged; one record per published start. Annual table volumes and causes are retained as published, including flagged inconsistent dates.",
+   "barrier": null,
+   "feed_source_id": "oh-sandusky-cso-notices",
+   "every_hours": 1
   },
   {
    "state": "OH",
@@ -621,27 +625,28 @@
    "operator_id": "oh-defiance-wwtp-oh0024899",
    "agency": null,
    "permit": "OH0024899",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-defiance-wwtp-oh0024899-cso-page",
    "name": "City of Defiance",
-   "legal_basis": "NPDES permit OH0024899: the CSO Nine Minimum Controls, public notification (EPA CSO Control Policy, 1994), and any consent decree",
+   "legal_basis": "Ohio EPA permit 2PD00013*VD (OH0024899), Part II F.3 and F.4; 40 CFR 122.38; permit record: https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
    "basis_kind": "permit",
    "channel_kind": "operator_page",
    "urls": [
     "https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO"
    ],
    "method": "html",
-   "monitored": true,
-   "unmonitored_reason": null,
-   "publishes": "unknown",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "notices",
    "every_hours": 24,
    "records": false,
    "noun": "CSO page",
    "sources": [
     "oh-defiance-cso"
    ],
-   "note": "Defiance's CSO page (connection reset to the research on 2026-11-03; 200 on 2026-11-08). Watched for changes. (oh-defiance-cso)",
-   "barrier": null
+   "note": "Eight enabled reports in the public map JavaScript: 200030, 200032, 200034, 200036, 200038, 200040, 200042 and 200044. Daily 30-day recent range, retained by source event ID, with resumable year-by-year historical reads. Ohio EPA permit 2PD00013*VD, Part II E, supplies the outfall crosswalk; A-16 discharges to Maumee River.",
+   "barrier": null,
+   "feed_source_id": "oh-defiance-cso"
   },
   {
    "state": "OH",

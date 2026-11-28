@@ -795,16 +795,20 @@
    "Preston Run"
   ],
   "water_slugs": [],
-  "outfall_count": 28,
-  "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json): 28 open, 16 closed",
-  "notification_channel": "not searched (outside EPA's Lake Erie list; NMC #8 notification per permit)",
-  "notification_feed_machine_readable": false,
+  "outfall_count": 27,
+  "outfalls_source": "EPA inventory lists 28 open CSOs; Ohio EPA permit 2PD00013*VD fact sheet states CSO 040 was eliminated in 2022, leaving 27. https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO",
+  "notification_feed_machine_readable": true,
   "towns": [
    "Defiance"
   ],
-  "notes": "",
-  "verified": "inferred",
-  "checked": "2026-11-03"
+  "notes": "Ohio EPA permit 2PD00013*VD identifies OH0024899. The former OH0024889 entry was a transcription error, not a second permit. https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "aliases": [
+   "oh-defiance-oh0024889"
+  ],
+  "great_lakes_basin": true
  },
  {
   "id": "oh-delphos-wwtp-oh0024929",
@@ -1271,14 +1275,14 @@
   "water_slugs": [],
   "outfall_count": 14,
   "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json): 14 open, 1 closed",
-  "notification_channel": "Website listed by EPA (not fetched): https://www.cityofsandusky.com/government/department/public_works/sewer/index.php",
-  "notification_feed_machine_readable": false,
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php",
+  "notification_feed_machine_readable": true,
   "towns": [
    "Sandusky"
   ],
   "notes": "",
-  "verified": "search_only",
-  "checked": "2026-11-03"
+  "verified": "fetched",
+  "checked": "2026-11-28"
  },
  {
   "id": "oh-city-of-springfield-wwtp-oh0027481",
@@ -1544,14 +1548,14 @@
   "water_slugs": [],
   "outfall_count": 17,
   "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json): 17 open, 3 closed",
-  "notification_channel": "Notification plan page https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification (no event list seen)",
-  "notification_feed_machine_readable": false,
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification",
+  "notification_feed_machine_readable": true,
   "towns": [
    "Euclid"
   ],
   "notes": "",
   "verified": "fetched",
-  "checked": "2026-11-03"
+  "checked": "2026-11-28"
  },
  {
   "id": "oh-northeast-ohio-regional-sd-oh0043991",
@@ -1857,23 +1861,6 @@
   "notes": "Permit corrected to OH0024686 (EPA's CLYDE WWTP; the research had the digits transposed).",
   "verified": "fetched",
   "checked": "2026-11-08"
- },
- {
-  "id": "oh-defiance-oh0024889",
-  "name": "Defiance",
-  "state": "OH",
-  "kind": "cso",
-  "npdes_permit": "OH0024889",
-  "receiving_waters": [],
-  "water_slugs": [],
-  "outfall_count": null,
-  "outfalls_source": "Not in EPA CSO inventory extract for this state; listed on EPA's Great Lakes CSO page",
-  "notification_channel": "Website listed by EPA (not fetched): https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO; annual notice/report: https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO",
-  "notification_feed_machine_readable": false,
-  "towns": [],
-  "notes": "",
-  "verified": "search_only",
-  "checked": "2026-11-03"
  },
  {
   "id": "oh-city-of-dayton",

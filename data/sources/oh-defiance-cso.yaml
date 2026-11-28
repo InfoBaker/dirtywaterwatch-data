@@ -1,0 +1,26 @@
+# Feed row: written by pipeline/ingest/oh_defiance_cso.py
+raw_fields:
+  reporter_contact: []
+  customer_identifier: []
+  description: ["source", "public_access_areas"]
+id: "oh-defiance-cso"
+name: "Defiance public CSO export"
+url: "https://apps.emnet.net/defiance-pub-map/"
+homepage: "https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO"
+kind: "json"
+level: "municipal"
+cadence: "24 hours"
+license: "None stated"
+attribution: "City of Defiance"
+enabled: true
+role: "events"
+event_types: ["cso"]
+states: ["OH"]
+access: ["html", "json"]
+access_detail: "Eight enabled reports in the public map JavaScript: 200030, 200032, 200034, 200036, 200038, 200040, 200042 and 200044. Daily 30-day recent range, retained by source event ID, with resumable year-by-year historical reads. Ohio EPA permit 2PD00013*VD, Part II E, supplies the outfall crosswalk; A-16 discharges to Maumee River."
+machine_readable: true
+legal_basis: "Ohio EPA permit 2PD00013*VD (OH0024899), Part II F.3 and F.4; 40 CFR 122.38"
+checked: "2026-11-28"
+history: "Year-by-year read, 2017 through 2026: no rows in 2017-2019; starts 2020: 12, 2021: 145, 2022: 107, 2023: 89, 2024: 114, 2025: 95, 2026 through Nov. 28: 114. Eight monitored sites only."
+time_zone: "Not published; source wall-clock times retained without an offset."
+registry_ids: ["oh-defiance-cso"]

@@ -419052,15 +419052,15 @@
   "water_slugs": [],
   "outfall_count": 17,
   "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json)",
-  "notification_channel": "No Ohio statute or rule requires public notice of a sewage discharge in general. OAC 3745-33-08(A)(12) requires a permanent sign at each permitted outfall, bypass and combined sewer overflow outfalls included, and (F)(1) requires a major discharger near a drinking-water intake to notify the public water supply operator as soon as practicable after a discharge begins. Sewer overflows and bypasses are reported to Ohio EPA within 24 hours; those reports are not published. As a combined sewer permittee in the Lake Erie basin it owes the public notice of 40 CFR 122.38: an initial notice no later than four hours after becoming aware of a discharge, under its public notification plan. Its channel: Notification plan page https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification (no event list seen)",
-  "notification_feed_machine_readable": false,
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification",
+  "notification_feed_machine_readable": true,
   "notification_signup_url": null,
   "towns": [
    "Euclid"
   ],
   "notes": "Owner: EPA ICIS-NPDES permittee of record. Plants: City of Euclid WWTP (OH0031062). EPA's CSO inventory: 17 open combined sewer outfalls (Lake Erie basin, 40 CFR 122.38).",
   "verified": "fetched",
-  "checked": "2026-11-08",
+  "checked": "2026-11-28",
   "aliases": [
    "oh-city-of-euclid-wwtp-oh0031062"
   ],
@@ -420449,15 +420449,15 @@
   "water_slugs": [],
   "outfall_count": 14,
   "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json)",
-  "notification_channel": "No Ohio statute or rule requires public notice of a sewage discharge in general. OAC 3745-33-08(A)(12) requires a permanent sign at each permitted outfall, bypass and combined sewer overflow outfalls included, and (F)(1) requires a major discharger near a drinking-water intake to notify the public water supply operator as soon as practicable after a discharge begins. Sewer overflows and bypasses are reported to Ohio EPA within 24 hours; those reports are not published. As a combined sewer permittee in the Lake Erie basin it owes the public notice of 40 CFR 122.38: an initial notice no later than four hours after becoming aware of a discharge, under its public notification plan. Listed for it (not read here): Website listed by EPA (not fetched): https://www.cityofsandusky.com/government/department/public_works/sewer/index.php",
-  "notification_feed_machine_readable": false,
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php",
+  "notification_feed_machine_readable": true,
   "notification_signup_url": null,
   "towns": [
    "Sandusky"
   ],
   "notes": "Owner: EPA ICIS-NPDES permittee of record. Plants: City of Sandusky WPC (OH0027332). EPA's CSO inventory: 14 open combined sewer outfalls (Lake Erie basin, 40 CFR 122.38).",
-  "verified": "search_only",
-  "checked": "2026-11-08",
+  "verified": "fetched",
+  "checked": "2026-11-28",
   "aliases": [
    "oh-city-of-sandusky-wpc-oh0027332"
   ],
@@ -423231,36 +423231,6 @@
   ]
  },
  {
-  "id": "oh-defiance-oh0024889",
-  "name": "Defiance",
-  "short_name": "Defiance",
-  "legal_form": null,
-  "state": "OH",
-  "kind": "plant",
-  "npdes_permit": "OH0024889",
-  "npdes_permits": [
-   "OH0024889"
-  ],
-  "receiving_waters": [],
-  "water_slugs": [],
-  "outfall_count": null,
-  "outfalls_source": null,
-  "notification_channel": "No Ohio statute or rule requires public notice of a sewage discharge in general. OAC 3745-33-08(A)(12) requires a permanent sign at each permitted outfall, bypass and combined sewer overflow outfalls included, and (F)(1) requires a major discharger near a drinking-water intake to notify the public water supply operator as soon as practicable after a discharge begins. Sewer overflows and bypasses are reported to Ohio EPA within 24 hours; those reports are not published. Listed for it (not read here): Website listed by EPA (not fetched): https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO; annual notice/report: https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO",
-  "notification_feed_machine_readable": false,
-  "notification_signup_url": null,
-  "towns": [],
-  "notes": "Owner: the research row's name.",
-  "verified": "search_only",
-  "checked": "2026-11-08",
-  "aliases": [
-   "oh-defiance-oh0024889"
-  ],
-  "source_areas": [
-   "oh"
-  ],
-  "great_lakes_basin": true
- },
- {
   "id": "oh-defiance-wwtp-oh0024899",
   "name": "City of Defiance",
   "short_name": "City of Defiance",
@@ -423278,23 +423248,25 @@
    "Preston Run"
   ],
   "water_slugs": [],
-  "outfall_count": 28,
-  "outfalls_source": "EPA National CSO Inventory (data/outfalls-us.json)",
-  "notification_channel": "No Ohio statute or rule requires public notice of a sewage discharge in general. OAC 3745-33-08(A)(12) requires a permanent sign at each permitted outfall, bypass and combined sewer overflow outfalls included, and (F)(1) requires a major discharger near a drinking-water intake to notify the public water supply operator as soon as practicable after a discharge begins. Sewer overflows and bypasses are reported to Ohio EPA within 24 hours; those reports are not published. As a combined sewer permittee outside the Lake Erie basin, its public notice rests on its permit's Nine Minimum Controls (public notification) and any consent decree. Its own public channel was not searched individually.",
-  "notification_feed_machine_readable": false,
+  "outfall_count": 27,
+  "outfalls_source": "EPA inventory lists 28 open CSOs; Ohio EPA permit 2PD00013*VD fact sheet states CSO 040 was eliminated in 2022, leaving 27. https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
+  "notification_channel": "CSO public notices under 40 CFR 122.38, including initial public notice within four hours of awareness: https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO",
+  "notification_feed_machine_readable": true,
   "notification_signup_url": null,
   "towns": [
    "Defiance"
   ],
-  "notes": "Owner: EPA ICIS-NPDES permittee of record. Plants: Defiance WWTP (OH0024899). EPA's CSO inventory: 28 open combined sewer outfalls.",
-  "verified": "inferred",
-  "checked": "2026-11-08",
+  "notes": "Ohio EPA permit 2PD00013*VD identifies OH0024899. The former OH0024889 entry was a transcription error, not a second permit. https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
+  "verified": "fetched",
+  "checked": "2026-11-28",
   "aliases": [
-   "oh-defiance-wwtp-oh0024899"
+   "oh-defiance-wwtp-oh0024899",
+   "oh-defiance-oh0024889"
   ],
   "source_areas": [
    "oh"
-  ]
+  ],
+  "great_lakes_basin": true
  },
  {
   "id": "oh-delaware-county-board-of-commissioners",

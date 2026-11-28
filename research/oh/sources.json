@@ -685,7 +685,7 @@
  },
  {
   "id": "oh-euclid-cso-notification",
-  "name": "Euclid Combined Sewer Overflow Public Notification",
+  "name": "Euclid CSO station events",
   "jurisdiction": "OH",
   "operator": "City of Euclid",
   "operator_type": "municipal",
@@ -693,29 +693,48 @@
   "event_types": [
    "cso"
   ],
-  "waters_covered": null,
-  "water_slugs": [],
+  "waters_covered": "Lake Erie; Euclid Creek",
+  "water_slugs": [
+   "lake-erie-oh",
+   "euclid-creek-oh"
+  ],
   "url": "https://www.cityofeuclid.gov/combined-sewer-overflow-public-notification",
   "access": [
-   "html"
+   "html",
+   "json"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Public station JSON behind the city map. Each of 17 stations gives its latest start, end, receiving water, public access area and data time; some give total volume in gallons. We retain successive observations. Station coordinates can identify inland regulators, not shoreline outlets.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
-  "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "watch",
-  "status_reason": "Describes 17 CSO structures and the notification plan; no event list seen in the fetched page.",
+  "fields": [
+   "outfall where identified",
+   "start",
+   "published end",
+   "receiving water",
+   "volume when stated",
+   "cause when stated"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "waterbody_text",
+   "volume_gal"
+  ],
+  "cannot_fill": [
+   "source time zone",
+   "unpublished end"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": true,
+  "cadence": "1 hour",
+  "history": "Each station retains only its latest event. We retain every event observed; the first read held 17 starts in 2026, not a complete year.",
+  "license": "None stated",
+  "legal_basis": "40 CFR 122.38, Great Lakes CSO public notification",
+  "status": "used",
+  "status_reason": "Public station JSON behind the city map. Each of 17 stations gives its latest start, end, receiving water, public access area and data time; some give total volume in gallons. We retain successive observations. Station coordinates can identify inland regulators, not shoreline outlets.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": ""
+  "checked": "2026-11-28",
+  "notes": "The sources omit a time-zone label. We preserve the published clock without assigning an offset. Fetch failures retain prior records. Public text is retained; requested removals are handled by the removal service."
  },
  {
   "id": "oh-elyria-cso",
@@ -855,7 +874,7 @@
  },
  {
   "id": "oh-defiance-cso",
-  "name": "Defiance Combined Sewer Overflows page",
+  "name": "Defiance public CSO export",
   "jurisdiction": "OH",
   "operator": "City of Defiance",
   "operator_type": "municipal",
@@ -863,29 +882,48 @@
   "event_types": [
    "cso"
   ],
-  "waters_covered": null,
-  "water_slugs": [],
+  "waters_covered": "Auglaize River; Maumee River",
+  "water_slugs": [
+   "auglaize-river-oh",
+   "maumee-river-oh"
+  ],
   "url": "https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO",
   "access": [
-   "html"
+   "html",
+   "json"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Eight enabled reports in the public map JavaScript: 200030, 200032, 200034, 200036, 200038, 200040, 200042 and 200044. Daily 30-day recent range, retained by source event ID, with resumable year-by-year historical reads. Ohio EPA permit 2PD00013*VD, Part II E, supplies the outfall crosswalk; A-16 discharges to Maumee River.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
-  "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
-  "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "watch",
-  "status_reason": "Connection reset on 2026-11-03. The pipeline's runner (GitHub) was answered on 2026-11-16; the earlier failure was met from a development machine.",
-  "verified": "search_only",
-  "checked": "2026-11-03",
-  "notes": ""
+  "fields": [
+   "outfall where identified",
+   "start",
+   "published end",
+   "receiving water",
+   "volume when stated",
+   "cause when stated"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "waterbody_text",
+   "volume_gal"
+  ],
+  "cannot_fill": [
+   "source time zone",
+   "unpublished end"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": true,
+  "cadence": "24 hours",
+  "history": "Year-by-year read, 2017 through 2026: no rows in 2017-2019; starts 2020: 12, 2021: 145, 2022: 107, 2023: 89, 2024: 114, 2025: 95, 2026 through Nov. 28: 114. Eight monitored sites only. The 2025 responses include two Dec. 31, 2024 starts missing from the 2024 range response; counts use the retained union by source event ID.",
+  "license": "None stated",
+  "legal_basis": "Ohio EPA permit 2PD00013*VD (OH0024899), Part II F.3 and F.4; 40 CFR 122.38",
+  "status": "used",
+  "status_reason": "Eight enabled reports in the public map JavaScript: 200030, 200032, 200034, 200036, 200038, 200040, 200042 and 200044. Daily 30-day recent range, retained by source event ID, with resumable year-by-year historical reads. Ohio EPA permit 2PD00013*VD, Part II E, supplies the outfall crosswalk; A-16 discharges to Maumee River.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The sources omit a time-zone label. We preserve the published clock without assigning an offset. Fetch failures retain prior records. Public text is retained; requested removals are handled by the removal service."
  },
  {
   "id": "oh-upper-sandusky-cso-reports",
@@ -1261,5 +1299,57 @@
   "verified": "verified",
   "checked": "2026-11-21",
   "notes": ""
+ },
+ {
+  "id": "oh-sandusky-cso-notices",
+  "name": "Sandusky CSO notices and alert",
+  "jurisdiction": "OH",
+  "operator": "City of Sandusky",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "cso"
+  ],
+  "waters_covered": "Sandusky Bay; Pipe Creek",
+  "water_slugs": [
+   "sandusky-bay-oh",
+   "pipe-creek-oh"
+  ],
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The Sewer Notification Plan page and Community Alert link current notice PDFs and an annual notice. Current PDFs checked hourly, annual PDFs weekly. System notices identify potentially affected waters and access areas, but not which of 14 possible outfalls discharged; one record per published start. Annual table volumes and causes are retained as published, including flagged inconsistent dates.",
+  "machine_readable": false,
+  "fields": [
+   "outfall where identified",
+   "start",
+   "published end",
+   "receiving water",
+   "volume when stated",
+   "cause when stated"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "waterbody_text",
+   "volume_gal"
+  ],
+  "cannot_fill": [
+   "source time zone",
+   "unpublished end"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "1 hour",
+  "history": "Current linked annual notice has 22 dated 2025 events. The Nov. 26, 2026 alert reports a continuing event at 2:30 p.m. Current notices are retained after leaving the page.",
+  "license": "None stated",
+  "legal_basis": "40 CFR 122.38, Great Lakes CSO public notification; city CSO notification plan",
+  "status": "used",
+  "status_reason": "The Sewer Notification Plan page and Community Alert link current notice PDFs and an annual notice. Current PDFs checked hourly, annual PDFs weekly. System notices identify potentially affected waters and access areas, but not which of 14 possible outfalls discharged; one record per published start. Annual table volumes and causes are retained as published, including flagged inconsistent dates.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The sources omit a time-zone label. We preserve the published clock without assigning an offset. Fetch failures retain prior records. Public text is retained; requested removals are handled by the removal service.",
+  "url": "https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php"
  }
 ]
