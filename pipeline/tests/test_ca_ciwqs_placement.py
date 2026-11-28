@@ -8,6 +8,80 @@ import pytest
 from build import status as S
 from common import event
 from ingest import ca_swrcb_ciwqs_spills as C
+from ingest import ca_swrcb_ciwqs_sso_2006 as H
+
+
+REVIEW = json.loads((Path(__file__).parent / "fixtures/ca_ciwqs_review.json").read_text())
+
+
+@pytest.mark.parametrize("row", REVIEW["history"], ids=lambda row: row["spill_id"])
+def test_saved_historical_receiving_narratives_prevent_unrelated_placement(row, resolver):
+    records, _ = H.build([row], "2026-11-28T20:39:34Z", [], wdids={}, names={})
+    repeated, _ = H.build([row], "2026-11-29T20:39:34Z", records, wdids={}, names={})
+    e = repeated[0]
+    assert e["event_id"] == records[0]["event_id"] == H.SOURCE_ID + ":" + row["spill_id"]
+    before = deepcopy(e)
+    r = S.Resolver(S.load_waters(), [], {}, {}, {})
+    p = r.resolve(e)
+    allowed = {"888095": {"Pinole Creek"}, "887555": {"Sausal Creek"},
+               "888357": {"Lion Creek", "Arroyo Viejo", "Arroyo Viejo Creek", "Damon Slough"}}
+    assert {r.waters[s]["name"] for s in p["water_slugs"]} <= allowed[row["spill_id"]]
+    assert "source names no water" not in p.get("note", "")
+    assert e == before
+
+
+def test_destination_does_not_restore_a_negated_namesake(resolver):
+    waters = {w["slug"]: w for w in [water("origin-test", "Test Creek", 38.1),
+                                     water("destination-test", "Test Creek", 38),
+                                     water("other", "Other Creek", 38)]}
+    r = S.Resolver(waters, [], {}, {}, {})
+    e = spill(waterbody_text="Sewage entered Other Creek; did not reach Test Creek")
+    assert r.resolve(e)["water_slugs"] == ["other"]
+
+
+@pytest.mark.parametrize("field", ["FINAL SPILL DEST EXPL", "SURFACE WATER IMPACT", "BEACH IMPACT"])
+def test_historical_narrative_names_override_origin_geometry(field, resolver):
+    e = spill(source_id=H.SOURCE_ID, waterbody_text=None,
+              raw={"state": "CA", "spill_category": "1", "reached_water": True,
+                   field: "Spill entered Test Creek"})
+    p = resolver.resolve(e)
+    assert p["water_slugs"] == []  # Named water is too far away; origin lies on Other Creek.
+    e["lat"] = 38.009
+    assert resolver.resolve(e)["water_slugs"] == ["test-creek-ca"]
+
+
+@pytest.mark.parametrize("text", ["Absent Creek", "An unnamed drainage", "Test Creek Watershed"])
+def test_unresolved_historical_narrative_does_not_enable_nearest_water(text, resolver):
+    e = spill(source_id=H.SOURCE_ID, waterbody_text=None, lat=38.009,
+              raw={"state": "CA", "spill_category": "1", "reached_water": True,
+                   "SURFACE WATER IMPACT": text})
+    assert resolver.resolve(e)["water_slugs"] == []
+
+
+@pytest.mark.parametrize("text", ["", " ", "NA", "N/A"])
+def test_empty_historical_narrative_placeholders_allow_bounded_inference(text, resolver):
+    e = spill(source_id=H.SOURCE_ID, waterbody_text=None, lat=38.009,
+              raw={"state": "CA", "spill_category": "1", "reached_water": True,
+                   "SURFACE WATER IMPACT": text})
+    assert resolver.resolve(e)["water_slugs"] == ["test-creek-ca"]
+
+
+def test_saved_singular_carquinez_spelling_keeps_identity_and_wording(resolver):
+    rows = REVIEW["current"]
+    records, _ = C.build(rows, "2026-11-28T20:37:30Z", [], {})
+    repeated, _ = C.build(rows, "2026-11-29T20:37:30Z", records, {})
+    e = repeated[0]
+    assert e["event_id"] == records[0]["event_id"] == C.SOURCE_ID + ":891786"
+    assert e["waterbody_text"] == "Carquinez Straight"
+    assert e["raw"]["receiving_water"] == "Carquinez Straight"
+    before = deepcopy(e)
+    waters = S.load_waters()
+    # The saved deployment outline makes this test independent of an optional OBL checkout.
+    waters["carquinez-strait-ca"].update(REVIEW["carquinez_outline"])
+    p = S.Resolver(waters, [], {}, {}, {}).resolve(e)
+    assert p["water_slugs"] == ["carquinez-strait-ca"]
+    assert p["ciwqs_placement"]["matches"][0]["distance_m"] == 0
+    assert e == before
 
 
 def water(slug, name, lat, state="CA"):

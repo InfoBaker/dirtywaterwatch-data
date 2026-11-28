@@ -60,11 +60,10 @@ Record rules
     else the first certification date, else the date the report was created in CIWQS (raw._reported_basis says
     which). published_at is null (the file gives no posting time). source_updated_at is the latest of the draft,
     first certification and certification dates.
-  - Water: the file names no receiving water (the only water texts are narratives, which are not read):
-    waterbody_text is null and the record carries its point. The status build places such a record by the point when
-    it lies within 400 m of a mapped water (GEOMETRY_MATCH_M), else on the operator's one listed receiving water; on
-    2026-11-21 that placed 2,141 of the 10,536 records by point and 1,313 on the operator's water, and left 7,082
-    unplaced (listed, colouring nothing).
+  - Water: the file has no receiving-water name column, so waterbody_text is null. Destination and impact
+    narratives remain in raw. The CIWQS status placement reads those fields before allowing a point/operator
+    association or nearest-water inference; an unresolved narrative leaves the record unplaced. Blank and NA/N/A
+    fields do not supply a name. Source narratives and coordinates are unchanged by placement.
   - Operator: npdes_permit is the enrollee's WDID (the General Order is not an NPDES permit); discharger_id is the
     data/dischargers.json California row that holds the WDID; discharger_name is that row's name, else the agency the
     2022 order's file names for the WDID (the 2006 file gives no agency name).

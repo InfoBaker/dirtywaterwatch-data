@@ -17,6 +17,7 @@ HISTORY = "ca-swrcb-ciwqs-sso-2006-order"
 SOURCES = {CURRENT, HISTORY}
 LIMIT_M = 2000
 TIE_M = 100
+HISTORY_WATER_FIELDS = ("FINAL SPILL DEST EXPL", "SURFACE WATER IMPACT", "BEACH IMPACT")
 
 
 def point(lat, lon):
@@ -75,9 +76,17 @@ def apply(ev, original, resolver):
         return original
 
     text = ev.get("waterbody_text")
+    if not text and ev.get("source_id") == HISTORY:
+        # The historical form has no receiving-water name column. Its destination
+        # and impact narratives can still name waters, including ones absent from
+        # our catalog. An unresolved narrative must not license nearest-water
+        # inference or retain an unrelated geometry/operator-water assignment.
+        text = "; ".join(raw[k].strip() for k in HISTORY_WATER_FIELDS
+                         if isinstance(raw.get(k), str)
+                         and raw[k].strip().lower() not in {"", "na", "n/a"}) or None
     rest, labels = resolver.watershed_labels(text, "CA")
     if labels:
-        text = rest
+        text = (rest or text) if ev.get("source_id") == HISTORY else rest
     if text:
         points = []
         origin = point(ev.get("lat"), ev.get("lon"))
@@ -90,9 +99,10 @@ def apply(ev, original, resolver):
         if not points:
             points = [(None, None, "reported water name and place")]
         matched, evidence, had_name, ambiguous = [], [], False, False
-        negated = resolver.negated_waters(text, "CA", ev)
         for lat, lon, basis in points:
             at = {**ev, "lat": lat, "lon": lon}
+            # A negated name may resolve to a different namesake at each point.
+            negated = resolver.negated_waters(text, "CA", at)
             slugs, _, amb = resolver.by_name(text, "CA", lat, lon, at)
             had_name |= bool(slugs)
             ambiguous |= amb
@@ -160,7 +170,7 @@ def apply(ev, original, resolver):
     d, slug, _ = nearby[0]
     note = (f"We associate this spill with the nearest mapped water, {resolver.waters[slug]['name']}, "
             f"{d:,.0f} m from the source point (2 km limit). This is our geographic determination; "
-            "the source names no water, and proximity does not establish a flow path.")
+            "the destination and impact fields name no water, and proximity does not establish a flow path.")
     return {"water_slugs": [slug], "water_match": "inferred", "unknown_slugs": [], "note": note,
             "ciwqs_placement": {"method": "nearest mapped water within 2000 m", "distance_m": round(d, 1),
                                  "point_basis": "source origin", "determined_by": "DirtyWaterWatch"}}
