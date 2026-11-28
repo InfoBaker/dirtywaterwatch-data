@@ -14,6 +14,67 @@ from ingest import ca_swrcb_ciwqs_sso_2006 as H
 REVIEW = json.loads((Path(__file__).parent / "fixtures/ca_ciwqs_review.json").read_text())
 
 
+@pytest.mark.parametrize("row", REVIEW["reread_history"], ids=lambda row: row["spill_id"])
+def test_saved_denials_and_watershed_labels_are_not_receiving_waters(row, resolver):
+    # Use both the source parser and saved-record retention path.
+    reverse = {v: k for k, v in H.COLUMNS.items()}
+    headers = list(dict.fromkeys([*H.REQUIRED, *(reverse.get(k, k) for k in row)]))
+    source = {reverse.get(k, k): v for k, v in row.items()}
+    parsed = H.read_file("\t".join(headers) + "\n" +
+                         "\t".join(source.get(k, "") for k in headers) + "\n")
+    saved, _ = H.build(parsed, "2026-11-28T20:39:34Z", [], wdids={}, names={})
+    repeated, _ = H.build(parsed, "2026-11-29T20:39:34Z", saved, wdids={}, names={})
+    assert repeated[0]["event_id"] == saved[0]["event_id"]
+    before = deepcopy(repeated[0])
+    r = S.Resolver(S.load_waters(), [], {}, {}, {})
+    assert r.resolve(repeated[0])["water_slugs"] == []
+    assert repeated[0] == before
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("The major watershed is Test Creek.", []),
+    ("Watershed Boundaries - Test Creek", []),
+    ("Test Creek Watershed", []),
+    ("Spill did not reach surface water. Test Creek is nearby.", []),
+    ("Spill entered a drain, which flows to Test Creek.", []),
+    ("If sewage reaches Test Creek, sampling is done weekly.", []),
+    ("Sampling is done weekly in Test Creek.", []),
+    ("Spill never reached Test Creek. Sewage entered Other Creek.", ["other-creek-ca"]),
+    ("No impacts were observed elsewhere. Sewage entered Test Creek.", ["test-creek-ca"]),
+    ("Sewage entered Test Creek in May.", ["test-creek-ca"]),
+    ("The major watershed is Other Creek. Sewage entered Test Creek.", ["test-creek-ca"]),
+    ("No equipment failed, but sewage entered Test Creek.", ["test-creek-ca"]),
+    ("No equipment failed and sewage entered Test Creek.", ["test-creek-ca"]),
+    ("Sewage was not recovered and entered Test Creek.", ["test-creek-ca"]),
+    ("Sewage entered Test Creek and did not reach Other Creek.", ["test-creek-ca"]),
+    ("The storm drain flows into Test Creek.", []),
+    ("The storm drain flowed into Test Creek.", []),
+    ("Spill entered a drain, which flowed into Test Creek.", []),
+    ("Test Creek was impacted by sewage.", ["test-creek-ca"]),
+    ("No sewage entered Test Creek.", []),
+    ("Sewage entered Test Creek. Sampling in Other Creek is done weekly.", ["test-creek-ca"]),
+    ("Sewage is discharging into Test Creek.", ["test-creek-ca"]),
+    ("No equipment failed when sewage entered Test Creek.", ["test-creek-ca"]),
+    ("Test Creek, Uncataloged Creek, Other Creek", ["other-creek-ca", "test-creek-ca"]),
+    ("Test Creek, Uncataloged Creek, and Other Creek", ["other-creek-ca", "test-creek-ca"]),
+])
+def test_historical_narrative_evidence_is_local(text, expected, resolver):
+    e = spill(source_id=H.SOURCE_ID, waterbody_text=None, lat=38.009,
+              raw={"state": "CA", "spill_category": "1", "reached_water": True,
+                   "SURFACE WATER IMPACT": text,
+                   "destination_points": [{"lat": 38.1, "lon": -122.05}]})
+    assert resolver.resolve(e)["water_slugs"] == expected
+
+
+def test_affirmative_ocean_arrival_is_preserved(resolver):
+    r = S.Resolver({"pacific-ocean-ca": {"slug": "pacific-ocean-ca", "name": "Pacific Ocean",
+                                         "state": "CA", "kind": "ocean"}}, [], {}, {}, {})
+    e = spill(source_id=H.SOURCE_ID, waterbody_text=None,
+              raw={"state": "CA", "spill_category": "1", "reached_water": True,
+                   "SURFACE WATER IMPACT": "Sewage entered the Pacific Ocean."})
+    assert r.resolve(e)["water_slugs"] == ["pacific-ocean-ca"]
+
+
 @pytest.mark.parametrize("row", REVIEW["history"], ids=lambda row: row["spill_id"])
 def test_saved_historical_receiving_narratives_prevent_unrelated_placement(row, resolver):
     records, _ = H.build([row], "2026-11-28T20:39:34Z", [], wdids={}, names={})
@@ -193,6 +254,38 @@ def test_midnight_is_still_a_source_minute_and_fields_survive_repeat_reads():
     assert a["started_at"] == "2026-11-01T00:00:00-07:00"
     assert a["ended_at"] is None and a["volume_gal"] == 1200
     assert a["raw"]["causes"] == "Root blockage" and a["waterbody_text"] == "Test Creek"
+
+
+@pytest.mark.parametrize("reader,original,revision", [
+    (C, REVIEW["current"][0], {"version": "2.0"}),
+    (H, REVIEW["history"][0], {"certified_on": "11/28/2026"}),
+])
+def test_saved_source_revision_survives_later_read_of_older_row(reader, original, revision):
+    first, _ = reader.build([original], "2026-11-28T20:40:00Z", [], wdids={})
+    corrected = {**original, **revision, "end_at": "", "volume_total_gal": "42"}
+    second, _ = reader.build([corrected], "2026-11-29T20:40:00Z", first, wdids={})
+    assert second[0]["ended_at"] is None and second[0]["volume_gal"] == 42
+    third, _ = reader.build([original], "2026-11-30T20:40:00Z", second, wdids={})
+    absent, _ = reader.build([], "2026-12-01T20:40:00Z", third, wdids={})
+    for records in (third, absent):
+        assert records[0]["event_id"] == first[0]["event_id"]
+        assert records[0]["ended_at"] is None
+        assert records[0]["volume_gal"] == 42
+        assert records[0]["source_updated_at"] == second[0]["source_updated_at"]
+
+
+@pytest.mark.parametrize("reader,original", [(C, REVIEW["current"][0]), (H, REVIEW["history"][0])])
+def test_older_file_cannot_restore_a_corrected_value_at_the_same_row_version(reader, original):
+    first, _ = reader.build([original], "2026-11-28T20:40:00Z", [], wdids={},
+                            file_modified="2026-11-28T18:00:00+00:00")
+    corrected = {**original, "end_at": "", "volume_total_gal": "42"}
+    second, _ = reader.build([corrected], "2026-11-29T20:40:00Z", first, wdids={},
+                             file_modified="2026-11-29T18:00:00+00:00")
+    third, _ = reader.build([original], "2026-11-30T20:40:00Z", second, wdids={},
+                            file_modified="2026-11-28T18:00:00+00:00")
+    assert third[0]["event_id"] == second[0]["event_id"]
+    assert third[0]["ended_at"] is None and third[0]["volume_gal"] == 42
+    assert third[0]["fetched_at"] == second[0]["fetched_at"]
 
 
 def test_live_report_names_have_their_own_local_water_records(monkeypatch):

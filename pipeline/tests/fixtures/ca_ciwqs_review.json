@@ -627,5 +627,59 @@
     "fields_retained": [
       "geometry"
     ]
-  }
+  },
+  "reread_history": [
+    {
+      "spill_id": "794538",
+      "wdid": "1SSO10067",
+      "report_step": "Certified",
+      "spill_type": "Category 1",
+      "lat": "38.50534",
+      "lon": "-122.99994",
+      "start_at": "05/24/2013 10:00",
+      "end_at": "05/24/2013 12:00",
+      "FINAL SPILL DEST EXPL": " ",
+      "SURFACE WATER IMPACT": "Fife Creek, Russian River. Spill did not reach surface water.",
+      "BEACH IMPACT": " "
+    },
+    {
+      "spill_id": "731187",
+      "wdid": "4SSO10420",
+      "report_step": "Certified",
+      "spill_type": "Category 1",
+      "lat": "33.768897615",
+      "lon": "118.400267695",
+      "start_at": "12/27/2008 14:15",
+      "end_at": "12/27/2008 17:00",
+      "FINAL SPILL DEST EXPL": "Spill overflowed from manhole 644 and went into a storm drain, which flows to PD344/Pacific Ocean.  Per Flood Maintenance spill never reached into the ocean.",
+      "SURFACE WATER IMPACT": "N/A",
+      "BEACH IMPACT": "N/A"
+    },
+    {
+      "spill_id": "882701",
+      "wdid": "4SSO11365",
+      "report_step": "Certified",
+      "spill_type": "Category 1",
+      "lat": "33.73971",
+      "lon": "-118.29675",
+      "start_at": "07/30/2022 10:00",
+      "end_at": "07/30/2022 12:45",
+      "FINAL SPILL DEST EXPL": "Sewage discharged from Manhole No. 12 into storm drain, which leads to unknown drain / channel. The major watershed is Dominguez Channel. The sub-watershed is LA/LB Harbors. The watershed boundary is Dominguez Channel & L.A. Harbor.",
+      "SURFACE WATER IMPACT": "Unknown drain / channel    Major Watershed - Dominguez Channel  Major Sub-watershed - LA/LB Harbor  Watershed Boundary - Dominguez Channel & L.A. Harbor",
+      "BEACH IMPACT": "NA"
+    },
+    {
+      "spill_id": "858189",
+      "wdid": "4SSO11374",
+      "report_step": "Certified",
+      "spill_type": "Category 1",
+      "lat": "34.38928",
+      "lon": "-118.59847",
+      "start_at": "05/05/2019 10:43",
+      "end_at": "05/05/2019 13:03",
+      "FINAL SPILL DEST EXPL": "Private Drain  Watershed Boundaries - South Fork Santa Clara River  Major Watersheds - Santa Clara River",
+      "SURFACE WATER IMPACT": "Private Drain  Watershed Boundaries - South Fork Santa Clara River  Major Watersheds - Santa Clara River",
+      "BEACH IMPACT": "NA  Discharge did not reach the ocean."
+    }
+  ]
 }

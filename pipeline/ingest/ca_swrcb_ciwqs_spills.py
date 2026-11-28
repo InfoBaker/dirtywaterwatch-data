@@ -39,7 +39,9 @@ Which reports are shown
 Record rules
   - Key: SPILL_EVENT_ID; the file repeats a spill once per report version (an amended report keeps its earlier
     versions as rows with status Amended): the highest SPILL_REPORT_VERSION is the record, the others are listed in
-    raw._versions. Across runs a change of the tracked fields is kept in raw._revisions.
+    raw._versions. Across runs a change of the tracked fields is kept in raw._revisions. A lower source version,
+    earlier certification at the same version, or older source file cannot replace the saved correction. The file's
+    last modification is retained in raw._file_last_modified, separately from our fetch time.
   - Times are Pacific local time as typed ("MM/DD/YYYY HH:MM"), written with their offset, time_precision "minute"
     (date-only values retain day precision; midnight with a time remains minute precision). A local time
     that happened twice or not at all at a clock change is noted (raw._time_notes).
@@ -432,6 +434,23 @@ def wdid_index(rows: list[dict] | None = None) -> dict[str, str]:
     return {p: next(iter(v)) for p, v in seen.items() if len(v) == 1}
 
 
+def report_rank(row: dict) -> tuple:
+    """Source revision order, independent of when we downloaded the file."""
+    return (version_key(row.get("version")), parse_day(row.get("final_certified_on")) or date.min)
+
+
+def older_file(file_modified: str | None, prev: dict) -> bool:
+    """Compare source file times, never fetch times; missing dates prove no order."""
+    saved = (prev.get("raw") or {}).get("_file_last_modified")
+    if not file_modified or not saved:
+        return False
+    try:
+        return datetime.fromisoformat(file_modified.replace("Z", "+00:00")) < \
+            datetime.fromisoformat(saved.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return False
+
+
 def latest(rows: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
     """(one row per spill, the highest report version; {spill id: the earlier versions})."""
     by: dict[str, list[dict]] = {}
@@ -441,7 +460,7 @@ def latest(rows: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
             by.setdefault(sid, []).append(r)
     out, earlier = [], {}
     for sid, rs in by.items():
-        rs = sorted(rs, key=lambda x: (version_key(x.get("version")), clean(x.get("final_certified_on"))))
+        rs = sorted(rs, key=report_rank)
         out.append(rs[-1])
         if len(rs) > 1:
             earlier[sid] = rs[:-1]
@@ -459,6 +478,7 @@ def build_record(row: dict, fetched_at: str, prev: dict | None, wdids: dict[str,
     raw = dict(a)
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
     raw["_first_seen_in_file"] = p_raw.get("_first_seen_in_file") or file_modified
+    raw["_file_last_modified"] = file_modified or p_raw.get("_file_last_modified")
     revs = list(p_raw.get("_revisions") or [])
     if p_raw and any(clean(p_raw.get(k)) != clean(a.get(k)) for k in TRACKED):
         revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
@@ -636,6 +656,10 @@ def build(rows: list[dict], fetched_at: str, prev_records: list[dict], wdids: di
         seen.add(eid)
         if not backfill and eid not in prev and not in_window(row, today):
             skipped += 1
+            continue
+        if eid in prev and (older_file(file_modified, prev[eid]) or
+                            report_rank(row) < report_rank(prev[eid].get("raw") or {})):
+            records.append(prev[eid])
             continue
         records.append(build_record(row, fetched_at, prev.get(eid), wdids, earlier.get(sid, []), file_modified))
     kept = 0

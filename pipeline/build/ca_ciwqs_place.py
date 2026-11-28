@@ -9,6 +9,7 @@ mutated. The shared-river pass still runs after this resolver step.
 from __future__ import annotations
 
 import math
+import re
 
 from build.shared_rivers import distance_m
 
@@ -18,6 +19,63 @@ SOURCES = {CURRENT, HISTORY}
 LIMIT_M = 2000
 TIE_M = 100
 HISTORY_WATER_FIELDS = ("FINAL SPILL DEST EXPL", "SURFACE WATER IMPACT", "BEACH IMPACT")
+ARRIVAL = re.compile(r"\b(?:enter(?:ed|s|ing)?|reach(?:ed|es|ing)?|impacted|affected|"
+                     r"(?:flow(?:ed|s|ing)?|went|ran|drain(?:ed|s|ing)?|discharg(?:ed|es|ing)|"
+                     r"spill(?:ed|s|ing)|overflow(?:ed|s|ing)|poured|washed|seeped|emptied|released)"
+                     r"\s+(?:in)?to)\b", re.I)
+WATER_NAME = re.compile(r"[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,5}\s+"
+                        r"(?i:creek|river|slough|brook|bay|harbor|lake|pond|reservoir|ocean|channel)")
+
+
+def history_receiving_text(raw, resolver):
+    """Read affirmative receiving statements, not every name in a narrative.
+
+    A whole field can be a water-name list. Prose needs an affirmative arrival
+    statement in its own sentence/clause. Watershed labels, conditional statements
+    and a drain's downstream destination do not assert that this spill got there.
+    Return whether substantive text existed separately: rejected prose must never
+    reopen the unnamed-spill geographic fallback.
+    """
+    from build import status as S
+
+    fields = [raw[k].strip() for k in HISTORY_WATER_FIELDS
+              if isinstance(raw.get(k), str) and raw[k].strip().lower() not in {"", "na", "n/a"}]
+    accepted = []
+    for field in fields:
+        # Only a complete field of names is a name list; a name mentioned before
+        # a denial in the same field is context, not an affirmative destination.
+        names = [n for n in re.split(r"\s*(?:[,;]|\band\b|&)\s*", field.strip(" ."), flags=re.I) if n]
+        if names and all(resolver.known_name("CA", S.norm_name_in(n, "CA")) or
+               (WATER_NAME.fullmatch(n) and not ARRIVAL.search(n)
+                and not re.search(r"\b(?:no|not|never|if|watershed)\b", n, re.I)) for n in names):
+            accepted.extend(names)
+            continue
+        # Keep initials in L.A. and abbreviations such as No. intact.
+        sentences = re.split(r"[;!?\n]+|(?<!\b[A-Za-z])(?<!\bNo)\.(?=\s|$)", field, flags=re.I)
+        for sentence in sentences:
+            if re.search(r"\b(?:if|unless|whenever)\b", sentence, re.I):
+                continue
+            # Relative clauses describe plumbing, not the spill's arrival there.
+            sentence = re.split(r",?\s+\b(?:which|that)\s+(?:flow\w*|drain\w*|lead\w*|discharg\w*)\b",
+                                sentence, maxsplit=1, flags=re.I)[0]
+            for clause in re.split(r",|\bbut\b|\band\s+(?=(?:the\s+)?(?:spill|sewage|wastewater|sso|"
+                                   r"did|never|entered|reached|flowed|went|discharged)\b)",
+                                   sentence, flags=re.I):
+                if re.search(r"\bwatersheds?\b|\bsub-watersheds?\b", clause, re.I):
+                    continue
+                # Negation must cover the arrival verb itself; an unrelated "no"
+                # elsewhere in the clause must not erase an affirmative arrival.
+                denials = [m.span() for rx in S.STATED_NO_WATER for m in rx.finditer(clause)]
+                subject = re.search(r"\b(?:spill|sewage|wastewater|effluent|sso|overflow|discharge|release|liquid|"
+                                    r"gallons)\b", clause, re.I)
+                for arrival in ARRIVAL.finditer(clause):
+                    implied = not clause[:arrival.start()].strip() or re.fullmatch(
+                        r"\s*(?:it|this)\s+", clause[:arrival.start()], re.I)
+                    if (subject or implied) and not any(a <= arrival.start() < b for a, b in denials):
+                        passive = arrival.group().lower() in {"impacted", "affected"}
+                        accepted.append((clause if passive else clause[arrival.start():]).strip())
+                        break
+    return "; ".join(accepted) or None, bool(fields)
 
 
 def point(lat, lon):
@@ -76,18 +134,17 @@ def apply(ev, original, resolver):
         return original
 
     text = ev.get("waterbody_text")
+    narrative_present = False
     if not text and ev.get("source_id") == HISTORY:
         # The historical form has no receiving-water name column. Its destination
         # and impact narratives can still name waters, including ones absent from
         # our catalog. An unresolved narrative must not license nearest-water
         # inference or retain an unrelated geometry/operator-water assignment.
-        text = "; ".join(raw[k].strip() for k in HISTORY_WATER_FIELDS
-                         if isinstance(raw.get(k), str)
-                         and raw[k].strip().lower() not in {"", "na", "n/a"}) or None
+        text, narrative_present = history_receiving_text(raw, resolver)
     rest, labels = resolver.watershed_labels(text, "CA")
     if labels:
         text = (rest or text) if ev.get("source_id") == HISTORY else rest
-    if text:
+    if text or narrative_present:
         points = []
         origin = point(ev.get("lat"), ev.get("lon"))
         for i, p in enumerate(raw.get("destination_points") or [], 1):
