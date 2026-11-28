@@ -516,6 +516,10 @@ SOURCES: dict[str, dict] = {
                         "duration_text": with_unit("overflow_duration_hours", "hours")},
     "nh-permittees": {"duration_text": with_unit("duration_min", "minutes")},
     # the flat file's "spill volume that reached surface water", gallons as the operator reports them
+    "ca-caloes-spill-reports": {"report_kind": text("Original/Update"),
+                                 "cause": joined(text("CAUSE"), text("CAUSE_Other")),
+                                 "description": text("Description"), "location_description": text("Location"),
+                                 "town": text("City"), "water_reach": text("Water?", "Water")},
     "ca-swrcb-ciwqs-spills-flatfile": {"report_kind": text("spill_type"), "cause": text("causes"),
                                        "overflow_point": text("appearance_points"),
                                        "volume_to_water_gal": number("volume_to_surface_water_gal")},
