@@ -4268,6 +4268,31 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
             return out
         if end:
             return [_iv(ev, start, end, rule, red, yellow)]
+        if st == "unknown" and ev.get("source_id") == "oh-odh-beachguard":
+            # Disappearance is an observation bound, not the issuer's reopening.
+            # Preserve the previously confirmed advisory interval without putting
+            # a poll time into ended_at, including archives with legacy poll ends.
+            raw = ev.get("raw") or {}
+            window = raw.get("lift_observed_between")
+            listed = pt(raw.get("_last_seen_in_source"))
+            if isinstance(window, list) and len(window) == 2:
+                seen, missing = pt(window[0]), pt(window[1])
+                if seen is not None and missing is not None and listed == seen and start <= seen <= missing:
+                    cap = seen + timedelta(days=CONFIRM_DAYS)
+                    observed_red = dict(red, rationale=(
+                        "We retain the advisory history through its observed disappearance, limited to "
+                        f"{CONFIRM_DAYS} days after our last read that listed it. The source end is not confirmed."))
+                    iv = _iv(ev, start, min(missing, cap), rule, observed_red, yellow)
+                    iv["confirmed"] = iso(seen)
+                    iv["ended_by"] = "no longer listed at our read; the source end is not confirmed"
+                    iv["observation_bounds"] = {"last_listed_at": iso(seen), "first_missing_at": iso(missing)}
+                    out = [iv]
+                    note_until = min(missing, max(cap, start + timedelta(days=NOTE_DAYS)))
+                    if note_until > cap:
+                        note = _iv(ev, cap, note_until, "not_reconfirmed", observed_red, yellow)
+                        note["confirmed"] = iso(seen)
+                        out.append(note)
+                    return out
         return [_iv(ev, start, start + timedelta(days=ADVISORY_NO_END_DAYS), "advisory_unconfirmed", red, yellow)]
 
     u = rules.get("unresolved") or {}

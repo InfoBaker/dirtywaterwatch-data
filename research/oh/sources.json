@@ -973,7 +973,7 @@
   "role": "advisories",
   "event_types": [
    "beach_advisory",
-   "hab"
+   "hab_advisory"
   ],
   "waters_covered": "192 public beaches (Lake Erie and inland, including state parks)",
   "water_slugs": [],
@@ -982,7 +982,7 @@
    "api",
    "map_only"
   ],
-  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-21, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
+  "access_detail": "React app; JSON at https://publicapps.odh.ohio.gov/beachguardpublic/api/advisorieslist?queryParams={\"filter\":[{\"isCurrentAdvisory\":true}]} (the unfiltered call fails whole: response exceeds 10 MB serializer limit; it pages with queryParams={\"top\":1500,\"skip\":N,\"orderBy\":[\"id desc\"]}, hasResultsRemaining false on the last page: 8,657 advisories since 2008 on 2026-11-28, 468 begun in 2026 at 110 beaches), /api/advisorieslistlookups, /api/beacheslist (192 beaches with coordinates, EPA beach id, HUC). Advisory types CONTAM_ADV (bacteria), HAB_WATCH_ADV, HAB_WARNING_ADV, HAB_CAUTION. Current on 2026-11-03: 5 (4 HAB warnings at Grand Lake St. Marys since 2026-05-20; 1 bacteria advisory at Crystal Lake Club since 2026-07-31).",
   "machine_readable": true,
   "sample_record": {
    "id": "-3509472276091755669",
@@ -1045,11 +1045,15 @@
    "coordinates",
    "waterbody",
    "source_status",
-   "advice_text"
+   "advice_text",
+   "cause",
+   "ended_at"
   ],
   "cannot_fill": [
-   "ended_at",
-   "volume"
+   "volume",
+   "reported_at",
+   "published_at",
+   "source_updated_at"
   ],
   "has_coordinates": true,
   "has_outfall_ids": false,
@@ -1058,10 +1062,10 @@
   "license": null,
   "legal_basis": null,
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_odh_beachguard.py: current advisories, lifted at the first poll that no longer lists them; bacteria as beach advisories, HAB types as blooms. The full list of past advisories (8,657 since 2008 on 2026-11-21) is read by pages on --backfill and weekly, each past advisory ended at the reopening BeachGuard gives.",
+  "status_reason": "Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown.",
   "verified": "fetched",
-  "checked": "2026-11-21",
-  "notes": "Endpoint 'acceptadvisorynotifications' in the app code suggests an advisory notification sign-up."
+  "checked": "2026-11-28",
+  "notes": "The Nov. 28, 2026 API read returned 468 starts in the last year: 398 High bacteria levels, 62 Predictive Model, five Algal Bloom/Toxin, one Sewage and two without reasonTypeText (other source text is retained). No dedicated reporter-contact or customer-identifier keys occur in the advisory endpoint. Public comments remain intact. EPA BEACON's existing copy matching links corresponding federal records to these stable advisory IDs. Sample ingestion was not added."
  },
  {
   "id": "oh-epa-hab-program",

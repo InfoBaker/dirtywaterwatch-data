@@ -529,6 +529,7 @@ SOURCES: dict[str, dict] = {
                            "source_end_text": text("end_basis")},
     "ca-long-beach-water-quality": {"cause": text("cause"), "source_status": text("source_status"),
                                     "notes": text("row.status_definition")},
+    "oh-odh-beachguard": {"cause": text("cause", "reason")},
     "nj-beaches": NJ,
     "hi-doh-cwb-events-api": {"cause": text("row.cause")},
     "me-healthy-beaches": {"cause": beach_comment("comment", "cause"), "notes": beach_comment("comment", "notes")},
