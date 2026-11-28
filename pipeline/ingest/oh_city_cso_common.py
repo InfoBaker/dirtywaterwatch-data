@@ -49,6 +49,14 @@ def merge(state, records):
     for rec in records:
         old=held.get(rec['event_id'])
         if old:
+            if old.get('status')=='ended' and rec.get('status')!='ended' and not rec.get('ended_at'):
+                rec['status']='ended'
+                # A missing end clock does not undo the source's explicit ended statement.
+                # Carry its original citation through repeated reads of an older notice.
+                rec['raw']['retained_published_status']=old['raw'].get('retained_published_status') or {
+                    'status':'ended','source_url':old['source_url'],
+                    'source_record_id':old['source_record_id'],'fetched_at':old['fetched_at'],
+                    **{key:old['raw'][key] for key in ('source_text','source_row','notice_kind') if key in old['raw']}}
             if not rec.get('ended_at') and old.get('ended_at'):
                 rec['ended_at']=old['ended_at']; rec['status']='ended'
                 rec['raw']['retained_published_end']={'source_url':old['source_url'],'ended_at':old['ended_at'],

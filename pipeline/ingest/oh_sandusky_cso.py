@@ -1,7 +1,8 @@
 """Sandusky alert PDFs and annual dated CSO table under one retained event identity.
 
 The notices name possible discharge points, not the outfalls that actually overflowed.
-Keep one system event. Annual and supplemental records join by the published start;
+Keep one system event. Persist notice identity across corrected starts; annual and
+supplemental records join by the published start when no document match is known;
 never allocate a system volume across possible outfalls. Recheck current PDFs hourly,
 annual PDFs weekly. A removed alert, blank end or failed fetch never closes an event.
 """
@@ -86,14 +87,48 @@ def parse_annual(text,url,now):
             if re.match(r'\s*\d{1,2}-[A-Za-z]{3}-\d{2}\b',line):
                 rows.append(C.unknown(SOURCE_ID,{'source_row':line.strip()},url,now,ValueError('annual event row not understood')))
             continue
-        start=source_dt(m[2],m[3]);end=source_dt(m[4],m[5]);vol=C.number(m[7])
-        rows.append(record(start,end,'ended',url,now,{'source_row':line.strip(),'cause':m[8].strip(),
-            'duration_hours':float(m[6]),'notice_kind':'annual','weather_section':section,
-            'approximate_times':True,'volume_mg':vol,
-            'unit_conversion':{'calculated_by':'DirtyWaterWatch','formula':'gallons = published million gallons × 1,000,000','input_mg':vol}},
-            vol*1000000,m[7]+' million gallons'))
+        try:
+            start=source_dt(m[2],m[3]);end=source_dt(m[4],m[5]);vol=C.number(m[7])
+            rows.append(record(start,end,'ended',url,now,{'source_row':line.strip(),'cause':m[8].strip(),
+                'duration_hours':C.number(m[6]),'notice_kind':'annual','weather_section':section,
+                'approximate_times':True,'volume_mg':vol,
+                'unit_conversion':{'calculated_by':'DirtyWaterWatch','formula':'gallons = published million gallons × 1,000,000','input_mg':vol}},
+                vol*1000000,m[7]+' million gallons'))
+        except (ValueError,TypeError,OverflowError) as exc:
+            rows.append(C.unknown(SOURCE_ID,{'source_row':line.strip()},url,now,exc))
     if not rows: raise ValueError('annual dated event table not found')
     return rows
+
+def notice_documents(rec):
+    """Saved bindings also survive loss of the separate document/state cache."""
+    urls=list(rec['raw'].get('notice_documents',[]))
+    if rec['raw'].get('notice_kind') in ('initial','supplemental'):
+        urls.append(rec['source_url'])
+    return list(dict.fromkeys(urls))
+
+def merge_records(state,rows):
+    held=state.setdefault('events',{})
+    for rec in rows:
+        if rec.get('parse_error'):
+            C.merge(state,[rec])
+            continue
+        urls=notice_documents(rec)
+        matches=[old for old in held.values() if set(urls).intersection(notice_documents(old))]
+        old=matches[0] if len(matches)==1 else held.get(rec['event_id'])
+        if old is None:
+            # A new supplemental/annual URL may use a corrected start whose published
+            # event identifier still contains the original start.
+            matches=[r for r in held.values() if not r.get('parse_error') and r.get('started_at')==rec['started_at']]
+            if len(matches)==1: old=matches[0]
+        if old:
+            rec['event_id']=old['event_id'];rec['source_record_id']=old['source_record_id']
+            urls=notice_documents(old)+urls
+            revisions=list(old['raw'].get('published_start_revisions',[]))
+            if old['started_at']!=rec['started_at']:
+                revisions.append({key:old[key] for key in ('started_at','source_url','source_record_id','fetched_at')})
+            if revisions: rec['raw']['published_start_revisions']=revisions
+        if urls: rec['raw']['notice_documents']=list(dict.fromkeys(urls))
+        C.merge(state,[rec])
 
 def run(get,now,state_path=STATE,out=None,text_of=None):
     state=C.load_state(SOURCE_ID,state_path,out);errors=[];docs=state.setdefault('documents',{})
@@ -107,14 +142,15 @@ def run(get,now,state_path=STATE,out=None,text_of=None):
         if annual and prior and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(prior['read_at'].replace('Z','+00:00'))<timedelta(days=7): continue
         try:
             resp=get(url);resp.raise_for_status();text=text_of(resp) if text_of else pdf_text(resp.content)
-            if not text.strip(): raise ValueError('PDF has no text layer')
-            rows=parse_annual(text,url,now) if annual else [parse_notice(text,url,now)]
             # Keep original public text for review and removal-list processing, including public contact blocks.
             save_raw(SOURCE_ID,json.dumps({'source_url':url,'source_text':text}),hashlib.sha256(url.encode()).hexdigest()[:16]+'.json')
-            C.merge(state,rows)
+            if not text.strip(): raise ValueError('PDF has no text layer')
+            rows=parse_annual(text,url,now) if annual else [parse_notice(text,url,now)]
+            merge_records(state,rows)
             errors.extend(r['parse_error'] for r in rows if r.get('parse_error'))
             if any(r.get('parse_error') for r in rows): continue
-            docs[url]={'read_at':now,'sha256':hashlib.sha256(text.encode()).hexdigest(),'events':len(rows)}
+            docs[url]={'read_at':now,'sha256':hashlib.sha256(text.encode()).hexdigest(),'events':len(rows),
+                       'event_ids':[row['event_id'] for row in rows]}
         except (requests.RequestException,ValueError,KeyError,TypeError,ImportError) as exc:
             errors.append(error_text(exc))
     return C.publish(SOURCE_ID,state,state_path,out,errors,{'listed_documents':urls,'documents':docs})
