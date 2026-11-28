@@ -6,10 +6,12 @@ Only default/premium (data centre) and isp plans are eligible. Residential and u
 from __future__ import annotations
 
 import codecs
+import copy
 import io
 import os
 import re
 import socket
+import ssl
 import threading
 import time
 from contextvars import ContextVar
@@ -17,6 +19,9 @@ from html.parser import HTMLParser
 from urllib.parse import quote, quote_plus, unquote, unquote_plus, urljoin, urlsplit
 
 import requests
+from urllib3.connection import HTTPSConnection
+from urllib3.exceptions import ConnectTimeoutError, ReadTimeoutError
+from urllib3.util.ssl_match_hostname import CertificateError
 
 API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
@@ -136,28 +141,48 @@ def _direct_get(getter, url, kwargs, shared=None, host=None):
     return response
 
 
-def _permanent_dns(error):
+def _error_chain(error):
     todo, seen = [error], set()
     while todo:
         e = todo.pop()
-        if id(e) in seen:
+        if not isinstance(e, BaseException) or id(e) in seen:
             continue
         seen.add(id(e))
-        if isinstance(e, socket.gaierror) and e.errno in {socket.EAI_NONAME, getattr(socket, 'EAI_NODATA', None)}:
-            return True
-        if isinstance(e, BaseException):
-            todo.extend(x for x in e.args if isinstance(x, BaseException))
-            todo.extend(x for x in (e.__cause__, e.__context__, getattr(e, 'reason', None)) if x is not None)
-    return bool(re.search(r'NXDOMAIN|name or service not known|nodename nor servname|no such host', str(error), re.I))
+        yield e
+        todo.extend(e.args)
+        todo.extend((e.__cause__, e.__context__, getattr(e, 'reason', None),
+                     getattr(e, 'original_error', None)))
 
 
 def _retry_error(error):
-    if (isinstance(error, requests.RequestException)
-            and not isinstance(error, (requests.ConnectionError, requests.Timeout))):
+    """Require evidence of connection establishment; missing a Response proves nothing.
+
+    Requests/urllib3 identify TCP setup failures by type. TLS errors can also arise after sending,
+    so only a traceback through HTTPS connection establishment proves a retryable handshake failure.
+    Opaque/custom getter errors fail closed. Certificate verification and read timeouts are terminal.
+    """
+    errors = list(_error_chain(error))
+    if (_kind(error) not in {'timeout', 'reset', 'refused', 'dns', 'unreachable', 'tls'}
+            or any(getattr(e, 'response', None) is not None for e in errors)):
         return False
-    return (getattr(error, 'response', None) is None
-            and _kind(error) in {'timeout', 'reset', 'refused', 'dns', 'unreachable', 'tls'}
-            and not _permanent_dns(error))
+    for e in errors:
+        if isinstance(e, (ssl.SSLCertVerificationError, ssl.CertificateError, CertificateError,
+                          requests.ReadTimeout, ReadTimeoutError)):
+            return False
+        if isinstance(e, socket.gaierror) and e.errno in {socket.EAI_NONAME, getattr(socket, 'EAI_NODATA', None)}:
+            return False
+        if re.search(r'CERTIFICATE_VERIFY_FAILED|certificate verify failed|NXDOMAIN|'
+                     r'name or service not known|nodename nor servname|no such host', str(e), re.I):
+            return False
+    for e in errors:
+        if isinstance(e, (requests.ConnectTimeout, ConnectTimeoutError, socket.gaierror)):
+            return True
+        tb = e.__traceback__
+        while tb is not None:
+            if tb.tb_frame.f_code is HTTPSConnection.connect.__code__:
+                return True
+            tb = tb.tb_next
+    return False
 
 
 _BOT = re.compile(
@@ -554,11 +579,14 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
 
 
 def _proxy_get(get, url, kwargs, address, shared, host, values, received):
-    session = getattr(get, '__self__', None)
-    if isinstance(session, requests.Session):
-        return _session_proxy_get(session, url, kwargs, address, shared, host, values, received)
-    if get is _REQUESTS_GET:
+    caller = getattr(get, '__self__', None)
+    if isinstance(caller, requests.Session) or get is _REQUESTS_GET:
         with requests.Session() as session:
+            if isinstance(caller, requests.Session):
+                # Copy outbound configuration only. Pools and all response/redirect state belong to this attempt.
+                for name in requests.Session.__attrs__:
+                    if name != 'adapters':
+                        setattr(session, name, copy.deepcopy(getattr(caller, name)))
             return _session_proxy_get(session, url, kwargs, address, shared, host, values, received)
     # Injectable non-Requests getters keep their interface (used by reader fixtures).
     opts = {**kwargs, 'proxies': {'http': address, 'https': address}, 'stream': True, 'allow_redirects': False}
@@ -593,7 +621,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received):
 def _get(url, *, get=None, source_id=None, **kwargs):
     """Keep the caller's getter/session, headers, cookies, timeout and status handling.
 
-    URL validation applies even without proxy configuration. Only absence of any HTTP response permits
+    URL validation applies even without proxy configuration. Only proven connection-phase failures permit
     fallback. Challenge recognition labels barriers; it never grants permission to retry an HTTP answer.
     """
     getter = get or requests.get

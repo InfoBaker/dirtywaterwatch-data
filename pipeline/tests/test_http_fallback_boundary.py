@@ -1,13 +1,15 @@
 """HTTP-boundary regressions using synthetic credentials and real Requests adapters only."""
 import io
 import json
+import ssl
 from urllib.parse import quote, quote_plus
 from unittest.mock import Mock
 
 import pytest
 import requests
-from urllib3.exceptions import ReadTimeoutError
+from urllib3.exceptions import NewConnectionError, ReadTimeoutError
 from urllib3.response import HTTPResponse
+from urllib3.util.ssl_match_hostname import CertificateError
 
 import common
 from test_http_fallback import URL, getter, http, response
@@ -65,7 +67,7 @@ def test_http_response_is_final_even_when_body_breaks(http, monkeypatch, status,
 
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         if challenge:
             with pytest.raises(h.BotCheck):
                 common.http_get(URL, get=session.get)
@@ -97,8 +99,7 @@ def test_reread_turnstile_gates_are_barriers(http, monkeypatch, body):
     assert h.take_barriers() == ['bot check at agency.example.gov']
 
 
-@pytest.mark.parametrize('error', [requests.exceptions.SSLError('synthetic TLS handshake failure'),
-                                  requests.ConnectionError('connection reset before response'),
+@pytest.mark.parametrize('error', [requests.ConnectionError(NewConnectionError(None, 'reset during connect')),
                                   requests.ConnectTimeout()])
 def test_no_response_transport_failures_allow_proxy(http, error):
     get = getter(error, response())
@@ -118,7 +119,7 @@ def test_timeout_after_direct_redirect_never_discovers_proxy(http, monkeypatch):
 
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         with pytest.raises(requests.RequestException):
             common.http_get(URL, get=session.get)
     assert len(adapter.calls) == 2
@@ -145,7 +146,7 @@ def assert_scrubbed(value, credentials):
         assert credential not in text
 
 
-def test_proxy_success_scrubs_every_response_surface_and_hooks(http, credential_values):
+def test_proxy_success_scrubs_every_response_surface_and_hooks(monkeypatch, http, credential_values):
     payload = ' | '.join(credential_values)
     observed = []
     hook_settings = []
@@ -168,7 +169,7 @@ def test_proxy_success_scrubs_every_response_surface_and_hooks(http, credential_
 
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         got = common.http_get(URL, get=session.get, hooks={'response': hook})
     assert len(got.history) == 1 and observed
     for item in [got, *got.history, *observed]:
@@ -179,7 +180,7 @@ def test_proxy_success_scrubs_every_response_surface_and_hooks(http, credential_
 
 
 @pytest.mark.parametrize('target', ['host', 'query', 'encoded-query'])
-def test_proxy_redirect_credentials_never_reach_next_request(http, credential_values, target):
+def test_proxy_redirect_credentials_never_reach_next_request(monkeypatch, http, credential_values, target):
     h, _ = http
     destination = {'host': 'http://192.0.2.90:18888/diagnostic',
                    'query': 'https://agency.example.gov/next?password=synthetic/pass+%20%26',
@@ -187,8 +188,7 @@ def test_proxy_redirect_credentials_never_reach_next_request(http, credential_va
     adapter = Adapter(lambda req, count: (_ for _ in ()).throw(requests.ConnectTimeout()) if count == 1
                       else streamed(req, 302, headers={'Location': destination}))
     with requests.Session() as session:
-        session.mount('https://', adapter)
-        session.mount('http://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         with pytest.raises(h.ProxyFetchError) as error:
             common.http_get(URL, get=session.get)
     assert len(adapter.calls) == 2
@@ -223,7 +223,7 @@ def test_reread_notification_writers_never_receive_proxy_credentials(http, monke
 
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('http://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         monkeypatch.setattr(requests, 'get', session.get)
         result = pages.run([channel], store=tmp_path / 'store', raw_saver=raw_writer)
     assert writes
@@ -250,7 +250,7 @@ def test_timeout_after_proxy_redirect_never_tries_next_tier(http, monkeypatch, i
 
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         get = session.get
         if injected:
             get = getter(requests.ConnectTimeout(), response(302, headers={'Location': '/next'}),
@@ -272,7 +272,7 @@ def test_interrupted_success_is_never_returned_as_success_or_retried(http, monke
         return streamed(request, 200, b'partial', interrupted=True)
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         with pytest.raises(h.ProxyFetchError, match='HTTP 200.*incomplete response'):
             common.http_get(URL, get=session.get)
     assert len(adapter.calls) == (2 if proxy else 1)
@@ -300,7 +300,7 @@ def test_proxy_response_hook_failure_cannot_enable_another_tier(http, monkeypatc
         raise requests.Timeout('synthetic hook timeout after response')
     adapter = Adapter(answer)
     with requests.Session() as session:
-        session.mount('https://', adapter)
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         with pytest.raises(h.ProxyFetchError, match='HTTP 200'):
             common.http_get(URL, get=session.get, hooks={'response': hook})
     assert len(adapter.calls) == 2
@@ -332,3 +332,155 @@ def test_nontransport_errors_without_response_do_not_enable_proxy(http, monkeypa
         common.http_get(URL, get=get)
     get.assert_called_once()
     discover.assert_not_called()
+
+
+@pytest.mark.parametrize('redirect', [False, True])
+def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect):
+    from email.message import Message
+    from types import SimpleNamespace
+    from ingest import notification_pages as pages
+    channel = next(row for row in pages.load_register(common.ROOT / 'data/notice-channels')['channels']
+                   if row['id'] == 'ca-lacounty-beach-grades')
+    writes, raws = [], []
+    monkeypatch.setattr(pages, 'write_json', lambda path, doc: writes.append(json.dumps(doc)))
+    def raw_writer(source, body, ext):
+        raws.append(body)
+        return tmp_path / 'raw.html'
+    def answer(request, count):
+        if count == 1:
+            raise requests.ConnectTimeout()
+        if count == 2:
+            headers = {'Set-Cookie': 'diagnostic=synthetic-pass; Path=/'}
+            if redirect:
+                headers['Location'] = '/next'
+            r = streamed(request, 302 if redirect else 200, b'<html>Agency report</html>', headers)
+            msg = Message()
+            msg['Set-Cookie'] = headers['Set-Cookie']
+            r.raw._original_response = SimpleNamespace(msg=msg, isclosed=lambda: True)
+            return r
+        return streamed(request, body=('<html>Agency report ' + request.headers.get('Cookie', '') + '</html>').encode())
+    adapter = Adapter(answer)
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+    with requests.Session() as session:
+        session.trust_env = False
+        session.auth = ('synthetic-origin', 'synthetic-origin-password')
+        monkeypatch.setattr(requests, 'get', session.get)
+        for _ in range(2):
+            result = pages.run([channel], store=tmp_path / 'store', raw_saver=raw_writer)
+            assert result['stats']['reachable'] == 1
+        surfaces = [session.cookies.get_dict(), session.headers, session.auth, adapter.calls[-1].headers,
+                    *writes, *raws]
+        assert session.cookies.get_dict() == {}
+        assert session.auth == ('synthetic-origin', 'synthetic-origin-password')
+    assert len(adapter.calls) == (4 if redirect else 3)
+    assert writes and len(raws) == 2
+    for surface in surfaces:
+        assert_scrubbed(surface, ['synthetic-pass'])
+
+
+class WireSocket:
+    def __init__(self, failure, prefix=b''):
+        self.failure, self.prefix, self.sent = failure, prefix, []
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def makefile(self, *args, **kwargs):
+        return self
+
+    def readline(self, *args):
+        if self.prefix:
+            prefix, self.prefix = self.prefix, b''
+            return prefix
+        raise self.failure
+
+    def flush(self):
+        pass
+
+    def settimeout(self, timeout):
+        pass
+
+    def close(self):
+        pass
+
+
+@pytest.mark.parametrize('failure,prefix', [
+    (TimeoutError('synthetic header stall'), b'HTTP/1.1 403 Forbidden\r\n'),
+    (TimeoutError('synthetic read stall'), b''),
+    (ConnectionResetError('synthetic reset after send'), b''),
+    (ssl.SSLError('synthetic TLS error after send'), b''),
+])
+def test_final_sent_request_failure(http, monkeypatch, failure, prefix):
+    import urllib3.util.connection
+    _, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    wire = WireSocket(failure, prefix)
+    connect = Mock(return_value=wire)
+    monkeypatch.setattr(urllib3.util.connection, 'create_connection', connect)
+    with requests.Session() as session:
+        session.trust_env = False
+        with pytest.raises(requests.RequestException):
+            common.http_get('http://agency.example.gov/report', get=session.get)
+    assert len(wire.sent) == 1
+    connect.assert_called_once()
+    discover.assert_not_called()
+
+
+@pytest.mark.parametrize('message', ['certificate has expired', 'hostname mismatch', 'untrusted issuer'])
+def test_final_certificate_verification(http, monkeypatch, message):
+    from urllib3.exceptions import MaxRetryError, SSLError
+    _, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    error = requests.exceptions.SSLError(MaxRetryError(None, URL, SSLError(ssl.SSLCertVerificationError(message))))
+    get = getter(error, response())
+    with pytest.raises(requests.exceptions.SSLError):
+        common.http_get(URL, get=get)
+    get.assert_called_once()
+    discover.assert_not_called()
+
+
+@pytest.mark.parametrize('failure', [TimeoutError('synthetic connect timeout'),
+                                      ConnectionRefusedError('synthetic refusal'),
+                                      ConnectionResetError('synthetic reset during connect')])
+def test_final_connect_failure(http, monkeypatch, failure):
+    import urllib3.util.connection
+    h, _ = http
+    connect = Mock(side_effect=failure)
+    monkeypatch.setattr(urllib3.util.connection, 'create_connection', connect)
+    fallback = Mock(return_value=response())
+    monkeypatch.setattr(h, '_proxy_get', fallback)
+    with requests.Session() as session:
+        session.trust_env = False
+        assert common.http_get(URL, get=session.get).status_code == 200
+    connect.assert_called_once()
+    fallback.assert_called_once()
+
+
+@pytest.mark.parametrize('failure,terminal', [
+    (ssl.SSLError('synthetic handshake failure'), False),
+    (ssl.SSLCertVerificationError('certificate has expired'), True),
+    (ssl.SSLCertVerificationError('untrusted issuer'), True),
+    (CertificateError('hostname mismatch'), True),
+])
+def test_final_tls_handshake(http, monkeypatch, failure, terminal):
+    import urllib3.connection
+    import urllib3.util.connection
+    h, _ = http
+    wire = WireSocket(None)
+    monkeypatch.setattr(urllib3.util.connection, 'create_connection', lambda *a, **kw: wire)
+    handshake = Mock(side_effect=failure)
+    monkeypatch.setattr(urllib3.connection, 'ssl_wrap_socket', handshake)
+    fallback = Mock(return_value=response())
+    monkeypatch.setattr(h, '_proxy_get', fallback)
+    with requests.Session() as session:
+        session.trust_env = False
+        if terminal:
+            with pytest.raises(requests.exceptions.SSLError):
+                common.http_get(URL, get=session.get)
+        else:
+            assert common.http_get(URL, get=session.get).status_code == 200
+    assert not wire.sent
+    handshake.assert_called_once()
+    assert fallback.call_count == (0 if terminal else 1)

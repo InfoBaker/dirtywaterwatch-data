@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 import requests
+from urllib3.exceptions import NewConnectionError
 
 import common
 from ingest.generic import csv_json
@@ -48,7 +49,7 @@ def getter(*answers):
 
 def test_direct_datacenter_isp_order_and_meta(http, tmp_path):
     h, state = http
-    get = getter(requests.Timeout(), requests.ConnectTimeout(), response())
+    get = getter(requests.ConnectTimeout(), requests.ConnectTimeout(), response())
     got = common.http_get(URL, get=get, timeout=17)
     assert got.url == URL and got.content == b'id\n1\n'
     assert ['proxies' in c.kwargs for c in get.call_args_list] == [False, True, True]
@@ -126,11 +127,11 @@ def test_other_status_is_not_retried(http, status):
 def test_cap_bounds_body_and_stops_further_proxy_attempts(http, capsys):
     h, state = http
     state.limit = 4
-    get = getter(requests.Timeout(), response(body=b'1234567890'))
+    get = getter(requests.ConnectTimeout(), response(body=b'1234567890'))
     with pytest.raises(h.ProxyFetchError, match='proxy byte cap'):
         common.http_get(URL, get=get)
     assert state.used == 4
-    get2 = getter(requests.Timeout())
+    get2 = getter(requests.ConnectTimeout())
     with pytest.raises(requests.Timeout):
         common.http_get(URL, get=get2)
     assert get2.call_count == 1
@@ -141,8 +142,8 @@ def test_proxy_errors_are_reduced_before_feed_and_log(http, tmp_path):
     h, state = http
     secret_error = ('HTTPSConnectionPool(host=\'192.0.2.90\', port=18888): '
                     'connection refused http://synthetic-user:synthetic-pass@192.0.2.90:18888/private')
-    get = getter(requests.Timeout(), requests.exceptions.ProxyError(secret_error),
-                 requests.exceptions.ProxyError(secret_error))
+    get = getter(requests.ConnectTimeout(), requests.exceptions.ProxyError(NewConnectionError(None, secret_error)),
+                 requests.exceptions.ProxyError(NewConnectionError(None, secret_error)))
     with pytest.raises(h.ProxyFetchError) as err:
         common.http_get(URL, get=get)
     path = tmp_path / 'failed.json'
@@ -156,7 +157,7 @@ def test_proxy_errors_are_reduced_before_feed_and_log(http, tmp_path):
 
 def test_generic_csv_uses_shared_transport(http):
     sess = Mock()
-    sess.get = getter(requests.ConnectionError('connection refused'), response())
+    sess.get = getter(requests.ConnectionError(NewConnectionError(None, 'connection refused')), response())
     got = csv_json.fetch({'platform': 'csv', 'url': URL}, sess)
     assert csv_json.parse({'platform': 'csv'}, got.content) == [{'id': '1'}]
     assert http[0].take_route() == 'proxy-datacenter'
@@ -203,7 +204,7 @@ def test_mask_commands_survive_log_filter(http, monkeypatch, capsys):
 def test_redirect_bodies_count_toward_cap(http):
     h, state = http
     state.limit = 8
-    get = getter(requests.Timeout(), response(302, b'1234', {'Location': '/next'}),
+    get = getter(requests.ConnectTimeout(), response(302, b'1234', {'Location': '/next'}),
                  response(200, b'567890'))
     with pytest.raises(h.ProxyFetchError, match='proxy byte cap'):
         common.http_get(URL, get=get)
@@ -237,7 +238,7 @@ def test_discovery_failure_remains_cached_and_direct_error_survives(http, monkey
     monkeypatch.setattr(h, '_state', h.ProxyState())
     for _ in range(2):
         with pytest.raises(requests.Timeout):
-            common.http_get(URL, get=getter(requests.Timeout()))
+            common.http_get(URL, get=getter(requests.ConnectTimeout()))
     assert api.call_count == 1
     out = capsys.readouterr().out
     assert 'synthetic-api-value' not in out and 'private-proxy-address' not in out
@@ -252,7 +253,7 @@ def test_generic_runner_writes_route_and_citation(http, monkeypatch, tmp_path):
     monkeypatch.setattr(runner, 'ROOT', tmp_path)
     monkeypatch.setattr(runner, 'save_raw', lambda *args: tmp_path / 'raw.json')
     sess = Mock()
-    sess.get = getter(requests.Timeout(), response())
+    sess.get = getter(requests.ConnectTimeout(), response())
     monkeypatch.setattr(runner, 'session', lambda _: sess)
     out = tmp_path / 'events.json'
     assert runner.run('test', out=str(out)) == 0
@@ -328,8 +329,8 @@ def test_all_loaded_credentials_get_masked_and_masks_redact_later_lines(http, mo
 
 
 def test_interleaved_feeds_keep_their_own_route(http, tmp_path):
-    common.http_get(URL, source_id='swim', get=getter(requests.Timeout(), response()))
-    common.http_get(URL, source_id='beach', get=getter(requests.Timeout(), requests.ConnectTimeout(), response()))
+    common.http_get(URL, source_id='swim', get=getter(requests.ConnectTimeout(), response()))
+    common.http_get(URL, source_id='beach', get=getter(requests.ConnectTimeout(), requests.ConnectTimeout(), response()))
     beach, swim, unrelated = (tmp_path / name for name in ('beach.json', 'swim.json', 'other.json'))
     common.write_events('beach', [], path=beach)
     common.write_events('other', [], path=unrelated)
@@ -341,7 +342,7 @@ def test_interleaved_feeds_keep_their_own_route(http, tmp_path):
 
 def test_proxy_404_preserves_paging_end_and_safe_raise(http):
     h, _ = http
-    got = common.http_get(URL, get=getter(requests.Timeout(), response(404)))
+    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), response(404)))
     assert got.status_code == 404  # feeds may stop paging on 404 rather than fail the feed
     with pytest.raises(h.ProxyFetchError, match='HTTP 404 at agency.example.gov'):
         got.raise_for_status()
@@ -367,7 +368,7 @@ def test_dead_broker_does_not_stop_direct_reads(http):
     assert get.call_count == 1
 
 
-def test_requests_redirect_body_is_capped_before_requests_can_consume_it(http):
+def test_requests_redirect_body_is_capped_before_requests_can_consume_it(monkeypatch, http):
     from urllib3.response import HTTPResponse
     h, state = http
     state.limit = 4
@@ -376,7 +377,7 @@ def test_requests_redirect_body_is_capped_before_requests_can_consume_it(http):
         def send(self, request, **kwargs):
             calls.append(request.url)
             if len(calls) == 1:
-                raise requests.Timeout()
+                raise requests.ConnectTimeout()
             r = requests.Response()
             r.status_code, r.url, r.request = 302, request.url, request
             r.headers.update({'Location': '/next', 'Content-Length': '10'})
@@ -386,7 +387,8 @@ def test_requests_redirect_body_is_capped_before_requests_can_consume_it(http):
         def close(self):
             pass
     sess = requests.Session()
-    sess.mount('https://', Adapter())
+    adapter = Adapter()
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
     with pytest.raises(h.ProxyFetchError, match='proxy byte cap'):
         common.http_get(URL, get=sess.get)
     assert state.used == 4 and len(calls) == 2
@@ -397,7 +399,7 @@ def test_connect_refusal_has_http_kind_without_credentials(http, status):
     h, _ = http
     error = requests.exceptions.ProxyError(
         f'Tunnel connection failed: {status} at http://synthetic-user:synthetic-pass@192.0.2.90:18888')
-    answers = [requests.Timeout(), error]
+    answers = [requests.ConnectTimeout(), error]
     get = getter(*answers)
     with pytest.raises(h.ProxyFetchError, match=f'HTTP {status} at agency.example.gov'):
         common.http_get(URL, get=get)
@@ -405,7 +407,7 @@ def test_connect_refusal_has_http_kind_without_credentials(http, status):
 
 
 @pytest.mark.parametrize('cross_host', [False, True])
-def test_requests_redirects_preserve_cookie_and_auth_rules_and_count_bodies(http, cross_host):
+def test_requests_redirects_preserve_cookie_and_auth_rules_and_count_bodies(monkeypatch, http, cross_host):
     from email.message import Message
     from types import SimpleNamespace
     from urllib3.response import HTTPResponse
@@ -416,7 +418,7 @@ def test_requests_redirects_preserve_cookie_and_auth_rules_and_count_bodies(http
         def send(self, request, **kwargs):
             sent.append(request)
             if len(sent) == 1:
-                raise requests.Timeout()
+                raise requests.ConnectTimeout()
             redirect = len(sent) == 2
             data = b'go' if redirect else b'OK'
             headers = {'Content-Length': '2'}
@@ -435,7 +437,8 @@ def test_requests_redirects_preserve_cookie_and_auth_rules_and_count_bodies(http
             pass
     sess = requests.Session()
     sess.auth = ('synthetic-agency-user', 'synthetic-agency-pass')
-    sess.mount('https://', Adapter())
+    adapter = Adapter()
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
     got = common.http_get(URL, get=sess.get, params={'page': 1})
     assert got.content == b'OK' and len(got.history) == 1
     assert state.used == 4
@@ -452,11 +455,11 @@ def test_gzipped_proxy_body_is_decoded_and_budgeted(http):
     compressed = gzip.compress(data)
     r = response(headers={'Content-Encoding': 'gzip', 'Content-Length': str(len(compressed))})
     r.raw = HTTPResponse(body=io.BytesIO(compressed), preload_content=False, headers=r.headers)
-    assert common.http_get(URL, get=getter(requests.Timeout(), r)).content == data
+    assert common.http_get(URL, get=getter(requests.ConnectTimeout(), r)).content == data
     assert state.used == len(data)
 
 
-def test_direct_redirect_challenge_stops_before_following_location(http):
+def test_direct_redirect_challenge_stops_before_following_location(monkeypatch, http):
     from urllib3.response import HTTPResponse
     h, _ = http
     calls = []
@@ -471,7 +474,8 @@ def test_direct_redirect_challenge_stops_before_following_location(http):
         def close(self):
             pass
     sess = requests.Session()
-    sess.mount('https://', Adapter())
+    adapter = Adapter()
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
     with pytest.raises(h.BotCheck):
         common.http_get(URL, get=sess.get)
     assert len(calls) == 1
@@ -480,7 +484,7 @@ def test_direct_redirect_challenge_stops_before_following_location(http):
 def test_terminal_proxy_http_error_exposes_status_but_no_provider_payload(http, tmp_path):
     bad = response(404, b'synthetic-pass at 192.0.2.90:18888', {'X-Proxy-Address': '192.0.2.90'})
     bad.reason = 'synthetic-user'
-    got = common.http_get(URL, get=getter(requests.Timeout(), bad))
+    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), bad))
     assert got.status_code == 404
     path = tmp_path / 'error.json'
     common.write_events('x', [], ok=False, error=f'download: {got.text}', path=path)
@@ -515,7 +519,7 @@ def test_userinfo_redirect_never_reaches_request_or_notification_snapshot(
         def send(self, request, **kwargs):
             calls.append(request.url)
             if proxy and len(calls) == 1:
-                raise requests.Timeout()
+                raise requests.ConnectTimeout()
             redirect = len(calls) == (2 if proxy else 1)
             r = requests.Response()
             r.status_code, r.url, r.request = 302 if redirect else 200, request.url, request
@@ -530,7 +534,8 @@ def test_userinfo_redirect_never_reaches_request_or_notification_snapshot(
             pass
 
     with requests.Session() as session:
-        session.mount('https://', Adapter())
+        adapter = Adapter()
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
         monkeypatch.setattr(requests, 'get', session.get)
         result = pages.fetch(URL)
     snap, _ = pages.observe(None, result, [], [])
@@ -556,7 +561,7 @@ def test_initial_userinfo_rejected_before_getter(http, monkeypatch, userinfo, co
 @pytest.mark.parametrize('userinfo', USERINFO)
 def test_injectable_proxy_redirect_rejects_all_userinfo(http, userinfo):
     h, _ = http
-    get = getter(requests.Timeout(), response(302, headers={
+    get = getter(requests.ConnectTimeout(), response(302, headers={
         'Location': f'https://{userinfo}@agency.example.gov/next'}), response())
     with pytest.raises(h.ProxyFetchError):
         common.http_get(URL, get=get)
@@ -632,7 +637,7 @@ def test_proxy_contact_form_is_not_mistaken_for_gate_mid_stream(http):
     body = (b'<html><title>Agency reports</title><main><form><div class="g-recaptcha"></div><!--'
             + b' ' * (h.CHUNK * 2)
             + b'--><label>Message<textarea name="message"></textarea></label></form></main></html>')
-    get = getter(requests.Timeout(), response(body=body))
+    get = getter(requests.ConnectTimeout(), response(body=body))
     assert common.http_get(URL, get=get).content == body
     assert not state.barrier('agency.example.gov')
 
@@ -658,7 +663,7 @@ def test_notification_threads_aggregate_transport_into_main_feed(
         if 'direct.' in url:
             return response(body=b'<p>Agency reports</p>', url=url)
         if 'proxies' not in kwargs:
-            raise requests.Timeout()
+            raise requests.ConnectTimeout()
         if 'isp.' in url and kwargs['proxies']['https'].endswith(':18888'):
             raise requests.ConnectTimeout()
         return response(body=b'<p>Agency reports</p>', url=url)
