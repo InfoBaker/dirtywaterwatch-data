@@ -1,0 +1,183 @@
+{
+  "fields": [
+    {
+      "name": "OBJECTID",
+      "type": "esriFieldTypeOID",
+      "alias": "OBJECTID",
+      "sqlType": "sqlTypeOther",
+      "nullable": false,
+      "editable": false,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Identifier",
+      "type": "esriFieldTypeString",
+      "alias": "Identifier",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Beach_Name",
+      "type": "esriFieldTypeString",
+      "alias": "Beach Name",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Beach_status",
+      "type": "esriFieldTypeString",
+      "alias": "Beach status",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": {
+        "type": "codedValue",
+        "name": "BeachStatus",
+        "codedValues": [
+          {
+            "name": "Open",
+            "code": "Open"
+          },
+          {
+            "name": "Closed",
+            "code": "Closed"
+          },
+          {
+            "name": "Warning",
+            "code": "Warning"
+          },
+          {
+            "name": "Rain",
+            "code": "Rain"
+          },
+          {
+            "name": "Open with restrictions",
+            "code": "Open *"
+          }
+        ]
+      },
+      "defaultValue": null
+    },
+    {
+      "name": "StatusDate",
+      "type": "esriFieldTypeDate",
+      "alias": "StatusDate",
+      "sqlType": "sqlTypeOther",
+      "length": 8,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null,
+      "precision": 1
+    },
+    {
+      "name": "Notes",
+      "type": "esriFieldTypeString",
+      "alias": "Notes",
+      "sqlType": "sqlTypeOther",
+      "length": 3000,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "GlobalID",
+      "type": "esriFieldTypeGlobalID",
+      "alias": "GlobalID",
+      "sqlType": "sqlTypeOther",
+      "length": 38,
+      "nullable": false,
+      "editable": false,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "SortOrder",
+      "type": "esriFieldTypeInteger",
+      "alias": "List Sort Order",
+      "sqlType": "sqlTypeOther",
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": 0
+    },
+    {
+      "name": "exceed_fc_tc_ratio",
+      "type": "esriFieldTypeString",
+      "alias": "Exceed FC:TC Ratio",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": {
+        "type": "codedValue",
+        "name": "Ocean Water Quality Points_exceed_fc_tc_ratio_0110b38c-d4d7-41f8-ad1e-9fe688a18400",
+        "codedValues": [
+          {
+            "name": "Yes",
+            "code": "Yes"
+          },
+          {
+            "name": "No",
+            "code": "No"
+          }
+        ]
+      },
+      "defaultValue": null
+    },
+    {
+      "name": "entercoccus_result",
+      "type": "esriFieldTypeString",
+      "alias": "Enterococcus Results (MPN*)",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "total_coliform_result",
+      "type": "esriFieldTypeString",
+      "alias": "Total Coliform Results (MPN*)",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "e_coli_result",
+      "type": "esriFieldTypeString",
+      "alias": "E. coli Results (MPN*)",
+      "sqlType": "sqlTypeOther",
+      "length": 255,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    }
+  ],
+  "editingInfo": {
+    "lastEditDate": 1795557884318,
+    "schemaLastEditDate": 1789400574300,
+    "dataLastEditDate": 1795557884318
+  },
+  "dateFieldsTimeReference": {
+    "timeZone": "UTC",
+    "timeZoneIANA": "Etc/UTC",
+    "respectsDaylightSaving": false
+  }
+}

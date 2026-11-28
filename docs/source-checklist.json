@@ -53469,6 +53469,262 @@
   "area": "ca"
  },
  {
+  "id": "ca-ventura-beach",
+  "name": "Ventura County beach postings and rainfall advisories",
+  "jurisdiction": "CA",
+  "operator": "Ventura County Environmental Health Division",
+  "operator_type": "county",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "rain_advisory"
+  ],
+  "waters_covered": "Ventura County beaches and monitored shore waters",
+  "water_slugs": [],
+  "url": "https://rma.venturacounty.gov/divisions/environmental-health/log-of-beach-postings-rainfall-advisories/",
+  "access": [
+   "html"
+  ],
+  "access_detail": "Dated HTML posting/removal log, including historical rows since 2018. Station IDs join county sampling-map points. Repeated rows collapse; invalid dates and conflicting station names remain flagged.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "beach identity",
+   "status",
+   "cause",
+   "source dates where stated",
+   "county map point"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "lat",
+   "lon",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "discharge end",
+   "receipt date",
+   "unstated spill volume"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Hourly observations; county updates as conditions change.",
+  "history": "2018 onward in the HTML log; older linked PDFs are not read.",
+  "license": "No explicit reuse license found; public county records.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+  "status": "used",
+  "status_reason": "Read by pipeline/ingest/ca_ventura_beaches.py; live checked November 28, 2026.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "row",
+    "cause"
+   ]
+  },
+  "area": "ca"
+ },
+ {
+  "id": "ca-santa-barbara-beach",
+  "name": "Santa Barbara County ocean water monitoring",
+  "jurisdiction": "CA",
+  "operator": "Santa Barbara County Environmental Health Services",
+  "operator_type": "county",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "rain_advisory"
+  ],
+  "waters_covered": "Santa Barbara County beaches and monitored shore waters",
+  "water_slugs": [],
+  "url": "https://services.arcgis.com/KkJhFbLnXVqahKz2/ArcGIS/rest/services/Ocean_Water_Quality_Points_Public/FeatureServer/0",
+  "access": [
+   "json"
+  ],
+  "access_detail": "Public ArcGIS current station status, StatusDate, notes, reported bacteria results and WGS84 geometry. StatusDate is a day-level status date, not an advisory start.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "beach identity",
+   "status",
+   "cause",
+   "source dates where stated",
+   "county map point"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "lat",
+   "lon",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "discharge end",
+   "receipt date",
+   "unstated spill volume"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Hourly observations; county updates as conditions change.",
+  "history": "Current snapshot; observations accumulate from first collection.",
+  "license": "No explicit reuse license found; public county records.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+  "status": "used",
+  "status_reason": "Read by pipeline/ingest/ca_santa_barbara_beaches.py; live checked November 28, 2026.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "row",
+    "cause"
+   ]
+  },
+  "area": "ca"
+ },
+ {
+  "id": "ca-slo-beach",
+  "name": "San Luis Obispo County SurfSafeSLO",
+  "jurisdiction": "CA",
+  "operator": "San Luis Obispo County Public Health Department",
+  "operator_type": "county",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "rain_advisory"
+  ],
+  "waters_covered": "San Luis Obispo County beaches and monitored shore waters",
+  "water_slugs": [],
+  "url": "https://services6.arcgis.com/M6e56DqzbdJf20YO/ArcGIS/rest/services/SurfSafeSLO_Public_View/FeatureServer/0",
+  "access": [
+   "json"
+  ],
+  "access_detail": "Public ArcGIS station view and coded advisory-message definitions. Closed explicitly means a confirmed sewage release; rain advisories remain separate. Layer edit time is not a per-station issue date.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "beach identity",
+   "status",
+   "cause",
+   "source dates where stated",
+   "county map point"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "lat",
+   "lon",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "discharge end",
+   "receipt date",
+   "unstated spill volume"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Hourly observations; county updates as conditions change.",
+  "history": "Current snapshot; observations accumulate from first collection.",
+  "license": "No explicit reuse license found; public county records.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+  "status": "used",
+  "status_reason": "Read by pipeline/ingest/ca_slo_beaches.py; live checked November 28, 2026.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "row",
+    "cause"
+   ]
+  },
+  "area": "ca"
+ },
+ {
+  "id": "ca-san-mateo-beach",
+  "name": "San Mateo County beach and creek postings",
+  "jurisdiction": "CA",
+  "operator": "San Mateo County Environmental Health Services",
+  "operator_type": "county",
+  "role": "advisories",
+  "event_types": [
+   "beach_advisory",
+   "beach_closure",
+   "rain_advisory"
+  ],
+  "waters_covered": "San Mateo County beaches and monitored shore waters",
+  "water_slugs": [],
+  "url": "https://smchealth.org/8-27-beach-and-creek-updates/",
+  "access": [
+   "html"
+  ],
+  "access_detail": "Current bulletin discovered from the program page; body publication date, separate sample date and three posting lists. County-published KML supplies beach and creek points. URL dates are not used.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "beach identity",
+   "status",
+   "cause",
+   "source dates where stated",
+   "county map point"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "event_type",
+   "waterbody_text",
+   "lat",
+   "lon",
+   "source_updated_at",
+   "authority",
+   "source_url"
+  ],
+  "cannot_fill": [
+   "discharge end",
+   "receipt date",
+   "unstated spill volume"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Hourly observations; county updates as conditions change.",
+  "history": "Current bulletin; observations accumulate from first collection.",
+  "license": "No explicit reuse license found; public county records.",
+  "legal_basis": "HSC 115885 and 17 CCR 7958 govern beach posting and closure. The law names signs and a telephone hotline; this web publication is voluntary.",
+  "status": "used",
+  "status_reason": "Read by pipeline/ingest/ca_san_mateo_beaches.py; live checked November 28, 2026.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Source times and our observations stay separate. Disappearance never supplies a lifting date. County actions link to matching Beach Watch records; beach actions are not sewage-discharge duplicates.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [],
+   "description": [
+    "row",
+    "cause"
+   ]
+  },
+  "area": "ca"
+ },
+ {
   "id": "il-epa-sobe-events",
   "name": "EPA NPDES sewer overflow and bypass event reports (eRule Phase 2, \"SOBE\"), Illinois permits",
   "jurisdiction": "IL",

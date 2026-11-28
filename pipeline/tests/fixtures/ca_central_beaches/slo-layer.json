@@ -1,0 +1,179 @@
+{
+  "fields": [
+    {
+      "name": "FID",
+      "type": "esriFieldTypeOID",
+      "actualType": "int",
+      "alias": "FID",
+      "sqlType": "sqlTypeInteger",
+      "nullable": false,
+      "editable": false,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Station",
+      "type": "esriFieldTypeString",
+      "actualType": "nvarchar",
+      "alias": "Station ID",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 254,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Descriptio",
+      "type": "esriFieldTypeString",
+      "actualType": "nvarchar",
+      "alias": "Site Description",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 254,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Longitude",
+      "type": "esriFieldTypeDouble",
+      "actualType": "float",
+      "alias": "Longitude",
+      "sqlType": "sqlTypeFloat",
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Latitude",
+      "type": "esriFieldTypeDouble",
+      "actualType": "float",
+      "alias": "Latitude",
+      "sqlType": "sqlTypeFloat",
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "Station_Na",
+      "type": "esriFieldTypeString",
+      "actualType": "nvarchar",
+      "alias": "Station Name",
+      "sqlType": "sqlTypeNVarchar",
+      "length": 50,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": null
+    },
+    {
+      "name": "GlobalID_2",
+      "type": "esriFieldTypeGlobalID",
+      "alias": "GlobalID_2",
+      "sqlType": "sqlTypeOther",
+      "length": 38,
+      "nullable": false,
+      "editable": false,
+      "domain": null,
+      "defaultValue": "NEWID() WITH VALUES"
+    },
+    {
+      "name": "Status",
+      "type": "esriFieldTypeString",
+      "alias": "Current Beach Status",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "nullable": true,
+      "editable": true,
+      "domain": {
+        "type": "codedValue",
+        "name": "BeachEdit_Status_5cb5ed3c-ebb6-4b4e-9961-4900c1c85ecf",
+        "codedValues": [
+          {
+            "name": "Beach Open",
+            "code": "Beach Open"
+          },
+          {
+            "name": "Beach Health Advisory",
+            "code": "Beach Health Advisory"
+          },
+          {
+            "name": "Rain Advisory",
+            "code": "Rain Advisory"
+          },
+          {
+            "name": "Beach Closed",
+            "code": "Beach Closed"
+          },
+          {
+            "name": "Other Advisory",
+            "code": "Other Advisory"
+          }
+        ]
+      },
+      "defaultValue": "Beach Open"
+    },
+    {
+      "name": "AdvisoryMessage",
+      "type": "esriFieldTypeString",
+      "alias": "Advisory Message",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "nullable": true,
+      "editable": true,
+      "domain": {
+        "type": "codedValue",
+        "name": "BeachEdit_AdvisoryMessage_21c57942-64d1-4074-8330-bf58c14f0848",
+        "codedValues": [
+          {
+            "name": "Beach Open: There is no advisory for this beach sampling site.",
+            "code": "Beach Open"
+          },
+          {
+            "name": "Beach Health Advisory: Due to the presence of elevated levels of bacteria, the San Luis Obispo County Health Department advises that ocean water contact be avoided at this time.  ",
+            "code": "Beach Health Advisory"
+          },
+          {
+            "name": "Countywide Rain Advisory: A countywide rain advisory applies to all beaches and bays in San Luis Obispo County (not just to beaches with beach water quality sampling sites).  The San Luis Obispo County Health Department advises that ocean water contact be avoided during and 72 hours following significant rain events.\u00a0 Rainstorm runoff is known to transport high levels of bacteria.\u00a0",
+            "code": "Countywide Rain Advisory"
+          },
+          {
+            "name": "Beach Closed: Due to a confirmed sewage release, the San Luis Obispo County Health Department advises that contact with ocean water and/or wet sand at this location poses a potential health threat.   Water contact activities are prohibited at this time.  ",
+            "code": "Beach Closed"
+          },
+          {
+            "name": "Other Advisory: This is a special beach advisory.  ",
+            "code": "Other Advisory"
+          }
+        ]
+      },
+      "defaultValue": null,
+      "description": "{\"value\":\"Canned advisory messaging\",\"fieldValueType\":\"\"}"
+    },
+    {
+      "name": "AdvisoryNotes",
+      "type": "esriFieldTypeString",
+      "alias": "Advisory Notes",
+      "sqlType": "sqlTypeOther",
+      "length": 256,
+      "nullable": true,
+      "editable": true,
+      "domain": null,
+      "defaultValue": "There are no advisory notes at this time.",
+      "description": "{\"value\":\"A place to enter detailed advisory information for the \\\"Other Advisory\\\" beach status category as well as standard advisories.\",\"fieldValueType\":\"\"}"
+    }
+  ],
+  "editingInfo": {
+    "lastEditDate": 1795633908022,
+    "schemaLastEditDate": 1795633908022,
+    "dataLastEditDate": 1795633131425
+  },
+  "dateFieldsTimeReference": {
+    "timeZone": "UTC",
+    "timeZoneIANA": "Etc/UTC",
+    "respectsDaylightSaving": false
+  }
+}

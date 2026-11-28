@@ -1,9 +1,11 @@
 """Link county beach actions to Beach Watch after all feeds (not a feed).
 
-A copy requires the same county, action type, exact station code (San Diego) or
+A copy requires the same county, action type, exact station code (San Diego and Ventura) or
 exact affected-area text (Orange), and the same local issue and reopening days.
 Orange chart phases retain their own days for comparison. Differing ends or
-placement are related records, never hidden. No sewage discharge is deduplicated against a
+placement are related records, never hidden. Ventura alone allows published
+points within our 200-meter limit for an exact station/date match, retaining the
+distance calculation and both original points. No sewage discharge is deduplicated against a
 beach action: a closure and the spill that caused it are different records.
 EPA BEACON's existing post-feed linker runs afterward and can link to these
 county sources through its existing state/point/name rules. We preserve each
@@ -12,6 +14,7 @@ feed's fetch health and timestamps while updating links, even during outages.
 from __future__ import annotations
 
 import re
+import math
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -22,7 +25,9 @@ from ingest.ca_county_beach_common import TZ, day
 BEACHWATCH = 'ca-beachwatch-advisories'
 SD = 'ca-sdcounty-beachinfo'
 OC = 'ca-ocbeachinfo'
-COUNTIES = {SD: 'san diego', OC: 'orange'}
+VENTURA = 'ca-ventura-beach'
+SNAPSHOTS = {'ca-santa-barbara-beach': 'santa barbara', 'ca-slo-beach': 'san luis obispo', 'ca-san-mateo-beach': 'san mateo'}
+COUNTIES = {SD: 'san diego', OC: 'orange', VENTURA: 'ventura', **SNAPSHOTS}
 MARKER = 'ca_county_beach_link'
 
 
@@ -61,10 +66,13 @@ def link(state_records, county_records):
     candidates = defaultdict(list)
     for r in county_records:
         sid = r.get('source_id')
-        if sid not in COUNTIES or r.get('duplicate_of'):
+        if sid not in COUNTIES or sid in SNAPSHOTS or r.get('duplicate_of'):
             continue
         raw = r.get('raw') or {}
-        if sid == SD:
+        if sid == VENTURA:
+            station = raw.get('station_id')
+            keys = [(norm(station), local_day(r.get('started_at')), local_day(r.get('ended_at')))] if station else []
+        elif sid == SD:
             station = ((raw.get('row') or {}).get('Site') or {}).get('StationID')
             keys = [(norm(station), local_day(r.get('started_at')), local_day(r.get('ended_at')))] if station else []
         else:
@@ -75,18 +83,18 @@ def link(state_records, county_records):
         for identity, start, end in keys:
             if identity and start:
                 candidates[(COUNTIES[sid], r['event_type'], identity, start)].append((r, end))
-    counts = Counter()
+    counts = link_snapshots(state_records, county_records)
     for r in state_records:
         raw = r.setdefault('raw', {})
         if raw.get('_county_linker') == MARKER:
             r['duplicate_of'] = None
-            for key in ('_county_linker', '_duplicate_basis', 'related_record', 'copy_of', '_other_source_record'):
+            for key in ('_county_linker', '_duplicate_basis', 'related_record', 'copy_of', '_other_source_record', '_coordinate_comparison'):
                 raw.pop(key, None)
         if r.get('duplicate_of'):
             continue
         a = raw.get('advisory') or {}
         county = str(a.get('County') or '').lower()
-        identities = [a.get('Station_Name')] if county == 'san diego' else [a.get('DescriptionofArea'), r.get('outfall_name')]
+        identities = [a.get('Station_Name')] if county in ('san diego', 'ventura') else [a.get('DescriptionofArea'), r.get('outfall_name')]
         found = {}
         for identity in identities:
             if identity:
@@ -101,7 +109,15 @@ def link(state_records, county_records):
         raw['_other_source_record'] = other['event_id']
         basis = 'The same county, action type, station code or affected area, and local issue date.'
         ends_agree = local_day(r.get('ended_at')) == end
-        if ends_agree and preserves_placement(r, other):
+        same_place = preserves_placement(r, other)
+        if not same_place and ends_agree and other.get('source_id') == VENTURA:
+            comparison = ventura_point_comparison(r, other)
+            if comparison:
+                raw['_coordinate_comparison'] = comparison
+                same_place = comparison['distance_m'] <= comparison['limit_m']
+                if same_place:
+                    basis += ' The published points for this station are within our 200-meter matching limit; both source points are retained.'
+        if ends_agree and same_place:
             r['duplicate_of'] = other['event_id']
             raw['_duplicate_basis'] = basis + ' The reopening dates agree, or neither source gives one.'
             raw['copy_of'] = {'event_id': other['event_id'], 'source_id': other['source_id'], 'source_url': other['source_url']}
@@ -115,6 +131,82 @@ def link(state_records, county_records):
     return counts
 
 
+
+
+def ventura_point_comparison(record, target):
+    """Our spatial check supplements (never substitutes for) native station/dates.
+
+    A 200 m limit accommodates different published sampling points at one named
+    station, while refusing kilometer-scale source conflicts. No coordinates are
+    computed or changed; both originals remain in the retained source records.
+    """
+    if not set(record.get('water_slugs') or []) <= set(target.get('water_slugs') or []):
+        return None
+    if record.get('stretch') and record['stretch'] != target.get('stretch'):
+        return None
+    if any(r.get(k) is None for r in (record, target) for k in ('lat', 'lon')):
+        return None
+    lat1, lat2 = map(math.radians, (record['lat'], target['lat']))
+    delta_lon = math.radians(target['lon'] - record['lon'])
+    a = math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(delta_lon/2)**2
+    distance = 6371000 * 2 * math.asin(min(1, math.sqrt(a)))
+    return {'computed_by': 'DirtyWaterWatch', 'distance_m': distance, 'limit_m': 200,
+            'formula': 'Haversine great-circle distance, Earth radius 6,371,000 meters.',
+            'inputs': [{'event_id': r['event_id'], 'source_url': r['source_url'], 'lat': r['lat'], 'lon': r['lon']}
+                       for r in (record, target)]}
+
+def link_snapshots(state_records, county_records):
+    """An unknown-start observation is a copy only inside a dated state action.
+
+    Preserve the dated state history. Exact county/station or beach name, compatible
+    kind, unambiguous interval and equivalent placement are required to suppress a
+    county observation. Conflicts remain related evidence. Never link by distance.
+    """
+    counts = Counter()
+    for r in county_records:
+        if r.get('source_id') not in SNAPSHOTS:
+            continue
+        raw = r['raw']
+        if raw.pop('_county_snapshot_linker', None) == MARKER:
+            r['duplicate_of'] = None
+            for key in ('_duplicate_basis', 'related_record', 'copy_of', '_other_source_record', '_coordinate_comparison'):
+                raw.pop(key, None)
+        if r.get('duplicate_of'):
+            continue
+        first, last = local_day(raw.get('observed_since')), local_day(raw.get('_last_seen_in_source'))
+        if not first or not last:
+            continue
+        matches = []
+        for state in state_records:
+            if state.get('duplicate_of') or state.get('event_type') != r.get('event_type'):
+                continue
+            a = state.get('raw', {}).get('advisory', {})
+            if str(a.get('County') or '').lower() != SNAPSHOTS[r['source_id']]:
+                continue
+            same_station = norm(a.get('Station_Name')) == norm(raw.get('station_id'))
+            same_name = norm(a.get('Beach_Name')) == norm(r.get('outfall_name'))
+            if not (same_station or same_name):
+                continue
+            start = local_day(state.get('started_at'))
+            end = local_day(state.get('ended_at') or state.get('raw', {}).get('_table_current_to'))
+            if start and end and start <= first <= last <= end:
+                matches.append(state)
+        if len(matches) != 1:
+            continue
+        other = matches[0]
+        raw['_county_snapshot_linker'] = MARKER
+        raw['_other_source_record'] = other['event_id']
+        basis = 'The same county, station or beach name and action; the dated state action contains all our county observations.'
+        target = dict(event_id=other['event_id'], source_id=other['source_id'], source_url=other['source_url'])
+        if preserves_placement(r, other):
+            r['duplicate_of'] = other['event_id']
+            raw.update(_duplicate_basis=basis, copy_of=target)
+            counts['snapshot_duplicates'] += 1
+        else:
+            raw['related_record'] = dict(**target, basis=basis + ' The points differ; both records remain listed.')
+            counts['snapshot_related'] += 1
+    return counts
+
 def main():
     path = EVENTS_DIR / f'{BEACHWATCH}.json'
     state = read_json(path, {}) or {}
@@ -124,6 +216,12 @@ def main():
     counts = link(state.get('records', []), county)
     state.setdefault('meta', {})['county_links'] = dict(counts)
     write_json(path, state)
+    for sid in SNAPSHOTS:
+        county_path = EVENTS_DIR / f'{sid}.json'
+        doc = read_json(county_path, {}) or {}
+        if doc:
+            doc['records'] = [r for r in county if r['source_id'] == sid]
+            write_json(county_path, doc)
     print(f'{BEACHWATCH}: county beach links {dict(counts)}')
     return 0
 
