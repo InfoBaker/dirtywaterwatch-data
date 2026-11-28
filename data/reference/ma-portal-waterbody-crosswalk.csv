@@ -26,10 +26,10 @@ CHARLES RIVER BASIN,charles-river-ma,high,
 MYSTIC RIVER,mystic-river-ma,high,
 ALEWIFE BROOK,,none,tributary of Mystic - no slug
 CHELSEA RIVER,chelsea-river-ma,high,Chelsea Creek (Boston outfall BOS014): the record chelsea-river-ma made since; registry water audit 2026-11-28
-LITTLE MYSTIC CHANNEL,,none,Boston Harbor - no slug
+LITTLE MYSTIC CHANNEL,boston-inner-harbor-ma,medium,Boston outfall BOS019: the Little Mystic Channel (Charlestown) opens on the Inner Harbor and has no record of its own; boston-inner-harbor-ma carries it as an alias and the registry ties BOS019 there; registry water review 2026-11-28
 BOSTON INNER HARBOR,boston-inner-harbor-ma,high,Boston outfalls BOS009 BOS010 BOS012: the record boston-inner-harbor-ma made since; registry water audit 2026-11-28
 FORT POINT CHANNEL,fort-point-channel-ma,high,Boston outfall BOS062: the record fort-point-channel-ma made since; registry water audit 2026-11-28
-RESERVED CHANNEL,,none,no slug
+RESERVED CHANNEL,reserved-channel-ma,medium,"Boston outfalls BOS076 BOS078 BOS079 BOS080 (South Boston): the portal names the Reserved Channel, which has its own record (reserved-channel-ma, an OSM centre line 63 to 181 m from the outfalls' points); the registry still ties the outfalls to boston-inner-harbor-ma by their points (EPA states no Reserved Channel for them); waters follow-up review 2026-11-28"
 MUDDY RIVER,,none,no slug
 DORCHESTER BAY,dorchester-bay-ma,high,
 MASSACHUSETTS BAY,massachusetts-bay-ma,medium,large water; use outfall point
@@ -37,8 +37,11 @@ LYNN HARBOR,lynn-harbor-ma,high,
 NAHANT BAY,nahant-bay-ma,high,
 SAUGUS RIVER,saugus-river-ma,high,
 GLOUCESTER HARBOR,gloucester-harbor-ma,high,
-INNER HARBOR,gloucester-harbor-ma,medium,Gloucester CSO records
-HARBOR COVE,gloucester-harbor-ma,medium,Gloucester
+INNER HARBOR,,none,"a bare name several harbors carry (Boston, Gloucester, Falmouth): placed only by the reporting town's row below"
+INNER HARBOR@GLOUCESTER,gloucester-harbor-ma,medium,Gloucester CSO and SSO records ('Inner harbor (SSO 009)'): Gloucester's inner harbor is part of gloucester-harbor-ma
+INNER HARBOR@BOSTON,boston-inner-harbor-ma,medium,Boston's Inner Harbor: the record boston-inner-harbor-ma
+HARBOR COVE,,none,a bare generic name: placed only by the reporting town's row below
+HARBOR COVE@GLOUCESTER,gloucester-harbor-ma,medium,Gloucester's Harbor Cove opens on Gloucester Harbor
 SALEM SOUND,,none,no slug (salem-harbor-ma is nearby)
 SANDY BAY,sandy-bay-ma,high,Rockport
 MANCHESTER BAY,,none,no slug
