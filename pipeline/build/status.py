@@ -5069,6 +5069,11 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         if a.get("npdes_permit") in ohio_permits:
             if oh_cso_links.place(a) is None or oh_cso_links.place(a) != oh_cso_links.place(b):
                 return False
+            # Ambiguous municipal day-only rows cannot justify merging
+            # external reports whose explicit clock starts conflict.
+            a_start, b_start = oh_cso_links.instant(a), oh_cso_links.instant(b)
+            if a_start is not None and b_start is not None and a_start != b_start:
+                return False
         return not (a.get("outfall_id") and b.get("outfall_id") and norm_oid(a["outfall_id"]) != norm_oid(b["outfall_id"])) \
             and not waters_differ(a, b)
 

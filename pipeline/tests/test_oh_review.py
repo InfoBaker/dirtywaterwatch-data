@@ -5,7 +5,7 @@ Source URLs and original fetch times are preserved in the trimmed fixture.
 """
 import copy
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pytest
 import yaml
@@ -27,7 +27,7 @@ def text_for(kind, rows):
     return header + '\n'.join(r['raw']['source_text'] for r in rows)
 
 
-def refresh(monkeypatch, kind, path, doc, rows, *, force=True):
+def refresh(monkeypatch, kind, path, doc, rows, *, force=True, now=NOW):
     class Response:
         content = b'PDF stand-in; saved extraction supplied below'
         def raise_for_status(self): pass
@@ -36,7 +36,7 @@ def refresh(monkeypatch, kind, path, doc, rows, *, force=True):
     monkeypatch.setattr(H, 'pdf_text', lambda content: text_for(kind, rows))
     monkeypatch.setattr(H, 'save_raw', lambda *args: None)
     return H.refresh('neorsd' if kind == 'ne' else 'lakewood', doc['url'], path,
-                     NOW, Session(), force=force, page=f'<a href="{doc["url"]}">Annual</a>')
+                     now, Session(), force=force, page=f'<a href="{doc["url"]}">Annual</a>')
 
 
 @pytest.mark.parametrize('kind', ['ne', 'lw'])
@@ -123,3 +123,58 @@ def test_external_links_cannot_bridge_missing_outfall_to_municipal_record():
     assert S.find_duplicates([city, state, echo]) == {'epa': 'city'}
     city['started_at'] = '2024-01-01'
     assert S.find_duplicates([city, state, echo]) == {}
+
+
+def test_ambiguous_municipal_day_cannot_merge_conflicting_external_clock_starts():
+    from build import oh_cso_links
+    cities = [row('city-1', H.NE_ID), row('city-2', H.NE_ID)]
+    state = row('state', 'oh-other-notice', start='2025-01-01T09:00:00-05:00', precision='minute')
+    state['ended_at'] = '2025-01-01T10:00:00-05:00'
+    echo = row('epa', 'echo-sewer-overflow', start='2025-01-01T15:00:00-05:00', precision='minute')
+    echo['ended_at'] = '2025-01-01T16:00:00-05:00'
+    events = [*cities, state, echo]
+    assert oh_cso_links.find_duplicates(events) == {}
+    assert S.find_duplicates(events) == {}
+
+
+def json_depth(value):
+    # An iterative bound also protects Python 3.12's JSON recursion behavior,
+    # even when the test runs under a newer interpreter with a different decoder.
+    pending, deepest = [(value, 0)], 0
+    while pending:
+        node, depth = pending.pop()
+        if isinstance(node, (dict, list)):
+            deepest = max(deepest, depth + 1)
+            children = node.values() if isinstance(node, dict) else node
+            pending.extend((child, depth + 1) for child in children)
+    return deepest
+
+
+@pytest.mark.parametrize('kind', ['ne', 'lw'])
+def test_identical_partial_retries_do_not_nest_observation_revisions(tmp_path, monkeypatch, kind):
+    doc = saved(kind)
+    path = tmp_path / 'state.json'
+    H.write_json(path, {'annual_reports': {doc['url']: doc}})
+    expected = {r['event_id']: (r['source_record_id'], r['started_at'], r['ended_at'], r['volume_text'])
+                for r in doc['records']}
+    initial = datetime.fromisoformat(NOW.replace('Z', '+00:00'))
+    first_previous = None
+    for retry in range(1000):
+        now = (initial + timedelta(hours=retry)).isoformat()
+        rows, meta = refresh(monkeypatch, kind, path, doc, doc['records'][1:], force=retry == 0, now=now)
+        assert {r['event_id']: (r['source_record_id'], r['started_at'], r['ended_at'], r['volume_text'])
+                for r in rows} == expected
+        assert doc['url'] in meta['errors'] and doc['url'] in meta['fetched']
+        archive = json.loads(path.read_text())
+        assert json_depth(archive) <= 16
+        assert json.loads(json.dumps(archive)) == archive
+        latest = archive['annual_reports'][doc['url']]
+        assert latest['fetched_at'] == now
+        present = next(r for r in latest['records'] if r['event_id'] == doc['records'][1]['event_id'])
+        assert present['fetched_at'] == present['raw']['_last_seen_in_source'] == now
+        missing = next(r for r in latest['records'] if r['event_id'] == doc['records'][0]['event_id'])
+        assert missing == doc['records'][0]
+        if retry == 0:
+            first_previous = latest.get('previous')
+        else:
+            assert latest.get('previous') == first_previous

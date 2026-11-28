@@ -245,6 +245,13 @@ def reconcile_neorsd(rows, saved):
     return rows
 
 
+def source_content(rows):
+    """Compare source revisions independently of our observation timestamps."""
+    return [{**{k: v for k, v in r.items() if k not in ('fetched_at', 'raw')},
+             'raw': {k: v for k, v in r.get('raw', {}).items() if k != '_last_seen_in_source'}}
+            for r in rows]
+
+
 def store_reports(path: Path, reports: dict, now: str):
     state = read_json(path, {}) or {}
     incomplete = {}
@@ -260,8 +267,9 @@ def store_reports(path: Path, reports: dict, now: str):
             incomplete[url] = error_text(ValueError(
                 f'Annual report reread omitted {len(doc["retained_missing_ids"])} saved records; we retained them.'))
         if previous:
-            # Preserve the entire revision chain, including on unchanged rereads.
-            if previous['records'] != doc['records']:
+            # Keep source changes and older revisions, but do not nest a full
+            # document merely because an unchanged row was observed again.
+            if source_content(previous['records']) != source_content(doc['records']):
                 doc['previous'] = previous
             elif previous.get('previous'):
                 doc['previous'] = previous['previous']
