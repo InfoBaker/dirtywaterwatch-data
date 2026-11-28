@@ -153,7 +153,9 @@ def test_registered_outfalls_have_water_or_closed_reason():
  for filename in ['outfalls-us.json','outfalls-oh.json']:
   for r in read_json(ROOT/'data'/filename)['outfalls']:
    if r['npdes_permit'] in {E.PERMIT,D.PERMIT,S.PERMIT}: rows[(r['npdes_permit'],r['outfall'])]=r
- for r in rows.values(): assert r.get('water_slug') or (r.get('outfall_status')=='CLS' and r.get('no_water_reason'))
+ # Euclid 023 and 024: the permit names ravines with no water record yet, so they stay untied (51019537)
+ ravine = {(E.PERMIT,'023'),(E.PERMIT,'024')}
+ for k,r in rows.items(): assert r.get('water_slug') or (r.get('outfall_status')=='CLS' and r.get('no_water_reason')) or (k in ravine and 'ravine' in r.get('no_water_reason',''))
  assert rows[(S.PERMIT,'004')]['water_slug']=='sandusky-bay-oh'
  assert rows[(S.PERMIT,'019')]['water_slug']=='pipe-creek-oh'
  assert rows[(E.PERMIT,'007')]['water_slug']=='lake-erie-oh'
