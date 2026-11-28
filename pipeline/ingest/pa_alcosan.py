@@ -30,6 +30,12 @@ Record rules:
 - data/build/pa-alcosan-state.json keeps every log entry seen (the default run reads pages 1-3,
   `--backfill` walks back to 2025); an entry that vanishes from a fully re-read stretch of the log
   (an edit at the source) moves to state["dropped_entries"]. Raw pages are saved when they change.
+- Annual CSO Alert Data PDFs from 2015 share the same source and start-time identities. Labeled
+  links are discovered on page 1; new PDFs are read automatically, cached copies rechecked monthly,
+  and --backfill refreshes all PDFs. pa_alcosan_history reads effective-time/status-symbol tables
+  (2015-2018) and notification messages (2019 onward). Sent On is a report timestamp, never an
+  overflow time. PDF records and overlapping HTML entries join one period with both citations.
+  Unreadable documents keep their previous entries and mark the run partially failed.
 
 Source 2, ALCOSAN news posts (https://www.alcosan.org/news-and-events/featured-news): off-season
 and non-CSO discharges appear only there (e.g. the 2026-03-06 plant power outage). Posts whose title
@@ -63,6 +69,7 @@ from common import (BUILD_DIR, HEADERS, event, now_iso, parse_volume_gal, read_j
                     write_json)
 from common import error_detail
 from ingest import pa_waters
+from ingest import pa_alcosan_history as history
 
 SOURCE_ID = "pa-alcosan"
 LOG_URL = "https://www.alcosan.org/clean-water-plan/sewer-overflow-advisories"
@@ -231,14 +238,25 @@ def enrich(e: dict) -> dict:
     """Parsed fields of a stored entry (recomputed every run from the source strings)."""
     alert = parse_alert_date(e["alert_date"])
     x = {"alert": alert, "stage": stage_of(e["status"]), "fixes": [], "problems": []}
-    if alert is None:
+    archive = e.get("archive_year") is not None
+    if archive and e.get("sent_at"):
+        alert = datetime.fromisoformat(e["sent_at"]).date()
+        x["alert"] = alert
+    if alert is None and not archive:
         x["problems"].append(f"unreadable alert date {e['alert_date']!r}")
     for k in ("in", "out", "dry"):
         dt, fixes, prob = parse_log_time(e.get(k), alert)
+        if archive and dt and abs(dt.year - e["archive_year"]) > 1:
+            prob = f"{k}: year {dt.year} is outside annual archive {e['archive_year']}; not used"
+            dt = None
         x[k] = dt
         x["fixes"] += [f"{k}: {f}" for f in fixes]
         if prob:
             x["problems"].append(f"{k}: {prob}")
+    if archive:
+        # Effective dates are for ordering only, never an invented posting date. Without a
+        # posting date there is no basis for the HTML reader's year/lag typo corrections.
+        x["alert"] = next((x[k].date() for k in ("in", "out", "dry") if x[k]), None)
     return x
 
 
@@ -248,7 +266,8 @@ def _chron(item):
     e, x = item
     alert = x["alert"] or date.min
     return (alert, x["in"] or datetime.combine(alert, datetime.min.time(), TZ), STAGE_RANK[x["stage"]],
-            x["out"] or datetime.min.replace(tzinfo=TZ), e.get("_pos", 0))
+            x["out"] or datetime.min.replace(tzinfo=TZ), e.get("_pos", 0),
+            str(e.get("notification_id") or e.get("sent_at") or entry_key(e)))
 
 
 def group_periods(entries: list[dict]) -> list[list[tuple[dict, dict]]]:
@@ -323,11 +342,13 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         problems.append("overflows ceased but no readable Out time in any entry of this period")
     if started and ended and ended < started:
         problems.append(f"Out {iso(ended)} is before In {iso(started)}")
-    first_alert = min((x["alert"] for _, x in items if x["alert"]), default=None)
+    first_alert = min((x["alert"] for e, x in items if x["alert"] and not e.get("archive_year")), default=None)
     if started:
         rid = f"soak-{started:%Y%m%dT%H%M}"
     else:
-        rid = f"soak-unparsed-{first_alert or 'nodate'}-{entry_key(items[0][0])}"
+        e = items[0][0]
+        key = e.get("notification_id") or entry_key(e)
+        rid = f"soak-unparsed-{first_alert or e.get('archive_year') or 'nodate'}-{key}"
     entry_problems = [{"alert_date": e["alert_date"], "status": e["status"], "problem": p}
                       for e, x in items for p in x["problems"]]
     if entry_problems and (started is None or (status == "ended" and ended is None)):
@@ -339,18 +360,32 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         "time_corrections": [{"alert_date": e["alert_date"], "correction": f} for e, x in items for f in x["fixes"]],
         "entry_problems": entry_problems,
         "system_wide": True, "water_basis": WATER_BASIS, "timezone_note": TZ_NOTE,
+        "time_zone": "America/New_York",
         "alert_dates_note": "Alert dates are the posting days (day only); overnight changes are posted at 8 a.m.",
     }
+    archives = [e for e, _ in items if e.get("archive_year")]
+    urls = sorted({e.get("source_url") or LOG_URL for e, _ in items})
+    if archives:
+        raw["archive_entries"] = archives
+        raw["source_urls"] = urls
+        raw["archive_note"] = ("Annual SOAK advisories describe the whole system. They do not establish "
+                               "which outfalls spilled. Effective times are not posting times.")
+    sent = sorted({e["sent_at"] for e in archives if e.get("sent_at")})
+    fetched = sorted({e.get("last_seen_at") or e.get("fetched_at") for e, _ in items
+                      if e.get("last_seen_at") or e.get("fetched_at")})
     return event(
-        source_id=SOURCE_ID, source_record_id=rid, event_type="cso", status=status, **DISCHARGER,
+        source_id=SOURCE_ID, source_record_id=rid,
+        event_type="unknown" if archives and started is None else "cso", status=status, **DISCHARGER,
         waterbody_text="Allegheny, Monongahela and Ohio rivers (ALCOSAN service area, system-wide)",
         water_slugs=waters["slugs"], water_match="inferred" if waters["slugs"] else "none",
         started_at=iso(started), ended_at=iso(ended) if status == "ended" else None, time_precision="minute",
         published_at=(datetime.combine(first_alert, datetime.min.time(), TZ).isoformat()
                       if started is None and first_alert else None),
+        reported_at=sent[0] if sent else None, source_updated_at=sent[-1] if sent else None,
+        fetched_at=fetched[-1] if fetched else now_iso(),
         material=None, volume_gal=None, volume_text=None, estimate_flag="unknown",
         authority=AUTHORITY, advice_text=top[0]["status"] or None, advice_window_hours=48,
-        advice_window_basis=WINDOW_BASIS, source_url=LOG_URL, raw=raw,
+        advice_window_basis=WINDOW_BASIS, source_url=LOG_URL if LOG_URL in urls else urls[0], raw=raw,
         parse_error="; ".join(problems) if problems else None,
     )
 
@@ -373,7 +408,8 @@ def bound_unclosed(records: list[dict]) -> int:
         r["status"], r["time_precision"] = "ended", "bound"
         r["raw"]["_ended_before"] = later["ended_at"]
         r["raw"]["_ended_before_basis"] = (
-            f"No 'ceased' entry was posted for this In time; the log's next 'Overflows have ceased' entry "
+            f"We infer this upper bound because no 'ceased' entry was posted for this In time; "
+            f"the log's next 'Overflows have ceased' entry "
             f"(period {later['source_record_id']}, Out {later['ended_at']}) is system-wide, so overflows had "
             "ceased by then.")
         note = "no 'ceased' entry for this In time: end bounded by the next system-wide 'ceased' Out time (review)"
@@ -610,6 +646,11 @@ def fetch_log(sess, state: dict, backfill: bool) -> tuple[list[dict], int, bool]
             complete = False
             break
         page = parse_log_page(html)
+        if n == 1:
+            links = history.archive_links(html)
+            state["archive_index_error"] = None if links else "annual archive links missing from the SOAK page"
+            if links:
+                state["archive_links"] = {str(y): u for y, u in links.items()}
         sig = [entry_key(e) for e in page]
         if not page or sig == prev_sig:
             break
@@ -684,7 +725,7 @@ def fetch_news(sess, state: dict, now: str) -> tuple[int, str | None]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backfill", action="store_true", help="walk the log pages back to 2025")
+    ap.add_argument("--backfill", action="store_true", help="walk the log back to 2025 and refresh annual PDFs from 2015")
     args = ap.parse_args(argv)
     state = read_json(STATE_PATH, {}) or {}
     now = now_iso()
@@ -701,12 +742,18 @@ def main(argv=None) -> int:
         print("pa-alcosan: FAILED no entries on page 1", file=sys.stderr)
         return 1
     merged = merge_entries(state, fetched, now, complete)
+    links = {int(y): u for y, u in state.get("archive_links", {}).items()}
+    archive_errors = history.fetch_archives(sess, state, links, now, refresh=args.backfill)
+    if state.get("archive_index_error") or not links:
+        archive_errors.append("annual archive links missing from the SOAK page")
     listed, news_err = fetch_news(sess, state, now)
     state["last_run_at"] = now
     write_json(STATE_PATH, state)
 
     waters = river_slugs()
-    periods = group_periods(list(state["entries"].values()))
+    archive_entries = [dict(e, fetched_at=doc["checked_at"]) for doc in state.get("archives", {}).values()
+                       for e in doc["entries"]]
+    periods = group_periods(list(state["entries"].values()) + archive_entries)
     records = [period_record(items, waters) for items in periods]
     ids = Counter(r["event_id"] for r in records)
     for r in records:   # two periods with one In time (a duplicated typo): keep both, distinctly
@@ -728,13 +775,19 @@ def main(argv=None) -> int:
         "parse_errors": sum(1 for r in records if r["parse_error"]),
         "time_corrections": sum(len(r["raw"].get("time_corrections") or []) for r in records),
         "scope": WATER_BASIS, "timezone_note": TZ_NOTE, "log_url": LOG_URL, "news_url": NEWS_URL,
+        "archive_documents": len(state.get("archives", {})), "archive_entries": len(archive_entries),
+        "archive_errors": archive_errors,
         "covers_permits": [DISCHARGER["npdes_permit"]], "statewide": False,
     }
-    path = write_events(SOURCE_ID, records, ok=True, error=news_err, meta=meta)
+    errors = archive_errors + ([news_err] if news_err else [])
+    if not complete:
+        errors.append("log pagination incomplete; previously read entries retained")
+    path = write_events(SOURCE_ID, records, ok=not errors, partial=bool(errors),
+                        error="; ".join(errors) or None, meta=meta)
     c = Counter((r["event_type"], r["status"]) for r in records)
     print(f"pa-alcosan: {len(records)} events {dict(c)}; {merged['fetched']} entries read from {pages} pages "
           f"({merged['new']} new), {len(news_posts)} news posts -> {path}")
-    return 0
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

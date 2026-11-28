@@ -1,6 +1,6 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: ["entries.status", "archive_entries.message_body", "archive_entries.status"]}
 id: "pa-alcosan-soak-log"
-name: "ALCOSAN Sewer Overflow Advisory Key (SOAK) online overflow log"
+name: "ALCOSAN Sewer Overflow Advisory Key (SOAK) log and annual alert archives"
 url: "https://www.alcosan.org/clean-water-plan/sewer-overflow-advisories"
 homepage: "https://www.alcosan.org/clean-water-plan/sewer-overflow-advisories"
 kind: "html"
@@ -15,7 +15,7 @@ level: "utility"
 #   /docs/default-source/cso-advisories/. Old URL /our-plan/sewer-overflow-advisories redirects.
 # Can fill: event_type (cso, system-wide), source_status (three stages), started_at (In), ended_at
 #   (Out), valid_until (Dry = Out + 48 h), published_at (alert date only, no time), advice_text,
-#   authority, source_url, source_record_id (PDF Notification ID only)
+#   authority, source_url, source_record_id (start-time identity; PDF notification IDs retained in raw)
 # Cannot fill: coordinates; outfall ids; volume; waterbody per outfall; timezone (implied
 #   America/New_York); source_updated_at
 # Waters: System-wide advisory for the Allegheny, Monongahela and Ohio rivers in the ALCOSAN service
@@ -33,7 +33,11 @@ role: "events"
 event_types: ["cso"]
 states: ["PA"]
 access: ["html", "pdf", "email"]
-access_detail: "Server-rendered HTML (Sitefinity). Five log entries per page; older pages at /clean-water-plan/sewer-overflow-advisories/{n} (n=2..). Pages 1-32 fetched 2026-11-02: 160 entries back to 2025-07-08; deeper pages continue. No JSON/RSS. Annual PDFs (Everbridge export with Notification ID) for 2014-2025 plus a 1995-2013 summary under /docs/default-source/cso-advisories/. Old URL /our-plan/sewer-overflow-advisories redirects."
+access_detail: "Live read Nov. 28, 2026: 50 HTML pages (250 status entries) and all 11 labeled annual PDFs, 2015-2025. The 2015-2018 effective-time tables use embedded status symbols; 2019-2024 give notification IDs and messages; the labeled 2025 PDF gives Sent On timestamps and messages. We read each format deterministically and join PDF and HTML entries by overflow start, keeping one pa-alcosan event and both citations. Archive PDFs are cached and rechecked monthly or with --backfill; failed reads retain the last successful entries. The index also links 2014 and a 1995-2013 summary, outside this history read."
 machine_readable: false
 legal_basis: "ALCOSAN NPDES permit PA0025984 / 2008 consent decree; CSO Nine Minimum Controls public notification (EPA CSO Control Policy 1994). Not a state statute."
-checked: "2026-11-02"
+checked: "2026-11-28"
+# History reader: pipeline/ingest/pa_alcosan_history.py; annual alert PDFs 2015-2025.
+# Sent On in the labeled 2025 archive is kept separately from In/Out/Dry.
+# No reporter-contact or customer-identifier columns in these tables. Notification IDs identify notices.
+# A system advisory does not identify which outfalls spilled; placement and status rules are unchanged.
