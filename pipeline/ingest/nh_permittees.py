@@ -63,6 +63,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BROWSER_HEADERS, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, parse_volume_gal,
                     read_json, save_raw, write_events)
 from common import error_text
@@ -102,9 +103,9 @@ MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "
 # --------------------------------------------------------------------------- shared
 
 def _get(sess: requests.Session, url: str, used_browser: list) -> requests.Response:
-    r = sess.get(url, timeout=90)
+    r = http_get(url, get=sess.get, timeout=90)
     if r.status_code in (403, 406, 429) or (r.ok and len(r.content) < 500):
-        r = sess.get(url, timeout=90, headers=BROWSER_HEADERS)
+        r = http_get(url, get=sess.get, timeout=90, headers=BROWSER_HEADERS)
         used_browser.append(url)
     r.raise_for_status()
     return r

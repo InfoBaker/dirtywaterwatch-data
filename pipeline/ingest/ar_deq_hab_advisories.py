@@ -22,6 +22,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, now_iso, path_notes_to_meta, read_json, save_raw, write_events
 from common import write_json
 from common import error_text
@@ -55,7 +56,7 @@ def round_row(r: dict) -> dict:
 
 def fetch() -> dict:
     """DEQ's file; an HTTP error is never read as advisories, whatever its body (re-review P2-3)."""
-    r = requests.get(URL, headers=HEADERS, timeout=120)
+    r = http_get(URL, get=requests.get, headers=HEADERS, timeout=120)
     r.raise_for_status()
     return r.json()
 

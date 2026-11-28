@@ -72,6 +72,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, read_json, save_raw, strip_personal, write_events, write_json
 from common import error_text
 from ingest import nj_waters
@@ -152,7 +153,7 @@ def fetch(url: str, params: dict | None = None, tries: int = 3) -> requests.Resp
     last = None
     for i in range(tries):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=120)
+            r = http_get(url, get=requests.get, params=params, headers=HEADERS, timeout=120)
             r.raise_for_status()
             return r
         except requests.RequestException as e:  # noqa: PERF203

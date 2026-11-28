@@ -42,6 +42,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, event, now_iso, path_notes_to_meta, read_json, save_raw,
                     strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
@@ -187,7 +188,7 @@ def query_layer(sess: requests.Session) -> list[dict]:
     while True:
         params = {"where": "1=1", "outFields": "*", "returnGeometry": "false", "orderByFields": "objectid",
                   "resultOffset": offset, "resultRecordCount": 2000, "f": "json"}
-        r = sess.get(f"{LAYER}/query", params=params, timeout=(15, 120))
+        r = http_get(f"{LAYER}/query", get=sess.get, params=params, timeout=(15, 120))
         r.raise_for_status()
         d = r.json()
         if "error" in d:

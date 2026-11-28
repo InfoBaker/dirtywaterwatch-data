@@ -43,6 +43,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, error_detail, error_text,
                     event, now_iso, read_json, save_raw, write_events, write_json)
 
@@ -115,7 +116,7 @@ def fetch_rows(sess, until: date, first_year=2015, pause=.25) -> tuple[list[dict
 
     def get(lo, hi):
         url = query_url(lo, hi)
-        r = sess.get(url, timeout=(15, 60))
+        r = http_get(url, get=sess.get, timeout=(15, 60))
         r.raise_for_status()
         rows = decode(r.json())
         queries.append({"url": url, "rows": len(rows)})

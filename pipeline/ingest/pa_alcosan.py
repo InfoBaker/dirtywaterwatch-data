@@ -59,6 +59,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, HEADERS, event, now_iso, parse_volume_gal, read_json, save_raw, write_events,
                     write_json)
 from common import error_detail
@@ -579,7 +580,7 @@ def river_slugs() -> dict:
 
 
 def get(sess: requests.Session, url: str) -> str:
-    r = sess.get(url, timeout=60)
+    r = http_get(url, get=sess.get, timeout=60)
     r.raise_for_status()
     return r.text
 

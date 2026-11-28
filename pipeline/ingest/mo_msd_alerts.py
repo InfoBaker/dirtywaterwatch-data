@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest.mo_kc_water_news import (TIME, clock, find_date, migrate_water_text, safe_link, safe_text, sentences, volume,
@@ -255,7 +256,7 @@ def safe_posts(page: list[dict]) -> list[dict]:
 def fetch(backfill: bool) -> list[list[dict]]:
     out = []
     for n in range(1, 30 if backfill else 2):
-        r = requests.get(API, params={"per_page": 100 if backfill else 50, "page": n, "_fields": FIELDS},
+        r = http_get(API, get=requests.get, params={"per_page": 100 if backfill else 50, "page": n, "_fields": FIELDS},
                          headers=HEADERS, timeout=(20, 180))
         if r.status_code == 400 and n > 1:          # past the last page
             break

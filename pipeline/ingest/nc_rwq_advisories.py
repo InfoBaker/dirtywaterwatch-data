@@ -56,6 +56,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, path_notes_to_meta, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -145,14 +146,14 @@ def _features(js) -> list[dict]:
 
 
 def fetch(sess: requests.Session) -> tuple[list[dict], dict]:
-    r = sess.get(f"{LAYER}/query", params={"where": "1=1", "outFields": ",".join(FIELDS), "outSR": 4326, "f": "json",
+    r = http_get(f"{LAYER}/query", get=sess.get, params={"where": "1=1", "outFields": ",".join(FIELDS), "outSR": 4326, "f": "json",
                                             "resultRecordCount": 2000}, timeout=(15, 90))
     r.raise_for_status()
     feats = _features(r.json())
     if r.json().get("exceededTransferLimit"):
         raise ValueError("the station layer answer was cut off at the transfer limit")
     save_raw(SOURCE_ID, r.content, "json")
-    m = sess.get(LAYER, params={"f": "json"}, timeout=(15, 60))
+    m = http_get(LAYER, get=sess.get, params={"f": "json"}, timeout=(15, 60))
     m.raise_for_status()
     return feats, m.json()
 
@@ -161,7 +162,7 @@ def fetch_activities(sess: requests.Session) -> tuple[list[dict], dict]:
     """Every Beach_Activity row (ACTIVITY_FIELDS), paged by offset in object-id order, and the table's description."""
     rows, offset = [], 0
     while True:
-        r = sess.get(f"{TABLE}/query", params={"where": "1=1", "outFields": ",".join(ACTIVITY_FIELDS), "f": "json",
+        r = http_get(f"{TABLE}/query", get=sess.get, params={"where": "1=1", "outFields": ",".join(ACTIVITY_FIELDS), "f": "json",
                                                 "orderByFields": "OBJECTID", "resultOffset": offset,
                                                 "resultRecordCount": PAGE_SIZE}, timeout=(15, 90))
         r.raise_for_status()
@@ -181,7 +182,7 @@ def fetch_activities(sess: requests.Session) -> tuple[list[dict], dict]:
     if len(ids) != len(set(ids)):
         raise ValueError("the activity table repeated rows while it was read")
     save_raw(SOURCE_ID, json.dumps(rows).encode(), "json")
-    m = sess.get(TABLE, params={"f": "json"}, timeout=(15, 60))
+    m = http_get(TABLE, get=sess.get, params={"f": "json"}, timeout=(15, 60))
     m.raise_for_status()
     return rows, m.json()
 

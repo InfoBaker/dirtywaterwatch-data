@@ -80,6 +80,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, error_detail, event, now_iso, read_json, save_raw, write_events, write_json
 import zones
 
@@ -150,7 +151,7 @@ def fetch_report(sess, report_id: int, fields: list[str] | None = None) -> str:
               "queryParams": query_params(report_id), "filterString": ""}
     if fields:
         params["responseFields"] = ",".join(fields)
-    r = sess.get(EXPORT, params=params, headers={"Accept": "text/csv", "Referer": MAP_PAGE}, timeout=(20, 180))
+    r = http_get(EXPORT, get=sess.get, params=params, headers={"Accept": "text/csv", "Referer": MAP_PAGE}, timeout=(20, 180))
     r.raise_for_status()
     if not str(r.headers.get("content-type", "")).startswith("text/csv"):
         raise ReadError(f"report {report_id}: not CSV ({r.headers.get('content-type')})")

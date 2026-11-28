@@ -55,6 +55,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, event, now_iso, parse_volume_gal, read_json, save_raw,
                     scrub_text, write_events, write_json)
 from common import error_text
@@ -403,7 +404,7 @@ def fetch_pages(sess, query: str, until: date | None, max_pages: int, state: dic
     n = 0
     for page in range(1, max_pages + 1):
         try:
-            r = sess.get(FEED, params={"s": query, "feed": "rss2", "paged": page}, timeout=60)
+            r = http_get(FEED, get=sess.get, params={"s": query, "feed": "rss2", "paged": page}, timeout=60)
             if r.status_code == 404:
                 break                                   # WordPress: past the last page
             r.raise_for_status()

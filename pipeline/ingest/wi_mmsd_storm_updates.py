@@ -126,6 +126,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, strip_house_numbers, write_events
 from common import error_detail, error_text
 
@@ -1028,7 +1029,7 @@ def fetch_safe(sess: requests.Session, pages: int, prev: dict[str, dict], retry:
     fetched_at = fetched_at or now_iso()
     seen: list[dict] = []
     for n in range(1, pages + 1):
-        r = sess.get(LIST_URL, params={PAGE_PARAM: n, **LIST_PARAMS}, headers=HEADERS, timeout=TIMEOUT)
+        r = http_get(LIST_URL, get=sess.get, params={PAGE_PARAM: n, **LIST_PARAMS}, headers=HEADERS, timeout=TIMEOUT)
         r.raise_for_status()
         found = list_items(r.content)
         if not found or (seen and found[0]["url"] in {i["url"] for i in seen}):
@@ -1054,7 +1055,7 @@ def fetch_safe(sess: requests.Session, pages: int, prev: dict[str, dict], retry:
                 and it["slug"] not in retry_slugs and not _stale(old, fetched_at):
             continue                    # unchanged and read recently: the record stands as built
         try:
-            p = sess.get(it["url"], headers=HEADERS, timeout=TIMEOUT)
+            p = http_get(it["url"], get=sess.get, headers=HEADERS, timeout=TIMEOUT)
             p.raise_for_status()
             d = page_doc(p.content)
             if d:

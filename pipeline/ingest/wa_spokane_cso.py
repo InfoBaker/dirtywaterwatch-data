@@ -57,6 +57,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, HEADERS, event, load_outfall_registry, now_iso, outfall_number, read_json, save_raw,
                     scrub_text, strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
@@ -296,7 +297,7 @@ def main(argv=None) -> int:
         if a.file:
             pages = [Path(f).read_text(errors="replace") for f in a.file]
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=(20, 90))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 90))
             if r.status_code != 200 and CHALLENGE.search(r.text or ""):
                 raise BarrierError(f"the host's bot check (Imperva Incapsula) answered HTTP {r.status_code} in place "
                                    f"of the page ({what_came(r.text)}): a barrier, not read")

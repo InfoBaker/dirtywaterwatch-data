@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
+from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, event, now_iso, path_notes_to_meta, read_json, save_raw,
                     write_events, write_json, scrub_names, scrub_text, strip_house_numbers)
 from common import error_detail, error_text
@@ -160,7 +161,7 @@ def layer_fields(sess: requests.Session) -> tuple[list[str], list[str], int]:
     """(the safe fields the layer still has, the safe fields it no longer has, its maxRecordCount). A layer that
     lacks a field the records rest on is a failed read: no record may keep a time or status the source no longer
     gives as if it still gave it."""
-    r = sess.get(LAYER, params={"f": "json"}, timeout=(15, 60))
+    r = http_get(LAYER, get=sess.get, params={"f": "json"}, timeout=(15, 60))
     r.raise_for_status()
     d = r.json()
     if "error" in d:
@@ -186,7 +187,7 @@ def query_layer(sess: requests.Session) -> tuple[list[dict], bytes, list[str]]:
     rounded) and the safe fields the layer no longer has. A malformed page, an empty layer or a read that does not
     return the layer's own count raises, so the caller keeps the earlier records and saves nothing new."""
     fields, gone, max_count = layer_fields(sess)
-    r = sess.get(f"{LAYER}/query", params={"where": "1=1", "returnCountOnly": "true", "f": "json"}, timeout=(15, 60))
+    r = http_get(f"{LAYER}/query", get=sess.get, params={"where": "1=1", "returnCountOnly": "true", "f": "json"}, timeout=(15, 60))
     r.raise_for_status()
     c = r.json()
     if "error" in c:
@@ -199,7 +200,7 @@ def query_layer(sess: requests.Session) -> tuple[list[dict], bytes, list[str]]:
         params = {"where": "1=1", "outFields": ",".join(fields), "returnGeometry": "false",
                   "orderByFields": "OBJECTID", "resultOffset": offset,
                   "resultRecordCount": min(1000, max_count), "f": "json"}
-        r = sess.get(f"{LAYER}/query", params=params, timeout=(15, 90))
+        r = http_get(f"{LAYER}/query", get=sess.get, params=params, timeout=(15, 90))
         r.raise_for_status()
         d = r.json()
         if "error" in d:

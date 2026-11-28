@@ -67,6 +67,7 @@ from datetime import date, datetime
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, strip_house_numbers,
                     write_events, write_json)
 from common import error_detail, error_text
@@ -407,7 +408,7 @@ def run(args) -> int:
     try:
         items = []
         for p in range(pages):
-            r = s.get(LIST_URL.format(p), timeout=TIMEOUT)
+            r = http_get(LIST_URL.format(p), get=s.get, timeout=TIMEOUT)
             r.raise_for_status()
             got = list_items(r.text)
             if not got:
@@ -436,7 +437,7 @@ def run(args) -> int:
                 known["versions"][-1]["last_seen_at"] = now
                 continue
         try:
-            r = s.get(BASE + slug, timeout=TIMEOUT)
+            r = http_get(BASE + slug, get=s.get, timeout=TIMEOUT)
             r.raise_for_status()
         except requests.RequestException as e:
             failures.append(f"{slug}: {type(e).__name__}")

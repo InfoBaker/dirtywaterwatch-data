@@ -65,6 +65,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 
@@ -154,7 +155,7 @@ def fetch_history(sess, page_size: int = PAGE_SIZE) -> list[dict]:
     out, seen = [], set()
     for n in range(MAX_PAGES):
         q = json.dumps({"top": page_size, "skip": n * page_size, "orderBy": ["id desc"]}, separators=(",", ":"))
-        r = sess.get(API, params={"queryParams": q}, timeout=(20, 300))
+        r = http_get(API, get=sess.get, params={"queryParams": q}, timeout=(20, 300))
         r.raise_for_status()
         doc = r.json()
         if isinstance(doc, dict) and (doc.get("responseStatus") or {}).get("errorCode"):
@@ -206,7 +207,7 @@ def apply_history(state: dict, rows: list[dict], now: str) -> dict:
 
 
 def fetch(sess) -> list[dict]:
-    r = sess.get(API, params={"queryParams": QUERY}, timeout=(20, 300))
+    r = http_get(API, get=sess.get, params={"queryParams": QUERY}, timeout=(20, 300))
     r.raise_for_status()
     doc = r.json()
     if isinstance(doc, dict) and doc.get("responseStatus", {}).get("errorCode"):

@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import HEADERS, event, now_iso, write_events
 from common import error_detail, error_text
 
@@ -128,7 +129,7 @@ def main(argv=None) -> int:
         print(f"{SOURCE_ID}: {len(recs)} records (file) -> {a.out}")
         return 0
     try:
-        r = requests.get(URL, params=PARAMS, headers=HEADERS, timeout=(20, 180))
+        r = http_get(URL, get=requests.get, params=PARAMS, headers=HEADERS, timeout=(20, 180))
         r.raise_for_status()
         recs, meta = run(r.text, now)
         if not recs:

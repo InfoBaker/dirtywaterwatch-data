@@ -48,6 +48,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import ny_waters
@@ -94,7 +95,7 @@ def iso(dt: datetime | None) -> str | None:
 # ---------------------------------------------------------------- fetch
 
 def get_json(sess: requests.Session, url: str, params=None):
-    r = sess.get(url, params=params, timeout=60)
+    r = http_get(url, get=sess.get, params=params, timeout=60)
     r.raise_for_status()
     return r.json(), r.content
 

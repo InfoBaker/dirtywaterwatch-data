@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
+from common import http_get
 from common import (BUILD_DIR, HEADERS, ROOT, event, now_iso, path_notes_to_meta, read_json, save_raw,
                     scrub_text, write_events, write_json)
 from common import error_detail, error_text
@@ -358,7 +359,7 @@ def records_for(notice: dict, item: dict, fetched_at: str) -> tuple[list[dict], 
 # ---------------------------------------------------------------- fetch and main
 
 def get(sess: requests.Session, url: str) -> str:
-    r = sess.get(url, timeout=(15, 60))
+    r = http_get(url, get=sess.get, timeout=(15, 60))
     r.raise_for_status()
     return r.text
 

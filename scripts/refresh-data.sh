@@ -6,6 +6,9 @@
 # Exit 1 when the refresh or the export failed, or the export is blocked: the workflow then publishes no export
 # (state/out.tar.gz) and saves no state, so a partial run never replaces the last good one.
 set -u
+# Actions separates ingestion (the only phase with proxy capability) from build/upload.
+PHASE=${1:-all}
+case "$PHASE" in all|--ingest-only|--after-ingest) ;; *) echo "unknown refresh phase"; exit 2 ;; esac
 cd "$(dirname "$0")/.." || exit 1
 export FIXTURES=0   # research fixtures never reach the public files
 # a run that stops at once (PAUSE, or another run's lock) did nothing: under GitHub Actions it says skipped=1, so the
@@ -29,7 +32,18 @@ summary() {
 trap 'summary; rmdir "$LOCK" 2>/dev/null' EXIT
 echo "===== $(date -u +%FT%TZ) refresh start"
 python3 -I scripts/removal_list.py fetch || { echo "requested removals could not be restored; nothing published"; exit 1; }
-make refresh || { echo "make refresh failed: nothing uploaded; the workflow publishes no export and saves no state"; exit 1; }
+case "$PHASE" in
+  --ingest-only)
+    make refresh "REFRESH_STAGES=obl-sync ingest" || { echo "ingest failed: nothing published"; exit 1; }
+    echo "===== $(date -u +%FT%TZ) ingestion end"
+    exit 0 ;;
+  --after-ingest)
+    # Defense in depth for manual invocations as well as the separate Actions step.
+    unset WEBSHARE_API WEBSHARE_SOCKET
+    make refresh "REFRESH_STAGES=provisional-outfalls reaches build charts export" ;;
+  *) make refresh ;;
+esac || { echo "make refresh failed: nothing uploaded; the workflow publishes no export and saves no state"; exit 1; }
+unset WEBSHARE_API WEBSHARE_SOCKET
 sh scripts/timed.sh tally make tally || echo "source tally failed"
 sh scripts/timed.sh upload sh scripts/upload-current.sh || { echo "upload failed: the live files in R2 current/ were not all replaced (the export itself is good)"; echo "::warning::R2 current/ upload failed; see the log"; }
 echo "===== $(date -u +%FT%TZ) refresh end"

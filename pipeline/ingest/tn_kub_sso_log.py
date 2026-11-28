@@ -77,6 +77,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_text
 from ingest.al_jefferson_county_soa import assign_ids, street_key, street_only
@@ -298,7 +299,7 @@ def build(state: dict, tdec: list[dict] | None = None) -> tuple[list[dict], Coun
 # ---------------------------------------------------------------- fetching
 
 def _get(url: str):
-    return requests.get(url, headers=HEADERS, timeout=(20, 90))
+    return http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 90))
 
 
 def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_get, backfill: bool = False,

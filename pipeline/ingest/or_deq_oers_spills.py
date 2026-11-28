@@ -72,6 +72,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import zones
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -276,7 +277,7 @@ def build(rows: list[dict], fetched_at: str) -> tuple[list[dict], dict]:
 def query(sess: requests.Session) -> list[dict]:
     rows, off = [], 0
     while True:
-        r = sess.get(f"{LAYER}/query", headers=HEADERS, timeout=TIMEOUT, params={
+        r = http_get(f"{LAYER}/query", get=sess.get, headers=HEADERS, timeout=TIMEOUT, params={
             "where": WHERE, "outFields": "*", "orderByFields": "OBJECTID", "returnGeometry": "false",
             "resultOffset": off, "resultRecordCount": PAGE, "f": "json"})
         r.raise_for_status()
@@ -291,7 +292,7 @@ def query(sess: requests.Session) -> list[dict]:
 
 
 def metadata(sess: requests.Session) -> dict:
-    r = sess.get(LAYER, headers=HEADERS, timeout=TIMEOUT, params={"f": "json"})
+    r = http_get(LAYER, get=sess.get, headers=HEADERS, timeout=TIMEOUT, params={"f": "json"})
     r.raise_for_status()
     d = r.json()
     return {"name": d.get("name"), "hasStaticData": d.get("hasStaticData"),

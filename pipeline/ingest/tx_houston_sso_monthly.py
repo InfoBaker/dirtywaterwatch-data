@@ -144,6 +144,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 
 SOURCE_ID = "tx-houston-sso-monthly"
@@ -1313,7 +1314,7 @@ def due(state: dict, links: dict[str, dict], backfill: bool, since: str = BACKFI
 
 
 def _get(url: str, headers: dict | None = None):
-    return requests.get(url, headers={**HEADERS, **(headers or {})}, timeout=(20, 180))
+    return http_get(url, get=requests.get, headers={**HEADERS, **(headers or {})}, timeout=(20, 180))
 
 
 def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_get, backfill: bool = False,

@@ -9,13 +9,15 @@ import json
 
 import requests
 
+from common import http_get
+
 API = "https://data.ca.gov/api/3/action"
 PAGE = 5000
 
 
 def resource_modified(sess: requests.Session, package: str, resource_id: str) -> str | None:
     """The resource's last_modified (or the package's metadata_modified) as data.ca.gov gives it."""
-    r = sess.get(f"{API}/package_show", params={"id": package}, timeout=(20, 60))
+    r = http_get(f"{API}/package_show", get=sess.get, params={"id": package}, timeout=(20, 60))
     r.raise_for_status()
     pkg = r.json()["result"]
     for res in pkg.get("resources") or []:
@@ -28,7 +30,7 @@ def search(sess: requests.Session, resource_id: str, fields: list[str], max_rows
     """Every row of a datastore table, only `fields`."""
     out, offset = [], 0
     while True:
-        r = sess.get(f"{API}/datastore_search", params={"resource_id": resource_id, "limit": PAGE, "offset": offset,
+        r = http_get(f"{API}/datastore_search", get=sess.get, params={"resource_id": resource_id, "limit": PAGE, "offset": offset,
                                                         "sort": "_id asc"},
                      timeout=(20, 300))
         r.raise_for_status()
@@ -45,7 +47,7 @@ def search(sess: requests.Session, resource_id: str, fields: list[str], max_rows
 def sql(sess: requests.Session, resource_id: str, fields: list[str], where: str) -> list[dict]:
     """Rows matching a SQL condition, only `fields` (each quoted)."""
     cols = "*"
-    r = sess.get(f"{API}/datastore_search_sql",
+    r = http_get(f"{API}/datastore_search_sql", get=sess.get,
                  params={"sql": f'SELECT {cols} FROM "{resource_id}" WHERE {where}'}, timeout=(20, 300))
     r.raise_for_status()
     return r.json()["result"].get("records") or []

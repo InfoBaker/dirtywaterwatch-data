@@ -48,6 +48,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 
@@ -66,7 +67,7 @@ CODE_NOTE = ("ADEM's layer gives the station advisory code {code}; ADEM does not
 
 
 def query() -> bytes:
-    r = requests.get(f"{LAYER}/query", headers=HEADERS, timeout=(20, 300), params={
+    r = http_get(f"{LAYER}/query", get=requests.get, headers=HEADERS, timeout=(20, 300), params={
         "where": "1=1", "outFields": ",".join(FIELDS), "returnGeometry": "false", "orderByFields": "OBJECTID",
         "f": "json"})
     r.raise_for_status()

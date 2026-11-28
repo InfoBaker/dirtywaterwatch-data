@@ -129,6 +129,7 @@ import requests
 
 from build import redact
 import zones
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, OPERATOR_WORDS, ROOT, drop_house_numbers, event, now_iso,
                     parse_volume_gal, path_notes_to_meta, read_json, residence_numbers, save_raw, scrub_text,
                     strip_house_numbers, write_events, write_json)
@@ -1233,7 +1234,7 @@ def query_layer(sess: requests.Session, layer: str) -> list[dict]:
     while True:
         params = {"where": "1=1", "outFields": fields, "returnGeometry": "false", "orderByFields": "OBJECTID",
                   "resultOffset": offset, "resultRecordCount": 5000, "f": "json"}
-        r = sess.get(f"{layer}/query", params=params, timeout=(15, 180))
+        r = http_get(f"{layer}/query", get=sess.get, params=params, timeout=(15, 180))
         r.raise_for_status()
         d = r.json()
         if "error" in d:

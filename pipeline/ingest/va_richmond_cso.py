@@ -45,6 +45,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import va_waters
@@ -210,7 +211,7 @@ def main(argv=None) -> int:
     sess = requests.Session()
     sess.headers.update(HEADERS)
     try:
-        r = sess.get(PAGE, timeout=60)
+        r = http_get(PAGE, get=sess.get, timeout=60)
         r.raise_for_status()
         links = month_links(r.text)
         if not links:
@@ -231,12 +232,12 @@ def main(argv=None) -> int:
             url = links[m]
             xurl = url if re.search(r"\.xlsx", url, re.I) else None
             if not xurl:
-                p = sess.get(url, timeout=60)
+                p = http_get(url, get=sess.get, timeout=60)
                 p.raise_for_status()
                 xurl = xlsx_link(p.text, p.url)
                 if not xurl:
                     raise ValueError(f"no workbook link on {url}")
-            x = sess.get(xurl, timeout=180)
+            x = http_get(xurl, get=sess.get, timeout=180)
             x.raise_for_status()
             h = hashlib.sha256(x.content).hexdigest()
             if (months.get(m) or {}).get("sha256") != h:

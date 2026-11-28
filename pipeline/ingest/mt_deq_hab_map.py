@@ -59,6 +59,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, write_events
 from common import error_detail, error_text
 from ingest.mountain_scrub import scrub
@@ -481,7 +482,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             doc = json.loads(Path(argv[argv.index("--file") + 1]).read_text())
         else:
-            r = requests.get(query_url(), headers=HEADERS, timeout=120)
+            r = http_get(query_url(), get=requests.get, headers=HEADERS, timeout=120)
             r.raise_for_status()
             doc = r.json()
             save_raw(SOURCE_ID, json.dumps(safe_rows(doc)), "json")

@@ -67,6 +67,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
 from ingest.ia_id_privacy import home_place
@@ -439,7 +440,7 @@ PAUSE_S = 0.5      # between two requests: one reader at a time, politely
 def get(url: str) -> str:
     import time
     time.sleep(PAUSE_S)
-    r = requests.get(url, headers=HEADERS, timeout=(20, 120))
+    r = http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 120))
     r.raise_for_status()
     return r.text
 

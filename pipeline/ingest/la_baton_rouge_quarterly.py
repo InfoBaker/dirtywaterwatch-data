@@ -70,6 +70,7 @@ from urllib.parse import urljoin
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
 from ingest import wv_la_privacy
@@ -517,7 +518,7 @@ def main(argv=None) -> int:
             note_success(state, n)
     else:
         try:
-            r = requests.get(INDEX, headers=HEADERS, timeout=120)
+            r = http_get(INDEX, get=requests.get, headers=HEADERS, timeout=120)
             r.raise_for_status()
             links = report_links(r.text)
         except requests.RequestException as e:
@@ -528,7 +529,7 @@ def main(argv=None) -> int:
             links = None
         for n, url in (due(state, links, at, "--refresh" in argv) if links is not None else []):
             try:
-                pr = requests.get(url, headers=HEADERS, timeout=300)
+                pr = http_get(url, get=requests.get, headers=HEADERS, timeout=300)
                 pr.raise_for_status()
                 _, err = read_report(state, url, n, pr.content, at)
                 if err:

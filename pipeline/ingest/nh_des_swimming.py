@@ -46,6 +46,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 from ingest.nh_vt_waters import match_waters
@@ -74,7 +75,7 @@ AUTH_HAB = "NHDES Harmful Algal Bloom Program (Healthy Swimming Mapper)"
 def _query_all(sess, layer: int, tag: str, geometry: bool = True, where: str = "1=1") -> list[dict]:
     feats, offset = [], 0
     while True:
-        r = sess.get(f"{SERVICE}/{layer}/query", timeout=90, params={
+        r = http_get(f"{SERVICE}/{layer}/query", get=sess.get, timeout=90, params={
             "where": where, "outFields": "*", "returnGeometry": "true" if geometry else "false", "outSR": "4326",
             "geometryPrecision": 5, "maxAllowableOffset": 0.0005, "f": "json",
             "resultOffset": offset, "resultRecordCount": 2000})
@@ -92,7 +93,7 @@ def _query_all(sess, layer: int, tag: str, geometry: bool = True, where: str = "
 
 def _licence(sess) -> tuple[str, str | None]:
     try:
-        d = sess.get(ITEM, params={"f": "json"}, timeout=30).json()
+        d = http_get(ITEM, get=sess.get, params={"f": "json"}, timeout=30).json()
         txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", d.get("licenseInfo") or "")).strip()
         return (txt or LICENCE_FALLBACK), d.get("accessInformation")
     except Exception:
@@ -101,7 +102,7 @@ def _licence(sess) -> tuple[str, str | None]:
 
 def _layer_info(sess, layer: int) -> dict:
     try:
-        return sess.get(f"{SERVICE}/{layer}", params={"f": "json"}, timeout=30).json()
+        return http_get(f"{SERVICE}/{layer}", get=sess.get, params={"f": "json"}, timeout=30).json()
     except Exception:
         return {}
 

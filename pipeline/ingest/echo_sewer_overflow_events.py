@@ -552,6 +552,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw,
                     write_events, write_json)
 from common import error_detail, error_text
@@ -1319,7 +1320,7 @@ def current_from_all_versions(raw: dict[str, list[dict]]) -> dict[str, list[dict
 
 
 def _get(url: str) -> tuple[zipfile.ZipFile, bytes, str | None]:
-    r = requests.get(url, headers=HEADERS, timeout=180)
+    r = http_get(url, get=requests.get, headers=HEADERS, timeout=180)
     r.raise_for_status()
     lm = r.headers.get("Last-Modified")
     return (zipfile.ZipFile(io.BytesIO(r.content)), r.content,

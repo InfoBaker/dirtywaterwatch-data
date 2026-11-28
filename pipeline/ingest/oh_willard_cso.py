@@ -73,6 +73,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest.oh_cso_pdf_notices import existing
@@ -346,7 +347,7 @@ def main(argv=None) -> int:
         if a.file:
             page = Path(a.file).read_text(errors="replace")
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=(20, 90))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 90))
             r.raise_for_status()
             page = r.text
         notices, unread = parse(page)

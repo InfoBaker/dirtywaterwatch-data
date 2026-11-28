@@ -41,6 +41,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, RAW_DIR, event, now_iso, read_json, write_events
 from common import error_text
 
@@ -171,7 +172,7 @@ def main(argv=None) -> int:
         if args.file:
             doc, lm = json.loads(Path(args.file).read_text()), None
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=(15, 60))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(15, 60))
             r.raise_for_status()
             doc = r.json()
             h = r.headers.get("Last-Modified")

@@ -74,6 +74,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, end_after, event, now_iso, read_json, write_events, write_json
 from ingest.al_jefferson_county_soa import street_key, street_only
 from ingest.la_baton_rouge_quarterly import receiving_water
@@ -513,7 +514,7 @@ def due(state: dict, links: dict[str, dict], backfill: bool) -> list[str]:
 
 
 def _get(url: str):
-    return requests.get(url, headers=HEADERS, timeout=(20, 180))
+    return http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 180))
 
 
 def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_get, backfill: bool = False,

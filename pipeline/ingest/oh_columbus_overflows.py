@@ -55,6 +55,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import DATA_DIR, HEADERS, event, now_iso, save_raw, write_events
 from common import answer_error, error_detail, error_text, url_host
 from ingest.oh_neorsd_cso import scrub_location
@@ -83,7 +84,7 @@ def water_of(loc: str | None) -> str | None:
 
 
 def _get(sess, url: str, params: dict) -> dict:
-    r = sess.get(url, params={**params, "f": "json"}, timeout=(20, 300))
+    r = http_get(url, get=sess.get, params={**params, "f": "json"}, timeout=(20, 300))
     r.raise_for_status()
     d = r.json()
     if "error" in d:

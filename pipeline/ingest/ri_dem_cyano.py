@@ -40,6 +40,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, path_notes_to_meta, read_json, save_raw, write_events
 from common import error_detail
 from ingest import ri_waters
@@ -110,7 +111,7 @@ def main() -> int:
     s.headers.update(HEADERS)
     fetched = now_iso()
     try:
-        r = s.get(f"{LAYER}/query", params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json",
+        r = http_get(f"{LAYER}/query", get=s.get, params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json",
                                              "resultRecordCount": 2000}, timeout=60)
         r.raise_for_status()
         js = r.json()
@@ -123,7 +124,7 @@ def main() -> int:
         return 1
     domain, edited = {}, None
     try:
-        meta_js = s.get(LAYER, params={"f": "json"}, timeout=60).json()
+        meta_js = http_get(LAYER, get=s.get, params={"f": "json"}, timeout=60).json()
         for f in meta_js.get("fields", []):
             if f["name"] == "Town" and f.get("domain"):
                 domain = {c["code"]: c["name"] for c in f["domain"].get("codedValues", [])}

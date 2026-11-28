@@ -88,6 +88,7 @@ from zoneinfo import ZoneInfo
 import requests
 from urllib3.exceptions import ReadTimeoutError
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
 from ingest.de_dnrec_derns import scrub
@@ -726,7 +727,7 @@ def _get(url: str) -> requests.Response:
     caller's failure path is unchanged."""
     for n in range(1, CONNECT_TRIES + 1):
         try:
-            return requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+            return http_get(url, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
         except requests.exceptions.SSLError:
             raise
         except (requests.exceptions.ConnectTimeout, requests.exceptions.ConnectionError) as e:

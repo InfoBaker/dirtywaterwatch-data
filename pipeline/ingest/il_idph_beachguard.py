@@ -49,6 +49,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
 
@@ -219,7 +220,7 @@ def fetch_details(items: list[dict], state: dict, now: str, sess) -> dict[str, d
         if fresh or n >= DETAIL_MAX or time.monotonic() - t0 > DETAIL_BUDGET_S:
             continue
         try:
-            r = sess.get(DETAIL_URL.format(id=it["beach_id"]), timeout=45)
+            r = http_get(DETAIL_URL.format(id=it["beach_id"]), get=sess.get, timeout=45)
             r.raise_for_status()
         except requests.RequestException:
             break
@@ -264,7 +265,7 @@ def main(argv=None) -> int:
     sess.headers.update(HEADERS)
     state = read_json(STATE_PATH, {}) or {}
     try:
-        r = sess.get(RSS_URL, timeout=45)
+        r = http_get(RSS_URL, get=sess.get, timeout=45)
         r.raise_for_status()
         items = parse_rss(r.content)
     except (requests.RequestException, ET.ParseError) as e:

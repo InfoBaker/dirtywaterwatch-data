@@ -72,6 +72,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, HOUSE_NUMBER_REMOVED, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 
@@ -134,7 +135,7 @@ def iso(dt: datetime | None) -> str | None:
 def fetch(sess) -> dict[int, dict]:
     out = {}
     for lid in LAYERS:
-        r = sess.get(f"{SERVICE}/{lid}/query", timeout=(20, 180),
+        r = http_get(f"{SERVICE}/{lid}/query", get=sess.get, timeout=(20, 180),
                      params={"where": "1=1", "outFields": ",".join(SAFE_FIELDS), "outSR": 4326,
                              "returnGeometry": "true", "f": "json"})
         r.raise_for_status()

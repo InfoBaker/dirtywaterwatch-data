@@ -44,6 +44,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import il_mwrd as M
@@ -170,7 +171,7 @@ def main(argv=None) -> int:
             if a.file:
                 pdf = Path(a.file).read_bytes()
             else:
-                r = requests.get(URL, headers=HEADERS, timeout=60)
+                r = http_get(URL, get=requests.get, headers=HEADERS, timeout=60)
                 r.raise_for_status()
                 pdf = r.content
                 h = r.headers.get("Last-Modified")

@@ -78,6 +78,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, parse_volume_gal,
                     path_notes_to_meta, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
@@ -919,7 +920,7 @@ def fetch_workbook(sess: requests.Session, refetch: bool, max_age_h: float, file
         content, info, errors = None, {}, []
         for url in DEC_URLS:
             try:
-                r = sess.get(url, timeout=(15, 180))
+                r = http_get(url, get=sess.get, timeout=(15, 180))
                 r.raise_for_status()
                 if not _is_xlsx(r.content):
                     raise ValueError(f"not an xlsx ({len(r.content)} bytes, {r.headers.get('content-type')})")
@@ -931,7 +932,7 @@ def fetch_workbook(sess: requests.Session, refetch: bool, max_age_h: float, file
             url = ARCHIVE_URL.format(ts=datetime.now(UTC).strftime("%Y%m%d%H%M%S"))
             for attempt in range(3):
                 try:
-                    r = sess.get(url, timeout=(20, 300))
+                    r = http_get(url, get=sess.get, timeout=(20, 300))
                     if r.status_code == 429:
                         raise requests.HTTPError("429 Too Many Requests")
                     r.raise_for_status()

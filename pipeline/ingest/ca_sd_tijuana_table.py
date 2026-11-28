@@ -75,6 +75,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw, scrub_text, \
     strip_house_numbers, write_events, write_json
 from common import error_detail, error_text
@@ -588,7 +589,7 @@ def main(argv=None) -> int:
         if args.file:
             text = Path(args.file).read_text(encoding="utf-8", errors="replace")
         else:
-            r = requests.get(PAGE_URL, headers=HEADERS, timeout=(20, 60))
+            r = http_get(PAGE_URL, get=requests.get, headers=HEADERS, timeout=(20, 60))
             r.raise_for_status()
             text = r.content.decode("utf-8", errors="replace")
         rows = read_rows(text)

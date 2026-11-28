@@ -74,6 +74,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, DATA_DIR, RAW_DIR, ROOT, event, now_iso, read_json,
                     save_raw, stamp, write_events, write_json)
 from common import error_text
@@ -168,7 +169,7 @@ def fetch(url: str, tries: int = 3) -> requests.Response:
     last = None
     for i in range(tries):
         try:
-            r = requests.get(url, headers=BROWSER_HEADERS, timeout=60)
+            r = http_get(url, get=requests.get, headers=BROWSER_HEADERS, timeout=60)
             r.raise_for_status()
             return r
         except requests.RequestException as e:  # noqa: PERF203

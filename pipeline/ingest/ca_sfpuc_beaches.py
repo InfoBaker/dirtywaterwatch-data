@@ -48,6 +48,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
 
@@ -201,7 +202,7 @@ def main(argv=None) -> int:
         if args.file:
             text = Path(args.file).read_text()
         else:
-            r = requests.get(SERVICE, headers=HEADERS, timeout=(20, 60))
+            r = http_get(SERVICE, get=requests.get, headers=HEADERS, timeout=(20, 60))
             r.raise_for_status()
             text = r.text
         stations = parse(text)

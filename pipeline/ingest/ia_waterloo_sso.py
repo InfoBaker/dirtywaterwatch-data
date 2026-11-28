@@ -48,6 +48,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, end_after, event, now_iso, read_json, save_raw, scrub_text, \
     strip_house_numbers, write_events
 from common import error_detail
@@ -327,7 +328,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             page = Path(argv[argv.index("--file") + 1]).read_text()
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=120)
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=120)
             r.raise_for_status()
             page = r.text
         paras = notices(page)

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import requests
 
-from common import BROWSER_HEADERS, HEADERS
+from common import BROWSER_HEADERS, HEADERS, http_get
 
 TIMEOUT = (15, 120)
 
@@ -30,7 +30,7 @@ def session(block: dict) -> requests.Session:
 
 
 def get(sess: requests.Session, url: str, params: dict | None = None, timeout=TIMEOUT) -> requests.Response:
-    r = sess.get(url, params=params, timeout=timeout)
+    r = http_get(url, get=sess.get, params=params, timeout=timeout)
     r.raise_for_status()
     return r
 

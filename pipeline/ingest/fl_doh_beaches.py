@@ -73,6 +73,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import zones
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events,
                     write_json)
 from common import error_detail, error_text
@@ -280,7 +281,7 @@ def fetch_points(limit: int | None = None) -> list[dict]:
     """The active sampling points, in a fixed order (County|SPLocation), so a pass spread over runs resumes."""
     sess = requests.Session()
     sess.headers.update(HEADERS)
-    r = sess.get(f"{POINTS}/query", params={"where": "Active='Yes'", "outFields": ",".join(POINT_FIELDS),
+    r = http_get(f"{POINTS}/query", get=sess.get, params={"where": "Active='Yes'", "outFields": ",".join(POINT_FIELDS),
                                             "returnGeometry": "false", "f": "json"}, timeout=(15, 60))
     r.raise_for_status()
     pts = sorted((f["attributes"] for f in r.json().get("features") or []), key=point_key)
@@ -293,7 +294,7 @@ def ask(p: dict, read_s: float = 60.0) -> tuple[str | None, list[dict], str | No
     page, rows, error = None, [], None
     for attempt in range(2):
         try:
-            pr = requests.get(CASPIO, params=caspio_params(p), headers=BROWSER_HEADERS, timeout=(15, read_s))
+            pr = http_get(CASPIO, get=requests.get, params=caspio_params(p), headers=BROWSER_HEADERS, timeout=(15, read_s))
             pr.raise_for_status()
             page, error = pr.text, None
             rows = parse_page(pr.text)

@@ -56,6 +56,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, timedelta
 from urllib.parse import quote
 
+from common import http_get
 from common import DATA_DIR, HEADERS, event, write_events
 from common import error_detail
 from ingest.me_dep_cso import dischargers, me_waters_by_name, outfall_water, registry_index
@@ -166,7 +167,7 @@ def extract_filing(data: bytes) -> list[dict]:
 
 def write_filing_extract() -> int:
     import requests
-    resp = requests.get(RAW + quote(FILING_PATH), headers=HEADERS, timeout=60)
+    resp = http_get(RAW + quote(FILING_PATH), get=requests.get, headers=HEADERS, timeout=60)
     resp.raise_for_status()
     digest = hashlib.sha256(resp.content).hexdigest()
     if digest != FILING_XLSX_SHA256:

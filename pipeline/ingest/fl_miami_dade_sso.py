@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (EVENTS_DIR, HEADERS, ROOT, error_detail, error_text, event, now_iso,
                     read_json, save_raw, strip_house_numbers, write_events, write_json)
 from ingest.fl_dep_pnp import scrub, scrub_name_field
@@ -85,7 +86,7 @@ def safe_attributes(a):
 
 
 def get_json(sess, url, params):
-    r = sess.get(url,params=params,timeout=(15,60)); r.raise_for_status()
+    r = http_get(url, get=sess.get,params=params,timeout=(15,60)); r.raise_for_status()
     d = r.json()
     if not isinstance(d,dict) or 'error' in d:
         raise RuntimeError('ArcGIS query or metadata unavailable')

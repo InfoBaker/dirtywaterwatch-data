@@ -90,6 +90,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, HEADERS, event, load_outfall_registry, now_iso, outfall_number, read_json, save_raw,
                     scrub_text, write_events, write_json)
 from common import error_detail, error_text, url_label
@@ -561,7 +562,7 @@ def read_doc(state: dict, url: str, content: bytes, now: str, via: str, pieces_o
 
 
 def _get(url: str):
-    return requests.get(url, headers=HEADERS, timeout=(20, 90))
+    return http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 90))
 
 
 def run(now: str, state_path: Path, out: Path | None = None, get=_get, backfill: bool = False,

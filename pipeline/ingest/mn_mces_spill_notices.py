@@ -93,6 +93,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 
 import common
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 from ingest.generic.fieldmap import scrub_strict_names
@@ -587,7 +588,7 @@ def build(index_page: str, pages: dict[str, str | None], fetched: str, previous:
 
 
 def fetch(url: str) -> str:
-    r = requests.get(url, headers=HEADERS, timeout=(20, 120))
+    r = http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 120))
     r.raise_for_status()
     return r.text
 

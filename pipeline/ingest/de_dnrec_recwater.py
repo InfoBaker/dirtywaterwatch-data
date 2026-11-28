@@ -57,6 +57,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
 # DNREC's free text through the Delaware scrubber (names after "call"/"contact", house numbers, phones, e-mails),
@@ -546,10 +547,10 @@ def run(args) -> int:
         rows, stations = saved["advisories"], saved["stations"]
     else:
         try:
-            r = requests.get(SOCRATA, headers=HEADERS, timeout=TIMEOUT)
+            r = http_get(SOCRATA, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             r.raise_for_status()
             rows = r.json()
-            s = requests.get(STATIONS, headers=HEADERS, timeout=TIMEOUT)
+            s = http_get(STATIONS, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             s.raise_for_status()
             js = s.json()
             if "features" not in js:

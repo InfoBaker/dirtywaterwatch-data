@@ -96,6 +96,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, NAME_REMOVED, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, scrub_text, strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
@@ -626,7 +627,7 @@ def build(hist_rows: list[dict], live_rows: list[dict], fetched_at: str, prev_re
 
 # ---------------------------------------------------------------- fetching
 def _query(sess, layer: str, params: dict) -> dict:
-    r = sess.get(f"{layer}/query", params={"returnGeometry": "false", "f": "json", **params}, timeout=(20, 300))
+    r = http_get(f"{layer}/query", get=sess.get, params={"returnGeometry": "false", "f": "json", **params}, timeout=(20, 300))
     r.raise_for_status()
     d = r.json()
     if "error" in d:

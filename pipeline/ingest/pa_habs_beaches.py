@@ -57,6 +57,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, read_json, save_raw, write_events
 from common import error_detail
 from ingest import pa_waters
@@ -100,7 +101,7 @@ def slugify(s: str) -> str:
 def fetch_habs(sess: requests.Session, year: int) -> tuple[list[dict], bytes]:
     feats, offset, blobs = [], 0, []
     while True:
-        r = sess.get(f"{HAB_LAYER}/query", params={
+        r = http_get(f"{HAB_LAYER}/query", get=sess.get, params={
             "where": f"dateobs >= DATE '{year}-01-01'", "outFields": "*", "returnGeometry": "false",
             "orderByFields": "ObjectId", "resultOffset": offset, "resultRecordCount": 1000, "f": "json"}, timeout=90)
         r.raise_for_status()
@@ -360,7 +361,7 @@ def run_beaches(sess: requests.Session) -> tuple[int, str]:
     prev_meta = prev.get("meta") or {}
     hashes = dict(prev_meta.get("raw_hashes") or {})
     try:
-        r = sess.get(KML_URL, timeout=60)
+        r = http_get(KML_URL, get=sess.get, timeout=60)
         r.raise_for_status()
         beaches = parse_kml(r.text)
         if not beaches:
@@ -383,7 +384,7 @@ def run_beaches(sess: requests.Session) -> tuple[int, str]:
             continue
         url = SHEET_CSV.format(id=b["sheet_id"])
         try:
-            resp = sess.get(url, timeout=60)
+            resp = http_get(url, get=sess.get, timeout=60)
             resp.raise_for_status()
             text = resp.content.decode("utf-8-sig")
             rows = list(csv.DictReader(io.StringIO(text)))

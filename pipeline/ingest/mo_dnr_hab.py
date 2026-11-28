@@ -47,6 +47,7 @@ import requests
 
 import common
 from ingest import poll_periods, lift_dates
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 
@@ -241,7 +242,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             doc = json.loads(Path(argv[argv.index("--file") + 1]).read_text())
         else:
-            r = requests.get(f"{LAYER}/query", headers=HEADERS, timeout=(20, 120), params={
+            r = http_get(f"{LAYER}/query", get=requests.get, headers=HEADERS, timeout=(20, 120), params={
                 "where": "1=1", "outFields": "*", "outSR": 4326, "f": "json", "returnGeometry": "true"})
             r.raise_for_status()
             doc = r.json()

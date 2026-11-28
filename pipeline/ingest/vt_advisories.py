@@ -47,6 +47,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_text
 from ingest.nh_vt_waters import match_waters, norm
@@ -80,7 +81,7 @@ def _query_all(sess: requests.Session, layer: str, tag: str) -> list[dict]:
     while True:
         params = {"where": "1=1", "outFields": "*", "returnGeometry": "true", "outSR": "4326",
                   "f": "json", "resultOffset": offset, "resultRecordCount": 1000}
-        r = sess.get(layer + "/query", params=params, timeout=60)
+        r = http_get(layer + "/query", get=sess.get, params=params, timeout=60)
         r.raise_for_status()
         save_raw(SOURCE_ID, r.content, f"{tag}.{offset}.json")
         d = r.json()
@@ -95,7 +96,7 @@ def _query_all(sess: requests.Session, layer: str, tag: str) -> list[dict]:
 
 def _layer_edit(sess: requests.Session, layer: str) -> str | None:
     try:
-        d = sess.get(layer, params={"f": "json"}, timeout=30).json()
+        d = http_get(layer, get=sess.get, params={"f": "json"}, timeout=30).json()
         ms = (d.get("editingInfo") or {}).get("dataLastEditDate") or (d.get("editingInfo") or {}).get("lastEditDate")
         return datetime.fromtimestamp(ms / 1000, UTC).isoformat().replace("+00:00", "Z") if ms else None
     except Exception:

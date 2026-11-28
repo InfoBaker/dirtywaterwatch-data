@@ -46,6 +46,7 @@ from typing import Callable
 
 import requests
 
+from common import http_get
 from common import HEADERS, event, save_raw
 from common import error_text
 
@@ -74,7 +75,7 @@ def check(text: str, quotes: list[str]) -> tuple[list[str], list[str]]:
 def fetch(url: str, timeout: int = 60) -> tuple[int | None, str | None, str | None]:
     """(status, text, error)."""
     try:
-        r = requests.get(url, headers=HEADERS, timeout=timeout)
+        r = http_get(url, get=requests.get, headers=HEADERS, timeout=timeout)
     except requests.RequestException as e:
         return None, None, f"{error_text(e)}"
     if r.status_code != 200:

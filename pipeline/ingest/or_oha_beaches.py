@@ -40,6 +40,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -130,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
             body = Path(args.file).read_bytes()
             rows = json.loads(body)["rows"] if args.file.endswith(".json") else rows_of(body)
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=TIMEOUT)
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             r.raise_for_status()
             rows = rows_of(r.content)
             save_raw(SOURCE_ID, json.dumps({"url": URL, "rows": rows}, ensure_ascii=False), "json")

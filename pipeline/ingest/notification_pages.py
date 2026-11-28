@@ -79,6 +79,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, DATA_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw,
                     scrub_text, write_events, write_json)
 from common import error_detail, error_text
@@ -1189,7 +1190,7 @@ def fetch(url: str, browser: bool = False) -> dict:
     at = now_iso()
     hdr = dict(BROWSER_HEADERS if browser else HEADERS)
     try:
-        r = requests.get(url, headers=hdr, timeout=TIMEOUT, allow_redirects=True)
+        r = http_get(url, get=requests.get, headers=hdr, timeout=TIMEOUT, allow_redirects=True)
     except Exception as e:
         return {"at": at, "ok": False, "http_status": None, "error": f"{error_text(e)}"[:300], "body": b""}
     ok = 200 <= r.status_code < 300 and bool(r.content)

@@ -44,6 +44,7 @@ import time
 
 import requests
 
+from common import http_get
 from common import BROWSER_HEADERS, BUILD_DIR, HEADERS, ROOT, now_iso, read_json, save_raw, write_json
 from common import error_text
 
@@ -62,7 +63,7 @@ def fetch() -> tuple[dict | None, bytes | None, str | None]:
     err = None
     for i, hdr in enumerate([HEADERS, HEADERS, {**BROWSER_HEADERS, "Accept": "application/json"}]):
         try:
-            r = requests.get(URL, headers=hdr, timeout=60)
+            r = http_get(URL, get=requests.get, headers=hdr, timeout=60)
             r.raise_for_status()
             js = r.json()
             if not isinstance(js, dict) or not isinstance(js.get("permittees"), list) or not js["permittees"]:

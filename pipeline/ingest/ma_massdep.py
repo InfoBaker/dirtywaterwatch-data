@@ -56,6 +56,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, HEADERS, PERSONAL_KEYS, ROOT, event, now_iso,
                     parse_volume_gal, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
@@ -110,7 +111,7 @@ def get(sess: requests.Session, url: str, params=None, tries: int = 3, timeout: 
     last = None
     for i in range(tries):
         try:
-            r = sess.get(url, params=params, timeout=timeout)
+            r = http_get(url, get=sess.get, params=params, timeout=timeout)
             if r.status_code < 500:
                 r.raise_for_status()
                 return r

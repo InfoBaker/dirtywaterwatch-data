@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (DATA_DIR, EVENTS_DIR, HEADERS, RAW_DIR, ROOT, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, write_events)
 from common import error_detail
@@ -150,7 +151,7 @@ def main(argv: list[str]) -> int:
             else:
                 if n:
                     time.sleep(PAUSE_S)
-                r = s.get(DFR_URL, params={"p_id": permit, "output": "JSON"}, timeout=120)
+                r = http_get(DFR_URL, get=s.get, params={"p_id": permit, "output": "JSON"}, timeout=120)
                 r.raise_for_status()
                 res = r.json().get("Results") or {}
                 save_raw(SOURCE_ID, r.content, f"{permit}.json")

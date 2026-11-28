@@ -83,6 +83,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, end_after, event, now_iso, read_json, save_raw, scrub_text,
                     write_events, write_json)
 from common import error_detail, error_text
@@ -596,7 +597,7 @@ def main(argv=None) -> int:
         page = Path(a.file).read_text(errors="replace")
     else:
         try:
-            r = requests.get(URL, headers=HEADERS, timeout=(20, 90))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 90))
             r.raise_for_status()
             page = r.text
         except requests.RequestException as e:

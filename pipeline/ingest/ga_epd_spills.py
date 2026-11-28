@@ -153,6 +153,7 @@ from pathlib import Path
 import requests
 
 from build import redact
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, RAW_DIR, event, now_iso, read_json, write_events,
                     write_json, path_notes_to_meta)
 from common import answer_error, error_text
@@ -789,7 +790,7 @@ def _pair(r: dict, e: dict, why: str, mark: bool = True) -> str:
 # ---------------------------------------------------------------- fetch
 
 def get(sess: requests.Session, url: str, **kw) -> requests.Response:
-    r = sess.get(url, timeout=(15, 90), **kw)
+    r = http_get(url, get=sess.get, timeout=(15, 90), **kw)
     return r
 
 

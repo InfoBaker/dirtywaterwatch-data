@@ -73,6 +73,7 @@ import requests
 
 import common
 import zones
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest.mo_kc_water_news import safe_text
@@ -571,7 +572,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             feed = Path(argv[argv.index("--file") + 1]).read_bytes()
         else:
-            r = requests.get(FEED, headers=HEADERS, timeout=(20, 120))
+            r = http_get(FEED, get=requests.get, headers=HEADERS, timeout=(20, 120))
             r.raise_for_status()
             feed = r.content
             save_raw(SOURCE_ID, safe_feed(feed), "json")

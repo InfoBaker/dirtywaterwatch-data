@@ -65,6 +65,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, strip_personal, write_events, write_json
 from common import error_detail
 from ingest import pa_waters
@@ -156,7 +157,7 @@ def place(a: dict) -> dict:
 
 
 def fetch(sess: requests.Session) -> tuple[list[dict], bytes]:
-    r = sess.get(f"{LAYER}/query", params={"where": "1=1", "outFields": "*", "returnGeometry": "false",
+    r = http_get(f"{LAYER}/query", get=sess.get, params={"where": "1=1", "outFields": "*", "returnGeometry": "false",
                                            "f": "json", "resultRecordCount": 2000}, timeout=60)
     r.raise_for_status()
     js = r.json()

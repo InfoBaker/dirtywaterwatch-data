@@ -51,6 +51,7 @@ from datetime import date, datetime
 import requests
 
 import common
+from common import http_get
 from common import DATA_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
 
@@ -115,7 +116,7 @@ def fetch(permit: str, code: str, since: date, budget: Budget | None = None) -> 
         if budget.stopped:
             return None, f"not asked (stopped after {budget.consecutive} failures)"
         try:
-            r = requests.get(URL, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
             js = r.json()
             if (js.get("Results") or {}).get("Message") != "Success":

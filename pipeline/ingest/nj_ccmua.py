@@ -49,6 +49,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail
 
@@ -111,7 +112,7 @@ def fetch(sess: requests.Session) -> tuple[str, dict, bytes, str]:
     """(content html, page fields, response bytes, extension); REST first, the page as a fallback."""
     err = None
     try:
-        r = sess.get(REST_URL, timeout=45)
+        r = http_get(REST_URL, get=sess.get, timeout=45)
         r.raise_for_status()
         js = r.json()
         content = ((js.get("content") or {}).get("rendered")) if isinstance(js, dict) else None
@@ -120,7 +121,7 @@ def fetch(sess: requests.Session) -> tuple[str, dict, bytes, str]:
         return content, {"via": REST_URL, "page_modified_gmt": js.get("modified_gmt"), "link": js.get("link")}, r.content, "json"
     except (requests.RequestException, ValueError) as e:
         err = f"REST: {error_detail(e)}"
-    r = sess.get(PAGE_URL, timeout=45)
+    r = http_get(PAGE_URL, get=sess.get, timeout=45)
     r.raise_for_status()
     return r.text, {"via": PAGE_URL, "page_modified_gmt": None, "rest_error": err}, r.content, "html"
 

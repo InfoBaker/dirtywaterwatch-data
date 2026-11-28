@@ -102,6 +102,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, parse_volume_gal, read_json, save_raw,
                     strip_house_numbers, write_events)
 from common import error_detail, error_text
@@ -222,7 +223,7 @@ OPERATOR_NAMES = {
 
 def fetch(sess=None) -> dict:
     s = sess or requests.Session()
-    r = s.get(URL, headers={**HEADERS, "Accept": "application/json"}, timeout=TIMEOUT)
+    r = http_get(URL, get=s.get, headers={**HEADERS, "Accept": "application/json"}, timeout=TIMEOUT)
     r.raise_for_status()
     return r.json()
 

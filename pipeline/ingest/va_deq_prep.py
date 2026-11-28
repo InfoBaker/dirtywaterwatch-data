@@ -82,6 +82,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, ROOT, event, now_iso, parse_volume_gal, read_json,
                     save_raw, scrub_text, write_events, write_json)
 from common import error_detail, error_text
@@ -729,7 +730,7 @@ def _get(sess: requests.Session, url: str, params: dict, meta: dict, sleep=time.
     for i, wait in enumerate((0,) + BACKOFF_S):
         if wait:
             sleep(wait)
-        r = sess.get(url, params=params, timeout=timeout)
+        r = http_get(url, get=sess.get, params=params, timeout=timeout)
         if r.status_code == 403:
             meta.setdefault("http_403", []).append({"url": url, "at": now_iso(), "attempt": i + 1})
             continue

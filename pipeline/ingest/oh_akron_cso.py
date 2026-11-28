@@ -45,6 +45,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 
@@ -86,7 +87,7 @@ def water_of(note: str | None) -> str | None:
 
 
 def fetch(sess) -> dict:
-    r = sess.get(LAYER + "/query", timeout=(20, 120),
+    r = http_get(LAYER + "/query", get=sess.get, timeout=(20, 120),
                  params={"where": "1=1", "outFields": ",".join(SAFE_FIELDS), "outSR": 4326, "returnGeometry": "true",
                          "f": "json"})
     r.raise_for_status()

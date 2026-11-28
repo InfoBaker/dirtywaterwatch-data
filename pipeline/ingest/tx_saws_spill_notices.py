@@ -57,6 +57,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest import tx_spill_notice_form as F
@@ -224,10 +225,10 @@ def safe_feed(body: bytes) -> bytes:
 
 
 def fetch(backfill: bool) -> list[bytes]:
-    out = [requests.get(MAIN_FEED, headers=HEADERS, timeout=(20, 120))]
+    out = [http_get(MAIN_FEED, get=requests.get, headers=HEADERS, timeout=(20, 120))]
     out[0].raise_for_status()
     for n in range(1, 40 if backfill else 2):
-        r = requests.get(SEARCH_FEED, params={"paged": n} if n > 1 else None, headers=HEADERS, timeout=(20, 120))
+        r = http_get(SEARCH_FEED, get=requests.get, params={"paged": n} if n > 1 else None, headers=HEADERS, timeout=(20, 120))
         if r.status_code == 404 and n > 1:           # past the last page; a 404 on the first page is a failure
             break
         r.raise_for_status()
@@ -239,7 +240,7 @@ def fetch(backfill: bool) -> list[bytes]:
 
 def fetch_pdf(url: str) -> str | None:
     try:
-        r = requests.get(url, headers=HEADERS, timeout=(20, 120))
+        r = http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 120))
         r.raise_for_status()
         return pdf_text(r.content)
     except Exception as e:                            # noqa: BLE001 - an unreadable PDF leaves the post's own record

@@ -1,0 +1,124 @@
+"""Run an ingestion command with a shared, memory-only Webshare cache and body-byte budget.
+
+Usage (repository root): pipeline/.venv/bin/python pipeline/proxy_run.py sh scripts/refresh-data.sh --ingest-only
+The child receives a private Unix-socket path, never the API key. The socket and server disappear on exit.
+"""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+from pathlib import Path
+import socket
+import socketserver
+import subprocess
+import sys
+import tempfile
+import threading
+
+from http_fallback import ProxyFetchError, ProxyState
+
+METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier'}
+MAX_MESSAGE = 16384
+
+
+class Client:
+    def __init__(self, path):
+        self.path = path
+
+    def _call(self, method, *args):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+                conn.settimeout(180)
+                conn.connect(self.path)
+                conn.sendall(json.dumps([method, args]).encode() + b'\n')
+                with conn.makefile('rb') as stream:
+                    reply = json.loads(stream.readline(MAX_MESSAGE))
+            if 'result' in reply:
+                return reply['result']
+        except Exception:
+            pass
+        raise ProxyFetchError('proxy service unavailable') from None
+
+    def proxy(self, tier):
+        return self._call('proxy', tier)
+
+    def available(self):
+        return self._call('available')
+
+    def claim(self, amount):
+        return self._call('claim', amount)
+
+    def refund(self, amount):
+        return self._call('refund', amount)
+
+    def barrier(self, host, mark=False):
+        return self._call('barrier', host, mark)
+
+
+def connect(path):
+    return Client(path)
+
+
+@contextlib.contextmanager
+def serve(state, path):
+    """Private local JSON RPC: no pickles, HTTP listener, disk credential cache or request logging."""
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            try:
+                method, args = json.loads(self.rfile.readline(MAX_MESSAGE))
+                if method not in METHODS or not isinstance(args, list):
+                    raise ValueError('invalid proxy operation')
+                reply = {'result': getattr(state, method)(*args)}
+            except Exception:
+                reply = {'error': 'proxy service unavailable'}
+            try:
+                self.wfile.write(json.dumps(reply).encode() + b'\n')
+            except OSError:
+                pass
+
+    class Server(socketserver.ThreadingUnixStreamServer):
+        daemon_threads = True
+
+        def handle_error(self, request, client_address):
+            # socketserver's default handler prints exception strings.
+            pass
+
+    path = Path(path)
+    with Server(str(path), Handler) as server:
+        path.chmod(0o600)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            server.shutdown()
+            thread.join()
+            path.unlink(missing_ok=True)
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args:
+        print('usage: proxy_run.py COMMAND [ARG ...]', file=sys.stderr)
+        return 2
+    env = dict(os.environ)
+    key = env.pop('WEBSHARE_API', '')
+    env.pop('WEBSHARE_SOCKET', None)
+    if not key:
+        return subprocess.call(args, env=env)
+    state = ProxyState(key=key)
+    # Short path also works on macOS (Unix socket names are limited to 104 bytes).
+    with tempfile.TemporaryDirectory(prefix='dww-proxy-', dir='/tmp') as directory:
+        path = Path(directory) / 'run.sock'
+        with serve(state, path):
+            env['WEBSHARE_SOCKET'] = str(path)
+            return subprocess.call(args, env=env)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except Exception:
+        print('proxy ingestion supervisor failed', file=sys.stderr)
+        sys.exit(1)
