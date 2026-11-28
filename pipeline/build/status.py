@@ -5477,10 +5477,17 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     the ground, a storm drain): the dry-land record is linked as the duplicate of the ECHO report instead, so the
     water keeps its colour (GA review 2026-11-04 P2-11). Two reports that name
     different particular waters (waters_differ) are not linked at all: they may be two spills of one system."""
+    from build import oh_cso_links
+    ohio_permits = {e.get("npdes_permit") for e in events if e.get("source_id") in oh_cso_links.SOURCES}
+    if "OH0043991" in ohio_permits:
+        ohio_permits.update({"OH0024643", "OH0024660"})
+    ohio_duplicates = oh_cso_links.find_duplicates(events) if ohio_permits else {}
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
         if ev.get("source_id") == "pa-echo-violations":
+            continue
+        if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue
         if ev.get("_fixture") or ev.get("time_precision") in COARSE_PRECISION or ev.get("duplicate_of"):
             continue
@@ -5503,6 +5510,16 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         return dry[e["event_id"]]
 
     def same_place(a, b):
+        # Preserve external copies on other dates, but never bridge an unknown
+        # outfall into an Ohio municipal match through the broad permit/day rule.
+        if a.get("npdes_permit") in ohio_permits:
+            if oh_cso_links.place(a) is None or oh_cso_links.place(a) != oh_cso_links.place(b):
+                return False
+            # Ambiguous municipal day-only rows cannot justify merging
+            # external reports whose explicit clock starts conflict.
+            a_start, b_start = oh_cso_links.instant(a), oh_cso_links.instant(b)
+            if a_start is not None and b_start is not None and a_start != b_start:
+                return False
         return not (a.get("outfall_id") and b.get("outfall_id") and norm_oid(a["outfall_id"]) != norm_oid(b["outfall_id"])) \
             and not waters_differ(a, b)
 
@@ -5540,6 +5557,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
         while dup[k] in dup and dup[k] not in seen:
             seen.add(dup[k])
             dup[k] = dup[dup[k]]
+    dup.update(ohio_duplicates)
     return dup
 
 

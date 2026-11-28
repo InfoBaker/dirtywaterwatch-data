@@ -61026,9 +61026,9 @@
   "url": "https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/",
   "access": [
    "arcgis",
-   "map_only"
+   "pdf"
   ],
-  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh).",
+  "access_detail": "Web map 7b5a38fd82774d5f977611b3cf1a4a6e; service https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/CSONotificationApp_PROD/MapServer layers 0 'Monitored Overflow Within Past 24 Hours', 1 'Overflow Within Past 24 Hours', 2/3 'Within Past 72 Hours', 4 'Monitored CSO Outfall Location' (24), 5 'CSO Outfall Location' (88). Layers 0-3 empty on 2026-11-03; layer 4 LAST_EDITED_DATE 2026-11-04 03:00 UTC (hourly refresh). Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": true,
   "sample_record": {
    "OBJECTID": 251,
@@ -61096,7 +61096,14 @@
    "DWOVERFLOW",
    "CURRENTLYOVERFLOWING",
    "CREATED_DATE",
-   "LAST_EDITED_DATE"
+   "LAST_EDITED_DATE",
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
   ],
   "fills_event_fields": [
    "source_record_id",
@@ -61106,23 +61113,25 @@
    "waterbody",
    "coordinates",
    "source_updated_at",
-   "location_text"
+   "location_text",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
   ],
   "cannot_fill": [
-   "advice_text",
-   "revision_history"
+   "Annual clock start and end are not published."
   ],
   "has_coordinates": true,
   "has_outfall_ids": true,
-  "cadence": "Hourly refresh; holds only the last wet-weather and dry-weather overflow per outfall (LASTOVERFLOWSTART/END, volume in MG, duration h), so history must be built by snapshots.",
-  "history": "Last event per outfall only; annual CSO report PDFs.",
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "2025 annual notice linked by the current index, plus every map event observed.",
   "license": "Item licence: 'This information is for display purposes only ... makes no warranties ... expressly disclaims any liability'.",
-  "legal_basis": "40 CFR 122.38; NEORSD permit OH0043991 and consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Ohio permit 3PA00002*JD, Part II D (OH0043991).",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_neorsd_cso.py (layers 4 and 5, safe fields): each new last wet- or dry-weather overflow per outfall becomes a dated cso record with NEORSD's start, end and volume, labelled metered (24 outfalls) or modelled (88) by NEORSD; 148 records from the first poll on 2026-11-08 (102 of them in 2026). The 112 outfalls' points and receiving waters improve EPA's rows (data/outfalls-oh.json).",
+  "status_reason": "We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends.",
   "verified": "fetched",
-  "checked": "2026-11-08",
-  "notes": "Lat/long in the attribute table are DMS strings; use the geometry. Volume units million gallons. Only 24 of 112 outfalls are metered ('Monitored'); others are modeled.",
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. Annual rows retain source precision, thresholds, comments and source citations. Existing map identities remain. Multiple events at one outfall on one day are not collapsed. Computed end bounds are separate from source ends. EPA monthly records remain aggregate context.",
   "area": "oh"
  },
  {
@@ -61206,25 +61215,42 @@
   "water_slugs": [],
   "url": "https://cso.lakewoodoh.gov/",
   "access": [
-   "html"
+   "html",
+   "pdf"
   ],
-  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page.",
+  "access_detail": "Server-rendered site cards (24 on 2026-11-16): an ongoing event's start, discharge location and receiving water; a completed event's start, end and total volume for 48 hours; then the last end only. No data call behind the page. Annual PDFs are discovered from links on the source page, parsed with rotated pages normalized, retained on errors and reread weekly for corrections.",
   "machine_readable": false,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "event date",
+   "outfall",
+   "duration (hours)",
+   "volume (MG)",
+   "cause",
+   "receiving water",
+   "source row and PDF page"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "volume_text",
+   "volume_gal",
+   "waterbody_text"
+  ],
+  "cannot_fill": [
+   "Annual table does not name receiving water for each site.",
+   "Unambiguous publication date for the 2025 report."
+  ],
   "has_coordinates": false,
   "has_outfall_ids": true,
-  "cadence": null,
-  "history": null,
+  "cadence": "Hourly snapshots; annual report links checked each read, PDFs reread weekly and failures retried.",
+  "history": "All annual reports linked by the index: 2018–2025, plus every map event observed.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
+  "legal_basis": "40 CFR 122.38(b), annual notice; Great Lakes CSO public notification program.",
   "status": "used",
-  "status_reason": "Read hourly by pipeline/ingest/oh_lakewood_cso.py from 2026-11-16: each event a card shows becomes a dated record (start, end, volume, receiving water); the history grows from the first read. The first read on 2026-11-16 found no event in progress or in the past 48 hours; four sites gave only the end of their last event (the newest CSO-052, 2026-11-12 19:10).",
+  "status_reason": "We read hourly site cards and all eight linked annual reports. The reports contain 3,475 timestamped rows for 2018–2025, including one repeated 2023 row; 416 rows start in 2025. Annual starts use the same identities as map starts. Exact site/end matches link end-only map observations to annual records.",
   "verified": "fetched",
-  "checked": "2026-11-16",
-  "notes": "The host does not resolve from a developer's machine; GitHub's runner reads it (probe 43941639288). The ongoing and completed card layouts were checked on Internet Archive captures of 2026-05-11 and 2026-06-16.",
+  "checked": "2026-11-28",
+  "notes": "Live checked from the Mac on 2026-11-28. The 2020 report uses 24-hour times; other reports use AM/PM. The 2025 cover date conflicts with its version date, so neither is assigned as publication time. The annual tables lack a per-site receiving-water column; named waters and public-access footnotes are retained, with site water joined only from a matching map record or registry outfall. Regulator meter names and CSO-056A/B are not treated as permitted outfall 056.",
   "area": "oh"
  },
  {
