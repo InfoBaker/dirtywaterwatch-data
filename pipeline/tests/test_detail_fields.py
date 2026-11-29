@@ -21,6 +21,8 @@ FIX = json.loads((Path(__file__).resolve().parent / "fixtures" / "detail_fields"
 REC = {r["event_id"]: r for r in FIX["records"]}
 # sources written outside a module's own SOURCE_ID: {source id: the file that writes it}
 WRITERS_ELSEWHERE = {
+    "ca-swrcb-ciwqs-plps": "pipeline/ingest/ca_swrcb_private_laterals.py",
+    "ca-swrcb-ciwqs-plsd": "pipeline/ingest/ca_swrcb_private_laterals.py",
     "nc-dwr-sso-2022-2025": "pipeline/ingest/nc_dwr_sso.py",          # HIST_ID, the --backfill history layer
     "tx-tceq-sso-opendata": "pipeline/ingest/tx_transforms.py",       # the generic reader's tx_tceq_record transform
 }

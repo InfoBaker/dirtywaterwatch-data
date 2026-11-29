@@ -1,0 +1,62 @@
+[
+ {
+  "date": "1/23/23",
+  "site": "301",
+  "water": "Little Apple Creek",
+  "volume": ".028",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "1/23/23 | 301 | Little Apple Creek | .028"
+ },
+ {
+  "date": "3/26/23",
+  "site": "302",
+  "water": "SS to Small Creek which flows to Little Apple Creek",
+  "volume": ".008",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "3/26/23 | 302 | SS to Small Creek which flows to Little Apple Creek | .008"
+ },
+ {
+  "date": "8/5/23",
+  "site": "303",
+  "water": "SS to Small Creek which flows to Little Apple Creek",
+  "volume": ".0005",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "8/5/23 | 303 | SS to Small Creek which flows to Little Apple Creek | .0005"
+ },
+ {
+  "date": "9/9/23",
+  "site": "304",
+  "water": "Little Apple Creek",
+  "volume": ".044",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "9/9/23 | 304 | Little Apple Creek | .044"
+ },
+ {
+  "date": "9/18/23",
+  "site": "305",
+  "water": "None",
+  "volume": ".0006",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "9/18/23 | 305 | None | .0006"
+ },
+ {
+  "date": "11/28/23",
+  "site": "306",
+  "water": "None",
+  "volume": ".0012",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "11/28/23 | 306 | None | .0012"
+ }
+]

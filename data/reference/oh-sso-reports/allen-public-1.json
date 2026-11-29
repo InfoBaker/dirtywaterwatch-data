@@ -1,0 +1,36 @@
+[
+ {
+  "site": "006",
+  "site_name": "Country Club Siphon",
+  "date": "2018-11-01",
+  "time": "04:00",
+  "end_date": "2018-11-01",
+  "end_time": "13:00",
+  "volume": "46472",
+  "unit": "gallons",
+  "cell": "Sheet1!E14:I14",
+  "source_text": "2018-11-01 | 0.16666666666666666 to 0.54166666666666663 | 46472 gallons",
+  "site_basis": {
+   "cell": "Sheet1!A11:A14",
+   "source_site_id": "SH05-018",
+   "note": "Country Club Siphon; station 006 in the county bypass workbook."
+  }
+ },
+ {
+  "site": "006",
+  "site_name": "Country Club Siphon",
+  "date": "2018-11-26",
+  "time": "03:00",
+  "end_date": "2018-11-26",
+  "end_time": "12:00",
+  "volume": "7952",
+  "unit": "gallons",
+  "cell": "Sheet1!E15:I15",
+  "source_text": "2018-11-26 | 0.125 to 0.5 | 7952 gallons",
+  "site_basis": {
+   "cell": "Sheet1!A11:A14",
+   "source_site_id": "SH05-018",
+   "note": "Country Club Siphon; station 006 in the county bypass workbook."
+  }
+ }
+]

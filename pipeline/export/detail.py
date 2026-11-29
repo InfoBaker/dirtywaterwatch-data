@@ -490,6 +490,20 @@ SOURCES: dict[str, dict] = {
                         "duration_text": _nc_duration,
                         "volume_to_water_gal": number("dwr_volume_waterbody_5d", "dwr_volume_waterbody", "volume_waterbody"),
                         "town": text("deq_municipality", "municipality")},
+    "pa-dep-wms-violations": {
+        "report_kind": text("row.VIOLATION_TYPE_DESCRIPTION"),
+        "source_end_date": text("source_end_date"),
+        "source_end_text": text("source_end_text"),
+        "town": text("row.MUNICIPALITY"),
+        "notes": joined(text("note"), text("time_basis"), text("water_basis"),
+                        text("count_basis"), text("_duplicate_basis")),
+    },
+    "pa-dep-edmr": {
+        "report_kind": lambda raw: "Monthly CSO monitoring report",
+        "duration_text": text("duration_text"),
+        "notes": joined(text("note"), text("time_basis"), text("water_basis"),
+                        text("volume_conversion"), text("conflicts[]")),
+    },
     "pa-echo-violations": {
         "report_kind": text("row.VIOLATION_DESC"),
         "description": text("row.SINGLE_EVENT_VIOLATION_COMMENT"),
@@ -525,6 +539,10 @@ SOURCES: dict[str, dict] = {
                                     "rainfall_label": lambda raw: "Rainfall before the event" if plain_inches("row.RAINFALL_BEFORE_EVENT")(raw) else None},
     "oh-clyde-cso-notification": {"cause": text("row.cause"), "rainfall_in": plain_inches("row.rain_total_in"),
                                   "rainfall_label": lambda raw: "Total rainfall" if plain_inches("row.rain_total_in")(raw) else None},
+    "oh-operator-sso-reports": {
+        "report_kind": text("report_label"), "cause": text("cause"),
+        "duration_text": with_unit("duration_h", "hours", singular="hour"),
+        "notes": text("time_note")},
     "oh-akron-cso-notifications": {
         "report_kind": text("report_label"),
         "cause": joined(text("cause"), text("dry_weather_reports[].cause"),
@@ -546,10 +564,29 @@ SOURCES: dict[str, dict] = {
                         "duration_text": with_unit("overflow_duration_hours", "hours")},
     "nh-permittees": {"duration_text": with_unit("duration_min", "minutes")},
     # the flat file's "spill volume that reached surface water", gallons as the operator reports them
+    "fed-nrc-incidents": {"report_kind": text("CALLS.CALLTYPE"),
+                          "cause": text("INCIDENT_COMMONS.INCIDENT_CAUSE"),
+                          "description": text("INCIDENT_COMMONS.DESCRIPTION_OF_INCIDENT"),
+                          "location_description": joined(text("INCIDENT_COMMONS.INCIDENT_LOCATION"),
+                              text("INCIDENT_COMMONS.LOCATION_ADDRESS"), text("INCIDENT_COMMONS.LOCATION_STREET1"),
+                              text("INCIDENT_COMMONS.LOCATION_STREET2")),
+                          "town": text("INCIDENT_COMMONS.LOCATION_NEAREST_CITY"),
+                          "water_reach": text("MATERIAL_INVOLVED[].IF_REACHED_WATER"),
+                          "duration_text": text("duration_text"),
+                          "resolution": text("INCIDENT_DETAILS.DESC_REMEDIAL_ACTION"),
+                          "notes": text("clock_note")},
     "ca-caloes-spill-reports": {"report_kind": text("Original/Update"),
                                  "cause": joined(text("CAUSE"), text("CAUSE_Other")),
                                  "description": text("Description"), "location_description": text("Location"),
                                  "town": text("City"), "water_reach": text("Water?", "Water")},
+    "ca-swrcb-ciwqs-plps": {"cause": joined(text("causes"), text("cause_explanation")),
+                              "description": text("receiving_water_narrative"),
+                              "volume_to_water_gal": number("volume_to_surface_water_gal")},
+    "ca-swrcb-ciwqs-plsd": {"cause": joined(text("causes"), text("cause_explanation")),
+                              "description": text("receiving_water_narrative"),
+                              "volume_to_water_gal": number("volume_to_surface_water_gal")},
+    "ca-ibwc-transboundary-notices": {"cause": text("cause"), "duration_text": text("duration_text"),
+                                      "notes": joined(text("notes"), text("placement_note"))},
     "ca-swrcb-ciwqs-spills-flatfile": {"report_kind": text("spill_type"), "cause": text("causes"),
                                        "overflow_point": text("appearance_points"),
                                        "volume_to_water_gal": number("volume_to_surface_water_gal")},
@@ -879,6 +916,16 @@ def links_of(events: list[dict], duplicates: set[str] | frozenset = frozenset())
                     }.items() if v is not None}
         if add:
             out[eid] = add
+    # NRC figures are carried only over links established by the source linker.
+    # Preserve another later record's figure, and never replace the target's own total.
+    from ingest.fed_nrc import detail_links
+    for eid, extra in detail_links(events).items():
+        existing = out.setdefault(eid, {})
+        refs = {r["event_id"]: r for r in existing.get("linked_records", [])}
+        refs.update({r["event_id"]: r for r in extra.pop("linked_records", [])})
+        existing["linked_records"] = list(refs.values())[:MAX_LINKED]
+        for key, value in extra.items():
+            existing.setdefault(key, value)
     return out
 
 
@@ -925,7 +972,7 @@ def enrich(events: list[dict], duplicates: set[str] | frozenset = frozenset()) -
         e.update(estimates(e, e["event_id"] in later or bool(e.get("later_volume"))))
 
 
-LIGHT = ("event_id", "source_id", "event_type", "parent_event_id", "volume_gal", "volume_text", "estimate_flag",
+LIGHT = ("event_id", "source_record_id", "source_url", "source_id", "event_type", "parent_event_id", "volume_gal", "volume_text", "estimate_flag",
          "published_at", "reported_at", "duplicate_of", "started_at", "ended_at", "time_precision", "fetched_at")
 
 

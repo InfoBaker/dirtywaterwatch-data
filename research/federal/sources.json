@@ -4366,5 +4366,86 @@
   "verified": "search_only",
   "checked": "2026-11-03",
   "notes": ""
+ },
+ {
+  "id": "fed-nrc-incidents",
+  "name": "U.S. Coast Guard National Response Center public incident files: sewage and wastewater",
+  "jurisdiction": "US",
+  "operator": "U.S. Coast Guard National Response Center",
+  "operator_type": "federal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": "Nationwide; the water named by each report",
+  "water_slugs": [],
+  "url": "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
+  "access": [
+   "xlsx"
+  ],
+  "access_detail": "Annual public XLSX files and DataDictionary.xlsx linked at https://nrc.uscg.mil/. Join five tables by SEQNOS. All 2014–2026 files answered directly through the required development proxy helper on 2026-11-28.",
+  "machine_readable": true,
+  "sample_record": {
+   "SEQNOS": "1456581",
+   "LOCATION_STATE": "PA",
+   "LOCATION_NEAREST_CITY": "PITTSBURGH",
+   "INCIDENT_DATE_TIME": "3/6/2026 18:00",
+   "INCIDENT_DTG": "OCCURRED",
+   "NAME_OF_MATERIAL": "RAW SEWAGE",
+   "AMOUNT_OF_MATERIAL": "15000000",
+   "UNIT_OF_MEASURE": "GALLON(S)",
+   "BODY_OF_WATER": "OHIO RIVER",
+   "RESPONSIBLE_COMPANY": "ALLEGHENY COUNTY SANITARY AUTHORITY"
+  },
+  "fields": [
+   "SEQNOS",
+   "DATE_TIME_RECEIVED",
+   "INCIDENT_DATE_TIME",
+   "INCIDENT_DTG",
+   "DESCRIPTION_OF_INCIDENT",
+   "INCIDENT_CAUSE",
+   "LOCATION_STATE",
+   "LOCATION_NEAREST_CITY",
+   "LOCATION_ADDRESS",
+   "RESPONSIBLE_COMPANY",
+   "BODY_OF_WATER",
+   "TRIBUTARY_OF",
+   "RELEASE_SECURED",
+   "ESTIMATED_DURATION_OF_RELEASE",
+   "NAME_OF_MATERIAL",
+   "AMOUNT_OF_MATERIAL",
+   "UNIT_OF_MEASURE",
+   "IF_REACHED_WATER",
+   "AMOUNT_IN_WATER",
+   "UNIT_OF_MEASURE_REACH_WATER"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "started_at (occurred calendar day; exact unzoned clock retained)",
+   "reported_at (calendar day; exact unzoned clock retained)",
+   "material",
+   "volume_text",
+   "volume_gal (one positive gallon amount)",
+   "waterbody_text",
+   "discharger_name",
+   "coordinates (source DMS converted with formula)"
+  ],
+  "cannot_fill": [
+   "time zone when not supplied",
+   "end timestamp from secured flag or duration",
+   "independent verification of caller report",
+   "complete nationwide sewage inventory"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Weekly files; hourly due check, fetch at most once in seven days",
+  "history": "Annual files back to 1990; collected from 2014",
+  "license": "Federal public records; cite NRC and preserve initial-report uncertainty",
+  "legal_basis": "CWA section 311 and CERCLA section 103 for qualifying oil/hazardous-substance releases; not a blanket sewage notification requirement. EPA reporting explanation: https://www.epa.gov/emergency-response/when-are-you-required-report-oil-spill-and-hazardous-substance-release",
+  "status": "used",
+  "status_reason": "Annual files joined by NRC report number, screened for sewage/wastewater and water impact/threat, retained through outages, linked only by cited identity or unique same incident day/place/operator. NRC volume supplements a linked record only if it has none.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "File year is distinct from incident year; occurred/discovered/planned are distinct. Published contact/party fields and narrative text preserved. Raw-field declarations are in the source YAML; requested removals use the shared removal service. ALCOSAN NRC 1456581 states 15 million gallons; the newer existing ALCOSAN news record states an estimated 20 million, so both reports remain cited and the existing total is not overwritten."
  }
 ]

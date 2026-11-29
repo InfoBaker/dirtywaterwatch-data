@@ -1,0 +1,1313 @@
+{
+  "schema_version": 1,
+  "checked": "2026-11-28",
+  "about": "Operator-posted Ohio sanitary sewer overflow tables. This inventory does not establish a complete statewide operator census. Toledo, Akron and other existing Ohio CSO feeds retain their own readers.",
+  "operators": [
+    {
+      "id": "dayton",
+      "name": "City of Dayton",
+      "permit": "OH0024881",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.daytonohio.gov/DocumentCenter/View/2881/Annual-Sanitary-Sewer-Overflow-Report-2025---2026-Signed-PDF",
+          "title": "dayton.pdf",
+          "format": "epa4238",
+          "report_period": "2026"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Table 2 contains 11 satellite sewershed records without a named water; one city identifier differs from Table 1. These records remain unplaced until an exact source match is available."
+    },
+    {
+      "id": "middlefield",
+      "name": "Village of Middlefield",
+      "permit": "OH0021181",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.middlefieldohio.com/wp-content/uploads/2026/01/2025-Annual-Sanitary-Sewer-Overflow-SSO-Report-with-Notice.pdf",
+          "title": "middlefield.pdf",
+          "format": "epa4238",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "canton",
+      "name": "City of Canton",
+      "permit": "OH0024350",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://cantonohio.gov/DocumentCenter/View/356/Sanitary-Sewer-Overflow-Annual-Report-PDF?bidId=",
+          "title": "canton.pdf",
+          "format": "epa4238"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "orrville",
+      "name": "City of Orrville",
+      "permit": "OH0020371",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.orrutilities.com/sites/default/files/styles/thumbnail/public/2025%20Basement%20WW%20Overflow%20Report.pdf",
+          "title": "orrville-1.pdf",
+          "format": "epa4238",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.orrutilities.com/sanitary-sewer-overflow-report",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        }
+      ],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "wooster",
+      "name": "City of Wooster",
+      "permit": "OH0028185",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.woosteroh.com/Documents/Departments/Water%20Production%20and%20Recovery/Sanitary%20Sewer%20Overflow/2025_SSO-Report.pdf?t=202606121530060",
+          "title": "wooster-3.pdf",
+          "format": "epa4238",
+          "note": "Outfall identification or blank event table only; no annual zero claim.",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://www.woosteroh.com/Documents/Departments/Water%20Production%20and%20Recovery/Sanitary%20Sewer%20Overflow/2024_SSO-Report.pdf?t=202606121604230",
+          "title": "wooster-4.pdf",
+          "format": "epa4238",
+          "note": "Outfall identification or blank event table only; no annual zero claim.",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://www.woosteroh.com/Documents/Departments/Water%20Production%20and%20Recovery/Sanitary%20Sewer%20Overflow/2023_SSO-Report.pdf?t=202606151451180",
+          "title": "wooster-5.pdf",
+          "format": "reviewed",
+          "sha256": "511d15a743b414a4791837ca9c44ba9daa700c4b21af564c471c61c41cf8eb6b",
+          "observations_file": "oh-sso-reports/wooster-5.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://www.woosteroh.com/Documents/Departments/Water%20Production%20and%20Recovery/Sanitary%20Sewer%20Overflow/2022_SSO-Report.pdf?t=202606121606570",
+          "title": "wooster-6.pdf",
+          "format": "reviewed",
+          "sha256": "3b840ca78795927684e83bedb2bb3493108d45dd960432baead30fe5835932b0",
+          "observations_file": "oh-sso-reports/wooster-6.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://www.woosteroh.com/Documents/Departments/Water%20Production%20and%20Recovery/Sanitary%20Sewer%20Overflow/2021_SSO-Report.pdf?t=202606121607420",
+          "title": "wooster-7.pdf",
+          "format": "epa4238",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://archive.woosteroh.com/sites/default/files/2021-01/SSO_AnnualReport_2020.pdf",
+          "title": "wooster-2020.pdf",
+          "format": "reviewed",
+          "sha256": "8e3b13f7f64bc3951353fe10e95d51deff0013a12fdf6ed9a3c99cdf34f11122",
+          "observations_file": "oh-sso-reports/wooster-2020.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://archive.woosteroh.com/sites/default/files/2020-01/SSO_Annual_Report%202019.pdf",
+          "title": "wooster-2019.pdf",
+          "format": "reviewed",
+          "sha256": "4ad237905419139610e0bfc16e15919369db8a478463f5df73b57d0d6656fbe6",
+          "observations_file": "oh-sso-reports/wooster-2019.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2019"
+        },
+        {
+          "url": "https://archive.woosteroh.com/sites/default/files/2019-03/SSO_annual_report%202018_0.pdf",
+          "title": "wooster-2018.pdf",
+          "format": "reviewed",
+          "sha256": "8e5e48452b6ddb74ad3aac16a63612025686afdecc9cb75fe44942c612b92db2",
+          "observations_file": "oh-sso-reports/wooster-2018.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2018"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.woosteroh.com/departments/water/about/sanitary_sewer_overflow.php",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        },
+        {
+          "url": "https://archive.woosteroh.com/water/combined-sewer-collection-system",
+          "match": "SSO.*Annual.*Report"
+        }
+      ],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "new-concord",
+      "name": "Village of New Concord",
+      "permit": "OH0021024",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://newconcord-oh.gov/wp-content/uploads/2023/02/SSO-Annual-Report-New-Concord-2022.pdf",
+          "title": "newconcord-0.pdf",
+          "format": "reviewed",
+          "sha256": "8d5732b1c5bf1d1d507f137449b6c22b7433b4992f89e3f5b5064ba3cf6083dc",
+          "observations_file": "oh-sso-reports/newconcord-0.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2022"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://newconcord-oh.gov/water-wastewater-department/",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        }
+      ],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "mount-vernon",
+      "name": "City of Mount Vernon",
+      "permit": "OH0026662",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.mtvernonoh.gov/DocumentCenter/View/154/Sanitary-Sewer-Overflow-Annual-Report-2022-PDF",
+          "title": "mtvernon-0.pdf",
+          "format": "reviewed",
+          "sha256": "55752f4cb38248159f3618c87c0d28491599e7d75a5ebe2a3b73106ed2036005",
+          "observations_file": "oh-sso-reports/mtvernon-0.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2022"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.mtvernonoh.gov/211/Utilities",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        }
+      ],
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "elyria",
+      "name": "City of Elyria",
+      "permit": "OH0025003",
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.cityofelyria.org/wp-content/uploads/2022/03/2021-Annual-SSO-Report.pdf",
+          "title": "elyria-0.pdf",
+          "format": "reviewed",
+          "report_period": "2021",
+          "sha256": "2448b392108b414f92fb11a11e3b71aa406cce062a3ae1f9d56547f79615d6af",
+          "observations_file": "oh-sso-reports/elyria-0.json",
+          "method": "Scanned Table 2 visually transcribed and checked page by page against all 117 (2021) / 77 (2022) published rows. Overflow days/event are retained without calculating end times. Accepted only for this source hash."
+        },
+        {
+          "url": "https://www.cityofelyria.org/wp-content/uploads/2023/03/2022_Annual_SSO_Report.pdf",
+          "title": "elyria-1.pdf",
+          "format": "reviewed",
+          "report_period": "2022",
+          "sha256": "0d1b9669c3d7c432df7b483607b327f5f3c9e04e3c1e074d8a2664802cc739b0",
+          "observations_file": "oh-sso-reports/elyria-1.json",
+          "method": "Scanned Table 2 visually transcribed and checked page by page against all 117 (2021) / 77 (2022) published rows. Overflow days/event are retained without calculating end times. Accepted only for this source hash."
+        },
+        {
+          "url": "https://www.cityofelyria.org/wp-content/uploads/2024/03/2023_SSO_REPORT_FINAL.pdf",
+          "title": "elyria-2.pdf",
+          "format": "reviewed",
+          "sha256": "a925470ff5d74d1aea052e17ad97593a304b5af24e2717abf26e26c210e621b5",
+          "observations_file": "oh-sso-reports/elyria-2.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://www.cityofelyria.org/wp-content/uploads/2025/03/2024_SSO_Annual_Report.pdf",
+          "title": "elyria-3.pdf",
+          "format": "reviewed",
+          "sha256": "3659f2d0eff8826be398b03097b440d6ec7eef89a15e7216c027cbf1df3f40db",
+          "observations_file": "oh-sso-reports/elyria-3.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://www.cityofelyria.org/wp-content/uploads/2026/03/2025_SSO_Annual_Report.pdf",
+          "title": "elyria-4.pdf",
+          "format": "reviewed",
+          "sha256": "a1abc80df6b7d67deb6803f8181b60b14e6ffb35cd57d77f70152947b11267eb",
+          "observations_file": "oh-sso-reports/elyria-4.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.cityofelyria.org/department/wastewater/sanitary-sewer-overflow/",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "All posted 2021\u20132025 Table 2 rows are read. Source overflow-day counts do not supply clock starts or ends. The 2021 narrative reports reclassification of some locations as CSOs; classifications are kept as published in Table 2, without an inferred outfall crosswalk. Per-row monitoring versus visual-estimate methods are not distinguished."
+    },
+    {
+      "id": "dublin",
+      "name": "City of Dublin",
+      "permit": null,
+      "default_format": "reviewed",
+      "documents": [
+        {
+          "url": "https://dublinohiousa.gov/alpha/wp-content/uploads/2025/10/FINAL-City-of-Dublin-2024-Annual-SSO-WIB-Report.pdf",
+          "title": "dublin-0.pdf",
+          "format": "reviewed",
+          "sha256": "c808c14ed112a5c27044b535ec9391fc09599544088c53d090312cd81a46f19c",
+          "observations_file": "oh-sso-reports/dublin-0.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://dublinohiousa.gov/alpha/wp-content/uploads/2020/07/City-of-Dublin-2023-Annual-SSO-WIB-Report.pdf",
+          "title": "dublin-2.pdf",
+          "read": false,
+          "note": "Earlier cumulative table; latest posted 2024 cumulative history is read instead.",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://dublinohiousa.gov/alpha/wp-content/uploads/2023/02/2022-SSO-and-WIB-Report-Final.pdf",
+          "title": "dublin-2022.pdf",
+          "read": false,
+          "note": "Earlier cumulative table; latest posted 2024 cumulative history is read instead.",
+          "report_period": "2022"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://dublinohiousa.gov/applications-permits/water-sanitary-sewer/",
+          "match": "(?:SSO|Sanitary.*(?:Sewer|System).*Overflow).*Report|Report.*SSO"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "The 2024 report contains a cumulative 2007\u20132024 table. Earlier posted reports are retained as coverage references; their duplicate historical rows are not added again."
+    },
+    {
+      "id": "cleveland-heights",
+      "name": "City of Cleveland Heights",
+      "permit": null,
+      "default_format": "heights",
+      "documents": [
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/2469/Overflow-Spreadsheet-102417?bidId=",
+          "title": "heights-legend.pdf",
+          "format": "heights",
+          "report_period": "2017-10"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "title": "heights-2026-10.pdf",
+          "format": "heights",
+          "report_period": "2026-10"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/3585",
+          "title": "heights-2018-05.pdf",
+          "format": "heights",
+          "report_period": "2018-05"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/4010",
+          "title": "heights-2018-08.pdf",
+          "format": "heights",
+          "report_period": "2018-08"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/4211",
+          "title": "heights-2018-11.pdf",
+          "format": "heights",
+          "report_period": "2018-11"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/5407",
+          "title": "heights-2017-annual.pdf",
+          "format": "heights-annual",
+          "report_period": "2017-12"
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/5408",
+          "title": "heights-2018-annual.pdf",
+          "format": "reviewed",
+          "report_period": "2018-12",
+          "sha256": "6e60027a66e67504bd69b090f07ccf33f24305fb002074ca29f9296e86b04c3c",
+          "observations_file": "oh-sso-reports/heights-2018-annual.json",
+          "method": "Native PDF cells read by rotated table coordinates; sample pages and discrepant summary rows visually checked. Every site count reconciles to the printed summary except the two declared source discrepancies. Compound rain-date columns remain one indication with both dates retained.",
+          "review_issues": [
+            {
+              "site": "CH-1",
+              "source_summary": 1,
+              "dated_affirmative_cells": 2,
+              "reason": "Two dated Yes cells conflict with the stated total of one."
+            },
+            {
+              "site": "CH-11",
+              "source_summary": 0,
+              "dated_affirmative_cells": 1,
+              "reason": "The April 15 Yes cell conflicts with the stated total of zero."
+            }
+          ]
+        },
+        {
+          "url": "https://www.clevelandheights.gov/DocumentCenter/View/3481",
+          "title": "heights-2018-04.pdf",
+          "format": "heights",
+          "report_period": "2018-04"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.clevelandheights.gov/556/Sewer-Partial-Consent-Decree-Information",
+          "match": "Overflow.*Monitoring.*Report|SSO Report|20\\d{2} Annual Report"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "Cumulative monthly matrices and the 2017/2018 annual activation matrices are read. Rain-event dates are associated monitoring dates, not measured discharge starts. Undefined monthly cells and annual summary discrepancies remain review issues. CH-14 is a confirmed sanitary flow divider, retained as non-discharge evidence. Annual and monthly corrections can disagree; dates are not merged by proximity.",
+      "sites": {
+        "CH-1": {
+          "site_name": "FAIRMOUNT AT NORTH WOODLAND (3041)",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-3": {
+          "site_name": "FAIRMOUNT AT WELLINGTON (NORTH SIDE)",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-4": {
+          "site_name": "FAIRMOUNT AT DARTMOOR (NORTH SIDE)",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-33": {
+          "site_name": "FAIRMOUNT AT FAIRFAX",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-36": {
+          "site_name": "NORTH PARK AND COVENTRY (NORTHEAST CORNER)",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-37": {
+          "site_name": "FAIRFAX AT NORTH PARK (NORTHWEST CORNER)",
+          "water": "Doan Brook",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-38": {
+          "site_name": "FAIRMOUNT AT MARLBORO",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-39": {
+          "site_name": "3012 NORTH WOODLAND",
+          "water": "Doan Brook",
+          "page": 5,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-32": {
+          "site_name": "FAIRMOUNT AT ARLINGTON",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-9": {
+          "site_name": "BRADFORD AT LEE",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-13": {
+          "site_name": "HAMPSHIRE LANE AT EUCLID HEIGHTS",
+          "water": "DOAN BROOK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-10": {
+          "site_name": "HAMPSHIRE LANE AT MAYFIELD (NORTH VAULT)",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-11": {
+          "site_name": "HAMPSHIRE LANE AT MAYFIELD (SOUTH VAULT)",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-17": {
+          "site_name": "1685 CUMBERLAND",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-23": {
+          "site_name": "2828 BERKSHIRE",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-24": {
+          "site_name": "3003 EUCLID HEIGHTS",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-25": {
+          "site_name": "CUMBERLAND AT SOMERTON",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-26": {
+          "site_name": "EUCLID HEIGHTS AT CUMBERLAND",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-28": {
+          "site_name": "EUCLID HEIGHTS AT LEE",
+          "water": "DUGWAY CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-22": {
+          "site_name": "2225 NOBLE ROAD",
+          "water": "NINE MILE CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        },
+        "CH-27": {
+          "site_name": "QUILLIAMS - NORTH OF RANDOLPH",
+          "water": "NINE MILE CREEK - MAIN BRANCH",
+          "page": 6,
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/24779/October-2026-Overflow-Monitoring-Report?bidId=",
+          "note": "Exact matrix site joined to the named location in the October 2026 work-order location list. Both vaults at Hampshire/Mayfield and both sides at Fairmount/Woodland name the same receiving water. No work-order clock time is used as an overflow time."
+        }
+      },
+      "non_discharge_sites": {
+        "CH-14": {
+          "site_name": "DERBYSHIRE AT EUCLID HEIGHTS",
+          "reason": "The 2017 annual report says field investigation determined this structure is a sanitary flow divider, not an SSO. We retain the monitoring indication as non-discharge evidence.",
+          "source_url": "https://www.clevelandheights.gov/DocumentCenter/View/5407",
+          "page": 9
+        }
+      }
+    },
+    {
+      "id": "cincinnati",
+      "name": "Metropolitan Sewer District of Greater Cincinnati",
+      "permit": "OH0105457",
+      "default_format": "cincinnati",
+      "documents": [
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2026.pdf",
+          "title": "cincinnati-q3-2026.pdf",
+          "format": "reviewed",
+          "sha256": "f2985f4f333b9a89ae123e8875f5c361fa7ed88abc0c80394fac2aab48db10e5",
+          "observations_file": "oh-sso-reports/cincinnati-q3-2026.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "review_issues": [
+            {
+              "page": 38,
+              "reason": "One notification has placeholder discharge date 01/01/1970; excluded from dated records."
+            },
+            {
+              "page": 130,
+              "reason": "One notification dated 09/08/2026 has a blank location; excluded from dated records."
+            }
+          ],
+          "report_period": "2026"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2026.pdf",
+          "title": "2nd Quarter - 2026",
+          "format": "cincinnati",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2026.pdf",
+          "title": "1st Quarter - 2026",
+          "format": "cincinnati",
+          "report_period": "2026"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2025.pdf",
+          "title": "4th Quarter - 2025",
+          "format": "reviewed",
+          "report_period": "2025-Q4",
+          "sha256": "20d9610df152cb968fb0c635e0dc77cc11f4bcbc4fdf6aec3998cad72bc73f73",
+          "observations_file": "oh-sso-reports/cincinnati-CD_Q4_2025.json",
+          "method": "All published unauthorized-discharge table pages visually checked against source PDF. Repeated notifications keep original discharge dates and are not new episodes. Accepted only for this source hash.",
+          "review_issues": [
+            {
+              "page": 53,
+              "source_text": "CSO-TEST | 12/30/2025 | 12/30/2025 | MSD",
+              "reason": "Location is labelled TEST; excluded pending confirmation of an actual overflow."
+            }
+          ]
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2025.pdf",
+          "title": "3rd Quarter - 2025",
+          "format": "reviewed",
+          "report_period": "2025-Q3",
+          "sha256": "7d7a1debc0d5d81a696db1558397c5021c1bbbf2e9b0db0c78a7b59945fde62e",
+          "observations_file": "oh-sso-reports/cincinnati-CD_Q3_2025.json",
+          "method": "All published unauthorized-discharge table pages visually checked against source PDF. Repeated notifications keep original discharge dates and are not new episodes. Accepted only for this source hash."
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2025.pdf",
+          "title": "2nd Quarter - 2025",
+          "format": "reviewed",
+          "report_period": "2025-Q2",
+          "sha256": "dafadcd76e67f7966198e28dd63607076ad14de7c260832a36691e87a0cf45a1",
+          "observations_file": "oh-sso-reports/cincinnati-CD_Q2_2025.json",
+          "method": "All published unauthorized-discharge table pages visually checked against source PDF. Repeated notifications keep original discharge dates and are not new episodes. Accepted only for this source hash."
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2025.pdf",
+          "title": "1st Quarter - 2025",
+          "format": "reviewed",
+          "report_period": "2025-Q1",
+          "sha256": "ce9b22c536544fc402d3e5e0f8dde974cd46e32f742ff7c128af473741144fc5",
+          "observations_file": "oh-sso-reports/cincinnati-CD_Q1_2025.json",
+          "method": "All published unauthorized-discharge table pages visually checked against source PDF. Repeated notifications keep original discharge dates and are not new episodes. Accepted only for this source hash.",
+          "review_issues": [
+            {
+              "page": 43,
+              "reason": "February cover names an unauthorized-discharge attachment, but the next page begins SBU investigations; no February unauthorized-discharge table is present."
+            }
+          ]
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2024.pdf",
+          "title": "4th Quarter - 2024",
+          "format": "cincinnati",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2024.pdf",
+          "title": "3rd Quarter - 2024",
+          "format": "cincinnati",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2024.pdf",
+          "title": "2nd Quarter - 2024",
+          "format": "cincinnati",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2024.pdf",
+          "title": "1st Quarter - 2024",
+          "format": "cincinnati",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2023.pdf",
+          "title": "4th Quarter - 2023",
+          "format": "cincinnati",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2023.pdf",
+          "title": "3rd Quarter - 2023",
+          "format": "cincinnati",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2023.pdf",
+          "title": "2nd Quarter - 2023",
+          "format": "cincinnati",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2023.pdf",
+          "title": "1st Quarter - 2023",
+          "format": "cincinnati",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2022.pdf",
+          "title": "4th Quarter - 2022",
+          "format": "cincinnati",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2022.pdf",
+          "title": "3rd Quarter - 2022",
+          "format": "cincinnati",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2022.pdf",
+          "title": "2nd Quarter - 2022",
+          "format": "cincinnati",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2022.pdf",
+          "title": "1st Quarter - 2022",
+          "format": "cincinnati",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2021.pdf",
+          "title": "4th Quarter - 2021",
+          "format": "cincinnati",
+          "report_period": "2021"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2021.pdf",
+          "title": "3rd Quarter - 2021",
+          "format": "cincinnati",
+          "report_period": "2021"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2021.pdf",
+          "title": "2nd Quarter - 2021",
+          "format": "cincinnati",
+          "report_period": "2021"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2021.pdf",
+          "title": "1st Quarter - 2021",
+          "format": "cincinnati",
+          "report_period": "2021"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2020.pdf",
+          "title": "4th Quarter - 2020",
+          "format": "cincinnati",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2020.pdf",
+          "title": "3rd Quarter - 2020",
+          "format": "cincinnati",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2020.pdf",
+          "title": "2nd Quarter - 2020",
+          "format": "cincinnati",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2020.pdf",
+          "title": "1st Quarter - 2020",
+          "format": "cincinnati",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2019.pdf",
+          "title": "4th Quarter - 2019",
+          "format": "cincinnati",
+          "report_period": "2019"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2019.pdf",
+          "title": "3rd Quarter - 2019",
+          "format": "cincinnati",
+          "report_period": "2019"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2019.pdf",
+          "title": "2nd Quarter - 2019",
+          "format": "cincinnati",
+          "report_period": "2019"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2019.pdf",
+          "title": "1st Quarter - 2019",
+          "format": "cincinnati",
+          "report_period": "2019"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2018.pdf",
+          "title": "4th Quarter - 2018",
+          "format": "cincinnati",
+          "report_period": "2018"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2018.pdf",
+          "title": "2nd Quarter - 2018",
+          "format": "cincinnati",
+          "report_period": "2018"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2018.pdf",
+          "title": "1st Quarter - 2018",
+          "format": "cincinnati",
+          "report_period": "2018"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2017.pdf",
+          "title": "4th Quarter - 2017",
+          "format": "cincinnati",
+          "report_period": "2017"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2017.pdf",
+          "title": "2nd Quarter - 2017",
+          "format": "cincinnati",
+          "report_period": "2017"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2017.pdf",
+          "title": "1st Quarter - 2017",
+          "format": "cincinnati",
+          "report_period": "2017"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2016.pdf",
+          "title": "4th Quarter - 2016",
+          "format": "cincinnati",
+          "report_period": "2016"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2016.pdf",
+          "title": "3rd Quarter - 2016",
+          "format": "cincinnati",
+          "report_period": "2016"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2016.pdf",
+          "title": "2nd Quarter - 2016",
+          "format": "cincinnati",
+          "report_period": "2016"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2016.pdf",
+          "title": "1st Quarter - 2016",
+          "format": "cincinnati",
+          "report_period": "2016"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2015.pdf",
+          "title": "4th Quarter - 2015",
+          "format": "cincinnati",
+          "report_period": "2015"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2015.pdf",
+          "title": "3rd Quarter - 2015",
+          "format": "cincinnati",
+          "report_period": "2015"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2015.pdf",
+          "title": "2nd Quarter - 2015",
+          "format": "cincinnati",
+          "report_period": "2015"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2015.pdf",
+          "title": "1st Quarter - 2015",
+          "format": "cincinnati",
+          "report_period": "2015"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2014.pdf",
+          "title": "4th Quarter - 2014",
+          "format": "cincinnati",
+          "report_period": "2014"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2014.pdf",
+          "title": "3rd Quarter - 2014",
+          "format": "cincinnati",
+          "report_period": "2014"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2014.pdf",
+          "title": "2nd Quarter - 2014",
+          "format": "cincinnati",
+          "report_period": "2014"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2014.pdf",
+          "title": "1st Quarter - 2014",
+          "format": "cincinnati",
+          "report_period": "2014"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2013.pdf",
+          "title": "4th Quarter - 2013",
+          "format": "cincinnati",
+          "report_period": "2013"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2013.pdf",
+          "title": "3rd Quarter - 2013",
+          "format": "cincinnati",
+          "report_period": "2013"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2013.pdf",
+          "title": "2nd Quarter - 2013",
+          "format": "cincinnati",
+          "report_period": "2013"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2013.pdf",
+          "title": "1st Quarter - 2013",
+          "format": "cincinnati",
+          "report_period": "2013"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q4_2012.pdf",
+          "title": "4th Quarter - 2012",
+          "format": "cincinnati",
+          "report_period": "2012"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q3_2012.pdf",
+          "title": "3rd Quarter - 2012",
+          "format": "cincinnati",
+          "report_period": "2012"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q2_2012.pdf",
+          "title": "2nd Quarter - 2012",
+          "format": "cincinnati",
+          "report_period": "2012"
+        },
+        {
+          "url": "https://msdgc.org/sites/default/assets/downloads/programs/Progress/Consent_Decree_Quarterly_Reports/CD_Q1_2012.pdf",
+          "title": "1st Quarter - 2012",
+          "format": "cincinnati",
+          "report_period": "2012"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/",
+          "match": "CD_Q[1-4]_20\\d\\d\\.pdf"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "All unauthorized-discharge tables present in the four 2025 quarters and Q3 2026 are read. Q1 2025 omits the February notification attachment. Earlier quarters and Q1/Q2 2026 still require checked scan extraction; unreviewed scans fail explicitly and retain prior records. Notifications do not provide dependable water, volume, cause or end times."
+    },
+    {
+      "id": "allen-county",
+      "name": "Allen County Sanitary Engineering, Shawnee II",
+      "permit": "OH0023850",
+      "default_format": "reviewed",
+      "documents": [
+        {
+          "url": "https://allencountyohio.com/wp-content/uploads/2026/02/SSO-Country-Club-Report-Feb.-2022-1.xlsx",
+          "title": "allen-6.xlsx",
+          "format": "reviewed",
+          "sha256": "01f8d4cfb8e833588f71fbfff673f68b31c48f20c35501002a7fe71300ce92e3",
+          "observations_file": "oh-sso-reports/allen-6.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://allencountyohio.com/wp-content/uploads/2026/02/bypass-data-March-2023-1.xls",
+          "title": "allen-7.xls",
+          "format": "reviewed",
+          "sha256": "d60ff52a4c5cb95afcd21ae4fda92df2a4f3c88aa8ba5c41d6fa08c3a0f18add",
+          "observations_file": "oh-sso-reports/allen-7.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://allencountyohio.com/wp-content/uploads/2026/02/bypass-data-December-2024.xls",
+          "title": "allen-8.xls",
+          "format": "reviewed",
+          "sha256": "46304f9ef4d0b1f28f681e64361e20ff65a45398a47db5d8ce53a03685a07a60",
+          "observations_file": "oh-sso-reports/allen-8.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://allencountyohio.com/wp-content/uploads/2026/02/bypass-data-April-2025.xls",
+          "title": "allen-9.xls",
+          "format": "reviewed",
+          "sha256": "873a15d95f0508074cfe5e80a1902934899dc3e978f96a367e677fcbb743e272",
+          "observations_file": "oh-sso-reports/allen-9.json",
+          "method": "Source table extraction checked against PDF pages or workbook cells; accepted only for the cited document hash.",
+          "report_period": "2025"
+        },
+        {
+          "url": "https://drive.usercontent.google.com/uc?id=1G2lS8LluFK4PERsjNJcZVCyGo6xJMkF9&export=download",
+          "title": "allen-public-1.xlsx",
+          "format": "reviewed",
+          "sha256": "6294b72211c6169085ec9ff234766a7ca8b814e8f004164c8bec5059b4654375",
+          "observations_file": "oh-sso-reports/allen-public-1.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2018-11"
+        },
+        {
+          "url": "https://drive.usercontent.google.com/uc?id=1FNMqgObxcqJK7JZVOfJbvNfMtVrGeVwf&export=download",
+          "title": "allen-public-2.xlsx",
+          "format": "reviewed",
+          "sha256": "d7e0f22a4480b1590e4db1cf3dc442ac75167e3af83b605b45b45cb1ebce3143",
+          "observations_file": "oh-sso-reports/allen-public-2.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2019-03"
+        },
+        {
+          "url": "https://docs.google.com/spreadsheets/d/12DiCqdczLgsfDMaREYFoROpUPXvRNUTR/export?format=xlsx",
+          "title": "allen-public-3.xlsx",
+          "format": "reviewed",
+          "sha256": "c9c29e1b9d0ec7d96055a126f2aff492e7ebe9fd040f7f2e7272f8f5ae522ce9",
+          "observations_file": "oh-sso-reports/allen-public-3.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2020-02"
+        },
+        {
+          "url": "https://docs.google.com/spreadsheets/d/1bi-OJeFZ5Z4vVw3MUdBai6s5ybRBX5YT/export?format=xlsx",
+          "title": "allen-public-4.xlsx",
+          "format": "reviewed",
+          "sha256": "0d5bf5c7296149132676a8c63679404fbc14505f0f4df956d6ab2d636f47db2e",
+          "observations_file": "oh-sso-reports/allen-public-4.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2020-08"
+        },
+        {
+          "url": "https://docs.google.com/spreadsheets/d/1iInGGqRZxuKO0pYLqZVwhOnAQoVIaZU1/export?format=xlsx",
+          "title": "allen-public-5.xlsx",
+          "format": "reviewed",
+          "sha256": "27810ffbf89f2efd56dca1982457e9d6af06a18f83f704d4246c3e5a400102b0",
+          "observations_file": "oh-sso-reports/allen-public-5.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2021-06"
+        },
+        {
+          "url": "https://www.allencountyohio.com/wp-content/uploads/2017/05/Shawnee-sso-5-day-3-10-16.pdf",
+          "title": "allen-2016.pdf",
+          "format": "reviewed",
+          "sha256": "a1609311024b53abe599240b08d1101a7351e7bd22b2f19c2d763f04408d1257",
+          "observations_file": "oh-sso-reports/allen-2016.json",
+          "method": "Checked source cells; hash-bound transcription.",
+          "report_period": "2016-03"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://allencountyohio.com/sanitary-engineering/public-information/reports/",
+          "match": "SSO Report|bypass-data"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "Posted snapshots cover individual months, not full years. All five public Drive/Sheets workbooks, the 2022\u20132025 snapshots and the 2016 five-day form are read. No water is named in the spreadsheet event cells; the 2016 form names Ottawa River. Two continuous February 2020 daily rows form one event with the source total."
+    },
+    {
+      "id": "montgomery-county",
+      "name": "Montgomery County",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.mcohio.org/DocumentCenter/View/8092/2025-Annual-OEPA-Sanitary-Sewer-Overflow-and-Water-in-Basement-Report-PDF?bidId=",
+          "title": "montgomery.pdf",
+          "format": "epa4238",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Report download refused from this Mac and every proxy tier; no event count established.",
+      "homepage": "https://www.mcohio.org/Archive/40"
+    },
+    {
+      "id": "newark",
+      "name": "City of Newark",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.newarkohio.gov/wp-content/uploads/2024-SSO-Report.pdf",
+          "title": "newark.pdf",
+          "format": "epa4238",
+          "report_period": "2024"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "The posted 2024 file is a filing cover. No dated SSO event table is included; a blank attachment field is not a zero-overflow statement.",
+      "homepage": "https://www.newarkohio.gov/wp-content/uploads/2024-SSO-Report.pdf"
+    },
+    {
+      "id": "dover",
+      "name": "City of Dover",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2020%20Sanitary%20Sewer%20Overflow%20Annual%20Report.pdf",
+          "title": "dover-1.pdf",
+          "format": "epa4238",
+          "report_period": "2020"
+        },
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2021%20Sanitary%20Sewer%20Overflow%20Annual%20Report",
+          "title": "dover-2.pdf",
+          "format": "epa4238",
+          "report_period": "2021"
+        },
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2022%20Sanitary%20Sewer%20Overflow%20Annual%20Report",
+          "title": "dover-3.pdf",
+          "format": "epa4238",
+          "report_period": "2022"
+        },
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2023%20Sanitary%20Sewer%20Overflow%20Annual%20Report",
+          "title": "dover-4.pdf",
+          "format": "epa4238",
+          "report_period": "2023"
+        },
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2024%20Sanitary%20Sewer%20Overflow%20Annual%20Report",
+          "title": "dover-6.pdf",
+          "format": "epa4238",
+          "report_period": "2024"
+        },
+        {
+          "url": "https://www.doverohio.com/media/Sanitary%20Sewer%20Overflow%20Report/2025%20Sanitary%20Sewer%20Overflow%20Annual%20Report",
+          "title": "dover-7.pdf",
+          "format": "epa4238",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Posted 2020\u20132025 reports are filing covers without the referenced event spreadsheets.",
+      "homepage": "https://www.doverohio.com/sanitary-sewer-overflow-report"
+    },
+    {
+      "id": "fremont",
+      "name": "City of Fremont",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.fremontohio.org/wp-content/uploads/2024/01/2023-SSO-Annual-Report.pdf",
+          "title": "fremont-78.pdf",
+          "format": "epa4238",
+          "report_period": "2023"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "The 2023 SSO file is a filing cover without the event spreadsheet. CSO notices remain with oh-fremont-cso-notices.",
+      "homepage": "https://www.fremontohio.org/departments/water-reclamation-center/"
+    },
+    {
+      "id": "willoughby-eastlake",
+      "name": "Willoughby-Eastlake",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://eastlakeohio.com/wp-content/uploads/2022/03/Annual-SSO-Report-Submittal.pdf",
+          "title": "eastlake.pdf",
+          "format": "epa4238",
+          "report_period": "2022"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Posted 2021 filing cover references an SSO workbook, but no event table is included.",
+      "homepage": "https://eastlakeohio.com/wp-content/uploads/2022/03/Annual-SSO-Report-Submittal.pdf"
+    },
+    {
+      "id": "east-palestine",
+      "name": "Village of East Palestine",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://eastpalestine-oh.gov/wp-content/uploads/2025-SSO.pdf",
+          "title": "palestine.pdf",
+          "format": "epa4238",
+          "report_period": "2025"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Posted 2025 filing cover does not include the event workbook.",
+      "homepage": "https://eastpalestine-oh.gov/wp-content/uploads/2025-SSO.pdf"
+    },
+    {
+      "id": "amherst",
+      "name": "City of Amherst",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://amherstohio.org/wp-content/uploads/2022-Sanitary-System-Overflow-WIB-Occurrence-Report.pdf",
+          "title": "amherst.pdf",
+          "format": "epa4238",
+          "report_period": "2022"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "The 2022 file contains an outfall inventory and basement records, but no SSO Table 2 event table.",
+      "homepage": "https://amherstohio.org/wp-content/uploads/2022-Sanitary-System-Overflow-WIB-Occurrence-Report.pdf"
+    },
+    {
+      "id": "new-carlisle",
+      "name": "City of New Carlisle",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://newcarlisleohio.gov/notices/sanitary-sewer-overflow-annual-report/",
+          "title": "newcarlisle-sso.html",
+          "format": "epa4238"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "The 2025 filing cover says the full report is available at the Water Reclamation Plant by request.",
+      "homepage": "https://newcarlisleohio.gov/document-category/info/"
+    },
+    {
+      "id": "geneva",
+      "name": "City of Geneva",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://genevaohio.gov/pdfs/WateWater/SSO-Report-for-2016.pdf",
+          "title": "geneva-0.pdf",
+          "format": "epa4238",
+          "report_period": "2016"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Published 2016 report URL returns a missing-page response.",
+      "homepage": "https://genevaohio.gov/waste-water/"
+    },
+    {
+      "id": "versailles",
+      "name": "Village of Versailles",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://versaillesoh.com/sites/default/files/2024%20Sanitary%20Sewer%20Annual%20Report.pdf",
+          "title": "versailles.pdf",
+          "format": "epa4238",
+          "report_period": "2024"
+        }
+      ],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Published 2024 URL returned an empty redirect; no event table read.",
+      "homepage": "https://versaillesoh.com/sites/default/files/2024%20Sanitary%20Sewer%20Annual%20Report.pdf"
+    },
+    {
+      "id": "licking-regional",
+      "name": "Licking Regional Water District",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "The wastewater page offers the 2025 report through customer service; no public download located.",
+      "homepage": "https://www.lickingregionalwater.gov/wastewater-system"
+    },
+    {
+      "id": "salem",
+      "name": "City of Salem",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Utilities page answered, but no dated SSO report download was located.",
+      "homepage": "https://cityofsalemohio.org/utilities/"
+    },
+    {
+      "id": "sidney",
+      "name": "City of Sidney",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [],
+      "indexes": [],
+      "checked": "2026-11-28",
+      "coverage_note": "Archive page answered on Nov. 28, 2026; no SSO report category or dated table link was located.",
+      "homepage": "https://www.sidneyoh.com/Archive.aspx"
+    },
+    {
+      "id": "zanesville",
+      "name": "City of Zanesville",
+      "permit": null,
+      "default_format": "epa4238",
+      "documents": [
+        {
+          "url": "https://www.coz.org/DocumentCenter/View/1040/Sanitary-Sewer-Overflow-Annual-Report-2023",
+          "title": "zanesville-2023.pdf",
+          "format": "epa4238",
+          "report_period": "2023"
+        }
+      ],
+      "indexes": [
+        {
+          "url": "https://www.coz.org/222/Community-Notices",
+          "match": "Sanitary.*Sewer.*Overflow.*Annual.*Report"
+        }
+      ],
+      "checked": "2026-11-28",
+      "coverage_note": "The 2023 annual report download answers, but contains only the filing cover and no event table.",
+      "homepage": "https://www.coz.org/222/Community-Notices"
+    }
+  ]
+}

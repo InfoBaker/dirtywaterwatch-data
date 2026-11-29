@@ -8,11 +8,12 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
+SOURCES = {'oh-operator-sso-reports', 'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
            'oh-akron-cso-notifications', 'oh-toledo-cso',
-           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices'}
+           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices',
+           'oh-lima-cso-activity', 'oh-middletown-overflow-notifications'}
 PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0023833', 'OH0027740',
-           'OH0031062', 'OH0024899', 'OH0027332'}
+           'OH0031062', 'OH0024899', 'OH0027332', 'OH0026069', 'OH0026522'}
 ZONE = ZoneInfo('America/New_York')
 ALIAS_URL = ('https://www.neorsd.org/I_Library.php?SOURCE=library/RY2025%20CSO%20Notification%20Rule%20'
              'Annual%20Notice_FINAL.pdf&a=download_file&LIBRARY_RECORD_ID=8180')
@@ -55,6 +56,8 @@ def instant(e):
 
 
 def same_water(a,b):
+    if ((a.get('raw') or {}).get('reached_water') is False) != ((b.get('raw') or {}).get('reached_water') is False):
+        return False
     x,y=a.get('waterbody_text'),b.get('waterbody_text')
     def named(v):
         v=v.strip().casefold()
@@ -69,8 +72,10 @@ def same_water(a,b):
 
 def find_duplicates(events):
     groups, months = defaultdict(list), defaultdict(list)
+    operator_permits = {e.get('npdes_permit') for e in events
+                        if e.get('source_id') in SOURCES and e.get('npdes_permit')}
     for e in events:
-        if e.get('_fixture') or e.get('duplicate_of') or not managed(e) or e.get('event_type') not in {'cso','sso','bypass','blended','plant_bypass'}:
+        if e.get('_fixture') or e.get('duplicate_of') or not (managed(e) or e.get('npdes_permit') in operator_permits) or e.get('event_type') not in {'cso','sso','bypass','blended','plant_bypass'}:
             continue
         p, d = place(e), date(e)
         if p is None or d is None:
@@ -86,6 +91,15 @@ def find_duplicates(events):
                and ('echo' in str(e.get('source_id')) or str(e.get('source_id')).startswith('oh-'))]
         for c in city:
             c.setdefault('raw',{}).pop('related_monthly_records',None)
+            c['raw'].pop('related_poll_records',None)
+            if c.get('source_id') == 'oh-operator-sso-reports':
+                polls = [e for e in other if e.get('source_id') == 'oh-msdgc-cso-activity-map'
+                         and e.get('time_precision') == 'poll' and same_water(e,c)]
+                if polls:
+                    c['raw']['related_poll_records'] = [
+                        {'event_id':e['event_id'], 'source_url':e.get('source_url'),
+                         'basis':'Same permit, outfall and local day; a polling observation is not enough to establish the same overflow episode.'}
+                        for e in polls]
             if months[(p,d[:7])]:
                 c['raw']['related_monthly_records']=[{'event_id':m['event_id'],
                     'source_url':m.get('source_url'), 'basis':'Same permit, outfall and month; monthly aggregate, not an individual event.'}
@@ -93,9 +107,22 @@ def find_duplicates(events):
         candidates={}
         for e in other:
             matches=[c for c in city if same_water(e,c) and instant(e) is not None and instant(e)==instant(c)]
+            if not matches and e.get('source_id') == 'oh-msdgc-cso-activity-map' and e.get('time_precision') == 'poll':
+                # A poll is an observation, not a source clock start. Only an
+                # explicitly bounded report can establish that it is a copy.
+                for c in city:
+                    if c.get('source_id') != 'oh-operator-sso-reports' or not c.get('ended_at') or instant(c) is None or not same_water(e,c):
+                        continue
+                    try:
+                        poll = datetime.fromisoformat(e['started_at'].replace('Z','+00:00'))
+                        end = datetime.fromisoformat(c['ended_at'].replace('Z','+00:00'))
+                        if poll.tzinfo and end.tzinfo and instant(c) <= poll.timestamp() <= end.timestamp():
+                            matches.append(c)
+                    except (ValueError, TypeError):
+                        continue
             if not matches and len(city)==1:
                 c=city[0]
-                if same_water(e,c) and (e.get('time_precision')=='day' or c.get('time_precision')=='day'):
+                if e.get('time_precision') != 'poll' and same_water(e,c) and (e.get('time_precision')=='day' or c.get('time_precision')=='day'):
                     matches=[c]
             if len(matches)==1:
                 candidates[e['event_id']]=(e,matches[0])

@@ -11598,6 +11598,88 @@
   "area": "federal"
  },
  {
+  "id": "fed-nrc-incidents",
+  "name": "U.S. Coast Guard National Response Center public incident files: sewage and wastewater",
+  "jurisdiction": "US",
+  "operator": "U.S. Coast Guard National Response Center",
+  "operator_type": "federal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": "Nationwide; the water named by each report",
+  "water_slugs": [],
+  "url": "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx",
+  "access": [
+   "xlsx"
+  ],
+  "access_detail": "Annual public XLSX files and DataDictionary.xlsx linked at https://nrc.uscg.mil/. Join five tables by SEQNOS. All 2014–2026 files answered directly through the required development proxy helper on 2026-11-28.",
+  "machine_readable": true,
+  "sample_record": {
+   "SEQNOS": "1456581",
+   "LOCATION_STATE": "PA",
+   "LOCATION_NEAREST_CITY": "PITTSBURGH",
+   "INCIDENT_DATE_TIME": "3/6/2026 18:00",
+   "INCIDENT_DTG": "OCCURRED",
+   "NAME_OF_MATERIAL": "RAW SEWAGE",
+   "AMOUNT_OF_MATERIAL": "15000000",
+   "UNIT_OF_MEASURE": "GALLON(S)",
+   "BODY_OF_WATER": "OHIO RIVER",
+   "RESPONSIBLE_COMPANY": "ALLEGHENY COUNTY SANITARY AUTHORITY"
+  },
+  "fields": [
+   "SEQNOS",
+   "DATE_TIME_RECEIVED",
+   "INCIDENT_DATE_TIME",
+   "INCIDENT_DTG",
+   "DESCRIPTION_OF_INCIDENT",
+   "INCIDENT_CAUSE",
+   "LOCATION_STATE",
+   "LOCATION_NEAREST_CITY",
+   "LOCATION_ADDRESS",
+   "RESPONSIBLE_COMPANY",
+   "BODY_OF_WATER",
+   "TRIBUTARY_OF",
+   "RELEASE_SECURED",
+   "ESTIMATED_DURATION_OF_RELEASE",
+   "NAME_OF_MATERIAL",
+   "AMOUNT_OF_MATERIAL",
+   "UNIT_OF_MEASURE",
+   "IF_REACHED_WATER",
+   "AMOUNT_IN_WATER",
+   "UNIT_OF_MEASURE_REACH_WATER"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "started_at (occurred calendar day; exact unzoned clock retained)",
+   "reported_at (calendar day; exact unzoned clock retained)",
+   "material",
+   "volume_text",
+   "volume_gal (one positive gallon amount)",
+   "waterbody_text",
+   "discharger_name",
+   "coordinates (source DMS converted with formula)"
+  ],
+  "cannot_fill": [
+   "time zone when not supplied",
+   "end timestamp from secured flag or duration",
+   "independent verification of caller report",
+   "complete nationwide sewage inventory"
+  ],
+  "has_coordinates": true,
+  "has_outfall_ids": false,
+  "cadence": "Weekly files; hourly due check, fetch at most once in seven days",
+  "history": "Annual files back to 1990; collected from 2014",
+  "license": "Federal public records; cite NRC and preserve initial-report uncertainty",
+  "legal_basis": "CWA section 311 and CERCLA section 103 for qualifying oil/hazardous-substance releases; not a blanket sewage notification requirement. EPA reporting explanation: https://www.epa.gov/emergency-response/when-are-you-required-report-oil-spill-and-hazardous-substance-release",
+  "status": "used",
+  "status_reason": "Annual files joined by NRC report number, screened for sewage/wastewater and water impact/threat, retained through outages, linked only by cited identity or unique same incident day/place/operator. NRC volume supplements a linked record only if it has none.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "File year is distinct from incident year; occurred/discovered/planned are distinct. Published contact/party fields and narrative text preserved. Raw-field declarations are in the source YAML; requested removals use the shared removal service. ALCOSAN NRC 1456581 states 15 million gallons; the newer existing ALCOSAN news record states an estimated 20 million, so both reports remain cited and the existing total is not overwritten.",
+  "area": "federal"
+ },
+ {
   "id": "ma-law-gl-c21-s43a",
   "name": "M.G.L. c. 21, s. 43A as inserted by St. 2020, c. 322 ('An Act promoting awareness of sewage pollution in public waters')",
   "jurisdiction": "MA",
@@ -41310,6 +41392,149 @@
   "area": "pa"
  },
  {
+  "id": "pa-dep-wms-violations",
+  "name": "Pennsylvania DEP wastewater facility violations",
+  "jurisdiction": "PA",
+  "operator": "Pennsylvania Department of Environmental Protection",
+  "operator_type": "state_agency",
+  "role": "events",
+  "event_types": [
+   "sso",
+   "bypass",
+   "unknown"
+  ],
+  "waters_covered": "Pennsylvania; incident water not supplied",
+  "water_slugs": [],
+  "url": "http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/WMS_Violations_ext",
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Public HTTP SSRS CSV, statewide annual default-water-program reports from 2024, all facility kinds/statuses and both inspection categories. Selects explicit SSO and sewage discharge categories plus sewage-facility bypass/unpermitted discharge. Excludes management-only CSO violations. Keeps original rows and stable violation IDs; dates are day precision in America/New_York. Links compatible EPA/operator copies; multiple regulatory citations for one inspection/facility/date are grouped as our interpretation.",
+  "machine_readable": true,
+  "fields": [
+   "VIOLATION_ID",
+   "VIOLATION_DATE",
+   "VIOLATION_TYPE",
+   "VIOLATION_TYPE_DESCRIPTION",
+   "RESOLVED_DATE",
+   "PERMIT",
+   "FACILITY",
+   "FACILITY_KIND",
+   "PRMRY_FAC_ID",
+   "CLNT_ID",
+   "CLIENT",
+   "SITE_ID",
+   "SITE_NAME",
+   "INSPECTION_ID",
+   "DATE_INSPECTED",
+   "INSPECTION_RESULT_DESC"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "npdes_permit",
+   "discharger_name",
+   "time_precision",
+   "fetched_at",
+   "source_url",
+   "authority",
+   "raw",
+   "started_at (violation date)",
+   "source_end_date (regulatory resolution only)"
+  ],
+  "cannot_fill": [
+   "receiving water",
+   "outfall",
+   "coordinates",
+   "volume",
+   "cause",
+   "incident narrative",
+   "confirmed discharge end",
+   "publication or receipt date"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "Recent periods checked every six hours; historical periods monthly. Reports may lag occurrences.",
+  "history": "Annual exports from 2024; retained history survives failures.",
+  "license": "Public agency records; cite Pennsylvania DEP.",
+  "legal_basis": "Regulatory reports submitted to DEP; the report server is not a public-notice channel named by the reviewed law or permits.",
+  "status": "used",
+  "status_reason": "Public HTTP SSRS CSV, statewide annual default-water-program reports from 2024, all facility kinds/statuses and both inspection categories. Selects explicit SSO and sewage discharge categories plus sewage-facility bypass/unpermitted discharge. Excludes management-only CSO violations. Keeps original rows and stable violation IDs; dates are day precision in America/New_York. Links compatible EPA/operator copies; multiple regulatory citations for one inspection/facility/date are grouped as our interpretation.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Answers via the data-centre proxy; refused directly from the Mac in the access audit. Production runner uses plain HTTP. HTTPS times out. Public text is retained and dedicated regulated-client identifier keys are declared in raw_fields. The public report does not replace DEP overflow supplemental forms.",
+  "area": "pa"
+ },
+ {
+  "id": "pa-dep-edmr",
+  "name": "Pennsylvania DEP monthly CSO monitoring values",
+  "jurisdiction": "PA",
+  "operator": "Pennsylvania Department of Environmental Protection",
+  "operator_type": "state_agency",
+  "role": "events",
+  "event_types": [
+   "cso",
+   "unknown"
+  ],
+  "waters_covered": "Pennsylvania CSO outfalls identified by the existing EPA outfall inventory",
+  "water_slugs": [],
+  "url": "http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/EDMR",
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Public HTTP SSRS CSV for each of six regions and calendar months. No parameter filter, including blank-parameter No rows. Exact permit/outfall join to existing CSO inventory; mixed CSO/DSW plant outfalls excluded. One monitoring record per outfall/month, all source statistics preserved, monthly totals only, no rate-to-volume estimate. Uses existing monthly mark, never red/yellow. Initial history starts in 2024 and fills 12 uncached partitions per refresh, with incomplete coverage flagged. Source CSV supplies facility coordinates; placement instead uses the cited outfall registry.",
+  "machine_readable": true,
+  "fields": [
+   "Permit_Number",
+   "Outfall",
+   "Primary_Facility_ID",
+   "Primary_Facility_Name",
+   "Monitoring_Period_Begin_Date",
+   "Monitoring_Period_End_Date",
+   "DMR_Received_Date",
+   "Discharge",
+   "Monitoring_Location",
+   "Parameter_Code",
+   "Parameter_Name",
+   "DMR_Value",
+   "Units",
+   "Statistical_Base_Code"
+  ],
+  "fills_event_fields": [
+   "source_record_id",
+   "npdes_permit",
+   "discharger_name",
+   "time_precision",
+   "fetched_at",
+   "source_url",
+   "authority",
+   "raw",
+   "sampled_at (month)",
+   "reported_at (DEP receipt day)",
+   "volume_gal (stated monthly total only)",
+   "waterbody_text and coordinates (cited outfall inventory)"
+  ],
+  "cannot_fill": [
+   "individual discharge dates or clock times",
+   "confirmed discharge end",
+   "cause",
+   "overflow supplemental forms",
+   "publication time",
+   "source outfall coordinates"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": true,
+  "cadence": "Recent periods checked every six hours; historical periods monthly. Reports may lag occurrences.",
+  "history": "From 2024; retained history survives failures. eDMR backfills in bounded regional monthly batches.",
+  "license": "Public agency records; cite Pennsylvania DEP.",
+  "legal_basis": "Regulatory reports submitted to DEP; the report server is not a public-notice channel named by the reviewed law or permits.",
+  "status": "used",
+  "status_reason": "Public HTTP SSRS CSV for each of six regions and calendar months. No parameter filter, including blank-parameter No rows. Exact permit/outfall join to existing CSO inventory; mixed CSO/DSW plant outfalls excluded. One monitoring record per outfall/month, all source statistics preserved, monthly totals only, no rate-to-volume estimate. Uses existing monthly mark, never red/yellow. Initial history starts in 2024 and fills 12 uncached partitions per refresh, with incomplete coverage flagged. Source CSV supplies facility coordinates; placement instead uses the cited outfall registry.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Answers via the data-centre proxy; refused directly from the Mac in the access audit. Production runner uses plain HTTP. HTTPS times out. Public text is retained and dedicated regulated-client identifier keys are declared in raw_fields. The public report does not replace DEP overflow supplemental forms.",
+  "area": "pa"
+ },
+ {
   "id": "md-law-env-9-331-1",
   "name": "Md. Code, Environment § 9-331.1 (sewer overflow and treatment plant bypass reporting and public notification)",
   "jurisdiction": "MD",
@@ -54014,6 +54239,199 @@
   "area": "ca"
  },
  {
+  "id": "ca-swrcb-ciwqs-plps",
+  "name": "CIWQS voluntary private-lateral sewage discharges: 2023 onward",
+  "url": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/plps_spills.txt",
+  "homepage": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php",
+  "kind": "csv",
+  "level": "state",
+  "cadence": "daily",
+  "license": "No license statement on the public State Water Board file index.",
+  "attribution": "California State Water Resources Control Board, CIWQS",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-swrcb-ciwqs-plps"
+  ],
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Current TSV: 400 unique spill IDs, 75 water-route reports; 31 water-route reports in the rolling year to Nov. 28, 2026. The total spill volume is not a water-reaching volume. HTTP 200 directly through the approved development transport on Nov. 28, 2026.",
+  "machine_readable": true,
+  "legal_basis": "Order WQ 2022-0103-DWQ, section 5.16: voluntary reporting of spills from privately owned sewer laterals and private sewer systems to CIWQS.",
+  "checked": "2026-11-28",
+  "notes": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Affirmative narrative text saying sewage entered a named water can override a negative or absent water flag through our existing caution-only rule; these cases are counted separately from confirmed water flags.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [
+    "OWNER_NAME",
+    "SPILL_LOC_NAME",
+    "SPILL_LOC_DESCR"
+   ],
+   "description": [
+    "SPILL_DEST_OTHER_DESC",
+    "SPILL_CAUSE_OTHER_DESC",
+    "SPILL_FAIL_CAUSE",
+    "RESP_ACT_OTHER_DESC"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "State Water Resources Control Board",
+  "operator_type": "state",
+  "waters_covered": "California; voluntarily reported private-lateral discharges",
+  "water_slugs": [],
+  "fields": [
+   "OWNER_NAME",
+   "SPILL_LOC_NAME",
+   "SPILL_LOC_DESCR",
+   "SPILL_DEST_OTHER_DESC",
+   "SPILL_CAUSE_OTHER_DESC",
+   "SPILL_FAIL_CAUSE",
+   "RESP_ACT_OTHER_DESC"
+  ],
+  "status": "used",
+  "why": "Current TSV: 400 unique spill IDs, 75 water-route reports; 31 water-route reports in the rolling year to Nov. 28, 2026. The total spill volume is not a water-reaching volume.",
+  "area": "ca"
+ },
+ {
+  "id": "ca-swrcb-ciwqs-plsd",
+  "name": "CIWQS voluntary private-lateral sewage discharges: 2007–2023 history",
+  "url": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/PLSD.txt",
+  "homepage": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php",
+  "kind": "csv",
+  "level": "state",
+  "cadence": "weekly",
+  "license": "No license statement on the public State Water Board file index.",
+  "attribution": "California State Water Resources Control Board, CIWQS",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-swrcb-ciwqs-plsd"
+  ],
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Historical TSV: 7,746 unique spill IDs, 1,270 explicitly marked as reaching surface water. Positive water volumes with a No flag are retained as conflicts. HTTP 200 directly through the approved development transport on Nov. 28, 2026.",
+  "machine_readable": true,
+  "legal_basis": "Order 2006-0003-DWQ: voluntary private-lateral reporting in the CIWQS Sanitary Sewer System Database.",
+  "checked": "2026-11-28",
+  "notes": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Affirmative narrative text saying sewage entered a named water can override a negative or absent water flag through our existing caution-only rule; these cases are counted separately from confirmed water flags.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [
+    "ADDRESS",
+    "CITY",
+    "ZIP",
+    "SPILL_LOC_NAME",
+    "SPILL_LOC_DESC"
+   ],
+   "description": [
+    "FINAL_SPILL_DEST_EXPL",
+    "SPILL_CAUSE_EXPLAIN",
+    "SSO_PLSD_SOURCE_EXPLAIN",
+    "WHERE_FAIL_OCCUR_EXP",
+    "RESPONSE_ACTIVITIES_EXPL"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "State Water Resources Control Board",
+  "operator_type": "state",
+  "waters_covered": "California; voluntarily reported private-lateral discharges",
+  "water_slugs": [],
+  "fields": [
+   "ADDRESS",
+   "CITY",
+   "ZIP",
+   "SPILL_LOC_NAME",
+   "SPILL_LOC_DESC",
+   "FINAL_SPILL_DEST_EXPL",
+   "SPILL_CAUSE_EXPLAIN",
+   "SSO_PLSD_SOURCE_EXPLAIN",
+   "WHERE_FAIL_OCCUR_EXP",
+   "RESPONSE_ACTIVITIES_EXPL"
+  ],
+  "status": "used",
+  "why": "Historical TSV: 7,746 unique spill IDs, 1,270 explicitly marked as reaching surface water. Positive water volumes with a No flag are retained as conflicts.",
+  "area": "ca"
+ },
+ {
+  "id": "ca-ibwc-transboundary-notices",
+  "name": "USIBWC Tijuana River and Pacific shore discharge notices",
+  "url": "https://www.ibwc.gov/wp-json/wp/v2/media?search=flow&per_page=100&after=2024-01-01T00:00:00",
+  "homepage": "https://www.ibwc.gov/",
+  "kind": "json",
+  "level": "federal",
+  "cadence": "daily",
+  "license": "U.S. federal agency public notices; no additional license statement.",
+  "attribution": "U.S. Section, International Boundary and Water Commission",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso",
+   "blended"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-ibwc-transboundary-notices"
+  ],
+  "access": [
+   "json",
+   "pdf"
+  ],
+  "machine_readable": false,
+  "access_detail": "WordPress REST posts and media; PDFs have readable text. HTTP 200 directly through the approved development transport on Nov. 28, 2026. Twenty-four PDFs reviewed: five event groups in 2025 and five in 2026, including two Board duplicates; other documents are updates or infrastructure statements.",
+  "legal_basis": "NPDES CA0108928, Order R9-2021-0001 as amended: preliminary spill and dry-weather canyon-flow reports within three days and monthly Tijuana River flow reports, as described by the San Diego Water Board. IBWC Minutes 283, 320 and 328 address binational sanitation. Public web releases are a voluntary channel, not a demonstrated web-posting mandate.",
+  "checked": "2026-11-28",
+  "notes": "We read public releases and PDFs from 2024 onward. Reviewed event excerpts must still match the source text; new or changed wording remains an unknown review record and makes source health partial. Repeated uploads and daily updates retain one event identity. Source dates are Pacific; release dates, upload times and fetch times stay separate. Rates, planned discharges and prevented volumes are not totals. Two March 2026 episodes remain under the same report as the Regional Board, with each episode retained. No end is inferred from a duration or pump restart.",
+  "raw_fields": {
+   "reporter_contact": [
+    "document_text",
+    "post_text",
+    "notices[].document_text"
+   ],
+   "customer_identifier": [],
+   "description": [
+    "cause",
+    "notes",
+    "evidence",
+    "episodes",
+    "rate",
+    "duration_text"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "U.S. Section, International Boundary and Water Commission",
+  "operator_type": "federal",
+  "waters_covered": "Tijuana River valley and Pacific shore near the international boundary",
+  "water_slugs": [],
+  "fields": [
+   "release date",
+   "event time",
+   "receiving water",
+   "cause",
+   "volume",
+   "duration",
+   "Cal OES control number"
+  ],
+  "status": "used",
+  "why": "Dated notices add source detail and later reports after the Regional Board table stopped adding rows in March 2026.",
+  "area": "ca"
+ },
+ {
   "id": "il-epa-sobe-events",
   "name": "EPA NPDES sewer overflow and bypass event reports (eRule Phase 2, \"SOBE\"), Illinois permits",
   "jurisdiction": "IL",
@@ -62040,23 +62458,42 @@
    "pdf",
    "html"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Direct HTTP 200 from this Mac on 2026-11-28 via the prescribed helper. Production uses the shared HTTP connection-only proxy fallback.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "outfall",
+   "receiving water",
+   "date/time started",
+   "date/time ended",
+   "SD",
+   "volume",
+   "Calculated / Estimated"
+  ],
+  "fills_event_fields": [
+   "outfall_id",
+   "waterbody_text",
+   "started_at",
+   "ended_at",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "cause",
+   "reported_at",
+   "published_at"
+  ],
   "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
+  "has_outfall_ids": true,
+  "cadence": "1 hour",
+  "history": "Dated notices 2024–2026; annual report links 2018–2024 are also published.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "candidate",
-  "status_reason": "Page lists 2026 '4 hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF polling.",
+  "legal_basis": "40 CFR 122.38, Great Lakes CSO public notification",
+  "status": "used",
+  "status_reason": "Paired initial and supplemental CSO PDFs read hourly, including filled form fields. Exact outfall joins, source dates and clocks, receiving water and supplemental million-gallon volumes; blank cells remain unknown. Scans and unfamiliar forms remain explicit unread notices, with prior history retained.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": "",
+  "checked": "2026-11-28",
+  "notes": "Live read 2026-11-28: 99 paired-notice PDFs, 82 readable filled forms and 17 scans retained as unread documents. 273 outfall records (110 by 2024 notice year, 60 by 2025, 103 by 2026); 211 have a published start, 170 an end, 227 a volume. Blank cells remain unknown. Seven annual reports are also published: 2021–2024 contain daily DMR tables with MGD flow; 2018–2020 are scans. Annual-table backfill is not included in this paired-notice reader.",
   "area": "oh"
  },
  {
@@ -62655,25 +63092,46 @@
   "water_slugs": [],
   "url": "https://daytonohio.gov/DocumentCenter/View/2881/Annual-Sanitary-Sewer-Overflow-Report-2025---2026-Signed-PDF",
   "access": [
-   "pdf"
+   "html",
+   "pdf",
+   "spreadsheet"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
   "has_coordinates": false,
   "has_outfall_ids": false,
   "cadence": null,
   "history": null,
   "license": null,
   "legal_basis": null,
-  "status": "watch",
-  "status_reason": "Annual PDFs required by permits; annual precision only.",
-  "verified": "search_only",
-  "checked": "2026-11-03",
-  "notes": "",
+  "status": "used",
+  "status_reason": "Read operator-posted dated tables through oh-operator-sso-reports. Per-operator coverage, missing attachments and unresolved scans are listed in data/reference/oh-sso-operators.json; no complete statewide census is claimed.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Basement-only records are excluded; explicit dry-land records have reached_water=false. Dublin monitor-removal dates are not event ends. Cleveland Heights rainfall dates remain labelled as associated monitoring dates. Cincinnati repeats with the same location and discharge date form one record with multiple notifications. Existing Ohio links reconcile identifiable ECHO copies; monthly aggregates remain context.",
   "area": "oh"
  },
  {
@@ -62798,6 +63256,1317 @@
   "checked": "2026-11-28",
   "notes": "The sources omit a time-zone label. We preserve the published clock without assigning an offset. Fetch failures retain prior records. Public text is retained; requested removals are handled by the removal service.",
   "url": "https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php",
+  "area": "oh"
+ },
+ {
+  "id": "oh-middletown-overflow-notifications",
+  "name": "Middletown overflow notifications",
+  "jurisdiction": "OH",
+  "operator": "City of Middletown",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "unknown"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.cityofmiddletown.org/485/Overflow-Notifications",
+  "access": [
+   "html"
+  ],
+  "access_detail": "Direct HTTP 200 from this Mac on 2026-11-28 via the prescribed helper. Production uses the shared HTTP connection-only proxy fallback.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "current overflow level",
+   "level descriptions"
+  ],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "started_at",
+   "ended_at",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "cause",
+   "reported_at",
+   "published_at"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "1 hour",
+  "history": "Current undated level; observed changes retained from collection onward.",
+  "license": null,
+  "legal_basis": "Operator public-notification practice; permit OH0026522 context, specific publication clause not independently verified",
+  "status": "used",
+  "status_reason": "Read hourly through the shared HTTP connection fallback. The level image is matched to the page legend. We retain level changes as undated observations, not dated discharge events.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Live read 2026-11-28: overflow-level image, no source date or outfall. One undated observation, zero dated discharge events. Overflow and pre-overflow levels persist for at least 72 hours. The page describes subscriber notices but provides no signup link. No dated archive was identified.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-operator-sso-reports",
+  "name": "Ohio operator-posted SSO annual and consent-decree tables",
+  "jurisdiction": "OH",
+  "operator": "Ohio municipal and regional sewer operators",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/",
+  "access": [
+   "html",
+   "pdf",
+   "spreadsheet"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "Indexes hourly; report documents weekly",
+  "history": "Checked records from 2007 onward; partial by operator and year. See the per-operator document inventory.",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Read operator-posted dated tables through oh-operator-sso-reports. Per-operator coverage, missing attachments and unresolved scans are listed in data/reference/oh-sso-operators.json; no complete statewide census is claimed.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Basement-only records are excluded; explicit dry-land records have reached_water=false. Dublin monitor-removal dates are not event ends. Cleveland Heights rainfall dates remain labelled as associated monitoring dates. Cincinnati repeats with the same location and discharge date form one record with multiple notifications. Existing Ohio links reconcile identifiable ECHO copies; monthly aggregates remain context.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-dayton",
+  "name": "City of Dayton — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Dayton",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.daytonohio.gov/DocumentCenter/View/2881/Annual-Sanitary-Sewer-Overflow-Report-2025---2026-Signed-PDF",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Table 2 contains 11 satellite sewershed records without a named water; one city identifier differs from Table 1. These records remain unplaced until an exact source match is available.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Table 2 contains 11 satellite sewershed records without a named water; one city identifier differs from Table 1. These records remain unplaced until an exact source match is available.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-middlefield",
+  "name": "Village of Middlefield — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Village of Middlefield",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.middlefieldohio.com/wp-content/uploads/2026/01/2025-Annual-Sanitary-Sewer-Overflow-SSO-Report-with-Notice.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-canton",
+  "name": "City of Canton — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Canton",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://cantonohio.gov/DocumentCenter/View/356/Sanitary-Sewer-Overflow-Annual-Report-PDF?bidId=",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-orrville",
+  "name": "City of Orrville — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Orrville",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.orrutilities.com/sanitary-sewer-overflow-report",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-wooster",
+  "name": "City of Wooster — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Wooster",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.woosteroh.com/departments/water/about/sanitary_sewer_overflow.php",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-new-concord",
+  "name": "Village of New Concord — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Village of New Concord",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://newconcord-oh.gov/water-wastewater-department/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-mount-vernon",
+  "name": "City of Mount Vernon — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Mount Vernon",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.mtvernonoh.gov/211/Utilities",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Coverage is limited to the linked operator reports.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-elyria",
+  "name": "City of Elyria — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Elyria",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.cityofelyria.org/department/wastewater/sanitary-sewer-overflow/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. All posted 2021–2025 Table 2 rows are read. Source overflow-day counts do not supply clock starts or ends. The 2021 narrative reports reclassification of some locations as CSOs; classifications are kept as published in Table 2, without an inferred outfall crosswalk. Per-row monitoring versus visual-estimate methods are not distinguished.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "All posted 2021–2025 Table 2 rows are read. Source overflow-day counts do not supply clock starts or ends. The 2021 narrative reports reclassification of some locations as CSOs; classifications are kept as published in Table 2, without an inferred outfall crosswalk. Per-row monitoring versus visual-estimate methods are not distinguished.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-dublin",
+  "name": "City of Dublin — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Dublin",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://dublinohiousa.gov/applications-permits/water-sanitary-sewer/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. The 2024 report contains a cumulative 2007–2024 table. Earlier posted reports are retained as coverage references; their duplicate historical rows are not added again.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The 2024 report contains a cumulative 2007–2024 table. Earlier posted reports are retained as coverage references; their duplicate historical rows are not added again.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-cleveland-heights",
+  "name": "City of Cleveland Heights — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Cleveland Heights",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.clevelandheights.gov/556/Sewer-Partial-Consent-Decree-Information",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "rain-event date",
+   "site identifier",
+   "activation indication",
+   "named receiving water"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "outfall_id",
+   "waterbody_text",
+   "time_precision"
+  ],
+  "cannot_fill": [
+   "Measured discharge starts/ends",
+   "Volume and cause"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Cumulative monthly matrices and the 2017/2018 annual activation matrices are read. Rain-event dates are associated monitoring dates, not measured discharge starts. Undefined monthly cells and annual summary discrepancies remain review issues. CH-14 is a confirmed sanitary flow divider, retained as non-discharge evidence. Annual and monthly corrections can disagree; dates are not merged by proximity.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Cumulative monthly matrices and the 2017/2018 annual activation matrices are read. Rain-event dates are associated monitoring dates, not measured discharge starts. Undefined monthly cells and annual summary discrepancies remain review issues. CH-14 is a confirmed sanitary flow divider, retained as non-discharge evidence. Annual and monthly corrections can disagree; dates are not merged by proximity.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-cincinnati",
+  "name": "Metropolitan Sewer District of Greater Cincinnati — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Metropolitan Sewer District of Greater Cincinnati",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "discharge day",
+   "location identifier",
+   "notification day",
+   "disposition"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "reported_at",
+   "outfall_id",
+   "time_precision"
+  ],
+  "cannot_fill": [
+   "Receiving water, volume, cause and clock starts/ends in the examined notification tables"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. All unauthorized-discharge tables present in the four 2025 quarters and Q3 2026 are read. Q1 2025 omits the February notification attachment. Earlier quarters and Q1/Q2 2026 still require checked scan extraction; unreviewed scans fail explicitly and retain prior records. Notifications do not provide dependable water, volume, cause or end times.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "All unauthorized-discharge tables present in the four 2025 quarters and Q3 2026 are read. Q1 2025 omits the February notification attachment. Earlier quarters and Q1/Q2 2026 still require checked scan extraction; unreviewed scans fail explicitly and retain prior records. Notifications do not provide dependable water, volume, cause or end times.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-allen-county",
+  "name": "Allen County Sanitary Engineering, Shawnee II — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Allen County Sanitary Engineering, Shawnee II",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://allencountyohio.com/sanitary-engineering/public-information/reports/",
+  "access": [
+   "html",
+   "pdf",
+   "spreadsheet"
+  ],
+  "access_detail": "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "event day",
+   "published clock times where given",
+   "SSO or location identifier",
+   "receiving water where named",
+   "source volume",
+   "cause where given"
+  ],
+  "fills_event_fields": [
+   "started_at",
+   "ended_at",
+   "time_precision",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "used",
+  "status_reason": "Dated records read. Posted snapshots cover individual months, not full years. All five public Drive/Sheets workbooks, the 2022–2025 snapshots and the 2016 five-day form are read. No water is named in the spreadsheet event cells; the 2016 form names Ottawa River. Two continuous February 2020 daily rows form one event with the source total.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Posted snapshots cover individual months, not full years. All five public Drive/Sheets workbooks, the 2022–2025 snapshots and the 2016 five-day form are read. No water is named in the spreadsheet event cells; the 2016 form names Ottawa River. Two continuous February 2020 daily rows form one event with the source total.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-montgomery-county",
+  "name": "Montgomery County — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Montgomery County",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.mcohio.org/Archive/40",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Report download refused from this Mac and every proxy tier; no event count established.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Report download refused from this Mac and every proxy tier; no event count established.",
+  "verified": "unverified",
+  "checked": "2026-11-28",
+  "notes": "Report download refused from this Mac and every proxy tier; no event count established.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-newark",
+  "name": "City of Newark — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Newark",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.newarkohio.gov/wp-content/uploads/2024-SSO-Report.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The posted 2024 file is a filing cover. No dated SSO event table is included; a blank attachment field is not a zero-overflow statement.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The posted 2024 file is a filing cover. No dated SSO event table is included; a blank attachment field is not a zero-overflow statement.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The posted 2024 file is a filing cover. No dated SSO event table is included; a blank attachment field is not a zero-overflow statement.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-dover",
+  "name": "City of Dover — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Dover",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.doverohio.com/sanitary-sewer-overflow-report",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Posted 2020–2025 reports are filing covers without the referenced event spreadsheets.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Posted 2020–2025 reports are filing covers without the referenced event spreadsheets.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Posted 2020–2025 reports are filing covers without the referenced event spreadsheets.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-fremont",
+  "name": "City of Fremont — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Fremont",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.fremontohio.org/departments/water-reclamation-center/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The 2023 SSO file is a filing cover without the event spreadsheet. CSO notices remain with oh-fremont-cso-notices.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The 2023 SSO file is a filing cover without the event spreadsheet. CSO notices remain with oh-fremont-cso-notices.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The 2023 SSO file is a filing cover without the event spreadsheet. CSO notices remain with oh-fremont-cso-notices.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-willoughby-eastlake",
+  "name": "Willoughby-Eastlake — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Willoughby-Eastlake",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://eastlakeohio.com/wp-content/uploads/2022/03/Annual-SSO-Report-Submittal.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Posted 2021 filing cover references an SSO workbook, but no event table is included.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Posted 2021 filing cover references an SSO workbook, but no event table is included.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Posted 2021 filing cover references an SSO workbook, but no event table is included.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-east-palestine",
+  "name": "Village of East Palestine — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Village of East Palestine",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://eastpalestine-oh.gov/wp-content/uploads/2025-SSO.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Posted 2025 filing cover does not include the event workbook.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Posted 2025 filing cover does not include the event workbook.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Posted 2025 filing cover does not include the event workbook.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-amherst",
+  "name": "City of Amherst — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Amherst",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://amherstohio.org/wp-content/uploads/2022-Sanitary-System-Overflow-WIB-Occurrence-Report.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The 2022 file contains an outfall inventory and basement records, but no SSO Table 2 event table.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The 2022 file contains an outfall inventory and basement records, but no SSO Table 2 event table.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The 2022 file contains an outfall inventory and basement records, but no SSO Table 2 event table.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-new-carlisle",
+  "name": "City of New Carlisle — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of New Carlisle",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://newcarlisleohio.gov/document-category/info/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The 2025 filing cover says the full report is available at the Water Reclamation Plant by request.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The 2025 filing cover says the full report is available at the Water Reclamation Plant by request.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The 2025 filing cover says the full report is available at the Water Reclamation Plant by request.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-geneva",
+  "name": "City of Geneva — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Geneva",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://genevaohio.gov/waste-water/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Published 2016 report URL returns a missing-page response.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Published 2016 report URL returns a missing-page response.",
+  "verified": "unverified",
+  "checked": "2026-11-28",
+  "notes": "Published 2016 report URL returns a missing-page response.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-versailles",
+  "name": "Village of Versailles — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Village of Versailles",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://versaillesoh.com/sites/default/files/2024%20Sanitary%20Sewer%20Annual%20Report.pdf",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Published 2024 URL returned an empty redirect; no event table read.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Published 2024 URL returned an empty redirect; no event table read.",
+  "verified": "unverified",
+  "checked": "2026-11-28",
+  "notes": "Published 2024 URL returned an empty redirect; no event table read.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-licking-regional",
+  "name": "Licking Regional Water District — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "Licking Regional Water District",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.lickingregionalwater.gov/wastewater-system",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The wastewater page offers the 2025 report through customer service; no public download located.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The wastewater page offers the 2025 report through customer service; no public download located.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The wastewater page offers the 2025 report through customer service; no public download located.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-salem",
+  "name": "City of Salem — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Salem",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://cityofsalemohio.org/utilities/",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Utilities page answered, but no dated SSO report download was located.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Utilities page answered, but no dated SSO report download was located.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Utilities page answered, but no dated SSO report download was located.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-sidney",
+  "name": "City of Sidney — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Sidney",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.sidneyoh.com/Archive.aspx",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "Archive page answered on Nov. 28, 2026; no SSO report category or dated table link was located.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. Archive page answered on Nov. 28, 2026; no SSO report category or dated table link was located.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Archive page answered on Nov. 28, 2026; no SSO report category or dated table link was located.",
+  "area": "oh"
+ },
+ {
+  "id": "oh-sso-posting-zanesville",
+  "name": "City of Zanesville — posted SSO reports",
+  "jurisdiction": "OH",
+  "operator": "City of Zanesville",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.coz.org/222/Community-Notices",
+  "access": [
+   "html",
+   "pdf"
+  ],
+  "access_detail": "The 2023 annual report download answers, but contains only the filing cover and no event table.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "Exact start/end clocks in day-only tables",
+   "Unpublished receiving water or cause",
+   "Event counts from filing covers without attachments"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": null,
+  "history": "Per-document coverage recorded in data/reference/oh-sso-operators.json",
+  "license": null,
+  "legal_basis": null,
+  "status": "watch",
+  "status_reason": "No usable dated event table read. The 2023 annual report download answers, but contains only the filing cover and no event table.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "The 2023 annual report download answers, but contains only the filing cover and no event table.",
   "area": "oh"
  },
  {

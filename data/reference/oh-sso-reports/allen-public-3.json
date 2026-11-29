@@ -1,0 +1,45 @@
+[
+ {
+  "site": "006",
+  "site_name": "Country Club Siphon",
+  "date": "2020-02-09",
+  "time": "5:00 PM",
+  "end_date": "2020-02-10",
+  "end_time": "12:00 AM",
+  "volume": "43522",
+  "unit": "gallons",
+  "cell": "Sheet1!E12:I12",
+  "source_text": "2020-02-09 | 5:00pm to 12:00am | 43522 gallons",
+  "site_basis": {
+   "cell": "Sheet1!A11:A14",
+   "source_site_id": "SH05-018",
+   "note": "Country Club Siphon; station 006 in the county bypass workbook."
+  },
+  "event_key": "006:2020-02-continuation",
+  "time_basis": "The two dated rows meet at midnight and the table gives an 11-hour, 65,256-gallon total for the continuous interval.",
+  "source_total": {
+   "value": "65256",
+   "unit": "gallons",
+   "cell": "Sheet1!I15"
+  }
+ },
+ {
+  "site": "006",
+  "site_name": "Country Club Siphon",
+  "date": "2020-02-10",
+  "time": "12:00 AM",
+  "end_date": "2020-02-10",
+  "end_time": "4:00 AM",
+  "volume": "21734",
+  "unit": "gallons",
+  "cell": "Sheet1!E13:I13",
+  "source_text": "2020-02-10 | 12:00am to 4:00am | 21734 gallons",
+  "site_basis": {
+   "cell": "Sheet1!A11:A14",
+   "source_site_id": "SH05-018",
+   "note": "Country Club Siphon; station 006 in the county bypass workbook."
+  },
+  "event_key": "006:2020-02-continuation",
+  "time_basis": "The two dated rows meet at midnight and the table gives an 11-hour, 65,256-gallon total for the continuous interval."
+ }
+]

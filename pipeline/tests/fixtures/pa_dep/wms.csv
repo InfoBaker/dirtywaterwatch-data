@@ -1,0 +1,7 @@
+VIOLATION_ID,PERMIT,FACILITY,FACILITY_KIND,PRMRY_FAC_ID,VIOLATION_DATE,VIOLATION_TYPE,VIOLATION_TYPE_DESCRIPTION,RESOLVED_DATE,INSPECTION_ID
+8278655,PA0025984,ALCOSAN SEW SYS,Sewage Publicly Owned (Muni),257637,06/16/2026,CSL201,"CSL - Unauthorized, unpermitted discharge of sewage to waters of the Commonwealth",06/26/2026,4223867
+8266412,PA0025984,ALCOSAN SEW SYS,Sewage Publicly Owned (Muni),257637,03/07/2026,92A.41(A)13B,NPDES - Unauthorized bypass occurred,07/17/2026,4155219
+8281532,PA0070351,AMITY TWP STP,Sewage Publicly Owned (Muni),478605,05/14/2026,92A.47(C),NPDES - Illegal discharge to waters of the Commonwealth from a sanitary sewer overflow (SSO),07/17/2026,4241775
+8295391,PA0061590,AQUA/ EAGLE ROCK (LITTLE WASHINGTON WASTEWATER CO),Sewage Non-Publicly Owned (Non-Muni),249295,11/17/2026,92A.47(C),NPDES - Illegal discharge to waters of the Commonwealth from a sanitary sewer overflow (SSO),,4313638
+8274529,PA0026689,PHILA WATER DEPT - NORTHEAST WPC PLANT,Sewage Publicly Owned (Muni),479063,04/15/2026,CSL201,"CSL - Unauthorized, unpermitted discharge of sewage to waters of the Commonwealth",04/15/2026,4200033
+8280290,PA0026671,PHILA WATER DEPT - SOUTHWEST WPC PLANT,Sewage Publicly Owned (Muni),479110,06/08/2026,CSL201,"CSL - Unauthorized, unpermitted discharge of sewage to waters of the Commonwealth",,4234663

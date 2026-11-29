@@ -7852,6 +7852,32 @@
    "barrier": "no_web_page"
   },
   {
+   "id": "ca-ibwc-transboundary-notices-public-files",
+   "state": "CA",
+   "operator_id": null,
+   "agency": "U.S. Section, International Boundary and Water Commission",
+   "permit": null,
+   "name": "USIBWC Tijuana River and Pacific shore discharge notices",
+   "channel_kind": "news_page",
+   "urls": [
+    "https://www.ibwc.gov/wp-json/wp/v2/media?search=flow&per_page=100&after=2024-01-01T00:00:00"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-ibwc-transboundary-notices",
+   "publishes": "notices",
+   "records": false,
+   "note": "We read public releases and PDFs from 2024 onward. Reviewed event excerpts must still match the source text; new or changed wording remains an unknown review record and makes source health partial. Repeated uploads and daily updates retain one event identity. Source dates are Pacific; release dates, upload times and fetch times stay separate. Rates, planned discharges and prevented volumes are not totals. Two March 2026 episodes remain under the same report as the Regional Board, with each episode retained. No end is inferred from a duration or pump restart. NPDES CA0108928, Order R9-2021-0001 as amended: preliminary spill and dry-weather canyon-flow reports within three days and monthly Tijuana River flow reports, as described by the San Diego Water Board. IBWC Minutes 283, 320 and 328 address binational sanitation. Public web releases are a voluntary channel, not a demonstrated web-posting mandate.",
+   "checked": "2026-11-28",
+   "sources": [
+    "ca-ibwc-transboundary-notices"
+   ],
+   "barrier": null
+  },
+  {
    "state": "CA",
    "operator_id": "ca-idyllwild-water-district",
    "agency": null,
@@ -16615,7 +16641,7 @@
    "operator_id": null,
    "agency": "San Diego Regional Water Quality Control Board",
    "permit": null,
-   "checked": "2026-11-04",
+   "checked": "2026-11-28",
    "id": "ca-sd-water-board-tijuana-flows",
    "name": "San Diego Water Board: Tijuana River transboundary flows",
    "channel_kind": "state_alert_page",
@@ -16630,7 +16656,7 @@
    "feed_source_id": "ca-sd-regional-board-ibwc-spills",
    "publishes": "notices",
    "noun": "State page",
-   "note": "A table of the spill events and transboundary flows from Mexico that USIBWC reported to the Board since July 2024 in the Tijuana River valley (start, end, type, location, volume), updated about once a week; a water shared with Mexico. Read by the site's feed: each row is a report. Voluntary publication. (research/ca/report.md §2.3)",
+   "note": "The Board table still ends with an event starting March 14, 2026. We also read USIBWC public releases and link matching canyon reports. Continuous river-flow summaries remain related context; they do not establish that every later pulse is the same incident.",
    "sources": [
     "ca-sd-regional-board-ibwc-spills"
    ],
@@ -18276,6 +18302,58 @@
    ],
    "barrier": null,
    "barrier_review": "an app only (Swim Guide): no web page of its own, but no login wall either"
+  },
+  {
+   "id": "ca-swrcb-ciwqs-plps-public-files",
+   "state": "CA",
+   "operator_id": null,
+   "agency": "State Water Resources Control Board",
+   "permit": null,
+   "name": "CIWQS voluntary private-lateral sewage discharges: 2023 onward",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/plps_spills.txt"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-swrcb-ciwqs-plps",
+   "publishes": "notices",
+   "records": false,
+   "note": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Order WQ 2022-0103-DWQ, section 5.16: voluntary reporting of spills from privately owned sewer laterals and private sewer systems to CIWQS.",
+   "checked": "2026-11-28",
+   "sources": [
+    "ca-swrcb-ciwqs-plps"
+   ],
+   "barrier": null
+  },
+  {
+   "id": "ca-swrcb-ciwqs-plsd-public-files",
+   "state": "CA",
+   "operator_id": null,
+   "agency": "State Water Resources Control Board",
+   "permit": null,
+   "name": "CIWQS voluntary private-lateral sewage discharges: 2007–2023 history",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/PLSD.txt"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-swrcb-ciwqs-plsd",
+   "publishes": "notices",
+   "records": false,
+   "note": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Order 2006-0003-DWQ: voluntary private-lateral reporting in the CIWQS Sanitary Sewer System Database.",
+   "checked": "2026-11-28",
+   "sources": [
+    "ca-swrcb-ciwqs-plsd"
+   ],
+   "barrier": null
   },
   {
    "state": "CA",
@@ -19962,6 +20040,29 @@
    ],
    "note": "No web form: US Navy Treasure Island: notice of each sewage discharge to the local health officer or director of environmental health as soon as it is known; the law does not require the officer to publish it. No web channel found. (research/ca/report.md §2.1)",
    "barrier": "no_web_page"
+  },
+  {
+   "id": "ca-uscg-nrc-public-incidents",
+   "state": "CA",
+   "operator_id": null,
+   "agency": "U.S. Coast Guard National Response Center",
+   "name": "National Response Center public incident files",
+   "permit": null,
+   "channel_kind": "feed",
+   "urls": [
+    "https://nrc.uscg.mil/"
+   ],
+   "method": "html",
+   "legal_basis": "CWA section 311 and CERCLA section 103 require reporting qualifying oil or hazardous-substance releases to federal authorities through NRC. EPA explains the channel at https://www.epa.gov/emergency-response/when-are-you-required-report-oil-spill-and-hazardous-substance-release. These duties are not a blanket sewage reporting requirement or a public-file posting deadline.",
+   "basis_kind": "law",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "fed-nrc-incidents",
+   "publishes": "notices",
+   "note": "One national public workbook channel serves all states and operators that report to NRC. We read sewage/wastewater materials reaching or threatening water from 2014 onward. Initial caller reports can be unverified; the annual files are updated weekly. Public records are joined by SEQNOS and linked conservatively to other reports of the same event.",
+   "checked": "2026-11-28",
+   "records": false,
+   "barrier": null
   },
   {
    "state": "CA",

@@ -253,6 +253,30 @@ AGENCY.append({
 })
 
 
+# The National Response Center's public incident files (fed-nrc-incidents, 2026-11-28): one national channel,
+# carried in every state's register; listed here so a rerun of this script keeps it
+AGENCY.append({
+    "id": "il-uscg-nrc-public-incidents",
+    "operator_id": None,
+    "agency": "U.S. Coast Guard National Response Center",
+    "name": "National Response Center public incident files",
+    "permit": None,
+    "channel_kind": "feed",
+    "urls": [
+        "https://nrc.uscg.mil/"
+    ],
+    "method": "html",
+    "legal_basis": "CWA section 311 and CERCLA section 103 require reporting qualifying oil or hazardous-substance releases to federal authorities through NRC. EPA explains the channel at https://www.epa.gov/emergency-response/when-are-you-required-report-oil-spill-and-hazardous-substance-release. These duties are not a blanket sewage reporting requirement or a public-file posting deadline.",
+    "basis_kind": "law",
+    "monitored": False,
+    "unmonitored_reason": "feed_ingested",
+    "feed_source_id": "fed-nrc-incidents",
+    "publishes": "notices",
+    "note": "One national public workbook channel serves all states and operators that report to NRC. We read sewage/wastewater materials reaching or threatening water from 2014 onward. Initial caller reports can be unverified; the annual files are updated weekly. Public records are joined by SEQNOS and linked conservatively to other reports of the same event.",
+    "checked": "2026-11-28"
+})
+
+
 def base(**kw) -> dict:
     r = {"state": "IL", "operator_id": None, "agency": None, "permit": None, "checked": CHECKED}
     r.update(kw)

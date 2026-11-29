@@ -1,0 +1,1742 @@
+[
+  {
+    "site": "CH-33",
+    "date": "1/12/2018",
+    "rain_event_dates": [
+      "1/12/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 25,
+    "source_text": "CH-33 | Doan Brook | 1/12/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "1/12/2018",
+    "rain_event_dates": [
+      "1/12/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 25,
+    "source_text": "CH-35 | Doan Brook | 1/12/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "3/1/2018",
+    "rain_event_dates": [
+      "3/1/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 25,
+    "source_text": "CH-33 | Doan Brook | 3/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "3/1/2018",
+    "rain_event_dates": [
+      "3/1/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 25,
+    "source_text": "CH-37 | Doan Brook | 3/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "1/23/2018",
+    "rain_event_dates": [
+      "1/23/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 25,
+    "source_text": "CH-51 | Nine Mile | 1/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "4/15/2018",
+    "rain_event_dates": [
+      "4/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-9 | Doan Brook | 4/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-11",
+    "date": "4/15/2018",
+    "rain_event_dates": [
+      "4/15/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-11 | Dugway Brook | 4/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "3/27/2018",
+    "rain_event_dates": [
+      "3/27/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-12 | Dugway Brook | 3/27/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-22",
+    "date": "5/3/2018",
+    "rain_event_dates": [
+      "5/3/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-22 | 9 Mile Creek | 5/3/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "5/13/2018",
+    "rain_event_dates": [
+      "5/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-37 | Doan Brook | 5/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-50",
+    "date": "4/15/2018",
+    "rain_event_dates": [
+      "4/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 26,
+    "source_text": "CH-50 | Doan Brook | 4/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "5/19/2018",
+    "rain_event_dates": [
+      "5/19/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-9 | Doan Brook | 5/19/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-9 | Doan Brook | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "6/10/2018",
+    "rain_event_dates": [
+      "6/10/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-12 | Dugway Brook | 6/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-23",
+    "date": "6/10/2018",
+    "rain_event_dates": [
+      "6/10/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-23 | Dugway Brook | 6/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-30 | Dugway Brook | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-33 | Doan Brook | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-32",
+    "date": "6/3/2018",
+    "rain_event_dates": [
+      "6/3/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-32 | Doan Brook | 6/3/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-39 | Doan Brook | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-46 | Doan Brook | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "7/23/2018",
+    "rain_event_dates": [
+      "7/23/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 27,
+    "source_text": "CH-51 | Nine Mile | 7/23/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-30 | Dugway Brook | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-33 | Doan Brook | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-39 | Doan Brook | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-46 | Doan Brook | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-1",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-1 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-9 | Doan Brook | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-9 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-9 | Doan Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-9 | Doan Brook | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-12 | Dugway Brook | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-12 | Dugway Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-12 | Dugway Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-22",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-22 | 9 Mile Creek | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-25",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-25 | Dugway Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-26 | Dugway Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-27",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-27 | 9 Mile Creek | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-27",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-27 | 9 Mile Creek | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-27",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-27 | 9 Mile Creek | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-30 | Dugway Brook | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-30 | Dugway Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-28",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-28 | Dugway Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-30 | Dugway Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-33 | Doan Brook | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-33 | Doan Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-32",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-32 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-33 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-39 | Doan Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-39 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-39 | Doan Brook | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-46 | Doan Brook | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-47",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-47 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-49",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-49 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "7/26/2018",
+    "rain_event_dates": [
+      "7/26/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-51 | Nine Mile | 7/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "8/6/2018",
+    "rain_event_dates": [
+      "8/6/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-51 | Nine Mile | 8/6/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "7/28/2018",
+    "rain_event_dates": [
+      "7/28/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-51 | Nine Mile | 7/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-51 | Nine Mile | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-50",
+    "date": "8/21/2018",
+    "rain_event_dates": [
+      "8/21/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 28,
+    "source_text": "CH-50 | Doan Brook | 8/21/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-2",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-2 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-3",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-3 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-9 | Doan Brook | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-9",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-9 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-9 | Doan Brook | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-9",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-9 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-10",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-10 | Dugway Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-12 | Dugway Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-12 | Dugway Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-15",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-15 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-23",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-23 | Dugway Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-26 | Dugway Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-27",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-27 | 9 Mile Creek | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-30 | Dugway Brook | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-30",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-30 | Dugway Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-30 | Dugway Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-30 | Dugway Brook | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-33",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-33 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-35 | Doan Brook | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-35",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-35 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-35 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-36",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-36 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-36",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-36 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-37 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-37 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-38",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-38 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-39 | Doan Brook | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-39",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-39 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-39 | Doan Brook | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-39",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-39 | Doan Brook | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-45",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-45 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-46 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-46 | Doan Brook | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-46",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-46 | Doan Brook | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-50",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-50 | Doan Brook | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "8/29/2018",
+    "rain_event_dates": [
+      "8/29/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-51 | Nine Mile | 8/29/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-51 | Nine Mile | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-51",
+    "date": "9/25/2018",
+    "rain_event_dates": [
+      "9/25/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-51 | Nine Mile | 9/25/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "10/6/2018",
+    "rain_event_dates": [
+      "10/6/2018",
+      "10/7/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-51 | Nine Mile | 10/6/2018-10/7/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 10/6/2018 through 10/7/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-52",
+    "date": "9/9/2018",
+    "rain_event_dates": [
+      "9/9/2018",
+      "9/10/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 29,
+    "source_text": "CH-52 | Dugway Brook | 9/9/2018-9/10/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given. The source groups 9/9/2018 through 9/10/2018 as one rain event; we use its first date for ordering, not a measured discharge start or end."
+  },
+  {
+    "site": "CH-1",
+    "date": "10/28/2018",
+    "rain_event_dates": [
+      "10/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-1 | Doan Brook | 10/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-3",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-3 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-9 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-15",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-15 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-23",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-23 | Dugway Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-24",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-24 | Dugway Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-25",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-25 | Dugway Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-25",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-25 | Dugway Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-26 | Dugway Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-26 | Dugway Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-28",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-28 | Dugway Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-30 | Dugway Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-30",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-30 | Dugway Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-32",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-32 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-32",
+    "date": "10/28/2018",
+    "rain_event_dates": [
+      "10/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-32 | Doan Brook | 10/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "10/28/2018",
+    "rain_event_dates": [
+      "10/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-33 | Doan Brook | 10/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "11/1/2018",
+    "rain_event_dates": [
+      "11/1/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-33 | Doan Brook | 11/1/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "11/9/2018",
+    "rain_event_dates": [
+      "11/9/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-33 | Doan Brook | 11/9/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-33",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-33 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-35 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "10/28/2018",
+    "rain_event_dates": [
+      "10/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-35 | Doan Brook | 10/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-36",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-36 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-37 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-37",
+    "date": "10/28/2018",
+    "rain_event_dates": [
+      "10/28/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-37 | Doan Brook | 10/28/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-39",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-39 | Doan Brook | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-49",
+    "date": "11/9/2018",
+    "rain_event_dates": [
+      "11/9/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-49 | Doan Brook | 11/9/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "10/13/2018",
+    "rain_event_dates": [
+      "10/13/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 30,
+    "source_text": "CH-51 | Nine Mile | 10/13/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-9 | Doan Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-9",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-9 | Doan Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-12",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-12 | Dugway Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-22",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-22 | 9 Mile Creek | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-24",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-24 | Dugway Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-25",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-25 | Dugway Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-26 | Dugway Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-26",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-26 | Dugway Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-27",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "9 Mile Creek",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-27 | 9 Mile Creek | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-28",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Dugway Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-28 | Dugway Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-35 | Doan Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-35",
+    "date": "12/3/2018",
+    "rain_event_dates": [
+      "12/3/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-35 | Doan Brook | 12/3/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-36",
+    "date": "11/26/2018",
+    "rain_event_dates": [
+      "11/26/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-36 | Doan Brook | 11/26/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-38",
+    "date": "12/3/2018",
+    "rain_event_dates": [
+      "12/3/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-38 | Doan Brook | 12/3/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-42",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-42 | Doan Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-46",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-46 | Doan Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-51",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Nine Mile",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-51 | Nine Mile | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-50",
+    "date": "11/15/2018",
+    "rain_event_dates": [
+      "11/15/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-50 | Doan Brook | 11/15/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  },
+  {
+    "site": "CH-50",
+    "date": "12/3/2018",
+    "rain_event_dates": [
+      "12/3/2018"
+    ],
+    "water": "Doan Brook",
+    "indication": "Yes",
+    "page": 31,
+    "source_text": "CH-50 | Doan Brook | 12/3/2018 | Activation Yes",
+    "time_basis": "The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given."
+  }
+]

@@ -496,7 +496,7 @@ def ev_time(ev: dict, key: str, state: str | None = None, tz: ZoneInfo | None = 
     return parse_time(v, tz or event_zone(ev, state))
 
 
-DAY_END_SAME_DATE_SOURCES = {"fl-miami-dade-sso", "fl-dep-pnp"}   # end_not_credible: same-date day ends
+DAY_END_SAME_DATE_SOURCES = {"fl-miami-dade-sso", "fl-dep-pnp", "oh-lima-cso-activity"}   # end_not_credible: same-date day ends
 
 
 def end_precision(ev: dict) -> str | None:
@@ -544,7 +544,7 @@ def end_not_credible(ev: dict, now: datetime | None = None, rules: dict | None =
     st = ev_time(ev, "started_at", tz=tz)
     # A source giving only the end date can end after a timed start on that date: compare local dates at day
     # precision, keep ended_at unchanged (windows count a day-precision end from the end of that day). Limited to the
-    # Miami-Dade and Florida DEP pair for now (2026-11-22); other sources' same-day ends are counted before it widens.
+    # registered readers that supply a separate day end; Lima joined after saved-form replay (2026-11-28).
     before = (en.astimezone(tz).date() < st.astimezone(tz).date()
               if st and end_precision(ev) == "day" and ev.get("source_id") in DAY_END_SAME_DATE_SOURCES
               else bool(st and en < st))
@@ -3314,6 +3314,10 @@ class Resolver:
                 f"water of {counted}")
 
     def _resolve(self, ev: dict) -> dict:
+        withdrawal = (ev.get("raw") or {}).get("_nrc_withdrawal")
+        if ev.get("source_id") == "fed-nrc-incidents" and withdrawal:
+            return {"water_slugs": [], "water_match": "none", "note": None, "unknown_slugs": [],
+                    "no_receiving_water": withdrawal["reason"]}
         given = list(dict.fromkeys(self.canon(s) for s in ev.get("water_slugs") or []))
         known = [s for s in given if s in self.waters]
         unknown = [s for s in given if s not in self.waters]
@@ -3326,7 +3330,7 @@ class Resolver:
                         "no_receiving_water": nr, "no_release": True}
         if listed_only(ev):
             return {"water_slugs": [], "water_match": "none", "note": None, "unknown_slugs": unknown,
-                    "unplaced_reason": LISTED_ONLY_WHY}
+                    "unplaced_reason": (ev.get("raw") or {}).get("_placement_reason") or LISTED_ONLY_WHY}
         elsewhere = self.place_elsewhere(ev)
         if elsewhere:
             # the record says its place lies in a state the site does not show: never placed on a water of the state
@@ -3938,6 +3942,9 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     caution window). end None = open (in effect now). A published end that is not credible (end_not_credible) is
     not used: the intervals are those of a record with no end, each with end_not_used (the published end, why, and
     the rule)."""
+    if (ev.get("source_id") == "fed-nrc-incidents"
+            and (ev.get("raw") or {}).get("_nrc_withdrawal")):
+        return []
     if monitoring_only(ev):
         return []
     rules = load_rules() if rules is None else rules
@@ -5528,7 +5535,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
-        if ev.get("source_id") == "pa-echo-violations" or monitoring_only(ev):
+        if ev.get("source_id") in ("pa-echo-violations", "pa-dep-wms-violations") or monitoring_only(ev):
             continue
         if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue

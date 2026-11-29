@@ -42,7 +42,8 @@ STATE_FILE = BUILD_DIR / 'ca-caloes-state.json'
 STATE_MAX_BYTES = 64_000
 PULL_INTERVAL = timedelta(days=1)
 TZ = ZoneInfo('America/Los_Angeles')
-CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order')
+CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order',
+                 'ca-swrcb-ciwqs-plps', 'ca-swrcb-ciwqs-plsd')
 
 
 def text(value):

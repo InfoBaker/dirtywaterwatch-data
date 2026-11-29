@@ -53,6 +53,8 @@ def parse(row,site,now,url=None):
         source_url=url or report_url(site,start[:10]+' 00:00',start[:4]+'-12-31 23:59'),
         fetched_at=now,authority='City of Defiance, EmNet public map',raw=raw,**loc)
 
+FIRST_BACKFILL_YEAR = 2017   # the first year the builder queried; Defiance's export has starts from 2020
+
 def annual_ranges(first,last):
     if first>last: raise ValueError('backfill years reversed')
     return [(f'{y}-01-01 00:00',f'{y}-12-31 23:59') for y in range(first,last+1)]
@@ -87,9 +89,15 @@ def run(get,now,state_path=STATE,out=None,years=None,pause=lambda:time.sleep(3))
     return C.publish(SOURCE_ID,state,state_path,out,errors,{'completed_backfill':completed,'recent_days':30})
 
 def main(argv=None):
-    ap=argparse.ArgumentParser();ap.add_argument('--backfill',nargs=2,type=int,metavar=('FIRST_YEAR','LAST_YEAR'))
+    # --backfill alone (the refresh workflow's one-time history load passes no years) reads FIRST_BACKFILL_YEAR to this
+    # year; --backfill FIRST_YEAR LAST_YEAR reads that range
+    ap=argparse.ArgumentParser();ap.add_argument('--backfill',nargs='*',type=int,metavar='YEAR')
     ap.add_argument('--out');a=ap.parse_args(argv)
+    years=a.backfill
+    if years is not None:
+        if len(years)==0: years=[FIRST_BACKFILL_YEAR,int(now_iso()[:4])]
+        elif len(years)!=2: ap.error('--backfill takes no years or FIRST_YEAR LAST_YEAR')
     return run(C.getter(),now_iso(),Path(a.out).with_suffix('.state.json') if a.out else STATE,
-               Path(a.out) if a.out else None,years=a.backfill)
+               Path(a.out) if a.out else None,years=years)
 
 if __name__ == '__main__': raise SystemExit(main())

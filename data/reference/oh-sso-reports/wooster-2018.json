@@ -1,0 +1,42 @@
+[
+ {
+  "date": "2/26/2018",
+  "site": "301",
+  "water": "Killbuck creek",
+  "volume": "<.1",
+  "unit": "MG",
+  "page": 3,
+  "source_text": "2/26/2018 | 301 | Killbuck creek | <.1 MG",
+  "estimate_flag": "estimated"
+ },
+ {
+  "date": "3/06/2018",
+  "site": "302",
+  "water": "Christmas Run Creek",
+  "volume": "<.1",
+  "unit": "MG",
+  "page": 3,
+  "source_text": "3/06/2018 | 302 | Christmas Run Creek | <.1 MG",
+  "estimate_flag": "estimated"
+ },
+ {
+  "date": "4/03/2018",
+  "site": "303",
+  "water": "Little Applecreek",
+  "volume": "<.1",
+  "unit": "MG",
+  "page": 3,
+  "source_text": "4/03/2018 | 303 | Little Applecreek | <.1 MG",
+  "estimate_flag": "estimated"
+ },
+ {
+  "date": "9/01/2018",
+  "site": "304",
+  "water": "Christmas Run",
+  "volume": "<.1",
+  "unit": "MG",
+  "page": 3,
+  "source_text": "9/01/2018 | 304 | Christmas Run | <.1 MG",
+  "estimate_flag": "estimated"
+ }
+]

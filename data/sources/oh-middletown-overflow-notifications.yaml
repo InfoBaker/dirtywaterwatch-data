@@ -1,0 +1,23 @@
+# Feed row: pipeline/ingest/oh_middletown_cso.py
+raw_fields:
+  reporter_contact: [source_html]
+  customer_identifier: []
+  description: [source_html, status_note]
+id: "oh-middletown-overflow-notifications"
+name: "Middletown overflow notifications"
+url: "https://www.cityofmiddletown.org/485/Overflow-Notifications"
+homepage: "https://www.cityofmiddletown.org/485/Overflow-Notifications"
+kind: "html"
+level: "municipal"
+cadence: "1 hour"
+license: "none stated"
+attribution: "City of Middletown"
+enabled: true
+role: "events"
+event_types: ["unknown"]
+states: ["OH"]
+access: ["html"]
+access_detail: "An undated overflow-level image identified by the page legend; we retain observed level changes without dating a discharge. Shared HTTP connection fallback."
+machine_readable: true
+legal_basis: "Operator public-notification practice; permit OH0026522 context, specific publication clause not independently verified"
+checked: "2026-11-28"
