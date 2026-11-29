@@ -3314,6 +3314,10 @@ class Resolver:
                 f"water of {counted}")
 
     def _resolve(self, ev: dict) -> dict:
+        withdrawal = (ev.get("raw") or {}).get("_nrc_withdrawal")
+        if ev.get("source_id") == "fed-nrc-incidents" and withdrawal:
+            return {"water_slugs": [], "water_match": "none", "note": None, "unknown_slugs": [],
+                    "no_receiving_water": withdrawal["reason"]}
         given = list(dict.fromkeys(self.canon(s) for s in ev.get("water_slugs") or []))
         known = [s for s in given if s in self.waters]
         unknown = [s for s in given if s not in self.waters]
@@ -3938,6 +3942,9 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     caution window). end None = open (in effect now). A published end that is not credible (end_not_credible) is
     not used: the intervals are those of a record with no end, each with end_not_used (the published end, why, and
     the rule)."""
+    if (ev.get("source_id") == "fed-nrc-incidents"
+            and (ev.get("raw") or {}).get("_nrc_withdrawal")):
+        return []
     if monitoring_only(ev):
         return []
     rules = load_rules() if rules is None else rules

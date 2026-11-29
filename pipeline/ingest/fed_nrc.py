@@ -10,10 +10,11 @@ Hourly invocation, weekly current-year due check; completed historical years cac
 """
 from __future__ import annotations
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from email.utils import parsedate_to_datetime
 import io
 import json
 from pathlib import Path
@@ -31,6 +32,7 @@ SOURCE_ID = 'fed-nrc-incidents'
 URL = 'https://nrc.uscg.mil/FOIAFiles/CY{year:02d}.xlsx'
 SHEETS = ('CALLS', 'INCIDENT_COMMONS', 'INCIDENT_DETAILS', 'INCIDENTS', 'MATERIAL_INVOLVED')
 SEWAGE = re.compile(r'\b(?:sewage|sewer(?:age)?|waste\s*water|septic|black\s*water|fecal)\b', re.I)
+DOMESTIC = re.compile(r'\b(?:sewage|sewer(?:age)?|septic|black\s*water|fecal)\b', re.I)
 EXCLUDED = re.compile(r'\b(?:not\s+(?:raw\s+)?sewage|industrial\s+waste\s*water|process\s+waste\s*water)\b', re.I)
 WATER = re.compile(r'\b(?:river|creek|stream|lake|pond|ocean|bay|sound|harbor|harbour|tributary|canal|wetland|waterway|surface water)\b', re.I)
 NOTE = ('NRC publishes initial reports that may be unverified. The workbook does not specify time zones. '
@@ -51,6 +53,7 @@ def read_workbook(content):
         raise ValueError('NRC response is not a workbook; browser checks are not followed')
     grouped = defaultdict(dict)
     found = set()
+    populated = set()
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         ss = _shared_strings(z)
         for name, path in _sheets(z):
@@ -68,13 +71,14 @@ def read_workbook(content):
                 if not re.fullmatch(r'\d+', seq):
                     continue
                 row['SEQNOS'] = seq
+                populated.add(name)
                 if name == 'MATERIAL_INVOLVED':
                     grouped[seq].setdefault(name, []).append(row)
                 elif name in grouped[seq]:
                     raise ValueError('NRC worksheet repeats an identity')
                 else:
                     grouped[seq][name] = row
-    if set(SHEETS) - found or not grouped:
+    if set(SHEETS) - found or set(SHEETS) - populated or not grouped:
         raise ValueError('NRC workbook is incomplete or empty')
     # Reject broken joins, rather than treating a corrupt worksheet as an empty sewage year.
     if any(not r.get('INCIDENT_COMMONS') or not r.get('CALLS') for r in grouped.values()):
@@ -127,27 +131,80 @@ def sewage_materials(row):
             and not EXCLUDED.search(text(m.get('NAME_OF_MATERIAL')))]
 
 
+def sentences(value):
+    return [s.strip() for s in re.split(r'[.!?;\n]+', text(value)) if s.strip()]
+
+
+def current_sentence(s):
+    # Modal/conditional guidance is not an assertion that a release occurred.
+    return not re.search(r'\b(?:if|would|could|might|can|typically|usually|generally)\b|'
+                         r'\bmay\s+(?:be|reach|discharge|release|spill|enter|flow|occur)\b', s, re.I)
+
+
+def affirmative_water(row):
+    name = text(row.get('INCIDENT_DETAILS', {}).get('BODY_OF_WATER'))
+    if not name or not WATER.search(name):
+        return False
+    description = sentences(row.get('INCIDENT_COMMONS', {}).get('DESCRIPTION_OF_INCIDENT'))
+    industrial = any(current_sentence(s) and re.search(r'\b(?:industrial|process)\s+waste\s*water\b', s, re.I)
+                     and not re.search(r'\bnot\s+(?:industrial|process)\b', s, re.I) for s in description)
+    for s in description:
+        # Generic wastewater wording cannot turn explicitly industrial material
+        # into sewage. An affirmative domestic-sewage statement still wins.
+        if industrial and not DOMESTIC.search(EXCLUDED.sub('', s)):
+            continue
+        if not current_sentence(s) or not SEWAGE.search(EXCLUDED.sub('', s)):
+            continue
+        # Quantity bounds and unrelated negatives do not negate a release.
+        clean = re.sub(r'\bno\s+(?:more|less)\s+than\b', '', s, flags=re.I)
+        denied = re.search(r'\b(?:no\s+(?:(?:raw|untreated)\s+)?(?:sewage|release|discharge|spill)|'
+                           r'(?:not|never)\s+(?:\w+\s+){0,2}(?:reach|enter|discharg|spill|releas))', clean, re.I)
+        if not denied and re.search(r'\b(?:discharg\w*|spill\w*|releas\w*|flow\w*|enter\w*|reach\w*)\b'
+                                    r'.{0,100}\b(?:into|to)\s+(?:the\s+)?'+re.escape(name), s, re.I):
+            return True
+    return False
+
+
+def withdrawal_reason(row):
+    c = row.get('INCIDENT_COMMONS', {})
+    st = text(c.get('LOCATION_STATE')).upper()
+    if re.fullmatch(r'[A-Z]{2}', st) and st not in US_CODES | {'XX', 'ZZ', 'UN', 'NA'}:
+        return 'The corrected report locates the incident outside the U.S. jurisdictions we cover.'
+    if affirmative_water(row):
+        return None
+    materials = row.get('MATERIAL_INVOLVED') or []
+    if materials and all(text(m.get('NAME_OF_MATERIAL')).upper() not in ('', 'UNKNOWN', 'N/A', 'UNSPECIFIED', 'NO CHRIS CODE')
+                         for m in materials) and not sewage_materials(row):
+        return 'The corrected report identifies material other than sewage or domestic wastewater.'
+    domestic = any(DOMESTIC.search(text(m.get('NAME_OF_MATERIAL'))) for m in sewage_materials(row))
+    for s in sentences(c.get('DESCRIPTION_OF_INCIDENT')):
+        if not current_sentence(s):
+            continue
+        if (not domestic and EXCLUDED.search(s)
+                and not re.search(r'\bnot\s+(?:industrial|process)\b', s, re.I)):
+            return 'The report identifies industrial or process wastewater rather than sewage.'
+        if re.search(r'\b(?:no (?:release|discharge|spill)(?: occurred| happened)?\s*$|'
+                     r'(?:material|release|discharge|this|it) (?:was|is) (?:rainwater|industrial waste\s*water|not (?:raw )?sewage))\b', s, re.I):
+            return 'The corrected report states no sewage release occurred.'
+    return None
+
+
 def in_scope(row):
     mats = sewage_materials(row)
     c, d = row.get('INCIDENT_COMMONS', {}), row.get('INCIDENT_DETAILS', {})
-    if text(c.get('LOCATION_STATE')).upper() not in US_CODES:
+    if text(c.get('LOCATION_STATE')).upper() not in US_CODES or not mats:
         return False
-    if not mats:
-        return False  # a narrative mention beside oil/unknown material is not a sewage release
-    # Explicit denial in the description matters even if a generic material is called wastewater.
-    if EXCLUDED.search(text(c.get('DESCRIPTION_OF_INCIDENT'))):
+    # An affirmative sewage-to-water sentence survives unrelated negative words.
+    if affirmative_water(row):
+        return True
+    if withdrawal_reason(row):
         return False
     if any(text(m.get('IF_REACHED_WATER')).upper() in ('YES', 'Y') for m in mats):
         return True
     named = WATER.search(text(d.get('BODY_OF_WATER')))
     medium = text(d.get('MEDIUM_DESC')).upper() == 'WATER'
     potential = text(c.get('POTENTIAL_FLAG')).upper() in ('Y', 'YES')
-    if potential and (medium or named):
-        return True
-    # A named water alone can coexist with NO; require affirmative release language.
-    desc = text(c.get('DESCRIPTION_OF_INCIDENT'))
-    return bool(named and re.search(r'\b(?:discharg\w*|spill\w*|releas\w*|flow\w*)\b.{0,100}\b(?:into|to)\s+(?:the\s+)?'+re.escape(text(d['BODY_OF_WATER'])), desc, re.I)
-                and not re.search(r'\b(?:no|not|never)\b.{0,45}\b(?:reach|enter|discharg|spill|releas)', desc, re.I))
+    return bool(potential and (medium or named))
 
 
 def amount(m):
@@ -186,7 +243,7 @@ def to_record(row, year, fetched_at):
     secured = text(d.get('RELEASE_SECURED')).upper()
     lat, lon = point(c)
     vol = amount(mats[0]) if len(mats) == 1 else None
-    raw.update(state=c.get('LOCATION_STATE'), municipality=c.get('LOCATION_NEAREST_CITY'),
+    raw.update(_placement='named_water_only', state=c.get('LOCATION_STATE'), municipality=c.get('LOCATION_NEAREST_CITY'),
                county=c.get('LOCATION_COUNTY'), incident_time=it, report_time=rt,
                file_year=year, file_url=url(year), time_basis=NOTE,
                reached_water=any(text(m.get('IF_REACHED_WATER')).upper() in ('Y','YES') for m in mats),
@@ -211,10 +268,99 @@ def to_record(row, year, fetched_at):
                  parse_error='Incident time could not be read; source value retained.' if not it['wall_time'] else None)
 
 
+def document_order(record):
+    raw = record.get('raw') or {}
+    return (int(raw.get('file_year') or 0), raw.get('document_modified_at') or '')
+
+
+def older_document(current, previous):
+    current_time = (current.get('raw') or {}).get('document_modified_at')
+    previous_time = (previous.get('raw') or {}).get('document_modified_at')
+    if current_time and previous_time:
+        return current_time < previous_time
+    return document_order(current) < document_order(previous)
+
+
 def merge_records(previous, current):
-    out = {r['event_id']: r for r in previous if state(r) in US_CODES}
-    out.update({r['event_id']: r for r in current})
+    # Absence, including a previously withdrawn foreign row, is never a retraction.
+    out = {r['event_id']: r for r in previous}
+    for r in current:
+        old = out.get(r['event_id'])
+        if old and older_document(r, old):
+            continue
+        out[r['event_id']] = r
     return sorted(out.values(), key=lambda r: r['source_record_id'])
+
+
+def apply_rows(previous, joined, year, at, modified=None):
+    """A complete same-SEQNOS row can correct facts; absent joins/blank cells cannot.
+
+    Validate the whole read before accepting any correction. Missing previously
+    present sheets or material rows make this a failed read, retried on schedule.
+    """
+    known = {e['source_record_id']: e for e in previous}
+    for row in joined:
+        old = known.get(text(row['INCIDENT_COMMONS']['SEQNOS']))
+        if not old:
+            continue
+        for sheet in SHEETS:
+            prior = old['raw'].get(sheet)
+            if prior and (not row.get(sheet) or
+                          (isinstance(prior, list) and len(row[sheet]) < len(prior))):
+                raise ValueError('NRC read lost previously joined rows')
+    current = []
+    for source_row in joined:
+        row = deepcopy(source_row)
+        old = known.get(text(row['INCIDENT_COMMONS']['SEQNOS']))
+        if old:
+            for sheet in SHEETS:
+                prior = old['raw'].get(sheet)
+                if isinstance(prior, dict):
+                    row[sheet] = {**prior, **{k:v for k,v in row.get(sheet, {}).items() if text(v)}}
+                elif isinstance(prior, list):
+                    # These workbooks publish no measurement ID. Only a unique
+                    # material name can join cells; repeated names are ambiguous.
+                    names = Counter(text(m.get('NAME_OF_MATERIAL')) for m in prior)
+                    incoming = Counter(text(m.get('NAME_OF_MATERIAL')) for m in row[sheet])
+                    if (any(n > 1 for n in names.values()) or any(n > 1 for n in incoming.values())):
+                        if row[sheet] != prior:
+                            raise ValueError('NRC changed material rows have no unique measurement identity')
+                        continue
+                    old_mats = {text(m.get('NAME_OF_MATERIAL')):m for m in prior}
+                    merged = []
+                    for m in row[sheet]:
+                        previous_material = old_mats.get(text(m.get('NAME_OF_MATERIAL')), {})
+                        if amount(previous_material) is not None and text(m.get('AMOUNT_OF_MATERIAL')) == '0':
+                            raise ValueError('NRC unknown quantity cannot replace a saved measurement')
+                        merged.append({**previous_material, **{k:v for k,v in m.items() if text(v)}})
+                    row[sheet] = merged
+        selected = in_scope(row)
+        why = withdrawal_reason(row) if old and not selected else None
+        if not selected and not why:
+            continue
+        e = to_record(row, year, at)
+        if modified:
+            e['raw']['document_modified_at'] = modified
+        if old and older_document(e, old):
+            continue
+        if old:
+            history = deepcopy(old['raw'].get('_nrc_history') or [])
+            facts = ('status', 'started_at', 'ended_at', 'reported_at', 'waterbody_text', 'lat', 'lon',
+                     'material', 'volume_gal', 'volume_text', 'npdes_permit', 'discharger_name')
+            description_changed = (e['raw']['INCIDENT_COMMONS'].get('DESCRIPTION_OF_INCIDENT') !=
+                                   old['raw'].get('INCIDENT_COMMONS', {}).get('DESCRIPTION_OF_INCIDENT'))
+            place_changed = any(e['raw'].get(k) != old['raw'].get(k) for k in ('state', 'municipality', 'county'))
+            if description_changed or place_changed or any(e.get(k) != old.get(k) for k in facts):
+                history.append({k:deepcopy(v) for k,v in old.items() if k != 'raw'} | {
+                    'raw':{k:deepcopy(v) for k,v in old['raw'].items() if k != '_nrc_history'}})
+            if history:
+                e['raw']['_nrc_history'] = history
+        if why:
+            e['raw']['_nrc_withdrawal'] = {'reason':why, 'source_url':e['source_url'],
+                                         'source_record_id':e['source_record_id'], 'fetched_at':at}
+            e.update(volume_gal=None, volume_text=None, water_slugs=[], duplicate_of=None)
+        current.append(e)
+    return merge_records(previous, current), len(current)
 
 
 def norm(v):
@@ -293,8 +439,11 @@ def link_records(records, others, duplicates=None):
     for e in records:
         e['duplicate_of'] = None
         raw = e['raw']
+        raw['_placement'] = 'named_water_only'
         for k in ('_other_source_record','_duplicate_basis'):
             raw.pop(k, None)
+        if raw.get('_nrc_withdrawal'):
+            continue
         choices = cited.get(e['source_record_id'], set())
         basis = 'The other report cites this NRC report number.'
         if not choices:
@@ -308,9 +457,15 @@ def link_records(records, others, duplicates=None):
     # report actually retained, then follow its already established external link.
     nrc = {e['source_record_id']: e for e in records}
     for e in sorted(records, key=lambda e: int(e['source_record_id'])):
-        if e.get('duplicate_of'):
+        if e.get('duplicate_of') or e['raw'].get('_nrc_withdrawal'):
             continue
-        refs = citations(e['raw'])
+        desc = text(e['raw'].get('INCIDENT_COMMONS', {}).get('DESCRIPTION_OF_INCIDENT'))
+        if re.search(r'\b(?:new incident|(?:occurred|happened) again|reoccur\w*|recurr\w*)\b', desc, re.I):
+            continue
+        refs = set()
+        for sentence in sentences(desc):
+            if current_sentence(sentence) and re.search(r'\b(?:update|correction|corrects|amendment|duplicate)\b', sentence, re.I):
+                refs.update(citations(sentence))
         refs = {k for k in refs if k in nrc and int(k) < int(e['source_record_id'])}
         if len(refs) == 1:
             original = nrc[next(iter(refs))]
@@ -387,7 +542,11 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
         cache=years.setdefault(str(year),{})
         try: checked=datetime.fromisoformat(cache.get('checked_at','').replace('Z','+00:00'))
         except ValueError: checked=None
-        due=(args.force or args.from_dir or checked is None or not out_path.exists()
+        try: retry=datetime.fromisoformat(cache.get('retry_after','').replace('Z','+00:00'))
+        except ValueError: retry=None
+        if retry and now < retry and not (args.force or args.from_dir):
+            continue
+        due=(args.force or args.from_dir or checked is None or not out_path.exists() or (retry is not None and now >= retry)
              or ((year==now.year or (year==now.year-1 and now.month==1))
                  and (now-checked>=timedelta(days=7) or checked>now)))
         if not due: continue
@@ -405,11 +564,14 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
                 if not previous or not cache.get('complete'): raise ValueError('NRC returned unchanged without a complete saved read')
             else:
                 joined=read_workbook(content)
-                current=[to_record(r,year,at) for r in joined if in_scope(r)]
-                records=merge_records(records,current)
+                modified = response_headers.get('Last-Modified')
+                if modified:
+                    modified = parsedate_to_datetime(modified).astimezone(UTC).isoformat()
+                records, selected = apply_rows(records,joined,year,at,modified)
                 if not args.from_dir: save_raw(SOURCE_ID,content,f'{year}.xlsx')
-                cache.update(complete=True, incident_rows=len(joined),selected_rows=len(current),
+                cache.update(complete=True, incident_rows=len(joined),selected_rows=selected,
                              etag=response_headers.get('ETag'),last_modified=response_headers.get('Last-Modified'))
+            cache.pop('retry_after',None); cache.pop('error',None)
             cache['checked_at']=at; read.append(year)
             # Checkpoint records before validators so a process cap cannot skip
             # an annual file whose records were never saved.
@@ -417,8 +579,12 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
                          meta={'registry_ids':[SOURCE_ID],'years':years},path=out_path,partial=True)
             write_json(state_path,saved)
         except Exception as exc:
-            errors.append(f'{year}: {error_text(exc)}')
+            cache.update(last_attempt_at=at, error=error_text(exc),
+                         retry_after=(now+timedelta(days=7)).isoformat())
+            errors.append(f'{year}: {cache["error"]}')
+            write_json(state_path,saved)
     if not attempted: return 0
+    errors=[f'{year}: {cache["error"]}' for year,cache in years.items() if cache.get('error')]
     saved.update(last_attempt_at=at,errors=errors); write_json(state_path,saved)
     meta={'registry_ids':[SOURCE_ID], 'years':years,'counts':counts(records), 'time_basis':NOTE,
           'scope':'Sewage/wastewater materials reported reaching or threatening water; not a complete overflow inventory.',
@@ -428,5 +594,5 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
     return int(bool(errors))
 
 
-if __name__=='__main__':
+if __name__ == '__main__':
     raise SystemExit(run())

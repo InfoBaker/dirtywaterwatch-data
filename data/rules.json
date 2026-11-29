@@ -515,6 +515,7 @@
   },
   "day_start_caution": {
    "sources": [
+    "fed-nrc-incidents",
     "ga-epd-spills",
     "tx-tceq-sso-opendata",
     "tn-tdec-events-report",
