@@ -144,7 +144,8 @@
 #                  water, listed in Knox County; TDEC's copy of the same overflow is kept) and
 #                  tn_memphis_cd_quarterly (the City of Memphis's consent-decree quarterly SSO reports: date, time,
 #                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023)
-#                  Ohio: oh_euclid_cso (hourly station history), oh_defiance_cso (daily recent exports;
+#                  Ohio: oh_sso_annual (operator-posted SSO tables and consent-decree history; weekly documents, hourly indexes),
+#                  oh_euclid_cso (hourly station history), oh_defiance_cso (daily recent exports;
 #                  --backfill FIRST_YEAR LAST_YEAR for a resumable annual history read), oh_sandusky_cso
 #                  (hourly alerts and weekly annual notices), oh_msdgc_cso (MSDGC public Power BI state snapshots, suspected CSO events; runs after
 #                  other feeds to link dated copies), oh_neorsd_cso (NEORSD's CSO alerts layers: each outfall's last wet- and dry-weather overflow,
