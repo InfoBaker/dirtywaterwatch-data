@@ -1,0 +1,228 @@
+"""PA DEP eDMR monthly CSO monitoring, six public SSRS regional CSVs per month.
+
+Each permit/outfall/month is one monitoring record, never a timed incident. All
+statistics and no-discharge rows are retained. Registry CSOs sharing an ordinary
+plant discharge designation (DSW) are excluded. Plant coordinates never locate an
+outfall. Default history begins January 2024; 12 uncached partitions per run allow
+incremental backfill within the refresh budget. Incomplete coverage stays stale.
+"""
+from __future__ import annotations
+import argparse
+import calendar
+import hashlib
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from urllib.parse import urlencode
+from common import (EVENTS_DIR,error_detail,event,load_outfall_registry,now_iso,outfall_key,
+                    read_json,write_events)
+from ingest import pa_dep_common as C
+from ingest.pa_echo_violations import registry
+
+SOURCE_ID = 'pa-dep-edmr'
+REGIONS = {'155':'SERO','162':'NERO','181':'SCRO','580':'NCRO','196':'SWRO','229':'NWRO'}
+REQUIRED = {'Permit_Number','Primary_Facility_ID','Primary_Facility_Name','Region','Outfall','Discharge',
+            'Monitoring_Period_Begin_Date','Monitoring_Period_End_Date','DMR_Received_Date',
+            'Monitoring_Location','Parameter_Name','Parameter_Code','DMR_Value','Units','Statistical_Base_Code'}
+TOTAL_CODES = {'51500','52370','74063','82220'}
+DURATION_CODES = {'81381','82517','50037'}
+COUNT_CODES = {'51484','74062','84165'}
+
+
+def report_url(year, region, month=10):
+    return C.BASE+'EDMR&'+urlencode({'rs:Command':'Render','rs:Format':'CSV',
+        'P_BEGIN_DATE':f'{month:02}/01/{year}',
+        'P_END_DATE':f'{month:02}/{calendar.monthrange(year,month)[1]}/{year}','P_REGION':region})
+
+
+def outfall_registry(rows=None):
+    result = {}
+    for row in load_outfall_registry(provisional=False) if rows is None else rows:
+        tags = set(re.findall(r'[A-Z]+',(row.get('outfall_status') or '').upper()))
+        if (row.get('state')=='PA' and row.get('outfall_kind','cso')=='cso'
+                and 'CSO' in tags and not tags & {'DSW','CLS'}):
+            result[outfall_key(row.get('npdes_permit'),row.get('outfall'))] = row
+    return result
+
+
+def selected(row, outfalls):
+    return (outfall_key(row['Permit_Number'],row['Outfall']) in outfalls
+            and (row['Monitoring_Location'] in ('Final Effluent','Effluent Gross','')
+                 or row['Discharge']=='No' and not row['Parameter_Code']))
+
+
+def validate(key, rows):
+    _,year,month,region = key.split('-')
+    for row in rows:
+        if row['Region'] != REGIONS[region]:
+            raise ValueError('DEP eDMR row is outside requested region')
+        for field in ('Monitoring_Period_Begin_Date','Monitoring_Period_End_Date'):
+            try:
+                stamp=C.day(row[field])
+            except ValueError:
+                continue
+            if stamp and stamp[:7] != f'{year}-{month}':
+                raise ValueError('DEP eDMR row is outside requested month')
+
+
+def fetch_snapshot(args):
+    today=datetime.now(C.TZ)
+    jobs=[]
+    for year in range(today.year,args.since-1,-1):
+        for month in range(12,0,-1):
+            if (year,month)>(today.year,today.month):
+                continue
+            age=21600 if (year,month)>=(today.year,max(1,today.month-2)) else 2592000
+            jobs.extend((f'edmr-{year}-{month:02}-{region}',report_url(year,region,month),age) for region in REGIONS)
+    outfalls=outfall_registry()
+    if not outfalls:
+        raise ValueError('PA CSO outfall registry is empty')
+    return C.partitions(SOURCE_ID,jobs,REQUIRED,lambda rows:[r for r in rows if selected(r,outfalls)],validate,
+         from_raw=args.from_raw,file_dir=args.file_dir,refresh=args.refresh,budget=args.budget)
+
+
+def numeric(value):
+    if re.fullmatch(r'\d+(?:\.\d+)?',value.strip()):
+        return float(value)
+    return None
+
+
+def figures(rows):
+    """Only a stated monthly total becomes a volume, duration or event count."""
+    totals, durations, counts, conflicts = [], [], [], []
+    texts=[]
+    conversion=None
+    for row in rows:
+        code=row['Parameter_Code']
+        if code not in TOTAL_CODES | DURATION_CODES | COUNT_CODES:
+            continue
+        text=f"{row['Parameter_Name']}: {row['DMR_Value']} {row['Units']} ({row['Statistical_Base_Code']})"
+        texts.append(text)
+        if row['Statistical_Base_Code'] not in ('Total Monthly','Monthly Total'):
+            continue
+        n=numeric(row['DMR_Value'])
+        if n is None:
+            continue
+        unit=row['Units'].strip().lower()
+        if code in TOTAL_CODES and unit in ('gal','gallons'):
+            totals.append(n)
+        elif code in TOTAL_CODES and unit in ('mgal','mg','million gallons'):
+            totals.append(n*1_000_000)
+            conversion=f"We convert {row['DMR_Value']} {row['Units']} to gallons by multiplying by 1,000,000."
+        elif code in DURATION_CODES and unit in ('hours','hr','hrs'):
+            durations.append((n,f"{row['DMR_Value']} {row['Units']} ({row['Statistical_Base_Code']})"))
+        elif code in COUNT_CODES and unit in ('count','number','events','occurrences'):
+            counts.append(n)
+    volume=totals[0] if totals and len(set(totals))==1 else None
+    duration=durations[0][1] if durations and len({v for v,_ in durations})==1 else None
+    count=counts[0] if counts and len(set(counts))==1 else None
+    if len(set(totals))>1 or len({v for v,_ in durations})>1 or len(set(counts))>1:
+        conflicts.append('The report contains differing monthly totals; we retain each source value without summing them.')
+    flags={r['Discharge'] for r in rows}
+    positive=any(n>0 for n in totals+counts+[n for n,_ in durations])
+    discharged='Yes' in flags or positive or flags!={'No'}
+    if ('Yes' in flags and volume==0) or ('No' in flags and (positive or 'Yes' in flags)):
+        conflicts.append('The discharge flag and the reported values disagree; both are retained as filed.')
+    return volume,duration,count,discharged,conflicts,'; '.join(sorted(set(texts))) or None,conversion
+
+
+def normalize(rows, fetched, previous, operators, outfalls):
+    groups=defaultdict(list)
+    for row in rows:
+        if not selected(row,outfalls):
+            continue
+        groups[(row['Permit_Number'],row['Outfall'],row['Monitoring_Period_Begin_Date'],row['Monitoring_Period_End_Date'])].append(row)
+    records=[]
+    for (permit,outfall,begin,end), group in sorted(groups.items()):
+        problems=[]
+        try:
+            sampled=C.day(begin)
+            period_end=C.day(end)
+            start_dt=datetime.fromisoformat(sampled)
+            if start_dt.day!=1 or period_end[:10]!=f'{start_dt.year}-{start_dt.month:02}-{calendar.monthrange(start_dt.year,start_dt.month)[1]}':
+                raise ValueError('not a month')
+            month=sampled[:7]
+        except (ValueError,TypeError):
+            sampled=None
+            month='unparsed-'+hashlib.sha256(f'{begin}|{end}'.encode()).hexdigest()[:12]
+            problems.append('The monitoring period could not be read as a complete calendar month.')
+        rid=f'{permit}-{outfall}-{month}'
+        # Identical rows across renders are one value. Keep conflicting values rather than guessing a revision.
+        unique={tuple(sorted(C.raw_row(r).items())):C.raw_row(r) for r in group}
+        original=[unique[k] for k in sorted(unique)]
+        receipts=[]
+        for row in original:
+            try:
+                if (value:=C.day(row['DMR_Received_Date'])):
+                    receipts.append(value)
+            except ValueError:
+                problems.append('A DEP receipt date could not be parsed.')
+        volume,duration,count,discharged,conflicts,text,conversion=figures(original)
+        of=outfalls[outfall_key(permit,outfall)]
+        at=max(r.get('_read_at',fetched) for r in group)
+        raw={'rows':original,'monitoring_only':True,'discharged':discharged,'time_zone':str(C.TZ),
+             'monitoring_period_begin':begin,'monitoring_period_end':end,'duration_text':duration,
+             'event_count':count,'conflicts':conflicts,'volume_conversion':conversion,
+             'receipt_dates':sorted(set(receipts)),'reported_at_precision':'day',
+             'time_basis':'Monthly monitoring period. Individual discharge dates and start or end times are not supplied.',
+             'note':'Monthly monitoring values reported to DEP; not a public advisory. Each statistic retains its source units.',
+             'water_basis':'The receiving water and outfall coordinates come from the EPA outfall registry, matched by permit and outfall.',
+             'outfall_evidence':{k:of.get(k) for k in ('npdes_permit','outfall','outfall_status','receiving_water_echo','echo_url')},
+             'source_urls':sorted({r.get('_url') or report_url(int(month[:4]),next(k for k,v in REGIONS.items() if v==r['Region']),int(month[5:7]))
+                                   for r in group}) if sampled else [],
+             '_first_seen_at':(previous.get(f'{SOURCE_ID}:{rid}',{}).get('raw') or {}).get('_first_seen_at') or at}
+        records.append(event(source_id=SOURCE_ID,source_record_id=rid,event_type='cso' if sampled else 'unknown',
+              status='unknown',npdes_permit=permit,outfall_id=outfall,discharger_id=operators.get(permit,{}).get('id'),
+              discharger_name=original[0]['Primary_Facility_Name'] or None,started_at=None,ended_at=None,
+              sampled_at=sampled,time_precision='month',reported_at=max(receipts) if receipts else None,fetched_at=at,
+              volume_gal=volume,volume_text=text,waterbody_text=of.get('receiving_water_echo') or None,
+              lat=of.get('lat'),lon=of.get('lon'),coord_source='outfall_layer',
+              authority='Pennsylvania Department of Environmental Protection',
+              source_url=raw['source_urls'][0] if raw['source_urls'] else C.BASE+'EDMR',raw=raw,
+              parse_error=' '.join(sorted(set(problems))) or None))
+    return records
+
+
+def latest_observations(records):
+    latest = {}
+    for r in records:
+        if not r.get('sampled_at'):
+            continue
+        key = f"{r['npdes_permit']}|{r['outfall_id']}"
+        month = r['sampled_at'][:7]
+        if key not in latest or month > latest[key]['month']:
+            latest[key] = {'month': month, 'discharged': r['raw'].get('discharged'),
+                           'received_at': r.get('reported_at'), 'retrieved_at': r.get('fetched_at')}
+    return latest
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--since',type=int,default=2024)
+    parser.add_argument('--from-raw',action='store_true')
+    parser.add_argument('--file-dir')
+    parser.add_argument('--refresh',action='store_true')
+    parser.add_argument('--budget',type=int,default=12)
+    args=parser.parse_args(argv)
+    old=(read_json(EVENTS_DIR/f'{SOURCE_ID}.json',{}) or {}).get('records',[])
+    try:
+        snapshot=fetch_snapshot(args)
+        records=normalize(C.rows_of(snapshot),now_iso(),{r['event_id']:r for r in old},registry(),outfall_registry())
+        records=C.retain(records,old,now_iso())
+        meta=C.source_meta(snapshot,records)
+        meta.update(monitoring_records=len(records),positive_months=sum(r['raw'].get('discharged') is True for r in records),
+                    latest_month_by_outfall=latest_observations(records))
+        write_events(SOURCE_ID,records,ok=snapshot['complete'],partial=not snapshot['complete'],meta=meta,
+                     error=None if snapshot['complete'] else 'Some DEP report partitions have not been read successfully.')
+    except Exception as exc:
+        err=error_detail(exc)
+        write_events(SOURCE_ID,[],ok=False,error=err)
+        print(f'{SOURCE_ID}: FAILED {err}',file=sys.stderr)
+        return 1
+    print(f'{SOURCE_ID}: {len(records)} outfall-month monitoring records')
+    return 0 if snapshot['complete'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
