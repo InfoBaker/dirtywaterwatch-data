@@ -1,0 +1,41 @@
+id: pa-dep-edmr
+name: Pennsylvania DEP monthly CSO monitoring values
+url: http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/EDMR
+homepage: https://www.pa.gov/agencies/dep/programs-and-services/water/clean-water/wastewater-reports
+kind: csv
+level: state
+role: events
+enabled: true
+states: [PA]
+registry_ids: ["pa-dep-edmr"]
+event_types: [cso, unknown]
+cadence: 6 hours for recent months; 30 days for historical months
+license: Public agency records; retain Pennsylvania DEP attribution
+attribution: Pennsylvania Department of Environmental Protection
+access: [csv]
+machine_readable: true
+access_detail: >-
+  Public SSRS URL access with rs:Format=CSV over HTTP, one calendar month for each
+  region 155, 162, 181, 580, 196 and 229. No parameter filter, preserving blank-parameter
+  no-discharge rows. Matches permit and outfall to the existing EPA-derived CSO inventory;
+  mixed CSO/DSW plant outfalls and closed outfalls are excluded. Other outfalls are not
+  inferred to be CSOs from duration or volume parameter names. All statistics for one
+  outfall and month form one monitoring record. Only stated monthly totals become totals;
+  rates are not multiplied by time. The Units column takes precedence over units embedded
+  in parameter names. Discharge/value conflicts are retained. Receipt dates have day
+  precision; sampling periods have month precision and never set red or yellow. Outfall
+  water names and coordinates cite the registry; facility coordinates are not outfall points.
+  History backfills from 2024 in 12 uncached partitions per refresh; incomplete reads are
+  marked stale and cached records survive outages. This report does not contain overflow
+  supplemental forms 0440, 0441 or 0442 with individual incident timing, cause and volume.
+legal_basis: >-
+  NPDES permit monitoring reports submitted to DEP. Publication on this report server is
+  separate from public notification; no reviewed law or permit names it as a public alert channel.
+raw_fields:
+  reporter_contact: []
+  customer_identifier: ["rows[].Client_ID", "rows[].Client_Name"]
+  description: ["rows[].Parameter_Name", "rows[].Monitoring_Location"]
+# Address1/Address2 are facility location fields, not reporter contacts.
+# Client keys identify the regulated DEP client. Public source text is retained;
+# requests for removal use the common private removal service.
+checked: '2026-11-28'

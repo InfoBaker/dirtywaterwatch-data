@@ -3326,7 +3326,7 @@ class Resolver:
                         "no_receiving_water": nr, "no_release": True}
         if listed_only(ev):
             return {"water_slugs": [], "water_match": "none", "note": None, "unknown_slugs": unknown,
-                    "unplaced_reason": LISTED_ONLY_WHY}
+                    "unplaced_reason": (ev.get("raw") or {}).get("_placement_reason") or LISTED_ONLY_WHY}
         elsewhere = self.place_elsewhere(ev)
         if elsewhere:
             # the record says its place lies in a state the site does not show: never placed on a water of the state
@@ -5528,7 +5528,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
-        if ev.get("source_id") == "pa-echo-violations" or monitoring_only(ev):
+        if ev.get("source_id") in ("pa-echo-violations", "pa-dep-wms-violations") or monitoring_only(ev):
             continue
         if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue

@@ -1,0 +1,39 @@
+id: pa-dep-wms-violations
+name: Pennsylvania DEP wastewater facility violations
+url: http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/WMS_Violations_ext
+homepage: https://www.pa.gov/agencies/dep/programs-and-services/water/clean-water/wastewater-reports
+kind: csv
+level: state
+role: events
+enabled: true
+states: [PA]
+registry_ids: ["pa-dep-wms-violations"]
+event_types: [sso, bypass, unknown]
+cadence: 6 hours for current year; 30 days for historical years
+license: Public agency records; retain Pennsylvania DEP attribution
+attribution: Pennsylvania Department of Environmental Protection
+access: [csv]
+machine_readable: true
+access_detail: >-
+  Public SSRS URL access with rs:Format=CSV over HTTP. HTTPS does not answer.
+  Annual reports from 2024 include all facility kinds and statuses and both facility
+  and client/site inspections. Uses the report's default water programs 18, 90, 88 and 80.
+  Selects explicit SSO and unauthorized sewage categories; generic bypass and unpermitted
+  discharge require a sewage facility kind. CSO management duties and industrial waste
+  categories are not overflow occurrences. Keeps each violation ID and original row.
+  Resolution dates are regulatory closure dates, not confirmed discharge ends.
+  No receiving water, volume, cause, outfall, incident narrative or publication date is supplied.
+  Compatible citations from one facility, inspection and day are grouped for counting.
+  Compatible EPA and utility copies are linked explicitly, with uncertain matches kept separate.
+legal_basis: >-
+  Regulatory compliance records under Pennsylvania's Clean Streams Law and Chapter 92a.
+  This public report server is not a public notification channel named by the reviewed law
+  or permits. A regulatory violation record is not a public advisory.
+raw_fields:
+  reporter_contact: []
+  customer_identifier: [row.CLNT_ID, row.CLIENT]
+  description: [row.VIOLATION_TYPE_DESCRIPTION, row.INSPECTION_RESULT_DESC]
+# Client keys identify DEP's regulated client, which can include an individual.
+# No dedicated reporter contact fields are present. Public text is retained;
+# the private removal service handles requests, without default text redaction.
+checked: '2026-11-28'

@@ -490,6 +490,20 @@ SOURCES: dict[str, dict] = {
                         "duration_text": _nc_duration,
                         "volume_to_water_gal": number("dwr_volume_waterbody_5d", "dwr_volume_waterbody", "volume_waterbody"),
                         "town": text("deq_municipality", "municipality")},
+    "pa-dep-wms-violations": {
+        "report_kind": text("row.VIOLATION_TYPE_DESCRIPTION"),
+        "source_end_date": text("source_end_date"),
+        "source_end_text": text("source_end_text"),
+        "town": text("row.MUNICIPALITY"),
+        "notes": joined(text("note"), text("time_basis"), text("water_basis"),
+                        text("count_basis"), text("_duplicate_basis")),
+    },
+    "pa-dep-edmr": {
+        "report_kind": lambda raw: "Monthly CSO monitoring report",
+        "duration_text": text("duration_text"),
+        "notes": joined(text("note"), text("time_basis"), text("water_basis"),
+                        text("volume_conversion"), text("conflicts[]")),
+    },
     "pa-echo-violations": {
         "report_kind": text("row.VIOLATION_DESC"),
         "description": text("row.SINGLE_EVENT_VIOLATION_COMMENT"),
