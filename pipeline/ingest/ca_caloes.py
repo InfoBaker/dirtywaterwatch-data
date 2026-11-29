@@ -39,7 +39,8 @@ DASHBOARD_URL = ('https://veoci.com/api/v2/classic/p/dashboardkey/7q4z24sxqb'
                  '?containerId=&_pds=false&translate=true&requiresAccess=false')
 CACHE_DIR = BUILD_DIR / 'ca-caloes-files'
 TZ = ZoneInfo('America/Los_Angeles')
-CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order')
+CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order',
+                 'ca-swrcb-ciwqs-plps', 'ca-swrcb-ciwqs-plsd')
 
 
 def text(value):

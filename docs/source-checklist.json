@@ -54239,6 +54239,199 @@
   "area": "ca"
  },
  {
+  "id": "ca-swrcb-ciwqs-plps",
+  "name": "CIWQS voluntary private-lateral sewage discharges: 2023 onward",
+  "url": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/plps_spills.txt",
+  "homepage": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php",
+  "kind": "csv",
+  "level": "state",
+  "cadence": "daily",
+  "license": "No license statement on the public State Water Board file index.",
+  "attribution": "California State Water Resources Control Board, CIWQS",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-swrcb-ciwqs-plps"
+  ],
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Current TSV: 400 unique spill IDs, 75 water-route reports; 31 water-route reports in the rolling year to Nov. 28, 2026. The total spill volume is not a water-reaching volume. HTTP 200 directly through the approved development transport on Nov. 28, 2026.",
+  "machine_readable": true,
+  "legal_basis": "Order WQ 2022-0103-DWQ, section 5.16: voluntary reporting of spills from privately owned sewer laterals and private sewer systems to CIWQS.",
+  "checked": "2026-11-28",
+  "notes": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Affirmative narrative text saying sewage entered a named water can override a negative or absent water flag through our existing caution-only rule; these cases are counted separately from confirmed water flags.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [
+    "OWNER_NAME",
+    "SPILL_LOC_NAME",
+    "SPILL_LOC_DESCR"
+   ],
+   "description": [
+    "SPILL_DEST_OTHER_DESC",
+    "SPILL_CAUSE_OTHER_DESC",
+    "SPILL_FAIL_CAUSE",
+    "RESP_ACT_OTHER_DESC"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "State Water Resources Control Board",
+  "operator_type": "state",
+  "waters_covered": "California; voluntarily reported private-lateral discharges",
+  "water_slugs": [],
+  "fields": [
+   "OWNER_NAME",
+   "SPILL_LOC_NAME",
+   "SPILL_LOC_DESCR",
+   "SPILL_DEST_OTHER_DESC",
+   "SPILL_CAUSE_OTHER_DESC",
+   "SPILL_FAIL_CAUSE",
+   "RESP_ACT_OTHER_DESC"
+  ],
+  "status": "used",
+  "why": "Current TSV: 400 unique spill IDs, 75 water-route reports; 31 water-route reports in the rolling year to Nov. 28, 2026. The total spill volume is not a water-reaching volume.",
+  "area": "ca"
+ },
+ {
+  "id": "ca-swrcb-ciwqs-plsd",
+  "name": "CIWQS voluntary private-lateral sewage discharges: 2007–2023 history",
+  "url": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/PLSD.txt",
+  "homepage": "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php",
+  "kind": "csv",
+  "level": "state",
+  "cadence": "weekly",
+  "license": "No license statement on the public State Water Board file index.",
+  "attribution": "California State Water Resources Control Board, CIWQS",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-swrcb-ciwqs-plsd"
+  ],
+  "access": [
+   "csv"
+  ],
+  "access_detail": "Historical TSV: 7,746 unique spill IDs, 1,270 explicitly marked as reaching surface water. Positive water volumes with a No flag are retained as conflicts. HTTP 200 directly through the approved development transport on Nov. 28, 2026.",
+  "machine_readable": true,
+  "legal_basis": "Order 2006-0003-DWQ: voluntary private-lateral reporting in the CIWQS Sanitary Sewer System Database.",
+  "checked": "2026-11-28",
+  "notes": "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Affirmative narrative text saying sewage entered a named water can override a negative or absent water flag through our existing caution-only rule; these cases are counted separately from confirmed water flags.",
+  "raw_fields": {
+   "reporter_contact": [],
+   "customer_identifier": [
+    "ADDRESS",
+    "CITY",
+    "ZIP",
+    "SPILL_LOC_NAME",
+    "SPILL_LOC_DESC"
+   ],
+   "description": [
+    "FINAL_SPILL_DEST_EXPL",
+    "SPILL_CAUSE_EXPLAIN",
+    "SSO_PLSD_SOURCE_EXPLAIN",
+    "WHERE_FAIL_OCCUR_EXP",
+    "RESPONSE_ACTIVITIES_EXPL"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "State Water Resources Control Board",
+  "operator_type": "state",
+  "waters_covered": "California; voluntarily reported private-lateral discharges",
+  "water_slugs": [],
+  "fields": [
+   "ADDRESS",
+   "CITY",
+   "ZIP",
+   "SPILL_LOC_NAME",
+   "SPILL_LOC_DESC",
+   "FINAL_SPILL_DEST_EXPL",
+   "SPILL_CAUSE_EXPLAIN",
+   "SSO_PLSD_SOURCE_EXPLAIN",
+   "WHERE_FAIL_OCCUR_EXP",
+   "RESPONSE_ACTIVITIES_EXPL"
+  ],
+  "status": "used",
+  "why": "Historical TSV: 7,746 unique spill IDs, 1,270 explicitly marked as reaching surface water. Positive water volumes with a No flag are retained as conflicts.",
+  "area": "ca"
+ },
+ {
+  "id": "ca-ibwc-transboundary-notices",
+  "name": "USIBWC Tijuana River and Pacific shore discharge notices",
+  "url": "https://www.ibwc.gov/wp-json/wp/v2/media?search=flow&per_page=100&after=2024-01-01T00:00:00",
+  "homepage": "https://www.ibwc.gov/",
+  "kind": "json",
+  "level": "federal",
+  "cadence": "daily",
+  "license": "U.S. federal agency public notices; no additional license statement.",
+  "attribution": "U.S. Section, International Boundary and Water Commission",
+  "enabled": true,
+  "role": "events",
+  "event_types": [
+   "sso",
+   "blended"
+  ],
+  "states": [
+   "CA"
+  ],
+  "registry_ids": [
+   "ca-ibwc-transboundary-notices"
+  ],
+  "access": [
+   "json",
+   "pdf"
+  ],
+  "machine_readable": false,
+  "access_detail": "WordPress REST posts and media; PDFs have readable text. HTTP 200 directly through the approved development transport on Nov. 28, 2026. Twenty-four PDFs reviewed: five event groups in 2025 and five in 2026, including two Board duplicates; other documents are updates or infrastructure statements.",
+  "legal_basis": "NPDES CA0108928, Order R9-2021-0001 as amended: preliminary spill and dry-weather canyon-flow reports within three days and monthly Tijuana River flow reports, as described by the San Diego Water Board. IBWC Minutes 283, 320 and 328 address binational sanitation. Public web releases are a voluntary channel, not a demonstrated web-posting mandate.",
+  "checked": "2026-11-28",
+  "notes": "We read public releases and PDFs from 2024 onward. Reviewed event excerpts must still match the source text; new or changed wording remains an unknown review record and makes source health partial. Repeated uploads and daily updates retain one event identity. Source dates are Pacific; release dates, upload times and fetch times stay separate. Rates, planned discharges and prevented volumes are not totals. Two March 2026 episodes remain under the same report as the Regional Board, with each episode retained. No end is inferred from a duration or pump restart.",
+  "raw_fields": {
+   "reporter_contact": [
+    "document_text",
+    "post_text",
+    "notices[].document_text"
+   ],
+   "customer_identifier": [],
+   "description": [
+    "cause",
+    "notes",
+    "evidence",
+    "episodes",
+    "rate",
+    "duration_text"
+   ]
+  },
+  "jurisdiction": "CA",
+  "operator": "U.S. Section, International Boundary and Water Commission",
+  "operator_type": "federal",
+  "waters_covered": "Tijuana River valley and Pacific shore near the international boundary",
+  "water_slugs": [],
+  "fields": [
+   "release date",
+   "event time",
+   "receiving water",
+   "cause",
+   "volume",
+   "duration",
+   "Cal OES control number"
+  ],
+  "status": "used",
+  "why": "Dated notices add source detail and later reports after the Regional Board table stopped adding rows in March 2026.",
+  "area": "ca"
+ },
+ {
   "id": "il-epa-sobe-events",
   "name": "EPA NPDES sewer overflow and bypass event reports (eRule Phase 2, \"SOBE\"), Illinois permits",
   "jurisdiction": "IL",

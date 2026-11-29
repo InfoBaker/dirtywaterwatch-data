@@ -1,0 +1,22 @@
+# Feed row: pipeline/ingest/ca_ibwc_notices.py
+id: "ca-ibwc-transboundary-notices"
+name: "USIBWC Tijuana River and Pacific shore discharge notices"
+url: "https://www.ibwc.gov/wp-json/wp/v2/media?search=flow&per_page=100&after=2024-01-01T00:00:00"
+homepage: "https://www.ibwc.gov/"
+kind: "json"
+level: "federal"
+cadence: "daily"
+license: "U.S. federal agency public notices; no additional license statement."
+attribution: "U.S. Section, International Boundary and Water Commission"
+enabled: true
+role: "events"
+event_types: ["sso", "blended"]
+states: ["CA"]
+registry_ids: ["ca-ibwc-transboundary-notices"]
+access: ["json", "pdf"]
+machine_readable: false
+access_detail: "WordPress REST posts and media; PDFs have readable text. HTTP 200 directly through the approved development transport on Nov. 28, 2026. Twenty-four PDFs reviewed: five event groups in 2025 and five in 2026, including two Board duplicates; other documents are updates or infrastructure statements."
+legal_basis: "NPDES CA0108928, Order R9-2021-0001 as amended: preliminary spill and dry-weather canyon-flow reports within three days and monthly Tijuana River flow reports, as described by the San Diego Water Board. IBWC Minutes 283, 320 and 328 address binational sanitation. Public web releases are a voluntary channel, not a demonstrated web-posting mandate."
+checked: "2026-11-28"
+notes: "We read public releases and PDFs from 2024 onward. Reviewed event excerpts must still match the source text; new or changed wording remains an unknown review record and makes source health partial. Repeated uploads and daily updates retain one event identity. Source dates are Pacific; release dates, upload times and fetch times stay separate. Rates, planned discharges and prevented volumes are not totals. Two March 2026 episodes remain under the same report as the Regional Board, with each episode retained. No end is inferred from a duration or pump restart."
+raw_fields: {"reporter_contact": ["document_text", "post_text", "notices[].document_text"], "customer_identifier": [], "description": ["cause", "notes", "evidence", "episodes", "rate", "duration_text"]}
