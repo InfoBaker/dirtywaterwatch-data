@@ -112,3 +112,5 @@ status resolver places on `west-river-ma` by Upton, as before.
 Tests: `pipeline/tests/test_town_check_names.py` (each alias from a town no record of it lists, and with no town, is
 unplaced; from its record's own town it is placed; the live Montpelier, Catonsville and Upton cases; Town River from
 Quincy unplaced, from the Bridgewaters placed; the crosswalk rows; a county tie in Minnesota; a point still decides).
+`pipeline/tests/test_resolver_names.py`: its "North Branch" case now gives the permit its town (Montpelier), and the
+same text from a permit with no town is unplaced.

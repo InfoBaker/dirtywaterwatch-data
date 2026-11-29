@@ -34,8 +34,10 @@ def ev(text, permit=None, raw=None, did=None):
 
 
 def test_aliases_are_names_short_ones_only_as_the_whole_text():
-    r = S.Resolver(WATERS, [])
+    r = S.Resolver(WATERS, [], {"VT0100013": ["Montpelier"]})
     assert r.resolve(ev("North Branch", "VT0100013"))["water_slugs"] == ["north-branch-winooski-river-vt"]
+    # a bare branch name with no point needs the report's town among the record's (town check 2026-11-29)
+    assert r.resolve(ev("North Branch", "VT0100999"))["water_slugs"] == []
     assert r.resolve(ev("Pine St Barge Canal", "VT0100153"))["water_slugs"] == ["pine-street-barge-canal-vt"]
     # a short alias inside a longer text is not a match
     assert r.resolve(ev("North Branch of the Lamoille", "VT0100013"))["water_slugs"] == []
