@@ -16,7 +16,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from html.parser import HTMLParser
-from urllib.parse import urljoin, unquote
+from urllib.parse import urljoin, unquote, urlsplit, urlunsplit, parse_qsl, urlencode
 from zoneinfo import ZoneInfo
 import requests
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, error_text, now_iso, read_json, save_raw, write_events, write_json
@@ -53,7 +53,9 @@ def normalize(observations, operator, url, now):
     groups={}
     for source in observations:
         o=copy.deepcopy(source)
-        if o.get('record_kind') in ('basement','inspection','no_overflow'): continue
+        if o.get('record_kind') in ('basement','inspection'): continue
+        if o.get('record_kind')=='no_overflow':
+            o.update(event_type='unknown',reached_water=False)
         site=o.get('site')
         if not site: raise ValueError('SSO row has no source site or incident identifier')
         correction=operator.get('non_discharge_sites',{}).get(str(site))
@@ -78,6 +80,9 @@ def normalize(observations, operator, url, now):
                  '_last_seen_in_source':now}
             if water and water.strip().lower().rstrip('.') in NO_WATER: raw['reached_water']=False
             if o.get('reached_water') is False:raw['reached_water']=False
+            if o.get('record_kind')=='no_overflow':
+                raw['no_overflow']=True
+                raw['time_note']+=' The source explicitly records no overflow for this site and date.'
             if o.get('non_discharge_basis'):
                 raw['non_discharge_basis']=o['non_discharge_basis']
                 raw['time_note']+=' '+o['non_discharge_basis']['reason']
@@ -147,7 +152,7 @@ def parse_epa4238(text, operator, url, now):
             observations.append({'date':date,'site':site,'water':water.strip(),'volume':volume.replace('[MG]','').strip(),
                                  'unit':'MG','page':page_no,'source_text':line.strip(),'estimate_flag':'estimated'})
     if not found:raise ValueError('EPA 4238 event table is absent or image-only; review required')
-    if not observations and not re.search(r'\b(?:No SSOs|No overflows|Zero overflows)\b',text,re.I):
+    if not observations and not re.search(r'(?im)^\s*(?:No SSOs|No overflows|Zero overflows)(?: reported| occurred)?[. ]*$',text):
         raise ValueError('EPA 4238 event table has no readable events or explicit zero report')
     # Dayton Table 2 uses sewersheds; the exact Table 1 identifier supplies water.
     if operator['id']=='dayton':
@@ -202,7 +207,7 @@ def parse_cincinnati(text,operator,url,now):
     return rows
 
 
-def heights_observations(pages):
+def heights_observations(pages, *, strict=True):
     """PDF cell coordinates preserve blank rows and cells in the cumulative matrix.
 
     The legend defines B as overflow (a moved block); N, NB, MONITOR and C
@@ -210,8 +215,9 @@ def heights_observations(pages):
     not a clock start. Each horizontal continuation reuses its own vertical
     site labels, never an ordinal of the nonblank cells.
     """
-    templates={};name_ids={};dates=[];slot=0;observations=[];issues=[]
+    templates={};dates=[];slot=0;observations=[];issues=[]
     for page_no,cells in enumerate(pages,1):
+        cells=join_date_fragments(cells)
         headers=sorted((x,y,t) for x,y,t in cells if re.fullmatch(DATE,t))
         if headers:
             top=max(y for _,y,_ in headers)
@@ -222,59 +228,141 @@ def heights_observations(pages):
         labels=[(x,y,t) for x,y,t in cells if re.fullmatch(r'CH-\d+|A-\d+',t)]
         if labels:
             template={}
-            left=min(x for x,_,_ in labels)
             for x,y,ident in labels:
                 names=[(xx,t) for xx,yy,t in cells if abs(y-yy)<1 and xx>x+5 and len(t)>5 and not re.fullmatch(DATE,t) and t not in ('MONITOR','NO OVERFLOW')]
                 if not names:continue
-                name=min(names)[1];name_ids[name]=ident;template[round(y,1)]=(ident,name)
-            # Some matrix copies overwrite the id cell; a prior exact location
-            # label is the only permitted identity crosswalk.
-            for x,y,name in cells:
-                if name in name_ids and round(y,1) not in template and x>left+5:
-                    template[round(y,1)]=(name_ids[name],name)
+                name=min(names)[1];template[round(y,1)]=(ident,name)
             templates[slot]=template
         template=templates.get(slot,{})
         if not template:continue
         for x,y,value in cells:
-            if value not in ('B','A','Y'):continue
+            if not re.fullmatch(r'(?:[AB](?:-\d+(?:\.\d+)?gpm)?|N|Y)',value,re.I):continue
             if x < dates[0][0]-15:continue # site-label column, not a dated cell
             matches=[(yy,label) for yy,label in template.items() if abs(yy-y)<1]
             if not matches:
                 issues.append({'page':page_no,'cell':value,'reason':'No labelled site on this matrix row'});continue
-            if value=='Y':
+            if value.upper()=='Y':
                 issues.append({'page':page_no,'cell':value,'reason':'Y is not defined by the published legend'});continue
             column=min(dates,key=lambda d:abs(d[0]-x));ident,name=matches[0][1]
+            spacing=min((b[0]-a[0] for a,b in zip(dates,dates[1:])),default=20)
+            if abs(column[0]-x)>spacing*.65:
+                if strict:raise ValueError('Overflow matrix has an unreadable or misaligned date column')
+                issues.append({'page':page_no,'cell':value,'reason':'Unreadable or misaligned date column; no date assigned.'})
+                continue
             observations.append({'site':ident,'site_name':name,'date':column[2],
-                'page':page_no,'indication':value,'source_text':f'{ident} | {column[2]} | {value}',
+                'page':page_no,'indication':value,'record_kind':'no_overflow' if value.upper()=='N' else 'overflow',
+                'cell':{'x':x,'y':y},'source_text':f'{ident} | {column[2]} | {value}',
                 'date_basis':'Rainfall date associated with an overflow indication in the cumulative monitoring matrix; exact discharge start and end are not given.'})
+    # Many cells can share one unreadable header or unlabelled row. Keep a
+    # counted issue per page/reason rather than copying it into every record.
+    counts=Counter((i['page'],i['reason']) for i in issues)
+    issues=[{'page':p,'reason':reason,'cells':count} for (p,reason),count in counts.items()]
     return observations,issues
 
 
-def parse_heights(content,operator,url,now):
+def join_date_fragments(cells):
+    """Join adjacent pieces only when they form exactly one complete date."""
+    result=[];used=set()
+    ordered=sorted(enumerate(cells),key=lambda c:(-round(c[1][1],1),c[1][0]))
+    for pos,(i,(x,y,text)) in enumerate(ordered):
+        if i in used:continue
+        if re.fullmatch(r'\d{1,2}/?',text):
+            joined=text;parts=[];last=x
+            for j,(xx,yy,tail) in ordered[pos+1:pos+4]:
+                if abs(yy-y)>.1 or not 0<xx-last<5:break
+                joined+=tail;parts.append(j);last=xx
+                if re.fullmatch(DATE,joined):
+                    text=joined;used.update(parts);break
+        result.append((x,y,text))
+    return result
+
+
+def heights_cells(content, *, with_legacy=False):
+    """Decode each positioned PDF operand using its font's character map.
+
+    The text visitor coalesces columns. Operand positions preserve them, while
+    the PDF font encoding (including ToUnicode) preserves encoded date digits.
+    """
     import io
     from pypdf import PdfReader
-    pages=[]
+    from pypdf._cmap import get_encoding
+    pages=[];legacy_pages=[]
     for page in PdfReader(io.BytesIO(content)).pages:
-        cells=[]
+        cells=[];legacy_cells=[];font=None
+        fonts={name:get_encoding(obj.get_object()) for name,obj in page['/Resources'].get('/Font',{}).items()}
         def visit(op,args,cm,tm):
+            nonlocal font
+            if op==b'Tf':font=args[0]
             if op not in (b'Tj',b'TJ'):return
-            parts=args[0] if op==b'TJ' else args
-            text=''.join(p.decode('latin1') if isinstance(p,bytes) else p
-                         for p in parts if isinstance(p,(bytes,str))).strip()
-            if text:cells.append((float(tm[4]),float(tm[5]),text))
-        # Visitor text coalesces entire header rows and loses individual cell
-        # positions. These published matrix PDFs encode literal ASCII cells.
-        page.extract_text(visitor_operand_before=visit);pages.append(cells)
-    observations,issues=heights_observations(pages)
+            encoding,mapping=fonts[font];text='';legacy_text=''
+            for part in (args[0] if op==b'TJ' else args):
+                if not isinstance(part,(bytes,str)):continue
+                legacy_text+=part.decode('latin1') if isinstance(part,bytes) else part
+                data=part if isinstance(part,bytes) else part.original_bytes
+                decoded=(data.decode(encoding) if isinstance(encoding,str)
+                         else ''.join(encoding.get(v,chr(v)) for v in data))
+                text+=''.join(mapping.get(c,c) for c in decoded)
+            if text.strip():cells.append((float(tm[4]),float(tm[5]),text.strip()))
+            if legacy_text.strip():legacy_cells.append((float(tm[4]),float(tm[5]),legacy_text.strip()))
+        page.extract_text(visitor_operand_before=visit);pages.append(cells);legacy_pages.append(legacy_cells)
+    return (pages,legacy_pages) if with_legacy else pages
+
+
+def parse_heights(content,operator,url,now):
+    pages,legacy_pages=heights_cells(content,with_legacy=True)
+    observations,issues=heights_observations(pages,strict=False)
     if not observations:raise ValueError('Cleveland Heights has no readable labelled overflow matrix')
     rows=normalize(observations,operator,url,now)
     for r in rows:
         r['raw']['time_note']=r['raw']['observations'][0]['date_basis']
+        if r['raw'].get('no_overflow'):r['raw']['time_note']+=' The source explicitly records no overflow for this site and date.'
         if r['raw'].get('non_discharge_basis'):
             r['raw']['time_note']+=' '+r['raw']['non_discharge_basis']['reason']
         r['raw']['matrix_review_issues']=issues
-        r['raw']['legend_basis']={'source_url':url,'pages':[i for i,cells in enumerate(pages,1) if any('NEEDS BLOCK' in t.upper() or 'INDICATED BY' in t.upper() for _,_,t in cells)],'B':'Overflow indicated by a moved block','A':'Observed activated overflow in the earlier legend'}
-    return rows
+        r['raw']['legend_basis']={'source_url':url,'pages':[i for i,cells in enumerate(pages,1) if any('NEEDS BLOCK' in t.upper() or 'INDICATED BY' in t.upper() for _,_,t in cells)],'N':'No overflow observed','B':'Overflow indicated by a moved block','A':'Observed activated overflow in the earlier legend'}
+    return reconcile_heights_cells(rows,legacy_pages,operator,url,now)
+
+
+def reconcile_heights_cells(rows, legacy_pages, operator, url, now):
+    """Withdraw a former date assignment only with proof from the same PDF cell.
+
+    Rereading the identical operand with its correct font gives a repair mapping.
+    Absence, unreadable columns and unrelated rows never supply such a mapping.
+    Existing valid site-days (including explicit N cells) remain authoritative.
+    """
+    dates=[];columns={};cells={}
+    for page_no,page in enumerate(legacy_pages,1):
+        headers=sorted((x,y,t) for x,y,t in page if re.fullmatch(DATE,t))
+        if headers:
+            top=max(y for _,y,_ in headers)
+            dates=[h for h in headers if abs(h[1]-top)<1]
+        columns[page_no]=dates
+        cells[page_no]={(x,y):value for x,y,value in page}
+    repairs={};present={r['event_id'] for r in rows}
+    for r in rows:
+        for o in r['raw']['observations']:
+            point=o.get('cell');page=o.get('page');headers=columns.get(page,[])
+            if not point or not headers:continue
+            x,y=point['x'],point['y']
+            if cells.get(page,{}).get((x,y)) not in ('A','B'):continue
+            old_date=min(headers,key=lambda h:abs(h[0]-x))[2]
+            if stamp(old_date)==stamp(o['date']):continue
+            key=f'{operator["id"]}:{o["site"]}:{stamp(old_date)}'
+            ident=f'{SOURCE_ID}:{key}'
+            if ident in present:continue
+            if ident not in repairs:
+                old=copy.deepcopy(r)
+                old.update(event_id=ident,source_record_id=key,started_at=None,ended_at=None,
+                           event_type='unknown',status='unknown',time_precision=None,
+                           volume_gal=None,volume_text=None)
+                old['raw'].update(extraction_withdrawn=True,corrected_record_ids=[],
+                    time_note='We withdrew an incorrect date association after decoding the same source cell. The corrected observations are linked.',
+                    observations=[],source_text=None)
+                repairs[ident]=old
+            repairs[ident]['raw']['corrected_record_ids']=sorted(set(
+                repairs[ident]['raw']['corrected_record_ids']+[r['event_id']]))
+            repairs[ident]['raw']['observations'].append(copy.deepcopy(o))
+    return rows+list(repairs.values())
 
 
 def parse_heights_annual(text,operator,url,now):
@@ -295,17 +383,17 @@ def parse_heights_annual(text,operator,url,now):
             pairs=re.findall(r'(Block|Flow Meter|Meter(?:\s+\([A-Z]+\))?|Not Checked|-)\s+(Yes1?|No|-)(?=\s|$)',cells)
             if len(pairs)!=len(dates):raise ValueError('Annual activation matrix has an unreadable site row')
             for date,(method,activation) in zip(dates,pairs):
-                if not activation.startswith('Yes'):continue
+                if activation=='-':continue
                 o={'site':site,'date':date,'water':water.strip(),'page':page_no,
-                   'measurement':method,'indication':activation,
+                   'measurement':method,'indication':activation,'record_kind':'no_overflow' if activation=='No' else 'overflow',
                    'source_text':f'{site} | {water.strip()} | {date} | {method} | {activation}',
                    'time_basis':'The annual activation matrix associates the indication with a rain-event date. Exact discharge start and end are not given.'}
                 if activation=='Yes1':
                     o['event_type']='unknown'
                     o['time_basis']+=' The source footnote says these activations may be storm flow entering the sanitary sewer or debris, pending field checks.'
                 observations.append(o)
-    if not observations:raise ValueError('Annual activation matrix has no readable affirmative cells')
-    counts=Counter(o['site'] for o in observations)
+    if not observations:raise ValueError('Annual activation matrix has no readable observation cells')
+    counts=Counter(o['site'] for o in observations if o.get('record_kind')!='no_overflow')
     issues=[{'site':s,'source_summary':n,'dated_affirmative_cells':counts[s],
              'reason':'The source summary differs from its dated affirmative cells; we retain the dated cells.'}
             for s,n in expected.items() if n!=counts[s]]
@@ -338,11 +426,32 @@ def parse_document(content, document, now):
     return rows
 
 
+def document_url(url):
+    """Transport cache tokens never identify a report or reset its retry clock."""
+    parts=urlsplit(url)
+    transient={'t','v','ts','_','timestamp','cache','cachebust','cachebuster','cb','nocache'}
+    query=[(k,v) for k,v in parse_qsl(parts.query,keep_blank_values=True) if k.lower() not in transient]
+    return urlunsplit((parts.scheme,parts.netloc,parts.path,urlencode(query),''))
+
+
 def refresh_documents(documents,path,now,session=None,*,force=False,pause=True):
     session=session or requests.Session()
     if hasattr(session,'headers'):session.headers.update(HEADERS)
+    documents=[dict(d,url=document_url(d['url'])) for d in documents]
     lookup={d['url']:d for d in documents}
-    failures=(read_json(path,{}) or {}).get('operator_report_failures',{})
+    documents=list(lookup.values())
+    state=read_json(path,{}) or {}
+    # Merge old transport aliases before checking either success or failure age.
+    for section,clock in (('annual_reports','fetched_at'),('operator_report_failures','checked_at')):
+        merged={}
+        for url,item in sorted(state.get(section,{}).items(),key=lambda pair:pair[1].get(clock,'')):
+            key=document_url(url);item=copy.deepcopy(item)
+            if section=='annual_reports' and key in merged:
+                item['records']=combine(H.retained_rows(merged[key])+H.retained_rows(item),include_negatives=True)
+            merged[key]=item
+        state[section]=merged
+    write_json(path,state)
+    failures=state['operator_report_failures']
     deferred={};docs=[]
     for d in documents:
         previous=failures.get(d['url'])
@@ -352,8 +461,13 @@ def refresh_documents(documents,path,now,session=None,*,force=False,pause=True):
             if elapsed<168*3600:
                 deferred[d['url']]=previous['error'];continue
         docs.append((d['url'],'sso',{'source_id':SOURCE_ID,'pause':pause}))
+    def parse_retained(content,url,when):
+        saved={r['event_id']:r for r in H.retained_rows(
+            (read_json(path,{}) or {}).get('annual_reports',{}).get(url))}
+        return [combine([saved[r['event_id']],r],include_negatives=True)[0] if r['event_id'] in saved else r
+                for r in parse_document(content,lookup[url],when)]
     rows,meta=A.refresh_documents(docs,path,now,session,force=force,
-        parsers={'sso':lambda b,u,n:parse_document(b,lookup[u],n)})
+        parsers={'sso':parse_retained})
     for url in meta['fetched']:failures.pop(url,None)
     for url,error in meta['errors'].items():failures[url]={'checked_at':now,'error':error}
     state=read_json(path,{}) or {}
@@ -387,7 +501,7 @@ def collect_documents(catalog,path,now,session=None,*,pause=True):
     held=read_json(path,{}) or {};documents={};meta={'indexes':[], 'errors':{}, 'coverage_gaps':[]}
     for operator in catalog.get('operators',[]):
         op={k:v for k,v in operator.items() if k not in ('documents','indexes')}
-        known={d['url']:d for d in operator.get('documents',[])}
+        known={document_url(d['url']):dict(d,url=document_url(d['url'])) for d in operator.get('documents',[])}
         for idx in operator.get('indexes',[]):
             url=idx['url'];previous=held.get(url,{});links=previous.get('documents',[])
             try:
@@ -397,7 +511,7 @@ def collect_documents(catalog,path,now,session=None,*,pause=True):
                     raise ValueError('Operator report index answered with a browser check')
                 parser=_Links();parser.feed(text);discovered=[]
                 for href,label in parser.links:
-                    target=urljoin(url,href)
+                    target=document_url(urljoin(url,href))
                     if target.startswith(('https://','http://')) and target!=url and re.search(idx['match'],unquote(target)+' '+label,re.I):
                         years=re.findall(r'20\d{2}',label) or re.findall(r'20\d{2}',unquote(target))
                         period=years[-1] if years else ''
@@ -411,7 +525,7 @@ def collect_documents(catalog,path,now,session=None,*,pause=True):
                 save_raw(SOURCE_ID,response.content,hashlib.sha256(url.encode()).hexdigest()[:12]+'.html')
                 meta['indexes'].append(url)
             except (requests.RequestException,ValueError,OSError) as exc:meta['errors'][url]=error_text(exc)
-            for d in links:known.setdefault(d['url'],d)
+            for d in links:known.setdefault(document_url(d['url']),dict(d,url=document_url(d['url'])))
             if pause:time.sleep(2)
         for url,d in known.items():
             if not d.get('read',True):
@@ -422,16 +536,41 @@ def collect_documents(catalog,path,now,session=None,*,pause=True):
     return list(documents.values()),meta
 
 
-def combine(rows):
+def retain_unstated_values(previous, current):
+    """A missing field is not a correction of the same measurement."""
+    r=copy.deepcopy(current);raw=r['raw'];obs=raw.get('observations',[])
+    fields={'waterbody_text':('water',),'ended_at':('end_date',),
+            'volume_gal':('volume','source_total'),'volume_text':('volume','source_total'),
+            'outfall_name':('site_name',),'npdes_permit':('permit',)}
+    for field,keys in fields.items():
+        if (raw.get('no_overflow') or raw.get('extraction_withdrawn')) and field in ('ended_at','volume_gal','volume_text'):continue
+        if r.get(field) is not None or any(any(k in o for k in keys) for o in obs):continue
+        if previous.get(field) is None:continue
+        r[field]=previous[field]
+        raw.setdefault('retained_value_sources',{})[field]=copy.deepcopy(
+            previous['raw'].get('retained_value_sources',{}).get(field) or {
+                'source_url':previous['source_url'],'page':previous['raw'].get('page'),
+                'report_period':previous['raw'].get('report_period')})
+        if field=='ended_at':
+            r['status']='ended'
+            if 'ended_at_precision' in previous['raw']:raw['ended_at_precision']=previous['raw']['ended_at_precision']
+    return r
+
+
+def combine(rows, *, include_negatives=False):
     result={}
     for row in sorted(rows,key=lambda r:(r.get('raw',{}).get('report_period') or '',r.get('fetched_at') or '',r['event_id'])):
         r=copy.deepcopy(row);key=r['event_id']
         if key in result:
             prev=result[key]
-            r['raw']['other_documents']=prev['raw'].get('other_documents',[])+[
+            r=retain_unstated_values(prev,r)
+            citations=prev['raw'].get('other_documents',[])+r['raw'].get('other_documents',[])+[
                 {'source_url':prev['source_url'],'observations':prev['raw']['observations']}]
+            r['raw']['other_documents']=list({json.dumps(c,sort_keys=True):c for c in citations}.values())
         result[key]=r
-    return sorted(result.values(),key=lambda r:r['event_id'])
+    return sorted((r for r in result.values() if include_negatives or not r['raw'].get('no_overflow')
+                   or any(o.get('record_kind')!='no_overflow' for d in r['raw'].get('other_documents',[]) for o in d['observations'])),
+                  key=lambda r:r['event_id'])
 
 
 def main(argv=None):

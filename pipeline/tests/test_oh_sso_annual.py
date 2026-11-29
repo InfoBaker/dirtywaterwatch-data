@@ -88,6 +88,8 @@ def test_heights_matrix_keeps_indicated_overflows_not_inspection_or_missing_bloc
             (10,60,'CH-2'),(40,60,'Second site'),(120,60,'NB'),(180,60,'MONITOR')],
            [(120,100,'7/3/2025'),(180,100,'7/4/2025'),(120,80,'B'),(180,80,'N'),(120,60,'N'),(180,60,'N')]]
     obs,issues=S.heights_observations(pages)
+    assert len([o for o in obs if o.get('record_kind')=='no_overflow'])==4
+    obs=[o for o in obs if o.get('record_kind')!='no_overflow']
     assert [(o['site'],o['date']) for o in obs]==[('CH-1','7/1/2025'),('CH-1','7/3/2025')]
     assert all(o['indication']=='B' and not o.get('time') for o in obs)
 
@@ -241,6 +243,8 @@ Appendix B - SSO Activation Summary
  CH-2  Second Brook  2  0  0%  Not Checked -  Block No
 '''
     rows=S.parse_heights_annual(text,OP,URL,NOW)
+    assert len([r for r in rows if r['raw'].get('no_overflow')])==1
+    rows=[r for r in rows if not r['raw'].get('no_overflow')]
     assert len(rows)==2 and {r['waterbody_text'] for r in rows}=={'Named Brook'}
     assert all(r['ended_at'] is None and r['time_precision']=='day' for r in rows)
     assert rows[0]['raw']['review_issues']
