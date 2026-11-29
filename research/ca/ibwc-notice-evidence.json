@@ -1,0 +1,401 @@
+{
+  "5339": {
+    "release_date": "2026-02-10",
+    "evidence": [
+      "ruptured at approximately 5 a.m., on Tuesday, February 10, 2026.",
+      "The dry-weather transboundary flow stopped at 6:30 a.m.",
+      "Approximately 36,000 gallons passed the weir, just north of Stewart’s Drain, but did not reach the Tijuana River channel.",
+      "Cal OES was notified at 7:49 a.m. Cal OES control number is 26-0664."
+    ],
+    "events": [
+      {
+        "key": "5339-1",
+        "waterbody_text": "Stewart's Drain",
+        "started_at": "2026-02-10T05:00:00-08:00",
+        "ended_at": "2026-02-10T06:30:00-08:00",
+        "time_precision": "hour",
+        "volume_gal": 36000,
+        "volume_text": "Approximately 36,000 gallons",
+        "cause": "A pipeline used to bypass Junction Box 1 (JB-1) and send wastewater from Tijuana to the South Bay International Wastewater Treatment Plant ruptured",
+        "reported_at": "2026-02-10T07:49:00-08:00",
+        "caloes_control_number": "26-0664"
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "5396": {
+    "release_date": "2026-03-17",
+    "evidence": [
+      "A pump failure at Mexican Pump Station PB1 caused excess transboundary flows at Stewart’s Drain on March 14 and 15th.",
+      "Approximately 25,235 gallons bypassed the collector on March 14 at about 8 p.m. PDT and lasted 1 hour and 15 minutes.",
+      "On March 15, approximately 20,115 gallons bypassed the collector at 6 p.m. PDT and lasted 1 hour and 30 minutes.",
+      "26-1271",
+      "26-1279",
+      "was notified on March 14 at 10:40 p.m.",
+      "again on March 15 at 7:40 p.m."
+    ],
+    "events": [
+      {
+        "key": "5396-1",
+        "waterbody_text": "Stewart's Drain",
+        "started_at": "2026-03-14T20:00:00-07:00",
+        "ended_at": null,
+        "time_precision": "hour",
+        "cause": "A pump failure at Mexican Pump Station PB1",
+        "episodes": [
+          {
+            "started_at": "2026-03-14T20:00:00-07:00",
+            "volume_gal": 25235,
+            "duration_text": "1 hour and 15 minutes",
+            "caloes_control_number": "26-1271",
+            "reported_at": "2026-03-14T22:40:00-07:00",
+            "time_precision": "hour"
+          },
+          {
+            "started_at": "2026-03-15T18:00:00-07:00",
+            "volume_gal": 20115,
+            "duration_text": "1 hour and 30 minutes",
+            "caloes_control_number": "26-1279",
+            "reported_at": "2026-03-15T19:40:00-07:00",
+            "time_precision": "hour"
+          }
+        ],
+        "volume_text": "Approximately 25,235 gallons on March 14; approximately 20,115 gallons on March 15.",
+        "duration_text": "March 14: 1 hour and 15 minutes; March 15: 1 hour and 30 minutes.",
+        "caloes_control_number": "26-1271; 26-1279",
+        "last_episode_day": "2026-03-15",
+        "reported_at": "2026-03-14T22:40:00-07:00"
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "5453": {
+    "release_date": "2026-05-15",
+    "evidence": [
+      "the plant treated an average of 37.35 MGD yesterday.",
+      "Approximately 11.4 million gallons were blended through the plant’s controlled bypass system, which drains into the ocean outfall."
+    ],
+    "events": [
+      {
+        "key": "5453-1",
+        "waterbody_text": "ocean",
+        "started_at": "2026-05-14",
+        "ended_at": null,
+        "time_precision": "day",
+        "event_type": "blended",
+        "facility": true,
+        "volume_gal": 11400000,
+        "volume_text": "Approximately 11.4 million gallons",
+        "cause": "Emergency repairs at Tijuana’s Parallel Gravity Line",
+        "placement_note": "We identify the ocean outfall destination as the Pacific Ocean using the South Bay permit description on the San Diego Water Board page."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "5456": {
+    "release_date": "2026-05-16",
+    "evidence": [
+      "No transboundary flows were reported"
+    ],
+    "events": [],
+    "review_note": "Repair update expressly reports no transboundary flows; it does not retract the separate plant blending volume reported May 15."
+  },
+  "5501": {
+    "release_date": "2026-06-02",
+    "evidence": [
+      "due to the collapse in the Parallel Gravity Line that conveys wastewater in Tijuana.",
+      "to stop excess flows to the plant and the Tijuana River Channel.",
+      "since the pipeline collapse was reported Friday night."
+    ],
+    "events": [
+      {
+        "key": "5501-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": null,
+        "ended_at": null,
+        "time_precision": "day",
+        "cause": "collapse in the Parallel Gravity Line",
+        "reported_at": "2026-05-29",
+        "notes": "The release dates the report of the collapse to Friday night; it gives no start or end for the river flow. Plant throughput is not a discharge volume."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "5566": {
+    "release_date": "2026-08-07",
+    "evidence": [
+      "San Diego, California residents along the US-Mexico border may notice increased flows in the Tijuana River.",
+      "The flows were caused by thunderstorms along the border early this morning."
+    ],
+    "events": [
+      {
+        "key": "5566-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2026-08-07",
+        "ended_at": null,
+        "time_precision": "day",
+        "cause": "thunderstorms along the border early this morning",
+        "notes": "A pump restart is not a reported end to the river flow."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "5569": {
+    "release_date": "2026-08-07",
+    "evidence": [
+      "San Diego, California residents along the US-Mexico border may notice increased flows in the Tijuana River.",
+      "The flows were caused by thunderstorms along the border early this morning."
+    ],
+    "events": [
+      {
+        "key": "5566-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2026-08-07",
+        "ended_at": null,
+        "time_precision": "day",
+        "cause": "thunderstorms along the border early this morning",
+        "notes": "A pump restart is not a reported end to the river flow."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4608": {
+    "release_date": "2025-03-09",
+    "evidence": [
+      "started at approximately 1:30 a.m. Sunday.",
+      "By about 2:30 p.m. PDT, flow was increasing at the plant and Stewart’s Drain had returned to normal."
+    ],
+    "events": [
+      {
+        "key": "4608-1",
+        "waterbody_text": "Stewart's Drain",
+        "started_at": "2025-03-09T01:30:00-08:00",
+        "ended_at": "2025-03-09T14:30:00-07:00",
+        "time_precision": "minute",
+        "cause": "The volume of the flow exceeded the capacity of Stewart’s Drain",
+        "notes": "The source says Stewart’s Drain had returned to normal by about 2:30 p.m.; this is a reported bound on the end."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4611": {
+    "release_date": "2025-03-10",
+    "evidence": [
+      "on Saturday at about 11 a.m. resulted in wastewater flows diverted to the river for about four hours.",
+      "Another problem occurred at about 1:30 a.m. Sunday due to unexpected wastewater flows",
+      "This flow was estimated to be more than 3 million gallons"
+    ],
+    "events": [
+      {
+        "key": "4611-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2025-03-08T11:00:00-08:00",
+        "ended_at": null,
+        "time_precision": "hour",
+        "duration_text": "about four hours",
+        "cause": "A problem installing two inflatable plugs into 72-inch pipes during Phase 1 of the International Collector project"
+      },
+      {
+        "key": "4608-1",
+        "waterbody_text": "Stewart's Drain",
+        "started_at": "2025-03-09T01:30:00-08:00",
+        "ended_at": null,
+        "time_precision": "minute",
+        "volume_text": "more than 3 million gallons",
+        "volume_qualifier": "more than",
+        "cause": "unexpected wastewater flows in the system coming from two pipes previously unknown to the Tijuana utility",
+        "volume_lower_bound_gal": 3000000
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4621": {
+    "release_date": "2025-03-13",
+    "evidence": [
+      "a collapsed 36-inch collector (“Sanchez Taboada”) was discovered",
+      "sending 3.4 million gallons a day (MGD) of wastewater into the Tijuana River."
+    ],
+    "events": [
+      {
+        "key": "4621-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": null,
+        "ended_at": null,
+        "time_precision": "day",
+        "cause": "a collapsed 36-inch collector (“Sanchez Taboada”)",
+        "rate": "3.4 million gallons a day",
+        "notes": "The source reports an existing discharge but gives no start date."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4671": {
+    "release_date": "2025-03-20",
+    "evidence": [
+      "repair Tijuana’s Sánchez Taboada Collector, which collapsed a week ago.",
+      "is releasing an average of 3.5 million gallons a day (MGD) of wastewater.",
+      "only a fraction of the water makes it to the Tijuana River."
+    ],
+    "events": [
+      {
+        "key": "4621-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": null,
+        "ended_at": null,
+        "time_precision": "day",
+        "cause": "Sánchez Taboada Collector collapse",
+        "rate": "average of 3.5 million gallons a day",
+        "notes": "The rate is the pipeline release; the notice says only a fraction reaches the river."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4695": {
+    "release_date": "2025-03-31",
+    "evidence": [
+      "On Sunday, approximately 2 million gallons of wastewater spilled into the Tijuana River",
+      "while Mexico attempted to divert upstream flows away from the 30 meters left to be relined in the International Collector.",
+      "The spill ended early this morning."
+    ],
+    "events": [
+      {
+        "key": "4695-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2025-03-30",
+        "ended_at": "2025-03-31",
+        "time_precision": "day",
+        "volume_gal": 2000000,
+        "volume_text": "approximately 2 million gallons",
+        "cause": "Mexico attempted to divert upstream flows away from the 30 meters left to be relined in the International Collector"
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4734": {
+    "release_date": "2025-04-09",
+    "evidence": [
+      "started discharging approximately 5 million gallons a day (MGD) of wastewater into the Tijuana River last night",
+      "As of last night, they were not able to secure the peak flow."
+    ],
+    "events": [
+      {
+        "key": "4734-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2025-04-08",
+        "ended_at": null,
+        "time_precision": "day",
+        "rate": "approximately 5 million gallons a day",
+        "cause": "they were not able to secure the peak flow",
+        "notes": "The release reports a rate, not a total; anticipated completion dates are not ends."
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4737": {
+    "release_date": "2025-04-10",
+    "evidence": [
+      "Mexico started discharging approximately 5 million gallons a day (MGD) of wastewater into the river on Tuesday night."
+    ],
+    "events": [
+      {
+        "key": "4734-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2025-04-08",
+        "ended_at": null,
+        "time_precision": "day",
+        "rate": "approximately 5 million gallons a day"
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4740": {
+    "release_date": "2025-04-11",
+    "evidence": [
+      "3-5 million gallons a day (MGD) of flow caused by repairs on a junction box"
+    ],
+    "events": [
+      {
+        "key": "4734-1",
+        "waterbody_text": "Tijuana River",
+        "started_at": "2025-04-08",
+        "ended_at": null,
+        "time_precision": "day",
+        "rate": "3-5 million gallons a day",
+        "cause": "repairs on a junction box"
+      }
+    ],
+    "review_note": "Event facts transcribed from the dated USIBWC release; source text is checked before use."
+  },
+  "4614": {
+    "release_date": "2025-03-11",
+    "evidence": [
+      "There is no transboundary flow at Stewart’s Drain."
+    ],
+    "events": [],
+    "review_note": "Operational update; no new dated discharge."
+  },
+  "4618": {
+    "release_date": "2025-03-12",
+    "evidence": [
+      "No transboundary flow has been reported at Stewart’s Drain."
+    ],
+    "events": [],
+    "review_note": "Operational update; no new dated discharge."
+  },
+  "4624": {
+    "release_date": "2025-03-14",
+    "evidence": [
+      "Mexico is waiting for a break in the rains so they can repair the Sanchez Taboada collector."
+    ],
+    "events": [],
+    "review_note": "Update about the collapsed collector already recorded; future repair duration is not an end."
+  },
+  "4660": {
+    "release_date": "2025-03-19",
+    "evidence": [
+      "Mexico continues to keep additional flows from the International Collector installation"
+    ],
+    "events": [],
+    "review_note": "Operational update; no new dated discharge."
+  },
+  "4668": {
+    "release_date": "2025-03-19",
+    "evidence": [
+      "Mexico continues to keep additional flows from the International Collector installation"
+    ],
+    "events": [],
+    "review_note": "Operational update; no new dated discharge."
+  },
+  "4679": {
+    "release_date": "2025-03-25",
+    "evidence": [
+      "After installing a screen to keep water out"
+    ],
+    "events": [],
+    "review_note": "Construction update; no new dated discharge."
+  },
+  "4681": {
+    "release_date": "2025-03-25",
+    "evidence": [
+      "After installing a screen to keep water out"
+    ],
+    "events": [],
+    "review_note": "Construction update; no new dated discharge."
+  },
+  "3833": {
+    "release_date": "2024-03-18",
+    "evidence": [
+      "The goal is to achieve plant compliance with environmental regulations by August."
+    ],
+    "events": [],
+    "review_note": "Infrastructure statement; no dated event."
+  },
+  "3760": {
+    "release_date": "2024-01-29",
+    "evidence": [
+      "continued transboundary flows in the Tijuana River"
+    ],
+    "events": [],
+    "review_note": "Ongoing regional conditions; no distinct event start. The Regional Board already lists intermittent river flows since October 2023."
+  }
+}

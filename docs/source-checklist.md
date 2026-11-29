@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1770 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1773 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -30,7 +30,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | fl | 6 | 0 | 5 | 1 | 0 | 12 |
 | mi | 6 | 2 | 5 | 2 | 0 | 15 |
 | wa | 6 | 3 | 4 | 1 | 0 | 14 |
-| ca | 20 | 1 | 6 | 3 | 0 | 30 |
+| ca | 23 | 1 | 6 | 3 | 0 | 33 |
 | il | 11 | 1 | 11 | 3 | 2 | 28 |
 | az | 3 | 1 | 3 | 3 | 1 | 11 |
 | sd | 3 | 1 | 5 | 0 | 0 | 9 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **674** | **239** | **542** | **236** | **79** | **1770** |
+| **all** | **677** | **239** | **542** | **236** | **79** | **1773** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1430,7 +1430,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `wa-spokane-annual-cso` | City of Spokane annual CSO reports | watch | search_only | monitoring | Annual totals per outfall (2015-2017 PDFs seen in search). |
 | `wa-ecology-erts` | Ecology Environmental Report Tracking System (ERTS) | rejected | search_only | events | Intake system for complaints and spill reports; no public list found; the sewage spill website is its public output for permitted facilities. |
 
-## ca: California (30)
+## ca: California (33)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
@@ -1439,6 +1439,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ca-go-2022-0103-dwq` | Statewide Sanitary Sewer Systems General Order WQ 2022-0103-DWQ (effective 2023-06-05), Attachment E1 | used | fetched | law | Defines categories and deadlines: Cat 1 = any volume reaching surface water; Cat 2 >= 1,000 gal not reaching water; Cat 3 50 to 999 gal; Cat 4 < 50 gal. |
 | `ca-hsc-115885` | Health and Safety Code 115885 and 17 CCR 7956-7961 (AB 411 beach posting and closure) | used | fetched | law | The public duty in California: the health officer posts and closes beaches after a known sewage release and runs a closure hotline. |
 | `ca-hsc-5411-5` | Health and Safety Code 5411.5 (notice to local health officer) | used | fetched | law | Duty to tell the health officer, not the public. |
+| `ca-ibwc-transboundary-notices` | USIBWC Tijuana River and Pacific shore discharge notices | used | None | events |  |
 | `ca-lacounty-beach` | Los Angeles County beach water quality map and ocean notices | used | fetched | advisories | Read hourly by pipeline/ingest/ca_lacounty_beaches.py; paged archive and KML checked live November 28, 2026: 176 notices and 97 stations. |
 | `ca-long-beach-water-quality` | Long Beach recreational water conditions | used | fetched | advisories | Read hourly by pipeline/ingest/ca_long_beach_water_quality.py; 15 stations, all Open, updated November 25, 2026, read November 28. |
 | `ca-ocbeachinfo` | Orange County Health Care Agency ocean and bay water closures (ocbeachinfo.com) | used | fetched | advisories | Built ca_oc_beaches reader with strict table validation and retention on failure. Native HTML/PDF extraction awaits runner verification; real-record fixtures are trimmed public-text transcriptions. |
@@ -1448,6 +1449,8 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ca-sdcounty-beachinfo` | San Diego County DEHQ beach and bay status (sdbeachinfo.com) | used | fetched | advisories | Built ca_sd_beaches hourly reader; native live read Nov. 28: 7 advisories, 6 closures, no warnings. Most rows have no current-event reason and are listed without color. |
 | `ca-sfpuc-beach-map` | SFPUC San Francisco Beach Water Quality map (combined sewer discharge flags) and getBeaches service | used | fetched | events | Read hourly by pipeline/ingest/ca_sfpuc_beaches.py as a snapshot: the combined sewer discharge sign per station (SFPUC's own 24-72 hour window, red while shown) and the postings (beach advisories). 20 stations, no flag on 2026-11-04. |
 | `ca-slo-beach` | San Luis Obispo County SurfSafeSLO | used | fetched | advisories | Read by pipeline/ingest/ca_slo_beaches.py; live checked November 28, 2026. |
+| `ca-swrcb-ciwqs-plps` | CIWQS voluntary private-lateral sewage discharges: 2023 onward | used | None | events |  |
+| `ca-swrcb-ciwqs-plsd` | CIWQS voluntary private-lateral sewage discharges: 2007–2023 history | used | None | events |  |
 | `ca-swrcb-ciwqs-spills-flatfile` | State Water Board CIWQS Sanitary Sewer System spill data: Cat1-2-3-Spills.txt (nightly flat file) | used | fetched | events | Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 3,645 unique spills: 1,312 Category 1, 469 Category 2 and 1,864 Category 3. Up to four source destination points accompany the origin. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We match receiving-water names at the source origin or destination points using the shared water registry. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. |
 | `ca-swrcb-ciwqs-sso-2006-order` | State Water Board CIWQS Sanitary Sewer System spill data under Order 2006-0003-DWQ, 2007 to June 5, 2023: SSO.txt (flat file) | used | fetched | events | Tab-delimited public flat file; HTTP 200 directly from the Mac through the approved development transport on 2026-11-28. 10,537 Category 1 spills retained from 69,321 rows; no receiving-water name column. All public columns are retained, including contacts and narratives. Reporter-contact raw keys are declared; the schema contains no customer-account identifier keys. We retain source points and existing placements. For previously unplaced spills naming no water, we associate the unique nearest mapped water within 2 km; waters within 100 m of the same nearest distance remain ambiguous. This is our geographic determination, not a reported receiving water or a demonstrated flow path. Source IDs, volumes, causes, named receiving waters and cross-source links are preserved. Date-only values retain day precision; a reported midnight clock retains minute precision. No end is inferred. Public text is retained; requested removals use the shared private removal service. |
 | `ca-swrcb-esmr` | California State Water Board eSMR sewage discharge monitoring results | used | fetched | events | Read by ingest.ca_esmr; source sampling precision and units retained. Monthly totals link to dated records without adding to incident counts. |

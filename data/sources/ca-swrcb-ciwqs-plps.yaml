@@ -1,0 +1,22 @@
+# Feed row: pipeline/ingest/ca_swrcb_private_laterals.py
+id: "ca-swrcb-ciwqs-plps"
+name: "CIWQS voluntary private-lateral sewage discharges: 2023 onward"
+url: "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/plps_spills.txt"
+homepage: "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php"
+kind: "csv"
+level: "state"
+cadence: "daily"
+license: "No license statement on the public State Water Board file index."
+attribution: "California State Water Resources Control Board, CIWQS"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["CA"]
+registry_ids: ["ca-swrcb-ciwqs-plps"]
+access: ["csv"]
+access_detail: "Current TSV: 400 unique spill IDs, 75 water-route reports; 31 water-route reports in the rolling year to Nov. 28, 2026. The total spill volume is not a water-reaching volume. HTTP 200 directly through the approved development transport on Nov. 28, 2026."
+machine_readable: true
+legal_basis: "Order WQ 2022-0103-DWQ, section 5.16: voluntary reporting of spills from privately owned sewer laterals and private sewer systems to CIWQS."
+checked: "2026-11-28"
+notes: "Public fields and source points are retained. Requested removals use our private removal service. Named receiving waters use the shared CIWQS placement rules; an unnamed spill may be associated with a unique mapped water within 2 km, labelled as our geographic determination. Reporting agencies are not assigned responsibility for private laterals. No end is inferred. Reports that do not affirm reaching water are retained and counted separately. Affirmative narrative text saying sewage entered a named water can override a negative or absent water flag through our existing caution-only rule; these cases are counted separately from confirmed water flags."
+raw_fields: {"reporter_contact": [], "customer_identifier": ["OWNER_NAME", "SPILL_LOC_NAME", "SPILL_LOC_DESCR"], "description": ["SPILL_DEST_OTHER_DESC", "SPILL_CAUSE_OTHER_DESC", "SPILL_FAIL_CAUSE", "RESP_ACT_OTHER_DESC"]}

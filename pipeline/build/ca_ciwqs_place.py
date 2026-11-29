@@ -15,7 +15,9 @@ from build.shared_rivers import distance_m
 
 CURRENT = "ca-swrcb-ciwqs-spills-flatfile"
 HISTORY = "ca-swrcb-ciwqs-sso-2006-order"
-SOURCES = {CURRENT, HISTORY}
+LATERALS = {'ca-swrcb-ciwqs-plps', 'ca-swrcb-ciwqs-plsd'}
+NARRATIVE_SOURCES = {HISTORY, *LATERALS}
+SOURCES = {CURRENT, *NARRATIVE_SOURCES}
 LIMIT_M = 2000
 TIE_M = 100
 HISTORY_WATER_FIELDS = ("FINAL SPILL DEST EXPL", "SURFACE WATER IMPACT", "BEACH IMPACT")
@@ -27,7 +29,7 @@ WATER_NAME = re.compile(r"[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,5}\s+"
                         r"(?i:creek|river|slough|brook|bay|harbor|lake|pond|reservoir|ocean|channel)")
 
 
-def history_receiving_text(raw, resolver):
+def history_receiving_text(raw, resolver, fields=HISTORY_WATER_FIELDS):
     """Read affirmative receiving statements, not every name in a narrative.
 
     A whole field can be a water-name list. Prose needs an affirmative arrival
@@ -38,14 +40,14 @@ def history_receiving_text(raw, resolver):
     """
     from build import status as S
 
-    fields = [raw[k].strip() for k in HISTORY_WATER_FIELDS
+    fields = [raw[k].strip() for k in fields
               if isinstance(raw.get(k), str) and raw[k].strip().lower() not in {"", "na", "n/a"}]
     accepted = []
     for field in fields:
         # Only a complete field of names is a name list; a name mentioned before
         # a denial in the same field is context, not an affirmative destination.
         names = [n for n in re.split(r"\s*(?:[,;]|\band\b|&)\s*", field.strip(" ."), flags=re.I) if n]
-        if names and all(resolver.known_name("CA", S.norm_name_in(n, "CA")) or
+        if names and all((resolver is not None and resolver.known_name("CA", S.norm_name_in(n, "CA"))) or
                (WATER_NAME.fullmatch(n) and not ARRIVAL.search(n)
                 and not re.search(r"\b(?:no|not|never|if|watershed)\b", n, re.I)) for n in names):
             accepted.extend(names)
@@ -126,7 +128,7 @@ def apply(ev, original, resolver):
     from build import status as S
 
     raw = ev.get("raw") or {}
-    if ev.get("source_id") not in SOURCES or str(raw.get("spill_category")) != "1":
+    if ev.get("source_id") not in SOURCES or (ev.get("source_id") not in LATERALS and str(raw.get("spill_category")) != "1"):
         return original
     if original.get("no_release") or original.get("no_receiving_water") or S.reached_no_water(ev):
         return original
@@ -135,15 +137,16 @@ def apply(ev, original, resolver):
 
     text = ev.get("waterbody_text")
     narrative_present = False
-    if not text and ev.get("source_id") == HISTORY:
+    if not text and ev.get("source_id") in NARRATIVE_SOURCES:
         # The historical form has no receiving-water name column. Its destination
         # and impact narratives can still name waters, including ones absent from
         # our catalog. An unresolved narrative must not license nearest-water
         # inference or retain an unrelated geometry/operator-water assignment.
-        text, narrative_present = history_receiving_text(raw, resolver)
+        text, narrative_present = history_receiving_text(raw, resolver,
+            ("receiving_water_narrative",) if ev.get("source_id") in LATERALS else HISTORY_WATER_FIELDS)
     rest, labels = resolver.watershed_labels(text, "CA")
     if labels:
-        text = (rest or text) if ev.get("source_id") == HISTORY else rest
+        text = (rest or text) if ev.get("source_id") in NARRATIVE_SOURCES else rest
     if text or narrative_present:
         points = []
         origin = point(ev.get("lat"), ev.get("lon"))
@@ -209,7 +212,15 @@ def apply(ev, original, resolver):
         return {"water_slugs": [], "water_match": "none", "unknown_slugs": [], "unplaced_reason": detail,
                 "ciwqs_placement": {"unmatched_reason": reason}, "note": detail}
 
-    if original.get("water_slugs") or ev.get("source_id") != HISTORY:
+    if (ev.get("source_id") in LATERALS and original.get("water_slugs")
+            and original.get("water_match") == "geometry"):
+        return {**original,
+                "ciwqs_placement": {"method": "source point near mapped water",
+                                     "point_basis": "source origin", "determined_by": "DirtyWaterWatch"},
+                "note": "We associate this spill with a mapped water using its source point. "
+                        "This is our geographic determination; proximity does not establish a flow path."}
+
+    if original.get("water_slugs") or ev.get("source_id") not in NARRATIVE_SOURCES:
         return original
     origin = point(ev.get("lat"), ev.get("lon"))
     if not origin:
