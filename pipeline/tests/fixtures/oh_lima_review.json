@@ -1,0 +1,230 @@
+[
+  {
+    "kind": "initial",
+    "notice_day": "2026-09-12",
+    "url": "https://www.limaohio.gov/DocumentCenter/View/12548/4-Hour-Public-Notification-9_12_26",
+    "fetched_at": "2026-11-28T23:17:20.325174+00:00",
+    "volume_unit": null,
+    "rows": [
+      {
+        "outfall": "002",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "09/12/2026",
+        "start_time": "08:25",
+        "end_date": "",
+        "end_time": "",
+        "sd": "sd",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "003",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "",
+        "start_time": "",
+        "end_date": "",
+        "end_time": "",
+        "sd": "",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "004",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "",
+        "start_time": "",
+        "end_date": "",
+        "end_time": "",
+        "sd": "",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "005",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "",
+        "start_time": "",
+        "end_date": "",
+        "end_time": "",
+        "sd": "",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "006",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "",
+        "start_time": "",
+        "end_date": "",
+        "end_time": "",
+        "sd": "",
+        "name": "Outfall control"
+      }
+    ]
+  },
+  {
+    "kind": "supplemental",
+    "notice_day": "2026-09-12",
+    "url": "https://www.limaohio.gov/DocumentCenter/View/12551/City-of-Lima-7-Day-Supplemental-CSO-Notification-9_12_26",
+    "fetched_at": "2026-11-28T23:17:26.647348+00:00",
+    "volume_unit": "MG",
+    "rows": [
+      {
+        "outfall": "002",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "09/12/2026",
+        "end_date": "09/12/2026",
+        "end_time": "09:37",
+        "volume": "0.5879",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "003",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "09/12/2026",
+        "end_date": "09/12/2026",
+        "end_time": "09:42",
+        "volume": "0.3243",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "004",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "09/12/2026",
+        "end_date": "09/12/2026",
+        "end_time": "10:27",
+        "volume": "7.86",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "005",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "09/12/2026",
+        "end_date": "09/12/2026",
+        "end_time": "09:14",
+        "volume": "2.54",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "007",
+        "water": "Ottawa River",
+        "measurement": "Estimated",
+        "selected": true,
+        "start_date": "",
+        "end_date": "",
+        "end_time": "",
+        "volume": "0.226",
+        "name": "Outfall control"
+      }
+    ]
+  },
+  {
+    "kind": "initial",
+    "notice_day": "2024-01-26",
+    "url": "https://www.limaohio.gov/DocumentCenter/View/10287/26-Jan-2024-4hr-Public-Notification-Form",
+    "fetched_at": "2026-11-28T23:20:13.504322+00:00",
+    "volume_unit": null,
+    "rows": [
+      {
+        "outfall": "002",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "1/26/2021",
+        "start_time": "00:18",
+        "end_date": "1/26/2024",
+        "end_time": "03:00",
+        "sd": "",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "003",
+        "water": "Ottawa River",
+        "measurement": null,
+        "selected": true,
+        "start_date": "1/26/2024",
+        "start_time": "00:20",
+        "end_date": "1/26/2024",
+        "end_time": "03:00",
+        "sd": "",
+        "name": "Outfall control"
+      }
+    ]
+  },
+  {
+    "kind": "supplemental",
+    "notice_day": "2024-01-26",
+    "url": "https://www.limaohio.gov/DocumentCenter/View/10294/City-of-Lima-7-Day-Supplemental-CSO-Notification-1_26_24",
+    "fetched_at": "2026-11-28T23:20:20.043525+00:00",
+    "volume_unit": "MG",
+    "rows": [
+      {
+        "outfall": "002",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "01/26/2024",
+        "end_date": "01/26/2024",
+        "end_time": "02:37",
+        "volume": "0.27",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "003",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "01/26/2024",
+        "end_date": "01/26/2024",
+        "end_time": "02:56",
+        "volume": "0.29",
+        "name": "Outfall control"
+      },
+      {
+        "outfall": "007",
+        "water": "Ottawa River",
+        "measurement": "Estimated",
+        "selected": true,
+        "start_date": "01/26/2024",
+        "end_date": "",
+        "end_time": "",
+        "volume": ".01",
+        "name": "Outfall control"
+      }
+    ]
+  },
+  {
+    "kind": "supplemental",
+    "notice_day": "2024-09-24",
+    "url": "https://www.limaohio.gov/DocumentCenter/View/10757/City-of-Lima-7-Day-Supplemental-CSO-Notification-9_24_24",
+    "fetched_at": "2026-11-28T23:23:05.866066+00:00",
+    "volume_unit": "MG",
+    "rows": [
+      {
+        "outfall": "005",
+        "water": "Ottawa River",
+        "measurement": "Calculated",
+        "selected": true,
+        "start_date": "9/24/2024",
+        "end_date": "9/24/2024",
+        "end_time": "0806",
+        "volume": "0.03",
+        "name": "Outfall control"
+      }
+    ]
+  }
+]

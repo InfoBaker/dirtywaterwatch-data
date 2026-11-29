@@ -233,7 +233,7 @@ def test_unread_lima_document_kept_unknown_until_it_can_be_parsed(tmp_path,monke
         r=get(url)
         if url!=L.URL:r.content=filled_form()
         return r
-    assert L.run(path,state,LATER,get=readable)==0
+    assert L.run(path,state,LATER,get=readable,force=True)==0
     assert len(json.loads(path.read_text())['records'])==1
     assert json.loads(path.read_text())['records'][0]['event_type']=='cso'
 

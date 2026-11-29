@@ -6,7 +6,9 @@ cells are never filled from another row. Retain all checked/populated outfalls,
 including undated rows. Times are Eastern wall times; ambiguous/gap hours fail.
 Public PDF text and field values are kept; removal requests apply at export.
 Every GET uses the shared connection-only proxy fallback. State survives outages
-and index removals. Revisit cached documents weekly for corrected forms.
+and index removals. Revisit both readable and failed documents weekly.
+Absent rows and blank cells retain their own saved evidence, never another row's.
+Separate documents are ordered by document number, never by fetch time.
 """
 from __future__ import annotations
 
@@ -15,11 +17,11 @@ import copy
 import io
 import re
 from collections import defaultdict
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
@@ -48,7 +50,7 @@ class Links(HTMLParser):
             day=datetime.strptime(f'{m[1]} {m[2][:3]} {m[3]}','%d %b %Y').date().isoformat()
             # One 2024 supplemental index label says Aug, while the paired URL and form say Sept.
             # Use the document's explicit filename date for pairing when present; keep the label too.
-            date=re.search(r'(\d{1,2})_(\d{1,2})_(\d{2}|\d{4})$',self.href)
+            date=re.search(r'(\d{1,2})_(\d{1,2})_(\d{2}|\d{4})$',urlsplit(self.href).path)
             if date:
                 month,d,y=map(int,date.groups()); y=y+2000 if y<100 else y
                 day=datetime(y,month,d).date().isoformat()
@@ -137,10 +139,13 @@ def records(notices, registry=None):
             if r.get('npdes_permit')==PERMIT}
     groups=defaultdict(list)
     for n in notices:
-        for r in n['rows']: groups[(n['notice_day'],r['outfall'])].append((n,r))
+        for r in n['rows']:
+            evidence = r.get('_source_notice')
+            cited = {**n, **evidence, 'rows': [r]} if evidence else n
+            groups[(n['notice_day'],r['outfall'])].append((cited,r))
     out=[]
     for (day,number),group in sorted(groups.items()):
-        group.sort(key=lambda pair:(pair[0]['kind']=='supplemental',pair[0]['fetched_at'],pair[0]['url']))
+        group.sort(key=lambda pair:(pair[0]['kind']=='supplemental',int(document_id(pair[0]['url']))))
         n,last=group[-1]; start=end=precision=end_precision=volume=measurement=unit=None
         ongoing=False
         for notice,row in group:
@@ -176,7 +181,8 @@ def records(notices, registry=None):
             raw['water_note']='The city form supplies the receiving-water name; the registry supplies outfall identity.'
         point=o.get('coords_from')=='permitted_feature'
         # Explicit named-water correction: the form calls these Pike Run Ditch; EPA has Ottawa River.
-        slug='pike-run-oh' if last['water']=='Pike Run Ditch' else o.get('water_slug')
+        slug=('pike-run-oh' if last['water']=='Pike Run Ditch' else
+              o.get('water_slug') if o.get('water_name')==last['water'] else None)
         out.append(event(source_id=SOURCE_ID,source_record_id=f'{day}:{number}',event_type='cso',
             status='ended' if end else ('ongoing' if ongoing and start else 'unknown'),
             discharger_name='City of Lima',npdes_permit=PERMIT,outfall_id=number,outfall_name=last['name'],
@@ -191,43 +197,111 @@ def records(notices, registry=None):
     return out
 
 
+def document_id(url):
+    """CivicPlus document numbers survive filenames and all query/fragment changes."""
+    match = re.search(r'/View/(\d+)(?:/|$)', urlsplit(url).path, re.I)
+    if not match:
+        raise ValueError('Lima notice has no document ID')
+    return match[1]
+
+
+def merge_notice(old, doc):
+    """Missing rows/cells are not retractions. A supplied value corrects that same row.
+
+    Carry the original citation with retained evidence. The forms have no explicit
+    withdrawal field, so a blank never withdraws a previously stated measurement.
+    """
+    if not old:
+        return doc
+    doc = copy.deepcopy(doc)
+    doc['notice_day'] = old['notice_day']  # the saved document keeps its identity
+    rows = {r['outfall']: copy.deepcopy(r) for r in old['rows']}
+    citation = {k: v for k, v in old.items() if k != 'rows'}
+    if not doc.get('volume_unit') and old.get('volume_unit'):
+        doc['volume_unit'] = old['volume_unit']
+        doc['_retained_unit_citation'] = old.get('_retained_unit_citation') or {
+            'url': old['url'], 'fetched_at': old['fetched_at']}
+    for row in rows.values():
+        row.setdefault('_source_notice', citation)
+    for row in doc['rows']:
+        prior = rows.get(row['outfall'], {})
+        merged = copy.deepcopy(row)
+        for key, value in prior.items():
+            if key.startswith('_') or not value or merged.get(key):
+                continue
+            merged[key] = value
+            merged.setdefault('_retained_fields', {})[key] = (
+                prior.get('_retained_fields', {}).get(key) or prior.get('_source_notice') or citation)
+        rows[row['outfall']] = merged
+    doc['rows'] = list(rows.values())
+    return doc
+
+
 def run(out=None,state_path=STATE,now=None,*,get=None,force=False):
     now=now or now_iso(); get=get or (lambda u:http_get(u,source_id=SOURCE_ID,headers=HEADERS,timeout=(20,90)))
-    state=read_json(state_path,{}) or {}; held=state.setdefault('notices',{}); errors={}
+    state=read_json(state_path,{}) or {}; errors={}
+    previous=read_json(out or BUILD_DIR/'events'/f'{SOURCE_ID}.json',{}) or {}
+    held={}
+    # Saved events also carry their supporting forms. Recover a missing cache part
+    # from that evidence before joining; an incomplete state must not erase facts.
+    recovered={}
+    for row in previous.get('records',[]):
+        for doc in (row.get('raw') or {}).get('notices',[]):
+            ident=document_id(doc['url'])
+            recovered[ident]=merge_notice(recovered.get(ident),doc)
+    for ident,doc in recovered.items():
+        held[ident]=copy.deepcopy(doc)
+    # Migrate URL-keyed caches, coalescing aliases without deleting missing rows.
+    for doc in sorted(state.get('notices',{}).values(), key=lambda n:n['fetched_at']):
+        ident=document_id(doc['url'])
+        held[ident]=merge_notice(held.get(ident),doc)
+    state['notices']=held
+    attempts=state.setdefault('attempts',{})
+    at=datetime.fromisoformat(now.replace('Z','+00:00'))
     try:
         r=get(URL);r.raise_for_status(); page=r.text; listed=links(page)
     except (requests.RequestException,ValueError) as e:
         write_events(SOURCE_ID,[],ok=False,error=error_text(e),path=out);return 1
     registry=load_outfall_registry()
     for url,info in listed.items():
-        old=held.get(url)
-        if old and not force and (datetime.fromisoformat(now.replace('Z','+00:00'))-
+        ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{})
+        if not force and attempt.get('next_retry_at') and at < datetime.fromisoformat(attempt['next_retry_at']):
+            if attempt.get('error'): errors[url]=attempt['error']
+            continue
+        if old and not force and not attempt and (at-
                  datetime.fromisoformat(old['fetched_at'].replace('Z','+00:00'))).total_seconds()<7*86400: continue
         try:
             r=get(url);r.raise_for_status()
-            save_raw(SOURCE_ID,r.content,re.search(r'/View/(\d+)',url)[1]+'.pdf')
+            save_raw(SOURCE_ID,r.content,ident+'.pdf')
             doc=form(r.content,info,url,now)
             records([doc],registry) # validate before replacing saved evidence
             if old and old.get('rows')!=doc['rows']:
-                state.setdefault('revisions',{}).setdefault(url,[]).append(old)
-            held[url]=doc
+                state.setdefault('revisions',{}).setdefault(ident,[]).append(old)
+            held[ident]=merge_notice(old,doc)
+            attempts[ident]={'attempted_at':now,'next_retry_at':(at+timedelta(days=7)).isoformat()}
         except (requests.RequestException,ValueError,OSError,PyPdfError) as e:
             errors[url]=error_text(e)
+            attempts[ident]={'attempted_at':now,'next_retry_at':(at+timedelta(days=7)).isoformat(),
+                             'error':errors[url],'url':url,'notice':info}
+    # Deferred failures remain visible even if a partial index omits their links.
+    for attempt in attempts.values():
+        if attempt.get('error'): errors.setdefault(attempt['url'],attempt['error'])
     write_json(state_path,state)
     recs=records(list(held.values()),registry)
-    previous=read_json(out or BUILD_DIR/'events'/f'{SOURCE_ID}.json',{}) or {}
     current={r['event_id']:r for r in recs}
+    previous_by_id={r['event_id']:r for r in previous.get('records',[])}
     for url,why in errors.items():
-        if url in held: continue
-        ident=re.search(r'/View/(\d+)',url)[1]
+        ident=document_id(url)
+        if ident in held: continue
         unknown=event(source_id=SOURCE_ID,source_record_id='document:'+ident,
                       event_type='unknown',status='unknown',npdes_permit=PERMIT,
                       discharger_name='City of Lima',authority='City of Lima',source_url=url,
-                      fetched_at=now,parse_error=why,raw={'state':'OH','notice_label':listed[url],
+                      fetched_at=attempts[ident]['attempted_at'],parse_error=why,
+                      raw={'state':'OH','notice_label':attempts[ident]['notice'],
                           'notice_note':'We could not read the form. Its index date is not used as a discharge date.'})
-        current[unknown['event_id']]=unknown
+        current[unknown['event_id']]=previous_by_id.get(unknown['event_id'],unknown)
     for old in previous.get('records',[]):
-        if old['source_record_id'].startswith('document:') and old['source_url'] in held: continue
+        if old['source_record_id'].startswith('document:') and document_id(old['source_url']) in held: continue
         current.setdefault(old['event_id'],old)
     meta={'registry_ids':[SOURCE_ID],'url':URL,'listed':len(listed),'notices_held':len(held),'errors':errors,
           'annual_reports':'Annual reports are separate historical summaries; this feed reads paired event notices.'}
