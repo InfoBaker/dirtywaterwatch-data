@@ -13,6 +13,7 @@ import argparse
 from collections import Counter
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 import math
 from pathlib import Path
 import re
@@ -65,6 +66,10 @@ def build(rows, fetched_at, previous, historical=False):
         if not key:raise ValueError('private-lateral row lacks SPILL_ID')
         eid=f'{source}:{key}'
         if eid in records:raise ValueError('private-lateral file repeats a spill ID')
+        # Missing columns in a partial row are omissions; an explicitly blank
+        # cell in a complete source row is a correction of that cell.
+        old_raw = prev.get(eid, {}).get('raw', {})
+        row = {**{k: v for k, v in old_raw.items() if k.isupper()}, **row}
         raw=dict(row)
         if historical:
             start_value=row.get('START_DT'); end_value=row.get('EST_END_DT'); notified=row.get('AGENCY_NOTIFY_DT')
@@ -124,6 +129,11 @@ def build(rows, fetched_at, previous, historical=False):
             elif start and len(start)>10 and len(end)>10 and datetime.fromisoformat(end)<datetime.fromisoformat(start):
                 raw['_end_as_published']=end;raw['_end_not_used']='The reported end precedes the start.'
                 status='unknown';end=None
+        if errors and eid in prev:
+            kept=deepcopy(prev[eid]);kept['parse_error']='; '.join(errors)
+            kept['raw']['_pending_row']=dict(row)
+            records[eid]=kept
+            continue
         old=prev.get(eid,{}).get('raw',{})
         raw['_first_seen_at']=old.get('_first_seen_at') or fetched_at
         revisions=list(old.get('_revisions') or [])
@@ -164,25 +174,42 @@ def run_file(historical, out, file=None, fetched_at=None, force=False):
         if file:
             content=Path(file).read_bytes();modified=None
         else:
+            if not force and meta.get('retry_at','')>now:return 1
             last=meta.get('source_checked_at')
             if not force and last and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(last.replace('Z','+00:00')) < timedelta(hours=168 if historical else 24):
-                return 0
+                return int(not previous.get('ok',True))
             headers={**HEADERS}
             if meta.get('file_last_modified'):headers['If-Modified-Since']=meta['file_last_modified']
             response=requests.get(URLS[historical],headers=headers,timeout=(20,90))
             if response.status_code==304:
-                write_events(source,previous.get('records',[]),meta={**meta,'source_checked_at':now},path=out);return 0
+                write_events(source,previous.get('records',[]),ok=previous.get('ok',True),
+                    error=previous.get('error'),meta={**meta,'source_checked_at':now},path=out)
+                return int(not previous.get('ok',True))
             response.raise_for_status();content=response.content;modified=response.headers.get('Last-Modified')
+            try:
+                older=bool(modified and meta.get('file_last_modified') and
+                    parsedate_to_datetime(modified)<parsedate_to_datetime(meta['file_last_modified']))
+            except (ValueError, TypeError, OverflowError):
+                older=False
+            if older:
+                write_events(source,previous.get('records',[]),ok=previous.get('ok',True),
+                    error=previous.get('error'),meta={**meta,'source_checked_at':now},path=out)
+                return int(not previous.get('ok',True))
         rows=read_rows(C.decode(content),historical)
         if not rows or len(rows)*2<int(meta.get('rows_in_file') or 0):raise ValueError('empty or sharply truncated private-lateral file')
         records,stats=build(rows,now,previous.get('records',[]),historical)
         if not file:save_raw(source,content,'txt')
         from build.redact import redact_events
-        write_events(source,redact_events(records),meta={**stats,'source_checked_at':now,'file_last_modified':modified},path=out)
+        errors=sum(bool(r.get('parse_error')) for r in records)
+        write_events(source,redact_events(records),ok=not errors,partial=bool(errors),
+                     error=f'{errors} reports need review' if errors else None,
+                     meta={**stats,'source_checked_at':now,'file_last_modified':modified},path=out)
         print(f'{source}: {len(records)} records, {stats["water_records"]} water reports')
-        return 0
+        return int(bool(errors))
     except Exception as exc:
-        write_events(source,[],ok=False,error=error_text(exc),path=out)
+        write_events(source,[],ok=False,error=error_text(exc),path=out,
+            meta={'attempted_at':now,'retry_at':(datetime.fromisoformat(now.replace('Z','+00:00'))+
+                  timedelta(hours=168 if historical else 24)).isoformat().replace('+00:00','Z')})
         print(f'{source}: FAILED {error_detail(exc)}',file=sys.stderr);return 1
 
 

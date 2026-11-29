@@ -71,6 +71,22 @@ def history_receiving_text(raw, resolver, fields=HISTORY_WATER_FIELDS):
                 subject = re.search(r"\b(?:spill|sewage|wastewater|effluent|sso|overflow|discharge|release|liquid|"
                                     r"gallons)\b", clause, re.I)
                 for arrival in ARRIVAL.finditer(clause):
+                    # Qualifiers belong to this arrival, before its verb. Never
+                    # strip them first or treat the month May as a modal verb.
+                    prefix = clause[:arrival.start()]
+                    qualified = re.search(
+                        r"\b(?:may|might|could|would|should|will|can)\s+(?:(?:have|be|been|possibly)\s+)*$|"
+                        r"\b(?:prevented|stopped|kept|blocked)\s+from\s+$|"
+                        r"\b(?:expected|likely|unlikely|possible)\s+to\s+$|"
+                        r"\b(?:generally|usually|typically|sometimes|potentially|possibly)\s*$",
+                        prefix, re.I)
+                    if qualified and qualified.group().strip().casefold() == 'may' and (
+                        re.search(r"\b(?:in|during|throughout|since|last|this|early|late)\s+$",
+                                  prefix[:qualified.start()], re.I)
+                        or arrival.group().split()[0].lower().endswith(('ed', 'ing', 's'))):
+                        qualified = None
+                    if qualified and not re.search(r"\b(?:not|never)\s+$", prefix[:qualified.start()], re.I):
+                        continue
                     implied = not clause[:arrival.start()].strip() or re.fullmatch(
                         r"\s*(?:it|this)\s+", clause[:arrival.start()], re.I)
                     if (subject or implied) and not any(a <= arrival.start() < b for a, b in denials):

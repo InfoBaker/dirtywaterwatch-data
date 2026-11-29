@@ -3,8 +3,9 @@
 The WordPress media index supplies dated documents; its posts supply publication
 links and any post text. Free-form releases are interpreted by reviewed excerpts
 in research/ca/ibwc-notice-evidence.json. Every excerpt must still occur in the
-live document. An unfamiliar or changed release stays as an unknown review record
-and makes health partial, rather than inventing event dates from upload dates.
+live document. An unfamiliar release stays as an unknown review record. Changed
+wording on a known event flags its saved facts for review without erasing them.
+Reviewed withdrawals are explicit; omitted facts survive partial reads.
 Daily updates and replacement uploads merge by the documented event key. Raw
 public text and contact blocks are retained; requested removals use build.redact.
 """
@@ -20,7 +21,7 @@ from pathlib import Path
 import re
 import sys
 import time
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, parse_qsl, urlencode, urlunparse
 
 import requests
 
@@ -48,24 +49,38 @@ def stamp(value):
     return value+'Z' if value and not value.endswith('Z') else value or None
 
 
+def document_url(value):
+    """Cache-busting parameters are not document identity or a new citation."""
+    u = urlparse(urljoin(BASE, value))
+    transient = {'t', 'v', 'ts', '_', 'cb', 'cache', 'cachebuster', 'timestamp', 'ver', 'version'}
+    query = urlencode([(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+                       if k.casefold() not in transient])
+    return urlunparse(u._replace(query=query, fragment=''))
+
+
 def parse(document,text,fetched_at,placed=None):
     ident=str(document['id']);spec=evidence().get(ident)
-    url=urljoin(BASE,document.get('source_url') or document.get('link') or '')
+    url=document_url(document.get('source_url') or document.get('link') or '')
     raw={'state':'CA','time_zone':T.TZ,'document_text':text,'wordpress_id':ident,
          'upload_at':stamp(document.get('date_gmt')),'document_modified_at':stamp(document.get('modified_gmt')),
          'post_id':document.get('post'),'post_url':document.get('_post_url'),
          'document_fetched_at':document.get('_document_fetched_at') or fetched_at,
          'post_text':document.get('_post_text'),'_placement':'named_water_only'}
     if not spec or not all(norm(quote) in norm(text) for quote in spec['evidence']):
-        return [event(source_id=SOURCE_ID,source_record_id=f'notice-{ident}',source_url=url,
-            fetched_at=fetched_at,authority=T.DISCHARGER_NAME,raw=raw,
-            parse_error='This notice needs review: its event wording is new or has changed.')]
+        keys = [a['key'] for a in (spec or {}).get('events', [])] or [f'notice-{ident}']
+        return [event(source_id=SOURCE_ID,source_record_id=key,source_url=url,
+            fetched_at=fetched_at,authority=T.DISCHARGER_NAME,raw=deepcopy(raw),
+            published_at=(spec or {}).get('release_date'),
+            source_updated_at=stamp(document.get('modified_gmt')),
+            parse_error='This notice needs review: its event wording is new or has changed.') for key in keys]
     placed=T.valley_waters() if placed is None else placed
     records=[]
     for facts in spec['events']:
         a=deepcopy(facts);key=a.pop('key');water=a.pop('waterbody_text')
+        withdrawn=a.pop('withdrawn_fields', [])
         details={**raw,'evidence':spec['evidence'],'review_note':spec['review_note'],
-                 'release_date':spec['release_date'],'reached_water':True}
+                 'release_date':spec['release_date'],'reached_water':True,
+                 '_withdrawn_fields':withdrawn}
         for k in ('cause','rate','duration_text','volume_qualifier','episodes','caloes_control_number',
                   'last_episode_day','notes','placement_note','volume_lower_bound_gal'):
             if k in a:details[k]=a.pop(k)
@@ -89,30 +104,66 @@ def parse(document,text,fetched_at,placed=None):
     return records
 
 
+def notice_for(r):
+    return {'source_url': document_url(r['source_url']),
+            'published_at': r.get('published_at'), 'source_updated_at': r.get('source_updated_at'),
+            'document_text': r['raw'].get('document_text'), 'evidence': r['raw'].get('evidence'),
+            'wordpress_id': r['raw']['wordpress_id']}
+
+
+def version(notice):
+    # Publication and source revision clocks, never the time we happened to read it.
+    return (notice.get('published_at') or '', notice.get('source_updated_at') or '')
+
+
 def merge(parsed,previous):
-    """Keep source corrections and earlier explicit facts when an update omits them."""
+    """Merge only same-event statements; omissions and degraded reads retain facts.
+
+    A reviewed non-null field replaces that field. A reviewed withdrawn_fields
+    entry clears it explicitly. Each field keeps the winning statement's citation
+    and source clock, so reading an older document cannot undo a correction.
+    """
     out={r['event_id']:deepcopy(r) for r in previous}
-    # Rebuild recognized events from their full cached document set. Do not let an
-    # older retained fact override a corrected text value from a later release.
-    ids={r['event_id'] for r in parsed}
-    for eid in ids:out.pop(eid,None)
-    for r in sorted(parsed,key=lambda r:(r.get('published_at') or '',r.get('source_updated_at') or '',r['source_url'])):
-        key=r['event_id'];old=out.get(key)
-        notice={'source_url':r['source_url'],'published_at':r.get('published_at'),
-                'source_updated_at':r.get('source_updated_at'),'document_text':r['raw'].get('document_text'),
-                'evidence':r['raw'].get('evidence'),'wordpress_id':r['raw']['wordpress_id']}
-        if not old:
-            out[key]=deepcopy(r);out[key]['raw']['notices']=[notice]
+    for r in sorted(parsed, key=lambda r: version(notice_for(r))):
+        key=r['event_id']; old=out.get(key); notice=notice_for(r)
+        if r.get('parse_error'):
+            if old:
+                pending=old['raw'].setdefault('pending_notices', [])
+                if notice not in pending:pending.append(notice)
+                old['parse_error']=r['parse_error']
+            else:out[key]=deepcopy(r)
+            continue
+        if not old or old.get('event_type') == 'unknown':
+            old=deepcopy(r); out[key]=old
+            old['raw']['notices']=[]
+        notices=old['raw'].setdefault('notices', [])
+        # Older saved records predate field provenance: conservatively give their
+        # facts the newest accepted source clock, not the oldest publication date.
+        baseline=max(notices or [notice_for(old)], key=version)
+        sources=old['raw'].setdefault('_field_sources', {})
+        withdrawn=set(r['raw'].get('_withdrawn_fields') or [])
+        for k,v in r.items():
+            if k in {'raw','published_at','parse_error'}:continue
+            if (v is not None or k in withdrawn) and version(notice)>=version(sources.get(k,baseline)):
+                old[k]=deepcopy(v)
+                sources[k]={k:notice[k] for k in ('source_url','published_at','source_updated_at','wordpress_id')}
+        # Raw facts use the same field-level ordering and explicit withdrawals.
+        for k,v in r['raw'].items():
+            if k in {'notices','_field_sources','pending_notices'}:continue
+            field='raw.'+k
+            if (v is not None or field in withdrawn) and version(notice)>=version(sources.get(field,baseline)):
+                old['raw'][k]=deepcopy(v)
+                sources[field]={k:notice[k] for k in ('source_url','published_at','source_updated_at','wordpress_id')}
+        if notice not in notices:notices.append(notice)
+        old['published_at']=min(x for x in (old.get('published_at'),r.get('published_at')) if x)
+        pending=[n for n in old['raw'].get('pending_notices', [])
+                 if n['wordpress_id']!=notice['wordpress_id'] or version(n)>version(notice)]
+        if pending:old['raw']['pending_notices']=pending
         else:
-            first=old.get('published_at')
-            notices=old['raw'].get('notices',[])+[notice]
-            for k,v in r.items():
-                if v is not None and k!='raw':old[k]=deepcopy(v)
-            old['raw'].update({k:v for k,v in r['raw'].items() if v is not None})
-            old['raw']['notices']=notices;old['published_at']=first
-            old['status']='ended' if old.get('ended_at') else 'unknown'
-        # A successful review replaces the unknown placeholder for that document.
-        out.pop(f'{SOURCE_ID}:notice-{r["raw"]["wordpress_id"]}',None) if not r.get('parse_error') else None
+            old['raw'].pop('pending_notices',None);old['parse_error']=None
+        old['status']='ended' if old.get('ended_at') else 'unknown'
+        if not old.get('ended_at'):old['raw'].pop('ended_at_precision',None)
+        out.pop(f'{SOURCE_ID}:notice-{r["raw"]["wordpress_id"]}',None)
     return sorted(out.values(),key=lambda r:r['event_id'])
 
 
@@ -140,26 +191,33 @@ def pdf_text(content):
 def run(out=None,state_path=STATE_FILE,get=None,now=None,media=None,pdf_dir=None,posts=None,force=False):
     now=now or now_iso();out=out or EVENTS_DIR/f'{SOURCE_ID}.json'
     old=read_json(out,{}) or {};state=read_json(state_path,{}) or {};cached=state.get('documents',{})
+    failures=state.get('failures',{})
     get=get or (lambda url:requests.get(url,headers=HEADERS,timeout=(20,90)))
     try:
         if media is None:
             checked=state.get('checked_at')
-            if not force and checked and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(checked.replace('Z','+00:00'))<timedelta(hours=24):return 0
+            if not force and checked and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(checked.replace('Z','+00:00'))<timedelta(hours=24):return int(not old.get('ok',True))
             media=listing(get,MEDIA_URL);time.sleep(2);posts=listing(get,POSTS_URL)
         if not media:raise ValueError('empty IBWC media listing')
         post_by_id={p['id']:p for p in posts or []}
-        documents=[d for d in media if (d.get('date') or '')>='2024' and str(d.get('source_url','')).lower().endswith('.pdf')]
+        documents=[d for d in media if (d.get('date') or '')>='2024' and urlparse(d.get('source_url','')).path.lower().endswith('.pdf')]
         if not documents:raise ValueError('no notice PDFs in IBWC listing')
     except Exception as exc:
+        write_json(state_path, {**state, 'checked_at':now, 'listing_error':error_text(exc)})
         write_events(SOURCE_ID,[],ok=False,error=error_text(exc),path=out)
         print(f'{SOURCE_ID}: FAILED {error_detail(exc)}',file=sys.stderr);return 1
     errors=[];parsed=[];excluded=[];placed=T.valley_waters()
     for doc in documents:
-        ident=str(doc['id']);url=urljoin(BASE,doc['source_url']);held=cached.get(ident,{})
+        ident=str(doc['id']);url=document_url(doc['source_url']);held=cached.get(ident,{})
         if urlparse(url).hostname not in {'www.ibwc.gov','ibwc.gov'}:
             errors.append(f'notice {ident}: unexpected document host');continue
         post=post_by_id.get(doc.get('post'))
         if post:doc={**doc,'_post_url':post.get('link'),'_post_text':post.get('content',{}).get('rendered')}
+        failure=failures.get(ident,{})
+        if not force and not pdf_dir and failure.get('retry_at','')>now:
+            errors.append(f'notice {ident}: {failure["error"]}')
+            if held:parsed.extend(parse(held['document'],held['text'],held['fetched_at'],placed))
+            continue
         try:
             pdf_fetched_at=now
             recent=held.get('fetched_at') and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(held['fetched_at'].replace('Z','+00:00'))<timedelta(days=7)
@@ -172,13 +230,17 @@ def run(out=None,state_path=STATE_FILE,get=None,now=None,media=None,pdf_dir=None
                 save_raw(SOURCE_ID,response.content,'pdf');time.sleep(2)
             doc={**doc,'_document_fetched_at':pdf_fetched_at}
             cached[ident]={'document':doc,'text':text,'modified_gmt':doc.get('modified_gmt'),'fetched_at':pdf_fetched_at}
+            failures.pop(ident,None)
             rows=parse(doc,text,now,placed)
             if not rows:excluded.append({'id':ident,'source_url':url,'reason':evidence()[ident]['review_note']})
             for row in rows:
                 if row.get('parse_error'):errors.append(f'notice {ident}: event wording needs review')
             parsed.extend(rows)
         except Exception as exc:
-            errors.append(f'notice {ident}: {error_text(exc)}')
+            message=error_text(exc)
+            failures[ident]={'error':message,'attempted_at':now,
+                'retry_at':(datetime.fromisoformat(now.replace('Z','+00:00'))+timedelta(days=7)).isoformat().replace('+00:00','Z')}
+            errors.append(f'notice {ident}: {message}')
             if held:parsed.extend(parse(held['document'],held['text'],held['fetched_at'],placed))
     # A document disappearing from the index must not erase its report or its
     # earlier facts when a currently listed update omits them.
@@ -192,7 +254,7 @@ def run(out=None,state_path=STATE_FILE,get=None,now=None,media=None,pdf_dir=None
           'by_year':dict(sorted(Counter((r.get('started_at') or r.get('published_at') or 'unknown')[:4] for r in records if not r.get('parse_error')).items())),
           'unparsed':sum(bool(r.get('parse_error')) for r in records),'statewide':False}
     write_events(SOURCE_ID,records,ok=not errors,partial=bool(errors),error='; '.join(errors) or None,meta=meta,path=out)
-    write_json(state_path,{'documents':cached,'checked_at':now if not errors else None})
+    write_json(state_path,{'documents':cached,'failures':failures,'checked_at':now})
     print(f'{SOURCE_ID}: {len(records)} event records, {len(documents)} PDFs, {len(errors)} review/read errors')
     return int(bool(errors))
 
