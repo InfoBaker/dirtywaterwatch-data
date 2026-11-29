@@ -261,3 +261,13 @@ def test_defiance_permit_eliminated_outfall_supersedes_stale_active_inventory():
  assert row['outfall_status']=='CLS'
  assert 'eliminated in 2022' in row['source_basis']
  assert row['water_slug']=='maumee-river-oh'
+
+
+def test_defiance_bare_backfill_reads_from_the_first_year(monkeypatch):
+    # the refresh workflow runs `python -m ingest.oh_defiance_cso --backfill` with no years (2026-11-28)
+    seen = {}
+    monkeypatch.setattr(D, 'run', lambda *a, **k: seen.setdefault('years', k.get('years')) and 0)
+    D.main(['--backfill'])
+    assert seen['years'][0] == D.FIRST_BACKFILL_YEAR and seen['years'][1] >= 2026
+    seen.clear(); D.main(['--backfill', '2021', '2022'])
+    assert seen['years'] == [2021, 2022]
