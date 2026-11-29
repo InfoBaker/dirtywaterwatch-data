@@ -163,7 +163,7 @@ def test_conditional_zero_boilerplate_is_not_a_completed_report():
 def test_correction_survives_repeated_refresh_and_missing_rows(tmp_path,monkeypatch):
     current=rows('B','2018')
     monkeypatch.setattr(S,'parse_document',lambda *args:current)
-    monkeypatch.setattr(S.A,'save_raw',lambda *args:None)
+    monkeypatch.setattr(S,'save_raw',lambda *args:None)
     class Up:
         def get(self,*args,**kwargs):
             class R:

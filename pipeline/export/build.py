@@ -736,7 +736,10 @@ RULES_FILE_PREFIXES = ("red.by_state.", "red.by_discharger.", "red.none", "yello
 PUBLIC_FEED_META = {"credit", "disclaimer", "terms", "attribution", "license", "url", "api", "portal", "homepage",
                     "cadence", "poll_cadence", "time_note", "timezone", "timezone_note", "window", "since",
                     # what a feed reads but does not show, counted (ingest/fl_dep_pnp.py left_out_meta)
-                    "left_out", "listed_without_status", "left_out_note"}
+                    "left_out", "listed_without_status", "left_out_note",
+                    # documents a feed lists but cannot read, by barrier ([{barrier, documents, note}]:
+                    # ingest/oh_lima_cso.py's scanned notices), shown in docs/source-tally.md
+                    "barriers"}
 
 
 def public_feed_meta(meta: dict) -> dict:

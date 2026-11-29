@@ -144,7 +144,9 @@
 #                  water, listed in Knox County; TDEC's copy of the same overflow is kept) and
 #                  tn_memphis_cd_quarterly (the City of Memphis's consent-decree quarterly SSO reports: date, time,
 #                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023)
-#                  Ohio: oh_sso_annual (operator-posted SSO tables and consent-decree history; weekly documents, hourly indexes),
+#                  Ohio: oh_sso_annual (operator-posted SSO tables and consent-decree history; indexes daily, documents weekly,
+#                  both with conditional requests, parsed again only when changed; a 420 s run budget and a 120 s limit
+#                  per document, the PDF library in a child process; what is left is read in the next run),
 #                  oh_euclid_cso (hourly station history), oh_defiance_cso (daily recent exports;
 #                  --backfill FIRST_YEAR LAST_YEAR for a resumable annual history read), oh_sandusky_cso
 #                  (hourly alerts and weekly annual notices), oh_msdgc_cso (MSDGC public Power BI state snapshots, suspected CSO events; runs after

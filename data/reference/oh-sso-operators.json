@@ -309,6 +309,10 @@
       "name": "City of Cleveland Heights",
       "permit": null,
       "default_format": "heights",
+      "cumulative_editions": {
+        "match": "^SSO Report - ",
+        "note": "Each monthly SSO report restates the cumulative monitoring matrix since 2015; the catalog editions and the newest posted edition are read."
+      },
       "documents": [
         {
           "url": "https://www.clevelandheights.gov/DocumentCenter/View/2469/Overflow-Spreadsheet-102417?bidId=",
