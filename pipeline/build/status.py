@@ -5528,7 +5528,7 @@ def find_duplicates(events: list[dict]) -> dict[str, str]:
     groups = defaultdict(list)
     for ev in events:
         # PA regulatory violations use explicit links: a same-day CSO or poll alone is not an SSO match.
-        if ev.get("source_id") == "pa-echo-violations" or monitoring_only(ev):
+        if ev.get("source_id") in ("pa-echo-violations", "pa-dep-wms-violations") or monitoring_only(ev):
             continue
         if ev.get("source_id") in oh_cso_links.SOURCES or ev.get("event_id") in ohio_duplicates:
             continue
