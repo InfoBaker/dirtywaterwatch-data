@@ -496,7 +496,7 @@ def ev_time(ev: dict, key: str, state: str | None = None, tz: ZoneInfo | None = 
     return parse_time(v, tz or event_zone(ev, state))
 
 
-DAY_END_SAME_DATE_SOURCES = {"fl-miami-dade-sso", "fl-dep-pnp"}   # end_not_credible: same-date day ends
+DAY_END_SAME_DATE_SOURCES = {"fl-miami-dade-sso", "fl-dep-pnp", "oh-lima-cso-activity"}   # end_not_credible: same-date day ends
 
 
 def end_precision(ev: dict) -> str | None:
@@ -544,7 +544,7 @@ def end_not_credible(ev: dict, now: datetime | None = None, rules: dict | None =
     st = ev_time(ev, "started_at", tz=tz)
     # A source giving only the end date can end after a timed start on that date: compare local dates at day
     # precision, keep ended_at unchanged (windows count a day-precision end from the end of that day). Limited to the
-    # Miami-Dade and Florida DEP pair for now (2026-11-22); other sources' same-day ends are counted before it widens.
+    # registered readers that supply a separate day end; Lima joined after saved-form replay (2026-11-28).
     before = (en.astimezone(tz).date() < st.astimezone(tz).date()
               if st and end_precision(ev) == "day" and ev.get("source_id") in DAY_END_SAME_DATE_SOURCES
               else bool(st and en < st))

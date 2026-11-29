@@ -10,9 +10,10 @@ from zoneinfo import ZoneInfo
 
 SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
            'oh-akron-cso-notifications', 'oh-toledo-cso',
-           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices'}
+           'oh-euclid-cso-notification', 'oh-defiance-cso', 'oh-sandusky-cso-notices',
+           'oh-lima-cso-activity', 'oh-middletown-overflow-notifications'}
 PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0023833', 'OH0027740',
-           'OH0031062', 'OH0024899', 'OH0027332'}
+           'OH0031062', 'OH0024899', 'OH0027332', 'OH0026069', 'OH0026522'}
 ZONE = ZoneInfo('America/New_York')
 ALIAS_URL = ('https://www.neorsd.org/I_Library.php?SOURCE=library/RY2025%20CSO%20Notification%20Rule%20'
              'Annual%20Notice_FINAL.pdf&a=download_file&LIBRARY_RECORD_ID=8180')
