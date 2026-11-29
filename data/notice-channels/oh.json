@@ -265,6 +265,33 @@
    "feed_source_id": "oh-msdgc-cso-activity-map"
   },
   {
+   "id": "oh-cincinnati-sso-consent-decree-reports",
+   "state": "OH",
+   "operator_id": null,
+   "agency": "Metropolitan Sewer District of Greater Cincinnati",
+   "name": "Metropolitan Sewer District of Greater Cincinnati",
+   "permit": null,
+   "channel_kind": "operator_page",
+   "urls": [
+    "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/"
+   ],
+   "method": "html",
+   "legal_basis": "MSDGC consent-decree quarterly report, Appendix D, Sanitary Sewer Overflow Monitoring monthly reports. The progress page publishes the quarterly reports.",
+   "basis_kind": "permit",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "oh-operator-sso-reports",
+   "publishes": "documents",
+   "records": false,
+   "noun": "Posted overflow reports",
+   "sources": [
+    "oh-operator-sso-reports"
+   ],
+   "note": "We read the dated overflow tables and retain their source precision. Report coverage is partial; missing tables and unresolved cells remain review gaps.",
+   "checked": "2026-11-28",
+   "barrier": null
+  },
+  {
    "state": "OH",
    "operator_id": "oh-city-of-euclid-wwtp-oh0031062",
    "agency": null,
@@ -499,24 +526,28 @@
    "operator_id": "oh-city-of-wooster",
    "agency": null,
    "permit": null,
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-city-of-wooster-sso-annual-report",
    "name": "City of Wooster",
    "channel_kind": "operator_page",
-   "urls": [],
-   "method": null,
+   "urls": [
+    "https://www.woosteroh.com/departments/water/about/sanitary_sewer_overflow.php"
+   ],
+   "method": "html",
    "legal_basis": "the operator's NPDES permit: an annual SSO report (the permit text was not read)",
    "basis_kind": "permit",
    "monitored": false,
-   "unmonitored_reason": "other",
+   "unmonitored_reason": "feed_ingested",
    "publishes": "documents",
    "records": false,
    "noun": "Annual SSO report",
    "sources": [
-    "oh-sso-annual-reports"
+    "oh-sso-annual-reports",
+    "oh-operator-sso-reports"
    ],
-   "note": "No web form read: the operator posts a yearly SSO report as a PDF (search only); it summarises the year, not single overflows, and was not read (not verified in the research). (oh-sso-annual-reports)",
-   "barrier": "not_verified"
+   "note": "We read the dated SSO event tables for 2018–2023. The posted 2024 event table is blank and the 2025 file has an outfall list but no event table; neither establishes zero annual overflows.",
+   "barrier": null,
+   "feed_source_id": "oh-operator-sso-reports"
   },
   {
    "state": "OH",
@@ -542,6 +573,33 @@
    ],
    "note": "No URL known (not searched individually): its public notice of combined sewer overflows rests on its permit's Nine Minimum Controls and any consent decree; whether it posts notices online was not checked.",
    "barrier": "not_verified"
+  },
+  {
+   "id": "oh-cleveland-heights-sso-consent-decree-reports",
+   "state": "OH",
+   "operator_id": null,
+   "agency": "City of Cleveland Heights",
+   "name": "City of Cleveland Heights",
+   "permit": null,
+   "channel_kind": "operator_page",
+   "urls": [
+    "https://www.clevelandheights.gov/556/Sewer-Partial-Consent-Decree-Information"
+   ],
+   "method": "html",
+   "legal_basis": "The city states that documents on this page are posted in accordance with the partial consent decree in U.S. EPA v. City of Cleveland Heights; EPA may not have reviewed or verified them before posting.",
+   "basis_kind": "permit",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "oh-operator-sso-reports",
+   "publishes": "documents",
+   "records": false,
+   "noun": "Posted overflow reports",
+   "sources": [
+    "oh-operator-sso-reports"
+   ],
+   "note": "We read the dated overflow tables and retain their source precision. Report coverage is partial; missing tables and unresolved cells remain review gaps.",
+   "checked": "2026-11-28",
+   "barrier": null
   },
   {
    "state": "OH",

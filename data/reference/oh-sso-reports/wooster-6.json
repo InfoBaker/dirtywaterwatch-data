@@ -1,0 +1,22 @@
+[
+ {
+  "date": "2/16/2022",
+  "site": "301",
+  "water": "Little Apple Creek",
+  "volume": ".0083",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "2/16/2022 | 301 | Little Apple Creek | .0083"
+ },
+ {
+  "date": "3/7/2022",
+  "site": "302",
+  "water": "Christmas Run",
+  "volume": ".087",
+  "unit": "MG",
+  "page": 3,
+  "estimate_flag": "estimated",
+  "source_text": "3/7/2022 | 302 | Christmas Run | .087"
+ }
+]

@@ -1,0 +1,14 @@
+[
+ {
+  "date": "8/19/2020",
+  "site": "301",
+  "water": "Little Applecreek",
+  "volume": "<.1",
+  "unit": "MG",
+  "page": 3,
+  "source_text": "8/19/2020 | 301 | Little Applecreek | <.1 MG",
+  "estimate_flag": "estimated",
+  "date_as_printed": "8/19/2020 Various",
+  "time_basis": "The date cell also says Various. This is a source summary row, not a claim of one separate overflow episode."
+ }
+]

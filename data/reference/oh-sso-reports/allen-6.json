@@ -1,0 +1,58 @@
+[
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2022-02-02",
+  "time": "6:00 AM",
+  "end_date": "2022-02-02",
+  "end_time": "12:00 PM",
+  "volume": "655327",
+  "unit": "gallons",
+  "rainfall_as_published": ".69in.",
+  "source_text": "Event date 2022-02-02; 6:00 AM-12:00 PM; 655327 gallons per day; .69in.",
+  "cell": "Sheet1!B9:I9",
+  "time_basis": "The workbook gives an event time window and a daily gallon total."
+ },
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2022-02-09",
+  "time": "12:45 AM",
+  "end_date": "2022-02-09",
+  "end_time": "1:45 PM",
+  "volume": "38928",
+  "unit": "gallons",
+  "rainfall_as_published": ".20in.",
+  "source_text": "Event date 2022-02-09; 12:45 AM-1:45 PM; 38928 gallons per day; .20in.",
+  "cell": "Sheet1!B10:I10",
+  "time_basis": "The workbook gives an event time window and a daily gallon total."
+ },
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2022-02-17",
+  "time": "12:00 AM",
+  "end_date": "2022-02-17",
+  "end_time": "12:45 PM",
+  "volume": "430394",
+  "unit": "gallons",
+  "rainfall_as_published": ".97in.",
+  "source_text": "Event date 2022-02-17; 12:00 AM-12:45 PM; 430394 gallons per day; .97in.",
+  "cell": "Sheet1!B11:I11",
+  "time_basis": "The workbook gives an event time window and a daily gallon total."
+ },
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2022-02-22",
+  "time": "8:15 AM",
+  "end_date": "2022-02-22",
+  "end_time": "7:00 PM",
+  "volume": "91152",
+  "unit": "gallons",
+  "rainfall_as_published": ".41in.",
+  "source_text": "Event date 2022-02-22; 8:15 AM-7:00 PM; 91152 gallons per day; .41in.",
+  "cell": "Sheet1!B12:I12",
+  "time_basis": "The workbook gives an event time window and a daily gallon total."
+ }
+]

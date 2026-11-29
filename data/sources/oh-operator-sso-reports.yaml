@@ -1,0 +1,44 @@
+# Feed row: public source text retained; requested removals use the central removal service.
+raw_fields:
+  reporter_contact:
+  - source_text
+  - cause
+  - observations[].cause
+  - observations[].volume_text
+  - observations[].source_text
+  - observations[].remedy
+  - other_documents[].observations[].source_text
+  customer_identifier:
+  - cause
+  - observations[].cause
+  - source_text
+  - observations[].source_text
+  - observations[].site_name
+  - observations[].volume_text
+  - observations[].remedy
+  - other_documents[].observations[].source_text
+  description:
+  - cause
+  - time_note
+  - water_basis
+  - observations[].cause
+  - observations[].volume_basis
+id: oh-operator-sso-reports
+name: Ohio operator-posted sanitary sewer overflow reports
+url: https://www.daytonohio.gov/DocumentCenter/View/2881/Annual-Sanitary-Sewer-Overflow-Report-2025---2026-Signed-PDF
+homepage: https://msdgc.org/programs/wet-weather-program-consent-decree/progress/
+kind: mixed
+level: municipal
+cadence: Operator indexes hourly; individual reports every seven days. Historical reports retained across outages and removed links.
+license: none stated
+attribution: Ohio municipal and regional sewer operators named on each record
+enabled: true
+role: events
+event_types: [sso, cso]
+states: [OH]
+access: [html, pdf, spreadsheet]
+access_detail: Per-operator document inventory and index discovery. Native EPA 4238 and consent-decree tables; hash-bound checked transcriptions for scanned PDFs and workbook snapshots. A changed reviewed file requires review and does not erase history.
+machine_readable: true
+legal_basis: Ohio EPA form 4238 annual SSO submissions; Cincinnati consent-decree Appendix D; Cleveland Heights partial consent decree. Posting an annual SSO report is not a statewide real-time public-notice duty.
+checked: '2026-11-28'
+registry_ids: ["oh-sso-annual-reports", "oh-operator-sso-reports"]
