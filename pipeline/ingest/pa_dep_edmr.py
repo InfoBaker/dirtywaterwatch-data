@@ -73,7 +73,7 @@ def fetch_snapshot(args):
         for month in range(12,0,-1):
             if (year,month)>(today.year,today.month):
                 continue
-            age=21600 if (year,month)>=(today.year,max(1,today.month-2)) else 2592000
+            age=21600 if year*12+month >= today.year*12+today.month-2 else 2592000
             jobs.extend((f'edmr-{year}-{month:02}-{region}',report_url(year,region,month),age) for region in REGIONS)
     outfalls=outfall_registry()
     if not outfalls:
@@ -127,6 +127,60 @@ def figures(rows):
     return volume,duration,count,discharged,conflicts,'; '.join(sorted(set(texts))) or None,conversion
 
 
+def measurement_key(row):
+    """Source dimensions identify a measurement; its value, units and receipt can change."""
+    return tuple(row.get(k, '') for k in ('Permit_Number', 'Outfall', 'Monitoring_Period_Begin_Date',
+                 'Monitoring_Period_End_Date', 'Monitoring_Location', 'Parameter_Code', 'Statistical_Base_Code'))
+
+
+def placement(water):
+    if re.search(r'\b(?:unnamed|unamed|unnammed|ut)\b|\btrib(?:utary)?\.?\s+to\b', water or '', re.I):
+        return {'_placement': 'listed_only', '_placement_reason':
+                'The registry identifies an unnamed water or tributary. We retain that description without placing it on the named downstream water.'}
+    return {'_placement': 'named_water_only'}
+
+
+def measurement_revision(item):
+    try:
+        receipt = C.day(item['row']['DMR_Received_Date'])
+    except ValueError:
+        receipt = None
+    # A later download of an older filing is not a new correction.
+    return C.instant(receipt), C.instant(item['read_at'])
+
+
+def merge_measurements(group, prior, fetched):
+    saved = prior.get('raw') or {}
+    evidence = saved.get('measurements')
+    if evidence is None:
+        evidence = [{'row': r, 'read_at': prior.get('fetched_at') or fetched,
+                     'url': prior.get('source_url')} for r in saved.get('rows', [])]
+    evidence = list(evidence)
+    for r in group:
+        try:
+            begin = C.day(r['Monitoring_Period_Begin_Date'])
+        except ValueError:
+            begin = None
+        url = r.get('_url') or (report_url(int(begin[:4]), next(k for k,v in REGIONS.items() if v==r['Region']),
+                                          int(begin[5:7])) if begin else C.BASE+'EDMR')
+        evidence.append({'row': C.raw_row(r), 'read_at': r.get('_read_at', fetched), 'url': url})
+    by_key = defaultdict(list)
+    for item in evidence:
+        by_key[measurement_key(item['row'])].append(item)
+    merged = []
+    for items in by_key.values():
+        superseded = {digest for item in items for digest in item.get('superseded', [])}
+        items = [item for item in items if C.row_digest(item['row']) not in superseded]
+        newest = max(measurement_revision(item) for item in items)
+        # Simultaneous conflicting values are evidence, not an ordered correction.
+        unique = {tuple(sorted(item['row'].items())): item for item in items
+                  if measurement_revision(item) == newest}
+        current = {C.row_digest(item['row']) for item in unique.values()}
+        superseded.update(C.row_digest(item['row']) for item in items if C.row_digest(item['row']) not in current)
+        merged.extend({**unique[k], 'superseded': sorted(superseded)} for k in sorted(unique))
+    return sorted(merged, key=lambda item: tuple(sorted(item['row'].items())))
+
+
 def normalize(rows, fetched, previous, operators, outfalls):
     groups=defaultdict(list)
     for row in rows:
@@ -148,9 +202,9 @@ def normalize(rows, fetched, previous, operators, outfalls):
             month='unparsed-'+hashlib.sha256(f'{begin}|{end}'.encode()).hexdigest()[:12]
             problems.append('The monitoring period could not be read as a complete calendar month.')
         rid=f'{permit}-{outfall}-{month}'
-        # Identical rows across renders are one value. Keep conflicting values rather than guessing a revision.
-        unique={tuple(sorted(C.raw_row(r).items())):C.raw_row(r) for r in group}
-        original=[unique[k] for k in sorted(unique)]
+        prior = previous.get(f'{SOURCE_ID}:{rid}', {})
+        measurements = merge_measurements(group, prior, fetched)
+        original = [item['row'] for item in measurements]
         receipts=[]
         for row in original:
             try:
@@ -160,8 +214,9 @@ def normalize(rows, fetched, previous, operators, outfalls):
                 problems.append('A DEP receipt date could not be parsed.')
         volume,duration,count,discharged,conflicts,text,conversion=figures(original)
         of=outfalls[outfall_key(permit,outfall)]
-        at=max(r.get('_read_at',fetched) for r in group)
-        raw={'rows':original,'monitoring_only':True,'discharged':discharged,'time_zone':str(C.TZ),
+        at=max((item['read_at'] for item in measurements), key=C.instant)
+        raw={'rows':original,'measurements':measurements,'monitoring_only':True,'discharged':discharged,'time_zone':str(C.TZ),
+             **placement(of.get('receiving_water_echo')),
              'monitoring_period_begin':begin,'monitoring_period_end':end,'duration_text':duration,
              'event_count':count,'conflicts':conflicts,'volume_conversion':conversion,
              'receipt_dates':sorted(set(receipts)),'reported_at_precision':'day',
@@ -169,8 +224,7 @@ def normalize(rows, fetched, previous, operators, outfalls):
              'note':'Monthly monitoring values reported to DEP; not a public advisory. Each statistic retains its source units.',
              'water_basis':'The receiving water and outfall coordinates come from the EPA outfall registry, matched by permit and outfall.',
              'outfall_evidence':{k:of.get(k) for k in ('npdes_permit','outfall','outfall_status','receiving_water_echo','echo_url')},
-             'source_urls':sorted({r.get('_url') or report_url(int(month[:4]),next(k for k,v in REGIONS.items() if v==r['Region']),int(month[5:7]))
-                                   for r in group}) if sampled else [],
+             'source_urls':sorted({item['url'] for item in measurements if item.get('url')}),
              '_first_seen_at':(previous.get(f'{SOURCE_ID}:{rid}',{}).get('raw') or {}).get('_first_seen_at') or at}
         records.append(event(source_id=SOURCE_ID,source_record_id=rid,event_type='cso' if sampled else 'unknown',
               status='unknown',npdes_permit=permit,outfall_id=outfall,discharger_id=operators.get(permit,{}).get('id'),
@@ -210,6 +264,8 @@ def main(argv=None):
         snapshot=fetch_snapshot(args)
         records=normalize(C.rows_of(snapshot),now_iso(),{r['event_id']:r for r in old},registry(),outfall_registry())
         records=C.retain(records,old,now_iso())
+        for record in records:
+            record['raw'].update(placement(record.get('waterbody_text')))
         meta=C.source_meta(snapshot,records)
         meta.update(monitoring_records=len(records),positive_months=sum(r['raw'].get('discharged') is True for r in records),
                     latest_month_by_outfall=latest_observations(records))

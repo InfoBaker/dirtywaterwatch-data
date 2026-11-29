@@ -29,7 +29,8 @@ def test_monthly_build_marks_only_monthly_and_links_are_bidirectional(tmp_path):
     import json
     from ingest import pa_dep_link as L
     from test_pa_dep import echo_for
-    monthly=next(r for r in erecords() if r['npdes_permit']=='PA0025224')
+    # Use a named receiving water; an unnamed tributary cannot be placed on its parent.
+    monthly=next(r for r in erecords() if r['npdes_permit']=='PA0027006')
     monthly['water_slugs']=['test-creek-pa']
     (tmp_path/'pa-dep-edmr.json').write_text(json.dumps({'source_id':'pa-dep-edmr','ok':True,'records':[monthly]}))
     waters={'test-creek-pa':{'slug':'test-creek-pa','name':'Test Creek','state':'PA','kind':'stream'}}

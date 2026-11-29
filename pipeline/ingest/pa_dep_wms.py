@@ -6,6 +6,7 @@ are presented as individual sewage discharges. Complete original rows are retain
 """
 from __future__ import annotations
 import argparse
+import copy
 import sys
 from datetime import datetime
 from urllib.parse import urlencode
@@ -55,25 +56,55 @@ def validate(key, rows):
 def fetch_snapshot(args):
     year = datetime.now(C.TZ).year
     jobs = [(f'wms-{y}',report_url(y),21600 if y==year else 2592000) for y in range(year,args.since-1,-1)]
-    return C.partitions(SOURCE_ID,jobs,REQUIRED,lambda rows:[r for r in rows if classify(r) is not None],
+    # An excluded category can explicitly correct an already saved violation.
+    return C.partitions(SOURCE_ID,jobs,REQUIRED,lambda rows:rows,
                         validate,from_raw=args.from_raw,file_dir=args.file_dir,refresh=args.refresh,budget=12)
 
 
 def normalize(rows, fetched, previous, operators):
-    records, seen = [], {}
+    records, seen, superseded = [], {}, {}
     for row in rows:
-        kind = classify(row)
-        if kind is None:
-            continue
         vid = row['VIOLATION_ID']
         if not vid:
             raise ValueError('DEP violation has no identity')
-        original = C.raw_row(row)
         if vid in seen:
-            if seen[vid] != original:
+            old = seen[vid]
+            a, b = C.instant(old.get('_read_at', fetched)), C.instant(row.get('_read_at', fetched))
+            if a == b and C.raw_row(old) != C.raw_row(row):
                 raise ValueError('DEP violation ID has conflicting rows')
+            if C.raw_row(old) != C.raw_row(row):
+                superseded.setdefault(vid, set()).add(C.row_digest(row if a > b else old))
+            if a > b:
+                continue
+        seen[vid] = row
+    for vid, row in seen.items():
+        prior = previous.get(f'{SOURCE_ID}:{vid}')
+        at = row.get('_read_at', fetched)
+        if prior and C.instant(at) < C.instant(prior.get('fetched_at')):
+            records.append(copy.deepcopy(prior))
             continue
-        seen[vid] = original
+        old_row = (prior or {}).get('raw', {}).get('row', {})
+        history = set((prior or {}).get('raw', {}).get('_superseded_rows', []))
+        if prior and C.row_digest(row) in history:
+            records.append(copy.deepcopy(prior))
+            continue
+        if prior and any(old_row.get(k) and not row.get(k)
+                         for k in ('VIOLATION_TYPE', 'VIOLATION_TYPE_DESCRIPTION')):
+            records.append(copy.deepcopy(prior))
+            continue
+        if (prior and row['VIOLATION_TYPE'] == old_row.get('VIOLATION_TYPE')
+                and any(old_row.get(k) and not row.get(k)
+                        for k in ('FACILITY_KIND', 'FACILITY', 'PERMIT', 'PRMRY_FAC_ID', 'INSPECTION_ID'))):
+            # An incomplete facility/permit join is not a correction of the violation.
+            records.append(copy.deepcopy(prior))
+            continue
+        kind = classify(row)
+        original = C.raw_row(row)
+        history.update(superseded.get(vid, set()))
+        if old_row and old_row != original:
+            history.add(C.row_digest(old_row))
+        if kind is None and not prior:
+            continue
         errors = []
         try:
             start = C.day(row['VIOLATION_DATE'])
@@ -86,13 +117,17 @@ def normalize(rows, fetched, previous, operators):
         op = operators.get(permit, {})
         at = row.get('_read_at',fetched)
         raw = {'row': original, 'time_zone': str(C.TZ), '_placement':'named_water_only',
+               '_superseded_rows':sorted(history),
                'source_end_date':row['RESOLVED_DATE'] or None,
                'source_end_text':'The violation resolution date does not confirm when the discharge ended.',
                'time_basis':'Violation date, to the day. We encode the local date at midnight; no clock time is reported.',
                'note':'Reported to regulators; not a public advisory. The violation category is not an incident narrative.',
                'water_basis':'This report names no receiving water or discharge location.',
                '_first_seen_at':(previous.get(f'{SOURCE_ID}:{vid}',{}).get('raw') or {}).get('_first_seen_at') or at}
-        records.append(event(source_id=SOURCE_ID,source_record_id=vid,event_type=kind if start else 'unknown',
+        if kind is None:
+            raw.update(_withdrawn_by_correction=True,
+                       note='DEP corrected this violation to a category that does not establish a sewage discharge.')
+        records.append(event(source_id=SOURCE_ID,source_record_id=vid,event_type=(kind or 'unknown') if start else 'unknown',
              status='unknown',npdes_permit=permit,discharger_id=op.get('id'),discharger_name=row['FACILITY'] or None,
              started_at=start,ended_at=None,time_precision='day',fetched_at=at,
              authority='Pennsylvania Department of Environmental Protection',raw=raw,

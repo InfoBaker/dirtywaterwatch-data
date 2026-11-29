@@ -45,6 +45,8 @@ def link_records(records, others):
         r['duplicate_of']=None
         for key in ('_other_source_record','_duplicate_basis','possible_matches','count_basis'):
             r['raw'].pop(key,None)
+        if r['raw'].get('_withdrawn_by_correction'):
+            continue
         row=r['raw']['row']
         # Without an inspection and facility we cannot join separate state citations.
         identity=(row.get('PRMRY_FAC_ID') or row.get('SITE_ID'))
@@ -56,7 +58,8 @@ def link_records(records, others):
     for group in groups.values():
         # Different explicit discharge types from one inspection stay separate.
         types={category(r) for r in group}-{'unpermitted'}
-        parts=[[r] for r in group] if len(types)>1 else [group]
+        closures={r['raw'].get('source_end_date') for r in group} - {None, ''}
+        parts=[[r] for r in group] if len(types)>1 or len(closures)>1 else [group]
         for part in parts:
             part.sort(key=lambda r:(category(r)=='unpermitted',r['source_record_id']))
             primary=part[0]
@@ -74,9 +77,8 @@ def link_records(records, others):
                     continue
                 if not all(compatible_location(r,target) for r in part):
                     continue
-                a=(primary.get('raw') or {}).get('source_end_date')
                 b=(target.get('raw') or {}).get('source_end_date')
-                if a and b and a!=b:
+                if any(r['raw'].get('source_end_date') and b and r['raw']['source_end_date']!=b for r in part):
                     continue
                 resolved=root(target,by_id)
                 if resolved:

@@ -3326,7 +3326,7 @@ class Resolver:
                         "no_receiving_water": nr, "no_release": True}
         if listed_only(ev):
             return {"water_slugs": [], "water_match": "none", "note": None, "unknown_slugs": unknown,
-                    "unplaced_reason": LISTED_ONLY_WHY}
+                    "unplaced_reason": (ev.get("raw") or {}).get("_placement_reason") or LISTED_ONLY_WHY}
         elsewhere = self.place_elsewhere(ev)
         if elsewhere:
             # the record says its place lies in a state the site does not show: never placed on a water of the state
