@@ -1,6 +1,6 @@
 """Cal OES public spill spreadsheets: sewage reaching or threatening water.
 
-Public dashboard file links are discovered without authentication. Files are cached and
+Public dashboard file links are discovered without authentication. Files are checked at most daily and
 conditionally fetched; the public-sharing creation timestamp is publication evidence,
 never an incident/report date. Missing reports survive both outages and disappearing files.
 One event per control number; updates and each file's citation stay in raw.reports.
@@ -38,6 +38,9 @@ HISTORY_URL = ('https://www.caloes.ca.gov/office-of-the-director/operations/resp
 DASHBOARD_URL = ('https://veoci.com/api/v2/classic/p/dashboardkey/7q4z24sxqb'
                  '?containerId=&_pds=false&translate=true&requiresAccess=false')
 CACHE_DIR = BUILD_DIR / 'ca-caloes-files'
+STATE_FILE = BUILD_DIR / 'ca-caloes-state.json'
+STATE_MAX_BYTES = 64_000
+PULL_INTERVAL = timedelta(days=1)
 TZ = ZoneInfo('America/Los_Angeles')
 CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order')
 
@@ -715,43 +718,61 @@ def build(documents, fetched_at, previous, targets):
     return records
 
 
-def cached_get(sess, url, suffix):
-    """Persist decoded source data for 304s; bulk files stay in the raw archive.
+def write_state(state):
+    """Keep the entire added hot state under 64 KB, even before compression."""
+    if len(json.dumps(state, indent=1, ensure_ascii=False).encode()) > STATE_MAX_BYTES:
+        raise ValueError('Cal OES validator state exceeds its 64 KB budget')
+    write_json(STATE_FILE, state)
 
-    The yearly PDF is hundreds of MB. It must not inflate the build-state archive
-    restored and uploaded every hour. Both raw bytes and decoded source text are
-    retained on a fresh response; a 304 keeps the original content-fetch clock.
+
+def pull_due(state, at):
+    try:
+        last = datetime.fromisoformat(state['last_attempt_at'].replace('Z', '+00:00'))
+        now = datetime.fromisoformat(at.replace('Z', '+00:00'))
+        return not timedelta(0) <= now - last < PULL_INTERVAL
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
+def cached_get(sess, url, suffix, files):
+    """A 304 needs only validators: built records already retain their evidence.
+
+    Decode fresh bodies only. Stage validators in memory until the merged events
+    have been saved; a failed decode/build/write must never acknowledge new bytes.
     """
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(url.encode()).hexdigest()
-    path = CACHE_DIR / f'{key}-decoded-v8.json'
-    meta_path = CACHE_DIR / f'{key}.json'
-    state = read_json(meta_path, {}) or {}
-    decoded = read_json(path, None)
+    state = files.get(url, {})
     headers = {}
-    if decoded is not None:
-        if state.get('etag'):
-            headers['If-None-Match'] = state['etag']
-        if state.get('last_modified'):
-            headers['If-Modified-Since'] = state['last_modified']
+    if state.get('etag'):
+        headers['If-None-Match'] = state['etag']
+    if state.get('last_modified'):
+        headers['If-Modified-Since'] = state['last_modified']
     response = sess.get(url, headers=headers, timeout=(20, 180))
-    if response.status_code == 304 and decoded is not None:
-        return decoded, state['fetched_at']
+    if response.status_code == 304:
+        if not headers or not state.get('fetched_at'):
+            raise ValueError('unexpected 304 without saved file validators')
+        return None, state['fetched_at']
     response.raise_for_status()
     content = response.content
     if suffix == 'pdf' and not content.startswith(b'%PDF-'):
         raise ValueError('public report attachment is not a PDF')
     decoded = read_rows(content) if suffix == 'xlsx' else read_pdf(content, url)
     at = now_iso()
-    raw_path = save_raw(SOURCE_ID + '/' + key, content, suffix)
-    write_json(path, decoded)
-    write_json(meta_path, {'url': url, 'etag': response.headers.get('ETag'),
-                          'last_modified': response.headers.get('Last-Modified'), 'fetched_at': at,
-                          'raw_path': str(raw_path)})
+    key = hashlib.sha256(url.encode()).hexdigest()
+    save_raw(SOURCE_ID + '/' + key, content, suffix)
+    files[url] = {'etag': response.headers.get('ETag'),
+                  'last_modified': response.headers.get('Last-Modified'), 'fetched_at': at}
     return decoded, at
 
 
-def fetch_documents(sess, since_year):
+def discard_legacy_cache():
+    # Only this reader's reproducible decoded caches and metadata; never events
+    # or raw downloads. Called after durable events and validators are written.
+    for path in CACHE_DIR.glob('*'):
+        if re.fullmatch(r'[0-9a-f]{64}(?:-decoded-v[0-9]+)?\.json', path.name):
+            path.unlink()
+
+
+def fetch_documents(sess, since_year, validators):
     response = sess.get(DASHBOARD_URL, timeout=(20,60))
     response.raise_for_status()
     dashboard = response.json()
@@ -772,18 +793,23 @@ def fetch_documents(sess, since_year):
             continue
         attempted_url = file['url']
         try:
-            rows, at = cached_get(sess, file['url'], 'xlsx')
-            document = {**file, 'fetched_at': at, 'rows': rows}
+            rows, at = cached_get(sess, file['url'], 'xlsx', validators)
+            document = {**file, 'fetched_at': at, 'rows': rows or []}
             documents.append(document)
             period = file_period(file['url'])
             matches = [p for p in pdfs if file_period(p['url']) == period]
             if len(matches) == 1:
                 pdf = matches[0]
                 attempted_url = pdf['url']
-                details, pdf_at = cached_get(sess, pdf['url'], 'pdf')
-                document.update(details=details, pdf_url=pdf['url'], pdf_fetched_at=pdf_at,
+                details, pdf_at = cached_get(sess, pdf['url'], 'pdf', validators)
+                document.update(details=details or {}, pdf_url=pdf['url'], pdf_fetched_at=pdf_at,
                                 pdf_published_at=pdf.get('published_at'))
         except Exception as exc:  # preserve successful files and last-known events
+            # Excluded rows are not saved in events. If this workbook or its
+            # companion failed, a later 304 could hide rows that need the PDF
+            # to qualify. Drop even older validators so the next due pull reads
+            # the workbook unconditionally; keep the daily attempt clock.
+            validators.pop(file['url'], None)
             failures.append({'url': attempted_url, 'error': error_text(exc)})
     if not documents and not failures:
         raise ValueError('no public spreadsheets in the requested year range')
@@ -797,15 +823,27 @@ def main(argv=None):
     args = ap.parse_args(argv)
     at = now_iso()
     path = EVENTS_DIR / f'{SOURCE_ID}.json'
+    state = read_json(STATE_FILE, {}) or {}
+    if not args.file and path.exists() and not pull_due(state, at):
+        print(f'{SOURCE_ID}: no pull due (last {state.get("last_attempt_at")})')
+        return 0
     prev = read_json(path, {}) or {}
-    sess = requests.Session()
-    sess.headers.update(HEADERS)
+    # Validators cannot stand in for records if the event snapshot is absent.
+    if not path.exists():
+        state = {}
     try:
+        if not args.file:
+            state['last_attempt_at'] = at
+            write_state(state)
+        staged = deepcopy(state)
+        validators = staged.setdefault('files', {})
         if args.file:
             documents = [{'url': INDEX_URL, 'rows': read_rows(Path(f).read_bytes())} for f in args.file]
             failures = []
         else:
-            documents, failures = fetch_documents(sess, args.since_year)
+            with requests.Session() as sess:
+                sess.headers.update(HEADERS)
+                documents, failures = fetch_documents(sess, args.since_year, validators)
         targets = [r for source in CIWQS_SOURCES for r in
                    (read_json(EVENTS_DIR / f'{source}.json', {}) or {}).get('records', [])]
         records = build(documents, at, prev.get('records', []), targets)
@@ -821,6 +859,9 @@ def main(argv=None):
                 'checked_at': at}
         write_events(SOURCE_ID, records, ok=not failures, partial=bool(failures),
                      error='Some source files could not be read.' if failures else None, meta=meta, path=path)
+        if not args.file:
+            write_state(staged)
+            discard_legacy_cache()
         print(f'{SOURCE_ID}: {len(records)} records; by control year {counts}; {meta["duplicates"]} CIWQS links')
         return int(bool(failures))
     except Exception as exc:
