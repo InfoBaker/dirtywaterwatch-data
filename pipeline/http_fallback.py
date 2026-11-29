@@ -197,12 +197,13 @@ _BOT = re.compile(
     rb'enable javascript and cookies to continue|awswaf.*challenge|'
     rb'aws-waf-(?:captcha|challenge)|AwsWafIntegration|'
     rb'awswaf\.com/(?:[^\s"<>]*/)?(?:captcha|challenge)\.js', re.I | re.S)
-# Scripts a protection service adds to every page it serves, ordinary pages included: Cloudflare's JavaScript
-# detections (/cdn-cgi/challenge-platform/scripts/jsd/main.js) and Incapsula's /_Incapsula_Resource script.
-# Run 46224585867 (2026-11-29) read them as bot checks on full agency pages (Metropolitan Council, Nevada OSE,
-# Missouri DNR, Austin Water, Exeter); they mark a gate only on a complete page with almost no visible text,
-# such as Incapsula's interstitial (a script and an iframe). The challenge pages themselves are recognized above.
-_BOT_SCRIPT = re.compile(rb'/cdn-cgi/challenge-platform/|/_Incapsula_Resource', re.I)
+# Cloudflare's JavaScript detections (/cdn-cgi/challenge-platform/scripts/jsd/main.js) and Incapsula's
+# /_Incapsula_Resource script are added to every page those services serve, ordinary pages included, so neither
+# marks a gate: run 46224585867 (2026-11-29) read them as bot checks on full agency pages (Metropolitan Council,
+# Nevada OSE, Missouri DNR, Austin Water, Exeter). Cloudflare's challenge is recognized above (its title,
+# _cf_chl_opt, cf-chl- and its orchestrate script); Incapsula's interstitial loads that resource in an iframe,
+# which an ordinary page does not, so the iframe is a gate at any page size.
+_INCAPSULA_GATE = re.compile(rb'<iframe\b[^>]*\bsrc\s*=\s*["\']?[^"\'\s>]*/_Incapsula_Resource', re.I | re.S)
 
 
 class _ChallengePage(HTMLParser):
@@ -211,7 +212,6 @@ class _ChallengePage(HTMLParser):
         super().__init__()
         self.stack = []
         self.outside = []
-        self.visible = []   # all text a reader sees, forms and page chrome included (ASP.NET wraps a page in a form)
         self.title = []
         self.widget = False
         self.contact_fields = False
@@ -225,6 +225,8 @@ class _ChallengePage(HTMLParser):
         if (tag == 'textarea' and not re.search(r'captcha|turnstile', marker, re.I)) or (tag == 'input' and (
                 attrs.get('type') in {'email', 'tel'} or attrs.get('name') in {'message', 'subject'})):
             self.contact_fields = True
+        if tag == 'body' and 'head' in self.stack:   # HTML lets <body> close the head implicitly
+            del self.stack[self.stack.index('head'):]
         if tag not in {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'wbr'}:
             self.stack.append(tag)
 
@@ -237,15 +239,8 @@ class _ChallengePage(HTMLParser):
             self.widget = True
         if 'title' in self.stack:
             self.title.append(data)
-            return
-        if not {'head', 'script', 'style', 'noscript', 'template'}.intersection(self.stack):
-            self.visible.append(data)
-        if not {'head', 'script', 'style', 'noscript', 'form', 'nav', 'header', 'footer'}.intersection(self.stack):
+        elif not {'head', 'script', 'style', 'noscript', 'form', 'nav', 'header', 'footer'}.intersection(self.stack):
             self.outside.append(data)
-
-    def is_script_gate(self, complete=True):
-        """A protection script on a complete page that shows almost nothing else: an interstitial."""
-        return complete and len(' '.join(self.visible).split()) <= 40
 
     def is_gate(self, complete=True):
         if not self.widget:
@@ -261,18 +256,18 @@ class _ChallengePage(HTMLParser):
 def _bot(response, body=b'', *, complete=True):
     headers = response.headers
     complete = complete and len(body) <= 131072
+    gate = bool(_INCAPSULA_GATE.search(body))   # the whole body: an interstitial may carry a large inline payload
     body = body[:131072]
     if (headers.get('cf-mitigated', '').lower() == 'challenge'
             or headers.get('x-amzn-waf-action', '').lower() in {'challenge', 'captcha'}
-            or bool(_BOT.search(body))):
+            or gate or bool(_BOT.search(body))):
         return True
     # Explicit gate titles plus widgets remain recognizable in a prefix; dominance needs a complete page.
-    script = bool(_BOT_SCRIPT.search(body))
-    if not script and not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
+    if not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
         return False
     page = _ChallengePage()
     page.feed(body.decode('utf-8', errors='replace'))
-    return page.is_gate(complete) or (script and page.is_script_gate(complete))
+    return page.is_gate(complete)
 
 
 class ProxyState:

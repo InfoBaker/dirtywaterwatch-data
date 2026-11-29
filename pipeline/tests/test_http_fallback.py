@@ -658,11 +658,31 @@ def test_protection_script_on_a_long_page_is_not_a_gate_mid_stream(http, script,
     assert h.take_barriers() == []
 
 
-def test_protection_script_alone_on_an_empty_page_is_a_gate(http):
+@pytest.mark.parametrize('script', [b'/cdn-cgi/challenge-platform/scripts/jsd/main.js',
+                                    b'/_Incapsula_Resource?SWJIYLWA=synthetic'])
+def test_protection_script_on_a_sparse_ordinary_page_is_not_a_gate(http, script):
+    # Review 2026-11-29: a short page is not a challenge because its protection service adds a script to it.
     h, state = http
-    get = getter(response(200, b'<html><head><script src="/_Incapsula_Resource?SWJIYLWA=x"></script></head><body></body></html>'))
+    body = (b'<html><head><title>Alerts</title><script src="' + script + b'"></script></head><body>'
+            b'<h1>Water quality alerts</h1><a href="/advisories">View current advisories and sampling locations</a>'
+            b'</body></html>')
+    get = getter(response(body=body))
+    assert common.http_get(URL, get=get).content == body
+    assert not state.barrier('agency.example.gov')
+
+
+@pytest.mark.parametrize('first', ['direct', 'proxy'])
+@pytest.mark.parametrize('code', [200, 403])
+def test_incapsula_interstitial_is_a_gate_at_any_size(http, first, code):
+    # Review 2026-11-29: an interstitial with a large inline payload before its iframe is still a gate.
+    h, state = http
+    body = (b'<html><head><script src="/_Incapsula_Resource?SWJIYLWA=x"></script><style>'
+            + b'.x{margin:0}' * 20000 + b'</style></head><body><iframe id="main-iframe" '
+            b'src="/_Incapsula_Resource?CWUDNSAI=x" width="100%" height="100%"></iframe></body></html>')
+    assert len(body) > 131072
+    answers = [response(code, body)] if first == 'direct' else [requests.ConnectTimeout(), response(code, body)]
     with pytest.raises(h.BotCheck, match='bot check at agency.example.gov'):
-        common.http_get(URL, get=get)
+        common.http_get(URL, get=getter(*answers))
     assert state.barrier('agency.example.gov')
 
 
