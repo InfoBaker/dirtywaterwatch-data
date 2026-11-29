@@ -1158,7 +1158,7 @@
    "operator_id": "oh-lima-wwtp-oh0026069",
    "agency": null,
    "permit": "OH0026069",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
    "id": "oh-lima-wwtp-oh0026069-cso-notifications",
    "name": "City of Lima",
    "legal_basis": "40 CFR 122.38 (Great Lakes CSO public notification): \"initial notification ... as soon as possible but no later than four hours after becoming aware\" of a combined sewer overflow discharge, under the permittee's public notification plan",
@@ -1168,16 +1168,18 @@
     "https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report"
    ],
    "method": "html",
-   "monitored": true,
-   "unmonitored_reason": null,
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
    "publishes": "documents",
    "every_hours": 6,
    "noun": "CSO notifications",
    "sources": [
     "oh-lima-cso-activity"
    ],
-   "note": "Lima's CSO activity page: each overflow's 4-hour public notification and 7-day supplemental notification as dated PDFs (26 Mar, 1 Apr, 22 Apr 2026 ...). Watched for new entries; the PDFs are not parsed. (oh-lima-cso-activity)",
-   "barrier": null
+   "note": "We read Lima’s paired initial and supplemental PDF forms. Blank cells stay unknown; scanned or unfamiliar forms are listed as unread and prior records are retained.",
+   "barrier": null,
+   "feed_source_id": "oh-lima-cso-activity",
+   "records": false
   },
   {
    "state": "OH",
@@ -1334,25 +1336,47 @@
    "operator_id": "oh-middletown-wwtp-oh0026522",
    "agency": null,
    "permit": "OH0026522",
-   "checked": "2026-11-08",
+   "checked": "2026-11-28",
+   "id": "oh-middletown-wwtp-oh0026522-email-notices",
+   "name": "City of Middletown",
+   "channel_kind": "email_list",
+   "urls": [],
+   "method": null,
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "email_only",
+   "publishes": "notices",
+   "records": false,
+   "note": "The city’s overflow page says subscribers receive a notice when operators indicate pre-overflow or overflow levels. No signup link was found on that page. We have not independently verified a permit clause requiring this subscriber list. Source: https://www.cityofmiddletown.org/485/Overflow-Notifications",
+   "barrier": "no_web_page"
+  },
+  {
+   "state": "OH",
+   "operator_id": "oh-middletown-wwtp-oh0026522",
+   "agency": null,
+   "permit": "OH0026522",
+   "checked": "2026-11-28",
    "id": "oh-middletown-wwtp-oh0026522-public-notice",
    "name": "City of Middletown",
    "channel_kind": "operator_page",
-   "urls": [],
-   "method": null,
+   "urls": [
+    "https://www.cityofmiddletown.org/485/Overflow-Notifications"
+   ],
+   "method": "html",
    "legal_basis": "NPDES permit OH0026522: the CSO Nine Minimum Controls, public notification (EPA CSO Control Policy, 1994), and any consent decree",
    "basis_kind": "permit",
    "monitored": false,
-   "unmonitored_reason": "other",
-   "publishes": "unknown",
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "status",
    "records": false,
    "noun": "Notice to the public",
    "sources": [
-    "oh-epa-cso-inventory",
-    "oh-epa-gl-cso-ohio"
+    "oh-middletown-overflow-notifications"
    ],
-   "note": "No URL known (not searched individually): its public notice of combined sewer overflows rests on its permit's Nine Minimum Controls and any consent decree; whether it posts notices online was not checked.",
-   "barrier": "not_verified"
+   "note": "We read the current overflow level and retain observed changes. The page gives no discharge date, time or outfall; the overflow level persists for at least 72 hours. The existing permit context has not been checked against a specific publication clause.",
+   "barrier": null,
+   "feed_source_id": "oh-middletown-overflow-notifications"
   },
   {
    "state": "OH",

@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1762 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1763 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -45,7 +45,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | or | 7 | 1 | 5 | 1 | 0 | 14 |
 | ky | 8 | 0 | 3 | 1 | 1 | 13 |
 | tn | 7 | 2 | 3 | 1 | 0 | 13 |
-| oh | 17 | 2 | 7 | 1 | 1 | 28 |
+| oh | 19 | 1 | 7 | 1 | 1 | 29 |
 | mn | 7 | 0 | 6 | 4 | 1 | 18 |
 | nd | 6 | 0 | 7 | 1 | 1 | 15 |
 | mo | 7 | 0 | 4 | 2 | 0 | 13 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **663** | **240** | **544** | **236** | **79** | **1762** |
+| **all** | **665** | **239** | **544** | **236** | **79** | **1763** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1701,7 +1701,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `tn-harpeth-conservancy` | Harpeth Conservancy sewer overflow transparency page | watch | search_only | prior_art | Advocates real-time public reporting; notes Franklin and Brentwood post overflows with signs and web notice within days. |
 | `tn-orsanco-na` | ORSANCO (Tennessee is not on the Ohio main stem) | rejected | inferred | monitoring | TN is an ORSANCO member state but its waters are Cumberland/Tennessee; no TN sampling site. |
 
-## oh: Ohio (28)
+## oh: Ohio (29)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
@@ -1718,11 +1718,12 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `oh-lakewood-cso-map` | Lakewood CSO Alerts & Status | used | fetched | events | We read hourly site cards and all eight linked annual reports. The reports contain 3,475 timestamped rows for 2018–2025, including one repeated 2023 row; 416 rows start in 2025. Annual starts use the same identities as map starts. Exact site/end matches link end-only map observations to annual records. |
 | `oh-law-40cfr122-38` | 40 CFR 122.38 Great Lakes CSO public notification (Lake Erie basin permittees) | used | inferred | law | 4-hour public notice for Ohio CSO permittees in the Lake Erie basin (42 operators on EPA's Ohio list); implemented through their public notification plans. |
 | `oh-law-oac-3745-33-08` | OAC 3745-33-08 Generic NPDES permit conditions (outfall signs; notice to public water supply operators) | used | fetched | law | Ohio's only general rule touching public notice: permanent outfall signs, and notice to drinking-water intake operators near major discharges. |
+| `oh-lima-cso-activity` | Lima Combined Sewer Overflow Activity Report | used | fetched | events | Paired initial and supplemental CSO PDFs read hourly, including filled form fields. Exact outfall joins, source dates and clocks, receiving water and supplemental million-gallon volumes; blank cells remain unknown. Scans and unfamiliar forms remain explicit unread notices, with prior history retained. |
+| `oh-middletown-overflow-notifications` | Middletown overflow notifications | used | fetched | events | Read hourly through the shared HTTP connection fallback. The level image is matched to the page legend. We retain level changes as undated observations, not dated discharge events. |
 | `oh-msdgc-cso-activity-map` | MSD of Greater Cincinnati CSO Activity Map (Power BI) | used | fetched | events | We read the public query hourly and retain suspected-overflow events. Active observations open events; a later Recently Active observation confirms water levels returned to normal and bounds the stop. Missing or unavailable readings retain ongoing events. No volume or cause is supplied. |
 | `oh-neorsd-cso-notification-map` | NEORSD CSO Alerts: map and status of outfalls (ArcGIS) | used | fetched | events | We read the hourly outfall map and its linked annual notice. The 2025 appendix has 1,521 dated rows: 1,519 overflow records and two records that could not confirm an overflow because of monitoring problems. The annual notice gives event dates, duration, volume, rainfall, cause and monitoring method, without clock starts or ends. |
 | `oh-odh-beachguard` | Ohio Department of Health BeachGuard public (bathing beach and HAB advisories) | used | fetched | advisories | Read hourly: current bacteria advisories remain beach advisories and HAB types remain blooms. The full history is read weekly and on backfill, with 8,657 advisory IDs since 2008 verified Nov. 28, 2026. Source reasons, pollution sources and comments are carried into the cause field on refresh. Reopening dates supply ends; disappearance alone records our observation window and leaves the end unknown. |
 | `oh-willard-cso-notices` | Willard CSO public notifications | used | fetched | events | Read hourly by pipeline/ingest/oh_willard_cso.py from 2026-11-16: 2 overflows from 4 notices (2025-04-05, 11.24 million gallons; 2026-04-01, 7.78 million gallons), each initial and supplemental notice pair one record. |
-| `oh-lima-cso-activity` | Lima Combined Sewer Overflow Activity Report | candidate | fetched | events | Page lists 2026 '4 hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF polling. |
 | `oh-toledo-cso` | Toledo Combined Sewer Overflows page | candidate | fetched | events | Status line ('Last updated: 11/03/2026 There are no combined sewer overflows at this time. The public will be notified within four hours of a documented CSO event.') and dated daily CSO report PDFs (latest 09 05 26). |
 | `oh-bills-136ga` | Ohio 136th General Assembly bills on sewage notice | watch | search_only | law | No sewage-overflow notification bill found by search; HB 92 surfaced but its subject was not confirmed. |
 | `oh-defiance-cso` | Defiance Combined Sewer Overflows page | watch | search_only | events | Connection reset on 2026-11-03. The pipeline's runner (GitHub) was answered on 2026-11-16; the earlier failure was met from a development machine. |

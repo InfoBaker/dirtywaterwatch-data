@@ -1,4 +1,4 @@
-"""Conservative links for NEORSD and Lakewood dated reports and EPA/state copies.
+"""Conservative links for Ohio municipal dated reports and EPA/state copies.
 
 Monthly DMRs are aggregate context, never copies of a dated discharge. A state spill
 without a permit/outfall cannot be identified from city and day alone. Multiple events
@@ -8,8 +8,9 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map'}
-PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660'}
+SOURCES = {'oh-neorsd-cso-notification-map', 'oh-lakewood-cso-map',
+           'oh-lima-cso-activity', 'oh-middletown-overflow-notifications'}
+PERMITS = {'OH0043991', 'OH0026018', 'OH0024643', 'OH0024660', 'OH0026069', 'OH0026522'}
 ZONE = ZoneInfo('America/New_York')
 ALIAS_URL = ('https://www.neorsd.org/I_Library.php?SOURCE=library/RY2025%20CSO%20Notification%20Rule%20'
              'Annual%20Notice_FINAL.pdf&a=download_file&LIBRARY_RECORD_ID=8180')

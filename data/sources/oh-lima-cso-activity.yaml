@@ -1,14 +1,15 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# Feed row: pipeline/ingest/oh_lima_cso.py
+raw_fields:
+  reporter_contact: [notices, source_text, pdf_fields]
+  customer_identifier: []
+  description: [notices, source_text]
 id: "oh-lima-cso-activity"
 name: "Lima Combined Sewer Overflow Activity Report"
 url: "https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report"
 homepage: "https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report"
-kind: "html"
+kind: "pdf"
 level: "municipal"
-# Notes (research/oh, status candidate, verified fetched, checked 2026-11-03): Page lists 2026 '4
-#   hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF
-#   polling.
-cadence: null
+cadence: "1 hour"
 license: "none stated"
 attribution: "City of Lima"
 enabled: true
@@ -16,7 +17,7 @@ role: "events"
 event_types: ["cso"]
 states: ["OH"]
 access: ["pdf", "html"]
-access_detail: null
-machine_readable: false
-legal_basis: "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree"
-checked: "2026-11-03"
+access_detail: "Paired initial and supplemental notices; filled PDF fields, with blank cells retained. The shared HTTP transport retries a failed connection through configured proxies."
+machine_readable: true
+legal_basis: "40 CFR 122.38, Great Lakes CSO public notification"
+checked: "2026-11-28"

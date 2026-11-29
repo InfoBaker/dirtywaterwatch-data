@@ -61493,23 +61493,42 @@
    "pdf",
    "html"
   ],
-  "access_detail": null,
-  "machine_readable": false,
+  "access_detail": "Direct HTTP 200 from this Mac on 2026-11-28 via the prescribed helper. Production uses the shared HTTP connection-only proxy fallback.",
+  "machine_readable": true,
   "sample_record": null,
-  "fields": [],
-  "fills_event_fields": [],
-  "cannot_fill": [],
+  "fields": [
+   "outfall",
+   "receiving water",
+   "date/time started",
+   "date/time ended",
+   "SD",
+   "volume",
+   "Calculated / Estimated"
+  ],
+  "fills_event_fields": [
+   "outfall_id",
+   "waterbody_text",
+   "started_at",
+   "ended_at",
+   "volume_gal",
+   "volume_text"
+  ],
+  "cannot_fill": [
+   "cause",
+   "reported_at",
+   "published_at"
+  ],
   "has_coordinates": false,
-  "has_outfall_ids": false,
-  "cadence": null,
-  "history": null,
+  "has_outfall_ids": true,
+  "cadence": "1 hour",
+  "history": "Dated notices 2024–2026; annual report links 2018–2024 are also published.",
   "license": null,
-  "legal_basis": "40 CFR 122.38 (Lake Erie basin) or CSO permit/consent decree",
-  "status": "candidate",
-  "status_reason": "Page lists 2026 '4 hour Overflows' and '7 Day Supplemental Notifications' as dated PDFs (e.g. 9_12_26). PDF polling.",
+  "legal_basis": "40 CFR 122.38, Great Lakes CSO public notification",
+  "status": "used",
+  "status_reason": "Paired initial and supplemental CSO PDFs read hourly, including filled form fields. Exact outfall joins, source dates and clocks, receiving water and supplemental million-gallon volumes; blank cells remain unknown. Scans and unfamiliar forms remain explicit unread notices, with prior history retained.",
   "verified": "fetched",
-  "checked": "2026-11-03",
-  "notes": "",
+  "checked": "2026-11-28",
+  "notes": "Live read 2026-11-28: 99 paired-notice PDFs, 82 readable filled forms and 17 scans retained as unread documents. 273 outfall records (110 by 2024 notice year, 60 by 2025, 103 by 2026); 211 have a published start, 170 an end, 227 a volume. Blank cells remain unknown. Seven annual reports are also published: 2021–2024 contain daily DMR tables with MGD flow; 2018–2020 are scans. Annual-table backfill is not included in this paired-notice reader.",
   "area": "oh"
  },
  {
@@ -62139,6 +62158,53 @@
   "verified": "verified",
   "checked": "2026-11-21",
   "notes": "",
+  "area": "oh"
+ },
+ {
+  "id": "oh-middletown-overflow-notifications",
+  "name": "Middletown overflow notifications",
+  "jurisdiction": "OH",
+  "operator": "City of Middletown",
+  "operator_type": "municipal",
+  "role": "events",
+  "event_types": [
+   "unknown"
+  ],
+  "waters_covered": null,
+  "water_slugs": [],
+  "url": "https://www.cityofmiddletown.org/485/Overflow-Notifications",
+  "access": [
+   "html"
+  ],
+  "access_detail": "Direct HTTP 200 from this Mac on 2026-11-28 via the prescribed helper. Production uses the shared HTTP connection-only proxy fallback.",
+  "machine_readable": true,
+  "sample_record": null,
+  "fields": [
+   "current overflow level",
+   "level descriptions"
+  ],
+  "fills_event_fields": [],
+  "cannot_fill": [
+   "started_at",
+   "ended_at",
+   "outfall_id",
+   "waterbody_text",
+   "volume_gal",
+   "cause",
+   "reported_at",
+   "published_at"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": false,
+  "cadence": "1 hour",
+  "history": "Current undated level; observed changes retained from collection onward.",
+  "license": null,
+  "legal_basis": "Operator public-notification practice; permit OH0026522 context, specific publication clause not independently verified",
+  "status": "used",
+  "status_reason": "Read hourly through the shared HTTP connection fallback. The level image is matched to the page legend. We retain level changes as undated observations, not dated discharge events.",
+  "verified": "fetched",
+  "checked": "2026-11-28",
+  "notes": "Live read 2026-11-28: overflow-level image, no source date or outfall. One undated observation, zero dated discharge events. Overflow and pre-overflow levels persist for at least 72 hours. The page describes subscriber notices but provides no signup link. No dated archive was identified.",
   "area": "oh"
  },
  {
