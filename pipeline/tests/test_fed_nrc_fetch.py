@@ -145,8 +145,8 @@ def test_saved_week_long_clock_for_a_reset_is_shortened(tmp_path):
 class Server:
     """An IIS-like static file: ranges, If-Range, ETag and conditional requests."""
 
-    def __init__(self, body, etag='"v1"', fail=()):
-        self.body, self.etag, self.fail, self.seen = body, etag, list(fail), []
+    def __init__(self, body, etag='"v1"', fail=(), modified='Thu, 18 Apr 2024 13:37:23 GMT'):
+        self.body, self.etag, self.fail, self.seen, self.modified = body, etag, list(fail), [], modified
 
     def get(self, url, headers=None, timeout=None, **kwargs):
         headers = dict(headers or {})
@@ -154,11 +154,12 @@ class Server:
         if self.fail and self.fail[0] == len(self.seen):
             self.fail.pop(0)
             raise requests.exceptions.ChunkedEncodingError('Connection broken: IncompleteRead')
-        base = {'ETag': self.etag, 'Last-Modified': 'Thu, 18 Apr 2024 13:37:23 GMT', 'Accept-Ranges': 'bytes'}
-        if headers.get('If-None-Match') == self.etag:
+        base = {k: v for k, v in {'ETag': self.etag, 'Last-Modified': self.modified,
+                                  'Accept-Ranges': 'bytes'}.items() if v}
+        if self.etag and headers.get('If-None-Match') == self.etag:
             return answer(304, b'', base)
         m = re.fullmatch(r'bytes=(\d+)-(\d+)', headers.get('Range', ''))
-        if not m or ('If-Range' in headers and headers['If-Range'] != self.etag):
+        if not m or ('If-Range' in headers and headers['If-Range'] not in (self.etag, self.modified)):
             return answer(200, self.body, {**base, 'Content-Length': str(len(self.body))})
         start, end = int(m.group(1)), min(int(m.group(2)), len(self.body) - 1)
         return answer(206, self.body[start:end + 1],
@@ -292,3 +293,158 @@ def test_server_errors_are_transient_but_refusals_are_not():
         return requests.HTTPError(f'{code}', response=r)
     assert N.transient(status(503)) and N.transient(status(429))
     assert not N.transient(status(404)) and not N.transient(status(403))
+
+
+# Review of 2ef51176 (2026-11-29), five findings.
+
+def test_last_modified_alone_never_joins_parts(direct):
+    # 1. A date cannot tell two versions written in the same second apart: without a strong ETag, one request.
+    blob = bytes(range(35))
+    server = Server(blob, etag=None)
+    code, content, headers = N.fetch_year(2016, {}, get=server.get, sleep=lambda s: None)
+    assert (code, content) == (200, blob)
+    assert server.seen[0]['Range'] == 'bytes=0-9'
+    assert len(server.seen) == 2 and 'Range' not in server.seen[1] and 'If-Range' not in server.seen[1]
+
+
+def test_weak_etag_never_joins_parts(direct):
+    server = Server(bytes(35), etag='W/"v1"')
+    assert N.fetch_year(2016, {}, get=server.get, sleep=lambda s: None)[1] == bytes(35)
+    assert len(server.seen) == 2 and 'If-Range' not in server.seen[1]
+
+
+@pytest.mark.parametrize('failures', [40, 10**6])
+def test_backoff_never_overflows_after_many_failures(tmp_path, failures):
+    # 2. 50 minutes * 2**39 does not fit a timedelta; the cap applies to the exponent first.
+    out, state = files(tmp_path)
+    state.write_text(json.dumps({'years': {'2026': {'error': 'ConnectionError: reset at nrc.uscg.mil',
+        'transport_failures': failures, 'last_attempt_at': '2026-11-28T00:00:00Z',
+        'retry_after': '2026-11-28T00:00:00+00:00'}}}))
+
+    def fetch(year, headers):
+        raise requests.ConnectionError('Connection reset by peer')
+    assert N.run(['--since-year', '2026'], fetch=fetch, now=T0, out_path=out, state_path=state) == 1
+    year = json.loads(state.read_text())['years']['2026']
+    assert year['transport_failures'] == failures + 1
+    assert datetime.fromisoformat(year['retry_after']) - T0 == N.TRANSIENT_MAX
+
+
+def busy(code, after):
+    def get(url, headers=None, **kw):
+        return answer(code, b'busy', {'Retry-After': after})
+    return get
+
+
+@pytest.mark.parametrize('code', [429, 503])
+def test_long_retry_after_ends_the_read_without_in_run_retries(direct, code):
+    # 3. A server asking for two minutes is not asked again in 10 and 20 seconds.
+    calls, waits = [], []
+    get = busy(code, '120')
+
+    def counted(url, headers=None, **kw):
+        calls.append(1)
+        return get(url, headers=headers, **kw)
+    with pytest.raises(requests.RequestException) as e:
+        N.fetch_year(2016, {}, get=counted, sleep=waits.append)
+    assert len(calls) == 1 and waits == [] and e.value.retry_after == 120
+
+
+def test_short_retry_after_is_waited_within_the_run(direct):
+    server = Server(bytes(35)); calls = []
+
+    def get(url, headers=None, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            return answer(503, b'busy', {'Retry-After': '5'})
+        return server.get(url, headers=headers, **kw)
+    waits = []
+    assert N.fetch_year(2016, {}, get=get, sleep=waits.append)[1] == bytes(35)
+    assert waits == [10]
+
+
+def test_retry_after_as_a_date(direct):
+    later = (datetime.now(UTC) + timedelta(hours=3)).strftime('%a, %d %b %Y %H:%M:%S GMT')
+    with pytest.raises(requests.RequestException) as e:
+        N.fetch_year(2016, {}, get=busy(429, later), sleep=lambda s: None)
+    assert 3 * 3600 - 120 <= e.value.retry_after <= 3 * 3600
+
+
+@pytest.mark.parametrize('value', ['soon', '-5', ''])
+def test_invalid_retry_after_keeps_the_in_run_retries(direct, value):
+    waits = []
+    with pytest.raises(requests.RequestException) as e:
+        N.fetch_year(2016, {}, get=busy(503, value), sleep=waits.append)
+    assert waits == [10, 20] and getattr(e.value, 'retry_after', None) is None
+
+
+def test_retry_after_sets_the_year_clock_and_ends_the_run(tmp_path, direct):
+    out, state = files(tmp_path)
+    opts = fresh_state(state, 2025)
+    calls = []
+
+    def get(url, headers=None, **kw):
+        calls.append(url)
+        return answer(503, b'busy', {'Retry-After': '7200'})
+    N.run(opts, fetch=lambda y, h: N.fetch_year(y, h, get=get, sleep=lambda s: None), now=T0,
+          out_path=out, state_path=state, sleep=lambda s: None)
+    years = json.loads(state.read_text())['years']; year = years['2026']
+    assert len(calls) == 1 and 'error' not in years.get('2025', {})
+    assert datetime.fromisoformat(year['retry_after']) - T0 >= timedelta(hours=2)
+    assert year['transport_failures'] == 1 and '503' in year['error']
+
+
+def test_retry_after_is_read_before_the_shared_transport_replaces_a_refusal(monkeypatch):
+    # The proxied path hands back a safe response without headers; the caller's response hook sees the original.
+    from http_fallback import ProxyFetchError
+
+    def shared(url, *, get=None, source_id=None, hooks=None, **kwargs):
+        original = answer(429, b'busy', {'Retry-After': '3600'})
+        for hook in (hooks or {}).get('response', []):
+            hook(original)
+        safe = answer(429, b'HTTP 429', {})
+
+        def refuse():
+            raise ProxyFetchError('HTTP 429 at nrc.uscg.mil')
+        safe.raise_for_status = refuse
+        return safe
+    monkeypatch.setattr(N, 'http_get', shared)
+    with pytest.raises(ProxyFetchError) as e:
+        N.fetch_year(2016, {}, sleep=lambda s: None)
+    assert e.value.retry_after == 3600 and N.transient(e.value)
+
+
+def test_wrong_part_start_is_retried_inside_the_part_loop(direct):
+    # 4. A 206 whose length matches its own Content-Range but not the range asked for.
+    server = Server(bytes(range(35))); calls = []
+
+    def get(url, headers=None, **kw):
+        calls.append(headers.get('Range'))
+        if len(calls) == 2:
+            return answer(206, bytes(10), {'ETag': '"v1"', 'Content-Range': 'bytes 0-9/35'})
+        return server.get(url, headers=headers, **kw)
+    waits = []
+    assert N.fetch_year(2016, {}, get=get, sleep=waits.append)[1] == bytes(range(35))
+    assert calls[1] == calls[2] == 'bytes=10-19' and waits == [10]
+
+
+def test_wrong_first_part_start_is_retried_too(direct):
+    server = Server(bytes(range(35))); calls = []
+
+    def get(url, headers=None, **kw):
+        calls.append(headers.get('Range'))
+        if len(calls) == 1:
+            return answer(206, bytes(10), {'ETag': '"v1"', 'Content-Range': 'bytes 10-19/35'})
+        return server.get(url, headers=headers, **kw)
+    assert N.fetch_year(2016, {}, get=get, sleep=lambda s: None)[1] == bytes(range(35))
+    assert calls[:2] == ['bytes=0-9', 'bytes=0-9']
+
+
+def test_refused_connection_is_retried_soon_and_the_text_says_so():
+    # 5. A refused connection is a connection-phase failure (decision 65's fallback; a restarting host); an HTTP
+    # refusal is not. Code and text agree.
+    from http_fallback import ProxyFetchError
+    assert N.transient(requests.ConnectionError('Failed to establish a new connection: [Errno 61] Connection refused'))
+    assert N.transient(ProxyFetchError('refused at nrc.uscg.mil'))
+    assert 'refused' in N.TRANSIENT_KINDS
+    doc = ' '.join(N.transient.__doc__.split())
+    assert 'a refused connection' in doc and 'an HTTP refusal (403)' in doc

@@ -11,9 +11,11 @@ Hourly invocation, weekly current-year due check; completed historical years cac
 nrc.uscg.mil (production run 46224585867 and runner probes, 2026-11-29): new TLS connections are sometimes reset
 during setup, more often after several large files in quick succession; a body that starts arrives whole. So each
 run reads at most MAX_MISSING_PER_RUN unread years (this year first), on one kept-alive session, in ranged parts
-that resume where an interrupted body stopped, through the shared transport (common.http_get: the proxy fallback
-only after a connection failure before any response, decision 65). A connection failure is retried at the next
-hourly run, then with doubling waits up to a day; an answer that is not a workbook waits a week.
+joined under a strong ETag that resume where an interrupted body stopped, through the shared transport
+(common.http_get: the proxy fallback only after a connection failure before any response, decision 65). A
+connection failure (a refused or reset connection, a timeout, HTTP 429 or 5xx) is retried at the next hourly run,
+then with doubling waits up to a day, and never sooner than a valid Retry-After; an HTTP refusal (403) or an answer
+that is not a workbook waits a week.
 """
 from __future__ import annotations
 import argparse
@@ -54,7 +56,11 @@ FAILED_RETRY = timedelta(days=7)       # an answer that is not a readable workbo
 STALE_START_YEARS = 5
 STALE_START_NOTE = ('The incident time is more than five years before the report, so we do not use it as the '
                     'discharge start.')
+# Connection-phase failures, retried soon. 'refused' is a refused connection (a host restarting refuses briefly; the
+# decision-65 fallback is for exactly these), not an HTTP refusal such as 403, which waits FAILED_RETRY.
 TRANSIENT_KINDS = {'timeout', 'reset', 'refused', 'dns', 'unreachable', 'tls'}
+RETRY_AFTER_CODES = {429, 503}
+TRANSIENT_EXPONENT_MAX = 10           # 50 min * 2**10 is far past the cap; never computed larger
 TRANSIENT_TEXT = re.compile(r'\b(?:timeout|reset|refused|dns|unreachable|tls|incomplete response|HTTP (?:429|5\d\d))\b')
 NOTE = ('NRC publishes initial reports that may be unverified. The workbook does not specify time zones. '
         'We retain its clock values and use only calendar dates for unzoned times. '
@@ -568,8 +574,9 @@ class PartInterrupted(requests.exceptions.ChunkedEncodingError):
 
 
 def transient(exc):
-    """A failure to get an answer (connection setup, a reset body, a timeout, HTTP 429 or 5xx): retried soon.
-    A certificate failure, a refusal, a bot check or an answer that is not a workbook is not."""
+    """A failure to get an answer, retried soon: a refused connection, a reset or TLS failure during setup, a DNS
+    or unreachable failure, a timeout, a body cut short, HTTP 429 or 5xx. Not transient (they wait FAILED_RETRY):
+    an HTTP refusal (403), another 4xx, a certificate failure, a bot check, an answer that is not a workbook."""
     words = str(exc)
     if re.search(r'certificate verify failed|CERTIFICATE_VERIFY_FAILED|bot check', words, re.I):
         return False
@@ -587,49 +594,91 @@ def transient(exc):
     return False
 
 
+def retry_after_seconds(value, now=None):
+    """Seconds asked by a Retry-After header (delta-seconds or an HTTP date), at most FAILED_RETRY; None when absent
+    or not valid. A date already past asks for no wait."""
+    v = text(value)
+    if not v:
+        return None
+    if re.fullmatch(r'\d{1,12}', v):
+        seconds = int(v)
+    else:
+        try:
+            when = parsedate_to_datetime(v)
+        except (TypeError, ValueError, IndexError, OverflowError):
+            return None
+        if when is None:
+            return None
+        when = when if when.tzinfo else when.replace(tzinfo=UTC)
+        seconds = (when - (now or datetime.now(UTC))).total_seconds()
+    return int(min(max(0, seconds), FAILED_RETRY.total_seconds()))
+
+
 def _span(response):
     m = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', (response.headers.get('Content-Range') or '').strip())
     return tuple(int(g) for g in m.groups()) if m else None
 
 
 def fetch_year(year, headers, *, get=None, sleep=time.sleep):
-    """One annual workbook in ranged parts (If-Range on the first part's validator, so parts never mix two versions).
-    A part that fails to arrive is asked again (BODY_RETRIES), from where the body stopped. The first part carries
-    the conditional headers; a server that ignores ranges answers the whole file."""
+    """One annual workbook in ranged parts, joined only under a strong ETag (If-Range): a Last-Modified date or a weak
+    ETag cannot tell two versions written in the same second apart, so without a strong ETag the whole file comes
+    in one request. A part that fails to arrive, or arrives as a different range than asked, is asked again
+    (BODY_RETRIES), from where the body stopped. A 429 or 503 with a valid Retry-After longer than the next in-run
+    wait ends the read: the exception carries retry_after (seconds) for the year's retry clock. The first part
+    carries the conditional headers; a server that ignores ranges answers the whole file."""
     get = get or requests.get
 
-    def ask(extra):
+    def ask(extra, start=None, end=None, total=None, allowed=(200, 206, 304)):
+        asked = []
+
+        def note(response, *args, **kwargs):
+            # Read before the shared transport may replace a refusal with its safe response (no headers).
+            if response.status_code in RETRY_AFTER_CODES:
+                asked.append(response.headers.get('Retry-After'))
         for attempt in range(BODY_RETRIES + 1):
+            asked.clear()
             try:
-                r = http_get(url(year), get=get, source_id=SOURCE_ID, headers={**HEADERS, **extra}, timeout=(30, 180))
+                r = http_get(url(year), get=get, source_id=SOURCE_ID, headers={**HEADERS, **extra}, timeout=(30, 180),
+                             hooks={'response': [note]})
                 if r.status_code != 304:
                     r.raise_for_status()
+                if r.status_code not in allowed:
+                    raise PartInterrupted(f'NRC answered HTTP {r.status_code} to a part request')
                 span = _span(r) if r.status_code == 206 else None
-                if r.status_code == 206 and (not span or len(r.content) != span[1] - span[0] + 1):
-                    raise PartInterrupted('NRC workbook part arrived incomplete')
+                if r.status_code == 206 and (
+                        not span or len(r.content) != span[1] - span[0] + 1 or span[0] != start
+                        or span[1] != min(end, span[2] - 1) or (total is not None and span[2] != total)):
+                    raise PartInterrupted('NRC answered a different part of the workbook')
                 return r, span
             except requests.RequestException as exc:
-                if attempt == BODY_RETRIES or not transient(exc):
+                if not transient(exc):
+                    raise
+                response = getattr(exc, 'response', None)
+                header = response.headers.get('Retry-After') if response is not None else None
+                later = retry_after_seconds(header if header is not None else (asked[-1] if asked else None))
+                if later is not None:
+                    exc.retry_after = later
+                if attempt == BODY_RETRIES or (later is not None and later > 10 * (attempt + 1)):
                     raise
                 sleep(10 * (attempt + 1))
 
-    first, span = ask({**headers, 'Range': f'bytes=0-{CHUNK_BYTES - 1}'})
+    first, span = ask({**headers, 'Range': f'bytes=0-{CHUNK_BYTES - 1}'}, 0, CHUNK_BYTES - 1)
     if first.status_code != 206:
         return first.status_code, first.content, dict(first.headers)
     meta = dict(first.headers)
-    validator = meta.get('ETag') or meta.get('Last-Modified')
-    if span[0] != 0 or (span[2] > span[1] + 1 and not validator):
-        whole, _ = ask(headers)          # no validator to keep the parts together: the whole file at once
+    etag = meta.get('ETag') or ''
+    strong = etag if etag.startswith('"') else None      # W/"..." is weak; a date is no validator for joining
+    total = span[2]
+    if total > span[1] + 1 and not strong:
+        whole, _ = ask(headers, allowed=(200, 304))       # the whole file at once
         return whole.status_code, whole.content, dict(whole.headers)
-    body, total = bytearray(first.content), span[2]
+    body = bytearray(first.content)
     while len(body) < total:
         start = len(body)
         end = min(start + CHUNK_BYTES, total) - 1
-        r, part = ask({'Range': f'bytes={start}-{end}', 'If-Range': validator})
+        r, _ = ask({'Range': f'bytes={start}-{end}', 'If-Range': strong}, start, end, total, allowed=(200, 206))
         if r.status_code == 200:          # changed since the first part: this is the whole new file
             return 200, r.content, dict(r.headers)
-        if r.status_code != 206 or part != (start, end, total):
-            raise PartInterrupted('NRC answered a different part of the workbook')
         body += r.content
     return 200, bytes(body), meta
 
@@ -718,8 +767,12 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
             write_json(state_path,saved)
         except Exception as exc:
             soon=transient(exc)
-            failures=int(cache.get('transport_failures') or 0)+1 if soon else 0
-            wait=min(TRANSIENT_FIRST*2**(failures-1),TRANSIENT_MAX) if soon else FAILED_RETRY
+            try: failures=max(0,int(cache.get('transport_failures') or 0))+1 if soon else 0
+            except (TypeError, ValueError): failures=1
+            # Cap the exponent before multiplying: a long outage must not overflow timedelta before state is saved.
+            wait=min(TRANSIENT_FIRST*2**min(failures-1,TRANSIENT_EXPONENT_MAX),TRANSIENT_MAX) if soon else FAILED_RETRY
+            later=getattr(exc,'retry_after',None)
+            if soon and later: wait=max(wait,timedelta(seconds=later))   # the server's Retry-After, at least
             cache.update(last_attempt_at=at, error=error_text(exc), retry_after=(now+wait).isoformat())
             if soon: cache['transport_failures']=failures
             else: cache.pop('transport_failures',None)
