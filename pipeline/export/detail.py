@@ -560,6 +560,17 @@ SOURCES: dict[str, dict] = {
                         "duration_text": with_unit("overflow_duration_hours", "hours")},
     "nh-permittees": {"duration_text": with_unit("duration_min", "minutes")},
     # the flat file's "spill volume that reached surface water", gallons as the operator reports them
+    "fed-nrc-incidents": {"report_kind": text("CALLS.CALLTYPE"),
+                          "cause": text("INCIDENT_COMMONS.INCIDENT_CAUSE"),
+                          "description": text("INCIDENT_COMMONS.DESCRIPTION_OF_INCIDENT"),
+                          "location_description": joined(text("INCIDENT_COMMONS.INCIDENT_LOCATION"),
+                              text("INCIDENT_COMMONS.LOCATION_ADDRESS"), text("INCIDENT_COMMONS.LOCATION_STREET1"),
+                              text("INCIDENT_COMMONS.LOCATION_STREET2")),
+                          "town": text("INCIDENT_COMMONS.LOCATION_NEAREST_CITY"),
+                          "water_reach": text("MATERIAL_INVOLVED[].IF_REACHED_WATER"),
+                          "duration_text": text("duration_text"),
+                          "resolution": text("INCIDENT_DETAILS.DESC_REMEDIAL_ACTION"),
+                          "notes": text("clock_note")},
     "ca-caloes-spill-reports": {"report_kind": text("Original/Update"),
                                  "cause": joined(text("CAUSE"), text("CAUSE_Other")),
                                  "description": text("Description"), "location_description": text("Location"),
@@ -893,6 +904,16 @@ def links_of(events: list[dict], duplicates: set[str] | frozenset = frozenset())
                     }.items() if v is not None}
         if add:
             out[eid] = add
+    # NRC figures are carried only over links established by the source linker.
+    # Preserve another later record's figure, and never replace the target's own total.
+    from ingest.fed_nrc import detail_links
+    for eid, extra in detail_links(events).items():
+        existing = out.setdefault(eid, {})
+        refs = {r["event_id"]: r for r in existing.get("linked_records", [])}
+        refs.update({r["event_id"]: r for r in extra.pop("linked_records", [])})
+        existing["linked_records"] = list(refs.values())[:MAX_LINKED]
+        for key, value in extra.items():
+            existing.setdefault(key, value)
     return out
 
 
@@ -939,7 +960,7 @@ def enrich(events: list[dict], duplicates: set[str] | frozenset = frozenset()) -
         e.update(estimates(e, e["event_id"] in later or bool(e.get("later_volume"))))
 
 
-LIGHT = ("event_id", "source_id", "event_type", "parent_event_id", "volume_gal", "volume_text", "estimate_flag",
+LIGHT = ("event_id", "source_record_id", "source_url", "source_id", "event_type", "parent_event_id", "volume_gal", "volume_text", "estimate_flag",
          "published_at", "reported_at", "duplicate_of", "started_at", "ended_at", "time_precision", "fetched_at")
 
 

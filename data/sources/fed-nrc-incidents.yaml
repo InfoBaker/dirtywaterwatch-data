@@ -1,0 +1,25 @@
+# Feed row: pipeline/ingest/fed_nrc.py; fed_nrc_link runs after the existing cross-source linkers.
+id: "fed-nrc-incidents"
+registry_ids: ["fed-nrc-incidents"]
+name: "U.S. Coast Guard NRC sewage and wastewater incident reports"
+url: "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx"
+homepage: "https://nrc.uscg.mil/"
+kind: "xlsx"
+level: "federal"
+role: "events"
+event_types: ["sso"]
+enabled: true
+states: ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "PR", "VI", "GU", "AS", "MP"]
+access: ["xlsx"]
+machine_readable: true
+cadence: "7 days (weekly workbook; due check each hour)"
+attribution: "U.S. Coast Guard National Response Center; initial caller reports may be unverified."
+license: "U.S. federal public records; retain attribution and the NRC report number."
+legal_basis: "Clean Water Act section 311 and CERCLA section 103 provide federal spill-reporting duties for qualifying oil or hazardous-substance releases. This is not a universal sewage-reporting duty or a deadline to publish these files."
+checked: "2026-11-28"
+raw_fields:
+  reporter_contact: ["CALLS", "INCIDENT_DETAILS", "INCIDENTS"]
+  customer_identifier: []
+  description: ["INCIDENT_COMMONS"]
+access_detail: "Public annual workbooks are linked on the NRC home page, with a data dictionary. Join CALLS, INCIDENT_COMMONS, INCIDENT_DETAILS, INCIDENTS and MATERIAL_INVOLVED by SEQNOS. The public files were readable without sign-in on Nov. 28, 2026."
+notes: "We keep reports from 2014 onward and check the current year weekly. We also recheck the prior year during January to collect late-year reports. Identity is SEQNOS, not file year. Scope requires a sewage/wastewater material and reported water impact or threat; industrial wastewater explicitly distinguished from sewage is excluded. Incident state is LOCATION_STATE. Exact source clocks, precision and occurred/discovered/planned semantics are retained; the workbook and dictionary specify no zone, so normalized unzoned times use only the calendar date. No discharge start is inferred from discovery. Secured and duration never supply an end timestamp. Zero material amounts are treated as unknown, and multiple amounts are not summed. Public text and responsible parties are preserved. CALLS and the ancillary details may contain contact/party information; there are no customer-account fields in the published schemas. Explicit requested removals use the shared removal service."
