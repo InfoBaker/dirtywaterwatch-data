@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1770 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1771 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -11,7 +11,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | area | used | candidate | watch | rejected | unreachable | total |
 |---|---:|---:|---:|---:|---:|---:|
 | science | 137 | 29 | 7 | 20 | 11 | 204 |
-| federal | 31 | 22 | 25 | 21 | 1 | 100 |
+| federal | 32 | 22 | 25 | 21 | 1 | 101 |
 | ma | 22 | 34 | 20 | 6 | 3 | 85 |
 | ct | 19 | 17 | 14 | 16 | 2 | 68 |
 | ri | 27 | 12 | 11 | 14 | 3 | 67 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **674** | **239** | **542** | **236** | **79** | **1770** |
+| **all** | **675** | **239** | **542** | **236** | **79** | **1771** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -276,7 +276,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `wef-accesswater-springfield-paper` | WEF/Access Water conference paper on Springfield-area CSO modeling (id -279494) | unreachable | search_only | science | HTTP 403; may contain receiving-water E. coli modeling. |
 | `who-2021-recreational-guidelines` | WHO Guidelines on recreational water quality, Volume 1: coastal and fresh waters (2021) | unreachable | search_only | science | iris.who.int returned a JavaScript application, no PDF; enterococci categories known only from secondary sources. |
 
-## federal: Federal (EPA, USGS, NOAA, law) (100)
+## federal: Federal (EPA, USGS, NOAA, law) (101)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
@@ -300,6 +300,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `fed-law-cso-control-policy-1994` | Combined Sewer Overflow (CSO) Control Policy, 59 FR 18688 (April 19, 1994), Nine Minimum Controls | used | fetched | law | The only national federal CSO public-notification hook; sets no timing, channel or content, so each permit defines it. |
 | `fed-law-cwa-402s-integrated-planning` | CWA 402(s) integrated plans (Water Infrastructure Improvement Act, Pub. L. 115-436, Jan 14, 2019) | used | fetched | law | Explains long CSO schedules in some permits; no notification content. |
 | `fed-law-sso-federal-status` | Federal SSO public notification status: 2001 proposed SSO rule (withdrawn) and 2010 listening-session notice (75 FR 30395) | used | fetched | law | Confirms no federal SSO public-notification duty; state law governs. |
+| `fed-nrc-incidents` | U.S. Coast Guard National Response Center public incident files: sewage and wastewater | used | fetched | events | Annual files joined by NRC report number, screened for sewage/wastewater and water impact/threat, retained through outages, linked only by cited identity or unique same incident day/place/operator. NRC volume supplements a linked record only if it has none. |
 | `fed-r1-enforcement-cso` | EPA enforcement information sheets for CSO communities (Holyoke 2023 consent decree; Lowell; Manchester 2020) | used | fetched | law | Context on schedules; notification terms mostly sit in permits. |
 | `fed-r1-npdes-permit-listings` | EPA Region 1 MA and NH final and draft individual NPDES permit listing pages (with JSON tables) | used | fetched | permits | Source of the permit PDFs quoted for public-notification conditions. |
 | `fed-r1-other-cso-permits` | Other Region 1-issued CSO permits read (Fitchburg MA0100986, Fall River MA0100382 draft, New Bedford MA0100781, BWSC MA0101192, Cambridge MA0101974, Somerville MA0101982, Chelsea MA0101877, Portsmouth NH0100234, Exeter NH0100871, Berlin NH0100013, Montague MA0100137, Gloucester MA0100625, Worcester MA0102997, GLSD MA0100447, Haverhill MA0101621) | used | fetched | law | Establishes which permittees owe a public notice and how fast. |
