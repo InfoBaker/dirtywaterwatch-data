@@ -641,26 +641,36 @@ def pack_report(doc):
     out = pack(doc)
     if shared:
         out['shared'] = shared
+    out['counts'] = [len(d.get('records') or []) for d in _docs_of(out)]     # checked on reading (read_report_file)
     return out
 
 
 def unpack_report(doc):
-    """The saved document as it was written to pack_report (the rows share one copy of each repeated value)."""
-    shared = doc.pop('shared', None) if isinstance(doc, dict) else None
-    if shared:
-        for d in _docs_of(doc):
-            for r in d.get('records') or []:
-                raw = r.get('raw')
-                if isinstance(raw, dict):
-                    for k in SHARED_RAW:
-                        v = raw.get(k)
-                        if isinstance(v, dict) and set(v) == {'$shared'} and v['$shared'] in shared:
-                            raw[k] = shared[v['$shared']]
+    """The saved document as it was given to pack_report (the rows share one copy of each repeated value), or None
+    when it is incomplete: a level's row count differs from the one written with it, or a shared value is missing."""
+    counts = doc.pop('counts', None)
+    shared = doc.pop('shared', None) or {}
+    levels = list(_docs_of(doc))
+    if any(not isinstance(d.get('records'), list) for d in levels):
+        return None
+    if counts is not None and counts != [len(d['records']) for d in levels]:
+        return None
+    for d in levels:
+        for r in d['records']:
+            raw = r.get('raw') if isinstance(r, dict) else None
+            if not isinstance(raw, dict):
+                continue
+            for k in SHARED_RAW:
+                v = raw.get(k)
+                if isinstance(v, dict) and set(v) == {'$shared'}:
+                    if v['$shared'] not in shared:
+                        return None
+                    raw[k] = shared[v['$shared']]
     return doc
 
 
 def read_report_file(f):
-    """A row file, or None when it is missing or cannot be read (a cut write, a damaged restore)."""
+    """A row file, or None when it is missing or cannot be read whole (a cut write, a damaged restore)."""
     try:
         doc = read_json(f, None)
     except (ValueError, OSError):
@@ -668,6 +678,12 @@ def read_report_file(f):
     if not isinstance(doc, dict) or not isinstance(doc.get('records'), list):
         return None
     return unpack_report(doc)
+
+
+def set_aside(f, now):
+    """Keep a damaged row file beside the new one (not read again: no .json suffix)."""
+    if f.exists():
+        f.rename(f.with_name(f.name + '.unreadable-' + re.sub(r'[^0-9A-Za-z]', '', str(now))))
 
 
 def load_report(path, url):
@@ -807,9 +823,13 @@ def recover_rows(path, state, lost, previous_records, now):
     for key in lost:
         urls = set(state['archives'].get(key.split(':', 1)[1], {}).get('editions') or []) if key.startswith('editions:') else {key}
         rows = [r for r in previous_records or [] if r.get('source_url') in urls or
-                urls & {d.get('source_url') for d in (r.get('raw') or {}).get('other_documents') or []}]
+                urls & {d.get('source_url') for d in (r.get('raw') or {}).get('other_documents') or []} or
+                urls & set((r.get('raw') or {}).get('also_in_editions') or [])]
         if not rows:
             continue
+        target = archive_file(path, key.split(':', 1)[1]) if key.startswith('editions:') else report_file(path, key)
+        if target.exists() and read_report_file(target) is None:
+            set_aside(target, now)
         doc = {'records': copy.deepcopy(rows), 'fetched_at': now, 'retained_missing_ids': [],
                'recovered_from_published_events': now}
         if key.startswith('editions:'):
@@ -846,6 +866,14 @@ def refresh_documents(documents, path, now, session=None, *, force=False, pause=
     write_json(path, state)
     meta = {'listed': list(lookup), 'fetched': [], 'errors': {}, 'not_read': {}, 'still_to_read': [],
             'deferred_failed_reports': [], 'parser_warnings': {}, 'rows_recovered': [], 'rows_missing': []}
+    loaded = []
+
+    def published():
+        if not loaded:
+            loaded.append((previous_records() if callable(previous_records) else previous_records) or [])
+        return loaded[0]
+
+    recovered_before = set()
     at = _when(now)
     due = []
     for order, (url, d) in enumerate(lookup.items()):
@@ -905,6 +933,14 @@ def refresh_documents(documents, path, now, session=None, *, force=False, pause=
                 ex = (Extractor(body, time.monotonic() + (EXTRACT_LIMIT_S if left is None else min(EXTRACT_LIMIT_S, left)))
                       if body.startswith(b'%PDF') else None)
                 saved = load_report(path, url)
+                if saved is None and (report_file(path, url).exists() or entry.get('rows_saved')
+                                      or entry.get('parse') == 'read'):
+                    # the row file is lost or damaged: the published rows that cite it come back first, so the
+                    # reread is merged with them (an identity it omits is retained and flagged), never replaces them
+                    set_aside(report_file(path, url), now)
+                    if recover_rows(path, state, [url], published(), now):
+                        recovered_before.add(url)
+                    saved = load_report(path, url)
                 try:
                     rows = parse_retained(saved, d, body, now, ex)
                 finally:
@@ -960,17 +996,19 @@ def refresh_documents(documents, path, now, session=None, *, force=False, pause=
             meta['errors'][url] = failures[url]['error']
         if entry.get('omitted') and url not in meta['errors']:
             meta['errors'][url] = entry['omitted']
+    # recovered before a reread that then failed: the published rows stand in for it, and the run is partial
+    meta['rows_recovered'] = sorted(u for u in recovered_before if u not in meta['fetched'])
     rows, unreadable = held_reports(path, cache, state['archives'])
     gone = sorted(set(lost_rows(path, state)) | set(unreadable))
     if gone:
         for url in gone:
             if url in cache:
                 cache[url] = {**cache[url], 'lost': True}     # read again on the next run
-        loaded = previous_records() if callable(previous_records) else previous_records
-        meta['rows_recovered'] = recover_rows(path, state, gone, loaded, now)
-        meta['rows_missing'] = [u for u in gone if u not in meta['rows_recovered']]
+        recovered = recover_rows(path, state, gone, published(), now)
+        meta['rows_recovered'] = sorted(set(meta['rows_recovered']) | set(recovered))
+        meta['rows_missing'] = [u for u in gone if u not in recovered]
         write_json(path, state)
-        if meta['rows_recovered']:
+        if recovered:
             rows, _ = held_reports(path, cache, state['archives'])
     return rows, meta
 
@@ -1142,12 +1180,42 @@ def retain_unstated_values(previous, current):
     return r
 
 
+# what a document states about a record, compared when a later document (a newer cumulative edition, a later report)
+# states the same identity; status, precision and the estimate flag follow from these and are not compared
+STATED_FIELDS = ('started_at', 'ended_at', 'event_type', 'volume_gal', 'volume_text', 'waterbody_text', 'outfall_name',
+                 'npdes_permit')
+STATED_RAW = ('cause', 'reached_water', 'no_overflow')
+
+
+def keep_earlier_values(prev, r):
+    """A later document's stated value is shown; every value an earlier document stated differently stays on the
+    record (raw.earlier_edition_values: field, value, the edition's address and period), never silently erased. Rows
+    of the same document (a reread) are not compared: that is the same row, corrected or not."""
+    if prev.get('source_url') == r.get('source_url'):
+        return
+    found = list(r['raw'].get('earlier_edition_values') or [])
+    for item in prev['raw'].get('earlier_edition_values') or []:
+        if item not in found:
+            found.append(item)
+    stated = [(f, prev.get(f), r.get(f)) for f in STATED_FIELDS]
+    stated += [('raw.' + f, prev['raw'].get(f), r['raw'].get(f)) for f in STATED_RAW]
+    for field, old, new in stated:
+        if old is not None and new is not None and old != new:
+            item = {'field': field, 'value': old, 'edition': prev.get('source_url'),
+                    'report_period': prev['raw'].get('report_period')}
+            if item not in found:
+                found.append(item)
+    if found:
+        r['raw']['earlier_edition_values'] = found
+
+
 def combine(rows, *, include_negatives=False):
     result={}
     for row in sorted(rows,key=lambda r:(r.get('raw',{}).get('report_period') or '',r.get('fetched_at') or '',r['event_id'])):
         r=copy.deepcopy(row);key=r['event_id']
         if key in result:
             prev=result[key]
+            keep_earlier_values(prev,r)
             r=retain_unstated_values(prev,r)
             citations=prev['raw'].get('other_documents',[])+r['raw'].get('other_documents',[])+[
                 {'source_url':prev['source_url'],'observations':prev['raw']['observations']}]

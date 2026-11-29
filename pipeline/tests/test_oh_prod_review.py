@@ -381,3 +381,185 @@ def test_a_notice_never_read_is_tried_like_a_new_one_not_as_a_weekly_recheck(tmp
         return r
 
     assert L.run(path, state, later(hours=25), get=get) == 0 and calls == [L.URL, U2]
+
+
+# ---------------------------------------------------------------- re-read of a8f77637
+
+def test_a_reread_after_a_lost_row_file_keeps_published_identities_it_omits(tmp_path):
+    url = 'https://example.org/a.pdf'
+    site = Site({url: (text_pdf(EPA_LINES), '"a1"', None)})
+    state, out = tmp_path / 'state.json', tmp_path / 'events.json'
+    S.run(epa_catalog(url), state, out, NOW, site, pause=False)
+    S.report_file(state, url).unlink()
+    site.docs[url] = (text_pdf(EPA_LINES[:3]), '"a2"', None)          # the reread omits site 302
+    assert S.run(epa_catalog(url), state, out, later(hours=1), site, pause=False) == 1
+    doc = json.loads(out.read_text())
+    assert sorted(r['outfall_id'] for r in doc['records']) == ['301', '302']
+    assert 'omitted 1 saved record' in json.dumps(doc['meta']['errors']) and doc['ok'] is False
+    saved = S.load_report(state, url)
+    assert saved['retained_missing_ids'] and len(saved['records']) == 2
+
+
+def test_a_due_document_whose_row_file_is_damaged_is_merged_with_its_published_rows(tmp_path):
+    url = 'https://example.org/a.pdf'
+    site = Site({url: (text_pdf(EPA_LINES), '"a1"', None)})
+    state, out = tmp_path / 'state.json', tmp_path / 'events.json'
+    S.run(epa_catalog(url), state, out, NOW, site, pause=False)
+    S.report_file(state, url).write_text('{"records": [cut')
+    site.docs[url] = (text_pdf(EPA_LINES[:3]), '"a2"', None)
+    S.run(epa_catalog(url), state, out, later(days=8), site, pause=False)
+    assert sorted(r['outfall_id'] for r in json.loads(out.read_text())['records']) == ['301', '302']
+    assert list(S.report_dir(state).glob('*.unreadable-*'))                  # the damaged file is kept aside
+
+
+def two_editions(volume_old, volume_new):
+    old = 'https://example.org/DocumentCenter/View/2026-08'
+    new = 'https://example.org/DocumentCenter/View/2026-09'
+    a = edition('2026-08', [('CH-1', '8/1/2026')], volume=volume_old)
+    b = edition('2026-09', [('CH-1', '8/1/2026')], volume=volume_new)
+    return old, new, a, b
+
+
+def test_a_newer_edition_shows_its_value_and_keeps_the_older_one_on_the_record(tmp_path):
+    old, new, a, b = two_editions('0.5', '0.7')
+    (row,) = S.combine(a + b)
+    assert row['volume_text'] == '0.7 MG' and row['source_url'] == new
+    assert {'field': 'volume_text', 'value': '0.5 MG', 'edition': old, 'report_period': '2026-08'} in \
+        row['raw']['earlier_edition_values']
+    assert {'field': 'volume_gal', 'value': 500000.0, 'edition': old, 'report_period': '2026-08'} in \
+        row['raw']['earlier_edition_values']
+
+
+def test_a_value_the_newer_edition_leaves_unstated_keeps_the_older_one(tmp_path):
+    old, new, a, b = two_editions('0.5', None)
+    (row,) = S.combine(a + b)
+    assert row['volume_text'] == '0.5 MG' and not row['raw'].get('earlier_edition_values')
+
+
+def test_earlier_values_survive_consolidation_into_the_archive(tmp_path):
+    path = tmp_path / 'state.json'
+    old, new, a, b = two_editions('0.5', '0.7')
+    _save_editions(path, (old, a), (new, b))
+    S.refresh_documents([], path, later(hours=1), Site({}), pause=False, superseded={old: 'heights', new: 'heights'})
+    (row,) = S.read_report_file(S.archive_file(path, 'heights'))['records']
+    assert row['volume_text'] == '0.7 MG'
+    assert any(v['value'] == '0.5 MG' and v['edition'] == old for v in row['raw']['earlier_edition_values'])
+
+
+def test_an_archive_with_a_missing_shared_value_or_rows_is_unreadable(tmp_path):
+    path = tmp_path / 'state.json'
+    url = 'https://example.org/DocumentCenter/View/2026-10'
+    holder = {'annual_reports': {}}
+    S.H.store_reports_state(holder, {url: edition('2026-10', [('CH-1', '8/1/2026'), ('CH-2', '8/2/2026')])}, NOW)
+    S.save_report(path, url, holder['annual_reports'][url])
+    f = S.report_file(path, url)
+    packed = json.loads(f.read_text())
+    broken = dict(packed, shared={})
+    f.write_text(json.dumps(broken))
+    assert S.read_report_file(f) is None                      # a $shared reference that does not resolve
+    cut = dict(packed, records=packed['records'][:1])
+    f.write_text(json.dumps(cut))
+    assert S.read_report_file(f) is None                      # fewer rows than the file says it holds
+
+
+def test_a_damaged_archive_is_set_aside_and_recovered_from_published_rows(tmp_path):
+    path = tmp_path / 'state.json'
+    old = 'https://example.org/DocumentCenter/View/2026-08'
+    rows = edition('2026-08', [('CH-1', '8/1/2026'), ('CH-2', '8/2/2026')])
+    _save_editions(path, (old, rows))
+    S.refresh_documents([], path, later(hours=1), Site({}), pause=False, superseded={old: 'heights'})
+    archive = S.archive_file(path, 'heights')
+    packed = json.loads(archive.read_text())
+    archive.write_text(json.dumps(dict(packed, records=packed['records'][:1])))
+    got, meta = S.refresh_documents([], path, later(hours=2), Site({}), pause=False, previous_records=S.combine(rows))
+    assert {r['outfall_id'] for r in got} == {'CH-1', 'CH-2'} and meta['rows_recovered'] == ['editions:heights']
+    assert list(S.report_dir(path).glob('editions-heights.json.unreadable-*'))
+
+
+def test_lima_timed_out_weekly_recheck_makes_the_run_partial(tmp_path):
+    path, state = tmp_path / 'events.json', tmp_path / 'state.json'
+    slow = {'on': False}
+
+    def get(url):
+        if slow['on'] and url != L.URL:
+            time.sleep(5)
+        r = Resp(PAIR)
+        if url != L.URL:
+            r.content = scanned_pdf() if url == U1 else filled_form('supplemental')
+        return r
+
+    assert L.run(path, state, NOW, get=get) == 0
+    slow['on'] = True
+    began = time.monotonic()
+    assert L.run(path, state, later(days=7, hours=1), get=get, budget=0.5) == 1
+    assert time.monotonic() - began < 2
+    doc = json.loads(path.read_text())
+    assert doc['ok'] is False and doc['partial_at'] and doc['meta']['not_read_in_time'] == 1
+    assert len(doc['records']) == 1
+
+
+def test_lima_stop_during_the_index_writes_held_records_partial_with_a_count(tmp_path):
+    path, state = tmp_path / 'events.json', tmp_path / 'state.json'
+
+    def get(url):
+        r = Resp(PAIR)
+        if url != L.URL:
+            r.content = scanned_pdf() if url == U1 else filled_form('supplemental')
+        return r
+
+    L.run(path, state, NOW, get=get)
+
+    def stop(url):
+        raise L.Stopped('stopped by a signal')
+
+    assert L.run(path, state, later(days=7, hours=1), get=stop) == 1
+    doc = json.loads(path.read_text())
+    assert doc['ok'] is False and doc['partial_at'] and 'stopped' in doc['error']
+    assert len(doc['records']) == 1 and doc['meta']['still_to_read'] == 2 and doc['meta']['index_read'] is False
+
+
+def test_lima_sigterm_during_a_checkpoint_is_held_until_it_is_written(tmp_path, monkeypatch):
+    import os
+    import signal
+    path, state = tmp_path / 'events.json', tmp_path / 'state.json'
+    links = ''.join(f'<a href="/DocumentCenter/View/{20 + i}">{1 + i} Oct 2026-7 Day Supplemental</a>' for i in range(3))
+
+    def get(url):
+        r = Resp(links)
+        if url != L.URL:
+            r.content = filled_form('supplemental')
+        return r
+
+    real = L.write_json
+    sent = {'n': 0}
+
+    def write(p, obj):
+        if p == state and sent['n'] == 0:
+            sent['n'] = 1
+            os.kill(os.getpid(), signal.SIGTERM)       # arrives while the checkpoint is being written
+        return real(p, obj)
+
+    monkeypatch.setattr(L, 'write_json', write)
+    previous = signal.getsignal(signal.SIGTERM)
+    run_limits.stop_on_term()
+    try:
+        assert L.run(path, state, NOW, get=get) == 1
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    doc = json.loads(path.read_text())
+    assert doc['ok'] is False and 'stopped' in doc['error'] and doc['meta']['still_to_read'] == 2
+    assert len(json.loads(state.read_text())['attempts']) == 1 and len(doc['records']) == 1
+
+
+def test_hard_deadline_restores_an_earlier_interval_timer():
+    import signal
+    previous = signal.signal(signal.SIGALRM, lambda *a: None)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, 30)
+        with run_limits.hard_deadline(5, 'a step'):
+            pass
+        remaining, _ = signal.getitimer(signal.ITIMER_REAL)
+        assert 25 < remaining <= 30
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)

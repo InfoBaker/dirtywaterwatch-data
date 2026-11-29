@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import signal
 import threading
+import time
 from contextlib import contextmanager
 
 import requests
@@ -36,12 +37,30 @@ def hard_deadline(seconds, what):
         raise DocumentTimeout(f'{what} took longer than {seconds:.0f} s')
 
     previous = signal.signal(signal.SIGALRM, fire)
-    signal.setitimer(signal.ITIMER_REAL, seconds)
+    began = time.monotonic()
+    earlier, interval = signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
         yield
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
+        if earlier:         # an interval timer set before this one goes on with what is left of it
+            signal.setitimer(signal.ITIMER_REAL, max(earlier - (time.monotonic() - began), 0.001), interval)
+
+
+@contextmanager
+def stop_held():
+    """Hold SIGTERM across a write that must finish (a checkpoint, the events file): a stop that arrives meanwhile is
+    raised as Stopped (stop_on_term) as soon as the write is done. Where signals cannot be blocked the write runs as
+    before."""
+    if not hasattr(signal, 'pthread_sigmask') or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
 def _stop(signum, frame):

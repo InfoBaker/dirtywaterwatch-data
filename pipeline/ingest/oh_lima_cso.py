@@ -37,7 +37,7 @@ import requests
 from pypdf.errors import PyPdfError
 from common import (BUILD_DIR, HEADERS, event, error_detail, error_text, http_get, load_outfall_registry,
                     now_iso, read_json, save_raw, write_events, write_json)
-from ingest.run_limits import DocumentTimeout, Stopped, hard_deadline, is_fetch_error, stop_on_term
+from ingest.run_limits import DocumentTimeout, Stopped, hard_deadline, is_fetch_error, stop_held, stop_on_term
 
 SOURCE_ID = 'oh-lima-cso-activity'
 URL = 'https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report'
@@ -357,12 +357,13 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
     except DocumentTimeout as e:
         write_events(SOURCE_ID,[],ok=False,error=error_detail(e),path=out);return 1
     except Stopped:
-        write_events(SOURCE_ID,[],ok=False,error='The run was stopped by a signal',path=out);return 1
+        # stopped before the index was read: the held records are written, partial, with the saved notices now due
+        stopped='The run was stopped by a signal';listed=None
     registry=load_outfall_registry()
     # New notices first (within the run budget), then the weekly rechecks that are due, oldest first and only a few
     # per run, so a week's rechecks are spread over the hourly runs instead of falling due together.
     new,due=[],[]
-    for url,info in listed.items():
+    for url,info in (listed or {}).items():
         ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{})
         if not force and attempt.get('next_retry_at') and at < datetime.fromisoformat(attempt['next_retry_at']):
             continue
@@ -373,7 +374,7 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
         if old and not force and not attempt and (at-
                  datetime.fromisoformat(old['fetched_at'].replace('Z','+00:00'))).total_seconds()<7*86400: continue
         due.append((attempt.get('next_retry_at') or (old or {}).get('fetched_at') or '',url,info))
-    still=[];rechecked=0
+    still=[];cut=[];rechecked=0
     queue=[(url,info,True) for url,info in new]+[(url,info,False) for _,url,info in sorted(due,key=lambda d:d[0])]
     for i,(url,info,fresh) in enumerate(queue):
         spent=clock()-started;left=budget-spent
@@ -408,7 +409,9 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
             still+=[u for u,_,f in queue[i:] if f]
             break
         except DocumentTimeout:
-            if fresh: still.append(url)       # not read in this run's time: the next run reads it first
+            # not read in this run's time: a new notice is read first next run, a recheck stays due; either way the
+            # run is partial
+            (still if fresh else cut).append(url)
         except ScannedNotice:
             attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest,'scanned':True,
                              'url':url,'notice':info}
@@ -423,61 +426,76 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
             else:
                 attempts[ident]={'attempted_at':now,'next_retry_at':retry,
                                  'error':errors[url],'url':url,'notice':info,**({'sha256':digest} if digest else {})}
-        write_json(state_path,state)      # the checkpoint: a stop after this loses no notice already read
-    # Deferred failures remain visible even if a partial index omits their links.
-    for attempt in attempts.values():
-        if attempt.get('error') or attempt.get('recheck_error'):
-            errors.setdefault(attempt['url'],attempt.get('error') or attempt['recheck_error'])
-    write_json(state_path,state)
-    recs=records(list(held.values()),registry)
-    scans=scanned_notices(attempts)
-    scanned_ids={document_id(n['url']) for n in scans}
-    readable_days={n['notice_day'] for n in held.values()}
-    by_day=defaultdict(list)
-    for n in scans:
-        by_day[n['notice_day']].append(n)
-    for rec in recs:
-        if rec['raw']['notice_day'] in by_day:
-            rec['raw']['unread_notices']=copy.deepcopy(by_day[rec['raw']['notice_day']])
-    recs+=[listing_record(day,notices) for day,notices in sorted(by_day.items()) if day not in readable_days]
-    current={r['event_id']:r for r in recs}
-    previous_by_id={r['event_id']:r for r in previous.get('records',[])}
-    for url,why in errors.items():
-        ident=document_id(url)
-        if ident in held or ident in scanned_ids: continue     # read before, or a confirmed scan
-        unknown=event(source_id=SOURCE_ID,source_record_id='document:'+ident,
-                      event_type='unknown',status='unknown',npdes_permit=PERMIT,
-                      discharger_name='City of Lima',authority='City of Lima',source_url=url,
-                      fetched_at=attempts[ident]['attempted_at'],parse_error=why,
-                      raw={'state':'OH','notice_label':attempts[ident]['notice'],
-                          'notice_note':'We could not read the form. Its index date is not used as a discharge date.'})
-        current[unknown['event_id']]=previous_by_id.get(unknown['event_id'],unknown)
-    for old in previous.get('records',[]):
-        rid=old['source_record_id']
-        # a read-failure placeholder ends when its document is read or found to be a scan
-        if rid.startswith('document:') and (document_id(old['source_url']) in held or
-                                            document_id(old['source_url']) in scanned_ids): continue
-        # a scanned notice's day record ends when a paired form of the same notice is read
-        if rid.endswith(':listing') and (old.get('raw') or {}).get('notice_day') in readable_days: continue
-        current.setdefault(old['event_id'],old)
-    listed_scans=[{k:n[k] for k in ('url','notice_day','kind','label')} for n in scans]
-    meta={'registry_ids':[SOURCE_ID],'url':URL,'listed':len(listed),'notices_held':len(held),'errors':errors,
-          'scanned_notices':listed_scans,'still_to_read':len(still),
-          'barriers':[{'barrier':SCANNED,'documents':len(scans),
-                       'note':(f"{_plural(len(scans),'notice')} on the city's CSO activity page "
-                               f"{'is a scanned image' if len(scans)==1 else 'are scanned images'} with no text "
-                               "layer, so we cannot read the outfalls, times or volumes. We list each one; where the "
-                               "paired notice for the same day is readable, that day's records carry the overflow.")}]
-                     if scans else [],
-          'annual_reports':'Annual reports are separate historical summaries; this feed reads paired event notices.'}
-    parts=[]
-    if still: parts.append(f"{_plural(len(still),'notice')} still to read; the next run resumes")
-    if errors: parts.append('Some Lima notices could not be read')
-    if stopped: parts.append(stopped)
-    write_events(SOURCE_ID,list(current.values()),ok=not parts,partial=bool(parts),
-                 error='; '.join(parts) or None,meta=meta,path=out)
-    print(f'{SOURCE_ID}: {len(current)} records; {len(scans)} scanned notices listed; {len(errors)} read errors; '
-          f'{len(still)} still to read ({clock()-started:.0f} s)',flush=True)
+        try:
+            with stop_held():       # the checkpoint finishes; a stop during it is raised once it is written
+                write_json(state_path,state)
+        except Stopped:
+            stopped='The run was stopped by a signal'
+            still+=[u for u,_,f in queue[i+1:] if f]
+            break
+    try:
+        with stop_held():      # the events file is written whole; a stop during it comes after
+            # Deferred failures remain visible even if a partial index omits their links.
+            for attempt in attempts.values():
+                if attempt.get('error') or attempt.get('recheck_error'):
+                    errors.setdefault(attempt['url'],attempt.get('error') or attempt['recheck_error'])
+            write_json(state_path,state)
+            recs=records(list(held.values()),registry)
+            scans=scanned_notices(attempts)
+            scanned_ids={document_id(n['url']) for n in scans}
+            readable_days={n['notice_day'] for n in held.values()}
+            by_day=defaultdict(list)
+            for n in scans:
+                by_day[n['notice_day']].append(n)
+            for rec in recs:
+                if rec['raw']['notice_day'] in by_day:
+                    rec['raw']['unread_notices']=copy.deepcopy(by_day[rec['raw']['notice_day']])
+            recs+=[listing_record(day,notices) for day,notices in sorted(by_day.items()) if day not in readable_days]
+            current={r['event_id']:r for r in recs}
+            previous_by_id={r['event_id']:r for r in previous.get('records',[])}
+            for url,why in errors.items():
+                ident=document_id(url)
+                if ident in held or ident in scanned_ids: continue     # read before, or a confirmed scan
+                unknown=event(source_id=SOURCE_ID,source_record_id='document:'+ident,
+                              event_type='unknown',status='unknown',npdes_permit=PERMIT,
+                              discharger_name='City of Lima',authority='City of Lima',source_url=url,
+                              fetched_at=attempts[ident]['attempted_at'],parse_error=why,
+                              raw={'state':'OH','notice_label':attempts[ident]['notice'],
+                                  'notice_note':'We could not read the form. Its index date is not used as a discharge date.'})
+                current[unknown['event_id']]=previous_by_id.get(unknown['event_id'],unknown)
+            for old in previous.get('records',[]):
+                rid=old['source_record_id']
+                # a read-failure placeholder ends when its document is read or found to be a scan
+                if rid.startswith('document:') and (document_id(old['source_url']) in held or
+                                                    document_id(old['source_url']) in scanned_ids): continue
+                # a scanned notice's day record ends when a paired form of the same notice is read
+                if rid.endswith(':listing') and (old.get('raw') or {}).get('notice_day') in readable_days: continue
+                current.setdefault(old['event_id'],old)
+            listed_scans=[{k:n[k] for k in ('url','notice_day','kind','label')} for n in scans]
+            if listed is None:      # the index was not read: count the saved notices now due
+                still=[a.get('url') for a in attempts.values() if a.get('next_retry_at') and
+                       datetime.fromisoformat(a['next_retry_at'])<=at]
+            meta={'registry_ids':[SOURCE_ID],'url':URL,'listed':len(listed) if listed is not None else None,
+                  'index_read':listed is not None,'not_read_in_time':len(cut),'notices_held':len(held),'errors':errors,
+                  'scanned_notices':listed_scans,'still_to_read':len(still),
+                  'barriers':[{'barrier':SCANNED,'documents':len(scans),
+                               'note':(f"{_plural(len(scans),'notice')} on the city's CSO activity page "
+                                       f"{'is a scanned image' if len(scans)==1 else 'are scanned images'} with no text "
+                                       "layer, so we cannot read the outfalls, times or volumes. We list each one; where the "
+                                       "paired notice for the same day is readable, that day's records carry the overflow.")}]
+                             if scans else [],
+                  'annual_reports':'Annual reports are separate historical summaries; this feed reads paired event notices.'}
+            parts=[]
+            if still: parts.append(f"{_plural(len(still),'notice')} still to read; the next run resumes")
+            if cut: parts.append(f"{_plural(len(cut),'notice')} not read within the run's time; the next run tries again")
+            if errors: parts.append('Some Lima notices could not be read')
+            if stopped: parts.append(stopped)
+            write_events(SOURCE_ID,list(current.values()),ok=not parts,partial=bool(parts),
+                         error='; '.join(parts) or None,meta=meta,path=out)
+            print(f'{SOURCE_ID}: {len(current)} records; {len(scans)} scanned notices listed; {len(errors)} read errors; '
+                  f'{len(still)} still to read ({clock()-started:.0f} s)',flush=True)
+    except Stopped:
+        pass                    # the stop came while writing; what was read is written
     return int(bool(parts))
 
 
