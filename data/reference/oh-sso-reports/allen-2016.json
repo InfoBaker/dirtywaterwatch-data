@@ -1,0 +1,71 @@
+[
+ {
+  "site": "009",
+  "site_name": "Zurmehly",
+  "date": "3/10/2016",
+  "water": "Ottawa River",
+  "volume": "to be determined by meter",
+  "unit": "gallons",
+  "cause": "Extreme weather",
+  "page": 1,
+  "time_as_printed": "8:45",
+  "time_basis": "The form prints 8:45 without AM or PM; we retain the clock as printed and leave the normalized start at day precision.",
+  "source_text": "3/10/2016 Zurmehly @ 8:45; Ottawa River; extreme weather",
+  "source_fields": [
+   "2a",
+   "2c",
+   "2d4",
+   "2e",
+   "2f",
+   "2h1"
+  ],
+  "site_basis": "County workbook station labels; the five-day form names the same locations.",
+  "excluded_related_sites": "Two other sites are marked UW and are absent from the form location field; no dated discharge is inferred for them."
+ },
+ {
+  "site": "003",
+  "site_name": "Cam Ct",
+  "date": "3/10/2016",
+  "water": "Ottawa River",
+  "volume": "to be determined by meter",
+  "unit": "gallons",
+  "cause": "Extreme weather",
+  "page": 1,
+  "time_as_printed": "9:15",
+  "time_basis": "The form prints 9:15 without AM or PM; we retain the clock as printed and leave the normalized start at day precision.",
+  "source_text": "3/10/2016 Cam Ct @ 9:15; Ottawa River; extreme weather",
+  "source_fields": [
+   "2a",
+   "2c",
+   "2d4",
+   "2e",
+   "2f",
+   "2h1"
+  ],
+  "site_basis": "County workbook station labels; the five-day form names the same locations.",
+  "excluded_related_sites": "Two other sites are marked UW and are absent from the form location field; no dated discharge is inferred for them."
+ },
+ {
+  "site": "006",
+  "site_name": "Shawnee C.C. Siphon",
+  "date": "3/10/2016",
+  "water": "Ottawa River",
+  "volume": "to be determined by meter",
+  "unit": "gallons",
+  "cause": "Extreme weather",
+  "page": 1,
+  "time_as_printed": "10:15",
+  "time_basis": "The form prints 10:15 without AM or PM; we retain the clock as printed and leave the normalized start at day precision.",
+  "source_text": "3/10/2016 Shawnee C.C. Siphon @ 10:15; Ottawa River; extreme weather",
+  "source_fields": [
+   "2a",
+   "2c",
+   "2d4",
+   "2e",
+   "2f",
+   "2h1"
+  ],
+  "site_basis": "County workbook station labels; the five-day form names the same locations.",
+  "excluded_related_sites": "Two other sites are marked UW and are absent from the form location field; no dated discharge is inferred for them."
+ }
+]

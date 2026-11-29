@@ -539,6 +539,10 @@ SOURCES: dict[str, dict] = {
                                     "rainfall_label": lambda raw: "Rainfall before the event" if plain_inches("row.RAINFALL_BEFORE_EVENT")(raw) else None},
     "oh-clyde-cso-notification": {"cause": text("row.cause"), "rainfall_in": plain_inches("row.rain_total_in"),
                                   "rainfall_label": lambda raw: "Total rainfall" if plain_inches("row.rain_total_in")(raw) else None},
+    "oh-operator-sso-reports": {
+        "report_kind": text("report_label"), "cause": text("cause"),
+        "duration_text": with_unit("duration_h", "hours", singular="hour"),
+        "notes": text("time_note")},
     "oh-akron-cso-notifications": {
         "report_kind": text("report_label"),
         "cause": joined(text("cause"), text("dry_weather_reports[].cause"),

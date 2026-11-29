@@ -1,0 +1,42 @@
+[
+ {
+  "date": "2/17/2022",
+  "site": "301",
+  "water": "Kokosing River",
+  "volume": "0.15",
+  "unit": "MG",
+  "page": 4,
+  "estimate_flag": "estimated",
+  "source_text": "2/17/2022 | 301 | Kokosing River | 0.15"
+ },
+ {
+  "date": "2/22/2022",
+  "site": "301",
+  "water": "Kokosing River",
+  "volume": "0.08",
+  "unit": "MG",
+  "page": 4,
+  "estimate_flag": "estimated",
+  "source_text": "2/22/2022 | 301 | Kokosing River | 0.08"
+ },
+ {
+  "date": "3/7/2022",
+  "site": "301",
+  "water": "Kokosing River",
+  "volume": "0.15",
+  "unit": "MG",
+  "page": 4,
+  "estimate_flag": "estimated",
+  "source_text": "3/7/2022 | 301 | Kokosing River | 0.15"
+ },
+ {
+  "date": "6/9/2022",
+  "site": "301",
+  "water": "Kokosing River",
+  "volume": "0.02",
+  "unit": "MG",
+  "page": 4,
+  "estimate_flag": "estimated",
+  "source_text": "6/9/2022 | 301 | Kokosing River | 0.02"
+ }
+]

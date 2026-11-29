@@ -1,0 +1,24 @@
+[
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2025-04-02",
+  "flow_rate_mgd": ".078",
+  "duration_hours": "13.0",
+  "occurrences": "1",
+  "cell": "SHAW. CC !B14:F14",
+  "source_text": "Day 2 | bypass occurrence 1 | flow rate .078 MGD | bypass duration 13.0 hours",
+  "time_basis": "Daily report; the month and year are stated by the county link and file name. The rows do not give clock starts, ends or episode identifiers. FLOW RATE MGD is preserved as a rate, not an event volume."
+ },
+ {
+  "site": "006",
+  "site_name": "Shawnee Country Club",
+  "date": "2025-04-03",
+  "flow_rate_mgd": ".066",
+  "duration_hours": "11.0",
+  "occurrences": "1",
+  "cell": "SHAW. CC !B15:F15",
+  "source_text": "Day 3 | bypass occurrence 1 | flow rate .066 MGD | bypass duration 11.0 hours",
+  "time_basis": "Daily report; the month and year are stated by the county link and file name. The rows do not give clock starts, ends or episode identifiers. FLOW RATE MGD is preserved as a rate, not an event volume."
+ }
+]

@@ -1,0 +1,19 @@
+[
+ {
+  "site": "006",
+  "site_name": "Country Club Siphon",
+  "date": "2019-03-30",
+  "time": "09:00",
+  "end_date": "2019-03-30",
+  "end_time": "16:00",
+  "volume": "51504",
+  "unit": "gallons",
+  "cell": "Sheet1!E12:I12",
+  "source_text": "2019-03-30 | 0.375 to 0.66666666666666663 | 51504 gallons",
+  "site_basis": {
+   "cell": "Sheet1!A11:A14",
+   "source_site_id": "SH05-018",
+   "note": "Country Club Siphon; station 006 in the county bypass workbook."
+  }
+ }
+]
