@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+from contextlib import nullcontext
 import hashlib
 import io
 import logging
@@ -34,8 +35,9 @@ from zoneinfo import ZoneInfo
 
 import requests
 from pypdf.errors import PyPdfError
-from common import (BUILD_DIR, HEADERS, event, error_text, http_get, load_outfall_registry,
+from common import (BUILD_DIR, HEADERS, event, error_detail, error_text, http_get, load_outfall_registry,
                     now_iso, read_json, save_raw, write_events, write_json)
+from ingest.run_limits import DocumentTimeout, Stopped, hard_deadline, is_fetch_error, stop_on_term
 
 SOURCE_ID = 'oh-lima-cso-activity'
 URL = 'https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report'
@@ -341,47 +343,72 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
     for attempt in attempts.values():
         if str(attempt.get('error') or '').startswith('ValueError: Scanned Lima notice'):
             attempt.pop('error'); attempt['scanned']=True
+        # a saved request that got no document is tried again the next day, whenever it was saved
+        if is_fetch_error(attempt.get('error')) and not attempt.get('sha256') and attempt.get('attempted_at'):
+            day=(datetime.fromisoformat(attempt['attempted_at'].replace('Z','+00:00'))+timedelta(days=1)).isoformat()
+            if not attempt.get('next_retry_at') or attempt['next_retry_at']>day: attempt['next_retry_at']=day
     at=datetime.fromisoformat(now.replace('Z','+00:00'))
+    stopped=None
     try:
-        r=get(URL);r.raise_for_status(); page=r.text; listed=links(page)
+        with (nullcontext() if force else hard_deadline(budget,'the notice index')):
+            r=get(URL);r.raise_for_status(); page=r.text; listed=links(page)
     except (requests.RequestException,ValueError) as e:
         write_events(SOURCE_ID,[],ok=False,error=error_text(e),path=out);return 1
+    except DocumentTimeout as e:
+        write_events(SOURCE_ID,[],ok=False,error=error_detail(e),path=out);return 1
+    except Stopped:
+        write_events(SOURCE_ID,[],ok=False,error='The run was stopped by a signal',path=out);return 1
     registry=load_outfall_registry()
     # New notices first (within the run budget), then the weekly rechecks that are due, oldest first and only a few
     # per run, so a week's rechecks are spread over the hourly runs instead of falling due together.
     new,due=[],[]
     for url,info in listed.items():
         ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{})
-        if not force and not old and not attempt:
-            new.append((url,info));continue
         if not force and attempt.get('next_retry_at') and at < datetime.fromisoformat(attempt['next_retry_at']):
             continue
+        # never read (no form held, no confirmed scan; perhaps a failed try): read like a new notice, within the
+        # run's budget, not in the few seconds of weekly rechecks
+        if not force and not old and not attempt.get('scanned'):
+            new.append((url,info));continue
         if old and not force and not attempt and (at-
                  datetime.fromisoformat(old['fetched_at'].replace('Z','+00:00'))).total_seconds()<7*86400: continue
         due.append((attempt.get('next_retry_at') or (old or {}).get('fetched_at') or '',url,info))
     still=[];rechecked=0
     queue=[(url,info,True) for url,info in new]+[(url,info,False) for _,url,info in sorted(due,key=lambda d:d[0])]
-    for url,info,fresh in queue:
-        spent=clock()-started
-        if not force and fresh and spent>=budget:
+    for i,(url,info,fresh) in enumerate(queue):
+        spent=clock()-started;left=budget-spent
+        if not force and fresh and left<=0:
             still.append(url);continue
-        if not force and not fresh and (rechecked>=REVISITS_PER_RUN or spent>=REVISIT_BUDGET_S):
+        if not force and not fresh and (rechecked>=REVISITS_PER_RUN or spent>=REVISIT_BUDGET_S or left<=0):
             continue
         rechecked+=not fresh
-        ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{});digest=None
+        ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{});digest=None;doc=None
         retry=(at+timedelta(days=7)).isoformat()
         try:
-            r=get(url);r.raise_for_status();digest=hashlib.sha256(r.content).hexdigest()
-            if not force and digest==attempt.get('sha256') and (attempt.get('scanned') or (old and not attempt.get('error'))):
-                # the same bytes as the last read: nothing to parse again
-                attempts[ident]={**attempt,'checked_at':now,'next_retry_at':retry};continue
-            save_raw(SOURCE_ID,r.content,ident+'.pdf')
-            doc=form(r.content,info,url,now)
-            records([doc],registry) # validate before replacing saved evidence
-            if old and old.get('rows')!=doc['rows']:
-                state.setdefault('revisions',{}).setdefault(ident,[]).append(old)
-            held[ident]=merge_notice(old,doc)
-            attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest}
+            # the run's budget bounds the request and the read of a notice already started, not only its start
+            with (nullcontext() if force else hard_deadline(left,'reading the notice')):
+                r=get(url);r.raise_for_status();content=r.content;digest=hashlib.sha256(content).hexdigest()
+                unchanged=(not force and digest==attempt.get('sha256') and
+                           (attempt.get('scanned') or (old and not attempt.get('error'))))
+                if not unchanged:
+                    save_raw(SOURCE_ID,content,ident+'.pdf')    # kept even when the form cannot be read
+                    doc=form(content,info,url,now)
+                    records([doc],registry) # validate before replacing saved evidence
+            if unchanged:
+                # the same bytes as the last read: nothing to parse again; a failed recheck before it is over
+                attempts[ident]={**{k:v for k,v in attempt.items() if k not in ('error','recheck_error','recheck_failed_at')},
+                                 'checked_at':now,'next_retry_at':retry}
+            else:
+                if old and old.get('rows')!=doc['rows']:
+                    state.setdefault('revisions',{}).setdefault(ident,[]).append(old)
+                held[ident]=merge_notice(old,doc)
+                attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest}
+        except Stopped:
+            stopped='The run was stopped by a signal'
+            still+=[u for u,_,f in queue[i:] if f]
+            break
+        except DocumentTimeout:
+            if fresh: still.append(url)       # not read in this run's time: the next run reads it first
         except ScannedNotice:
             attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest,'scanned':True,
                              'url':url,'notice':info}
@@ -389,11 +416,18 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
             errors[url]=error_text(e)
             if isinstance(e,requests.RequestException) and digest is None:
                 retry=(at+timedelta(days=1)).isoformat()    # not fetched: tried again the next day, not in a week
-            attempts[ident]={'attempted_at':now,'next_retry_at':retry,
-                             'error':errors[url],'url':url,'notice':info,**({'sha256':digest} if digest else {})}
+            if attempt.get('scanned'):
+                # a failed recheck is not a correction: the confirmed scan (its notice, digest and time) stands, and
+                # the failure is kept beside it until a recheck succeeds
+                attempts[ident]={**attempt,'recheck_error':errors[url],'recheck_failed_at':now,'next_retry_at':retry}
+            else:
+                attempts[ident]={'attempted_at':now,'next_retry_at':retry,
+                                 'error':errors[url],'url':url,'notice':info,**({'sha256':digest} if digest else {})}
+        write_json(state_path,state)      # the checkpoint: a stop after this loses no notice already read
     # Deferred failures remain visible even if a partial index omits their links.
     for attempt in attempts.values():
-        if attempt.get('error'): errors.setdefault(attempt['url'],attempt['error'])
+        if attempt.get('error') or attempt.get('recheck_error'):
+            errors.setdefault(attempt['url'],attempt.get('error') or attempt['recheck_error'])
     write_json(state_path,state)
     recs=records(list(held.values()),registry)
     scans=scanned_notices(attempts)
@@ -410,7 +444,7 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
     previous_by_id={r['event_id']:r for r in previous.get('records',[])}
     for url,why in errors.items():
         ident=document_id(url)
-        if ident in held: continue
+        if ident in held or ident in scanned_ids: continue     # read before, or a confirmed scan
         unknown=event(source_id=SOURCE_ID,source_record_id='document:'+ident,
                       event_type='unknown',status='unknown',npdes_permit=PERMIT,
                       discharger_name='City of Lima',authority='City of Lima',source_url=url,
@@ -439,6 +473,7 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
     parts=[]
     if still: parts.append(f"{_plural(len(still),'notice')} still to read; the next run resumes")
     if errors: parts.append('Some Lima notices could not be read')
+    if stopped: parts.append(stopped)
     write_events(SOURCE_ID,list(current.values()),ok=not parts,partial=bool(parts),
                  error='; '.join(parts) or None,meta=meta,path=out)
     print(f'{SOURCE_ID}: {len(current)} records; {len(scans)} scanned notices listed; {len(errors)} read errors; '
@@ -449,6 +484,7 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.mon
 def main(argv=None):
     p=argparse.ArgumentParser();p.add_argument('--out');p.add_argument('--force',action='store_true');a=p.parse_args(argv)
     out=Path(a.out) if a.out else None
+    stop_on_term()      # the feed cap's SIGTERM: write what is held, partial, before the KILL
     return run(out,out.with_suffix('.state.json') if out else STATE,force=a.force)
 
 

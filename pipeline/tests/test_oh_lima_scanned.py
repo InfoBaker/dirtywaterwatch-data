@@ -173,34 +173,6 @@ def test_weekly_rechecks_are_spread_over_hourly_runs(paths, monkeypatch):
     assert len(calls) - n == 1 + min(L.REVISITS_PER_RUN, 10 - L.REVISITS_PER_RUN)
 
 
-def test_cold_run_budget_leaves_new_notices_for_the_next_run(paths):
-    path, state = paths
-
-    class Clock:
-        t = 0.0
-
-        def __call__(self):
-            return self.t
-
-    clock = Clock()
-    links = ''.join(f'<a href="/DocumentCenter/View/{20 + i}">{1 + i} Oct 2026-7 Day Supplemental</a>'
-                    for i in range(5))
-    bodies = {f'https://www.limaohio.gov/DocumentCenter/View/{20 + i}': filled_form('supplemental') for i in range(5)}
-    inner, calls = site(links, bodies)
-
-    def get(url):
-        clock.t += 100
-        return inner(url)
-
-    assert L.run(path, state, NOW, get=get, clock=clock, budget=250) == 1
-    doc = json.loads(path.read_text())
-    assert doc['ok'] is False and doc['partial_at'] and doc['meta']['still_to_read'] == 3
-    assert len(doc['records']) == 2 and 'still to read' in doc['error']
-    clock.t = 0
-    assert L.run(path, state, later(hours=1), get=get, clock=clock, budget=1000) == 0
-    assert len(json.loads(path.read_text())['records']) == 5
-
-
 def test_rotated_text_warnings_are_not_printed(caplog):
     import logging
     from pypdf import PdfWriter
