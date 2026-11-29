@@ -642,6 +642,30 @@ def test_proxy_contact_form_is_not_mistaken_for_gate_mid_stream(http):
     assert not state.barrier('agency.example.gov')
 
 
+@pytest.mark.parametrize('script', [b'/cdn-cgi/challenge-platform/scripts/jsd/main.js',
+                                    b'/_Incapsula_Resource?SWJIYLWA=synthetic'])
+@pytest.mark.parametrize('first', ['direct', 'proxy'])
+def test_protection_script_on_a_long_page_is_not_a_gate_mid_stream(http, script, first):
+    # Run 46224585867: the script tag sits in the head of every page the service serves; the page's text comes later.
+    h, state = http
+    body = (b'<html><head><title>Overflow reports</title><script src="' + script + b'"></script></head><body><!--'
+            + b' ' * (h.CHUNK * 2) + b'--><main>' + b'<p>Overflow at outfall 003 to the river, start and end times listed.</p>' * 10
+            + b'</main></body></html>')
+    answers = [response(body=body)] if first == 'direct' else [requests.ConnectTimeout(), response(body=body)]
+    get = getter(*answers)
+    assert common.http_get(URL, get=get).content == body
+    assert not state.barrier('agency.example.gov')
+    assert h.take_barriers() == []
+
+
+def test_protection_script_alone_on_an_empty_page_is_a_gate(http):
+    h, state = http
+    get = getter(response(200, b'<html><head><script src="/_Incapsula_Resource?SWJIYLWA=x"></script></head><body></body></html>'))
+    with pytest.raises(h.BotCheck, match='bot check at agency.example.gov'):
+        common.http_get(URL, get=get)
+    assert state.barrier('agency.example.gov')
+
+
 @pytest.mark.parametrize('routes,expected_route,barrier', [
     (['datacenter'], 'proxy-datacenter', False),
     (['isp', 'datacenter'], 'proxy-isp', False),

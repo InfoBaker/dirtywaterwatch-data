@@ -189,14 +189,20 @@ def _retry_error(error):
 
 _BOT = re.compile(
     rb'<title[^>]*>[^<]*(?:just a moment|captcha|human verification|attention required|security check)|'
-    rb'just a moment\.\.\.|incapsula incident id|/_Incapsula_Resource|'
-    rb'cf-chl-|/cdn-cgi/challenge-platform/|'
+    rb'just a moment\.\.\.|incapsula incident id|'
+    rb'cf-chl-|_cf_chl_opt|/cdn-cgi/challenge-platform/h/[a-z]/orchestrate/(?:chl_page|jsch|managed)|'
     rb'(?:verify|verifying|confirm) (?:that )?you are (?:a )?human|'
     rb'(?:complete|solve|enter) (?:the |a )?captcha|'
     rb'please complete (?:the |a )?security check|'
     rb'enable javascript and cookies to continue|awswaf.*challenge|'
     rb'aws-waf-(?:captcha|challenge)|AwsWafIntegration|'
     rb'awswaf\.com/(?:[^\s"<>]*/)?(?:captcha|challenge)\.js', re.I | re.S)
+# Scripts a protection service adds to every page it serves, ordinary pages included: Cloudflare's JavaScript
+# detections (/cdn-cgi/challenge-platform/scripts/jsd/main.js) and Incapsula's /_Incapsula_Resource script.
+# Run 46224585867 (2026-11-29) read them as bot checks on full agency pages (Metropolitan Council, Nevada OSE,
+# Missouri DNR, Austin Water, Exeter); they mark a gate only on a complete page with almost no visible text,
+# such as Incapsula's interstitial (a script and an iframe). The challenge pages themselves are recognized above.
+_BOT_SCRIPT = re.compile(rb'/cdn-cgi/challenge-platform/|/_Incapsula_Resource', re.I)
 
 
 class _ChallengePage(HTMLParser):
@@ -205,6 +211,7 @@ class _ChallengePage(HTMLParser):
         super().__init__()
         self.stack = []
         self.outside = []
+        self.visible = []   # all text a reader sees, forms and page chrome included (ASP.NET wraps a page in a form)
         self.title = []
         self.widget = False
         self.contact_fields = False
@@ -230,8 +237,15 @@ class _ChallengePage(HTMLParser):
             self.widget = True
         if 'title' in self.stack:
             self.title.append(data)
-        elif not {'head', 'script', 'style', 'noscript', 'form', 'nav', 'header', 'footer'}.intersection(self.stack):
+            return
+        if not {'head', 'script', 'style', 'noscript', 'template'}.intersection(self.stack):
+            self.visible.append(data)
+        if not {'head', 'script', 'style', 'noscript', 'form', 'nav', 'header', 'footer'}.intersection(self.stack):
             self.outside.append(data)
+
+    def is_script_gate(self, complete=True):
+        """A protection script on a complete page that shows almost nothing else: an interstitial."""
+        return complete and len(' '.join(self.visible).split()) <= 40
 
     def is_gate(self, complete=True):
         if not self.widget:
@@ -253,11 +267,12 @@ def _bot(response, body=b'', *, complete=True):
             or bool(_BOT.search(body))):
         return True
     # Explicit gate titles plus widgets remain recognizable in a prefix; dominance needs a complete page.
-    if not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
+    script = bool(_BOT_SCRIPT.search(body))
+    if not script and not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
         return False
     page = _ChallengePage()
     page.feed(body.decode('utf-8', errors='replace'))
-    return page.is_gate(complete)
+    return page.is_gate(complete) or (script and page.is_script_gate(complete))
 
 
 class ProxyState:
