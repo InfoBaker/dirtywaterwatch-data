@@ -737,6 +737,16 @@ PUBLIC_FEED_META = {"credit", "disclaimer", "terms", "attribution", "license", "
                     "cadence", "poll_cadence", "time_note", "timezone", "timezone_note", "window", "since",
                     # what a feed reads but does not show, counted (ingest/fl_dep_pnp.py left_out_meta)
                     "left_out", "listed_without_status", "left_out_note"}
+
+
+def public_feed_meta(meta: dict) -> dict:
+    """Publish the metadata allowlist and only the two supported proxy route labels."""
+    out = {k: v for k, v in meta.items() if k in PUBLIC_FEED_META}
+    if meta.get("fetch_route") in ("proxy-datacenter", "proxy-isp"):
+        out["fetch_route"] = meta["fetch_route"]
+    return out
+
+
 INTERNAL_WORDING = re.compile(r"\bowner(?:'s|s)?\b|\bdocs/|(?<![\w.-])research/|\bfixture|\bcoordinator", re.I)  # "ownership" in a quoted term is fine
 ARCGIS_OWNER = re.compile(r"\s*\((?:[^()]*\bArcGIS\b[^()]*\bowner\b[^()]*)\)", re.I)
 
@@ -2079,7 +2089,7 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     feeds = []
     for sid, h in sorted(health.items()):
         f = files.get(sid) or {}
-        meta_pub = {k: v for k, v in (f.get("meta") or {}).items() if k in PUBLIC_FEED_META}
+        meta_pub = public_feed_meta(f.get("meta") or {})
         feeds.append({**h, "file": f.get("file"), "meta": meta_pub,
                       "raw_fields": feed_raw_fields(sid, h, registry),
                       "waters_covered": sum(1 for w in st["waters"].values() if sid in w["covered_by"])})

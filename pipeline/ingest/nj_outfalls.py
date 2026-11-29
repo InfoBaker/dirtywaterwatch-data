@@ -40,6 +40,7 @@ from datetime import UTC, datetime, timedelta
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, now_iso, read_json, save_raw, write_json
 from common import error_text
 from ingest import nj_waters
@@ -126,7 +127,7 @@ def fetch() -> tuple[dict | None, str | None]:
     err = None
     for i in range(3):
         try:
-            r = requests.get(LAYER + "/query", params=params, headers=HEADERS, timeout=120)
+            r = http_get(LAYER + "/query", get=requests.get, params=params, headers=HEADERS, timeout=120)
             r.raise_for_status()
             js = r.json()
             if not isinstance(js.get("features"), list):

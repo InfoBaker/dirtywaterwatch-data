@@ -82,6 +82,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
 from ingest.de_dnrec_derns import scrub
@@ -674,16 +675,16 @@ def run(args) -> int:
         beach = hab = table = swim = None
         ok_b = ok_h = ok_s = True
         try:
-            r = requests.get(SWIM_LAYER, headers=HEADERS, timeout=TIMEOUT)
+            r = http_get(SWIM_LAYER, source_id=SWIM_ID, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             r.raise_for_status()
-            c = requests.get(SWIM_COUNT, headers=HEADERS, timeout=TIMEOUT)
+            c = http_get(SWIM_COUNT, source_id=SWIM_ID, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             c.raise_for_status()
             swim = safe_features(check_swim(r.json(), c.json()), "geometry", SWIM_FIELDS)
         except Exception as e:                         # any failure of this read is its own (Astra P1-3)
             ok_s, swim = False, None
             write_events(SWIM_ID, [], ok=False, error=f"{error_text(e)}", meta=SWIM_META, path=args.out_swim)
         try:
-            r = requests.get(BEACH_LAYER, headers=HEADERS, timeout=TIMEOUT)
+            r = http_get(BEACH_LAYER, source_id=BEACH_ID, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             r.raise_for_status()
             beach = check_layer(r.json(), ("STAT", "ADVISORY"))
             if not beach:
@@ -692,10 +693,10 @@ def run(args) -> int:
             ok_b = False
             write_events(BEACH_ID, [], ok=False, error=f"{error_text(e)}", meta=BEACH_META)
         try:
-            r = requests.get(HAB_LAYER, headers=HEADERS, timeout=TIMEOUT)
+            r = http_get(HAB_LAYER, source_id=HAB_ID, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             r.raise_for_status()
             hab = check_layer(r.json(), ("NAME", "Date", "Advisory_Tier"))
-            p = requests.get(HAB_PAGE, headers=HEADERS, timeout=TIMEOUT)
+            p = http_get(HAB_PAGE, source_id=HAB_ID, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
             p.raise_for_status()
             table = safe_table(hab_table(p.text))
             if table is None:

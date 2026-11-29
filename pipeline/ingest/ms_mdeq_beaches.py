@@ -44,6 +44,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 
@@ -58,7 +59,7 @@ MIN_RATIO = 0.5
 
 
 def query(layer: int, fields: list[str], geometry: bool) -> bytes:
-    r = requests.get(f"{LAYER}/{layer}/query", headers=HEADERS, timeout=60, params={
+    r = http_get(f"{LAYER}/{layer}/query", get=requests.get, headers=HEADERS, timeout=60, params={
         "where": "1=1", "outFields": ",".join(fields), "returnGeometry": "true" if geometry else "false",
         "outSR": 4326, "geometryPrecision": 5, "f": "json"})
     r.raise_for_status()

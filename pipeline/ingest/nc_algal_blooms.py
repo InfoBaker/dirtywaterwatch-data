@@ -52,6 +52,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, path_notes_to_meta, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -154,7 +155,7 @@ def point(g: dict) -> tuple[float | None, float | None]:
 def query(sess: requests.Session, url: str, fields: list[str], oid: str, source: str) -> list[dict]:
     feats, offset = [], 0
     while True:
-        r = sess.get(f"{url}/query", params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json",
+        r = http_get(f"{url}/query", get=sess.get, params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json",
                                               "orderByFields": oid, "resultOffset": offset, "resultRecordCount": 2000},
                      timeout=(15, 90))
         r.raise_for_status()

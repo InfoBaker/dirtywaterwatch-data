@@ -70,6 +70,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail
 
@@ -339,7 +340,7 @@ def records(state: dict, outfalls: list[dict] | None = None) -> list[dict]:
 # ---------------------------------------------------------------- run
 
 def fetch() -> str:
-    r = requests.get(URL, headers=HEADERS, timeout=120)
+    r = http_get(URL, get=requests.get, headers=HEADERS, timeout=120)
     r.raise_for_status()
     return r.text
 

@@ -59,6 +59,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, now_iso, parse_volume_gal, read_json, save_raw, scrub_text, \
     strip_house_numbers, write_events, write_json
 from common import error_detail
@@ -346,7 +347,7 @@ def incomplete_revision(cur: dict | None, art: dict, url: str, at: str) -> str |
 
 
 def get(url: str) -> str:
-    r = requests.get(url, headers=HEADERS, timeout=(20, 120))
+    r = http_get(url, get=requests.get, headers=HEADERS, timeout=(20, 120))
     r.raise_for_status()
     return r.text
 

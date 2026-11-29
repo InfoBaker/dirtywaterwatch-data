@@ -79,9 +79,11 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, DATA_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw,
                     scrub_text, write_events, write_json)
 from common import error_detail, error_text
+from http_fallback import take_barriers, take_route, validate_url
 
 SOURCE_ID = "notification-pages"
 REGISTER = DATA_DIR / "notice-channels.json"
@@ -744,6 +746,8 @@ def observe(snap: dict | None, res: dict, lines_full: list[str], ignore: list[st
     error, parse_error, last_modified, seed}. Returns (snapshot, change) where change is None (no change),
     {"baseline": True, ...} for the first good snapshot, {"added", "removed", ...} for a change of text, or
     {"unreachable": True} for a failed fetch (the last good snapshot stays)."""
+    if res.get("final_url"):
+        validate_url(res["final_url"])
     snap = dict(snap or {})
     at = res["at"]
     snap.setdefault("first_fetch_at", at)
@@ -1149,6 +1153,7 @@ def pages_of(channels: list[dict]) -> dict[str, dict]:
         if not r.get("monitored"):
             continue
         for u in r.get("urls") or []:
+            validate_url(u)
             p = pages.setdefault(u, {"url": u, "page_id": page_id(u), "method": r["method"], "rows": [], "ignore": [],
                                      "browser": False, "every_hours": None, "seeds": None, "entries": [],
                                      "cfg": {"status_patterns": [], "dated_lines_are_notices": False,
@@ -1189,7 +1194,7 @@ def fetch(url: str, browser: bool = False) -> dict:
     at = now_iso()
     hdr = dict(BROWSER_HEADERS if browser else HEADERS)
     try:
-        r = requests.get(url, headers=hdr, timeout=TIMEOUT, allow_redirects=True)
+        r = http_get(url, get=requests.get, source_id=SOURCE_ID, headers=hdr, timeout=TIMEOUT, allow_redirects=True)
     except Exception as e:
         return {"at": at, "ok": False, "http_status": None, "error": f"{error_text(e)}"[:300], "body": b""}
     ok = 200 <= r.status_code < 300 and bool(r.content)
@@ -1242,8 +1247,18 @@ def run(channels: list[dict], now: datetime | None = None, fetcher=fetch, store:
             s, seeded_changes[u] = seed_snapshot(p, root)
         snaps[u] = s
     todo = [u for u, p in pages.items() if fetch_pages and due(snaps.get(u), p["every_hours"], now)]
+
+    def fetch_with_transport(url):
+        # ContextVar updates stay in this worker. Consume each result's metadata here, before thread reuse.
+        result = fetcher(url, pages[url]["browser"])
+        return result, take_route(SOURCE_ID), take_barriers(SOURCE_ID)
+
     with ThreadPoolExecutor(max_workers=6) as ex:
-        results = dict(zip(todo, ex.map(lambda u: fetcher(u, pages[u]["browser"]), todo)))
+        fetched = list(ex.map(fetch_with_transport, todo))
+    results = dict(zip(todo, (item[0] for item in fetched)))
+    routes = {item[1] for item in fetched}
+    fetch_route = next((tier for tier in ('proxy-isp', 'proxy-datacenter') if tier in routes), None)
+    fetch_barriers = sorted({message for item in fetched for message in item[2]})
     store_records = read_json(store / "records.json", {}) or {}
     generic = set()
     for u, p in pages.items():                                 # the shared sites' own wording is never a notice
@@ -1313,6 +1328,7 @@ def run(channels: list[dict], now: datetime | None = None, fetcher=fetch, store:
         write_json(store / "records.json", store_records)
         write_json(store / "health.json", health)
     return {"records": list(store_records.values()), "health": health, "snaps": snaps, "stats": stats,
+            "fetch_route": fetch_route, "fetch_barriers": fetch_barriers,
             "results": {u: {k: v for k, v in r.items() if k != "body"} for u, r in results.items()}}
 
 
@@ -1385,6 +1401,10 @@ def main(argv=None) -> int:
             "time_precision": "day", "label": "dated notices found on public notification pages"}
     down = [u for u, r in out["results"].items() if not r["ok"]]
     err = (f"{len(down)} of {len(out['results'])} pages unreachable" if down else None)
+    if out.get("fetch_route"):
+        meta["fetch_route"] = out["fetch_route"]
+    if out.get("fetch_barriers"):
+        err = "; ".join([*out["fetch_barriers"], *([err] if err else [])])
     all_down = bool(out["results"]) and len(down) == len(out["results"])
     write_events(SOURCE_ID, recs, ok=not all_down, error=err, meta=meta)
     s = out["stats"]

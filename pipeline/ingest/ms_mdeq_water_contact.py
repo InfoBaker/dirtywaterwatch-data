@@ -70,6 +70,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 
@@ -323,7 +324,7 @@ def run(feed: bytes, pages: dict[str, str | None], prev: list[dict], at: str) ->
 
 
 def fetch() -> tuple[bytes, dict[str, str | None]]:
-    r = requests.get(FEED, headers=HEADERS, timeout=60)
+    r = http_get(FEED, get=requests.get, headers=HEADERS, timeout=60)
     r.raise_for_status()
     save_raw(SOURCE_ID, safe_feed(r.content), "json")
     pages = {}
@@ -331,7 +332,7 @@ def fetch() -> tuple[bytes, dict[str, str | None]]:
         k, waters = kind(it["title"])
         if k == "issue" and it["link"] and not all(re.search(r"\bbeach\b", w, re.I) for w in waters):
             try:
-                p = requests.get(it["link"], headers=HEADERS, timeout=60)
+                p = http_get(it["link"], get=requests.get, headers=HEADERS, timeout=60)
                 pages[it["link"]] = p.text if p.ok else None
             except requests.RequestException:
                 pages[it["link"]] = None

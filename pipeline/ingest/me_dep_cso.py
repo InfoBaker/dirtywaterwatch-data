@@ -52,6 +52,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import (DATA_DIR, BUILD_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw,
                     write_events, write_json)
 from common import error_text
@@ -166,7 +167,7 @@ def load_report(rep: dict) -> dict:
 def fetch_layer() -> tuple[list[dict], str, str | None]:
     """(features, how, error). On failure the research copy stands in for slug matching only."""
     try:
-        r = requests.get(QUERY, headers=HEADERS, timeout=90)
+        r = http_get(QUERY, get=requests.get, headers=HEADERS, timeout=90)
         r.raise_for_status()
         js = r.json()
         if not isinstance(js, dict) or not js.get("features"):

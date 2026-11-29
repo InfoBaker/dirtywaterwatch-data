@@ -101,6 +101,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, strip_house_numbers,
                     write_events)
 from common import error_detail, error_text
@@ -552,7 +553,7 @@ def slug(s: str | None) -> str:
 
 def fetch_safe(sess: requests.Session, prev: dict[str, dict]) -> dict:
     """The feed and the pages of the advisories not yet read (or updated since), as the safe document data/raw keeps."""
-    r = sess.get(FEED, headers=HEADERS, timeout=TIMEOUT)
+    r = http_get(FEED, get=sess.get, headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
     its = items(r.content)
     pages = {}
@@ -565,7 +566,7 @@ def fetch_safe(sess: requests.Session, prev: dict[str, dict]) -> dict:
             pages[it["node"]] = oraw["_page"]          # unchanged since the last read
             continue
         try:
-            p = sess.get(it["link"], headers=HEADERS, timeout=TIMEOUT)
+            p = http_get(it["link"], get=sess.get, headers=HEADERS, timeout=TIMEOUT)
             p.raise_for_status()
             pages[it["node"]] = page_lines(p.content)
         except requests.RequestException:

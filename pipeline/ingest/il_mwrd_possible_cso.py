@@ -53,6 +53,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import il_mwrd as M
@@ -94,7 +95,7 @@ def iso(dt: datetime | None) -> str | None:
 
 
 def fetch() -> tuple[dict, bytes]:
-    r = requests.get(LAYER + "/query", headers=HEADERS, timeout=60,
+    r = http_get(LAYER + "/query", get=requests.get, headers=HEADERS, timeout=60,
                      params={"where": "1=1", "outFields": ",".join(FIELDS), "outSR": 4326, "returnGeometry": "true",
                              "f": "json"})
     r.raise_for_status()

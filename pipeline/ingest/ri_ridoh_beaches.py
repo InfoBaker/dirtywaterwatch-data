@@ -43,6 +43,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, RAW_DIR, event, now_iso, path_notes_to_meta, read_json, save_raw, write_events, write_json
 from common import error_detail
 from ingest import ri_waters
@@ -127,8 +128,8 @@ def load_beaches(session: requests.Session) -> list[dict]:
     if not fresh:
         try:
             q = {"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json", "resultRecordCount": 2000}
-            pts = session.get(f"{BV}/0/query", params=q, timeout=60).json()
-            ml = session.get(f"{BV}/5/query", params={**q, "outSR": None}, timeout=60).json()
+            pts = http_get(f"{BV}/0/query", get=session.get, params=q, timeout=60).json()
+            ml = http_get(f"{BV}/5/query", get=session.get, params={**q, "outSR": None}, timeout=60).json()
             if "features" not in pts or "features" not in ml:
                 raise ValueError(str(pts)[:200])
             cached = {"fetched_at": now_iso(), "url": BV, "points": pts["features"], "masterlist": ml["features"]}
@@ -215,7 +216,7 @@ def waters_for(name: str, town: str, lat, lon) -> tuple[list[str], str, dict]:
 
 def fetch_sheet(session: requests.Session, which: str) -> tuple[list[dict], str]:
     url = SHEET_URL.format(key=KEY, gid=GIDS[which])
-    r = session.get(url, timeout=60)
+    r = http_get(url, get=session.get, timeout=60)
     r.raise_for_status()
     if "text/csv" not in r.headers.get("Content-Type", "") and r.text.lstrip().startswith("<"):
         raise ValueError(f"{which} sheet did not return CSV (sharing changed?)")

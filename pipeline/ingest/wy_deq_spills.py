@@ -110,6 +110,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, NAME_REMOVED, ROOT, event, now_iso, path_notes_to_meta,
                     read_json, save_raw, scrub_text, write_events, write_json)
 from common import error_detail, error_text
@@ -663,7 +664,7 @@ def check_count(rows: list[dict], last_complete: int | None) -> None:
 
 def fetch() -> bytes:
     """One ordinary request: no retry loop (the host is slow; the next run tries again)."""
-    r = requests.get(URL, headers=HEADERS, timeout=TIMEOUT)
+    r = http_get(URL, get=requests.get, headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
     ctype = (r.headers.get("content-type") or "").lower()
     if "csv" not in ctype and "text/plain" not in ctype and "octet-stream" not in ctype:

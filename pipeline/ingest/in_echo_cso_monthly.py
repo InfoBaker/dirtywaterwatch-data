@@ -80,6 +80,7 @@ import requests
 
 import common
 import zones
+from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 
 SOURCE_ID = "in-echo-dmr-cso"
@@ -180,7 +181,7 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
     err = "not tried"
     for i in range(3):
         try:
-            r = requests.get(URL, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
             js = r.json()
             msg = str(((js.get("Results") or {}).get("Error") or {}).get("ErrorMessage") or "")

@@ -44,6 +44,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, read_json, save_raw, write_events
 from common import error_detail
 from ingest import pa_waters
@@ -192,7 +193,7 @@ def main(argv=None) -> int:
     prev = read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
     map_err = None
     try:
-        r = sess.get(MAP_URL, timeout=60)
+        r = http_get(MAP_URL, get=sess.get, timeout=60)
         r.raise_for_status()
         markers = parse_map(r.text)
         if not markers:
@@ -204,7 +205,7 @@ def main(argv=None) -> int:
         markers = (prev.get("meta") or {}).get("markers") or {}
     url, params = report_url(d0, d1)
     try:
-        r = sess.get(url, params=params, timeout=120)
+        r = http_get(url, get=sess.get, params=params, timeout=120)
         r.raise_for_status()
         rows = parse_report(r.text)
         if "reportCreated" not in r.text:

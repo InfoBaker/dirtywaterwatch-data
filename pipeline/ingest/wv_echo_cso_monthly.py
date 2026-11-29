@@ -59,6 +59,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_text
 
@@ -116,7 +117,7 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
     err = "not asked"
     for i in range(3):
         try:
-            r = requests.get(URL, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
             res = r.json().get("Results") or {}
             msg = str(res.get("Message") or "")

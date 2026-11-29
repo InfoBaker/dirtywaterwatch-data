@@ -76,6 +76,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, HEADERS, RAW_DIR, ROOT, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, strip_personal, write_events, write_json)
 from common import error_detail
@@ -218,7 +219,7 @@ def load_rigis(session: requests.Session) -> dict:
     fresh = cached and datetime.fromisoformat(cached["fetched_at"].replace("Z", "+00:00")) > datetime.now(UTC) - timedelta(days=30)
     if not fresh:
         try:
-            r = session.get(RIGIS_URL, params={"where": "1=1", "outFields": "OF_,STATUS", "outSR": 4326,
+            r = http_get(RIGIS_URL, get=session.get, params={"where": "1=1", "outFields": "OF_,STATUS", "outSR": 4326,
                                                "f": "json", "resultRecordCount": 2000}, timeout=60)
             r.raise_for_status()
             js = r.json()
@@ -533,7 +534,7 @@ def read_worker_inbox(since: str | None, now: str, reader=None) -> tuple[dict | 
 def read_worker_live(session: requests.Session) -> tuple[dict | None, str | None]:
     from inbox import category_of
     try:
-        r = session.get(LIVE_URL, timeout=30)
+        r = http_get(LIVE_URL, get=session.get, timeout=30)
         r.raise_for_status()
         return worker_from_live(r.json()), None
     except Exception as e:  # noqa: BLE001 - kept as a fixed category (review 2026-11-18 P1-3)
@@ -543,7 +544,7 @@ def read_worker_live(session: requests.Session) -> tuple[dict | None, str | None
 # ---------------------------------------------------------------- fetch and state
 
 def fetch(session: requests.Session, url: str):
-    r = session.get(url, timeout=45)
+    r = http_get(url, get=session.get, timeout=45)
     r.raise_for_status()
     data = r.json()
     if not isinstance(data, list):

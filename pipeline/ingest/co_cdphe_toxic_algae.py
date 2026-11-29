@@ -57,6 +57,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 from ingest.mountain_scrub import scrub
@@ -300,7 +301,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             text = Path(argv[argv.index("--file") + 1]).read_text(encoding="utf-8-sig")
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=90)
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=90)
             r.raise_for_status()
             text = r.content.decode("utf-8-sig")
             save_raw(SOURCE_ID, scrubbed_csv(text), "csv")

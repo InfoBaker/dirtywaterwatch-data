@@ -45,6 +45,7 @@ from datetime import date, datetime, timedelta
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events
 from common import error_detail, error_text
 
@@ -269,7 +270,7 @@ def main(argv=None) -> int:
     path = EVENTS_DIR / f"{SOURCE_ID}.json"
     prev = read_json(path, {}) or {}
     try:
-        r = requests.get(URL, headers=HEADERS, timeout=60)
+        r = http_get(URL, get=requests.get, headers=HEADERS, timeout=60)
         r.raise_for_status()
         rows, bad = parse(r.content.decode("utf-8-sig", "replace"))
     except (requests.RequestException, ValueError) as e:

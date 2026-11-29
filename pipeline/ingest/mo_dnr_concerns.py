@@ -59,6 +59,7 @@ from pathlib import Path
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest import nh_pdftext
@@ -402,11 +403,11 @@ def run(reports: list[tuple[bytes, dict]], prev: list[dict], at: str,
 def fetch(prev: list[dict], read: list | None = None) -> list[tuple[bytes, dict]]:
     """Every report the Commission's page links whose PDF (by URL and "Last revised") was not read before."""
     seen = {(r["source_url"], r["raw"].get("page_last_revised")) for r in prev} | set(map(tuple, read or []))
-    idx = requests.get(INDEX, headers=HEADERS, timeout=(20, 120))
+    idx = http_get(INDEX, get=requests.get, headers=HEADERS, timeout=(20, 120))
     idx.raise_for_status()
     out = []
     for path in dict.fromkeys(DOC_LINK.findall(idx.text)):
-        page = requests.get(BASE + path, headers=HEADERS, timeout=(20, 120))
+        page = http_get(BASE + path, get=requests.get, headers=HEADERS, timeout=(20, 120))
         page.raise_for_status()
         pdfs = [u for u in PDF_LINK.findall(page.text) if "/files/" in u]
         if not pdfs:                                      # a format change fails the run, never empties it
@@ -417,7 +418,7 @@ def fetch(prev: list[dict], read: list | None = None) -> list[tuple[bytes, dict]
         last_rev = (datetime.strptime(rev.group(1), "%m/%d/%Y").date().isoformat() if rev else None)
         if (pdf_url, last_rev) in seen:
             continue
-        pdf = requests.get(pdf_url, headers=HEADERS, timeout=(20, 300))
+        pdf = http_get(pdf_url, get=requests.get, headers=HEADERS, timeout=(20, 300))
         pdf.raise_for_status()
         out.append((pdf.content, {"page_url": BASE + path, "pdf_url": pdf_url, "last_revised": last_rev}))
     return out

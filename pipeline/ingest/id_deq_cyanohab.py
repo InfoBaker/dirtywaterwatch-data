@@ -88,6 +88,7 @@ from urllib.parse import urlsplit
 import requests
 
 import zones
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail
 from ingest.ia_id_privacy import scrub
@@ -673,13 +674,13 @@ def dhw_records(state: dict) -> list[dict]:
 
 
 def fetch_page() -> str:
-    r = requests.get(URL, headers=HEADERS, timeout=120)
+    r = http_get(URL, get=requests.get, headers=HEADERS, timeout=120)
     r.raise_for_status()
     return r.text
 
 
 def fetch_layer() -> dict:
-    r = requests.get(LAYER_QUERY, headers=HEADERS, timeout=120)
+    r = http_get(LAYER_QUERY, get=requests.get, headers=HEADERS, timeout=120)
     r.raise_for_status()
     return r.json()
 

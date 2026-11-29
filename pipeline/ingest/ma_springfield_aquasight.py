@@ -79,6 +79,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -194,7 +195,7 @@ def _get(sess, url: str, headers: dict | None = None) -> requests.Response:
     host = urlsplit(url).hostname
     if host not in (APP_HOST, API_HOST) or not url.startswith("https://"):
         raise ReadError("a request outside the map's two hosts was refused")
-    r = sess.get(url, headers={**HEADERS, **(headers or {})}, timeout=TIMEOUT, allow_redirects=False)
+    r = http_get(url, get=sess.get, headers={**HEADERS, **(headers or {})}, timeout=TIMEOUT, allow_redirects=False)
     if 300 <= r.status_code < 400:
         raise ReadError(f"HTTP {r.status_code} (a redirect, not followed) at {host}")
     r.raise_for_status()

@@ -117,6 +117,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, NAME_REMOVED, OPERATOR_WORDS, ROOT,
                     event, now_iso,
                     path_notes_to_meta, read_json, save_raw, scrub_text, strip_house_numbers, write_events, write_json)
@@ -641,7 +642,7 @@ def query(sess: requests.Session, flt: dict, top: int = TOP, read_timeout: float
     with its own safe fields; Michigan's defaults are unchanged."""
     params = {"queryParams": json.dumps({"filter": [flt], "top": top}, separators=(",", ":")),
               "includeMetadataInResponse": "false", "responseFields": ",".join(fields)}
-    r = sess.get(url, params=params, timeout=(20, read_timeout))
+    r = http_get(url, get=sess.get, params=params, timeout=(20, read_timeout))
     r.raise_for_status()
     d = r.json()
     if not isinstance(d, dict) or not isinstance(d.get("queryResults"), list):

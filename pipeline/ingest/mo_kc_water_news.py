@@ -64,6 +64,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 
@@ -503,7 +504,7 @@ def safe_feed(body: bytes) -> bytes:
 def fetch(backfill: bool) -> list[bytes]:
     out = []
     for n in range(1, 60 if backfill else LIVE_PAGES + 1):
-        r = requests.get(FEED, params={"paged": n} if n > 1 else None, headers=HEADERS, timeout=(20, 120))
+        r = http_get(FEED, get=requests.get, params={"paged": n} if n > 1 else None, headers=HEADERS, timeout=(20, 120))
         if r.status_code == 404 and n > 1:           # past the last page; a 404 on the first page is a failure
             break
         r.raise_for_status()

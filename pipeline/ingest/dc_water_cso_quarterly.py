@@ -93,6 +93,7 @@ from urllib.parse import urljoin
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
 
@@ -672,7 +673,7 @@ def due(state: dict, listed: list[dict], now: str, refresh: bool = False) -> lis
 
 
 def fetch(url: str, timeout: int = 300) -> bytes:
-    r = requests.get(url, headers=HEADERS, timeout=timeout)
+    r = http_get(url, get=requests.get, headers=HEADERS, timeout=timeout)
     r.raise_for_status()
     return r.content
 

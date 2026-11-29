@@ -54,6 +54,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 
@@ -113,7 +114,7 @@ def fetch(sess) -> dict[int, list[dict]]:
     for lid in LAYERS:
         feats, last = [], 0
         while True:
-            r = sess.get(f"{SERVICE}/{lid}/query", timeout=(20, 300),
+            r = http_get(f"{SERVICE}/{lid}/query", get=sess.get, timeout=(20, 300),
                          params={"where": f"({WHERE}) AND objectid > {last}", "outFields": ",".join(SAFE_FIELDS),
                                  "orderByFields": "objectid ASC", "resultRecordCount": PAGE_SIZE,
                                  "returnGeometry": "false", "f": "json"})

@@ -51,6 +51,7 @@ from datetime import UTC, datetime, timedelta
 
 import requests
 
+from common import http_get
 from common import HEADERS, event, now_iso, save_raw, write_events
 from common import error_text
 from ingest.ct_deep import (TZ, clean, discharger_for, match_ct_waters, midnight_end, scrub, volume)
@@ -82,7 +83,7 @@ def get(session: requests.Session, url: str, params: dict) -> dict:
     last = None
     for attempt in range(4):
         try:
-            r = session.get(url, params=params, timeout=120)
+            r = http_get(url, get=session.get, params=params, timeout=120)
             if r.status_code == 200:
                 d = r.json()
                 if "error" not in d:

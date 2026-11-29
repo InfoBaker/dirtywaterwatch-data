@@ -32,6 +32,7 @@ from urllib.parse import urljoin
 
 import requests
 
+from common import http_get
 from common import HEADERS, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text, url_label
 
@@ -87,7 +88,7 @@ def run_feed(source_id: str, index_url: str, pattern: re.Pattern, parse: Callabl
              credit: str = "", text_of: Callable | None = None,
              extra_meta: Callable[[dict], dict] | None = None) -> int:
     """One run of a PDF-notice feed (module docstring). Returns the exit code."""
-    get = get or (lambda u: requests.get(u, headers=HEADERS, timeout=(20, 90)))
+    get = get or (lambda u: http_get(u, get=requests.get, headers=HEADERS, timeout=(20, 90)))
     try:
         r = get(index_url)
         r.raise_for_status()

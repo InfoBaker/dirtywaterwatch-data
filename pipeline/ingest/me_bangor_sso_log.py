@@ -47,6 +47,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import DATA_DIR, HEADERS, error_detail, event, write_events
 
 SOURCE_ID = "me-bangor-sso-log"
@@ -229,7 +230,7 @@ def records_from(text: str, slugs: dict[str, str]) -> tuple[list[dict], dict]:
 
 
 def listed_reports() -> dict[int, int]:
-    resp = requests.get(INDEX_URL, headers=HEADERS, timeout=60)
+    resp = http_get(INDEX_URL, get=requests.get, headers=HEADERS, timeout=60)
     resp.raise_for_status()
     return {int(y): int(i) for i, y in LINK.findall(resp.text)}
 

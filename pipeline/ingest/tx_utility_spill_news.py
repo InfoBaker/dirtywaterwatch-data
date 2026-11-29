@@ -58,6 +58,7 @@ from urllib.parse import urljoin
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest import tx_spill_notice_form as F
@@ -299,7 +300,7 @@ def record(item: dict, pub: date, text: str, site: dict, at: str) -> dict:
 # ---------------------------------------------------------------- fetch and run
 
 def get(url: str, params=None) -> str:
-    r = requests.get(url, params=params, headers=HEADERS, timeout=(20, 120))
+    r = http_get(url, get=requests.get, params=params, headers=HEADERS, timeout=(20, 120))
     r.raise_for_status()
     return r.text
 

@@ -87,6 +87,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
+from common import http_get
 from common import (DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, scrub_text, strip_house_numbers, write_events)
 from common import error_detail, error_text
@@ -150,14 +151,14 @@ def query_url(where: str) -> str:
 def fetch(sess=None) -> tuple[list[dict], dict]:
     """Every report (safe fields only) and the layer's metadata."""
     sess = sess or requests.Session()
-    meta = sess.get(f"{LAYER}?f=json", headers=HEADERS, timeout=60)
+    meta = http_get(f"{LAYER}?f=json", get=sess.get, headers=HEADERS, timeout=60)
     meta.raise_for_status()
     info = meta.json()
     if "error" in info:
         raise RuntimeError(f"layer answered an error: {info['error']}")
     rows, last = [], -1
     for _ in range(100):
-        r = sess.get(query_url(f"objectid > {last}"), headers=HEADERS, timeout=60)
+        r = http_get(query_url(f"objectid > {last}"), get=sess.get, headers=HEADERS, timeout=60)
         r.raise_for_status()
         doc = r.json()
         if "error" in doc:

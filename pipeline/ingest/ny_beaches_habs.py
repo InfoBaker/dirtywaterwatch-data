@@ -54,6 +54,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import ny_waters
@@ -109,7 +110,7 @@ def save_if_changed(state: dict, source: str, name: str, content: bytes) -> None
 
 
 def arcgis(sess, url: str, params: dict) -> list[dict]:
-    r = sess.get(url + "/query", params={"f": "json", **params}, timeout=60)
+    r = http_get(url + "/query", get=sess.get, params={"f": "json", **params}, timeout=60)
     r.raise_for_status()
     data = r.json()
     if "features" not in data:
@@ -259,7 +260,7 @@ def run_beaches(sess, fetched: str) -> str:
     state = read_json(BEACH_STATE, {}) or {}
     now = datetime.now(UTC)
     try:
-        r = sess.get(SODA, params={"$limit": 50000, "$order": "state_park_beach,date_sample_taken"}, timeout=90)
+        r = http_get(SODA, get=sess.get, params={"$limit": 50000, "$order": "state_park_beach,date_sample_taken"}, timeout=90)
         r.raise_for_status()
         rows = r.json()
         if not isinstance(rows, list):

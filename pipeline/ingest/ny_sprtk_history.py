@@ -145,6 +145,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, error_detail, error_text, now_iso, path_notes_to_meta,
                     read_json, save_raw, strip_personal, write_events, write_json)
 from ingest import ny_sprtk as S
@@ -1025,7 +1026,7 @@ def fetch(sess: requests.Session, state: dict, force: bool) -> tuple[bytes | Non
     errors = []
     for url in DEC_URLS:
         try:
-            r = sess.get(url, headers=headers, timeout=(10, 90))
+            r = http_get(url, get=sess.get, headers=headers, timeout=(10, 90))
             if r.status_code == 304:
                 return None, {"via": "dec", "url": url, "last_modified": state.get("last_modified")}
             r.raise_for_status()
@@ -1038,7 +1039,7 @@ def fetch(sess: requests.Session, state: dict, force: bool) -> tuple[bytes | Non
     url = ARCHIVE_URL.format(ts=datetime.now(UTC).strftime("%Y%m%d%H%M%S"))
     for attempt in range(2):
         try:
-            r = sess.get(url, timeout=(15, 120))
+            r = http_get(url, get=sess.get, timeout=(15, 120))
             if r.status_code == 429:
                 raise requests.HTTPError("429 Too Many Requests")
             r.raise_for_status()

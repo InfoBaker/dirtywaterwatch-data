@@ -107,6 +107,12 @@ CONTACT_NAME_RE = re.compile(rf"\b((?i:contact(?:ed)?))(\s+){_NOT_NAME}{_NOT_CON
 _REPO_PATH = re.compile(r"(?<![\w./:-])(?:docs|data|research|pipeline|site|out)/[\w.<>-]+(?:/[\w.<>-]*)*")
 
 
+def http_get(url, *, get=None, source_id=None, **kwargs):
+    """Shared GET transport; preserve the caller's session and status handling (no key: old call)."""
+    from http_fallback import get as fetch
+    return fetch(url, get=get, source_id=source_id, **kwargs)
+
+
 def now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -857,6 +863,8 @@ def error_detail(e: BaseException, limit: int = 300) -> str:
     """What may be kept and printed of a caught exception's message (in place of str(e)): for one this repository
     raised, its own words (clean_error_text); for a library's, a fixed category and the host ("HTTP 404 at host",
     "timeout at host", "not JSON")."""
+    if any(c.__name__ == "ProxyError" for c in type(e).__mro__):
+        return error_category(e)  # a proxy exception's host belongs to the proxy, not the cited source
     if _raised_in_own_code(e) and not _LIBRARY_TEXT.search(str(e)):
         return clean_error_text(str(e), limit) or error_category(e)
     cat = error_category(e)
@@ -966,6 +974,15 @@ def write_events(source_id: str, records: list[dict], ok: bool = True, error: st
     some items and failed others, whose records already carry the previous ones for what failed: the given records
     are written, health stays false and last_ok_at stays the previous one (wi_mmsd_storm_updates, Astra re-review
     2026-11-15 P1-5); the default is unchanged for every other caller."""
+    from http_fallback import take_barriers, take_route
+    barriers = take_barriers(source_id)
+    if barriers:
+        error = public_error(error)
+        missing = [message for message in barriers if message not in (error or "")]
+        error = "; ".join([*missing, *([error] if error else [])])
+    route = take_route(source_id)
+    if route:
+        meta = {**(meta or {}), "fetch_route": route}
     path = Path(path) if path is not None else EVENTS_DIR / f"{source_id}.json"
     prev = read_json(path, {}) or {}
     if not ok:

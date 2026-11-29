@@ -74,6 +74,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest import nv_state_parks_hab as P
@@ -551,7 +552,7 @@ def build(pages, fetched: str, previous: list[dict], previous_unread: list[dict]
 
 
 def fetch(n: int) -> str:
-    r = requests.get(URL + (f"?page={n}" if n else ""), headers=HEADERS, timeout=(30, 120))
+    r = http_get(URL + (f"?page={n}" if n else ""), get=requests.get, headers=HEADERS, timeout=(30, 120))
     r.raise_for_status()
     return r.text
 

@@ -94,6 +94,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, write_events, write_json
 from common import error_text
 
@@ -655,7 +656,7 @@ def _record(run: dict, at: str, newest, confirmed: dict) -> dict:
 def fetch(all_pages: bool) -> tuple[list[dict], str | None]:
     posts, page, pages = [], 1, 1
     while page <= pages:
-        r = requests.get(URL, params={**PARAMS, "page": str(page)}, headers=HEADERS, timeout=120)
+        r = http_get(URL, get=requests.get, params={**PARAMS, "page": str(page)}, headers=HEADERS, timeout=120)
         r.raise_for_status()
         body = r.json()
         if not isinstance(body, list):

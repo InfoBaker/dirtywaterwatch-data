@@ -70,6 +70,7 @@ from urllib.parse import urljoin
 
 import requests
 
+from common import http_get
 from common import (EVENTS_DIR, HEADERS, ROOT, event, now_iso, parse_volume_gal, read_json,
                     save_raw, scrub_text, write_events)
 from common import error_detail, error_text, url_host
@@ -468,7 +469,7 @@ def fetch_text(url: str, params: dict | None = None) -> bytes:
     last: Exception | None = None
     for i in range(3):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=60)
+            r = http_get(url, get=requests.get, params=params, headers=HEADERS, timeout=60)
             r.raise_for_status()
             return r.content
         except requests.RequestException as e:

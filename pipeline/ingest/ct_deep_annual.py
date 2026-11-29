@@ -73,6 +73,7 @@ from io import BytesIO
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, RAW_DIR, event, now_iso, read_json, save_raw, write_events
 from common import error_text
 from ingest.ct_deep import TZ, clean, discharger_for, normalise, report_parts, scrub
@@ -168,7 +169,7 @@ def fetch(name: str, cached: bool, session: requests.Session) -> tuple[bytes, st
         if saved:
             meta = read_json(saved[-1].with_name(saved[-1].name + ".headers.json"), {}) or {}
             return saved[-1].read_bytes(), meta.get("published_at"), f"cached {saved[-1].name}"
-    r = session.get(BASE + name, timeout=120)
+    r = http_get(BASE + name, get=session.get, timeout=120)
     r.raise_for_status()
     lm = r.headers.get("Last-Modified")
     published = parsedate_to_datetime(lm).astimezone(UTC).isoformat().replace("+00:00", "Z") if lm else None

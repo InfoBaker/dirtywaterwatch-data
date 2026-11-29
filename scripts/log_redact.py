@@ -29,9 +29,10 @@ URL = re.compile(rb"(?i)\b((?:https?|ftp|s3|wss?)://)([^\s'\"<>`/?#]+)([^\s'\"<>
 URLLIB3_PATH = re.compile(rb"(\burl: )(/[^\s'\"?#)]*)[?#][^\s'\")]*")
 SECRET_PARAM = re.compile(rb"(?i)\b((?:api[_-]?key|apikey|access[_-]?key|access_token|token|secret|password|passwd|"
                           rb"signature|sig|session(?:id)?)=)[^&\s'\";,)]+")
-BEARER = re.compile(rb"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}")
+BEARER = re.compile(rb"(?i)\b(bearer|basic|token)\s+[A-Za-z0-9._~+/=-]{8,}")
 UNREADABLE = b"[log_redact: a line was withheld]\n"
 LINE_MAX = 1 << 20
+_MASKED_VALUES: set[bytes] = set()
 TOO_LONG = b"[log_redact: a line over 1 MiB was withheld]\n"
 
 
@@ -55,6 +56,17 @@ def _host_path(m: re.Match) -> bytes:
 
 
 def redact_line(line: bytes) -> bytes:
+    # Actions consumes these commands before showing logs. Altering one would register the wrong secret.
+    if line.startswith(b"::add-mask::"):
+        value = line[len(b"::add-mask::"):].rstrip(b"\r\n")
+        value = value.replace(b"%0D", b"\r").replace(b"%0A", b"\n").replace(b"%25", b"%")
+        if value:
+            _MASKED_VALUES.add(value)
+        return line
+    for value in sorted(_MASKED_VALUES, key=len, reverse=True):
+        line = line.replace(value, b"[redacted]")
+    if re.search(rb"(?i)\bProxyError\b|\bproxy (?:connection|error|failed)\b", line):
+        return b"proxy request failed\n"
     line = URL.sub(_host_path, line)                 # first, so a user:password@ never reads as an address
     line = URLLIB3_PATH.sub(lambda m: m.group(1) + m.group(2), line)
     line = BEARER.sub(lambda m: m.group(1) + b" [redacted]", line)

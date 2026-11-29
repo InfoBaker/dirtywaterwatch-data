@@ -47,6 +47,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, HEADERS, event, now_iso, path_notes_to_meta,
                     read_json, save_raw, strip_personal, write_events, write_json)
 from common import error_detail, error_text
@@ -319,9 +320,9 @@ def to_record(p: dict, i: int, chain: list, prev_web: dict | None, wb_idx: dict,
 # ---------------------------------------------------------------- main
 
 def fetch(sess: requests.Session) -> str:
-    r = sess.get(PAGE_URL, timeout=45)
+    r = http_get(PAGE_URL, get=sess.get, timeout=45)
     if r.status_code == 403:
-        r = sess.get(PAGE_URL, timeout=45, headers=BROWSER_HEADERS)
+        r = http_get(PAGE_URL, get=sess.get, timeout=45, headers=BROWSER_HEADERS)
     r.raise_for_status()
     return r.text
 

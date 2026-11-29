@@ -274,6 +274,19 @@ jobs:
               || { echo "::error::ingest.$m --backfill failed"; rc=1; }
           done
           exit $rc
+      - name: Ingest (direct reads, then bounded Webshare fallback)
+        id: ingest
+        if: steps.pause.outputs.paused != '1'
+        env:
+          WEBSHARE_API: ${{ secrets.WEBSHARE_API }}
+          WEBSHARE_MAX_BYTES: '300000000'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OBL_API_KEY: ${{ secrets.OBL_API_KEY }}
+        run: |
+          set -o pipefail
+          pipeline/.venv/bin/python pipeline/proxy_run.py sh scripts/refresh-data.sh --ingest-only 2>&1 | python3 -I scripts/log_redact.py
       - name: Refresh (feeds, status, reaches, charts, export, tally, R2 current/)
         id: refresh
         if: steps.pause.outputs.paused != '1'
@@ -282,13 +295,18 @@ jobs:
         # (addresses as scheme, host and path; no key, token or account id; security review 2026-11-17 #7); pipefail
         # keeps the refresh's own exit code (the filter always exits 0)
         env:
+          INGEST_SKIPPED: ${{ steps.ingest.outputs.skipped }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OBL_API_KEY: ${{ secrets.OBL_API_KEY }}
         run: |
           set -o pipefail
-          sh scripts/refresh-data.sh 2>&1 | python3 -I scripts/log_redact.py
+          if [ "${INGEST_SKIPPED:-}" = "1" ]; then
+            echo "skipped=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sh scripts/refresh-data.sh --after-ingest 2>&1 | python3 -I scripts/log_redact.py
       - name: Full export to R2 for the site build (state/out.tar.gz; the site repository's publish workflow reads it)
         if: success() && steps.pause.outputs.paused != '1' && steps.refresh.outputs.skipped != '1'
         env:

@@ -98,6 +98,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, NAME_REMOVED, OPERATOR_WORDS, ROOT,
                     event, now_iso, path_notes_to_meta, read_json, save_raw, scrub_text, strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
@@ -694,7 +695,7 @@ def fetch(sess: requests.Session, state: dict, url: str = FILE_URL) -> tuple[byt
     headers = {}
     if state.get("last_modified_http"):
         headers["If-Modified-Since"] = state["last_modified_http"]
-    r = sess.get(url, headers=headers, timeout=(20, 300))
+    r = http_get(url, get=sess.get, headers=headers, timeout=(20, 300))
     lm = r.headers.get("Last-Modified")
     lm_iso = None
     if lm:

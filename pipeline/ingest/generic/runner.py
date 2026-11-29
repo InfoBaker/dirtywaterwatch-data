@@ -726,6 +726,9 @@ def run(source_id: str, file: str | None = None, meta_file: str | None = None, o
         # 2026-11-15 P1-2): only a category is saved and printed; every other source keeps the exception's kind and
         # its own words, with a library's text as its category and host (common.error_text, security review
         # 2026-11-17 #7)
+        from http_fallback import ProxyFetchError
+        if isinstance(e, ProxyFetchError):
+            return error_text(e)  # already bounded; keep the bot barrier and original source host
         return error_category(e) if block.get("bounded_errors") else error_text(e)
 
     try:

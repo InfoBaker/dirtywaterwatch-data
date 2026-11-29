@@ -86,6 +86,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, ROOT, end_after, event, now_iso, parse_volume_gal,
                     path_notes_to_meta, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
@@ -777,11 +778,11 @@ def build(rows: list[dict], meta_info: dict, fetched_at: str, prev_records: list
 # ---------------------------------------------------------------- fetch and main
 
 def fetch(sess: requests.Session) -> tuple[str, dict, bytes, bytes]:
-    r = sess.get(CSV_URL, timeout=(15, 180))
+    r = http_get(CSV_URL, get=sess.get, timeout=(15, 180))
     r.raise_for_status()
     if "csv" not in (r.headers.get("content-type") or "") and not r.text.lstrip("﻿").upper().startswith("OVERFLOW_TYPE"):
         raise ValueError(f"not a CSV ({r.headers.get('content-type')}, {len(r.content)} bytes)")
-    m = sess.get(META_URL, timeout=(15, 60))
+    m = http_get(META_URL, get=sess.get, timeout=(15, 60))
     m.raise_for_status()
     return r.content.decode("utf-8-sig"), m.json(), r.content, m.content
 

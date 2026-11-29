@@ -54,6 +54,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from ingest.mo_kc_water_news import DATE, NEXT_DAY, _month, date_positions, migrate_water_text, safe_text, sentences, water_text, waters
 
@@ -413,7 +414,7 @@ def run(pages: dict[str, str], prev: list[dict], at: str,
 
 
 def fetch(prev: list[dict], backfill: bool) -> tuple[dict[str, str], list[str]]:
-    idx = requests.get(INDEX, headers=HEADERS, timeout=(20, 120))
+    idx = http_get(INDEX, get=requests.get, headers=HEADERS, timeout=(20, 120))
     idx.raise_for_status()
     years = sorted(set(YEAR_LINK.findall(idx.text)), key=lambda x: x[1], reverse=True)
     if not backfill:
@@ -421,7 +422,7 @@ def fetch(prev: list[dict], backfill: bool) -> tuple[dict[str, str], list[str]]:
     paths: list[str] = []
     cites: dict[str, str] = {}
     for ypath, _ in years:
-        y = requests.get(BASE + ypath, headers=HEADERS, timeout=(20, 120))
+        y = http_get(BASE + ypath, get=requests.get, headers=HEADERS, timeout=(20, 120))
         y.raise_for_status()
         found = [p for p in EVENT_LINK.findall(y.text) if "transparency-report" not in p or "reported" in p or
                  re.search(r"overflow-\d", p) or "kickapoo" in p]
@@ -431,7 +432,7 @@ def fetch(prev: list[dict], backfill: bool) -> tuple[dict[str, str], list[str]]:
     pages = {}
     for p in dict.fromkeys(paths):
         # the last two years' pages are read again each run, so a page the City corrects is read again
-        r = requests.get(BASE + p, headers=HEADERS, timeout=(20, 120))
+        r = http_get(BASE + p, get=requests.get, headers=HEADERS, timeout=(20, 120))
         r.raise_for_status()                          # a refused page is a failed run, never an empty one
         pages[p] = r.text
     return pages, [y for y, _ in years], cites

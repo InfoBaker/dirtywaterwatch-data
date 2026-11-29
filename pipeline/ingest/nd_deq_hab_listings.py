@@ -65,6 +65,7 @@ from pathlib import Path
 import requests
 
 import zones
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail, error_text
 from ingest import nh_pdftext as P
@@ -278,7 +279,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             pdf = Path(argv[argv.index("--file") + 1]).read_bytes()
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=(20, 120))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 120))
             r.raise_for_status()
             pdf = r.content
             save_raw(SOURCE_ID, pdf, "pdf")              # DEQ's public list: it names no person

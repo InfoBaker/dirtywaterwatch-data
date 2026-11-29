@@ -41,6 +41,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text
 from ingest import va_waters
@@ -188,7 +189,7 @@ def main(argv=None) -> int:
     sess = requests.Session()
     sess.headers.update(HEADERS)
     try:
-        r = sess.get(LAYER + "/query", params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json"}, timeout=60)
+        r = http_get(LAYER + "/query", get=sess.get, params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json"}, timeout=60)
         r.raise_for_status()
         d = r.json()
         if "error" in d or "features" not in d:
@@ -203,7 +204,7 @@ def main(argv=None) -> int:
         state["raw_hash"] = h
     edit = None
     try:
-        info = sess.get(LAYER, params={"f": "json"}, timeout=30).json()
+        info = http_get(LAYER, get=sess.get, params={"f": "json"}, timeout=30).json()
         ms = (info.get("editingInfo") or {}).get("dataLastEditDate")
         edit = datetime.fromtimestamp(ms / 1000, UTC).astimezone(TZ).isoformat(timespec="seconds") if ms else None
     except Exception:  # noqa: BLE001

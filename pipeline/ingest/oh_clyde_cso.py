@@ -42,6 +42,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 
 SOURCE_ID = "oh-clyde-cso-notification"
@@ -144,7 +145,7 @@ def main(argv=None) -> int:
     by_year, failed = {}, []
     for y in years:
         try:
-            r = requests.get(URL, params={"year": y}, headers=HEADERS, timeout=(20, 90))
+            r = http_get(URL, get=requests.get, params={"year": y}, headers=HEADERS, timeout=(20, 90))
             r.raise_for_status()
             by_year[y] = parse(r.text)          # the page itself is never saved: it names a staff contact
         except requests.RequestException as e:

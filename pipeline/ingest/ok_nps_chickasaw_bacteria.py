@@ -56,6 +56,7 @@ from pathlib import Path
 
 import requests
 
+from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from ingest.nv_state_parks_hab import clean_field, clean_text, recleaned, safe_error, write_refused
 
@@ -350,7 +351,7 @@ def main(argv=None) -> int:
         if "--file" in argv:
             page = Path(argv[argv.index("--file") + 1]).read_text(errors="replace")
         else:
-            r = requests.get(URL, headers=HEADERS, timeout=(30, 120))
+            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(30, 120))
             r.raise_for_status()
             page = r.text
         prev = (read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", [])

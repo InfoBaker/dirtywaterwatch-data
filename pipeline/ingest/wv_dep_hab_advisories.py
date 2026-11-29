@@ -49,6 +49,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import common
+from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_detail
 from ingest import wv_la_privacy
@@ -259,7 +260,7 @@ def records(state: dict) -> list[dict]:
 def fetch() -> dict:
     answers = {}
     for lid in LAYERS:
-        r = requests.get(f"{SERVICE}/{lid}/query", headers=HEADERS, timeout=120,
+        r = http_get(f"{SERVICE}/{lid}/query", get=requests.get, headers=HEADERS, timeout=120,
                          params={"where": "1=1", "outFields": "OBJECTID,Advisory,Date_Observed" if lid != 3 else
                                  "OBJECTID,Advisory,DateObserved", "returnGeometry": "true", "outSR": "4326",
                                  "f": "json"})

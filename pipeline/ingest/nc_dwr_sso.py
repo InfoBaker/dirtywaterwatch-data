@@ -118,6 +118,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, ROOT, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, write_events, write_json)
 from common import answer_error, error_detail, error_text, url_host
@@ -333,7 +334,7 @@ def year_layers(sess: requests.Session) -> list[str]:
     layer when neither lists one or the service list cannot be read."""
     found = []
     try:
-        r = sess.get(ORG, params={"f": "json"}, timeout=(15, 60))
+        r = http_get(ORG, get=sess.get, params={"f": "json"}, timeout=(15, 60))
         r.raise_for_status()
         names = sorted((s.get("name") or "" for s in r.json().get("services") or []),
                        key=lambda n: (YEAR_LAYER.match(n) or [None, "0"])[1])
@@ -350,7 +351,7 @@ def viewer_layers(sess: requests.Session) -> list[str]:
     """The sewer overflow layers of the Tracking Map's web map (VIEWER_MAP), the history layer left out; [] when the
     map cannot be read."""
     try:
-        r = sess.get(VIEWER_MAP, params={"f": "json"}, timeout=(15, 60))
+        r = http_get(VIEWER_MAP, get=sess.get, params={"f": "json"}, timeout=(15, 60))
         r.raise_for_status()
         out = []
 
@@ -403,7 +404,7 @@ def layer_meta(sess: requests.Session, url: str) -> dict:
     """The layer's description (no rows): name, last data edit and field names; unavailable when ArcGIS says the item
     does not exist or is not public."""
     try:
-        r = sess.get(url, params={"f": "json"}, timeout=(15, 60))
+        r = http_get(url, get=sess.get, params={"f": "json"}, timeout=(15, 60))
         r.raise_for_status()
         d = r.json()
         if isinstance(d.get("error"), dict):
@@ -422,7 +423,7 @@ def query_layer(sess: requests.Session, url: str, fields: list[str], oid: str) -
     while True:
         params = {"where": "1=1", "outFields": "*", "returnGeometry": "false", "orderByFields": oid,
                   "resultOffset": offset, "resultRecordCount": 2000, "f": "json"}
-        r = sess.get(f"{url}/query", params=params, timeout=(15, 120))
+        r = http_get(f"{url}/query", get=sess.get, params=params, timeout=(15, 120))
         r.raise_for_status()
         d = r.json()
         if "error" in d:

@@ -53,6 +53,7 @@ import requests
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, mapping
 from shapely.ops import linemerge, unary_union
 
+from common import http_get
 from common import DATA_DIR, HEADERS, RAW_DIR, ROOT, now_iso, read_json, save_raw, write_json
 from common import answer_error, error_detail, error_text, url_host
 
@@ -92,7 +93,7 @@ def get_json(url: str, params: dict, tries: int = 3, timeout: int = 90) -> dict:
     err: Exception | None = None
     for i in range(tries):
         try:
-            r = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+            r = http_get(url, get=requests.get, params=params, headers=HEADERS, timeout=timeout)
             r.raise_for_status()
             d = r.json()
             if isinstance(d, dict) and d.get("error"):
