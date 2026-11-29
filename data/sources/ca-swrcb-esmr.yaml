@@ -11,7 +11,7 @@ states: ["CA"]
 access: ["api"]
 enabled: true
 machine_readable: true
-cadence: "Monthly publication; annual resource versions checked each refresh. Reports can lag events by several months."
+cadence: "Published monthly; we check for new versions daily. Reports can lag events by several months."
 license: "Public agency records; retain State Water Board attribution."
 attribution: "California State Water Resources Control Board, CIWQS electronic self-monitoring reports"
 registry_ids: ["ca-swrcb-esmr"]

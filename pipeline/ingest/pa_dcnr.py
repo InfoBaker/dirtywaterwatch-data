@@ -6,6 +6,9 @@ undated notices retain content-based IDs through unchanged reads and reordering.
 Only explicit dates in the notice become source dates; undated notices stay
 undated. Disappearance and failed reads never supply an end. Each park is read
 independently so a failed park cannot erase or reconfirm its previous notices.
+Parks are read by a pool of WORKERS at once (each worker waits `pause` seconds between
+its own requests, the per-request timeout unchanged) and built one by one in the
+reference file's order, so the file is the same as a read of one park at a time.
 """
 from __future__ import annotations
 
@@ -15,7 +18,9 @@ import hashlib
 import json
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -36,6 +41,7 @@ DATE = r'(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|[A-Za-z]+\.?\s+\d{1,2},?\s+\
 ACTION = re.compile(r'\b(?:clos(?:ed|ure)|advisory|restrict(?:ed|ion)|reopened|lifted|not permitted|prohibited|not recommended|avoid swimming|do not swim)\b', re.I)
 BLOOM = re.compile(r'\b(?:harmful algal bloom|algal bloom|blue.green algae|cyanobacteria|HAB)\b', re.I)
 SWIMMING = re.compile(r'\b(?:beach(?:es)?|swimming|swim area)\b', re.I)
+WORKERS = 6
 
 
 def source_date(message, prefix):
@@ -383,23 +389,40 @@ def fetch(park):
                             'Referer': 'https://www.pa.gov/'}, timeout=(20, 45))
     response.raise_for_status()
     rows = validate(response.json())
-    save_raw(SOURCE_ID, json.dumps({'park_id': str(park['icsorg']), 'url': response.url, 'rows': rows}), 'json')
+    # parks read at the same second each keep their own raw file
+    save_raw(SOURCE_ID, json.dumps({'park_id': str(park['icsorg']), 'url': response.url, 'rows': rows}),
+             f"{park['icsorg']}.json")
     return rows
 
 
-def run(parks, beaches, *, path=None, pause=3):
+def fetch_all(parks, pause, workers):
+    """[(rows, read time, error)] in the order of parks; at most `workers` requests at once."""
+    local = threading.local()
+
+    def one(park):
+        if getattr(local, 'used', False) and pause:
+            time.sleep(pause)
+        local.used = True
+        try:
+            rows = fetch(park)
+            return rows, now_iso(), None
+        except Exception as exc:
+            return None, None, exc
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(parks)))) as pool:
+        return list(pool.map(one, parks))
+
+
+def run(parks, beaches, *, path=None, pause=3, workers=WORKERS):
     path = path or EVENTS_DIR / f'{SOURCE_ID}.json'
     previous = read_json(path, {}) or {}
     old = previous.get('records', [])
     by_id = {r['event_id']: copy.deepcopy(r) for r in old}
     failures, read = {}, 0
-    for i, park in enumerate(parks):
-        if i and pause:
-            time.sleep(pause)
+    for park, (rows, fetched, error) in zip(parks, fetch_all(parks, pause, workers)):
         pid = str(park['icsorg'])
         try:
-            rows = fetch(park)
-            fetched = now_iso()
+            if error is not None:
+                raise error
             records = build(rows, park, fetched, [r for r in old if r.get('raw', {}).get('park_id') == pid], beaches)
         except Exception as exc:
             failures[pid] = error_detail(exc)

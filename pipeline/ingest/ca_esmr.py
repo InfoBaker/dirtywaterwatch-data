@@ -10,13 +10,23 @@ The facility identifier and registry outfall plus sample date/time identify a
 record across CKAN reloads; _id and SMR document numbers are provenance, not identity.
 All published columns are retained. The private removal service operates at export.
 
-Run: python -m ingest.ca_esmr [--since-year 2006] [--snapshot-dir PATH]
+Cadence: the source publishes monthly. One pull a day at most (PULL_INTERVAL, counted
+from the last attempt, kept in the events file's meta.pull with the records it
+describes); an hourly run before then makes no request, keeps the file and prints one
+line. data.ca.gov's API answers without ETag or Last-Modified, so the validators are
+CKAN's own resource versions: when every annual resource's last_modified, the query
+and the decode fingerprint (this code and the registry rows it reads) match the saved
+read, nothing is decoded and the saved records stand. A failed pull keeps the records
+and is retried at the next due time; --force pulls now.
+
+Run: python -m ingest.ca_esmr [--since-year 2006] [--snapshot-dir PATH] [--force]
 The offline directory contains package.json and YYYY-candidates.json CKAN responses.
 Production reads public CKAN directly; development reads use the approved proxy helper.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -25,13 +35,13 @@ import time
 from collections import Counter, defaultdict
 from decimal import Decimal
 from functools import lru_cache
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 
-from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, error_text,
+from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, error_text, now_iso,
                     read_json, save_raw, write_events, write_json, load_outfall_registry)
 from ingest.ca_datagov import API
 
@@ -42,6 +52,17 @@ DICTIONARY = ('https://publish.data.ca.gov/dataset/203e5d1f-ec9d-4d07-93aa-d8b74
               'resource/675b79d9-a2ec-4685-980e-8b5881ea2251/download/esmr_data_dictionary.pdf')
 TZ = ZoneInfo('America/Los_Angeles')
 PAGE = 5000
+PULL_INTERVAL = timedelta(days=1)
+CADENCE = 'Published monthly; we check for new versions daily.'
+CIWQS_SOURCES = ('ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order')
+OES_SOURCE = 'ca-caloes-spill-reports'
+LINK_SOURCES = frozenset(CIWQS_SOURCES + (OES_SOURCE,))
+# Every field link_records and ca_caloes.link_ciwqs read from a target record (tests/test_ca_esmr_cadence.py
+# records the reads): the post-feed link's inputs digest covers these and nothing else.
+LINK_FIELDS = ('event_id', 'source_id', 'source_record_id', 'duplicate_of', 'npdes_permit', 'outfall_id',
+               'sampled_at', 'started_at', 'time_precision', 'source_url', 'outfall_name', 'volume_gal')
+LINK_RAW_FIELDS = ('caloes_control_number', 'ASSIGNED_CONTROL_NUMBER', 'location_name', 'municipality',
+                   'City', 'city', 'CITY', 'county', 'County', 'COUNTY')
 PARAMETERS = {'Flow', 'Duration of Discharge', 'Discharge Volume'}
 # Names and permits reconciled to existing EPA registry rows. Only the named monitoring
 # locations qualify. EFF-001B and EFF-002B at West County are combined and Richmond
@@ -397,22 +418,41 @@ def link_records(records, targets):
     An eSMR sample clock is not an incident-start clock. Only a source-cited spill ID
     or Cal OES control number suppresses a copy. Same permit/outfall/day is related
     evidence. Monthly aggregates are linked but never suppressed against incidents.
+    The records are grouped by permit and outfall once and one CIWQS index serves every
+    record (it was rebuilt for each record and every record of every file was scanned
+    for each, about three minutes an hour); the result is the same.
     """
     from ingest.ca_caloes import link_ciwqs
-    ciwqs = [r for r in targets if r.get('source_id') in
-             {'ca-swrcb-ciwqs-spills-flatfile', 'ca-swrcb-ciwqs-sso-2006-order'}]
-    oes = [r for r in targets if r.get('source_id') == 'ca-caloes-spill-reports']
+    ciwqs = [r for r in targets if r.get('source_id') in CIWQS_SOURCES]
+    oes = defaultdict(list)
+    for t in targets:
+        if t.get('source_id') == OES_SOURCE and isinstance(t.get('source_record_id'), str):
+            oes[t['source_record_id']].append(t)
     # Canonical CIWQS links are owned by the existing Cal OES linker.
     all_records = records + targets
+    places = defaultdict(list)
+    for t in all_records:
+        try:
+            places[t.get('npdes_permit'), t.get('outfall_id')].append(t)
+        except TypeError:   # an unhashable permit or outfall equals no monitoring record's
+            continue
+
+    def same_place(r):
+        try:
+            return places.get((r.get('npdes_permit'), r.get('outfall_id')), [])
+        except TypeError:
+            return [t for t in all_records if t.get('npdes_permit') == r.get('npdes_permit')
+                    and t.get('outfall_id') == r.get('outfall_id')]
+    probes = []
     for r in records:
         raw = r['raw']
         r['duplicate_of'] = None
         for key in ('related_records', 'related_monthly_records', 'related_event_records', '_duplicate_basis'):
             raw.pop(key, None)
         d = (r.get('sampled_at') or r.get('started_at') or '')[:10]
-        same = [t for t in all_records if t['event_id'] != r['event_id']
-                and t.get('npdes_permit') == r.get('npdes_permit') and t.get('outfall_id') == r.get('outfall_id')]
-        for t in same:
+        for t in same_place(r):
+            if t['event_id'] == r['event_id']:
+                continue
             td = (t.get('sampled_at') or t.get('started_at') or '')[:10]
             monthly = r.get('time_precision') == 'month' or t.get('time_precision') == 'month'
             if not d or not td or (d[:7] != td[:7] if monthly else d != td):
@@ -426,16 +466,86 @@ def link_records(records, targets):
             continue
         narrative = '\n'.join(text(v.get('comments')) for v in raw.get('rows', []))
         # Adapt explicit IDs to the established Cal OES/CIWQS linking interface.
-        probe = {'event_id': r['event_id'], 'source_record_id': '', 'raw': {'Description': narrative}}
-        link_ciwqs([probe], ciwqs)
+        probes.append((r, {'event_id': r['event_id'], 'source_record_id': '', 'raw': {'Description': narrative}},
+                       narrative))
+    if probes:
+        link_ciwqs([probe for _, probe, _ in probes], ciwqs)
+    for r, probe, narrative in probes:
+        raw = r['raw']
         if probe.get('duplicate_of'):
             r['duplicate_of'] = probe['duplicate_of']
             raw['_duplicate_basis'] = probe['raw']['_duplicate_basis']
         controls = re.findall(r'Cal\s*OES\s+(?:control\s+)?(?:number|ID|#)\s*[:#]?\s*(\d{2,4}-\d+)', narrative, re.I)
-        hits = {t.get('duplicate_of') or t['event_id'] for t in oes if t.get('source_record_id') in controls}
+        hits = {t.get('duplicate_of') or t['event_id'] for c in controls for t in oes.get(c, ())}
         if not r['duplicate_of'] and len(hits) == 1:
             r['duplicate_of'] = hits.pop()
             raw['_duplicate_basis'] = 'The eSMR comments cite the same Cal OES control number.'
+
+
+SAFE_TOKEN = re.compile(r'[A-Za-z0-9 ._:/-]+')
+
+
+def link_targets(records, events_dir, exclude):
+    """The records of the other events files that link_records can use, in file order.
+
+    The same list as reading every file and keeping the CIWQS and Cal OES records and those
+    of a monitoring record's permit and outfall. A file whose bytes name none of those
+    sources or permits cannot hold such a record (JSON writes these ASCII values verbatim)
+    and is not decoded; nothing else is kept in memory.
+    """
+    places, tokens, scan_all, keep_all = set(), {s.encode() for s in LINK_SOURCES}, False, False
+    for r in records:
+        place = (r.get('npdes_permit'), r.get('outfall_id'))
+        try:
+            places.add(place)
+        except TypeError:
+            keep_all = scan_all = True
+            continue
+        if isinstance(place[0], str) and SAFE_TOKEN.fullmatch(place[0]):
+            tokens.add(place[0].encode())
+        else:
+            scan_all = True
+    out = []
+    for p in events_dir.glob('*.json'):
+        if p == exclude:
+            continue
+        if not scan_all:
+            data = p.read_bytes()
+            if not any(token in data for token in tokens):
+                continue
+        for t in (read_json(p, {}) or {}).get('records', []):
+            if keep_all:
+                out.append(t)
+            elif isinstance(t, dict):
+                try:
+                    if t.get('source_id') in LINK_SOURCES or (t.get('npdes_permit'), t.get('outfall_id')) in places:
+                        out.append(t)
+                except TypeError:
+                    continue
+    return out
+
+
+def file_digest(*paths):
+    h = hashlib.sha256()
+    for path in paths:
+        h.update(Path(path).read_bytes())
+    return h.hexdigest()
+
+
+def inputs_digest(targets):
+    """The link's inputs from the other feeds: what it reads of each target, in order, and its code."""
+    from ingest import ca_caloes
+    h = hashlib.sha256(file_digest(__file__, ca_caloes.__file__).encode())
+    for t in targets:
+        raw = t.get('raw') if isinstance(t.get('raw'), dict) else {}
+        h.update(json.dumps([[t.get(k) for k in LINK_FIELDS], [raw.get(k) for k in LINK_RAW_FIELDS]],
+                            sort_keys=True, ensure_ascii=False, default=str).encode())
+        h.update(b'\n')
+    return h.hexdigest()
+
+
+def records_digest(records):
+    return hashlib.sha256(json.dumps(records, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
 def payload(response):
@@ -448,7 +558,38 @@ def coverage_meta():
     return {'statewide': False, 'covers_permits': sorted({spec[0] for spec in FACILITIES.values()})}
 
 
-def collect(since_year=2006, snapshot_dir=None, session=None):
+def decode_fingerprint():
+    """What a decode depends on besides the rows: this code, common.event and the registry rows it reads."""
+    import common
+    outfalls, operators = registry()
+    used = {f'{permit}|{of}': outfalls.get((permit, of)) for permit, _, locations in FACILITIES.values()
+            for of in sorted(set(locations.values()))}
+    used.update({f'operator|{permit}': operators.get(permit) for permit, _, _ in FACILITIES.values()})
+    h = hashlib.sha256(file_digest(__file__, common.__file__).encode())
+    h.update(json.dumps(used, sort_keys=True, ensure_ascii=False, default=str).encode())
+    return h.hexdigest()
+
+
+def validators(resources, since_year):
+    """The saved read's CKAN validators; None when a resource gives no version (always decoded)."""
+    versions = {r['name'][:4]: [r['id'], r.get('last_modified')] for r in resources}
+    if not all(v[1] for v in versions.values()):
+        return None
+    return {'resources': dict(sorted(versions.items())), 'since_year': since_year,
+            'query': hashlib.sha256(WHERE.encode()).hexdigest(), 'fingerprint': decode_fingerprint()}
+
+
+def pull_due(pull, at):
+    try:
+        last = datetime.fromisoformat(pull['last_attempt_at'].replace('Z', '+00:00'))
+        now = datetime.fromisoformat(at.replace('Z', '+00:00'))
+        return not timedelta(0) <= now - last < PULL_INTERVAL
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return True
+
+
+def collect(since_year=2006, snapshot_dir=None, session=None, saved_meta=None):
+    """Records and meta of a read; (None, validators) when saved_meta's validators still hold."""
     session = session or requests.Session()
     session.headers.update(HEADERS)
     folder = Path(snapshot_dir) if snapshot_dir else None
@@ -463,6 +604,9 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
                  and int(r['name'][:4]) >= since_year]
     if not resources:
         raise ValueError('No annual eSMR resources found')
+    current = None if folder else validators(resources, since_year)
+    if current is not None and saved_meta is not None and saved_meta.get('validators') == current:
+        return None, current
     previous = (read_json(EVENTS_DIR / f'{SOURCE_ID}.json', {}) or {}).get('records', [])
     records, years, excluded, latest, versions = [], {}, Counter(), {}, {}
     for res in sorted(resources, key=lambda r: r['name']):
@@ -511,7 +655,7 @@ def collect(since_year=2006, snapshot_dir=None, session=None):
         versions[year] = {'resource_id': rid, 'last_modified': version, 'rows_read': len(rows)}
     return records, {'registry_ids': [SOURCE_ID], **coverage_meta(), 'years': years, 'resources': versions,
                      'latest_month_by_outfall': latest, 'excluded_locations': dict(excluded),
-                     'cadence': 'Monthly publication; resource versions checked each refresh.',
+                     'cadence': CADENCE, 'validators': current,
                      'date_basis': 'Sampling dates; monthly totals are not individual incidents.'}
 
 
@@ -519,11 +663,34 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--since-year', type=int, default=2006)
     ap.add_argument('--snapshot-dir', type=Path)
+    ap.add_argument('--force', action='store_true', help='pull now, before a day has passed since the last attempt')
     args = ap.parse_args(argv)
     path = EVENTS_DIR / f'{SOURCE_ID}.json'
+    at = now_iso()
+    saved = read_json(path, {}) or {}
+    saved_meta = saved.get('meta') or {}
+    online = args.snapshot_dir is None
+    pull = dict(saved_meta.get('pull') or {})
+    if online and not args.force and path.exists() and not pull_due(pull, at):
+        print(f'{SOURCE_ID}: no pull due (last {pull.get("last_attempt_at")})')
+        return 0
+    if online:
+        pull['last_attempt_at'] = at   # a failed pull waits for the next due time like a good one
     try:
-        records, meta = collect(args.since_year, args.snapshot_dir)
-        previous = read_json(path, {}) or {}
+        unchanged = online and isinstance(saved.get('records'), list) and saved_meta.get('validators')
+        records, meta = collect(args.since_year, args.snapshot_dir, saved_meta=saved_meta if unchanged else None)
+        if records is None:
+            # Same resource versions, query and fingerprint as the saved read: nothing decoded, the
+            # saved records (linked after this hour's feeds by ca_esmr_link) stand as they are.
+            write_events(SOURCE_ID, saved['records'], path=path, meta={
+                **saved_meta, 'validators': meta, 'cadence': CADENCE, 'checked_at': at,
+                'pull': {**pull, 'last_success_at': at}})
+            print(f'{SOURCE_ID}: resource versions unchanged since {saved_meta.get("checked_at") or "the last read"}; '
+                  f'{len(saved["records"])} monitoring records kept')
+            return 0
+        if online:
+            meta.update(checked_at=at, pull={**pull, 'last_success_at': at})
+        previous = saved
         # A narrowed read must not discard retained history. Corrections replace
         # the same identity; absent records remain explicitly marked as retained.
         current = {r['event_id']: r for r in records}
@@ -547,16 +714,13 @@ def main(argv=None):
             if history:
                 new['raw']['correction_history'] = history
         records = list(current.values())
-        targets = []
-        for p in EVENTS_DIR.glob('*.json'):
-            if p != path:
-                targets.extend((read_json(p, {}) or {}).get('records', []))
-        link_records(records, targets)
+        link_records(records, link_targets(records, EVENTS_DIR, path))
         write_events(SOURCE_ID, records, meta=meta, path=path)
         print(f'{SOURCE_ID}: {len(records)} monitoring records; by year {meta["years"]}')
         return 0
     except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as exc:
-        write_events(SOURCE_ID, [], ok=False, error=error_text(exc), meta=coverage_meta(), path=path)
+        write_events(SOURCE_ID, [], ok=False, error=error_text(exc), path=path,
+                     meta={**coverage_meta(), **({'pull': pull} if online else {})})
         print(f'{SOURCE_ID}: {error_text(exc)}; previous records kept', file=sys.stderr)
         return 1
 
