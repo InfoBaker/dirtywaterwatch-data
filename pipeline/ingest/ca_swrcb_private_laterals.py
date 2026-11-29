@@ -168,23 +168,33 @@ def build(rows, fetched_at, previous, historical=False):
 
 
 def run_file(historical, out, file=None, fetched_at=None, force=False):
+    """One file's read. A failed fetch or parse keeps the saved records and their meta and marks the run failed
+    with its error and a retry clock. A row with an unreadable time carries parse_error on its own record and is
+    counted in meta.parse_errors; it does not fail the source (production run 46224585867: one notification time,
+    "April 00:30", failed the whole history file every run)."""
     source=HISTORY if historical else CURRENT
     now=fetched_at or now_iso();previous=read_json(out,{}) or {};meta=previous.get('meta') or {}
+    kept=previous.get('records',[])
     try:
         if file:
             content=Path(file).read_bytes();modified=None
         else:
             if not force and meta.get('retry_at','')>now:return 1
             last=meta.get('source_checked_at')
-            if not force and last and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(last.replace('Z','+00:00')) < timedelta(hours=168 if historical else 24):
+            # A failed read waits for its retry clock; a saved failure without one (written before rows were
+            # flagged one by one) is checked again now.
+            settled=previous.get('ok',True) or meta.get('retry_at')
+            if not force and last and settled and datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(last.replace('Z','+00:00')) < timedelta(hours=168 if historical else 24):
                 return int(not previous.get('ok',True))
             headers={**HEADERS}
-            if meta.get('file_last_modified'):headers['If-Modified-Since']=meta['file_last_modified']
+            if meta.get('file_last_modified') and kept:headers['If-Modified-Since']=meta['file_last_modified']
             response=requests.get(URLS[historical],headers=headers,timeout=(20,90))
             if response.status_code==304:
-                write_events(source,previous.get('records',[]),ok=previous.get('ok',True),
-                    error=previous.get('error'),meta={**meta,'source_checked_at':now},path=out)
-                return int(not previous.get('ok',True))
+                # Unchanged since the read that produced the saved records: they are this file's complete read.
+                healthy={k:v for k,v in meta.items() if k not in ('attempted_at','retry_at')}
+                write_events(source,kept,ok=True,error=None,path=out,
+                    meta={**healthy,'source_checked_at':now,'parse_errors':sum(bool(r.get('parse_error')) for r in kept)})
+                return 0
             response.raise_for_status();content=response.content;modified=response.headers.get('Last-Modified')
             try:
                 older=bool(modified and meta.get('file_last_modified') and
@@ -192,22 +202,26 @@ def run_file(historical, out, file=None, fetched_at=None, force=False):
             except (ValueError, TypeError, OverflowError):
                 older=False
             if older:
-                write_events(source,previous.get('records',[]),ok=previous.get('ok',True),
-                    error=previous.get('error'),meta={**meta,'source_checked_at':now},path=out)
-                return int(not previous.get('ok',True))
+                ok=previous.get('ok',True)
+                clock={} if ok else {'retry_at':(datetime.fromisoformat(now.replace('Z','+00:00'))+
+                    timedelta(hours=168 if historical else 24)).isoformat().replace('+00:00','Z')}
+                write_events(source,kept,ok=ok,
+                    error=previous.get('error'),meta={**meta,'source_checked_at':now,**clock},path=out)
+                return int(not ok)
         rows=read_rows(C.decode(content),historical)
         if not rows or len(rows)*2<int(meta.get('rows_in_file') or 0):raise ValueError('empty or sharply truncated private-lateral file')
-        records,stats=build(rows,now,previous.get('records',[]),historical)
+        records,stats=build(rows,now,kept,historical)
         if not file:save_raw(source,content,'txt')
         from build.redact import redact_events
-        errors=sum(bool(r.get('parse_error')) for r in records)
-        write_events(source,redact_events(records),ok=not errors,partial=bool(errors),
-                     error=f'{errors} reports need review' if errors else None,
-                     meta={**stats,'source_checked_at':now,'file_last_modified':modified},path=out)
-        print(f'{source}: {len(records)} records, {stats["water_records"]} water reports')
-        return int(bool(errors))
+        unreadable=sum(bool(r.get('parse_error')) for r in records)
+        write_events(source,redact_events(records),ok=True,error=None,
+                     meta={**stats,'parse_errors':unreadable,'source_checked_at':now,'file_last_modified':modified},path=out)
+        print(f'{source}: {len(records)} records, {stats["water_records"]} water reports'
+              +(f', {unreadable} with an unreadable value (flagged on the record)' if unreadable else ''))
+        return 0
     except Exception as exc:
-        write_events(source,[],ok=False,error=error_text(exc),path=out,
+        # The saved records and meta stay; only the run's health, error and retry clock change.
+        write_events(source,kept,ok=False,partial=False,error=error_text(exc),path=out,
             meta={'attempted_at':now,'retry_at':(datetime.fromisoformat(now.replace('Z','+00:00'))+
                   timedelta(hours=168 if historical else 24)).isoformat().replace('+00:00','Z')})
         print(f'{source}: FAILED {error_detail(exc)}',file=sys.stderr);return 1

@@ -116,16 +116,16 @@ def test_failed_historical_file_retries_weekly_not_hourly(tmp_path):
     out=tmp_path/'events.json'; cache=tmp_path/'state.json'; calls=[]
     out.write_text(json.dumps({'records':[record()],'ok':True,'last_ok_at':AT}))
     cache.write_text(json.dumps({'backfill_requested':True,'years':{'2026':{'complete':True,'checked_at':AT}}}))
-    def fail(year,headers):
+    def fail(year,headers):  # an answer that is not a workbook (a connection failure: test_fed_nrc_fetch.py)
         calls.append(year)
-        raise N.requests.ConnectionError('offline')
+        return 200,b'<html>Service unavailable</html>',{}
     opts=dict(fetch=fail,out_path=out,state_path=cache,sleep=lambda _:None)
     N.run(['--since-year','2025'],now=NOW,**opts)
     N.run(['--since-year','2025'],now=NOW+timedelta(hours=1),**opts)
     assert calls==[2025]
     assert json.loads(cache.read_text())['years']['2025']['retry_after']
     N.run(['--since-year','2025'],now=NOW+timedelta(days=7),**opts)
-    assert calls==[2025,2025,2026]
+    assert calls==[2025,2026,2025]
 
 
 @pytest.mark.parametrize('description', [

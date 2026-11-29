@@ -156,12 +156,12 @@ def test_success_conditional_read_retains_source_fetch_timestamp(tmp_path):
 
 def test_interrupted_backfill_checkpoints_completed_year(tmp_path):
     path=tmp_path/'events.json'; state=tmp_path/'state.json'
-    def fetch(year,headers):
-        if year==2026: raise KeyboardInterrupt()
+    def fetch(year,headers):  # this year is read first, then the oldest unread year
+        if year==2025: raise KeyboardInterrupt()
         return 200,workbook(),{}
     with pytest.raises(KeyboardInterrupt):
         N.run(['--backfill','--since-year','2025'],fetch=fetch,now=datetime(2026,11,28,12,tzinfo=UTC),out_path=path,state_path=state,sleep=lambda n:None)
-    assert json.loads(state.read_text())['years']['2025']['complete']
+    assert json.loads(state.read_text())['years']['2026']['complete']
     assert json.loads(path.read_text())['records'][0]['source_record_id']=='1456581'
 
 
@@ -210,8 +210,41 @@ def test_link_uses_status_duplicates_without_replacing_existing_chain():
 
 
 def test_old_incident_date_is_not_limited_by_archive_start():
-    a=record(rows(INCIDENT_COMMONS={'INCIDENT_DATE_TIME':'12/31/1979 12:00'}))
-    assert a['started_at']=='1979-12-31' and a['parse_error'] is None
+    a=record(rows(INCIDENT_COMMONS={'INCIDENT_DATE_TIME':'12/31/2013 12:00'},CALLS={'DATE_TIME_RECEIVED':'1/2/2014 09:00'}))
+    assert a['started_at']=='2013-12-31' and a['parse_error'] is None
+
+
+# The 2014-2026 workbooks (checked 2026-11-29) never leave an incident time blank (0 of 313,474 rows) and use no
+# recurring sentinel: no 1900-01-01, no serial 0 or 1; 12/31/1979 12:00 once (SEQNOS 1188180, reported 2017-08-23,
+# a caller describing dumping that is going on) and 1/1/1980 12:00 once. In scope, only 1188180 and 1356864
+# (1/5/2011 for a report received 1/5/2023) are more than five years before their report.
+@pytest.mark.parametrize('incident,received',[('12/31/1979 12:00','42970.67083333333'),('1/5/2011 10:00','1/5/2023 14:00')])
+def test_incident_time_years_before_the_report_is_not_a_discharge_start(incident,received):
+    a=record(rows(INCIDENT_COMMONS={'INCIDENT_DATE_TIME':incident},CALLS={'DATE_TIME_RECEIVED':received}))
+    assert a['started_at'] is None and a['time_precision'] is None and a['parse_error'] is None
+    assert a['raw']['INCIDENT_COMMONS']['INCIDENT_DATE_TIME']==incident and a['raw']['incident_time']['wall_time']
+    assert a['raw']['_start_not_used']==N.STALE_START_NOTE and N.STALE_START_NOTE in a['raw']['clock_note']
+    assert a['reported_at'] and N.counts([a])['incident_year']
+
+
+def test_five_years_to_the_day_is_still_a_start():
+    a=record(rows(INCIDENT_COMMONS={'INCIDENT_DATE_TIME':'3/1/2018 08:00'},CALLS={'DATE_TIME_RECEIVED':'3/1/2023 09:00'}))
+    assert a['started_at']=='2018-03-01' and '_start_not_used' not in a['raw']
+
+
+def test_saved_record_with_a_stale_start_is_rederived_from_its_source_values(tmp_path):
+    path=tmp_path/'events.json'; state=tmp_path/'state.json'
+    saved=record(rows(INCIDENT_COMMONS={'INCIDENT_DATE_TIME':'3/6/2026 18:00'}))
+    saved['raw']['incident_time']=N.source_time('12/31/1979 12:00')
+    saved['raw']['INCIDENT_COMMONS']['INCIDENT_DATE_TIME']='12/31/1979 12:00'
+    saved['started_at']='1979-12-31'   # as the first production read wrote it
+    path.write_text(json.dumps({'records':[saved],'ok':True,'last_ok_at':AT}))
+    state.write_text(json.dumps({'years':{'2026':{'complete':True,'checked_at':AT}}}))
+    N.run(['--since-year','2026'],fetch=lambda y,h:(304,b'',{}),now=datetime(2026,12,6,12,tzinfo=UTC),
+          out_path=path,state_path=state,sleep=lambda n:None)
+    e=json.loads(path.read_text())['records'][0]
+    assert e['started_at'] is None and e['raw']['_start_not_used'] and e['event_id']==saved['event_id']
+    assert '_nrc_history' not in e['raw']
 
 
 def test_previous_year_final_week_is_rechecked_in_january(tmp_path):
