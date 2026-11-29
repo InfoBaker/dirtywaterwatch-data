@@ -9,13 +9,21 @@ Every GET uses the shared connection-only proxy fallback. State survives outages
 and index removals. Revisit both readable and failed documents weekly.
 Absent rows and blank cells retain their own saved evidence, never another row's.
 Separate documents are ordered by document number, never by fetch time.
+A scanned notice (an image with no text layer) is a recorded barrier, not a run failure: it is listed in the events
+meta and carried on its day's records, or, when no paired form of that day is readable, the index's notice day is kept
+as a day record with the site's 72-hour caution. The city's documents carry no ETag or Last-Modified, so a document is
+recognised by its digest and parsed again only when its bytes change; weekly rechecks are spread over the hourly runs,
+and a cold start reads new notices within a run budget and resumes in the next run.
 """
 from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import io
+import logging
 import re
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, UTC
 from decimal import Decimal
@@ -34,6 +42,27 @@ URL = 'https://www.limaohio.gov/410/Combined-Sewer-Overflow-Activity-Report'
 PERMIT = 'OH0026069'
 ZONE = ZoneInfo('America/New_York')
 STATE = BUILD_DIR / 'oh-lima-cso-state.json'
+SCANNED = 'scanned image, no text layer'
+RUN_BUDGET_S = 240        # new notices read in one run; a cold start reads the rest in the next run
+REVISITS_PER_RUN = 3      # weekly rechecks of saved notices in one run, spread over the hourly runs
+REVISIT_BUDGET_S = 6      # no recheck is started after this many seconds of the run (a warm run stays near 10 s)
+
+
+class ScannedNotice(ValueError):
+    """The notice is a scanned image: no text layer and no form values to read."""
+
+
+class _QuietRotatedText(logging.Filter):
+    """The PDF library warns once per rotated label of the printed form; the form is read from its widgets and table
+    lines, and the warning only filled the public log (82 lines in run 46224585867). Its other warnings still pass."""
+
+    def filter(self, record):
+        return not str(record.msg).startswith('Rotated text discovered')
+
+
+_LAYOUT_LOG = logging.getLogger('pypdf._text_extraction._layout_mode._fixed_width_page')
+if not any(type(f).__name__ == '_QuietRotatedText' for f in _LAYOUT_LOG.filters):
+    _LAYOUT_LOG.addFilter(_QuietRotatedText())
 
 
 class Links(HTMLParser):
@@ -78,7 +107,11 @@ def form(content, info, url, now):
     text=page.extract_text(extraction_mode='layout') or ''
     kind=info['kind']
     title='4-Hour Public' if kind=='initial' else '7-Day Supplemental'
-    if not text.strip(): raise ValueError('Scanned Lima notice has no readable text or form fields')
+    if not text.strip():
+        if has_image(page) and not any(str(w.get_object().get('/V') or '') not in ('', '/Off')
+                                       for w in page.get('/Annots', [])):
+            raise ScannedNotice('Scanned Lima notice has no readable text or form fields')
+        raise ValueError('Lima notice has no readable text')
     if title not in text or 'City of Lima' not in text:
         raise ValueError('Unrecognized Lima notice form')
     table=re.findall(r'^\s*(\d{3})\s+(.+?)\s{2,}(Ottawa River|Pike Run Ditch)\b(.*)$',text,re.M)
@@ -113,6 +146,18 @@ def form(content, info, url, now):
     if not selected: raise ValueError('Lima notice has no filled outfall rows')
     return {**info,'url':url,'fetched_at':now,'source_text':text,'pdf_fields':fields,'rows':selected,
             'volume_unit':'MG' if re.search(r'Million\s+Gallons',text,re.I) else None}
+
+
+def has_image(obj, depth=0):
+    """True when the page (or a form object drawn on it) paints an image."""
+    resources = obj.get('/Resources')
+    resources = resources.get_object() if resources is not None else {}
+    xobjects = resources.get('/XObject')
+    for ref in (xobjects.get_object() if xobjects is not None else {}).values():
+        x = ref.get_object()
+        if x.get('/Subtype') == '/Image' or (x.get('/Subtype') == '/Form' and depth < 3 and has_image(x, depth + 1)):
+            return True
+    return False
 
 
 def timestamp(date, clock=''):
@@ -237,8 +282,43 @@ def merge_notice(old, doc):
     return doc
 
 
-def run(out=None,state_path=STATE,now=None,*,get=None,force=False):
+def _plural(n, word):
+    return f'{n} {word}' + ('' if n == 1 else 's')
+
+
+def scanned_notices(attempts):
+    """[{url, kind, notice_day, label, not_read, checked_at}] of the notices last read as scanned images."""
+    out = []
+    for attempt in attempts.values():
+        if attempt.get('scanned') and attempt.get('url') and (attempt.get('notice') or {}).get('notice_day'):
+            n = attempt['notice']
+            out.append({'url': attempt['url'], 'kind': n.get('kind'), 'notice_day': n['notice_day'],
+                        'label': n.get('label'), 'not_read': SCANNED,
+                        'checked_at': attempt.get('attempted_at')})    # when its bytes were read as a scan
+    return sorted(out, key=lambda n: (n['notice_day'], n['kind'] != 'initial', int(document_id(n['url']))))
+
+
+def listing_record(day, notices):
+    """A notice day whose every listed form is a scanned image: the index's day, kind and links, nothing more."""
+    first = notices[0]
+    return event(source_id=SOURCE_ID, source_record_id=f'{day}:listing', event_type='cso', status='unknown',
+                 discharger_name='City of Lima', npdes_permit=PERMIT, authority='City of Lima',
+                 source_url=first['url'], started_at=day, time_precision='day', water_slugs=[], water_match='none',
+                 fetched_at=max(n['checked_at'] for n in notices), material='combined sewage and stormwater',
+                 raw={'state': 'OH', 'time_zone': 'America/New_York', 'notice_day': day,
+                      'listing_labels': [n['label'] for n in notices if n.get('label')],
+                      'unread_notices': copy.deepcopy(notices), 'not_read': SCANNED,
+                      'time_note': ("The city's CSO activity page lists an overflow notice for this day. The notice is a "
+                                    "scanned image with no text layer, so we cannot read its outfalls, times or volume; "
+                                    "we show the day only."),
+                      'place_basis': ("The page names no outfall or water for this notice and the scanned form cannot be "
+                                      "read, so no outfall, water or point is tied. Lima's combined sewer outfalls "
+                                      "discharge to the Ottawa River and Pike Run Ditch.")})
+
+
+def run(out=None,state_path=STATE,now=None,*,get=None,force=False,clock=time.monotonic,budget=RUN_BUDGET_S):
     now=now or now_iso(); get=get or (lambda u:http_get(u,source_id=SOURCE_ID,headers=HEADERS,timeout=(20,90)))
+    started=clock()
     state=read_json(state_path,{}) or {}; errors={}
     previous=read_json(out or BUILD_DIR/'events'/f'{SOURCE_ID}.json',{}) or {}
     held={}
@@ -257,37 +337,75 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False):
         held[ident]=merge_notice(held.get(ident),doc)
     state['notices']=held
     attempts=state.setdefault('attempts',{})
+    # Saved before scans were told apart (run 46224585867): a scanned notice is a barrier, not a read error.
+    for attempt in attempts.values():
+        if str(attempt.get('error') or '').startswith('ValueError: Scanned Lima notice'):
+            attempt.pop('error'); attempt['scanned']=True
     at=datetime.fromisoformat(now.replace('Z','+00:00'))
     try:
         r=get(URL);r.raise_for_status(); page=r.text; listed=links(page)
     except (requests.RequestException,ValueError) as e:
         write_events(SOURCE_ID,[],ok=False,error=error_text(e),path=out);return 1
     registry=load_outfall_registry()
+    # New notices first (within the run budget), then the weekly rechecks that are due, oldest first and only a few
+    # per run, so a week's rechecks are spread over the hourly runs instead of falling due together.
+    new,due=[],[]
     for url,info in listed.items():
         ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{})
+        if not force and not old and not attempt:
+            new.append((url,info));continue
         if not force and attempt.get('next_retry_at') and at < datetime.fromisoformat(attempt['next_retry_at']):
-            if attempt.get('error'): errors[url]=attempt['error']
             continue
         if old and not force and not attempt and (at-
                  datetime.fromisoformat(old['fetched_at'].replace('Z','+00:00'))).total_seconds()<7*86400: continue
+        due.append((attempt.get('next_retry_at') or (old or {}).get('fetched_at') or '',url,info))
+    still=[];rechecked=0
+    queue=[(url,info,True) for url,info in new]+[(url,info,False) for _,url,info in sorted(due,key=lambda d:d[0])]
+    for url,info,fresh in queue:
+        spent=clock()-started
+        if not force and fresh and spent>=budget:
+            still.append(url);continue
+        if not force and not fresh and (rechecked>=REVISITS_PER_RUN or spent>=REVISIT_BUDGET_S):
+            continue
+        rechecked+=not fresh
+        ident=document_id(url);old=held.get(ident);attempt=attempts.get(ident,{});digest=None
+        retry=(at+timedelta(days=7)).isoformat()
         try:
-            r=get(url);r.raise_for_status()
+            r=get(url);r.raise_for_status();digest=hashlib.sha256(r.content).hexdigest()
+            if not force and digest==attempt.get('sha256') and (attempt.get('scanned') or (old and not attempt.get('error'))):
+                # the same bytes as the last read: nothing to parse again
+                attempts[ident]={**attempt,'checked_at':now,'next_retry_at':retry};continue
             save_raw(SOURCE_ID,r.content,ident+'.pdf')
             doc=form(r.content,info,url,now)
             records([doc],registry) # validate before replacing saved evidence
             if old and old.get('rows')!=doc['rows']:
                 state.setdefault('revisions',{}).setdefault(ident,[]).append(old)
             held[ident]=merge_notice(old,doc)
-            attempts[ident]={'attempted_at':now,'next_retry_at':(at+timedelta(days=7)).isoformat()}
+            attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest}
+        except ScannedNotice:
+            attempts[ident]={'attempted_at':now,'next_retry_at':retry,'sha256':digest,'scanned':True,
+                             'url':url,'notice':info}
         except (requests.RequestException,ValueError,OSError,PyPdfError) as e:
             errors[url]=error_text(e)
-            attempts[ident]={'attempted_at':now,'next_retry_at':(at+timedelta(days=7)).isoformat(),
-                             'error':errors[url],'url':url,'notice':info}
+            if isinstance(e,requests.RequestException) and digest is None:
+                retry=(at+timedelta(days=1)).isoformat()    # not fetched: tried again the next day, not in a week
+            attempts[ident]={'attempted_at':now,'next_retry_at':retry,
+                             'error':errors[url],'url':url,'notice':info,**({'sha256':digest} if digest else {})}
     # Deferred failures remain visible even if a partial index omits their links.
     for attempt in attempts.values():
         if attempt.get('error'): errors.setdefault(attempt['url'],attempt['error'])
     write_json(state_path,state)
     recs=records(list(held.values()),registry)
+    scans=scanned_notices(attempts)
+    scanned_ids={document_id(n['url']) for n in scans}
+    readable_days={n['notice_day'] for n in held.values()}
+    by_day=defaultdict(list)
+    for n in scans:
+        by_day[n['notice_day']].append(n)
+    for rec in recs:
+        if rec['raw']['notice_day'] in by_day:
+            rec['raw']['unread_notices']=copy.deepcopy(by_day[rec['raw']['notice_day']])
+    recs+=[listing_record(day,notices) for day,notices in sorted(by_day.items()) if day not in readable_days]
     current={r['event_id']:r for r in recs}
     previous_by_id={r['event_id']:r for r in previous.get('records',[])}
     for url,why in errors.items():
@@ -301,13 +419,31 @@ def run(out=None,state_path=STATE,now=None,*,get=None,force=False):
                           'notice_note':'We could not read the form. Its index date is not used as a discharge date.'})
         current[unknown['event_id']]=previous_by_id.get(unknown['event_id'],unknown)
     for old in previous.get('records',[]):
-        if old['source_record_id'].startswith('document:') and document_id(old['source_url']) in held: continue
+        rid=old['source_record_id']
+        # a read-failure placeholder ends when its document is read or found to be a scan
+        if rid.startswith('document:') and (document_id(old['source_url']) in held or
+                                            document_id(old['source_url']) in scanned_ids): continue
+        # a scanned notice's day record ends when a paired form of the same notice is read
+        if rid.endswith(':listing') and (old.get('raw') or {}).get('notice_day') in readable_days: continue
         current.setdefault(old['event_id'],old)
+    listed_scans=[{k:n[k] for k in ('url','notice_day','kind','label')} for n in scans]
     meta={'registry_ids':[SOURCE_ID],'url':URL,'listed':len(listed),'notices_held':len(held),'errors':errors,
+          'scanned_notices':listed_scans,'still_to_read':len(still),
+          'barriers':[{'barrier':SCANNED,'documents':len(scans),
+                       'note':(f"{_plural(len(scans),'notice')} on the city's CSO activity page "
+                               f"{'is a scanned image' if len(scans)==1 else 'are scanned images'} with no text "
+                               "layer, so we cannot read the outfalls, times or volumes. We list each one; where the "
+                               "paired notice for the same day is readable, that day's records carry the overflow.")}]
+                     if scans else [],
           'annual_reports':'Annual reports are separate historical summaries; this feed reads paired event notices.'}
-    write_events(SOURCE_ID,list(current.values()),ok=not errors,partial=bool(errors),
-                 error='Some Lima notices could not be read' if errors else None,meta=meta,path=out)
-    return int(bool(errors))
+    parts=[]
+    if still: parts.append(f"{_plural(len(still),'notice')} still to read; the next run resumes")
+    if errors: parts.append('Some Lima notices could not be read')
+    write_events(SOURCE_ID,list(current.values()),ok=not parts,partial=bool(parts),
+                 error='; '.join(parts) or None,meta=meta,path=out)
+    print(f'{SOURCE_ID}: {len(current)} records; {len(scans)} scanned notices listed; {len(errors)} read errors; '
+          f'{len(still)} still to read ({clock()-started:.0f} s)',flush=True)
+    return int(bool(parts))
 
 
 def main(argv=None):

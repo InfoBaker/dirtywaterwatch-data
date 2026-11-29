@@ -9,9 +9,16 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
 import time
 from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -19,9 +26,9 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, unquote, urlsplit, urlunsplit, parse_qsl, urlencode
 from zoneinfo import ZoneInfo
 import requests
-from common import BUILD_DIR, DATA_DIR, HEADERS, event, error_text, now_iso, read_json, save_raw, write_events, write_json
+from common import (BUILD_DIR, DATA_DIR, HEADERS, event, error_detail, error_text, now_iso, read_json, save_raw,
+                    write_events, write_json)
 from ingest import oh_cso_history as H
-from ingest import oh_akron_history as A
 
 SOURCE_ID = 'oh-operator-sso-reports'
 CATALOG = DATA_DIR / 'reference' / 'oh-sso-operators.json'
@@ -308,8 +315,8 @@ def heights_cells(content, *, with_legacy=False):
     return (pages,legacy_pages) if with_legacy else pages
 
 
-def parse_heights(content,operator,url,now):
-    pages,legacy_pages=heights_cells(content,with_legacy=True)
+def parse_heights(content,operator,url,now,cells=None):
+    pages,legacy_pages=cells if cells is not None else heights_cells(content,with_legacy=True)
     observations,issues=heights_observations(pages,strict=False)
     if not observations:raise ValueError('Cleveland Heights has no readable labelled overflow matrix')
     rows=normalize(observations,operator,url,now)
@@ -401,7 +408,8 @@ def parse_heights_annual(text,operator,url,now):
     for r in rows:r['raw']['review_issues']=issues
     return rows
 
-def parse_document(content, document, now):
+def parse_document(content, document, now, extract=None):
+    """extract (an Extractor) reads the PDF in a child process with a time limit; None reads it here."""
     document=copy.deepcopy(document)
     operator=document['operator'];url=document['url']
     if document.get('observations_file'):
@@ -416,12 +424,13 @@ def parse_document(content, document, now):
     if document.get('format')=='reviewed':
         raise ValueError('SSO scanned document changed; reviewed table must be updated')
     if not content.startswith(b'%PDF'):raise ValueError('SSO report response is not a PDF')
-    if document.get('format')=='heights-annual':rows=parse_heights_annual(H.pdf_text(content),operator,url,now)
+    text=extract.text if extract else (lambda:H.pdf_text(content))
+    if document.get('format')=='heights-annual':rows=parse_heights_annual(text(),operator,url,now)
     elif document.get('format')=='heights':
-        try:rows=parse_heights(content,operator,url,now)
-        except ValueError:rows=parse_heights_annual(H.pdf_text(content),operator,url,now)
-    elif document.get('format')=='cincinnati':rows=parse_cincinnati(H.pdf_text(content),operator,url,now)
-    else:rows=parse_epa4238(H.pdf_text(content),operator,url,now)
+        try:rows=parse_heights(content,operator,url,now,extract.cells() if extract else None)
+        except ValueError:rows=parse_heights_annual(text(),operator,url,now)
+    elif document.get('format')=='cincinnati':rows=parse_cincinnati(text(),operator,url,now)
+    else:rows=parse_epa4238(text(),operator,url,now)
     for r in rows:r['raw'].update(document_sha256=digest,report_period=document.get('report_period',''))
     return rows
 
@@ -434,47 +443,380 @@ def document_url(url):
     return urlunsplit((parts.scheme,parts.netloc,parts.path,urlencode(query),''))
 
 
-def refresh_documents(documents,path,now,session=None,*,force=False,pause=True):
-    session=session or requests.Session()
-    if hasattr(session,'headers'):session.headers.update(HEADERS)
-    documents=[dict(d,url=document_url(d['url'])) for d in documents]
-    lookup={d['url']:d for d in documents}
-    documents=list(lookup.values())
-    state=read_json(path,{}) or {}
-    # Merge old transport aliases before checking either success or failure age.
-    for section,clock in (('annual_reports','fetched_at'),('operator_report_failures','checked_at')):
-        merged={}
-        for url,item in sorted(state.get(section,{}).items(),key=lambda pair:pair[1].get(clock,'')):
-            key=document_url(url);item=copy.deepcopy(item)
-            if section=='annual_reports' and key in merged:
-                item['records']=combine(H.retained_rows(merged[key])+H.retained_rows(item),include_negatives=True)
-            merged[key]=item
-        state[section]=merged
-    write_json(path,state)
-    failures=state['operator_report_failures']
-    deferred={};docs=[]
-    for d in documents:
-        previous=failures.get(d['url'])
-        if previous and not force:
-            elapsed=(datetime.fromisoformat(now.replace('Z','+00:00'))-
-                     datetime.fromisoformat(previous['checked_at'].replace('Z','+00:00'))).total_seconds()
-            if elapsed<168*3600:
-                deferred[d['url']]=previous['error'];continue
-        docs.append((d['url'],'sso',{'source_id':SOURCE_ID,'pause':pause}))
-    def parse_retained(content,url,when):
-        saved={r['event_id']:r for r in H.retained_rows(
-            (read_json(path,{}) or {}).get('annual_reports',{}).get(url))}
-        return [combine([saved[r['event_id']],r],include_negatives=True)[0] if r['event_id'] in saved else r
-                for r in parse_document(content,lookup[url],when)]
-    rows,meta=A.refresh_documents(docs,path,now,session,force=force,
-        parsers={'sso':parse_retained})
-    for url in meta['fetched']:failures.pop(url,None)
-    for url,error in meta['errors'].items():failures[url]={'checked_at':now,'error':error}
-    state=read_json(path,{}) or {}
-    state['operator_report_failures']=failures;write_json(path,state)
-    meta['listed']=list(lookup);meta['errors'].update(deferred)
-    meta['deferred_failed_reports']=list(deferred)
-    return rows,meta
+# ------------------------------------------------------------------ run budget, document limit, checkpoints
+# Production run 46224585867 (2026-11-29) held the 600 s feed cap and wrote no events file: 113 listed documents (57
+# of them Cincinnati's quarterly reports, 6 to 38 MB each) were downloaded and parsed whenever due, two seconds apart,
+# with no limit on any one of them, and the events file came only at the very end. Now each document has its own limit
+# (a download deadline, and the PDF library in a child process that is killed at the limit); the run keeps a budget
+# well under the cap and writes what it holds when the budget or a stop signal ends it; the state is written after
+# each document; and a document is checked weekly with a conditional request and parsed again only when its bytes, its
+# catalog entry or this reader's code change. The next run resumes with what is still to read.
+RUN_BUDGET_S = float(os.environ.get('OH_SSO_BUDGET_S') or 420)
+DOWNLOAD_LIMIT_S = 240  # one document's download (Elyria's 9.4 MB reports came at about 60 KB/s to a test machine)
+EXTRACT_LIMIT_S = 120   # one document's text extraction (the slowest saved report took 17 s on a test machine)
+MIN_START_S = 30      # no document is started with less of the run budget left
+INDEX_HOURS = 24      # operator indexes: daily, conditionally
+DOC_HOURS = 168       # documents (read, or a known read error): weekly, conditionally
+RETRY_HOURS = 24      # a document that took longer than its limit, or could not be fetched: the next day
+PIPELINE_DIR = Path(__file__).resolve().parents[1]
+# a saved parse is reused only while this reader's code (and the shared PDF text reader) is unchanged
+CODE_VERSION = hashlib.sha256(Path(__file__).read_bytes() + Path(H.__file__).read_bytes()).hexdigest()[:16]
+
+
+class DocumentTimeout(Exception):
+    """A document took longer than its limit (download or text extraction): not read, tried again the next day."""
+
+
+class Stopped(BaseException):
+    """The run was told to stop (SIGTERM, the feed cap): write what is held, then exit."""
+
+
+def _when(value):
+    return datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+
+
+def _plural(n, word):
+    return f'{n} {word}' + ('' if n == 1 else 's')
+
+
+def extract_argv(kind, src, dst):
+    return [sys.executable, '-m', 'ingest.oh_sso_annual', '--extract', kind, str(src), str(dst)]
+
+
+def extract_isolated(content, kind, timeout):
+    """Run the PDF library in a child process, killed at the timeout; its diagnostics never reach the log."""
+    if timeout <= 0:
+        raise DocumentTimeout('text extraction had no time left within the limit')
+    with tempfile.TemporaryDirectory(prefix='oh-sso-') as tmp:
+        src, dst = Path(tmp) / 'document.pdf', Path(tmp) / 'extracted.json'
+        src.write_bytes(content)
+        try:
+            proc = subprocess.run(extract_argv(kind, src, dst), cwd=PIPELINE_DIR, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise DocumentTimeout(f'text extraction took longer than {timeout:.0f} s') from None
+        try:
+            result = json.loads(dst.read_text()) if dst.exists() else None
+        except ValueError:
+            result = None
+    if proc.returncode or not isinstance(result, dict):
+        raise ValueError(f'The PDF could not be read (the reading process ended with code {proc.returncode})')
+    if result.get('error'):
+        raise ValueError(f'The PDF could not be read ({result["error"]})')
+    return result
+
+
+class Extractor:
+    """One document's PDF read in a child process, each kind once, within the document's deadline."""
+
+    def __init__(self, content, deadline):
+        self.content, self.deadline = content, deadline
+        self.results, self.warnings = {}, 0
+
+    def run(self, kind):
+        if kind not in self.results:
+            self.results[kind] = extract_isolated(self.content, kind, self.deadline - time.monotonic())
+            self.warnings += int(self.results[kind].get('warnings') or 0)
+        return self.results[kind]
+
+    def text(self):
+        return self.run('text')['text']
+
+    def cells(self):
+        got = self.run('cells')
+        return ([[tuple(c) for c in page] for page in got['pages']],
+                [[tuple(c) for c in page] for page in got['legacy']])
+
+
+def _extract_child(kind, src, dst):
+    """The child process: the PDF library's warnings are counted, never printed; any failure is one read error."""
+    import logging
+
+    class Count(logging.Handler):
+        n = 0
+
+        def emit(self, record):
+            Count.n += 1
+
+    log = logging.getLogger('pypdf')
+    log.addHandler(Count())
+    log.propagate = False
+    content = Path(src).read_bytes()
+    try:
+        if kind == 'text':
+            out = {'text': H.pdf_text(content)}
+        elif kind == 'cells':
+            pages, legacy = heights_cells(content, with_legacy=True)
+            out = {'pages': pages, 'legacy': legacy}
+        else:
+            raise ValueError('Unknown extraction kind')
+    except Exception as e:      # the PDF library raises many kinds; each is this document's read error
+        out = {'error': error_text(e)}
+    out['warnings'] = Count.n
+    write_json(Path(dst), out)
+    return 0
+
+
+@contextmanager
+def hard_deadline(seconds, what):
+    """Bound a blocking step (a stalled or trickling host) by a timer signal where one is available."""
+    if seconds <= 0:
+        raise DocumentTimeout(f'{what} had no time left within the limit')
+    if threading.current_thread() is not threading.main_thread() or not hasattr(signal, 'setitimer'):
+        yield
+        return
+
+    def fire(signum, frame):
+        raise DocumentTimeout(f'{what} took longer than {seconds:.0f} s')
+
+    previous = signal.signal(signal.SIGALRM, fire)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def fetch_document(session, url, headers, deadline):
+    """(status, body, validators); a 304 has no body. The whole download is bounded by the deadline."""
+    with hard_deadline(deadline - time.monotonic(), 'the download'):
+        r = session.get(url, timeout=(20, 30), headers=headers, stream=True)
+        status = getattr(r, 'status_code', 200)
+        if status == 304:
+            if not headers:
+                raise ValueError('The host answered "not modified" to a plain request')
+            return 304, None, {}
+        r.raise_for_status()
+        if hasattr(r, 'iter_content'):
+            chunks = []
+            for chunk in r.iter_content(1 << 16):
+                chunks.append(chunk)
+                if time.monotonic() > deadline:
+                    r.close()
+                    raise DocumentTimeout('the download took longer than its limit')
+            body = b''.join(chunks)
+        else:
+            body = r.content
+        h = getattr(r, 'headers', None) or {}
+        return status, body, {'etag': h.get('ETag'), 'last_modified': h.get('Last-Modified')}
+
+
+def cache_key(document):
+    """What a saved parse rests on besides the bytes: the catalog entry (with the operator's crosswalks), a checked
+    transcription file, and this reader's code."""
+    obs = document.get('observations_file')
+    path = DATA_DIR / 'reference' / obs if obs else None
+    checked = hashlib.sha256(path.read_bytes()).hexdigest() if path and path.exists() else None
+    blob = json.dumps({'document': document, 'checked': checked, 'code': CODE_VERSION}, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def report_dir(path):
+    """Each document's rows (with its older versions) in a file of its own beside the state: a checkpoint writes the
+    small state and the one document it read, never every document's rows again (a single state of all of them grew
+    past 100 MB with Cleveland Heights' matrices and was rewritten after every document)."""
+    path = Path(path)
+    return path.with_name(path.stem + '-documents')
+
+
+def report_file(path, url):
+    return report_dir(path) / (hashlib.sha256(url.encode()).hexdigest()[:16] + '.json')
+
+
+def load_report(path, url):
+    return read_json(report_file(path, url), None)
+
+
+def save_report(path, url, doc):
+    write_json(report_file(path, url), {**doc, 'url': url})
+
+
+def held_reports(path, cache):
+    """Every saved document's rows, its retained older rows included, whether or not an index still links it. The
+    current rows of a document confirmed unchanged carry that time as _last_seen_in_source."""
+    rows = []
+    folder = report_dir(path)
+    for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+        doc = read_json(f, None)
+        if not isinstance(doc, dict):
+            continue
+        seen = (cache.get(doc.get('url')) or {}).get('seen_at')
+        if seen:
+            missing = set(doc.get('retained_missing_ids') or [])
+            for r in doc.get('records') or []:
+                raw = r.get('raw')
+                if r['event_id'] not in missing and isinstance(raw, dict) and (raw.get('_last_seen_in_source') or '') < seen:
+                    raw['_last_seen_in_source'] = seen
+        rows += H.retained_rows(doc)
+    return rows
+
+
+def parse_retained(saved_doc, document, content, now, extract=None):
+    """Parse one document; a saved row of the same identity keeps what this read does not state."""
+    saved = {r['event_id']: r for r in H.retained_rows(saved_doc)}
+    return [combine([saved[r['event_id']], r], include_negatives=True)[0] if r['event_id'] in saved else r
+            for r in parse_document(content, document, now, extract)]
+
+
+def migrate_state(state, path):
+    """Merge old transport aliases (cache tokens) and move rows kept inside the state into per-document files."""
+    for section, stamp_key in (('annual_reports', 'fetched_at'), ('operator_report_failures', 'checked_at'),
+                               ('documents', 'checked_at')):
+        merged = {}
+        for url, item in sorted((state.get(section) or {}).items(), key=lambda pair: pair[1].get(stamp_key) or ''):
+            key = document_url(url)
+            item = copy.deepcopy(item)
+            if section == 'annual_reports' and key in merged:
+                item['records'] = combine(H.retained_rows(merged[key]) + H.retained_rows(item), include_negatives=True)
+            merged[key] = item
+        state[section] = merged
+    cache, failures = state['documents'], state['operator_report_failures']
+    for url, doc in state.pop('annual_reports').items():
+        existing = load_report(path, url)
+        if existing:
+            doc['records'] = combine(H.retained_rows(existing) + H.retained_rows(doc), include_negatives=True)
+        save_report(path, url, doc)
+        entry = cache.setdefault(url, {})
+        clocks = [c for c in (entry.get('checked_at'), doc.get('fetched_at'), (failures.get(url) or {}).get('checked_at')) if c]
+        entry['checked_at'] = max(clocks)
+        entry.setdefault('seen_at', doc.get('fetched_at'))
+    return state
+
+
+def refresh_documents(documents, path, now, session=None, *, force=False, pause=True, budget=None,
+                      clock=time.monotonic, started=None):
+    """Check each document when due: never read first, then the longest unchecked; within the run budget.
+
+    Returns (rows, meta): meta listed, fetched, errors {url: error}, not_read {url: why}, still_to_read [url],
+    deferred_failed_reports, parser_warnings. The state (validators, digest, outcome per document) is written after
+    each document, and a document's rows when it is parsed. budget None: no run budget (the per-document limits still
+    apply)."""
+    session = session or requests.Session()
+    if hasattr(session, 'headers'):
+        session.headers.update(HEADERS)
+    started = clock() if started is None else started
+    documents = [dict(d, url=document_url(d['url'])) for d in documents]
+    lookup = {d['url']: d for d in documents}
+    state = migrate_state(read_json(path, {}) or {}, path)
+    write_json(path, state)
+    failures, cache = state['operator_report_failures'], state['documents']
+    meta = {'listed': list(lookup), 'fetched': [], 'errors': {}, 'not_read': {}, 'still_to_read': [],
+            'deferred_failed_reports': [], 'parser_warnings': {}}
+    at = _when(now)
+    due = []
+    for order, (url, d) in enumerate(lookup.items()):
+        entry = cache.get(url) or {}
+        clocks = [c for c in (entry.get('checked_at'), (failures.get(url) or {}).get('checked_at')) if c]
+        if force or not clocks:
+            due.append((0, '', order, d))
+            continue
+        last = max(clocks)
+        hours = (RETRY_HOURS if entry.get('timeout') or entry.get('parse') == 'timeout' or entry.get('fetch_error')
+                 else DOC_HOURS)
+        if (at - _when(last)).total_seconds() >= hours * 3600:
+            due.append((1, last, order, d))
+        elif failures.get(url):
+            meta['deferred_failed_reports'].append(url)
+    due.sort(key=lambda item: item[:3])
+    requested = False
+    for i, (_, _, _, d) in enumerate(due):
+        url = d['url']
+        left = None if budget is None else budget - (clock() - started)
+        if left is not None and left < MIN_START_S:
+            meta['still_to_read'] = [item[3]['url'] for item in due[i:]]
+            break
+        if requested and pause:
+            time.sleep(2)       # one request at a time, a little apart, even on the refresh runner
+        # cut: the run's budget, not the document's own limit, bounds this step
+        cut = left is not None and left < DOWNLOAD_LIMIT_S
+        deadline = time.monotonic() + (DOWNLOAD_LIMIT_S if left is None else min(DOWNLOAD_LIMIT_S, left))
+        entry = dict(cache.get(url) or {})
+        key = cache_key(d)
+        reusable = (not force and entry.get('cache_key') == key and entry.get('parse') in ('read', 'error')
+                    and not entry.get('timeout'))
+        headers = {}
+        if reusable and entry.get('etag'):
+            headers['If-None-Match'] = entry['etag']
+        if reusable and entry.get('last_modified'):
+            headers['If-Modified-Since'] = entry['last_modified']
+        body, digest, keep = None, None, True
+        try:
+            requested = True
+            status, body, validators = fetch_document(session, url, headers, deadline)
+            entry['checked_at'] = now
+            entry.pop('fetch_error', None)
+            entry.pop('timeout', None)
+            if body is not None:
+                digest = hashlib.sha256(body).hexdigest()
+                entry.update(validators)
+            if status == 304 or (reusable and digest == entry.get('sha256')):
+                entry['seen_at'] = now          # the same document as last read: nothing to parse again
+                if entry.get('parse') == 'error':
+                    failures[url] = {'checked_at': now, 'error': entry.get('parse_error')}
+            else:
+                save_raw(SOURCE_ID, body, hashlib.sha256(url.encode()).hexdigest()[:12] +
+                         ('.pdf' if body.startswith(b'%PDF') else '.bin'))
+                left = None if budget is None else budget - (clock() - started)
+                cut = left is not None and left < EXTRACT_LIMIT_S
+                ex = (Extractor(body, time.monotonic() + (EXTRACT_LIMIT_S if left is None else min(EXTRACT_LIMIT_S, left)))
+                      if body.startswith(b'%PDF') else None)
+                saved = load_report(path, url)
+                try:
+                    rows = parse_retained(saved, d, body, now, ex)
+                finally:
+                    if ex and ex.warnings:
+                        meta['parser_warnings'][url] = ex.warnings
+                held = {'annual_reports': {url: saved} if saved else {}}
+                omitted = H.store_reports_state(held, {url: rows}, now)
+                save_report(path, url, held['annual_reports'][url])
+                entry.update(sha256=digest, cache_key=key, parse='read', parse_error=None, omitted=omitted.get(url),
+                             seen_at=now)
+                failures.pop(url, None)
+                meta['fetched'].append(url)
+        except Stopped:
+            keep = False        # a half-checked document stays as it was saved, due again
+            meta['still_to_read'] = [item[3]['url'] for item in due[i:]]
+            meta['stopped'] = 'The run was stopped by a signal'
+            break
+        except DocumentTimeout as e:
+            if cut:             # the run's budget ran out mid-document: still to read, not a slow document
+                keep = False
+                meta['still_to_read'] = [item[3]['url'] for item in due[i:]]
+                break
+            entry.update(checked_at=now, timeout=error_detail(e))
+            if digest:
+                entry.update(sha256=digest, cache_key=key, parse='timeout', parse_error=None)
+        except Exception as e:     # one document's failure, whatever the PDF library raised, never stops the run
+            err = error_text(e)
+            entry['checked_at'] = now
+            if digest:
+                entry.update(sha256=digest, cache_key=key, parse='error', parse_error=err)
+            else:
+                entry['fetch_error'] = err
+            failures[url] = {'checked_at': now, 'error': err}
+        except BaseException:
+            keep = False
+            raise
+        finally:
+            if keep and entry:
+                cache[url] = entry
+            write_json(path, state)      # the checkpoint: a stop after this loses nothing read
+    # What is known of every listed document, whether or not it was checked in this run.
+    for url in lookup:
+        entry = cache.get(url) or {}
+        if entry.get('timeout') or entry.get('parse') == 'timeout':
+            meta['not_read'][url] = (f'Not read: {entry.get("timeout") or "text extraction took longer than its limit"}'
+                                     f'; we try again after {RETRY_HOURS} hours')
+        elif entry.get('fetch_error'):
+            meta['errors'][url] = entry['fetch_error']
+        elif entry.get('parse') == 'error':
+            meta['errors'][url] = entry.get('parse_error') or 'The document could not be read'
+        elif failures.get(url):
+            meta['errors'][url] = failures[url]['error']
+        if entry.get('omitted') and url not in meta['errors']:
+            meta['errors'][url] = entry['omitted']
+    return held_reports(path, cache), meta
 
 
 class _Links(HTMLParser):
@@ -490,43 +832,98 @@ class _Links(HTMLParser):
             self.links.append((self.href,' '.join(self.label)));self.href=None
 
 
-def collect_documents(catalog,path,now,session=None,*,pause=True):
+def same_document_key(url):
+    """A looser key that finds an index link to a catalog document under another spelling: a CivicPlus document
+    number (/DocumentCenter/View/24779 and /DocumentCenter/View/24779/October-2026-...?bidId=), else the decoded,
+    lower-cased path (Water%20Production and Water Production). Identity stays document_url's."""
+    parts=urlsplit(document_url(url))
+    number=re.search(r'/DocumentCenter/View/(\d+)(?:/|$)',parts.path,re.I)
+    return (parts.netloc.lower(),'civicplus',number[1]) if number else (parts.netloc.lower(),unquote(parts.path).lower(),parts.query)
+
+
+def newest_editions_only(op,known,catalog_urls,meta):
+    """An operator whose monthly reports are cumulative (cumulative_editions: each edition restates the whole
+    matrix): the catalog's editions and the newest index edition, when it is newer than every catalog edition, are
+    read; the earlier index editions are listed as coverage gaps, not read. Reading all of them (Cleveland Heights
+    links 99) stored about 75 MB of rows per edition and gave every row a citation for each edition."""
+    rule=op.get('cumulative_editions')
+    if not rule:return known
+    editions=[u for u,d in known.items() if u not in catalog_urls and re.search(rule['match'],d.get('title') or '')]
+    period=lambda d:(d.get('report_period') or '',int((re.search(r'/View/(\d+)',d['url']) or [0,0])[1]))
+    newest_catalog=max((period(known[u]) for u in catalog_urls if known[u].get('format')==op.get('default_format')),default=('',0))
+    keep=max(editions,key=lambda u:period(known[u]),default=None)
+    if keep and period(known[keep])<=newest_catalog:keep=None
+    for u in editions:
+        if u!=keep:
+            meta['coverage_gaps'].append({'operator':op['id'],'url':u,
+                'reason':'An earlier edition of a cumulative report; the newest edition restates it. '+rule.get('note','')})
+    return {u:d for u,d in known.items() if u==keep or u not in editions}
+
+
+def collect_documents(catalog,path,now,session=None,*,pause=True,hours=None):
     """Refresh operator indexes; remember discovered reports when a link disappears.
 
-    Known inaccessible covers remain in the inventory with their reason. They
-    cannot be mistaken for an empty event table or a completed annual count.
+    hours: an index is fetched again only that long after its last check (the hourly run passes INDEX_HOURS, with a
+    conditional request); None fetches every index. A failed index keeps its links and its error until it is checked
+    again. Known inaccessible covers remain in the inventory with their reason. They cannot be mistaken for an empty
+    event table or a completed annual count.
     """
     session=session or requests.Session()
     if hasattr(session,'headers'):session.headers.update(HEADERS)
     held=read_json(path,{}) or {};documents={};meta={'indexes':[], 'errors':{}, 'coverage_gaps':[]}
+    requested=False
     for operator in catalog.get('operators',[]):
         op={k:v for k,v in operator.items() if k not in ('documents','indexes')}
         known={document_url(d['url']):dict(d,url=document_url(d['url'])) for d in operator.get('documents',[])}
+        catalog_urls=set(known);catalog_keys={same_document_key(u) for u in known}
+
+        def add(d):
+            url=document_url(d['url'])
+            if url not in known and same_document_key(url) not in catalog_keys:   # not a catalog document again
+                known[url]=dict(d,url=url)
         for idx in operator.get('indexes',[]):
             url=idx['url'];previous=held.get(url,{});links=previous.get('documents',[])
+            last=previous.get('checked_at') or previous.get('fetched_at')
+            if hours is not None and last and (_when(now)-_when(last)).total_seconds()<hours*3600:
+                if previous.get('error'):meta['errors'][url]=previous['error']
+                for d in links:add(d)
+                continue
+            if requested and pause:time.sleep(2)
+            requested=True
+            headers={}
+            if links and previous.get('etag'):headers['If-None-Match']=previous['etag']
+            if links and previous.get('last_modified'):headers['If-Modified-Since']=previous['last_modified']
             try:
-                response=session.get(url,timeout=(20,90));response.raise_for_status()
-                text=response.content.decode('utf-8',errors='replace')
-                if re.search(r'Just a moment|Checking your browser|Enable JavaScript and cookies',text,re.I):
-                    raise ValueError('Operator report index answered with a browser check')
-                parser=_Links();parser.feed(text);discovered=[]
-                for href,label in parser.links:
-                    target=document_url(urljoin(url,href))
-                    if target.startswith(('https://','http://')) and target!=url and re.search(idx['match'],unquote(target)+' '+label,re.I):
-                        years=re.findall(r'20\d{2}',label) or re.findall(r'20\d{2}',unquote(target))
-                        period=years[-1] if years else ''
-                        months=['january','february','march','april','may','june','july','august','september','october','november','december']
-                        month=next((i for i,m in enumerate(months,1) if m in label.lower()),None)
-                        if period and month:period+=f'-{month:02}'
-                        discovered.append({'url':target,'title':label,'format':op.get('default_format','epa4238'),'report_period':period})
-                if not discovered:raise ValueError('Operator index has no matching report links; retaining the previous list')
-                links=list({d['url']:d for d in links+discovered}.values())
-                held[url]={'fetched_at':now,'documents':links}
-                save_raw(SOURCE_ID,response.content,hashlib.sha256(url.encode()).hexdigest()[:12]+'.html')
+                response=session.get(url,timeout=(20,90),headers=headers)
+                if headers and getattr(response,'status_code',200)==304:
+                    held[url]={k:v for k,v in previous.items() if k!='error'};held[url]['checked_at']=now
+                else:
+                    response.raise_for_status()
+                    text=response.content.decode('utf-8',errors='replace')
+                    if re.search(r'Just a moment|Checking your browser|Enable JavaScript and cookies',text,re.I):
+                        raise ValueError('Operator report index answered with a browser check')
+                    parser=_Links();parser.feed(text);discovered=[]
+                    for href,label in parser.links:
+                        target=document_url(urljoin(url,href))
+                        if target.startswith(('https://','http://')) and target!=url and re.search(idx['match'],unquote(target)+' '+label,re.I):
+                            years=re.findall(r'20\d{2}',label) or re.findall(r'20\d{2}',unquote(target))
+                            period=years[-1] if years else ''
+                            months=['january','february','march','april','may','june','july','august','september','october','november','december']
+                            month=next((i for i,m in enumerate(months,1) if m in label.lower()),None)
+                            if period and month:period+=f'-{month:02}'
+                            discovered.append({'url':target,'title':label,'format':op.get('default_format','epa4238'),'report_period':period})
+                    if not discovered:raise ValueError('Operator index has no matching report links; retaining the previous list')
+                    links=list({d['url']:d for d in links+discovered}.values())
+                    h=getattr(response,'headers',None) or {}
+                    held[url]={'fetched_at':now,'checked_at':now,'documents':links,
+                               'etag':h.get('ETag'),'last_modified':h.get('Last-Modified')}
+                    save_raw(SOURCE_ID,response.content,hashlib.sha256(url.encode()).hexdigest()[:12]+'.html')
                 meta['indexes'].append(url)
-            except (requests.RequestException,ValueError,OSError) as exc:meta['errors'][url]=error_text(exc)
-            for d in links:known.setdefault(document_url(d['url']),dict(d,url=document_url(d['url'])))
-            if pause:time.sleep(2)
+            except (requests.RequestException,ValueError,OSError) as exc:
+                meta['errors'][url]=error_text(exc)
+                held[url]={**previous,'checked_at':now,'error':meta['errors'][url]}
+            for d in links:add(d)
+        known=newest_editions_only(op,known,catalog_urls,meta)
         for url,d in known.items():
             if not d.get('read',True):
                 meta['coverage_gaps'].append({'operator':op['id'],'url':url,'reason':d.get('note','Event table not available')});continue
@@ -573,21 +970,70 @@ def combine(rows, *, include_negatives=False):
                   key=lambda r:r['event_id'])
 
 
-def main(argv=None):
-    ap=argparse.ArgumentParser();ap.add_argument('--force',action='store_true')
-    ap.add_argument('--state',type=Path,default=STATE_PATH);ap.add_argument('--out',type=Path)
-    args=ap.parse_args(argv);catalog=read_json(CATALOG,{})
-    now=now_iso()
-    documents,index_meta=collect_documents(catalog,args.state.with_name(args.state.stem+'-indexes.json'),now)
-    rows,meta=refresh_documents(documents,args.state,now,force=args.force)
-    meta['errors'].update(index_meta.pop('errors'));meta.update(index_meta)
-    rows=combine(rows);errors=meta['errors']
-    issues=[{'url':r['source_url'],'issues':r['raw'].get('review_issues') or r['raw'].get('matrix_review_issues')} for r in rows if r['raw'].get('review_issues') or r['raw'].get('matrix_review_issues')]
-    meta['review_issues']=list({v['url']:v for v in issues}.values())
-    incomplete=bool(errors or meta['review_issues'] or meta['coverage_gaps'])
-    path=write_events(SOURCE_ID,rows,ok=not incomplete,partial=bool(incomplete and rows),
-        error=error_text(ValueError('Some operator reports could not be read')) if incomplete else None,meta=meta,path=args.out)
-    print(f'{SOURCE_ID}: {len(rows)} records, {len(errors)} errors -> {path}')
+def run(catalog=None, state_path=STATE_PATH, out=None, now=None, session=None, *, force=False,
+        budget=RUN_BUDGET_S, clock=time.monotonic, pause=True):
+    """One hourly run within its budget; the events file is written however the run ends (budget, stop signal)."""
+    started = clock()
+    now = now or now_iso()
+    state_path = Path(state_path)
+    catalog = read_json(CATALOG, {}) if catalog is None else catalog
+    session = session or requests.Session()
+    if hasattr(session, 'headers'):
+        session.headers.update(HEADERS)
+    index_meta = {'indexes': [], 'errors': {}, 'coverage_gaps': []}
+    try:
+        documents, index_meta = collect_documents(catalog, state_path.with_name(state_path.stem + '-indexes.json'), now,
+                                                  session, pause=pause, hours=None if force else INDEX_HOURS)
+        rows, meta = refresh_documents(documents, state_path, now, session, force=force, pause=pause, budget=budget,
+                                       clock=clock, started=started)
+    except Stopped:             # stopped before the documents: what the state holds is written
+        rows = held_reports(state_path, (read_json(state_path, {}) or {}).get('documents') or {})
+        meta = {'errors': {}, 'not_read': {}, 'still_to_read': [], 'stopped': 'The run was stopped by a signal'}
+    meta['errors'].update(index_meta.pop('errors'))
+    meta.update(index_meta)
+    rows = combine(rows)
+    errors = meta['errors']
+    issues = [{'url': r['source_url'], 'issues': r['raw'].get('review_issues') or r['raw'].get('matrix_review_issues')}
+              for r in rows if r['raw'].get('review_issues') or r['raw'].get('matrix_review_issues')]
+    meta['review_issues'] = list({v['url']: v for v in issues}.values())
+    still, late = meta.get('still_to_read') or [], meta.get('not_read') or {}
+    parts = []
+    if still:
+        parts.append(f'{_plural(len(still), "document")} still to read; the next run resumes')
+    if late:
+        parts.append(f'{_plural(len(late), "document")} not read within the time limit')
+    if errors or meta['review_issues'] or meta.get('coverage_gaps'):
+        parts.append('Some operator reports could not be read')
+    if meta.get('stopped') and not still:
+        parts.append(meta['stopped'])
+    meta['run_seconds'] = round(clock() - started, 1)
+    meta['run_budget_s'] = budget
+    incomplete = bool(parts)
+    path = write_events(SOURCE_ID, rows, ok=not incomplete, partial=bool(incomplete and rows),
+                        error='; '.join(parts) or None, meta=meta, path=out)
+    print(f'{SOURCE_ID}: {len(rows)} records, {len(errors)} errors, {len(late)} not read in time, '
+          f'{len(still)} still to read ({meta["run_seconds"]:.0f} s) -> {path}', flush=True)
     return int(incomplete)
 
-if __name__ == '__main__':raise SystemExit(main())
+
+def _stop(signum, frame):
+    raise Stopped('stopped by a signal')
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ['--extract']:            # the child process of extract_isolated
+        return _extract_child(*argv[1:4])
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--force', action='store_true')
+    ap.add_argument('--state', type=Path, default=STATE_PATH)
+    ap.add_argument('--out', type=Path)
+    ap.add_argument('--budget-s', type=float, default=RUN_BUDGET_S,
+                    help='seconds of work in one run before it writes what it holds (default %(default)s)')
+    args = ap.parse_args(argv)
+    signal.signal(signal.SIGTERM, _stop)
+    return run(read_json(CATALOG, {}), args.state, args.out, force=args.force, budget=args.budget_s)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -824,10 +824,14 @@ def feed_line_fields(f: dict, cov_feed: dict | None, reg: dict) -> dict:
     gives = f"{role}: {', '.join(types[:5])}" if role and types else (role or ("sewage reports" if cov_feed else "-"))
     cad = (cov_feed or {}).get("cadence_hours") or f.get("expected_cadence_hours")
     rec = (cov_feed or {}).get("records_12m")
+    # documents the feed lists but cannot read (its events meta barriers, published in out/sources.json): the barrier
+    # stays visible though the feed itself is collected (owner rule: make the barriers visible)
+    barriers = [b for b in ((f.get("meta") or {}).get("barriers") or []) if isinstance(b, dict) and b.get("barrier")]
     return {"name": name, "gives": gives, "precision": (cov_feed or {}).get("precision_text") or "-",
             "cadence": cadence_text(cad), "records": n(rec) if rec is not None else f"n/a ({n(f.get('count') or 0)} kept)",
             "last_ok": fetch_text(f.get("last_ok_at")),
-            "stale": ("failing" if f.get("ok") is False else ("stale" if f.get("stale") else "no"))}
+            "stale": ("failing" if f.get("ok") is False else ("stale" if f.get("stale") else "no")),
+            "barriers": barriers}
 
 
 def build_not_collected(inp: Inputs, reg: dict, feeds: list[dict], register: list[dict], docs: DocIndex,
@@ -972,6 +976,13 @@ def render(inp: Inputs, now: datetime) -> tuple[str, dict]:
             for d in collected:
                 s.append(f"| {clip(scrub(d['name']), 70).replace('|', '/')} | {clip(d['gives'], 40)} | {d['precision']} | "
                          f"{d['cadence']} | {d['records']} | {d['last_ok']} | {d['stale']} |")
+            inside = [(d, b) for d in collected for b in d.get("barriers") or []]
+            if inside:
+                s.append("\nBarriers inside collected feeds:")
+                for d, b in inside:
+                    count = f" ({n(b['documents'])} documents)" if isinstance(b.get("documents"), int) else ""
+                    note = f": {clip(scrub(b.get('note')), 240)}" if b.get("note") else ""
+                    s.append(f"- {clip(scrub(d['name']), 70)}: {clip(scrub(b['barrier']), 60)}{count}{note}")
         else:
             s.append("No feed runs for this state.")
         s.append("")

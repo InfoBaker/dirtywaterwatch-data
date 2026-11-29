@@ -254,6 +254,13 @@ def source_content(rows):
 
 def store_reports(path: Path, reports: dict, now: str):
     state = read_json(path, {}) or {}
+    incomplete = store_reports_state(state, reports, now)
+    write_json(path, state)
+    return incomplete
+
+
+def store_reports_state(state: dict, reports: dict, now: str):
+    """store_reports on a state already in memory (the caller writes it): one write per document, not three."""
     incomplete = {}
     for url, rows in reports.items():
         previous = state.setdefault('annual_reports', {}).get(url)
@@ -274,7 +281,6 @@ def store_reports(path: Path, reports: dict, now: str):
             elif previous.get('previous'):
                 doc['previous'] = previous['previous']
         state['annual_reports'][url] = doc
-    write_json(path, state)
     return incomplete
 
 
