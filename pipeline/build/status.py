@@ -1608,6 +1608,23 @@ COUNTY_FIELD_STATES.add("ID")
 # (untraced-outfall fixes 2026-11-28, research/mi/untraced-outfall-waters-2026-11-28.json): Port Huron's St. Clair
 # River, the main Rouge at Dearborn and Birmingham, Niles' St. Joseph River
 REMAINDER_MERGE_STATES = {"TN", "MI"}
+# Names that do not by themselves say which water a report means (town check 2026-11-29,
+# research/registry/town-check-names-2026-11-29.md): a bare branch name ("North Branch", "W Branch", "South Fork",
+# "North Branch River"), which several records carry as an alias for their own river (with a kind word, only where it
+# is not the record's own name: West Virginia's West Fork River keeps its name), and the names in
+# PLACE_TIE_NAMES, which one record carries in the state while another water of that name has none. A report with no
+# point is placed on such a name only where something in it agrees with the record's place (Resolver.place_ties): the
+# report's or the discharger's town among the record's towns, or the county the report gives (COUNTY_STATES);
+# otherwise it stays unplaced. Gloucester's "Inner harbor (SSO 009)" went to Boston's Inner Harbor this way
+# (2026-11-28, tests/test_ma_inner_harbor.py).
+GENERIC_BRANCH_BARE = re.compile(r"(?:north|south|east|west|middle|upper|lower|[nsewm])\s+(?:branch|fork|prong)")
+GENERIC_BRANCH = re.compile(GENERIC_BRANCH_BARE.pattern + r"(?:\s+(?:river|creek|brook|stream|run))?")
+PLACE_TIE_NAMES = {
+    # Massachusetts: town-river-ma is the Town River of West Bridgewater and Bridgewater; Quincy's Town River (Town
+    # River Bay) has no record. west-river-ma is Upton's West River; the name is a common one (Vermont's and
+    # Connecticut's West Rivers have records), and a report naming it from another town is not placed by name alone
+    "MA": {"town river", "west river"},
+}
 _COUNTIES: dict[str, list] = {}
 _RECORD_COUNTIES: dict[tuple, frozenset] = {}
 
@@ -2683,6 +2700,19 @@ class Resolver:
                 slugs = kept
                 if not slugs:
                     continue
+            if lat is None or lon is None:
+                # a generic or shared name and no point: only a record whose place the report agrees with
+                # (GENERIC_BRANCH, PLACE_TIE_NAMES; town check 2026-11-29)
+                kept = [x for x in slugs
+                        if not self.needs_place_tie(n, state, x) or self.place_ties(x, ev or {}, state)]
+                if len(kept) < len(slugs):
+                    off = [x for x in slugs if x not in kept]
+                    notes.append(f"'{n}' names more than one water; the report gives no point, and neither its town "
+                                 f"nor its county ties it to {', '.join(off)}")
+                slugs = kept
+                if not slugs:
+                    ambiguous = True
+                    continue
             if state in REMAINDER_MERGE_STATES and len(slugs) > 1:
                 slugs = self.remainder_pick(slugs, state, lat, lon, ev or {})
             if len(slugs) == 1:
@@ -2767,6 +2797,36 @@ class Resolver:
         if state == "TN":
             return self.merge_remainders(slugs, lat, lon)
         return slugs
+
+    def needs_place_tie(self, n: str, state, slug: str | None = None) -> bool:
+        """Whether a matched name is generic or shared for that record (GENERIC_BRANCH, PLACE_TIE_NAMES): a report with
+        no point is placed on it only where place_ties agrees. A branch name with a kind word that is the record's own
+        name ('West Fork River' in West Virginia, 'North Fork River' in Missouri) is that river's proper name and needs
+        no tie; the bare form ('North Branch', 'East Branch') always does."""
+        if not n:
+            return False
+        if n in PLACE_TIE_NAMES.get(state, ()):
+            return True
+        if not GENERIC_BRANCH.fullmatch(n):
+            return False
+        if GENERIC_BRANCH_BARE.fullmatch(n) or slug is None:
+            return True
+        w = self.waters.get(slug) or {}
+        return norm_name_in(w.get("name") or "", w.get("state")) != n
+
+    def place_ties(self, slug: str, ev: dict, state) -> bool:
+        """Whether the report agrees with the record's place: a town of the report or its discharger (event_towns)
+        among the record's towns, or, in a COUNTY_STATES state, the county the report gives reached by the record's
+        box. A record with no towns and no county agreement is not tied."""
+        w = self.waters.get(slug) or {}
+        towns = {t.replace(" ", "") for t in self.event_towns(ev)}
+        if towns & {t.replace(" ", "") for t in water_town_keys(w.get("towns"))}:
+            return True
+        if state in COUNTY_STATES:
+            c = named_county(state, (ev.get("raw") or {}).get("county"))
+            if c and c[0] in record_counties(state, w):
+                return True
+        return False
 
     def one_family(self, slugs: list) -> bool:
         """Whether the records are one river: a main record and its remainders, each remainder's covers_part_of naming
