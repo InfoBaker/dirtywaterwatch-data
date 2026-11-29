@@ -7,12 +7,21 @@ planned times are not discharge starts. Secured and duration never create an end
 
 python -m ingest.fed_nrc [--backfill] [--from-dir DIR] [--force]
 Hourly invocation, weekly current-year due check; completed historical years cached.
+
+nrc.uscg.mil (production run 46224585867 and runner probes, 2026-11-29): new TLS connections are sometimes reset
+during setup, more often after several large files in quick succession; a body that starts arrives whole. So each
+run reads at most MAX_MISSING_PER_RUN unread years (this year first), on one kept-alive session, in ranged parts
+joined under a strong ETag that resume where an interrupted body stopped, through the shared transport
+(common.http_get: the proxy fallback only after a connection failure before any response, decision 65). A
+connection failure (a refused or reset connection, a timeout, HTTP 429 or 5xx) is retried at the next hourly run,
+then with doubling waits up to a day, and never sooner than a valid Retry-After; an HTTP refusal (403) or an answer
+that is not a workbook waits a week.
 """
 from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 import io
@@ -23,8 +32,8 @@ import time
 import zipfile
 
 import requests
-from common import (BUILD_DIR, EVENTS_DIR, HEADERS, error_text, event, read_json,
-                    save_raw, write_events, write_json)
+from common import (BUILD_DIR, EVENTS_DIR, HEADERS, error_category, error_text, event, http_get,
+                    read_json, save_raw, write_events, write_json)
 from cadence import US_CODES
 from ingest.ny_sprtk import _shared_strings, _sheets, _rows, NS
 
@@ -35,6 +44,24 @@ SEWAGE = re.compile(r'\b(?:sewage|sewer(?:age)?|waste\s*water|septic|black\s*wat
 DOMESTIC = re.compile(r'\b(?:sewage|sewer(?:age)?|septic|black\s*water|fecal)\b', re.I)
 EXCLUDED = re.compile(r'\b(?:not\s+(?:raw\s+)?sewage|industrial\s+waste\s*water|process\s+waste\s*water)\b', re.I)
 WATER = re.compile(r'\b(?:river|creek|stream|lake|pond|ocean|bay|sound|harbor|harbour|tributary|canal|wetland|waterway|surface water)\b', re.I)
+MAX_MISSING_PER_RUN = 2                # annual files without a complete read, attempted per run
+GAP_SECONDS = 10                       # between annual files in one run
+CHUNK_BYTES = 8 * 1024 * 1024          # one ranged part
+BODY_RETRIES = 2                       # more tries of one part after a connection failure, 10 s then 20 s later
+TRANSIENT_FIRST = timedelta(minutes=50)   # the next hourly run
+TRANSIENT_MAX = timedelta(hours=24)
+FAILED_RETRY = timedelta(days=7)       # an answer that is not a readable workbook
+# The workbooks never leave an incident time blank and use no recurring sentinel (2014-2026, checked 2026-11-29):
+# an unknown time is entered as some early date (12/31/1979 12:00 for a report received in 2017).
+STALE_START_YEARS = 5
+STALE_START_NOTE = ('The incident time is more than five years before the report, so we do not use it as the '
+                    'discharge start.')
+# Connection-phase failures, retried soon. 'refused' is a refused connection (a host restarting refuses briefly; the
+# decision-65 fallback is for exactly these), not an HTTP refusal such as 403, which waits FAILED_RETRY.
+TRANSIENT_KINDS = {'timeout', 'reset', 'refused', 'dns', 'unreachable', 'tls'}
+RETRY_AFTER_CODES = {429, 503}
+TRANSIENT_EXPONENT_MAX = 10           # 50 min * 2**10 is far past the cap; never computed larger
+TRANSIENT_TEXT = re.compile(r'\b(?:timeout|reset|refused|dns|unreachable|tls|incomplete response|HTTP (?:429|5\d\d))\b')
 NOTE = ('NRC publishes initial reports that may be unverified. The workbook does not specify time zones. '
         'We retain its clock values and use only calendar dates for unzoned times. '
         'An incident time may mean occurred, discovered or planned; only occurred is a discharge start.')
@@ -233,6 +260,33 @@ def point(c):
     return (lat, lon) if lat is not None and lon is not None else (None, None)
 
 
+def _years_before(day, years):
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:          # 29 February
+        return day.replace(year=day.year - years, day=28)
+
+
+def stale_start(e):
+    """An occurred incident time more than STALE_START_YEARS before the NRC received the report is not a discharge
+    start: started_at stays empty and the source value stays in raw. Derived from the record's own source values,
+    so a saved record is derived again the same way."""
+    raw = e.get('raw') or {}
+    start, received = e.get('started_at'), (raw.get('report_time') or {}).get('wall_time')
+    if not start or not received:
+        return e
+    try:
+        far = date.fromisoformat(start[:10]) < _years_before(date.fromisoformat(received[:10]), STALE_START_YEARS)
+    except ValueError:
+        return e
+    if far:
+        e.update(started_at=None, time_precision=None)
+        raw['_start_not_used'] = STALE_START_NOTE
+        if STALE_START_NOTE not in text(raw.get('clock_note')):
+            raw['clock_note'] = ' '.join(filter(None, [text(raw.get('clock_note')), STALE_START_NOTE]))
+    return e
+
+
 def to_record(row, year, fetched_at):
     raw = deepcopy(row)
     c, d, call = row['INCIDENT_COMMONS'], row.get('INCIDENT_DETAILS', {}), row['CALLS']
@@ -253,7 +307,7 @@ def to_record(row, year, fetched_at):
                          f"report received: {rt['wall_time'] or rt['text']}. {NOTE}")
     if lat is not None:
         raw['coordinate_basis'] = 'We convert the source degrees, minutes and seconds: degrees + minutes/60 + seconds/3600, signed by quadrant.'
-    return event(source_id=SOURCE_ID, source_record_id=seq, event_type='sso',
+    return stale_start(event(source_id=SOURCE_ID, source_record_id=seq, event_type='sso',
                  status='ended' if secured in ('Y','YES') else 'unknown',
                  discharger_name=call.get('RESPONSIBLE_COMPANY'),
                  npdes_permit=(row.get('INCIDENTS') or {}).get('NPDES') or None,
@@ -265,7 +319,7 @@ def to_record(row, year, fetched_at):
                  material='; '.join(dict.fromkeys(text(m.get('NAME_OF_MATERIAL')) for m in mats)) or None,
                  volume_gal=vol, volume_text='; '.join(' '.join(filter(None,[text(m.get('AMOUNT_OF_MATERIAL')),text(m.get('UNIT_OF_MEASURE'))])) for m in mats) or None,
                  authority='U.S. Coast Guard National Response Center', source_url=url(year), raw=raw,
-                 parse_error='Incident time could not be read; source value retained.' if not it['wall_time'] else None)
+                 parse_error='Incident time could not be read; source value retained.' if not it['wall_time'] else None))
 
 
 def document_order(record):
@@ -515,13 +569,144 @@ def counts(records):
     return {k:dict(sorted(v.items())) for k,v in out.items()}
 
 
-def fetch_year(year, headers):
-    response=requests.get(url(year),headers={**HEADERS,**headers},timeout=(30,180))
-    response.raise_for_status()
-    return response.status_code, response.content, dict(response.headers)
+class PartInterrupted(requests.exceptions.ChunkedEncodingError):
+    """A ranged part that did not arrive whole (a reset mid-body)."""
 
 
-def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None, sleep=time.sleep):
+def transient(exc):
+    """A failure to get an answer, retried soon: a refused connection, a reset or TLS failure during setup, a DNS
+    or unreachable failure, a timeout, a body cut short, HTTP 429 or 5xx. Not transient (they wait FAILED_RETRY):
+    an HTTP refusal (403), another 4xx, a certificate failure, a bot check, an answer that is not a workbook."""
+    words = str(exc)
+    if re.search(r'certificate verify failed|CERTIFICATE_VERIFY_FAILED|bot check', words, re.I):
+        return False
+    if 'incomplete response' in words:
+        return True
+    kind = error_category(exc)
+    shared = re.match(r'(HTTP \d{3}|[a-z]+) at ', words)
+    if shared and any(c.__name__ == 'ProxyFetchError' for c in type(exc).__mro__):
+        kind = shared.group(1)          # the shared transport's fixed words: "<kind> at <host>"
+    if kind in TRANSIENT_KINDS:
+        return True
+    if kind.startswith('HTTP '):
+        code = int(kind[5:])
+        return code == 429 or 500 <= code <= 599
+    return False
+
+
+def retry_after_seconds(value, now=None):
+    """Seconds asked by a Retry-After header (delta-seconds or an HTTP date), at most FAILED_RETRY; None when absent
+    or not valid. A date already past asks for no wait."""
+    v = text(value)
+    if not v:
+        return None
+    if re.fullmatch(r'\d{1,12}', v):
+        seconds = int(v)
+    else:
+        try:
+            when = parsedate_to_datetime(v)
+        except (TypeError, ValueError, IndexError, OverflowError):
+            return None
+        if when is None:
+            return None
+        when = when if when.tzinfo else when.replace(tzinfo=UTC)
+        seconds = (when - (now or datetime.now(UTC))).total_seconds()
+    return int(min(max(0, seconds), FAILED_RETRY.total_seconds()))
+
+
+def _span(response):
+    m = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', (response.headers.get('Content-Range') or '').strip())
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def fetch_year(year, headers, *, get=None, sleep=time.sleep):
+    """One annual workbook in ranged parts, joined only under a strong ETag (If-Range): a Last-Modified date or a weak
+    ETag cannot tell two versions written in the same second apart, so without a strong ETag the whole file comes
+    in one request. A part that fails to arrive, or arrives as a different range than asked, is asked again
+    (BODY_RETRIES), from where the body stopped. A 429 or 503 with a valid Retry-After longer than the next in-run
+    wait ends the read: the exception carries retry_after (seconds) for the year's retry clock. The first part
+    carries the conditional headers; a server that ignores ranges answers the whole file."""
+    get = get or requests.get
+
+    def ask(extra, start=None, end=None, total=None, allowed=(200, 206, 304)):
+        asked = []
+
+        def note(response, *args, **kwargs):
+            # Read before the shared transport may replace a refusal with its safe response (no headers).
+            if response.status_code in RETRY_AFTER_CODES:
+                asked.append(response.headers.get('Retry-After'))
+        for attempt in range(BODY_RETRIES + 1):
+            asked.clear()
+            try:
+                r = http_get(url(year), get=get, source_id=SOURCE_ID, headers={**HEADERS, **extra}, timeout=(30, 180),
+                             hooks={'response': [note]})
+                if r.status_code != 304:
+                    r.raise_for_status()
+                if r.status_code not in allowed:
+                    raise PartInterrupted(f'NRC answered HTTP {r.status_code} to a part request')
+                span = _span(r) if r.status_code == 206 else None
+                if r.status_code == 206 and (
+                        not span or len(r.content) != span[1] - span[0] + 1 or span[0] != start
+                        or span[1] != min(end, span[2] - 1) or (total is not None and span[2] != total)):
+                    raise PartInterrupted('NRC answered a different part of the workbook')
+                return r, span
+            except requests.RequestException as exc:
+                if not transient(exc):
+                    raise
+                response = getattr(exc, 'response', None)
+                header = response.headers.get('Retry-After') if response is not None else None
+                later = retry_after_seconds(header if header is not None else (asked[-1] if asked else None))
+                if later is not None:
+                    exc.retry_after = later
+                if attempt == BODY_RETRIES or (later is not None and later > 10 * (attempt + 1)):
+                    raise
+                sleep(10 * (attempt + 1))
+
+    first, span = ask({**headers, 'Range': f'bytes=0-{CHUNK_BYTES - 1}'}, 0, CHUNK_BYTES - 1)
+    if first.status_code != 206:
+        return first.status_code, first.content, dict(first.headers)
+    meta = dict(first.headers)
+    etag = meta.get('ETag') or ''
+    strong = etag if etag.startswith('"') else None      # W/"..." is weak; a date is no validator for joining
+    total = span[2]
+    if total > span[1] + 1 and not strong:
+        whole, _ = ask(headers, allowed=(200, 304))       # the whole file at once
+        return whole.status_code, whole.content, dict(whole.headers)
+    body = bytearray(first.content)
+    while len(body) < total:
+        start = len(body)
+        end = min(start + CHUNK_BYTES, total) - 1
+        r, _ = ask({'Range': f'bytes={start}-{end}', 'If-Range': strong}, start, end, total, allowed=(200, 206))
+        if r.status_code == 200:          # changed since the first part: this is the whole new file
+            return 200, r.content, dict(r.headers)
+        body += r.content
+    return 200, bytes(body), meta
+
+
+def _when(value):
+    try:
+        t = datetime.fromisoformat(str(value or '').replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def retry_time(cache):
+    """The year's retry clock. A connection failure saved before backoff existed (a week-long clock) is retried
+    TRANSIENT_FIRST after that attempt."""
+    retry = _when(cache.get('retry_after'))
+    last = _when(cache.get('last_attempt_at'))
+    if (retry and last and 'transport_failures' not in cache
+            and TRANSIENT_TEXT.search(cache.get('error') or '')):
+        retry = min(retry, last + TRANSIENT_FIRST)
+    return retry
+
+
+def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, sleep=time.sleep):
+    if fetch is None:
+        with requests.Session() as session:
+            return run(argv, fetch=lambda year, headers: fetch_year(year, headers, get=session.get, sleep=sleep),
+                       now=now, out_path=out_path, state_path=state_path, sleep=sleep)
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--backfill',action='store_true'); p.add_argument('--force',action='store_true')
     p.add_argument('--from-dir',type=Path); p.add_argument('--since-year',type=int,default=2014)
@@ -530,27 +715,29 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
     out_path=Path(out_path or EVENTS_DIR/f'{SOURCE_ID}.json')
     state_path=Path(state_path or BUILD_DIR/f'{SOURCE_ID}-state.json')
     saved=read_json(state_path,{}) or {}; years=saved.setdefault('years',{})
-    previous=read_json(out_path,{}) or {}; records=previous.get('records',[])
+    previous=read_json(out_path,{}) or {}; records=[stale_start(r) for r in previous.get('records',[])]
     wanted=list(range(args.since_year,now.year+1)) if args.backfill or args.from_dir else [now.year]
     # Retry unfinished backfill years after partial reads or an interrupted run.
     if args.backfill or args.from_dir or not previous:
         saved['backfill_requested']=True
     if saved.get('backfill_requested'):
         wanted=list(range(args.since_year,now.year+1))
-    errors=[]; read=[]; attempted=False
-    for year in wanted:
+    errors=[]; read=[]; attempted=False; missing_tried=0
+    # This year first: it is the one that changes. Then the oldest unread year.
+    for year in sorted(wanted, key=lambda y: (y != now.year, y)):
         cache=years.setdefault(str(year),{})
-        try: checked=datetime.fromisoformat(cache.get('checked_at','').replace('Z','+00:00'))
-        except ValueError: checked=None
-        try: retry=datetime.fromisoformat(cache.get('retry_after','').replace('Z','+00:00'))
-        except ValueError: retry=None
+        checked=_when(cache.get('checked_at'))
+        retry=retry_time(cache)
         if retry and now < retry and not (args.force or args.from_dir):
             continue
         due=(args.force or args.from_dir or checked is None or not out_path.exists() or (retry is not None and now >= retry)
              or ((year==now.year or (year==now.year-1 and now.month==1))
                  and (now-checked>=timedelta(days=7) or checked>now)))
         if not due: continue
-        if attempted and not args.from_dir: sleep(3)
+        if not cache.get('complete') and not args.from_dir:
+            if missing_tried >= MAX_MISSING_PER_RUN: continue
+            missing_tried += 1
+        if attempted and not args.from_dir: sleep(GAP_SECONDS)
         attempted=True
         try:
             headers={}
@@ -571,7 +758,7 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
                 if not args.from_dir: save_raw(SOURCE_ID,content,f'{year}.xlsx')
                 cache.update(complete=True, incident_rows=len(joined),selected_rows=selected,
                              etag=response_headers.get('ETag'),last_modified=response_headers.get('Last-Modified'))
-            cache.pop('retry_after',None); cache.pop('error',None)
+            for k in ('retry_after','error','transport_failures'): cache.pop(k,None)
             cache['checked_at']=at; read.append(year)
             # Checkpoint records before validators so a process cap cannot skip
             # an annual file whose records were never saved.
@@ -579,19 +766,34 @@ def run(argv=None, *, fetch=fetch_year, now=None, out_path=None, state_path=None
                          meta={'registry_ids':[SOURCE_ID],'years':years},path=out_path,partial=True)
             write_json(state_path,saved)
         except Exception as exc:
-            cache.update(last_attempt_at=at, error=error_text(exc),
-                         retry_after=(now+timedelta(days=7)).isoformat())
+            soon=transient(exc)
+            try: failures=max(0,int(cache.get('transport_failures') or 0))+1 if soon else 0
+            except (TypeError, ValueError): failures=1
+            # Cap the exponent before multiplying: a long outage must not overflow timedelta before state is saved.
+            wait=min(TRANSIENT_FIRST*2**min(failures-1,TRANSIENT_EXPONENT_MAX),TRANSIENT_MAX) if soon else FAILED_RETRY
+            later=getattr(exc,'retry_after',None)
+            if soon and later: wait=max(wait,timedelta(seconds=later))   # the server's Retry-After, at least
+            cache.update(last_attempt_at=at, error=error_text(exc), retry_after=(now+wait).isoformat())
+            if soon: cache['transport_failures']=failures
+            else: cache.pop('transport_failures',None)
             errors.append(f'{year}: {cache["error"]}')
             write_json(state_path,saved)
+            # The host is not answering: the other years wait for the next run.
+            if soon and not args.from_dir: break
     if not attempted: return 0
     errors=[f'{year}: {cache["error"]}' for year,cache in years.items() if cache.get('error')]
     saved.update(last_attempt_at=at,errors=errors); write_json(state_path,saved)
+    missing=[y for y in range(args.since_year,now.year+1) if not years.get(str(y),{}).get('complete')]
+    unread=[y for y in missing if not years.get(str(y),{}).get('error')]
     meta={'registry_ids':[SOURCE_ID], 'years':years,'counts':counts(records), 'time_basis':NOTE,
           'scope':'Sewage/wastewater materials reported reaching or threatening water; not a complete overflow inventory.',
-          'backfill_from':args.since_year,'missing_years':[y for y in range(args.since_year,now.year+1) if not years.get(str(y),{}).get('complete')]}
-    write_events(SOURCE_ID,records,ok=not errors,error='; '.join(errors) or None,meta=meta,path=out_path,partial=bool(errors and read))
-    print(f'{SOURCE_ID}: {len(records)} reports; years read {read}; {len(errors)} errors')
-    return int(bool(errors))
+          'backfill_from':args.since_year,'missing_years':missing}
+    problems=errors+([f'{len(unread)} annual files not read yet'] if unread else [])
+    write_events(SOURCE_ID,records,ok=not problems,error='; '.join(problems) or None,meta=meta,path=out_path,
+                 partial=bool(problems and read))
+    print(f'{SOURCE_ID}: {len(records)} reports; years read {read}; {len(errors)} errors; '
+          f'{len(missing)} annual files missing')
+    return int(bool(problems))
 
 
 if __name__ == '__main__':
