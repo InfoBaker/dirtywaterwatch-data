@@ -10,7 +10,9 @@ supplemental one within 24 hours. Four permittees publish something parseable:
    (min) for CSO 002-009 and 014. Parsed with the pure-Python reader in ingest/nh_pdftext.py
    (pdfplumber/pdftotext are not installed) by column position. One record per date and outfall
    with flow > 0 or a duration: cso, ended, started_at = the date (time_precision day),
-   ended_at null (only the duration is given; raw.duration_min keeps it), volume in MG.
+   ended_at null (only the duration is given; raw.duration_min keeps it), volume in MG. data/rules.json
+   unresolved.day_start_caution (source nh-permittees) gives a record with a date, no time and no end (Nashua's rows,
+   Exeter's rows with no time) the site's caution for 72 hours from the start of that day.
    The layout of 2026-11 (read 2026-11-29) is read too: each outfall heads two columns ("CSO 002" and its name
    twice), the year stands on its own line, dates are written out ("April 14, 2026"), an empty cell reads "None",
    and the tables start in 2019. A record of an earlier read that the PDF no longer lists is kept

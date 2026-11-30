@@ -1424,3 +1424,39 @@ def test_a_one_moment_please_403_is_never_retried_through_a_proxy(http, monkeypa
         h.take_barriers()
     assert get.call_count == 1
     discover.assert_not_called()
+
+
+# Review 2026-11-30 (gpt-6-luna, P2): the verification page of Orrville's and Wooster's archive hosts (2026-11-29) is a
+# gate only as a whole: the title "One moment, please..." with "Please wait while your request is being verified" on a
+# small page (the real one: 12 KB, an inline reload script and eight words of text). The words quoted on an ordinary
+# page, or that title on a page with content, never stop the proxy retries.
+WAIT_GATE = (b'<!doctype html><html><head><meta charset="utf8"><title>One moment, please...</title><script>'
+             + b'var x=1;' * 1200 + b'</script></head><body><svg><title>Loader</title></svg><p>Please wait while your '
+             b'request is being verified...</p></body></html>')
+
+
+@pytest.mark.parametrize('first', ['direct', 'proxy'])
+def test_the_one_moment_verification_page_is_a_gate(http, first):
+    h, state = http
+    answers = [response(200, WAIT_GATE)] if first == 'direct' else [requests.ConnectTimeout(), response(200, WAIT_GATE)]
+    with pytest.raises(h.BotCheck, match='bot check at agency.example.gov'):
+        common.http_get(URL, get=getter(*answers))
+
+
+@pytest.mark.parametrize('body', [
+    # a help page that quotes the words, with its own title
+    b'<html><head><title>Website help</title></head><body><main><h1>Website help</h1><p>If you see "One moment, '
+    b'please... Please wait while your request is being verified", reload the page.</p></main></body></html>',
+    # the words in an ordinary agency page's text, under the same title
+    b'<html><head><title>One moment, please: overflow reports</title></head><body><main><p>Please wait while your '
+    b'request is being verified is a message some visitors saw last year.</p>'
+    + b'<p>Overflow at outfall 003 to the river on 9/4/2026, start and end times listed in the table.</p>' * 8
+    + b'</main></body></html>',
+    # the title alone
+    b'<html><head><title>One moment, please...</title></head><body><p>Loading the overflow map.</p></body></html>',
+])
+def test_the_verification_words_on_an_ordinary_page_are_not_a_bot_check(http, body):
+    h, state = http
+    get = getter(requests.ConnectTimeout(), response(200, body))
+    assert common.http_get(URL, get=get).content == body
+    assert not state.barrier('agency.example.gov')

@@ -37,8 +37,13 @@ Records
   unresolved.day_start_caution gives the site's caution for 72 hours from the start of that day), published_at the
   report's issue date, volume_gal the gallons given; waterbody_text the receiving water as written, except 'None',
   which the City gives when no water was reached or named: such a row is kept, with its parish and permit, and
-  placed on no water (never at the plant's point, never geocoded). source_record_id 'r<report>-<permit>-<date>-<n>'
-  (n the row's order on that date in that table). The Action, Prevention and laboratory columns are not kept.
+  placed on no water (never at the plant's point, never geocoded). source_record_id (assign_ids, kept with the row in
+  the state as rid) follows the row's own content, never its place in the table: 'r<report>-<permit>-<date>-1' for
+  the only row of its permit and date, else 'r<report>-<permit>-<date>-<water>' ('none' when no water is named;
+  '-2', '-3' for rows sharing that water, in the order of their cause and gallons). An id saved before stays with the
+  row whose content matches (the same water, then cause and gallons; a lone row of its date corrected); ids published
+  before 2026-11-30 ('r<report>-<permit>-<date>-<n>', n the row's order on that date) are kept as saved. The Action,
+  Prevention and laboratory columns are not kept.
   The Cause is read only as one of the tables' own cause phrases (CAUSE) found on the row's lines, else null.
   Privacy: the Address cell is a street location, often a house: it is never kept (its cell runs into the Cause cell
   in the layout text, so it cannot be cut reliably, and the parish places nothing anyway); no free text of the row is
@@ -51,8 +56,8 @@ Cadence and lag
   SHA-256 and every read (attempts). A report is fetched when its number is new or its address changed, and the
   newest two again every REREAD_DAYS (an amended copy at the same address); --refresh reads all again. Each read
   keeps PARSER_VERSION: a report no read of which was made by the current parser is fetched and read again on the
-  next ordinary run (parsed_by_older), and its rows replace the earlier ones under the same ids (the ids are built
-  from the report, permit, date and order, which a corrected read of the same table does not change). A copy that
+  next ordinary run (parsed_by_older), and its rows replace the earlier ones under the same ids (each new row takes
+  the saved id of the earlier row whose content it matches, assign_ids). A copy that
   fails the layout check never replaces an accepted one: the accepted copy stays and the run is ok=False, naming it.
   Every failed read (a fetch error, a failed check, a failed amendment) stays in state 'pending' (meta.pending) until a
   read of that report succeeds: each run is ok=False while anything is pending (last_ok_at does not advance), and a
@@ -363,16 +368,117 @@ def layout_problems(summary: dict, rows: list[dict], tables: list[dict], totals:
     return out
 
 
+def _norm(text) -> str:
+    return " ".join(str(text or "").split()).lower()
+
+
+def _water_key(row: dict) -> str:
+    w = _norm(row.get("receiving_water"))
+    return "none" if w in NO_WATER else w
+
+
+def legacy_ids(number, rows: list[dict]) -> list[str]:
+    """The ids rows were published under before 2026-11-30: 'r<report>-<permit>-<date>-<n>', n the row's order on
+    that date in that table. Used only for rows saved with no id of their own (a state written before then), so the
+    ids already published stay as they are."""
+    seen: dict = {}
+    out = []
+    for r in rows:
+        k = (r["permit"], r["date"])
+        seen[k] = seen.get(k, 0) + 1
+        out.append(f"r{number}-{r['permit']}-{r['date']}-{seen[k]}")
+    return out
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "none"
+
+
+def assign_ids(number, rows: list[dict], saved: list[tuple[str, dict]]) -> None:
+    """Give each row of an accepted copy its id (row['rid']) from its own content, never from its place in the table
+    (review 2026-11-30, P2: a copy listing one date's rows in another order moved the ids between waters).
+
+    saved: (id, row) pairs of the rows saved before for this report (the accepted copy in the state, else the
+    previous events file's records). A row keeps a saved id when its content matches, in three passes over the rows
+    not yet matched: the same permit, date, receiving water, cause and gallons (rows identical in all of these are
+    paired in order: swapping them changes nothing shown); the same permit, date and water (a corrected cause or
+    figure, paired in order); the same permit and date when exactly one row on each side is left (a corrected water).
+    Any other row takes a new id: 'r<report>-<permit>-<date>-1' when it is the only row of its permit and date in the
+    copy, else 'r<report>-<permit>-<date>-<water>' ('none' when the City names no water), with '-2', '-3' for rows
+    sharing that water, in the order of their cause and gallons. A saved id is never given to another row."""
+    keys = (lambda r: (r["permit"], r["date"], _water_key(r), _norm(r.get("cause")), _norm(r.get("gallons_text"))),
+            lambda r: (r["permit"], r["date"], _water_key(r)),
+            lambda r: (r["permit"], r["date"]))
+    ids: list[str | None] = [None] * len(rows)
+    left = list(saved)
+    for level, key in enumerate(keys):
+        olds: dict = {}
+        for rid, r in left:
+            olds.setdefault(key(r), []).append(rid)
+        used = set()
+        for i, r in enumerate(rows):
+            if ids[i] is not None:
+                continue
+            cands = olds.get(key(r)) or []
+            if level == 2:
+                news = [j for j, x in enumerate(rows) if ids[j] is None and key(x) == key(r)]
+                if len(news) != 1 or len(cands) != 1:
+                    continue
+            if cands:
+                ids[i] = cands.pop(0)
+                used.add(ids[i])
+        left = [(rid, r) for rid, r in left if rid not in used]
+    taken = {rid for rid, _ in saved} | {x for x in ids if x}
+    per_day: dict = {}
+    for r in rows:
+        per_day[(r["permit"], r["date"])] = per_day.get((r["permit"], r["date"]), 0) + 1
+    fresh = sorted((i for i in range(len(rows)) if ids[i] is None),
+                   key=lambda i: (_norm(rows[i].get("cause")), _norm(rows[i].get("gallons_text")), i))
+    for i in fresh:
+        r = rows[i]
+        base = f"r{number}-{r['permit']}-{r['date']}"
+        by_water = f"{base}-{_slug(_water_key(r))}"
+        cands = ([f"{base}-1"] if per_day[(r["permit"], r["date"])] == 1 else []) + [by_water]
+        n = 1
+        while all(c in taken for c in cands):
+            n += 1
+            cands = [f"{by_water}-{n}"]
+        ids[i] = next(c for c in cands if c not in taken)
+        taken.add(ids[i])
+    for r, rid in zip(rows, ids):
+        r["rid"] = rid
+
+
+def saved_rows(rep: dict | None) -> list[tuple[str, dict]]:
+    """(id, row) for the rows of an accepted copy kept in the state (ids saved before 2026-11-30 are the order ids)."""
+    if not rep or not rep.get("layout_ok"):
+        return []
+    rows = rep.get("rows") or []
+    legacy = legacy_ids(rep.get("number"), rows)
+    return [(r.get("rid") or legacy[i], r) for i, r in enumerate(rows)]
+
+
+def saved_from_records(records: list, number) -> list[tuple[str, dict]]:
+    """(id, row) for the previous events file's records of one report: the ids published, with the content they were
+    made from (permit, date, water, cause and gallons as given)."""
+    out = []
+    for r in records or []:
+        raw = (r or {}).get("raw") or {} if isinstance(r, dict) else {}
+        if str(raw.get("report")) != str(number) or not r.get("source_record_id"):
+            continue
+        out.append((r["source_record_id"], {"permit": r.get("npdes_permit"), "date": str(r.get("started_at"))[:10],
+                                            "receiving_water": raw.get("receiving_water_as_given"),
+                                            "cause": raw.get("cause"), "gallons_text": raw.get("gallons_as_given")}))
+    return out
+
+
 def records(state: dict) -> list[dict]:
     out = []
     for _, rep in sorted(migrate(state).get("reports", {}).items(), key=lambda kv: kv[1].get("number") or 0):
         if not rep.get("layout_ok"):
             continue
         url = rep.get("url")
-        seen: dict = {}
         for r in rep["rows"]:
-            k = (r["permit"], r["date"])
-            seen[k] = seen.get(k, 0) + 1
             water = r.get("receiving_water")
             named = water and water.strip().lower() not in NO_WATER
             raw = {"report": rep.get("number"), "report_url": url, "report_period": rep.get("period"),
@@ -397,7 +503,7 @@ def records(state: dict) -> list[dict]:
                 raw["placement_note"] = ("the City's table gives no receiving water ('None'): kept with its parish "
                                          "and permit, placed on no water")
             out.append(event(
-                source_id=SOURCE_ID, source_record_id=f"r{rep.get('number')}-{r['permit']}-{r['date']}-{seen[k]}",
+                source_id=SOURCE_ID, source_record_id=r["rid"],
                 event_type="sso", status="unknown", discharger_name=OPERATOR, npdes_permit=r["permit"],
                 waterbody_text=water if named else None, water_slugs=[], water_match="none",
                 started_at=r["date"], ended_at=None, time_precision="day", reported_at=None,
@@ -454,6 +560,12 @@ def migrate(state: dict) -> dict:
                 w, why = receiving_water(r["receiving_water"])
                 if why:
                     r["receiving_water"], r["receiving_water_withheld"] = w, why
+    for v in state["reports"].values():
+        # rows of an accepted copy saved before 2026-11-30 carry no id: they keep the order id they were published under
+        rows = v.get("rows") or []
+        if v.get("layout_ok") and any(not r.get("rid") for r in rows):
+            for r, rid in zip(rows, legacy_ids(v.get("number"), rows)):
+                r.setdefault("rid", rid)
     pend = state.setdefault("pending", {})
     for k, v in state["reports"].items():
         # a state file from before pending was kept: a report with no accepted copy is unresolved since its last read
@@ -475,15 +587,20 @@ def note_success(state: dict, number: int) -> None:
     state.setdefault("pending", {}).pop(str(number), None)
 
 
-def read_report(state: dict, url: str, number: int, content: bytes, at: str) -> tuple[dict, str | None]:
+def read_report(state: dict, url: str, number: int, content: bytes, at: str,
+                saved_records: list | None = None) -> tuple[dict, str | None]:
     """Parse a report and keep it under its number. A report that fails the layout check never replaces one that
     passed (an amended copy under a new address, or a re-read): the accepted version stays, the failed attempt is
-    kept in attempts and named as an error. Returns (the report kept, the error or None)."""
+    kept in attempts and named as an error. An accepted copy's rows take their ids from their content, keeping the
+    ids saved before (assign_ids: the accepted copy in the state, else saved_records, the previous events file's
+    records). Returns (the report kept, the error or None)."""
     migrate(state)
     rep = parse_report(pdf_pages(content))
     rep.update(number=number, url=url, sha256=hashlib.sha256(content).hexdigest(), read_at=at)
     key = str(number)
     prev = state["reports"].get(key)
+    if rep.get("layout_ok"):
+        assign_ids(number, rep["rows"], saved_rows(prev) or saved_from_records(saved_records, number))
     attempt = {k: rep.get(k) for k in ("url", "sha256", "read_at", "layout_ok", "check", "parser_version")}
     if prev and prev.get("layout_ok") and not rep.get("layout_ok"):
         prev.setdefault("attempts", []).append(attempt)
@@ -580,12 +697,14 @@ def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     at = now_iso()
     state = read_json(STATE_PATH, {}) or {}
+    prev_doc = read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
+    prev_records = prev_doc.get("records") or []
     errors = []
     index_failed = False
     if "--file" in argv:
         url = argv[argv.index("--url") + 1] if "--url" in argv else Path(argv[argv.index("--file") + 1]).name
         n = int(argv[argv.index("--report") + 1])
-        _, err = read_report(state, url, n, Path(argv[argv.index("--file") + 1]).read_bytes(), at)
+        _, err = read_report(state, url, n, Path(argv[argv.index("--file") + 1]).read_bytes(), at, prev_records)
         if err:
             errors.append(err)
             note_failure(state, n, url, err, at)
@@ -607,7 +726,7 @@ def main(argv=None) -> int:
             try:
                 pr = http_get(url, get=requests.get, headers=HEADERS, timeout=300)
                 pr.raise_for_status()
-                _, err = read_report(state, url, n, pr.content, at)
+                _, err = read_report(state, url, n, pr.content, at, prev_records)
                 if err:
                     errors.append(err)
                     note_failure(state, n, url, err, at)
@@ -625,7 +744,6 @@ def main(argv=None) -> int:
     # the state is the record of what was read; where it holds no accepted copy of a report whose rows the events file
     # already carries (no state file, an emptied one, or a report whose re-read failed before it was ever accepted
     # here), those earlier rows are kept, checked again, and never dropped by a failed or partial read
-    prev_doc = read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
     held = retained(prev_doc, state)
     recs += held
     reps = state.get("reports") or {}

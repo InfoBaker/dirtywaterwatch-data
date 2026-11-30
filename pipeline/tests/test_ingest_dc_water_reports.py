@@ -363,8 +363,9 @@ def test_backfill_is_accepted_and_reads_every_list_page(tmp_path, monkeypatch):
     assert f"{Q.INDEX}&page=3" in asked
     out = json.loads((tmp_path / f"{Q.SOURCE_ID}.json").read_text())
     # the fake copy gives September only for two quarters' worth of months: unread months fail health, records kept;
-    # the backfill saved what it read, so it exits 0 (the refresh's one-time backfill step goes on) and names the rest
-    assert rc == 0 and out["ok"] is False and out["count"] >= 2
+    # the backfill saved what it read and names the rest; the ledger's verdict decides the exit code (review
+    # 2026-11-30: five months unread for the first time are new gaps, so 1; before, any month read gave 0)
+    assert rc == 1 and out["ok"] is False and out["count"] >= 2
     assert out["meta"]["unread"] and out["meta"]["totals_rule"]
 
 
@@ -392,13 +393,22 @@ def _backfill_env(tmp_path, monkeypatch, pages_of, index_ok=True):
 def test_runner_backfill_exit_tells_a_failed_read_from_unread_documents(tmp_path, monkeypatch, capsys):
     # refresh 43995607963 (2026-11-17): the backfill read 189 overflows from 27 quarters with 8 months unread and
     # exited 1, which failed the refresh and kept the history from being saved
+    # exited 1, which failed the refresh and kept the history from being saved. Since review 2026-11-30 the ledger's
+    # verdict decides a backfill's exit code as it does the hourly run's: the history read is saved and named either
+    # way, and the run exits 0 once every unread month stands
     out = _backfill_env(tmp_path, monkeypatch, lambda c: [SEP_2026])
-    assert Q.main(["--backfill"]) == 0
+    monkeypatch.setattr(Q, "INDEX_EVERY_H", 10 ** 6)
+    stamps = iter(f"2026-11-29T{h:02d}:00:00Z" for h in range(10, 20))
+    monkeypatch.setattr(Q, "now_iso", lambda: next(stamps))
+    assert Q.main(["--backfill"]) == 1                  # five months unread for the first time: new gaps
     f = out()
     assert f["ok"] is False and f["count"] >= 2 and f["meta"]["unread"]
     assert "not read" in capsys.readouterr().err
-    # the hourly run on the same state keeps today's rule: unread months exit 1 (health false)
+    # the hourly run on the same state: unread months the reader cannot read (no text-layer evidence) stand after three
+    # consecutive runs, health false
     assert Q.main([]) == 1 and out()["ok"] is False
+    assert Q.main([]) == 0 and out()["ok"] is False
+    assert Q.main(["--backfill"]) == 0                  # a backfill whose unread months all stand
 
 
 def test_backfill_with_no_list_or_nothing_read_fails(tmp_path, monkeypatch):
@@ -664,7 +674,7 @@ def test_review_backfill_names_a_quarter_whose_fetch_failed(tmp_path, monkeypatc
             return b"<table></table>"
         raise Q.requests.ConnectionError("reset")
     monkeypatch.setattr(Q, "fetch", failing)
-    assert Q.main(["--backfill", "--refresh"]) == 0
+    assert Q.main(["--backfill", "--refresh"]) == 1     # two quarters newly pending: new gaps (the verdict)
     f = out()
     assert f["ok"] is False and f["meta"]["pending"] and set(f["meta"]["pending"]) <= set(f["meta"]["quarters_read"])
     err = capsys.readouterr().err
@@ -728,3 +738,147 @@ def test_a_month_the_reader_cannot_read_stands_after_three_runs_with_health_fals
     assert codes == [1, 1, 0, 0]
     f = out()
     assert f["ok"] is False and f["meta"]["gap_ledger"]["2026-07"]["cause"] == "table-not-found"
+
+
+# ---- review 2026-11-30 (gpt-6-luna, P1): "no text layer" is a claim about the pages where the month's section lies,
+# never a count of blank pages anywhere in the quarter. The 2026 Q3 report (66 pages): pages 1 to 55 (July's and
+# August's sections and September's first pages) and 60 to 66 have no text layer; pages 56 to 59 are September's,
+# with Table 2-7 on page 57.
+
+BLANK_COVER = " \n "
+SECTION_4 = "\n4. SOLIDS AND FLOATABLES CONTROL\n"
+JUL_2026_CHANGED = month_text("15 7/9/26 1hr\n" + QUIET, month="July 2026").replace("Overflow Dates",
+                                                                                      "Overflow Date(s)") + SECTION_4
+AUG_2026 = month_text("15 None N/A\n" + QUIET, month="August 2026") + SECTION_4
+SEP_PLAIN = "  13 Report for September 2026\n2. OPERATIONS\nThe structures were inspected during the month."
+
+
+def test_a_blank_cover_page_is_no_evidence_that_a_month_lies_on_pages_without_text():
+    # a blank cover page and July's Table 2-7 with a header this reader does not know: July's own pages have text
+    r = Q.parse_report([BLANK_COVER, JUL_2026_CHANGED, AUG_2026, SEP_2026], 2026, 3)
+    assert r["pages_without_text"] == 1
+    jul = r["months"]["2026-07"]
+    assert jul["status"] == "unread" and jul["cause"] == "table-not-found"
+    assert Q.month_gap("2026-07", jul["reason"], {"months": r["months"], "pages_without_text": 1})["cause"] \
+        == "table-not-found"
+    # a blank cover page and no July section at all
+    r = Q.parse_report([BLANK_COVER, AUG_2026, SEP_2026], 2026, 3)
+    assert r["months"]["2026-07"]["cause"] == "table-not-found"
+    # a few blank pages scattered through the report are not a month's section either
+    r = Q.parse_report([BLANK_COVER, AUG_2026, BLANK_COVER, BLANK_COVER, SEP_2026, BLANK_COVER], 2026, 3)
+    assert r["months"]["2026-07"]["cause"] == "table-not-found"
+
+
+def test_no_text_layer_is_judged_on_the_pages_where_the_month_lies():
+    # the 2026 Q3 report's layout: July's and August's sections lie on pages 1 to 55, all without a text layer
+    sep_pages = [SEP_PLAIN, SEP_2026, SEP_PLAIN, SEP_PLAIN]
+    pages = [GLYPH_PAGE] * 55 + sep_pages + [GLYPH_PAGE] * 7
+    r = Q.parse_report(pages, 2026, 3)
+    for m in ("2026-07", "2026-08"):
+        assert r["months"][m]["cause"] == "no-text-layer"
+        assert r["months"][m]["pages_without_text"] == [1, 55]
+        assert "pages 1 to 55" in r["months"][m]["reason"] and "no Unicode map" in r["months"][m]["reason"]
+    assert r["months"]["2026-09"]["status"] == "read"
+    # the same report with September's Table 2-7 under a header this reader does not know: September's table is on a
+    # page with text (page 57), so the pages without text before and after it are no evidence
+    changed = [p.replace("Overflow Dates", "Overflow Date(s)") for p in sep_pages]
+    r = Q.parse_report([GLYPH_PAGE] * 55 + changed + [GLYPH_PAGE] * 7, 2026, 3)
+    assert r["months"]["2026-09"]["cause"] == "table-not-found"
+    assert r["months"]["2026-07"]["cause"] == "no-text-layer"
+
+
+def test_a_month_not_found_beside_a_blank_cover_needs_three_runs_and_keeps_health_false(tmp_path, monkeypatch):
+    # the review's case: before this fix the second run stood the gap as "no text layer" and exited 0
+    out = _backfill_env(tmp_path, monkeypatch, lambda c: [BLANK_COVER, JUL_2026_CHANGED, AUG_2026, SEP_2026])
+    monkeypatch.setattr(Q, "INDEX_EVERY_H", 10 ** 6)
+    codes = []
+    for s in ["2026-11-29T20:00:00Z", "2026-11-29T21:00:00Z", "2026-11-29T22:00:00Z"]:
+        monkeypatch.setattr(Q, "now_iso", lambda s=s: s)
+        codes.append(Q.main(["--refresh"] if s.endswith("20:00:00Z") else []))
+    assert codes == [1, 1, 0]
+    f = out()
+    assert f["meta"]["gap_ledger"]["2026-07"]["cause"] == "table-not-found"
+    assert f["ok"] is False
+
+
+def test_an_unread_month_judged_by_the_quarter_wide_count_is_read_again_and_never_stands_as_no_text_layer():
+    # a state written before 2026-11-30: the month's reason counts the quarter's pages without text, no cause
+    old = ("2026-07: Table 2-7 not found on a page with a text layer (62 of 66 pages have none: their fonts carry no "
+           "Unicode map)")
+    rep = {"url": "u", "pages_without_text": 62, "months": {"2026-07": {"status": "unread", "page": None,
+                                                                        "reason": old}}}
+    assert Q.month_gap("2026-07", old, rep)["cause"] == "table-not-found"
+    listed = [{"quarter": "2026Q3", "year": 2026, "q": 3, "url": "u", "published": None}]
+    state = {"reports": {"2026Q3": {**rep, "parser_version": Q.PARSER_VERSION,
+                                    "attempts": [{"read_at": "2026-11-29T00:00:00Z"}]}}}
+    assert [e["quarter"] for e in Q.due(state, listed, "2026-11-30T00:00:00Z")] == ["2026Q3"]
+    # once judged month by month, the quarter waits for its usual re-read
+    state["reports"]["2026Q3"]["months"]["2026-07"].update(cause="no-text-layer", pages_without_text=[1, 55])
+    assert Q.due(state, listed, "2026-11-30T00:00:00Z") == []
+
+
+def test_legacy_unjudged_month_is_read_again_on_the_next_run_without_waiting_for_the_list(tmp_path, monkeypatch):
+    out = _backfill_env(tmp_path, monkeypatch, lambda c: [GLYPH_PAGE] * 20 + [SEP_2026, MODEL_PAGE])
+    old = ("2026-07: Table 2-7 not found on a page with a text layer (62 of 66 pages have none: their fonts carry no "
+           "Unicode map)")
+    listed, _ = Q.parse_index(INDEX_HTML)
+    reps = {e["quarter"]: {"quarter": e["quarter"], "year": e["year"], "q": e["q"], "url": e["url"],
+                           "parser_version": Q.PARSER_VERSION, "pages_without_text": 62,
+                           "attempts": [{"read_at": "2026-11-29T23:00:00Z"}],
+                           "months": {m: {"status": "read", "rows": [], "read_at": "2026-11-29T23:00:00Z"}
+                                      for m in Q.quarter_months(e["year"], e["q"])}} for e in listed}
+    reps["2026Q3"]["months"]["2026-07"] = {"status": "unread", "page": None, "reason": old}
+    (tmp_path / "state.json").write_text(json.dumps({"reports": reps, "index_read_at": "2026-11-29T23:00:00Z"}))
+    monkeypatch.setattr(Q, "now_iso", lambda: "2026-11-30T00:00:00Z")
+    Q.main([])
+    f = out()
+    assert f["meta"]["gap_ledger"]["2026-07"]["cause"] == "no-text-layer"
+    st = json.loads((tmp_path / "state.json").read_text())
+    assert st["reports"]["2026Q3"]["months"]["2026-07"]["pages_without_text"] == [1, 20]
+
+
+# ---- review 2026-11-30 (gpt-6-luna, P2): the ledger's verdict decides a backfill's exit code too; one readable month
+# no longer makes a backfill exit 0 while a new month is unread.
+
+def test_a_backfill_exits_by_the_ledger_verdict(tmp_path, monkeypatch, capsys):
+    pages = {"q3": [GLYPH_PAGE] * 20 + [SEP_2026, MODEL_PAGE], "q2": [GLYPH_PAGE] * 20 + [SEP_2026, MODEL_PAGE]}
+    out = _backfill_env(tmp_path, monkeypatch, lambda c: pages[c.decode()])
+
+    def fetch(url, timeout=300):
+        if url == Q.INDEX:
+            return INDEX_HTML.encode()
+        if "&page=" in url:
+            return b"<table></table>"
+        return b"q3" if url.endswith("q3.pdf") else b"q2"
+    monkeypatch.setattr(Q, "fetch", fetch)
+    stamps = iter(f"2026-11-29T{h:02d}:00:00Z" for h in range(10, 20))
+    monkeypatch.setattr(Q, "now_iso", lambda: next(stamps))
+    assert Q.main(["--backfill"]) == 1             # every unread month is new: the verdict, not the one read month
+    assert Q.main(["--backfill"]) == 0             # the same months, with no text layer, stand the run after
+    # a revised second-quarter copy whose June table this reader cannot read (a changed header) while April and May read
+    apr = month_text("15 None N/A\n" + QUIET, month="April 2026") + SECTION_4
+    may = month_text("15 None N/A\n" + QUIET, month="May 2026") + SECTION_4
+    jun = month_text("15 6/2/26 1hr\n" + QUIET, month="June 2026").replace("Overflow Dates", "Overflow Date(s)")
+    pages["q2"] = [apr, may, jun + SECTION_4]
+    capsys.readouterr()
+    assert Q.main(["--backfill", "--refresh"]) == 1
+    f = out()
+    assert f["meta"]["gap_ledger"]["2026-06"]["cause"] == "table-not-found" and f["meta"]["new_gaps"] == 1
+    assert "2026-06" in capsys.readouterr().err
+
+
+def test_a_newer_copy_of_a_read_month_on_pages_without_text_keeps_that_cause():
+    state, _ = _state_with([[SEP_2026.replace("September 2026", "July 2026").replace("9/4/26", "7/4/26")
+                             .replace("9/11/26", "7/11/26")]])
+    assert state["reports"]["2026Q3"]["months"]["2026-07"]["status"] == "read"
+    orig = Q.pdf_pages
+    Q.pdf_pages = lambda c: [GLYPH_PAGE] * 20 + [SEP_2026, MODEL_PAGE]
+    try:
+        Q.read_quarter(state, {"quarter": "2026Q3", "year": 2026, "q": 3, "url": "u2", "published": None}, b"x",
+                       "2026-12-21T00:00:00Z")
+    finally:
+        Q.pdf_pages = orig
+    jul = state["reports"]["2026Q3"]["months"]["2026-07"]
+    assert jul["status"] == "read" and jul["reread_failed"]["cause"] == "no-text-layer"
+    why = Q.unread_months(state)["2026-07"]
+    assert Q.month_gap("2026-07", why, state["reports"]["2026Q3"])["cause"] == "no-text-layer"
