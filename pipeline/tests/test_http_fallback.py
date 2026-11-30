@@ -70,6 +70,9 @@ def test_direct_datacenter_isp_order_and_meta(http, tmp_path):
     (202, b'', {'x-amzn-waf-action': 'challenge'}),
     (429, b'<title>CAPTCHA verification</title>', {}),
     (503, b'Please verify you are human', {}),
+    # Orrville's and Wooster's archive hosts, 2026-11-29: a verification page that reloads itself
+    (200, b'<html><head><title>One moment, please...</title></head><body>Loader Please wait while your request is '
+          b'being verified...</body></html>', {}),
 ])
 def test_bot_check_stops_all_requests(http, code, body, headers):
     h, state = http

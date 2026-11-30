@@ -11,9 +11,14 @@ How a run goes (run_feed)
     fields the city module parses are kept (state and raw save). A PDF already read is not fetched again; one that
     failed is tried again on the next run.
   - A PDF whose text is not the city's form (the parser raises NoticeError), or that cannot be fetched, is unread:
-    the readable notices are saved and published, the unread ones are named in the error, and health stays false
-    (partial) until they read. A PDF with no text layer at all (a scanned image) is unread the same way ("no text
-    layer") and is tried again each run: a notice we cannot read holds health false (review 2026-11-16).
+    the readable notices are saved and published and the unread ones are named in meta.unread. Each unread notice is
+    a gap counted in the feed's meta (ingest/standing_gaps.py, meta.gap_ledger) and listed in meta.barriers with its
+    address and first sighting. A PDF with no text layer at all (a scanned image) and an address that answers 404 or
+    410 are causes confirmed at the source: listed by one run, they stand from the next, the run exits 0 and health
+    is true (as Lima's scanned notices). A notice in a form the reader does not read, or one that cannot be fetched,
+    is the reader's gap: health stays false (partial), and the run exits 1 until the same notice has been unread with
+    the same cause in three consecutive runs. A new unread notice, or a changed cause, fails the run. A scanned notice
+    is fetched again once a week (SCAN_RECHECK_DAYS), not every run; every other unread notice each run.
   - Every wall-clock time the city modules read must exist in America/New_York (existing): a time in the
     spring-forward gap is not read.
   - A notice that leaves the index stays in the state: a past report. One that leaves it before it could be read is
@@ -25,6 +30,7 @@ import io
 import json
 import re
 import sys
+from datetime import datetime, timedelta
 from html import unescape
 from pathlib import Path
 from typing import Callable
@@ -32,9 +38,15 @@ from urllib.parse import urljoin
 
 import requests
 
+import common
 from common import http_get
 from common import HEADERS, read_json, save_raw, write_events, write_json
 from common import error_detail, error_text, url_label
+from ingest import standing_gaps as G
+
+SCAN_WHY = "no text layer (a scanned image)"
+SCANNED = "scanned image, no text layer"           # the barrier label Lima's notices use (oh_lima_cso.SCANNED)
+SCAN_RECHECK_DAYS = 7
 
 
 class NoticeError(ValueError):
@@ -82,6 +94,50 @@ def merge(state: dict, url: str, parsed: dict | None, now: str, image_only: bool
     state.setdefault("unread", {}).pop(url, None)
 
 
+def unread_cause(why: str, error: BaseException | None = None) -> str:
+    """The stable class of why a notice is unread: no-text-layer, http-<code>, fetch-failed, not-the-form or
+    read-failed (from the exception when there is one, else from the saved words of an earlier run)."""
+    if why == SCAN_WHY:
+        return "no-text-layer"
+    if isinstance(error, requests.HTTPError) or (error is None and re.match(r"HTTPError\b", why or "")):
+        code = getattr(getattr(error, "response", None), "status_code", None)
+        m = None if code else re.search(r"\b([45]\d\d)\b", str(error) if error is not None else why)
+        return f"http-{code or (m.group(1) if m else 'error')}"
+    if isinstance(error, requests.RequestException) or (error is None and re.match(r"\w*(?:Connection|Timeout|"
+                                                                                 r"ProxyFetch)\w*\b", why or "")):
+        return "fetch-failed"
+    if isinstance(error, NoticeError) or (error is None and (why or "").startswith("NoticeError")):
+        return "not-the-form"
+    return "read-failed"
+
+
+def unread_gap(url: str, cause: str) -> dict:
+    """The standing-gap entry of one unread notice (ingest/standing_gaps.py)."""
+    gap = {"key": url, "url": url, "cause": cause, "unit": "notice", "label": url_label(url)}
+    if cause == "no-text-layer":
+        gap.update(barrier=SCANNED, source_side=True,
+                   reason="The notice is a scanned image with no text layer, so we cannot read its times or volume.")
+    elif cause in ("http-404", "http-410"):
+        gap.update(barrier=f"address answers {cause[5:]} ({'not found' if cause == 'http-404' else 'gone'})",
+                   source_side=True, reason="The page lists this notice, but its address answers that it is not there.")
+    elif cause.startswith("http-") or cause == "fetch-failed":
+        gap.update(barrier="notice not fetched", reason="The notice could not be fetched.")
+    elif cause == "not-the-form":
+        gap.update(barrier="notice in a form we do not read yet",
+                   reason="The notice is not in the form we read, so we do not read its times or volume yet.")
+    else:
+        gap.update(barrier="notice we could not read", reason="The notice could not be read.")
+    return gap
+
+
+def _scan_note(n: int) -> str:
+    if n == 1:
+        return ("1 notice on the city's page is a scanned image with no text layer, so we cannot read its times or "
+                "volume. We list it with its address and when we first saw it.")
+    return (f"{n} notices on the city's page are scanned images with no text layer, so we cannot read their times or "
+            "volumes. We list each with its address and when we first saw it.")
+
+
 def run_feed(source_id: str, index_url: str, pattern: re.Pattern, parse: Callable[[str], dict],
              to_records: Callable[[list[dict]], list[dict]], state_path: Path, now: str,
              get: Callable[[str], requests.Response] | None = None, out: Path | None = None,
@@ -99,31 +155,50 @@ def run_feed(source_id: str, index_url: str, pattern: re.Pattern, parse: Callabl
         write_events(source_id, [], ok=False, error=f"index: {error_text(e)}", path=out)
         print(f"{source_id}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
+    previous = read_json(Path(out) if out else common.EVENTS_DIR / f"{source_id}.json", {}) or {}
     state = read_json(state_path, {}) or {}
     held = state.setdefault("notices", {})
     unread = state.setdefault("unread", {})
+    causes = state.setdefault("unread_causes", {})
+    checked = state.setdefault("unread_checked", {})
+    # the previous run's unread notices, for a feed whose events file has no ledger yet (standing_gaps legacy)
+    legacy = {u: causes.get(u) or unread_cause(why) for u, why in unread.items()}
+    legacy_seen = (state.get("last_read") or {}).get("at")
+    at = datetime.fromisoformat(now.replace("Z", "+00:00"))
     for url in [u for u in unread if u not in links]:      # taken off the index before it could be read
         state.setdefault("left_unread", {})[url] = {"why": unread.pop(url), "seen_gone_at": now}
+        causes.pop(url, None)
+        checked.pop(url, None)
     new = []
     for url in links:
         if url in held:
             held[url]["last_seen_at"] = now
             continue
+        last = checked.get(url)
+        if unread.get(url) == SCAN_WHY and last and at - datetime.fromisoformat(last.replace("Z", "+00:00")) < \
+                timedelta(days=SCAN_RECHECK_DAYS):
+            continue            # a confirmed scan: rechecked once a week, not every run
+        checked[url] = now
         try:
             resp = get(url)
             resp.raise_for_status()
             text = text_of(resp) if text_of else pdf_text(resp.content)
             if not lines(text):
-                # a scanned notice: there is a notice we cannot read, so it stays unread (health false) and is
-                # tried again each run (review 2026-11-16 P1)
-                unread[url] = "no text layer (a scanned image)"
+                # a scanned notice: a barrier at the source, listed and counted in the ledger, rechecked weekly
+                unread[url], causes[url] = SCAN_WHY, "no-text-layer"
                 continue
             parsed = parse(text)
         except (requests.RequestException, NoticeError, ValueError, ImportError) as e:
             unread[url] = f"{error_text(e)}"      # pypdf missing: unread, never "no notices"
+            causes[url] = unread_cause(unread[url], e)
             continue
         merge(state, url, parsed, now)
+        causes.pop(url, None)
+        checked.pop(url, None)
         new.append(parsed)
+    verdict = G.reconcile(previous.get("meta"), [unread_gap(u, causes.get(u) or unread_cause(unread[u]))
+                                                 for u in links if u in unread],
+                          now, legacy=legacy, legacy_seen=legacy_seen)
     state["last_read"] = {"at": now, "listed": len(links), "new": len(new), "unread": len(unread)}
     write_json(state_path, state)
     if new:
@@ -132,16 +207,20 @@ def run_feed(source_id: str, index_url: str, pattern: re.Pattern, parse: Callabl
     meta = {"registry_ids": [source_id], "url": index_url, "listed": len(links), "notices_held": len(held),
             "image_only": sorted(u for u, n in held.items() if n.get("image_only")), "credit": credit,
             "left_unread": sorted(state.get("left_unread") or {}),
-            **(extra_meta(held) if extra_meta else {})}
+            **(extra_meta(held) if extra_meta else {}),
+            **G.meta_fields(verdict, {SCANNED: _scan_note})}
     if unread:
         meta["unread"] = unread
+    if unread and not verdict.health_ok:
         write_events(source_id, recs, ok=False, partial=True, meta=meta, path=out,
                      error="notices not read: " + "; ".join(f"{url_label(u)}: {why}" for u, why in unread.items()))
-        print(f"{source_id}: PARTIAL {len(recs)} records; {len(unread)} notices not read", file=sys.stderr)
-        return 1
+        print(f"{source_id}: PARTIAL {len(recs)} records; {len(unread)} notices not read ({verdict.summary()})",
+              file=sys.stderr)
+        return verdict.exit_code
     write_events(source_id, recs, meta=meta, path=out)
-    print(f"{source_id}: {len(recs)} records from {len(held)} notices")
-    return 0
+    print(f"{source_id}: {len(recs)} records from {len(held)} notices" +
+          (f"; {len(unread)} notices not read ({verdict.summary()})" if unread else ""))
+    return verdict.exit_code
 
 
 class FileGet:

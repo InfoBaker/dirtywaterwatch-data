@@ -188,7 +188,8 @@ def _retry_error(error):
 
 
 _BOT = re.compile(
-    rb'<title[^>]*>[^<]*(?:just a moment|captcha|human verification|attention required|security check)|'
+    rb'<title[^>]*>[^<]*(?:just a moment|one moment, please|captcha|human verification|attention required|'
+    rb'security check)|please wait while your request is being verified|'
     rb'just a moment\.\.\.|incapsula incident id|'
     rb'cf-chl-|_cf_chl_opt|/cdn-cgi/challenge-platform/h/[a-z]/orchestrate/(?:chl_page|jsch|managed)|'
     rb'(?:verify|verifying|confirm) (?:that )?you are (?:a )?human|'

@@ -118,7 +118,9 @@ def test_recent_months_cross_year_boundary(monkeypatch, month):
     recent = [(2027, month), (2027 if month == 2 else 2026, month-1 if month == 2 else 12), (2026, month+10)]
     for year,m in recent:
         assert ages[f'edmr-{year}-{m:02}-162'] == 21600
-    assert ages[f'edmr-2026-{month+9:02}-162'] == 2592000
+    # older months: read again 30 to 37 days after their last read, a fixed offset per partition (2026-11-29)
+    assert ages[f'edmr-2026-{month+9:02}-162'] == E.reread_age(f'edmr-2026-{month+9:02}-162')
+    assert 30 * 86400 <= ages[f'edmr-2026-{month+9:02}-162'] < 38 * 86400
 
 
 def test_conflicting_closures_stay_separate_within_inspection():

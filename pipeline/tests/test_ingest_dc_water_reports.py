@@ -669,3 +669,62 @@ def test_review_backfill_names_a_quarter_whose_fetch_failed(tmp_path, monkeypatc
     assert f["ok"] is False and f["meta"]["pending"] and set(f["meta"]["pending"]) <= set(f["meta"]["quarters_read"])
     err = capsys.readouterr().err
     assert all(k in err for k in f["meta"]["pending"])
+
+
+# ---- 2026-11-29: the five months unread on every hourly run (refresh 46313967645: "5 months unread"; a local
+# backfill read 2020-01, 2024-02, 2024-08, 2026-07 and 2026-08 as unread). February 2024's Table 2-7 is followed by six
+# pages of an attached EPA Sewer Overflow and Bypass Event Report (NPDES form 6100-043) for its dry weather overflow,
+# so section 4 lies seven pages on (2024 Q1 report, pages 36 to 43); the others stay unread and become standing gaps.
+
+FEB_2024 = month_text("15 None N/A\n" + QUIET, notes=(
+    "3. DRY WEATHER OVERFLOWS\nThere was one (1) dry weather combined sewer overflow reported during February 2024 at "
+    "Outfall #024 - 30th Street & K Street, NW. See\nattached.\n"), month="February 2024")
+EPA_FORM = ["Compare Print Facility Information Program Information Event Information NPDES FORM 6100-043 Sewer "
+            "Overflow and Bypass Event Report [40 CFR 122.41(l)(4), (6), and (7)] FORM Approved",
+            "Event Information Reporting Period Start Date: 02/14/2024 Reporting Period End Date: 02/23/2024",
+            "Violation Detection Information Violation Code Violation Description Event ID Start Date End Date",
+            "Causes Corrective Actions Please enter at least one cause for each event ID entered in the report.",
+            "Certification Information I certify under penalty of law that this document and all attachments were",
+            "Attachments: photographs of the outfall and the receiving water, one page each, as filed with EPA."]
+SECTION_4_FEB = "  14 Report for February 2024\n4. SOLIDS AND FLOATABLES CONTROL\n4.1 Catch Basin Cleaning\n"
+
+
+def test_an_attached_epa_event_form_between_table_2_7_and_section_4_is_not_part_of_the_section():
+    r = Q.parse_report([FEB_2024] + EPA_FORM + [SECTION_4_FEB], 2024, 1)
+    feb = r["months"]["2024-02"]
+    assert feb["status"] == "read", feb.get("reason")
+    assert feb["rows"] == [] and feb["dwo"]
+    # without the form's own heading, six pages of other text still end the section unread (SECTION_PAGES)
+    plain = [p.replace("Sewer Overflow and Bypass Event Report", "Annex").replace("NPDES FORM 6100-043", "")
+             for p in EPA_FORM]
+    assert Q.parse_report([FEB_2024] + plain + [SECTION_4_FEB], 2024, 1)["months"]["2024-02"]["status"] == "unread"
+
+
+def test_months_without_a_text_layer_fail_once_then_stand_and_others_need_three_runs(tmp_path, monkeypatch):
+    # every month of the two listed quarters on pages with no text layer but September 2026's
+    out = _backfill_env(tmp_path, monkeypatch, lambda c: [GLYPH_PAGE] * 20 + [SEP_2026, MODEL_PAGE])
+    monkeypatch.setattr(Q, "INDEX_EVERY_H", 10 ** 6)
+    stamps = ["2026-11-29T20:00:00Z", "2026-11-29T21:00:00Z", "2026-11-29T22:00:00Z"]
+    codes = []
+    for s in stamps:
+        monkeypatch.setattr(Q, "now_iso", lambda s=s: s)
+        codes.append(Q.main(["--refresh"] if s == stamps[0] else []))
+    assert codes == [1, 0, 0]
+    f = out()
+    led = f["meta"]["gap_ledger"]
+    assert {k: v["cause"] for k, v in led.items()} == {m: "no-text-layer" for m in
+                                                       ("2026-04", "2026-05", "2026-06", "2026-07", "2026-08")}
+    assert f["ok"] is True and f["error"] is None and f["meta"]["barriers"][0]["barrier"] == "report pages with no text layer"
+    assert f["meta"]["unread"]                       # still named
+
+
+def test_a_month_the_reader_cannot_read_stands_after_three_runs_with_health_false(tmp_path, monkeypatch):
+    out = _backfill_env(tmp_path, monkeypatch, lambda c: [SEP_2026])
+    monkeypatch.setattr(Q, "INDEX_EVERY_H", 10 ** 6)
+    codes = []
+    for s in ["2026-11-29T20:00:00Z", "2026-11-29T21:00:00Z", "2026-11-29T22:00:00Z", "2026-11-29T23:00:00Z"]:
+        monkeypatch.setattr(Q, "now_iso", lambda s=s: s)
+        codes.append(Q.main(["--refresh"] if s.endswith("20:00:00Z") else []))
+    assert codes == [1, 1, 0, 0]
+    f = out()
+    assert f["ok"] is False and f["meta"]["gap_ledger"]["2026-07"]["cause"] == "table-not-found"
