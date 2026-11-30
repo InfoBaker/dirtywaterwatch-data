@@ -14,14 +14,14 @@
     "water_slugs": [],
     "outfall_count": null,
     "outfalls_source": null,
-    "notification_channel": "Consent-decree quarterly reports; press releases (not searched in depth)",
+    "notification_channel": "Consent-decree quarterly reports (PDF, https://www.swbno.org/Wastewater/ConsentDecree): program progress only, no dated list of overflows (Q3 2026 read 2026-11-29); press releases (not searched in depth)",
     "notification_feed_machine_readable": false,
     "towns": [
       "New Orleans"
     ],
     "notes": "Under EPA consent decree since 1998.",
     "verified": "search_only",
-    "checked": "2026-11-03"
+    "checked": "2026-11-29"
   },
   {
     "id": "la-baton-rouge",

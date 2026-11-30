@@ -540,5 +540,70 @@
   "verified": "fetched",
   "checked": "2026-11-21",
   "notes": ""
+ },
+ {
+  "id": "ga-dekalb-cd-quarterly",
+  "name": "DeKalb County Department of Watershed Management: consent-decree quarterly SSO reports",
+  "jurisdiction": "GA",
+  "operator": "DeKalb County Department of Watershed Management",
+  "operator_type": "county",
+  "role": "events",
+  "event_types": [
+   "sso"
+  ],
+  "waters_covered": "DeKalb County's streams: Shoal, Cobbs, Snapfinger, Nancy, Pole Bridge, Sugar and Peavine creeks, the North and South forks of Peachtree Creek, the South River and their tributaries",
+  "water_slugs": [],
+  "url": "https://dekalbcountyga.gov/departments/watershed-management/consent-decree",
+  "access": [
+   "pdf"
+  ],
+  "access_detail": "The Consent Decree page links every quarterly report from 2012 Q1 to 2026 Q3 (with semi-annual reports No. 9 to 28 and annual reports No. 4 to 14). Each quarterly report's Spills table (reached waters) gives the spill number, date and time reported to DWM (revised values in parentheses), fish kill and major spill flags, gallons, address, city, PASARP area, manhole, pipe size, cause and description, capacity determination, rain gauge and rainfall, receiving stream and tributary, flow restoration date and time, actions and the 24-hour notice and 5-day letter to EPD; the Overflows table (did not reach waters), Building Backups and Lateral-Related Issues follow.",
+  "machine_readable": false,
+  "sample_record": null,
+  "fields": [
+   "Spill No.",
+   "Date/Time Reported to DWM (Revised)",
+   "Fish Kill",
+   "Major Spill",
+   "Estimated Quantity, gals",
+   "Address",
+   "City",
+   "PASARP Area",
+   "Manhole",
+   "Pipe Size",
+   "Cause",
+   "Source",
+   "SSO Determination",
+   "Rain Gauge (Rainfall)",
+   "Receiving Stream or Waterbody",
+   "Tributary",
+   "Restoration Date",
+   "Restoration Time",
+   "24 hour Notice",
+   "5 Day Letter"
+  ],
+  "fills_event_fields": [
+   "started_at (time reported, an upper bound)",
+   "ended_at (restoration)",
+   "volume_gal",
+   "waterbody_text",
+   "outfall_name (address)",
+   "outfall_id (manhole)"
+  ],
+  "cannot_fill": [
+   "coordinates",
+   "the time the spill began, except where the County revised it from flow monitoring"
+  ],
+  "has_coordinates": false,
+  "has_outfall_ids": true,
+  "cadence": "quarterly, about a month after the quarter ends",
+  "history": "2012 Q1 on (2023 Q3 on read)",
+  "license": "none stated (public record)",
+  "legal_basis": "Modification to Consent Decree (N.D. Ga., Civil Action 1:10cv4039-SDG), Section IX, Paragraph 56",
+  "status": "used",
+  "status_reason": "Read by pipeline/ingest/ga_dekalb_cd_quarterly.py from 2026-11-29: one record per spill or overflow, from the time reported (or the County's revised time) to the restoration, placed only on a stream record of that name reaching DeKalb County; a record of the same day and street as one row of Georgia EPD's spill list is marked its duplicate. 923 records (761 spills, 162 overflows) from 13 reports (Q3 2023 to Q3 2026) on 2026-11-29.",
+  "verified": "fetched",
+  "checked": "2026-11-29",
+  "notes": ""
  }
 ]

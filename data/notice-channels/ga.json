@@ -668,18 +668,25 @@
    "agency": null,
    "name": "DeKalb County Department of Watershed Management (Snapfinger Creek AWWTF and Pole Bridge)",
    "permit": "GA0024147",
-   "channel_kind": "operator_page",
-   "urls": [],
-   "method": null,
-   "legal_basis": null,
-   "basis_kind": "voluntary",
+   "channel_kind": "feed",
+   "urls": [
+    "https://dekalbcountyga.gov/departments/watershed-management/consent-decree"
+   ],
+   "method": "pdf",
+   "legal_basis": "Modification to Consent Decree, United States and State of Georgia v. DeKalb County (N.D. Ga., Civil Action 1:10cv4039-SDG), Section IX, Paragraph 56: each quarterly SSO report gives the date, location, source, time reported, time stopped, estimated volume, receiving water and cause of every SSO of the quarter",
+   "basis_kind": "permit",
    "monitored": false,
-   "unmonitored_reason": "other",
+   "unmonitored_reason": "feed_ingested",
    "publishes": "documents",
-   "note": "DeKalb County consent decree quarterly reports (PDF) on dekalbcountyga.gov; a spill page was not verified in the research. (research/ga/report.md §2.3)",
-   "checked": "2026-11-04",
-   "noun": "Notification page",
-   "barrier": "not_verified"
+   "note": "The County posts each consent-decree quarterly report on its Consent Decree page (2012 Q1 to 2026 Q3 on 2026-11-29): the Spills table (reached waters) and the Overflows table (did not reach waters), one row per SSO with the time reported, restoration, gallons, address, manhole and receiving stream. Read by the ga-dekalb-cd-quarterly feed, with a backfill to July 2023.",
+   "checked": "2026-11-29",
+   "noun": "Data feed",
+   "barrier": null,
+   "feed_source_id": "ga-dekalb-cd-quarterly",
+   "records": true,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ]
   },
   {
    "id": "ga-dekalb-dwm-health-department",

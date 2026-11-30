@@ -234,7 +234,7 @@
   },
   {
     "id": "ms-jxn-water",
-    "name": "JXN Water (Jackson sewer under federal interim stipulated order, 2023)",
+    "name": "JXN Water (Jackson sewer under the federal Stipulated Order on the Sewer System, 2023): quarterly sewer reports",
     "jurisdiction": "MS",
     "operator": "JXN Water (federal court-appointed interim third-party manager for the City of Jackson sewer system)",
     "operator_type": "utility",
@@ -244,27 +244,49 @@
     ],
     "waters_covered": "Pearl River, Town Creek, Lynch Creek, Hanging Moss Creek, Eubanks Creek (Jackson)",
     "water_slugs": [],
-    "url": "https://www.jxnwater.com/",
+    "url": "https://jxnwater.com/resources/",
     "access": [
-      "html",
-      "pdf"
+      "pdf",
+      "html"
     ],
-    "access_detail": "Quarterly status reports to the court and public under the 2023 order; Jackson's Sewer Overflow Response Plan calls for a news release and temporary signs for significant overflows (per press). No public overflow dashboard found. Jackson permits MS0024295 (Savanna Street, 78 SOBE events) and MS0044059 (Trahon/Big Creek, 11) also file in SOBE.",
+    "access_detail": "The Resources page (https://jxnwater.com/resources/, 'Sewer' section) links the quarterly sewer reports for Q4 2023 to Q4 2025; the home page (https://jxnwater.com/) links the newest (Q1 2026 and Q3 2026 on 2026-11-29; Q2 2026 is linked from neither). Each is a PDF (0.4 to 15 MB) whose Appendix A gives monthly tables, one row per overflow per month: original start date and time, street, overflow source, estimated duration (days) and volume (gallons) within the month, reached waters of the state, receiving water (a creek basin such as Town, Eubanks or Hanging Moss), line ownership (municipal or private), reported cause and SSO status (stopped or ongoing). Q1 and Q2 2024 add prohibited bypass tables (Savanna Street plant, million gallons). The Q4 2023 report has no status column. Jackson permits MS0024295 and MS0044059 also file in EPA's overflow tables.",
     "machine_readable": false,
     "sample_record": null,
-    "fields": [],
-    "fills_event_fields": [],
-    "cannot_fill": [],
+    "fields": [
+      "Date/Time SSO Originally Started",
+      "Location Street",
+      "Overflow Source",
+      "Estimated Duration, Days",
+      "Estimated Month Volume, Gallons",
+      "Reached Waters of the State",
+      "Receiving Water",
+      "Line Ownership",
+      "Reported Cause",
+      "SSO Status"
+    ],
+    "fills_event_fields": [
+      "started_at (minute)",
+      "status (stopped or ongoing)",
+      "volume (per month)",
+      "waterbody_text (basin)",
+      "outfall_name (street)",
+      "raw.reached_water"
+    ],
+    "cannot_fill": [
+      "ended_at (no end time; each month's estimated duration is kept)",
+      "coordinates",
+      "permit of each row"
+    ],
     "has_coordinates": false,
     "has_outfall_ids": false,
-    "cadence": "quarterly reports",
-    "history": "2023 on",
-    "license": "unknown",
-    "legal_basis": "EPA/MDEQ consent decree (2013) and 2023 interim stipulated order",
-    "status": "watch",
-    "status_reason": "Events reach SOBE; quarterly reports give totals.",
-    "verified": "search_only",
-    "checked": "2026-11-03",
+    "cadence": "quarterly, filed about a month after the quarter ends",
+    "history": "Q4 2023 on (Q1 2024 on read)",
+    "license": "none stated (public record filed with the court)",
+    "legal_basis": "Stipulated Order on the Sewer System (S.D. Miss. No. 3:12-cv-790, entered September 30, 2023), Section 17",
+    "status": "used",
+    "status_reason": "Read by pipeline/ingest/ms_jxn_sewer_quarterly.py from 2026-11-29 (source ms-jxn-sewer-quarterly): one record per overflow (the monthly rows of one overflow joined), its start, status, street, monthly volumes and basin; placed only on a creek record of that name reaching Jackson, otherwise listed with its street; the 2024 prohibited bypasses as bypass records of the Savanna Street permit. 1,535 overflow and 7 bypass records from 10 reports (Q1 2024 to Q3 2026; Q2 2026 is not linked) on 2026-11-29.",
+    "verified": "fetched",
+    "checked": "2026-11-29",
     "notes": ""
   },
   {

@@ -128,7 +128,7 @@
     "water_slugs": [],
     "outfall_count": null,
     "outfalls_source": null,
-    "notification_channel": "Consent decree quarterly reports (PDF) on dekalbcountyga.gov; not checked for a spill page.",
+    "notification_channel": "Consent-decree quarterly reports (PDF, https://dekalbcountyga.gov/departments/watershed-management/consent-decree): every spill and overflow with its time reported, restoration, gallons, address, manhole and receiving stream, read by the ga-dekalb-cd-quarterly feed; Georgia EPD's daily spill list carries the same spills",
     "notification_feed_machine_readable": false,
     "towns": [
       "Decatur",
@@ -136,8 +136,8 @@
       "Stonecrest"
     ],
     "notes": "17 rows in the 30-day list (most of any permit).",
-    "verified": "search_only",
-    "checked": "2026-11-03"
+    "verified": "fetched",
+    "checked": "2026-11-29"
   },
   {
     "id": "ga-columbus-water-works",

@@ -1,0 +1,41 @@
+
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ga-dekalb-cd-quarterly"
+name: "DeKalb County Department of Watershed Management: consent-decree quarterly SSO reports (spills and overflows)"
+url: "https://dekalbcountyga.gov/departments/watershed-management/consent-decree"
+homepage: "https://dekalbcountyga.gov/departments/watershed-management/consent-decree"
+kind: "pdf"
+level: "county"
+# Feed row: written by pipeline/ingest/ga_dekalb_cd_quarterly.py (data/build/events/ga-dekalb-cd-quarterly.json; the
+#   parsed rows of every report read are kept in data/build/ga-dekalb-cd-state.json, never the PDF).
+# Built 2026-11-29. The County's Consent Decree page links every quarterly report since 2012 Q1 (and semi-annual and
+#   annual reports). Under Paragraph 56 of the Modification to Consent Decree (Civil Action 1:10cv4039-SDG) each
+#   quarterly report gives, per SSO, the date, location, source, time reported, time stopped, estimated volume,
+#   receiving water and cause. The Spills table (reached waters of the United States or the State): number, date and
+#   time reported to DWM (revised values in parentheses), fish kill and major spill flags, gallons, address, city,
+#   PASARP area, manhole, pipe size, cause and description, capacity determination, rain gauge and rainfall, receiving
+#   stream and tributary, flow restoration date and time, actions, 24-hour notice and 5-day letter to EPD. The
+#   Overflows table (did not reach waters) has the same columns without the water. Building backups and
+#   lateral-related issues are counted, not made records.
+# Read from Q3 2023 (13 reports to Q3 2026, 2026-11-29): 923 records (761 spills, 162 overflows) from 924 rows read
+#   (a spill two reports list is one record), 1 row not read.
+# Times: Eastern time, to the minute; the start is the time reported to DWM (the revised one when given: the County
+#   revises it to when its flow monitoring shows the spill began), marked as the latest the spill can have begun;
+#   the end is the restoration date and time; one that comes before the start (as printed in some Q4 2024 rows) or
+#   does not read gives no end.
+# Place: the receiving stream or the named tributary, placed only on a record of that name reaching DeKalb County
+#   ("Shoal Creek" and "Sugar Creek" name several Georgia records); otherwise listed with the address.
+# One event, one record: a record of the same day and street as exactly one row of Georgia EPD's daily spill list for
+#   a DeKalb permit is marked its duplicate.
+cadence: "the index at most every 6 hours; each report once; a failed report again every 24 hours (quarterly, about a month after the quarter)"
+license: "none stated (public record)"
+attribution: "DeKalb County Department of Watershed Management"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["GA"]
+access: ["pdf"]
+access_detail: "The Consent Decree page links each quarterly report as a PDF (0.2 to 6 MB) under /sites/default/files/<YYYY-MM>/; the tables are text, read with pypdf. 200 to a browser User-Agent from this build's Mac, 2026-11-29."
+machine_readable: false
+legal_basis: "Modification to Consent Decree, United States and State of Georgia v. DeKalb County (N.D. Ga., Civil Action 1:10cv4039-SDG, 2021), Section IX, Paragraph 56 (quarterly SSO report)"
+checked: "2026-11-29"

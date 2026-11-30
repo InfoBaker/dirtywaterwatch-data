@@ -3611,24 +3611,29 @@
    "operator_id": "ms-jackson-jxn",
    "agency": null,
    "permit": "MS0024295",
-   "checked": "2026-11-07",
+   "checked": "2026-11-29",
    "name": "City of Jackson (sewer system run by JXN Water)",
    "id": "ms-jackson-jxn-quarterly-reports",
-   "channel_kind": "operator_page",
-   "urls": [],
-   "method": null,
-   "legal_basis": "United States v. City of Jackson (S.D. Miss.), 2023 interim stipulated order: JXN Water, the interim third-party manager, files quarterly status reports with the court (as reported; the order was not read)",
+   "channel_kind": "feed",
+   "urls": [
+    "https://jxnwater.com/resources/",
+    "https://jxnwater.com/"
+   ],
+   "method": "pdf",
+   "legal_basis": "Stipulated Order on the Sewer System, United States and State of Mississippi v. City of Jackson (S.D. Miss. No. 3:12-cv-790, entered September 30, 2023), Section 17: the interim third-party manager's written status reports to the parties, filed on the court's docket; their Appendix A lists every overflow of the quarter by month",
    "basis_kind": "law",
    "monitored": false,
-   "unmonitored_reason": "none_found",
+   "unmonitored_reason": "feed_ingested",
    "publishes": "documents",
-   "records": false,
-   "noun": "Quarterly reports",
-   "note": "No URL known: JXN Water's quarterly status reports to the court give the period's overflow totals; no page listing them was found (jxnwater.com/reports answered 404 on 2026-11-07). (ms-jxn-water)",
+   "records": true,
+   "noun": "Data feed",
+   "note": "JXN Water posts each quarterly sewer report on its Resources page (Q4 2023 to Q4 2025) and its home page (Q1 2026 and Q3 2026 on 2026-11-29; Q2 2026 is linked from neither): one row per overflow per month with the original start date and time, street, source, estimated duration and volume, whether it reached waters of the state, the receiving-water basin, line ownership, cause and status. Read by the ms-jxn-sewer-quarterly feed, with a backfill to January 2024.",
    "sources": [
-    "ms-jxn-water"
+    "ms-jxn-water",
+    "ms-jxn-sewer-quarterly"
    ],
-   "barrier": "no_web_page"
+   "barrier": null,
+   "feed_source_id": "ms-jxn-sewer-quarterly"
   },
   {
    "state": "MS",

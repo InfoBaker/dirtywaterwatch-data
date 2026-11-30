@@ -1,6 +1,6 @@
 # Source checklist
 
-Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1804 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
+Every source considered by the wave-1 research, used or not, with its status and why. Generated 2026-11-02 from `research/*/sources.json` (1805 rows; the full rows with every field are in `docs/source-checklist.json`, each with an `area` field naming the research folder). The owner's rule: consider all of them, not just the top candidates. The "why" column is the research's status_reason; the JSON keeps the exact text (this table only swaps an em-dash for a hyphen).
 
 Statuses as the research agents set them: **used** (read and relied on, or chosen as a feed to build against), **candidate** (usable, not yet built or decided), **watch** (context, or check again later), **rejected** (looked at and not usable; reason given), **unreachable** (could not be fetched from the research machine; reason given). `verified`: fetched (the page or endpoint was read), search_only (found by search, not read), inferred.
 
@@ -26,7 +26,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | va | 22 | 11 | 28 | 7 | 1 | 69 |
 | dc | 24 | 7 | 25 | 12 | 5 | 73 |
 | nc | 10 | 1 | 5 | 1 | 0 | 17 |
-| ga | 8 | 1 | 4 | 1 | 0 | 14 |
+| ga | 9 | 1 | 4 | 1 | 0 | 15 |
 | fl | 6 | 0 | 5 | 1 | 0 | 12 |
 | mi | 6 | 2 | 5 | 2 | 0 | 15 |
 | wa | 6 | 3 | 4 | 1 | 0 | 14 |
@@ -34,7 +34,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | il | 11 | 1 | 11 | 3 | 2 | 28 |
 | az | 3 | 1 | 3 | 3 | 1 | 11 |
 | sd | 3 | 1 | 5 | 0 | 0 | 9 |
-| ms | 5 | 0 | 2 | 1 | 0 | 8 |
+| ms | 6 | 0 | 1 | 1 | 0 | 8 |
 | ne | 4 | 1 | 2 | 2 | 1 | 10 |
 | ak | 3 | 0 | 2 | 0 | 3 | 8 |
 | nm | 3 | 0 | 3 | 2 | 1 | 9 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **696** | **238** | **555** | **236** | **79** | **1804** |
+| **all** | **698** | **238** | **554** | **236** | **79** | **1805** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -1358,11 +1358,12 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `nc-wwals-and-swim-guide` | Swim Guide affiliates in NC (riverkeepers; WNC program) | watch | search_only | prior_art | NC beaches and WNC river stations appear on Swim Guide; not checked one by one. |
 | `nc-epa-sobe` | EPA SOBE extract, NC rows | rejected | inferred | events | Only a handful of NC rows; NC uses its own reporting. The DWR layer is complete and faster. |
 
-## ga: Georgia (14)
+## ga: Georgia (15)
 
 | id | name | status | verified | role | why |
 |---|---|---|---|---|---|
 | `ga-atlanta-cso-permits` | Atlanta CSO permits GA0037168 and GA0038644 notification clause (EPD 2015 release) | used | fetched | permits | EPD release (Aug 2015): "If an overflow event occurs, the city is required to promptly report details of that overflow with signage at the site, at public access points downstream and on the city's website." Permit text itself not read; no such page found on atlantawatershed.org. |
+| `ga-dekalb-cd-quarterly` | DeKalb County Department of Watershed Management: consent-decree quarterly SSO reports | used | fetched | events | Read by pipeline/ingest/ga_dekalb_cd_quarterly.py from 2026-11-29: one record per spill or overflow, from the time reported (or the County's revised time) to the restoration, placed only on a stream record of that name reaching DeKalb County; a record of the same day and street as one row of Georgia EPD's spill list is marked its duplicate. 923 records (761 spills, 162 overflows) from 13 reports (Q3 2023 to Q3 2026) on 2026-11-29. |
 | `ga-dnr-healthy-beaches` | Georgia DNR Coastal Resources Division Healthy Beaches (with Coastal Health District) | used | fetched | advisories | Weekly enterococci at Tybee, St. Simons, Jekyll (and others) in season, monthly in winter; a map shows advisories. Advisory = avoid swimming, not closure. Swim Guide carries GA beaches. Built: pipeline/ingest/ga_dnr_beaches.py (feed ga-dnr-beaches) reads the map's GeoJSON (https://webapp.gadnr.org/beach/working/beach.geojson) behind https://coastalgadnr.org/HealthyBeaches. |
 | `ga-echo-dmr-cso` | EPA ECHO monthly DMR CSO figures for Georgia CSO permits (EPA's state DMR file) | used | verified | events | Read by echo_dmr_cso_states (2026-11-21, decision 45): 71 outfall-months with a discharge from 1 of 4 permits, 2025-01 to 2026-09, received a median 12 days after the month. Month precision: the monthly mark only. |
 | `ga-epa-sobe` | EPA SOBE (eRule Phase 2) extract, GA rows | used | inferred | events | 1,232 events from 90 GA permits on 2026-11-03 (coordinator count). GA permittees file through EPD GEOS; the events reach EPA. Likely carries start/end times and volumes; use for history and to fill end times the EPD list lacks. Built: Georgia is one of the states of pipeline/ingest/echo_sewer_overflow_events.py (feed echo-sewer-overflow, registry fed-echo-sewer-overflow-bypass-events). |
@@ -1540,10 +1541,10 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 |---|---|---|---|---|---|
 | `ms-epa-sobe` | EPA SOBE (eRule Phase 2) sewer overflow and bypass event reports, Mississippi permits | used | fetched | events | Read by the national eRule ingester with Mississippi in its states (Central time, free text scrubbed): the all-versions extract of 2026-11-04 held 358 current Mississippi events from 47 permits (SSO 314, bypass 43, CSO 1); 246 kept from 27 permits (243 naming a receiving water), 112 dropped (109 naming no water with only land or no observable impacts, 1 building backup, 1 bypass whose water is 'None', 1 whose description says it was algae, not sewage). Report received a median 4 days after the start (90th percentile 41 days). Every row has coordinates; 15 have no volume. |
 | `ms-hab` | Mississippi HABs | used | fetched | advisories | Coastal bloom advisories and closures (eventtype HAB on the beach layer) are read by the beach module as hab_advisory; freshwater blooms only by news release. |
+| `ms-jxn-water` | JXN Water (Jackson sewer under the federal Stipulated Order on the Sewer System, 2023): quarterly sewer reports | used | fetched | events | Read by pipeline/ingest/ms_jxn_sewer_quarterly.py from 2026-11-29 (source ms-jxn-sewer-quarterly): one record per overflow (the monthly rows of one overflow joined), its start, status, street, monthly volumes and basin; placed only on a creek record of that name reaching Jackson, otherwise listed with its street; the 2024 prohibited bypasses as bypass records of the Savanna Street permit. 1,535 overflow and 7 bypass records from 10 reports (Q1 2024 to Q3 2026; Q2 2026 is not linked) on 2026-11-29. |
 | `ms-mdeq-beach-monitoring` | Mississippi Beach Monitoring Program (BeachMonitoringView FeatureServer) | used | fetched | advisories | Read hourly by pipeline/ingest/ms_mdeq_beaches.py: either flag opens a record (closure, advisory, or a bloom advisory when eventtype is HAB) on MDEQ's own start date at the station's point, with the segment line; the first poll with both flags clear lifts it. No station was flagged on 2026-11-07 (21 stations); the layer keeps no history, MDEQ's site lists past advisories on a script page not read. |
 | `ms-mdeq-netsso-guidance` | MDEQ "Reporting Sanitary Sewer Overflows or Bypasses in Mississippi" (NeT-SewerOverflow flyer) | used | fetched | law | Regulator-report deadlines (24 hours; 5-day electronic report from 2025-12-21). |
 | `ms-mdeq-water-contact-advisories` | MDEQ water contact advisories for rivers after large SSOs (e.g. Pearl River) | used | fetched | advisories | Read every refresh by pipeline/ingest/ms_mdeq_water_contact.py: a release titled 'Water Contact Advisory Issued for ...' opens an advisory (MDEQ's date, the release's own point and advice), a release titled '... Lifts Water Contact Advisor(y\|ies) for ...' ends it; each clean read with no lift re-confirms it. The Pearl River advisory the 2026-09-02 release says 'remains in effect' is a record of its own, cited to that release. Beach releases are left to the beach layer. On 2026-11-07: 2 advisories in effect (Trahon Creek, the Pearl River from Hanging Moss Creek to the Byram Swinging Bridge). |
-| `ms-jxn-water` | JXN Water (Jackson sewer under federal interim stipulated order, 2023) | watch | search_only | events | Events reach SOBE; quarterly reports give totals. |
 | `ms-mdeq-beach-alerts` | MDEQ beach advisory text and email alerts | watch | fetched | advisories | Retired for routine advisories on 2026-09-08 (MDEQ news release of that day: "communicated through posted beach signage and the MDEQ Beach Monitoring website rather than text alerts and news releases"); the beach layer is the source. |
 | `ms-mdeq-npdes-points` | MDEQ Current_NPDES_Points hosted layer | rejected | fetched | outfalls | Facility points of every MDEQ-regulated site (9,188 rows on 2026-11-07: plant entrances, addresses and agency staff assignments), not outfall points; no improvement on EPA's permitted-feature points. |
 
@@ -2005,7 +2006,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `la-pontchartrain-conservancy` | Pontchartrain Conservancy (formerly Lake Pontchartrain Basin Foundation) weekly bacteria monitoring (Swim Guide affiliate) | watch | search_only | monitoring | Swim Guide data by agreement. |
 | `la-pontchartrain-weekly-results` | Pontchartrain Conservancy weekly results page | watch | search_only | context | Spreadsheet rows and reuse terms not verified. |
 | `la-shreveport-consent-decree` | City of Shreveport consent-decree annual reports (Attachment 3 SSO table) | watch | search_only | events | Readable, not yet collected: GitHub's runner was answered (200) on 2026-11-16; the earlier reads (2026-11-14 and 2026-11-15) failed from the development machine. The repository has not been read; the research's reading (131 rows, May 2025 to May 2026) is not verified here. |
-| `la-swbno-consent-decree` | Sewerage and Water Board of New Orleans consent decree (Civil Action 93-3212, E.D. La.) quarterly reports | watch | fetched | events | Index and the Q3 2026 report read 2026-11-14: 624 pages of program progress, no dated list of overflows; the index is watched daily in the register. |
+| `la-swbno-consent-decree` | Sewerage and Water Board of New Orleans consent decree (Civil Action 93-3212, E.D. La.) quarterly reports | watch | fetched | events | Index and the Q3 2026 report read again on 2026-11-29: 624 pages on remedial construction, cross connections, ESSA repairs, private-property letters (counts of letters, not overflows), the incinerator and penalties; no dated list of overflows and no monthly overflow totals. Appendix F lists stipulated penalties with violation dates (2020 to 2025) for non-compliant discharge and residual chlorine, with no place, water or volume. No reader is built; the index is watched daily in the register. |
 | `la-epa-sobe` | EPA SOBE (eRule) extract, Louisiana rows | rejected | fetched | events | Rechecked 2026-11-14 (current and all-versions extracts): no Louisiana report; 17 Louisiana collection-system permits are listed in EPA's permits table. |
 | `la-industrial-cso-permits` | EPA CSO inventory rows for Louisiana (industrial) | rejected | fetched | outfalls | EPA's two Louisiana 'CSO' rows are petrochemical plants' combined outfalls: kind other in data/outfalls-la.json, off the combined sewer outlets and the rain caution. |
 | `la-ldeq-uas-incidents` | LDEQ_UAS_Incident_Report_View_Layer (ArcGIS Online) | rejected | search_only | events | Not an overflow feed (by title); verify if time allows. |

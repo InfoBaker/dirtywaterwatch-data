@@ -315,6 +315,21 @@ def _wa_ecology(e: dict, raw: dict) -> dict:
     return inp
 
 
+def _jxn_sewer(e: dict, raw: dict) -> dict:
+    """JXN Water's monthly tables: an overflow listed in one month only, and stopped, gives its estimated duration in
+    days within that month; one that runs over several months, or is still ongoing, gives none here."""
+    months = raw.get("months") if isinstance(raw.get("months"), list) else []
+    if e.get("status") != "ended" or len(months) != 1 or not isinstance(months[0], dict):
+        return {"duration_text": None, "source_end_given": False}
+    days = months[0].get("duration_days_as_written")
+    text = str(days).strip() if days is not None else ""
+    if not re.fullmatch(_N, text):
+        return {"duration_text": None, "source_end_given": False}
+    return {"noun": "report", "duration_text": f"{text} days", "duration_field": "raw.months[0].duration_days_as_written",
+            "duration_value": days, "duration_field_unit": "days", "source_end_given": False,
+            "source_record_id": e.get("source_record_id"), "source_url": e.get("source_url")}
+
+
 SOURCES = {
     "ct-deep-archive": {"inputs": _ct_archive, "duration": parse_ny_duration},
     "wa-ecology-sewage-spills": {"inputs": _wa_ecology, "duration": parse_ny_duration},
@@ -329,6 +344,7 @@ SOURCES = {
     "ia-waterloo-sso-notices": {"computed_end": _waterloo_computed_end},
     "tn-memphis-cd-quarterly": {"computed_end": _memphis_computed_end},
     "ri-ridoh-beaches": {"computed_end": _ridoh_computed_end},
+    "ms-jxn-sewer-quarterly": {"inputs": _jxn_sewer, "duration": parse_ny_duration},
 }
 
 
