@@ -26,3 +26,14 @@ def test_our_estimated_end_for_a_one_month_stopped_overflow():
     # an overflow over several months, or one still ongoing, gets none
     assert E.end_estimate_of(by_loc(r, "100 W FRONTAGE RD")[0]) is None
     assert E.end_estimate_of(by_loc(r, "LIVINGSTON ST")[0]) is None
+
+
+def test_no_estimated_end_when_the_start_lies_outside_the_month():
+    """Finding 7: the month's estimated duration gives an end only for a start inside that month (a July row whose
+    start is in June gives none)."""
+    import json as _json
+    mel = by_loc(recs("q3_2026"), "100 MELWOOD PL")[0]
+    assert E.end_estimate_of(mel) is not None
+    other = _json.loads(_json.dumps(mel))
+    other["raw"]["months"][0]["month"] = "2026-08"
+    assert E.end_estimate_of(other) is None

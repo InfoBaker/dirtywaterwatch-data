@@ -4,9 +4,11 @@ a helper, not a feed).
   pdf_pages(content)        the text pypdf reads from each page; a page it cannot read is "" and counted
   clean(s)                  spaces made plain, words broken over a line joined ("defec- tive" -> "defective")
   local_instant(...)        a wall-clock time in a zone, or None when the clock change skips or repeats it
+  earliest_instant(...)     the earliest instant a wall-clock time can be (the clock change itself for a skipped time)
+  kept_read_reason(...)     why a new read of a report must not replace the saved one (a page unread, rows lost)
   AreaWaters                the state's water records of a name whose line or box reaches an operator's area
   place_on_area(...)        the record fields that place a report on a water it names inside the operator's area, or
-                            list it with its place (raw._placement "listed_only") when this site holds no record there
+                            list it with its place (raw._placement "listed_only") when we hold no record of it there
 
 Placement: these reports give a street and a water name, never a point. A name such as "Shoal Creek" or "Sugar
 Creek" belongs to several Georgia records, and Jackson's Town Creek has no record while two Mississippi creeks of that
@@ -20,7 +22,7 @@ from __future__ import annotations
 import io
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -76,6 +78,38 @@ def local_instant(y: int, mo: int, d: int, h: int, mi: int, tz: ZoneInfo) -> dat
         return None
     back = a.astimezone(UTC).astimezone(tz)
     return a if (back.hour, back.minute) == (h, mi) else None
+
+
+def earliest_instant(y: int, mo: int, d: int, h: int, mi: int, tz: ZoneInfo) -> datetime:
+    """The earliest instant whose wall-clock reading in tz is at or after the given time: the time itself when the
+    clock shows it once, its first reading when the autumn change repeats it, and the change itself when the spring
+    change skips it (2:30 on the spring day: 3:00 daylight time). An end before this is before the start."""
+    a = datetime(y, mo, d, h, mi, tzinfo=tz, fold=0).astimezone(UTC)
+    b = datetime(y, mo, d, h, mi, tzinfo=tz, fold=1).astimezone(UTC)
+    wall = datetime(y, mo, d, h, mi)
+    t, last = min(a, b), max(a, b)
+    while t < last and t.astimezone(tz).replace(tzinfo=None) < wall:
+        t += timedelta(minutes=1)
+    return t
+
+
+def kept_read_reason(prev: dict | None, prev_ids: set, new_ids: set, pages_not_read: int, not_read: int,
+                     same_parser: bool) -> str | None:
+    """Why a new read of a report must not replace the saved read, or None when it may. A read that left a page
+    unread (whatever the parser version), or that counts more rows not read at the same parser version, never
+    replaces a saved read when it lacks a row the saved read has: a partial read never erases saved rows."""
+    if not prev or prev.get("rows") is None:
+        return None
+    lost = len(prev_ids - new_ids)
+    if not lost:
+        return None
+    if pages_not_read:
+        return (f"the latest read left {pages_not_read} page{'s' if pages_not_read > 1 else ''} unread and lacks "
+                f"{lost} row{'s' if lost > 1 else ''} the earlier read has: the earlier read is kept")
+    if same_parser and not_read > sum((prev.get("not_read") or {}).values()):
+        return (f"the latest read counts more rows not read and lacks {lost} row{'s' if lost > 1 else ''} the "
+                "earlier read has: the earlier read is kept")
+    return None
 
 
 # ---------------------------------------------------------------- placement inside the operator's area
@@ -173,11 +207,12 @@ def place_on_area(names: list[str], waters: AreaWaters | None, area: str, reache
         if slugs:
             return {"water_slugs": slugs, "water_match": "inferred",
                     "raw": {"_placement": "named_water_only",
-                            "_place_basis": f"{n}: {why} ({area}), matched by name by this site"}}
+                            "_place_basis": f"{n}: we matched the name to our record of that water in {area}"}}
         several = several or why[:1].isdigit()
     out = {"water_slugs": [], "water_match": "none", "raw": {"_placement": "named_water_only"}}
     if names and reached is not False:
-        what = "a name several water records there share" if several else "and this site holds no record of it there"
+        what = ("a name several of our water records there share" if several
+                else "and we hold no record of that water there")
         out["raw"] = {"_placement": "listed_only",
                       "_placement_reason": (f"the report names {' and '.join(names)} in {area}, {what}: listed with "
                                             "the place the report gives, colouring no water")}

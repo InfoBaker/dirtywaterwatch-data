@@ -27,8 +27,13 @@ Reading (pypdf, plain text, cd_report_common.pdf_pages)
 Records (one per overflow; the monthly rows of one overflow are one record)
   - identity: the original start (date and time as written) + the location (street words in one form, direction
     letters and punctuation dropped, house numbers kept) + the overflow source; "~k" for the k-th row of that identity
-    in one monthly table. No report or month is in it, so an overflow listed in July, August and the next quarter is
-    one record; for a month two reports both list, the newer report's row is used (its correction).
+    in one month (whatever its table: an overflow can move from one table to another, as the Frontage Road collapse
+    did from the collection table in March 2025 to its own in April). No report or month is in it, so an overflow
+    listed in July, August and the next quarter is one record; for a month two reports both list, the newer report's
+    row is used (its correction). A newer report that lists the overflow with its start corrected (within
+    CORRECT_H hours, the same street and source, continuing it or listing one of its months, exactly one record each
+    way) corrects the record's start and keeps its identity (raw.start_correction keeps the start first written).
+    The ten reports of Q1 2024 to Q3 2026 hold no such correction (measured 2026-11-29).
   - started_at: the original start in Jackson (America/Chicago), time_precision minute; a time the clock change skips
     or repeats, a time written without AM or PM below 13:00, and "12:00 AM" (which the tables may use for no time) are
     dated to the day (raw.time_note).
@@ -48,15 +53,20 @@ Records (one per overflow; the monthly rows of one overflow are one record)
     the newest report's date, when a later report lists it again.
   - One event, one record: a record whose start matches exactly one EPA sewer overflow report of a Jackson permit
     (echo-sewer-overflow events file) to the minute, or five hours later (EPA's table runs five hours ahead of JXN
-    Water's times for Jackson's reports, on every pair checked on 2026-11-29), with the same basin or none, and no
-    other record of ours does, is marked its duplicate (link_echo). A bypass row carries the Savanna Street permit
+    Water's times for Jackson's reports, on every pair checked on 2026-11-29), and no other record of ours does, is
+    marked its duplicate (link_echo): an EPA row naming a basin must name ours; one naming none links only to the
+    minute, never at the five hours. A bypass row carries the Savanna Street permit
     (MS0024295, the plant its location names) and is left to the build's permit-and-day rule.
 
 Cadence: the two index pages at most every INDEX_EVERY_H hours; a report is fetched once (by its address) when it is
   among the NEWEST newest quarters listed, or with --backfill every listed report from BACKFILL_FROM; a report read by
   an older parser is fetched again once. A report that cannot be fetched or read stays pending and is tried again
-  every RETRY_H hours (never every hour). Only the parsed rows are kept (data/build/ms-jxn-sewer-state.json), never
-  the PDF. The run is unhealthy (exit 1, the records kept) only when an index read is due and neither page reads.
+  every RETRY_H hours (never every hour); so does one whose new read left a page unread and lacks rows the saved read
+  has (the saved rows are kept: a partial read never erases them). Only the parsed rows are kept
+  (data/build/ms-jxn-sewer-state.json), never the PDF. Health: an index read due and neither page reading fails the
+  run (the records kept); one index page failing (the home page alone lists the newest reports), or a report still
+  pending when its retry comes, makes the run partial (health false, exit 1, the records written, the page or report
+  named), and the failed page is read again the next hour.
 Run from pipeline/: python -m ingest.ms_jxn_sewer_quarterly [--backfill] [--file report.pdf --url URL --out x.json]
 """
 from __future__ import annotations
@@ -81,6 +91,7 @@ from ingest import cd_report_common as C
 SOURCE_ID = "ms-jxn-sewer-quarterly"
 REGISTRY_ID = "ms-jxn-water"
 INDEXES = ["https://jxnwater.com/resources/", "https://jxnwater.com/"]
+INDEX_NAMES = {INDEXES[0]: "JXN Water's Resources page", INDEXES[1]: "JXN Water's home page (the newest reports)"}
 STATE_PATH = BUILD_DIR / "ms-jxn-sewer-state.json"
 ECHO_EVENTS = EVENTS_DIR / "echo-sewer-overflow.json"
 TZ_NAME = "America/Chicago"
@@ -102,6 +113,7 @@ INDEX_EVERY_H = 6
 RETRY_H = 24
 ECHO_SHIFTS = (0, 5)        # hours EPA's naive start may run ahead of JXN Water's (see link_echo)
 ECHO_SLACK = 5             # minutes
+CORRECT_H = 24             # a newer report's start this near ours (same street and source) is a correction of it
 MONTHS = "|".join(C.MONTHS)
 LINK = re.compile(r"""<a\s[^>]*href=["']([^"']+\.pdf(?:\?[^"']*)?)["'][^>]*>(.*?)</a>""", re.I | re.S)
 DATE_START = re.compile(r"^(\d{1,2}/\d{1,2}/(?:\d{4}|\d{2}))\s")
@@ -279,8 +291,8 @@ def parse_report(pages: list[str]) -> dict:
             else:
                 break
         m = BYPASS.match(C.clean(line))
-        if not m:
-            not_read["bypass"] += 1
+        if not m or _row_date({"date": m.group("date")}) is None:
+            not_read["bypass"] += 1             # no row, or a date that is no date ("2/30/2026"): never quoted
             return
         bypasses.append({"table": ctx["title"], "month": ctx["month"], "date": m.group("date"), "time": m.group("time"),
                          "ampm": _ampm(m.group("ampm")), "location": m.group("loc"),
@@ -326,9 +338,9 @@ def parse_report(pages: list[str]) -> dict:
                 continue
             s = SOURCES.search(" " + m.group("pre"))
             loc = (" " + m.group("pre"))[:s.start()].strip() if s else ""
-            if not s or not loc or re.search(r"\d\.\s*$", loc):
-                not_read[ctx["kind"]] += 1          # the location and source cannot be told apart: never quoted
-                buf = []
+            if not s or not loc or re.search(r"\d\.\s*$", loc) or _row_date({"date": m.group("date")}) is None:
+                not_read[ctx["kind"]] += 1          # the location and source cannot be told apart, or the date is no
+                buf = []                            # date ("2/30/2026"): never quoted
                 continue
             reached = m.group("reached").upper()
             rows.append({"table": ctx["title"], "month": ctx["month"], "kind": ctx["kind"], "date": m.group("date"),
@@ -358,6 +370,14 @@ def _ampm(v: str | None) -> str | None:
 def _date(s: str) -> date:
     m, d, y = (int(x) for x in s.split("/"))
     return date(y + 2000 if y < 100 else y, m, d)
+
+
+def _row_date(r: dict) -> date | None:
+    """The row's start date, or None when it is no date (2/30/2026): such a row is not read."""
+    try:
+        return _date(str(r.get("date") or ""))
+    except (ValueError, TypeError):
+        return None
 
 
 def start_of(r: dict) -> tuple[str, str, str | None]:
@@ -395,15 +415,30 @@ def base_id(r: dict) -> str:
 
 
 def row_ids(rows: list[dict]) -> list[str]:
-    """One id per row: base_id, "~k" for the k-th row of that id in one monthly table."""
+    """One id per row: base_id, "~k" for the k-th row of that id in one month, whatever its table (the count and the
+    id agree, so a row in two tables of one month never takes the other's id)."""
     seen: Counter = Counter()
     out = []
     for r in rows:
         b = base_id(r)
-        seen[(r["month"], r["kind"], b)] += 1
-        k = seen[(r["month"], r["kind"], b)]
+        seen[(r["month"], b)] += 1
+        k = seen[(r["month"], b)]
         out.append(b if k == 1 else f"{b}~{k}")
     return out
+
+
+def bypass_id(b: dict) -> str:
+    hm = b["time"].replace(":", "").zfill(4) + (b.get("ampm") or "")
+    return f"bypass:{_date(b['date']).isoformat()}T{hm}:{C.key(b.get('location'))[:24]}"
+
+
+def row_keys(rep: dict | None) -> set[tuple[str, str]]:
+    """(month, id) of every row and bypass a read holds: what a later read must not lose."""
+    if not rep:
+        return set()
+    rows = [r for r in rep.get("rows") or [] if _row_date(r)]
+    return ({(r["month"], rid) for rid, r in zip(row_ids(rows), rows)}
+            | {("bypass", bypass_id(b)) for b in rep.get("bypasses") or [] if _row_date(b)})
 
 
 def water_of(text: str | None) -> tuple[str | None, str | None]:
@@ -431,14 +466,64 @@ def _num(v: str | None) -> float | None:
         return None
 
 
+def _next_month(m: str) -> str:
+    y, mo = (int(x) for x in m.split("-"))
+    return f"{y + (mo == 12)}-{1 if mo == 12 else mo + 1:02d}"
+
+
+def _start_instant(r: dict) -> datetime | None:
+    st, prec, _ = start_of(r)
+    return datetime.fromisoformat(st) if prec == "minute" else None
+
+
+def _where(r: dict) -> tuple[str, str]:
+    return loc_key(r.get("location")), C.key(r.get("source"))[:16]
+
+
+def _corrects(rid: str, rows: list[dict], listed_here: set[str], parts: dict[str, dict],
+              where: dict[tuple, set]) -> str | None:
+    """The record a newer report's new identity corrects the start of, or None: one record of the same street and
+    source whose start lies within CORRECT_H hours, that this report does not list under its own start, and that the
+    new rows continue (the month after an ongoing last month) or relist (a month it has). Rows that repeat in one
+    month ("~k") and starts dated to the day are never taken for corrections (in doubt, two records)."""
+    t0 = _start_instant(rows[0])
+    if "~" in rid or t0 is None:
+        return None
+    months = {r["month"] for r in rows}
+    out = []
+    for x in where.get(_where(rows[0])) or ():
+        if x in listed_here or "~" in x:
+            continue
+        last = max(parts[x])
+        _, rx = parts[x][last]
+        tx = _start_instant(rx)
+        if tx is None or tx == t0 or abs((t0 - tx).total_seconds()) > CORRECT_H * 3600:
+            continue
+        if months & set(parts[x]) or (rx["status"] == "Ongoing" and min(months) == _next_month(last)):
+            out.append(x)
+    return out[0] if len(out) == 1 else None
+
+
 def build(state: dict, echo: list[dict] | None = None, places: dict[str, dict] | None = None) -> tuple[list[dict], Counter]:
-    """The records of every report in the state (newest report's row for a month two reports list), linked to EPA's
-    copies (link_echo)."""
+    """The records of every report in the state, oldest report first (newest report's row for a month two reports
+    list; a newer report's corrected start corrects the record it continues, _corrects), linked to EPA's copies
+    (link_echo). A saved row whose date is no date is set aside."""
     parts: dict[str, dict] = {}
+    where: dict[tuple, set] = {}
     reps = sorted((v for v in (state.get("reports") or {}).values() if v.get("rows") is not None), key=_order)
     for rep in reps:
-        for rid, r in zip(row_ids(rep["rows"]), rep["rows"]):
-            parts.setdefault(rid, {})[r["month"]] = (rep, r)       # a newer report's row for the month replaces it
+        rows = [r for r in rep["rows"] if _row_date(r)]
+        groups: dict[str, list[dict]] = {}
+        for rid, r in zip(row_ids(rows), rows):
+            groups.setdefault(rid, []).append(r)
+        listed = set(groups)
+        target = {rid: _corrects(rid, g, listed, parts, where) for rid, g in groups.items() if rid not in parts}
+        claimed = Counter(t for t in target.values() if t)
+        for rid, g in groups.items():
+            key = target.get(rid) if claimed[target.get(rid)] == 1 else rid
+            for r in g:
+                parts.setdefault(key, {})[r["month"]] = (rep, r)    # a newer report's row for the month replaces it
+            where.setdefault(_where(g[0]), set()).add(key)
     places = places if places is not None else {}
     waters = C.CachedWaters(places)
     out = []
@@ -446,16 +531,22 @@ def build(state: dict, echo: list[dict] | None = None, places: dict[str, dict] |
         out.append(to_record(rid, [months[m] for m in sorted(months)], waters))
     for rep in reps:
         for i, b in enumerate(rep.get("bypasses") or []):
-            out.append(bypass_record(rep, b, i))
+            if _row_date(b):
+                out.append(bypass_record(rep, b, i))
     links = link_echo(out, echo if echo is not None else (read_json(ECHO_EVENTS, {}) or {}).get("records") or [])
     out.sort(key=lambda r: (str(r["started_at"]), r["event_id"]), reverse=True)
     return out, links
 
 
+def _start_text(r: dict) -> str:
+    return f"{r['date']} {r['time']}" + (f" {r['ampm']}" if r.get("ampm") else "")
+
+
 def to_record(rid: str, months: list[tuple[dict, dict]], waters) -> dict:
     rep_last, last = months[-1]
     rep_first = min((rp for rp, _ in months), key=_order)
-    started, prec, tnote = start_of(last)
+    rep_new, newest = max(months, key=lambda m: _order(m[0]))      # the newest report's start (its correction)
+    started, prec, tnote = start_of(newest)
     status = "ongoing" if last["status"] == "Ongoing" else "ended"
     reached = any(r["reached"] == "Yes" for _, r in months)
     cell = next((r["water"] for _, r in reversed(months) if C.key(r["water"]) not in {"NA", "NONE", ""}), last["water"])
@@ -478,6 +569,12 @@ def to_record(rid: str, months: list[tuple[dict, dict]], waters) -> dict:
         raw["receiving_water_reading"] = reading
     if tnote:
         raw["time_note"] = tnote
+    earlier = next(((rp, r) for rp, r in months if _start_text(r) != _start_text(newest)), None)
+    if earlier:
+        raw["start_correction"] = {"earlier_start_as_written": _start_text(earlier[1]),
+                                   "earlier_report": earlier[0].get("url"), "start_from": rep_new.get("url"),
+                                   "note": ("a newer report gives the start differently; the newer report's start "
+                                            "is used")}
     if not reached:
         raw["_reached_water_basis"] = "the report's Reached Waters of the State column: No"
     mark = last.get("mark") or last.get("volume_mark")
@@ -533,7 +630,7 @@ def bypass_record(rep: dict, b: dict, i: int) -> dict:
                                "(data/dischargers.json)")
     if tnote:
         raw["time_note"] = tnote
-    rid = f"bypass:{_date(b['date']).isoformat()}T{b['time'].replace(':', '').zfill(4)}{b.get('ampm') or ''}:{C.key(b.get('location'))[:24]}"
+    rid = bypass_id(b)
     return event(
         source_id=SOURCE_ID, source_record_id=rid, event_type="bypass", status="unknown",
         discharger_id=DISCHARGER_ID, discharger_name=DISCHARGER, npdes_permit=SAVANNA_PERMIT if savanna else None,
@@ -572,12 +669,17 @@ def _basins(r: dict) -> set[str]:
             {"NA", "NONE", ""}}
 
 
+def _epa_basins(e: dict) -> set[str]:
+    return {C.key(x) for x in str(e.get("waterbody_text") or "").split(";") if C.key(x) not in {"NA", "NONE", ""}}
+
+
 def link_echo(records: list[dict], echo: list[dict]) -> Counter:
     """Mark an SSO record duplicate_of the EPA overflow report of a Jackson permit that gives the same start to the
     minute (ECHO_SLACK), or the same start five hours later (ECHO_SHIFTS: the EPA table's times for Jackson's reports
     run five hours ahead of JXN Water's own on every pair checked on 2026-11-29, winter and summer alike), when exactly
-    one report and one record of ours pair that way and the two do not name different basins. A record dated to the
-    day is never linked (no clock time to match)."""
+    one report and one record of ours pair that way. An EPA row naming a basin must name ours (a record of ours naming
+    none is not linked to it); an EPA row naming none links only to the minute, never at the five hours. A record
+    dated to the day is never linked (no clock time to match)."""
     cands = []
     for e in echo:
         if e.get("npdes_permit") not in PERMITS or e.get("duplicate_of") or e.get("event_type") not in ("sso", "unknown"):
@@ -594,13 +696,16 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
         d = (u - t).total_seconds() / 60
         return next((h for h in ECHO_SHIFTS if abs(d - h * 60) <= ECHO_SLACK), None)
 
-    def same_basin(r, e):
-        a, b = _basins(r), {C.key(x) for x in str(e.get("waterbody_text") or "").split(";") if C.key(x)}
-        return not a or not b or any(x in y or y in x for x in a for y in b)
+    def agree(r, e, shift):
+        b = _epa_basins(e)
+        if not b:
+            return shift == 0               # no basin to agree: only the same minute
+        a = _basins(r)
+        return bool(a) and any(x in y or y in x for x in a for y in b)
     for r, t in ours:
         if t is None:
             continue
-        hits = [(e, pair(t, u)) for u, e in cands if pair(t, u) is not None and same_basin(r, e)]
+        hits = [(e, pair(t, u)) for u, e in cands if pair(t, u) is not None and agree(r, e, pair(t, u))]
         if not hits:
             continue
         if len(hits) > 1:
@@ -608,7 +713,8 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
             continue
         e, shift = hits[0]
         u = _wall(e.get("started_at"))
-        rivals = [x for x, tx in ours if tx is not None and x is not r and pair(tx, u) is not None and same_basin(x, e)]
+        rivals = [x for x, tx in ours if tx is not None and x is not r and pair(tx, u) is not None
+                  and agree(x, e, pair(tx, u))]
         if rivals:
             counts["not linked: several of our records at that time"] += 1
             continue
@@ -617,7 +723,7 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
             f"EPA's sewer overflow report of permit {e.get('npdes_permit')} gives the same start"
             + (" to the minute" if shift == 0 else f" {shift} hours later (EPA's table runs {shift} hours ahead of JXN "
                                                    "Water's times for Jackson's reports)")
-            + " and names the same basin or none")
+            + (" and names the same basin" if _epa_basins(e) else ""))
         counts["linked" if shift == 0 else f"linked at +{shift} h"] += 1
     return counts
 
@@ -646,12 +752,19 @@ def read_report(state: dict, url: str, content: bytes, at: str, folder: str | No
                folder=folder)
     prev = state.setdefault("reports", {}).get(url)
     attempt = {"sha256": rep["sha256"], "read_at": at, "rows": len(rep["rows"]), "bypasses": len(rep["bypasses"]),
-               "rows_not_read": sum(rep["not_read"].values()), "parser_version": PARSER_VERSION}
-    if prev and prev.get("parser_version") == PARSER_VERSION and prev.get("rows") is not None \
-            and sum(rep["not_read"].values()) > sum((prev.get("not_read") or {}).values()) \
-            and len(rep["rows"]) < len(prev["rows"]):
-        # a new copy that reads less completely than the accepted one never replaces it
+               "rows_not_read": sum(rep["not_read"].values()), "pages_not_read": bad_pages,
+               "parser_version": PARSER_VERSION}
+    why = C.kept_read_reason(prev, row_keys(prev), row_keys(rep), bad_pages, sum(rep["not_read"].values()),
+                             (prev or {}).get("parser_version") == PARSER_VERSION)
+    if why:
+        # a read that left a page unread (or more rows not read) and lacks saved rows never replaces the saved read;
+        # one that left a page unread keeps the report pending (tried again every RETRY_H hours) with its saved rows
         prev.setdefault("attempts", []).append(attempt)
+        if bad_pages:
+            p = state.setdefault("pending", {}).get(url) or {}
+            state["pending"][url] = {"reason": why, "since": p.get("since") or at, "last_tried": at}
+        else:
+            state.setdefault("pending", {}).pop(url, None)      # read whole: the fuller earlier read stands
         return prev
     rep["attempts"] = ((prev or {}).get("attempts") or []) + [attempt]
     state["reports"][url] = rep
@@ -730,7 +843,7 @@ def names_in(state: dict) -> set[str]:
 def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_get, backfill: bool = False,
         echo: list[dict] | None = None, places: dict | None = None) -> int:
     state = read_json(state_path, {}) or {}
-    errors = []
+    pages_failed: list[str] = []
     links = state.get("index_reports") or {}
     if backfill or _hours_since(state.get("index_read_at"), now) >= INDEX_EVERY_H or not links:
         pages, failed = [], []
@@ -741,6 +854,7 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
                 pages.append((u, r.text))
             except Exception as e:      # noqa: BLE001 - one index page down: the other may list the reports
                 failed.append(f"{u}: {error_text(e)}")
+                pages_failed.append(f"{INDEX_NAMES[u]} not read ({error_text(e)})")
         found = report_links(pages)
         if not found:
             err = "index not read (" + ("; ".join(failed) or "no sewer quarterly report listed") + ")"
@@ -749,8 +863,9 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
             return 1
         links = {**links, **found}          # a report one page stops listing is still read from the state
         state["index_reports"] = links
-        state["index_read_at"] = now
         state["index_pages_failed"] = failed
+        if not failed:
+            state["index_read_at"] = now    # a page that failed is read again at the next run, not 6 hours on
     pend = state.setdefault("pending", {})
     for u in due(state, links, now, backfill):
         try:
@@ -783,9 +898,20 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
                                                                          if (r["raw"].get("_placement") == "listed_only")
                                                                          else "no water reached or named")
                                       for r in recs if r["event_type"] == "sso")),
-            "retained_from_previous_events": len(held),
+            "retained_from_previous_events": len(held), "index_pages_failed": state.get("index_pages_failed") or [],
             "cadence": f"the index pages at most every {INDEX_EVERY_H} hours; each report once; a failed report every {RETRY_H} hours"}
     problems = [f"{u}: {v['reason']}" for u, v in sorted(pend.items())]
+    # a listed report still pending when its retry comes, or an index page not read (the other page may list only
+    # older reports): the run is partial, its records written, health false until the report or page reads
+    stale = [f"the {links.get(u, {}).get('guess') or 'listed'} report ({u.rsplit('/', 1)[-1]}) is still pending: "
+             f"{v['reason']} (since {v.get('since')})" for u, v in sorted(pend.items())
+             if _hours_since(v.get("since"), now) >= RETRY_H]
+    gaps = pages_failed + stale
+    if gaps:
+        err = "; ".join(gaps)
+        write_events(SOURCE_ID, recs, ok=False, partial=True, error=err, meta=meta, path=out)
+        print(f"{SOURCE_ID}: PARTIAL {len(recs)} records from {len(reps)} reports; {err}", file=sys.stderr)
+        return 1
     path = write_events(SOURCE_ID, recs, meta=meta, path=out)
     print(f"{SOURCE_ID}: {len(recs)} records from {len(reps)} reports (EPA links {dict(links_echo)}"
           + (f"; pending: {'; '.join(problems)}" if problems else "") + f") -> {path}")

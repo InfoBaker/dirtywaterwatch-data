@@ -36,9 +36,9 @@ def test_place_on_area_lists_what_it_cannot_place():
     assert got["raw"]["_placement"] == "named_water_only" and "Shoal Creek" in got["raw"]["_place_basis"]
     got = C.place_on_area(["Sugar Creek"], w, "DeKalb County", True)
     assert got["water_slugs"] == [] and got["raw"]["_placement"] == "listed_only"
-    assert "several water records there share" in got["raw"]["_placement_reason"]
+    assert "several of our water records there share" in got["raw"]["_placement_reason"]
     got = C.place_on_area(["Town Creek"], w, "DeKalb County", True)
-    assert "holds no record of it there" in got["raw"]["_placement_reason"]
+    assert "we hold no record of that water there" in got["raw"]["_placement_reason"]
     # a report that reached no water is never listed as unplaced: the build counts it as reaching no water
     assert C.place_on_area(["Town Creek"], w, "DeKalb County", False)["raw"] == {"_placement": "named_water_only"}
     assert C.place_on_area([], w, "DeKalb County", True)["raw"] == {"_placement": "named_water_only"}
@@ -77,3 +77,25 @@ def test_local_instant_refuses_the_hours_a_clock_change_skips_or_repeats():
     assert C.local_instant(2026, 3, 8, 2, 30, tz) is None
     assert C.local_instant(2026, 11, 1, 1, 30, tz) is None
     assert C.local_instant(2026, 7, 1, 16, 13, tz).isoformat() == "2026-07-01T16:13:00-05:00"
+
+
+def test_placement_text_says_we_and_our_once():
+    """Finding 9: public placement text speaks as "we" and "our" (docs/editors-guide.md), each thing said once."""
+    w = C.AreaWaters(RECORDS, BOX)
+    texts = [C.place_on_area(["Shoal Creek"], w, "DeKalb County", True)["raw"]["_place_basis"],
+             C.place_on_area(["Sugar Creek"], w, "DeKalb County", True)["raw"]["_placement_reason"],
+             C.place_on_area(["Town Creek"], w, "DeKalb County", True)["raw"]["_placement_reason"]]
+    for t in texts:
+        assert "this site" not in t and "the site" not in t and ("we " in t or "our " in t)
+        assert t.count("by name") <= 1 and t.count("no record") <= 1
+    assert texts[0] == "Shoal Creek: we matched the name to our record of that water in DeKalb County"
+
+
+def test_earliest_instant_of_a_wall_clock_time():
+    """Finding 4: the earliest instant a reported wall-clock time can be: itself, the first of a repeated time, the
+    clock change itself for a time the change skips."""
+    from datetime import UTC, datetime
+    tz = ZoneInfo("America/New_York")
+    assert C.earliest_instant(2026, 3, 8, 2, 30, tz) == datetime(2026, 3, 8, 7, 0, tzinfo=UTC)
+    assert C.earliest_instant(2026, 11, 1, 1, 30, tz) == datetime(2026, 11, 1, 5, 30, tzinfo=UTC)
+    assert C.earliest_instant(2026, 7, 1, 16, 13, tz) == datetime(2026, 7, 1, 20, 13, tzinfo=UTC)

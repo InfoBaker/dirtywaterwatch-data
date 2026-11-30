@@ -297,3 +297,155 @@ def test_status_intervals():
     ivs = S._event_intervals(minute, "MS", datetime(2026, 11, 29, 12, tzinfo=UTC), None, rules)
     coloured = [iv for iv in ivs if iv["rule"] not in ("end_never_reported",)]
     assert all(S.parse_time(iv["end"]) <= datetime(2026, 7, 31, 21, 13, tzinfo=UTC) for iv in coloured)
+
+
+# ---------------------------------------------------------------- review findings (gpt-6-luna, 2026-11-29)
+
+def test_a_read_with_pages_not_read_never_shrinks_the_saved_rows(monkeypatch):
+    """Finding 1: a read where pypdf fails on a table page never replaces a saved read it lacks rows of, whatever the
+    parser version; the report stays pending (retried daily) and the earlier rows are kept."""
+    import hashlib
+    st = {"reports": {}}
+    monkeypatch.setattr(M.C, "pdf_pages", lambda content: (P["q3_2026"], 0))
+    M.read_report(st, URL, b"full", "2026-11-29T12:00:00Z")
+    assert len(st["reports"][URL]["rows"]) == 25 and URL not in st.get("pending", {})
+    part = list(P["q3_2026"])
+    part[3] = ""                                              # the July "did not reach" table page
+    monkeypatch.setattr(M.C, "pdf_pages", lambda content: (part, 1))
+    for version in (M.PARSER_VERSION, M.PARSER_VERSION - 1):
+        st["reports"][URL]["parser_version"] = version
+        M.read_report(st, URL, b"partial", "2026-11-30T12:00:00Z")
+        rep = st["reports"][URL]
+        assert len(rep["rows"]) == 25 and rep["sha256"] == hashlib.sha256(b"full").hexdigest()
+        assert "page" in st["pending"][URL]["reason"] and st["pending"][URL]["since"] == "2026-11-30T12:00:00Z"
+        assert rep["attempts"][-1]["pages_not_read"] == 1
+    out, _ = M.build(st, echo=[], places=PLACES)
+    assert by_loc(out, "100 FLOWERS DR")                       # a row only the full read has
+    # a read with a page not read that lacks nothing (a photograph page) is taken
+    monkeypatch.setattr(M.C, "pdf_pages", lambda content: (P["q3_2026"] + [""], 1))
+    M.read_report(st, URL, b"photo", "2026-12-01T12:00:00Z")
+    assert st["reports"][URL]["sha256"] == hashlib.sha256(b"photo").hexdigest() and URL not in st["pending"]
+
+
+def test_a_corrected_start_in_a_newer_report_is_the_same_overflow():
+    """Finding 3: a newer report that lists an overflow again with its start corrected (7:31 -> 7:32, the same street
+    and source) corrects the record's start; the record keeps its identity and the start first written is kept."""
+    st = state_of("q3_2026")
+    rep = json.loads(json.dumps(next(iter(st["reports"].values()))))
+    liv = next(x for x in rep["rows"] if x["location"] == "LIVINGSTON ST" and x["month"] == "2026-07")
+    first_id = next(r for r in M.build(st, echo=[], places=PLACES)[0] if r["outfall_name"] == "LIVINGSTON ST")["event_id"]
+    octo = dict(liv, month="2026-08", time="1:02", status="Stopped", status_as_written="SSO Stopped")
+    st["reports"][URL + "?q4"] = dict(rep, quarter="2026Q4", url=URL + "?q4", rows=[octo], bypasses=[],
+                                      published="2027-01-31")
+    out, _ = M.build(st, echo=[], places=PLACES)
+    liv_recs = by_loc(out, "LIVINGSTON ST")
+    assert len(liv_recs) == 1
+    r = liv_recs[0]
+    assert r["event_id"] == first_id and r["started_at"] == "2025-10-15T13:02:00-05:00" and r["status"] == "ended"
+    assert r["raw"]["start_correction"]["earlier_start_as_written"] == "10/15/25 1:01 PM"
+    assert [m["month"] for m in r["raw"]["months"]] == ["2026-07", "2026-08"]
+    # a start days away is another overflow at the same place, kept apart
+    st["reports"][URL + "?q4"]["rows"] = [dict(octo, date="10/18/25", time="9:00", ampm="AM")]
+    out, _ = M.build(st, echo=[], places=PLACES)
+    assert len(by_loc(out, "LIVINGSTON ST")) == 2
+    # two rows of one report at one street and source are two overflows, never a correction
+    st2 = state_of("q3_2026")
+    rep2 = next(iter(st2["reports"].values()))
+    syc = next(x for x in rep2["rows"] if x["location"] == "SYCAMORE DR")
+    rep2["rows"].append(dict(syc, time="4:14"))
+    assert len(by_loc(M.build(st2, echo=[], places=PLACES)[0], "SYCAMORE DR")) == 2
+
+
+def test_rows_of_one_start_in_two_tables_of_a_month_are_two_records():
+    """Finding 3: the "~k" count and the identity agree, so a row in two tables of one month never overwrites the
+    other; an overflow that moves from one table to another across months (the Frontage Road collapse moved from
+    the collection table in March 2025 to its own table in April) stays one record."""
+    st = state_of("q3_2026")
+    rep = next(iter(st["reports"].values()))
+    syc = next(x for x in rep["rows"] if x["location"] == "SYCAMORE DR")
+    rep["rows"].append(dict(syc, kind="private", table="Privately owned July SSOs", ownership="Private"))
+    out, _ = M.build(st, echo=[], places=PLACES)
+    syc_recs = by_loc(out, "SYCAMORE DR")
+    assert len(syc_recs) == 2 and len({r["event_id"] for r in syc_recs}) == 2
+    st = state_of("q3_2026")
+    rep = next(iter(st["reports"].values()))
+    fr = [x for x in rep["rows"] if x["location"] == "100 W FRONTAGE RD"]
+    fr[0]["kind"] = "collection"
+    out, _ = M.build(st, echo=[], places=PLACES)
+    assert len(by_loc(out, "100 W FRONTAGE RD")) == 1
+
+
+def test_an_impossible_date_is_a_row_not_read_never_a_crash():
+    """Finding 8: 2/30/2026 matches the row pattern but is no date: the row is counted not read with its report."""
+    pages = [p.replace("7/1/26 4:13 PM  SYCAMORE DR", "2/30/26 4:13 PM  SYCAMORE DR") for p in P["q3_2026"]]
+    rep = M.parse_report(pages)
+    assert len(rep["rows"]) == 24 and rep["not_read"] == {"collection": 1}
+    # a saved row from an earlier read with such a date is set aside, never a crash
+    st = state_of("q3_2026")
+    saved = next(iter(st["reports"].values()))
+    saved["rows"].append(dict(saved["rows"][0], date="2/30/26"))
+    out, _ = M.build(st, echo=[], places=PLACES)
+    assert len([r for r in out if r["event_type"] == "sso"]) == 24
+
+
+def test_an_epa_report_naming_no_water_links_only_to_the_minute():
+    """Finding 6: a link needs the EPA row's basin to agree with ours; an EPA row naming no water links only at the
+    same minute (never at the +5 hours), and one naming a basin never links to our record naming none."""
+    r = recs("q3_2026")
+    assert M.link_echo(r, [{"event_id": "e:5h", "npdes_permit": "MS0024295", "event_type": "sso",
+                            "started_at": "2026-07-24T12:31:00", "waterbody_text": None}]) == {}
+    assert by_loc(r, "100 MELWOOD PL")[0]["duplicate_of"] is None
+    assert M.link_echo(r, [{"event_id": "e:0h", "npdes_permit": "MS0024295", "event_type": "sso",
+                            "started_at": "2026-07-24T07:31:00", "waterbody_text": None}]) == {"linked": 1}
+    # our pump-station row names no water: an EPA row naming a basin at its minute is not linked
+    pump = by_loc(r, "100 TRUMAN ST")[0]
+    t = pump["started_at"][:16]
+    assert M.link_echo([pump], [{"event_id": "e:p", "npdes_permit": "MS0024295", "event_type": "sso",
+                                 "started_at": t + ":00", "waterbody_text": "TOWN"}]) == {}
+    assert M.link_echo([pump], [{"event_id": "e:q", "npdes_permit": "MS0024295", "event_type": "sso",
+                                 "started_at": t + ":00", "waterbody_text": None}]) == {"linked": 1}
+
+
+def test_a_listed_report_pending_past_its_retry_makes_the_run_partial(tmp_path, monkeypatch):
+    """Finding 5: the newest report failing is named in meta at once and, still failing when its daily retry comes,
+    makes the run partial (health false, exit 1, the records written)."""
+    _fake(monkeypatch)
+    newest_down = lambda u: (Resp(text=INDEX_HTML) if u == M.INDEXES[0] else Resp(text=HOME_HTML) if u == M.INDEXES[1]
+                             else Resp(status=503) if u == URL else Resp(content=b"q3_2026"))
+    out, st = tmp_path / "ev.json", tmp_path / "st.json"
+    seed = json.loads(json.dumps(state_of("q3_2026")))
+    old = seed["reports"].pop(URL)
+    q4 = "https://jxnwater.com/wp-content/uploads/2026/02/Q4-2025-Sewer-Quarterly-Report-FINAL-01.28.2026.pdf"
+    seed["reports"][q4] = dict(old, url=q4, quarter="2025Q4")
+    st.write_text(json.dumps(seed))
+    assert M.run("2026-11-29T12:00:00Z", st, out, get=newest_down, echo=[], places=PLACES) == 0
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is True and URL in doc["meta"]["pending"]
+    assert M.run("2026-11-30T12:00:00Z", st, out, get=newest_down, echo=[], places=PLACES) == 1
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is False and "2026Q3 report" in doc["error"] and URL in doc["meta"]["pending"] and doc["count"] == 24
+    assert M.run("2026-12-01T12:00:00Z", st, out, get=lambda u: Resp(content=b"q3_2026") if u == URL else newest_down(u),
+                 echo=[], places=PLACES) == 0
+    assert json.loads(out.read_text())["ok"] is True
+
+
+def test_a_failed_index_page_is_not_masked_by_the_other(tmp_path, monkeypatch):
+    """Finding 5: the home page (the only one listing the newest reports) failing while the Resources page reads
+    makes the run partial and is tried again the next hour, not six hours later."""
+    _fake(monkeypatch)
+    calls = []
+
+    def home_down(u):
+        calls.append(u)
+        if u == M.INDEXES[0]:
+            return Resp(text=INDEX_HTML)
+        if u == M.INDEXES[1]:
+            return Resp(status=503)
+        return Resp(status=404)
+    out, st = tmp_path / "ev.json", tmp_path / "st.json"
+    assert M.run("2026-11-29T12:00:00Z", st, out, get=home_down, echo=[], places=PLACES) == 1
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is False and "home page" in doc["error"] and doc["meta"]["index_pages_failed"]
+    calls.clear()
+    M.run("2026-11-29T13:00:00Z", st, out, get=home_down, echo=[], places=PLACES)
+    assert M.INDEXES[1] in calls

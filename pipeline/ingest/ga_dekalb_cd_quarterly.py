@@ -30,7 +30,9 @@ Records (one per spill or overflow)
     (the spill began at or before it was reported), raw.start_kind says which. The original and revised values are
     kept as written.
   - ended_at: the Restoration Date and Time (the decree's "time stopped"), status ended; a restoration that does not
-    read, or comes before the start, is kept as written and gives no end (status unknown, raw.end_note).
+    read, or comes before the start, is kept as written and gives no end (status unknown, raw.end_note). A start that
+    is dated to the day (a time the clock change skips or repeats, or no time) is compared at the earliest instant its
+    time can be (the change itself for a skipped time; the day's start for no time).
   - volume: Estimated Quantity in gallons as written (the revised figure when given), estimate_flag estimated.
   - water: spills name a Receiving Stream or Waterbody and a Tributary ("Unnamed", "N/A" or a named stream): placed
     on the named tributary or else the stream, only when one record of that name reaches DeKalb County
@@ -38,12 +40,18 @@ Records (one per spill or overflow)
     its place. Overflows: raw.reached_water false (the County's definition), no water.
   - Place: the address and city as written (outfall_name), the manhole id; DeKalb County.
   - One event, one record: a record of the same begin day and street as exactly one row of Georgia EPD's daily spill
-    list for a DeKalb permit (ga-epd-spills events file, the previous run's) is marked its duplicate (link_epd).
+    list for a DeKalb permit (ga-epd-spills events file, the previous run's; EPD's location read without the city,
+    state and ZIP it ends with), with the same house number (or the same manhole id) when both give one, and no
+    different water, is marked its duplicate (link_epd); with no house number on either side the
+    two must also name the same water; a house number on one side only links nothing (in doubt, a record shown twice
+    is better than a real one hidden).
 
 Cadence: the index at most every INDEX_EVERY_H hours; a report fetched once (by quarter) when it is among the NEWEST
   newest quarters, or with --backfill every listed report from BACKFILL_FROM; a report read by an older parser is
-  fetched again once; a failed report stays pending and is tried again every RETRY_H hours. Only the parsed rows are
-  kept (data/build/ga-dekalb-cd-state.json), never the PDF.
+  fetched again once; a failed report stays pending and is tried again every RETRY_H hours, as does one whose new read
+  left a page unread and lacks rows the saved read has (the saved rows are kept). A report still pending when its
+  retry comes makes the run partial (health false, exit 1, the records written, the quarter named). Only the parsed
+  rows are kept (data/build/ga-dekalb-cd-state.json), never the PDF.
 Run from pipeline/: python -m ingest.ga_dekalb_cd_quarterly [--backfill] [--file report.pdf --quarter 2026Q3 --out x]
 """
 from __future__ import annotations
@@ -257,8 +265,8 @@ def parse_report(pages: list[str]) -> dict:
 def parse_block(kind: str, s: str) -> dict | None:
     s = re.sub(r"\((\d{1,2}/\d{1,2}/[\d ]{4,6})\)", lambda m: "(" + m.group(1).replace(" ", "") + ")", s)
     m = (SPILL if kind == "spill" else OVERFLOW).match(s)
-    if not m:
-        return None
+    if not m or _date(m.group("date")) is None:
+        return None                     # no row, or a date reported that is no date ("2/30/2026"): not read
     pl = PLACE.match(m.group("mid"))
     if not pl:
         return None
@@ -343,6 +351,19 @@ def instant(d: date | None, t: str | None) -> datetime | None:
     return C.local_instant(d.year, d.month, d.day, h, mi, TZ)
 
 
+def start_floor(d: date | None, t: str | None) -> datetime | None:
+    """The earliest instant a start dated to the day can be: its time at the earliest it can be read (a time the
+    spring change skips: the change itself; one the autumn change repeats: its first reading), or the day's start
+    when the time does not read. An end before this comes before the start."""
+    if d is None:
+        return None
+    if t and re.fullmatch(T, t):
+        h, mi = (int(x) for x in t.split(":")[:2])
+        if 0 <= h < 24 and mi < 60:
+            return C.earliest_instant(d.year, d.month, d.day, h, mi, TZ)
+    return C.earliest_instant(d.year, d.month, d.day, 0, 0, TZ)
+
+
 def record_id(r: dict) -> str:
     d = _date(r["date"])
     return f"{r['kind']}:{d.year if d else 'x'}:{int(r['no'])}"
@@ -409,11 +430,9 @@ def to_record(rid: str, rep: dict, r: dict, waters) -> dict:
         raw["time_note"] = ("the time reported falls in the hour the change to or from daylight time skips or repeats, "
                             "or does not read: the record is dated to the day")
     end = instant(_date(r["restoration_date"]), r["restoration_time"])
+    floor = st if st is not None else start_floor(d1, t1)
     status, ended = "unknown", None
-    if end is not None and st is not None and end >= st:
-        status, ended = "ended", end.isoformat()
-        raw["ended_at_basis"] = "the table's Restoration Date and Restoration Time (flow restored)"
-    elif end is not None and st is None and d1 and end.date() >= d1:
+    if end is not None and floor is not None and end >= floor:
         status, ended = "ended", end.isoformat()
         raw["ended_at_basis"] = "the table's Restoration Date and Restoration Time (flow restored)"
     else:
@@ -452,46 +471,119 @@ def _street(s: str | None) -> str:
     return street_key(s)
 
 
+HOUSE_NO = re.compile(r"^\s*(\d+(?:-?[A-Z])?(?:\s*[-/&]\s*\d+(?:-?[A-Z])?)?)\b", re.I)
+
+
+def _house_no(s: str | None) -> str | None:
+    """The house number a location begins with ("1234", "1234-1240", "12A"), or None."""
+    m = HOUSE_NO.match(s or "")
+    return re.sub(r"\s+", "", m.group(1)).upper() if m else None
+
+
+def place_tail(cities) -> re.Pattern:
+    """The city, state and ZIP Georgia EPD's OVERFLOW_LOCATION ends with ("... Road Decatur, Georgia 30030", "...,
+    Chamblee, GA 30341"), for the cities given (the County rows' City column) and the reader's list."""
+    names = sorted({c.strip() for c in cities if c and c.strip()} | set(CITIES.split("|")), key=len, reverse=True)
+    return re.compile(rf"[\s,]+(?:{'|'.join(re.escape(n) for n in names)})\s*,?\s*(?:Georgia|GA)\.?"
+                      r"(?:\s*\d{5}(?:-?\d{4})?)?\s*$", re.I)
+
+
+def _manhole_in(mh: str | None, e: dict) -> bool | None:
+    """True when EPD's row gives our manhole id (its outfall id, or the id in its location), False when its outfall id
+    is another, None when it gives none."""
+    if not mh or mh.upper() == "N/A":
+        return None
+    ids = [x.strip() for x in mh.split(",") if re.search(r"\d", x)]
+    eid = str(e.get("outfall_id") or "").strip()
+    if eid:
+        return any(C.key(eid) == C.key(x) for x in ids)
+    text = str(e.get("outfall_name") or "")
+    return True if any(re.search(rf"(?<![\w-]){re.escape(x)}(?![\w-])", text, re.I) for x in ids) else None
+
+
 def link_epd(records: list[dict], epd: list[dict]) -> Counter:
-    """Mark a record duplicate_of Georgia EPD's spill-list row of a DeKalb permit that began the same local day at the
-    same street (the County's revised date or its date reported), when exactly one row and one record pair that way."""
-    from build.status import waters_differ
-    idx: dict[tuple, list[dict]] = {}
+    """Mark a record duplicate_of Georgia EPD's spill-list row of a DeKalb permit that began the same local day (the
+    County's revised date or its date reported) at the same place: the same street with the same house number, or our
+    manhole id on EPD's row; with no house number on either side, the same street and the same water. EPD's location
+    is compared without the city, state and ZIP it ends with (place_tail). A different house number or manhole id, or
+    a house number on one side only, is not the same place (in doubt, no link: a record shown twice is better than a
+    real record hidden). Exactly one row and one record must pair that way, and the two must not name different
+    waters. The County record is the duplicate: EPD's list is the statewide record, with its 72-hour caution."""
+    from build.status import specific_water_keys, waters_differ
+    tail = place_tail((r.get("raw") or {}).get("city") for r in records)
+
+    def where(e):
+        return tail.sub("", str(e.get("outfall_name") or "")).strip()
+    by_day: dict[str, list[dict]] = {}
     for e in epd:
         if e.get("duplicate_of") or not (e.get("npdes_permit") in PERMITS or e.get("discharger_id") in EPD_OPERATORS):
             continue
         d = str(e.get("started_at") or "")[:10]
         if len(d) == 10:
-            idx.setdefault((d, _street(e.get("outfall_name"))), []).append(e)
+            by_day.setdefault(d, []).append(e)
     counts: Counter = Counter()
-    if not idx:
+    if not by_day:
         return counts
 
-    def keys(r):
-        raw = r["raw"]
-        days = {str(r["started_at"])[:10]}
-        d0 = _date(raw["reported_to_dwm_as_written"].split()[0])
+    def days(r):
+        out = {str(r["started_at"])[:10]}
+        d0 = _date(r["raw"]["reported_to_dwm_as_written"].split()[0])
         if d0:
-            days.add(d0.isoformat())
-        return {(d, _street(raw.get("address"))) for d in days}
-    ours: Counter = Counter()
+            out.add(d0.isoformat())
+        return out
+
+    def same_place(r, e) -> str | None:
+        """None when r and e are the same place, else why not (or "" when they are not even on one street)."""
+        raw = r["raw"]
+        mh = _manhole_in(raw.get("manhole"), e)
+        if mh is False:
+            return "not linked: a different manhole"
+        same_street = _street(raw.get("address")) == _street(where(e))
+        if not same_street and not mh:
+            return ""
+        a, b = _house_no(raw.get("address")), _house_no(where(e))
+        if a and b and a != b:
+            return "not linked: a different house number"
+        if mh or (a and b):
+            return None
+        if a or b:
+            return "not linked: a house number on one side only"
+        ka, kb = specific_water_keys(r.get("waterbody_text")), specific_water_keys(e.get("waterbody_text"))
+        if not (ka and kb and any(x in y or y in x for x in ka for y in kb)):
+            return "not linked: no house number and not the same water"
+        return None
+
+    pairs: dict[str, list[dict]] = {}
+    claims: Counter = Counter()
     for r in records:
-        for k in keys(r):
-            ours[k] += 1
+        cands, why = {}, Counter()
+        for d in days(r):
+            for e in by_day.get(d, []):
+                w = same_place(r, e)
+                if w is None:
+                    cands[e["event_id"]] = e
+                elif w:
+                    why[w] += 1
+        if cands:
+            pairs[r["event_id"]] = list(cands.values())
+            for eid in cands:
+                claims[eid] += 1
+        elif why:
+            counts[next(iter(why))] += 1
     for r in records:
-        cands = {e["event_id"]: e for k in keys(r) for e in idx.get(k, [])}
+        cands = pairs.get(r["event_id"])
         if not cands:
             continue
-        if len(cands) > 1 or any(ours[k] > 1 for k in keys(r) if k in idx):
-            counts["not linked: several reports of one day and street"] += 1
+        if len(cands) > 1 or claims[cands[0]["event_id"]] > 1:
+            counts["not linked: several reports of one day and place"] += 1
             continue
-        e = next(iter(cands.values()))
+        e = cands[0]
         if waters_differ(r, e):
             counts["not linked: the two name different waters"] += 1
             continue
         r["duplicate_of"] = e["event_id"]
         r["raw"]["_duplicate_basis"] = ("Georgia EPD's spill list row of a DeKalb County permit began the same day at "
-                                        "the same street")
+                                        "the same place")
         counts["linked"] += 1
     return counts
 
@@ -506,15 +598,32 @@ def read_report(state: dict, quarter: str, info: dict, content: bytes, at: str) 
                sha256=hashlib.sha256(content).hexdigest(), read_at=at, pages_not_read=bad_pages)
     prev = state.setdefault("reports", {}).get(quarter)
     attempt = {"url": rep["url"], "sha256": rep["sha256"], "read_at": at, "rows": len(rep["rows"]),
-               "rows_not_read": sum(rep["not_read"].values()), "parser_version": PARSER_VERSION}
-    if prev and prev.get("parser_version") == PARSER_VERSION and prev.get("rows") is not None \
-            and len(rep["rows"]) < len(prev["rows"]):
-        prev.setdefault("attempts", []).append(attempt)      # a copy that reads fewer rows never replaces the accepted one
+               "rows_not_read": sum(rep["not_read"].values()), "pages_not_read": bad_pages,
+               "parser_version": PARSER_VERSION}
+    same_parser = (prev or {}).get("parser_version") == PARSER_VERSION
+    why = C.kept_read_reason(prev, row_keys(prev), row_keys(rep), bad_pages, sum(rep["not_read"].values()), same_parser)
+    if why is None and same_parser and prev and prev.get("rows") is not None and len(rep["rows"]) < len(prev["rows"]):
+        why = "the latest read has fewer rows than the earlier read: the earlier read is kept"
+    if why:
+        # a copy that reads less completely never replaces the accepted one; one that left a page unread keeps the
+        # quarter pending (tried again every RETRY_H hours) with its saved rows
+        prev.setdefault("attempts", []).append(attempt)
+        if bad_pages:
+            p = state.setdefault("pending", {}).get(quarter) or {}
+            state["pending"][quarter] = {"url": info.get("url"), "reason": why, "since": p.get("since") or at,
+                                         "last_tried": at}
+        else:
+            state.setdefault("pending", {}).pop(quarter, None)  # read whole: the fuller earlier read stands
         return prev
     rep["attempts"] = ((prev or {}).get("attempts") or []) + [attempt]
     state["reports"][quarter] = rep
     state.setdefault("pending", {}).pop(quarter, None)
     return rep
+
+
+def row_keys(rep: dict | None) -> set[str]:
+    """The record ids of a read's rows: what a later read must not lose."""
+    return {record_id(r) for r in (rep or {}).get("rows") or []}
 
 
 def _hours_since(then: str | None, now: str) -> float:
@@ -540,8 +649,11 @@ def due(state: dict, links: dict[str, dict], now: str, backfill: bool) -> list[s
             continue
         if rep is None and (backfill or q in newest):
             out.append(q)
-        elif rep is not None and (rep.get("url") != links[q]["url"] or (rep.get("parser_version") or 0) < PARSER_VERSION):
+        elif rep is not None and (rep.get("parser_version") or 0) < PARSER_VERSION:
             out.append(q)
+        elif rep is not None and rep.get("url") != links[q]["url"] and links[q]["url"] not in {
+                a.get("url") for a in rep.get("attempts") or [] if a.get("parser_version") == PARSER_VERSION}:
+            out.append(q)                   # a new address for the quarter, read once (a kept read is not refetched)
     return out
 
 
@@ -627,6 +739,15 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
                            "made records",
             "retained_from_previous_events": len(held),
             "cadence": f"the index at most every {INDEX_EVERY_H} hours; each report once; a failed report every {RETRY_H} hours"}
+    # a listed report still pending when its retry comes: the run is partial, its records written, health false
+    # until the report reads
+    stale = [f"the {q} report is still pending: {v['reason']} (since {v.get('since')})" for q, v in sorted(pend.items())
+             if _hours_since(v.get("since"), now) >= RETRY_H]
+    if stale:
+        err = "; ".join(stale)
+        write_events(SOURCE_ID, recs, ok=False, partial=True, error=err, meta=meta, path=out)
+        print(f"{SOURCE_ID}: PARTIAL {len(recs)} records from {len(reps)} reports; {err}", file=sys.stderr)
+        return 1
     path = write_events(SOURCE_ID, recs, meta=meta, path=out)
     problems = [f"{q}: {v['reason']}" for q, v in sorted(pend.items())]
     print(f"{SOURCE_ID}: {len(recs)} records from {len(reps)} reports (EPD links {dict(elinks)}"

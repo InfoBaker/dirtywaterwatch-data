@@ -317,10 +317,13 @@ def _wa_ecology(e: dict, raw: dict) -> dict:
 
 def _jxn_sewer(e: dict, raw: dict) -> dict:
     """JXN Water's monthly tables: an overflow listed in one month only, and stopped, gives its estimated duration in
-    days within that month; one that runs over several months, or is still ongoing, gives none here."""
+    days within that month; one that runs over several months, is still ongoing, or started outside the month whose
+    duration it gives (a July row whose start is in June), gives none here."""
     months = raw.get("months") if isinstance(raw.get("months"), list) else []
     if e.get("status") != "ended" or len(months) != 1 or not isinstance(months[0], dict):
         return {"duration_text": None, "source_end_given": False}
+    if str(e.get("started_at") or "")[:7] != str(months[0].get("month") or ""):
+        return {"duration_text": None, "source_end_given": False}     # started_at is local: its month is Jackson's
     days = months[0].get("duration_days_as_written")
     text = str(days).strip() if days is not None else ""
     if not re.fullmatch(_N, text):
