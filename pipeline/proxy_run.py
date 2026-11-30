@@ -18,7 +18,7 @@ import threading
 
 from http_fallback import ProxyFetchError, ProxyState
 
-METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier'}
+METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier', 'refused'}
 MAX_MESSAGE = 16384
 
 
@@ -54,6 +54,9 @@ class Client:
 
     def barrier(self, host, mark=False):
         return self._call('barrier', host, mark)
+
+    def refused(self, host, note=None):
+        return self._call('refused', host, note)
 
 
 def connect(path):

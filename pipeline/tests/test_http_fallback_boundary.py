@@ -60,9 +60,12 @@ def streamed(request, status=200, body=b'OK', headers=None, interrupted=False):
     return r
 
 
-@pytest.mark.parametrize('status', [403, 429, 503])
-@pytest.mark.parametrize('challenge', [False, True])
-@pytest.mark.parametrize('interrupted', [False, True])
+# A complete plain 403 is retried through the next tier (decision 66; tests below); every other case here is final.
+FINAL_ANSWERS = [(status, challenge, interrupted) for status in (403, 429, 503) for challenge in (False, True)
+                 for interrupted in (False, True) if status != 403 or challenge or interrupted]
+
+
+@pytest.mark.parametrize('status,challenge,interrupted', FINAL_ANSWERS)
 @pytest.mark.parametrize('proxy', [False, True])
 def test_http_response_is_final_even_when_body_breaks(http, monkeypatch, status, challenge, interrupted, proxy):
     h, state = http
@@ -499,3 +502,104 @@ def test_final_tls_handshake(http, monkeypatch, failure, terminal):
     assert not wire.sent
     handshake.assert_called_once()
     assert fallback.call_count == (0 if terminal else 1)
+
+
+PLAIN_403 = (b'<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n'
+             b'<center><h1>403 Forbidden</h1></center>\r\n</body>\r\n</html>\r\n')
+
+
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_plain_403_moves_to_the_next_tier_through_real_adapters(http, monkeypatch, first):
+    # Decision 66: direct 403 -> data centre -> ISP; after a connection failure, a data-centre 403 moves on too.
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+
+    def answer(request, count):
+        if count == 1 and first == 'no-connection':
+            raise requests.ConnectTimeout()
+        if count <= 2:
+            return streamed(request, 403, PLAIN_403, {'Set-Cookie': 'refusal=synthetic-pass; Path=/'})
+        return streamed(request, 200, b'<html>Agency report</html>', {'Set-Cookie': 'diagnostic=synthetic-pass'})
+
+    adapter = Adapter(answer)
+    with requests.Session() as session:
+        session.trust_env = False
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+        got = common.http_get(URL, get=session.get, source_id='tn-test')
+        assert session.cookies.get_dict() == {}       # proxy attempts never write the caller's session
+    assert got.status_code == 200 and got.content == b'<html>Agency report</html>'
+    assert len(adapter.calls) == 3
+    assert [c.args for c in discover.call_args_list] == [('proxy-datacenter',), ('proxy-isp',)]
+    assert h.take_route('tn-test') == 'proxy-isp'
+    # the data-centre refusal and the ISP answer both count toward the shared budget
+    assert state.used == len(PLAIN_403) + len(b'<html>Agency report</html>')
+
+
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_403_on_every_tier_keeps_403_semantics_through_real_adapters(http, monkeypatch, first):
+    h, state = http
+
+    def answer(request, count):
+        if count == 1 and first == 'no-connection':
+            raise requests.ConnectTimeout()
+        if count == 1:
+            return streamed(request, 403, PLAIN_403)
+        r = streamed(request, 403, b'synthetic-pass at 192.0.2.90:18888', {'X-Diagnostic': 'synthetic-user'})
+        r.reason = 'synthetic-user'
+        return r
+
+    adapter = Adapter(answer)
+    with requests.Session() as session:
+        session.trust_env = False
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+        got = common.http_get(URL, get=session.get, source_id='tn-test')
+    assert got.status_code == 403
+    assert len(adapter.calls) == 3
+    with pytest.raises(requests.RequestException) as error:
+        got.raise_for_status()
+    assert 'HTTP 403' in common.error_text(error.value)
+    assert_scrubbed(' '.join([got.text, str(dict(got.headers)), str(got.reason), common.error_text(error.value)]),
+                    ['synthetic-user', 'synthetic-pass', '192.0.2.90', '18888'])
+    if first == 'direct-403':
+        assert got.content == PLAIN_403              # the direct answer, as a direct 403 is returned today
+    assert h.take_route('tn-test') is None and h.take_barriers('tn-test') == []
+    assert not state.barrier('agency.example.gov')
+
+
+def test_interrupted_proxy_403_after_a_direct_403_ends_the_retry(http, monkeypatch):
+    # A 403 whose body did not arrive whole cannot be shown not to be a bot check: no further tier.
+    h, state = http
+
+    def answer(request, count):
+        if count == 1:
+            return streamed(request, 403, PLAIN_403)
+        return streamed(request, 403, b'<html>partial', interrupted=True)
+
+    adapter = Adapter(answer)
+    with requests.Session() as session:
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+        got = common.http_get(URL, get=session.get)
+    assert got.status_code == 403 and got.content == PLAIN_403
+    assert len(adapter.calls) == 2
+
+
+def test_plain_403_after_a_direct_redirect_is_retried_from_the_cited_address(http, monkeypatch):
+    h, state = http
+
+    def answer(request, count):
+        if count == 1:
+            return streamed(request, 302, headers={'Location': '/moved'})
+        if count == 2:
+            return streamed(request, 403, PLAIN_403)
+        if count == 3:
+            assert request.url == URL                  # the proxy read starts from the address asked for
+            return streamed(request, 302, headers={'Location': '/moved'})
+        return streamed(request, 200, b'moved report')
+
+    adapter = Adapter(answer)
+    with requests.Session() as session:
+        monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+        got = common.http_get(URL, get=session.get)
+    assert got.status_code == 200 and got.content == b'moved report' and len(got.history) == 1
+    assert len(adapter.calls) == 4
