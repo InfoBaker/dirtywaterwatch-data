@@ -451,7 +451,9 @@ def test_failure_health_holds_until_a_successful_recovery(monkeypatch, tmp_path)
     assert code == 1 and out["ok"] is False and "98" in out["error"] and out["last_ok_at"] is None
     assert "98" in out["meta"]["pending"]
     code, out = _run_at(monkeypatch, tmp_path, "2026-12-05T00:00:00Z")      # retried, fails again
-    assert code == 1 and out["ok"] is False and out["meta"]["pending"]["98"]["since"] == "2026-11-01T00:00:00Z"
+    # the same report failing for the same cause in a third consecutive run is a standing gap (ingest/standing_gaps.py,
+    # 2026-11-29): the run exits 0, health stays false and the report stays pending
+    assert code == 0 and out["ok"] is False and out["meta"]["pending"]["98"]["since"] == "2026-11-01T00:00:00Z"
     _live(monkeypatch, tmp_path, {98: url}, {url: b"good"})
     code, out = _run_at(monkeypatch, tmp_path, "2027-01-10T00:00:00Z")      # recovered
     assert code == 0 and out["ok"] is True and out["count"] == 3 and out["last_ok_at"] == "2027-01-10T00:00:00Z"
@@ -788,3 +790,191 @@ def test_the_cause_reaches_the_records_detail():
     recs = Q.records({"reports": {"https://example.org/r98.pdf": {**_parsed(), "number": 98}}})
     assert {r["started_at"]: D.detail_of(r)["cause"] for r in recs} == {
         "2026-07-14": "Force Main Failure", "2026-09-04": "Blockage - Collection Line", "2026-08-12": "Grease"}
+
+
+# ---- 2026-11-29: the two reports that failed the layout check on every run for a reason the reports themselves
+# explain (refresh 46313967645: "219 rows from 5 reports (3 failed the layout check)"). Report 91's North table heads
+# its gallons column "Gals" (no "Amt."); Report 97 lists below its North table two December 2025 overflows under the
+# City-Parish's note that they were left off the fourth-quarter 2025 report, which its summary does not count.
+
+LATE_NOTE = (" NOTE: The two overflows below from 12/2025 were inadvertently left off the 4                   th Qtr. "
+             "2025 Report and discovered during file review of 2025 SSOs in preparation for the annual MS4 report.")
+
+
+def _north_with(extra, note=LATE_NOTE):
+    lines = TABLE_N.split("\n")
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("BOD ="))
+    return "\n".join(lines[:i] + ([note] if note else []) + extra + lines[i:])
+
+
+LATE_ROWS = [_row("12/4/2025", "10 Example St", "Grease", "Knox Canal", "69"), _cont(),
+             _row("12/4/2025", "20 Example St", "Blockage - Service Line", "White Bayou", "55"), _cont()]
+
+
+def test_a_gallons_column_headed_gals_alone_is_read():
+    north = TABLE_N.replace("Amt. Gals", "     Gals")
+    assert "Amt. Gals" not in north
+    rep = _parsed([SUMMARY, north, TABLE_S])
+    assert rep["layout_ok"], rep["problems"]
+    assert {r["date"]: r["gallons"] for r in rep["rows"] if r["permit"] == "LA0036439"} == {"2026-07-14": 290,
+                                                                                           "2026-09-04": 1130}
+
+
+def test_rows_below_the_note_that_they_were_left_off_an_earlier_report_are_kept_and_not_counted():
+    rep = _parsed([SUMMARY, _north_with(LATE_ROWS), TABLE_S])
+    assert rep["layout_ok"], rep["problems"]
+    assert rep["check"]["LA0036439"] == {"read": 2, "summary_collection": 2, "summary_plant": 1, "late": 2}
+    recs = {r["source_record_id"]: r for r in Q.records({"reports": {"97": {**rep, "number": 97, "url": "u"}}})}
+    late = recs["r97-LA0036439-2025-12-04-1"]
+    assert late["started_at"] == "2025-12-04" and late["waterbody_text"] == "Knox Canal" and late["volume_gal"] == 69
+    assert "left off an earlier quarter's report" in late["raw"]["late_report_note"]
+    assert recs["r97-LA0036439-2025-12-04-2"]["volume_gal"] == 55
+    assert "late_report_note" not in recs["r97-LA0036439-2026-07-14-1"]["raw"]
+
+
+def test_late_rows_need_the_note_its_count_and_dates_before_the_quarter():
+    assert not _parsed([SUMMARY, _north_with(LATE_ROWS, note=None), TABLE_S])["layout_ok"]       # no note
+    three = LATE_NOTE.replace("The two overflows", "The three overflows")                         # invented
+    rep = _parsed([SUMMARY, _north_with(LATE_ROWS, note=three), TABLE_S])
+    assert not rep["layout_ok"] and any("note" in p for p in rep["problems"])
+    in_quarter = [_row("8/4/2026", "10 Example St", "Grease", "Knox Canal", "69"), _cont(),
+                  _row("12/4/2025", "20 Example St", "Grease", "White Bayou", "55"), _cont()]
+    rep = _parsed([SUMMARY, _north_with(in_quarter), TABLE_S])
+    assert not rep["layout_ok"]
+
+
+def test_a_report_that_fails_its_check_fails_three_runs_then_stands(monkeypatch, tmp_path):
+    import common
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(Q, "STATE_PATH", tmp_path / "state.json")
+    bad = [SUMMARY.replace("Collection System                                                  1",
+                           "Collection System                                                  2"), TABLE_N, TABLE_S]
+    monkeypatch.setattr(Q, "pdf_pages", lambda content: bad)
+    index = '<a href="https://brprojects.com/wp-content/uploads/2026/10/98thQuarterlyRpt_Final.pdf">98</a>'
+
+    class R:
+        def __init__(self, text=""):
+            self.text, self.content, self.status_code = text, b"%PDF", 200
+
+        def raise_for_status(self):
+            return None
+    monkeypatch.setattr(Q, "http_get", lambda url, **k: R(index if url == Q.INDEX else ""))
+    stamps = ["2026-11-29T20:00:00Z", "2026-11-29T21:00:00Z", "2026-11-29T22:00:00Z", "2026-11-29T23:00:00Z"]
+    codes = []
+    for s in stamps:
+        monkeypatch.setattr(Q, "now_iso", lambda s=s: s)
+        codes.append(Q.main([]))
+    assert codes == [1, 1, 0, 0]
+    doc = json.loads((tmp_path / f"{Q.SOURCE_ID}.json").read_text())
+    assert doc["ok"] is False and doc["meta"]["gap_ledger"]["98"]["cause"] == "layout-check"
+    (b,) = doc["meta"]["barriers"]
+    assert b["barrier"] == "report whose table we do not read yet" and b["items"][0]["first_seen"] == stamps[0]
+    # the index not read is a whole-source failure: exit 1
+    monkeypatch.setattr(Q, "http_get", lambda url, **k: (_ for _ in ()).throw(Q.requests.ConnectionError("x")))
+    assert Q.main([]) == 1
+
+
+def test_a_report_pending_before_the_ledger_counts_its_earlier_run(monkeypatch, tmp_path):
+    import common
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    prev = {"source_id": Q.SOURCE_ID, "fetched_at": "2026-11-29T21:54:06Z", "ok": False, "records": [],
+            "meta": {"pending": {"92": {"url": "u", "reason": "report 92: u failed the layout check (x)"}}}}
+    (tmp_path / f"{Q.SOURCE_ID}.json").write_text(json.dumps(prev))
+    v = Q.G.reconcile(prev["meta"], [Q.pending_gap("92", {"url": "u", "reason": "report 92: u failed the layout check"})],
+                      "2026-11-29T22:54:06Z", legacy={"92": Q.pending_cause(prev["meta"]["pending"]["92"]["reason"])},
+                      legacy_seen=prev["fetched_at"])
+    assert v.new == [] and v.ledger["92"]["runs"] == 2 and v.ledger["92"]["first_seen"] == "2026-11-29T21:54:06Z"
+
+
+# ---- review 2026-11-30 (gpt-6-luna, P1, Baton Rouge part): the reports' rows give a date and no time, duration or
+# end, and la-baton-rouge-quarterly was already in data/rules.json unresolved.day_start_caution before this branch,
+# so the rows of Reports 91 and 97 (late rows included) take the 72-hour caution from the start of their day.
+
+def test_new_report_rows_get_the_72_hour_caution_through_the_status_intervals():
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
+    rules = json.loads((ROOT / "data" / "rules.json").read_text())
+    rep = _parsed([SUMMARY, _north_with(LATE_ROWS), TABLE_S])
+    recs = Q.records({"reports": {"97": {**rep, "number": 97, "url": "u"}}})
+    assert len(recs) == 5
+    for r in recs:
+        assert r["time_precision"] == "day" and r["ended_at"] is None and r["status"] == "unknown"
+        assert not {k for k in r["raw"] if "dur" in k or k.startswith("end")}        # no duration or end given
+        ivs = S.event_intervals(r, "LA", datetime(2026, 11, 30, tzinfo=UTC), rules=rules)
+        day0 = S.parse_time(r["started_at"] + "T00:00:00", ZoneInfo(Q.TZ))
+        assert ivs[0]["rule"] == "day_start_caution" and ivs[0]["color"] == "yellow"
+        assert ivs[0]["start"] == day0 and ivs[0]["end"] == day0 + timedelta(hours=72)
+    late = next(r for r in recs if r["started_at"] == "2025-12-04")
+    assert S.event_intervals(late, "LA", datetime(2026, 11, 30, tzinfo=UTC), rules=rules)[0]["start"] == \
+        datetime(2025, 12, 4, 6, tzinfo=UTC)                     # midnight in Baton Rouge (Central standard time)
+
+
+# ---- review 2026-11-30 (gpt-6-luna, P2): rows of one date were numbered by their order in the table, so a copy that
+# lists the same rows in another order moved the saved ids between waters (Report 97's two late 2025-12-04 rows:
+# Knox Canal and White Bayou). A row's id now follows its own content (permit, date, receiving water; then cause and
+# gallons); an id saved before (the state, else the previous events file) stays with the row whose content matches.
+
+REVERSED_LATE = LATE_ROWS[2:] + LATE_ROWS[:2]
+
+
+def _ids(state):
+    return {r["source_record_id"]: (r["waterbody_text"], r["volume_gal"]) for r in Q.records(state)}
+
+
+def test_a_copy_listing_same_date_rows_in_another_order_keeps_each_id_with_its_water(monkeypatch):
+    _pdf_state(monkeypatch, {b"a": [SUMMARY, _north_with(LATE_ROWS), TABLE_S],
+                             b"b": [SUMMARY, _north_with(REVERSED_LATE), TABLE_S]})
+    state = {}
+    Q.read_report(state, "https://example.org/97a.pdf", 97, b"a", "2026-11-29T00:00:00Z")
+    first = _ids(state)
+    Q.read_report(state, "https://example.org/97b.pdf", 97, b"b", "2026-11-30T00:00:00Z")
+    assert _ids(state) == first
+    # a first read in either order gives the same ids: they do not depend on the order of the rows
+    other = {}
+    Q.read_report(other, "https://example.org/97b.pdf", 97, b"b", "2026-11-30T00:00:00Z")
+    assert _ids(other) == first
+
+
+def test_ids_saved_by_the_earlier_order_rule_stay_with_their_rows(monkeypatch, tmp_path):
+    # a state written before 2026-11-30 (rows with no saved id): its records were published under the order rule;
+    # a re-read copy in the other order keeps each published id with its water
+    _pdf_state(monkeypatch, {b"a": [SUMMARY, _north_with(LATE_ROWS), TABLE_S]})
+    state = {}
+    Q.read_report(state, "https://example.org/97a.pdf", 97, b"a", "2026-11-29T00:00:00Z")
+    for r in state["reports"]["97"]["rows"]:
+        r.pop("rid", None)
+    published = _ids(state)
+    assert published["r97-LA0036439-2025-12-04-1"] == ("Knox Canal", 69)
+    assert published["r97-LA0036439-2025-12-04-2"] == ("White Bayou", 55)
+    _pdf_state(monkeypatch, {b"b": [SUMMARY, _north_with(REVERSED_LATE), TABLE_S]})
+    Q.read_report(state, "https://example.org/97b.pdf", 97, b"b", "2026-11-30T00:00:00Z")
+    assert _ids(state) == published
+    # with no state at all, the previous events file's records are the saved ids (main)
+    url = "https://example.org/97b.pdf"
+    _live(monkeypatch, tmp_path, {97: url}, {url: b"b"})
+    (tmp_path / "events" / f"{Q.SOURCE_ID}.json").write_text(json.dumps(
+        {"source_id": Q.SOURCE_ID, "ok": True, "records": Q.records({"reports": {"97": {
+            **Q.parse_report([SUMMARY, _north_with(LATE_ROWS), TABLE_S]), "number": 97, "url": url}}})}))
+    code, out = _run_at(monkeypatch, tmp_path, "2026-11-30T01:00:00Z")
+    assert {r["source_record_id"]: (r["waterbody_text"], r["volume_gal"]) for r in out["records"]} == published
+
+
+def test_a_corrected_row_keeps_its_id_and_new_rows_take_ids_from_their_content(monkeypatch):
+    _pdf_state(monkeypatch, {b"a": [SUMMARY, _north_with(LATE_ROWS), TABLE_S]})
+    state = {}
+    Q.read_report(state, "https://example.org/97a.pdf", 97, b"a", "2026-11-29T00:00:00Z")
+    before = _ids(state)
+    knox = next(k for k, v in before.items() if v[0] == "Knox Canal")
+    # the amended copy corrects Knox Canal's gallons (69 to 96): the same row, the same id
+    fixed = [ln.replace("  69", "  96") if "Knox Canal" in ln else ln for ln in LATE_ROWS]
+    _pdf_state(monkeypatch, {b"c": [SUMMARY, _north_with(fixed), TABLE_S]})
+    Q.read_report(state, "https://example.org/97c.pdf", 97, b"c", "2026-11-30T00:00:00Z")
+    after = _ids(state)
+    assert after[knox] == ("Knox Canal", 96) and set(after) == set(before)
+    # rows of one date that share a water and differ in nothing read are told apart only by their order: swapping them
+    # changes nothing shown; ids never repeat
+    same = [_row("12/4/2025", "10 Example St", "Grease", "None", "25"), _cont(),
+            _row("12/4/2025", "20 Example St", "Grease", "None", "25"), _cont()]
+    rep = Q.parse_report([SUMMARY, _north_with(same), TABLE_S])
+    recs = Q.records({"reports": {"97": {**rep, "number": 97, "url": "u"}}})
+    assert len({r["source_record_id"] for r in recs}) == len(recs) == 5

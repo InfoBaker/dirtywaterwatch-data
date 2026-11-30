@@ -14,14 +14,29 @@ Which proclamations make records (the site's rule)
   - A temporary closure ("This proclamation closes the following area(s) in <counties>: <areas>", effective as a
     "Shellfish Temporary Closure") is DMF's closure for bacteriological water quality, the closure that follows rain
     runoff or a sewage release: one shellfish_closure record per area it names.
+  - A closure of whole counties ("This proclamation closes all waters in Brunswick County, New Hanover County, Pender
+    County, and Onslow County, as well as Bogue Sound, ...", effective as "Shellfish Temporary Closures"; PA-70-2026,
+    2026-11-26) is the same temporary closure: one record per county's waters ("all waters in Brunswick County",
+    listed with DMF's words and placed on no water) and one per named area.
+  - A closure in the temporary-closure summary form whose Effective Date field gives only its time and date ("7:55
+    a.m., Sunday, November 22, 2026"; PA-69-2026) is read as a temporary closure: DMF's summary sentence states the
+    closure, and the field's missing words are its only difference (raw.effective_kind_words false). The bare form
+    never makes a reopening: a reopening ends closures, so it needs DMF's own "reopenings" words.
   - A reopening ("returns the following area(s) to normal (closure) boundaries: <areas>") makes no record; it ends the
     closures it names (below).
+  - A temporary opening ("This proclamation opens a portion of Harlowe Creek in Carteret County on a temporary basis",
+    effective as a "Shellfish Temporary Opening"; PA-68-2026) opens an area that is normally closed, for harvest: no
+    sign of sewage or runoff and no reopening of a closure. Left out, counted in meta.left_out.temporary_opening, and
+    it ends nothing.
   - A permanent-closure proclamation (PA-PC-<year>: "closes approximately N acres in ...", Sanitary Survey boundary
     changes) is a reclassification, not a dated closure event: left out, counted in meta.left_out.
   - A closure whose summary or effective text names a marine biotoxin (red tide), a season or resource management
     (NOT_POLLUTION) is no sign of sewage or runoff: left out, counted in meta.left_out.not_pollution. None on the
     list on 2026-11-16 (DMF's biotoxin and season closures are separate proclamations, not polluted area ones).
-  - Anything else is unread (meta.unread; health false): the reader never guesses a proclamation's kind.
+  - Anything else is unread (meta.unread; health false): the reader never guesses a proclamation's kind. Each
+    unread row is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in meta.barriers: the run
+    exits 1 while a row is new to the list of unread rows, and 0 once the same row has been unread for the same
+    reason in three consecutive runs (health stays false while any row is unread).
   DMF's list gives no cause per proclamation (raw.reason None, raw.reason_basis); the order itself (PDF) is linked.
 
 Times (America/New_York: North Carolina lies wholly in the Eastern time zone, 49 CFR 71.4; DMF's times are local
@@ -78,6 +93,7 @@ from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest import nv_state_parks_hab as P
+from ingest import standing_gaps as G
 from ingest.identity_compat import nv_field as identity_field
 
 SOURCE_ID = "nc-dmf-polluted-area-proclamations"
@@ -97,6 +113,17 @@ PC_ID = re.compile(r"^PA-PC(?:-\d+)?-\d{4}$")
 CLOSE = re.compile(r"^This proclamation closes the followings? areas? in (?P<where>[^:]+):\s*(?P<list>[^.]+?)\.?$", re.I)
 OPEN = re.compile(r"^This proclamation returns the following areas? to normal (?:closure )?boundaries:\s*"
                   r"(?P<list>[^.]+?)\.?$", re.I)
+# a closure of whole counties' waters, with or without named areas besides (PA-70-2026, 2026-11-26)
+CLOSE_ALL = re.compile(r"^This proclamation closes all waters in (?P<counties>[^.]+?\bCount(?:y|ies))"
+                       r"(?:\s*,?\s*as well as\s+(?P<list>[^.]+?))?\.?$", re.I)
+# a temporary opening of an area that is normally closed (PA-68-2026, 2026-11-18): no record, ends nothing
+TEMP_OPEN = re.compile(r"^This proclamation opens\b[^.]*\bon a temporary basis\b", re.I)
+TEMP_OPEN_EFFECTIVE = re.compile(r"^Shellfish Temporary Openings?\s+effect", re.I)
+# an Effective Date field that gives only the time and date (PA-69-2026, 2026-11-22)
+BARE_EFFECTIVE = re.compile(
+    r"^(?:at\s+)?(?:sunrise|\d{1,2}:\d{2}\s*[ap]\.?\s*m\.?)\s*,?\s*[A-Z][a-z]+day\s*,?\s*[A-Z][a-z]+\s+\d{1,2}"
+    r"(?:st|nd|rd|th)?\s*[,.]?\s*\d{4}\s*\.?$", re.I)
+COUNTY_NAME = re.compile(r"^[A-Z][A-Za-z.' -]+$")
 PERMANENT = re.compile(r"^This proclamation closes approximately\b", re.I)
 # a closure for a marine biotoxin, a season or resource management is no sign of sewage or runoff: typed apart, no record
 NOT_POLLUTION = re.compile(r"\b(?:red tide|biotoxin|karenia|algal|harmful algae|domoic|paralytic|neurotoxic|season|"
@@ -255,6 +282,14 @@ def counties_of(s: str) -> list[str]:
     return [c.strip() for c in re.split(r",\s*(?:and\s+)?|\s+and\s+", s) if c.strip()]
 
 
+def whole_counties(m: re.Match) -> str:
+    """CLOSE_ALL's match -> the area list: 'all waters in <X> County' for each county, then the named areas."""
+    names = counties_of(m.group("counties"))
+    if not names or not all(COUNTY_NAME.match(n) for n in names):
+        raise ValueError("a closure of whole counties whose counties the reader cannot take")
+    return ", ".join([f"all waters in {n} County" for n in names] + ([m.group("list")] if m.group("list") else []))
+
+
 def parse_row(block: str) -> dict:
     """One proclamation of the list; ValueError (with a reason) for a row the reader cannot take whole."""
     h = re.search(r"<h3>\s*<a href=\"(?P<href>[^\"]+)\">(?P<id>[^<]+)</a>\s*</h3>", block, re.I)
@@ -287,22 +322,32 @@ def parse_row(block: str) -> dict:
     row.update(year=int(pm.group("y")), number=int(pm.group("n")))
     eff = labelled["Effective Date"]
     c, o = CLOSE.match(summary), OPEN.match(summary)
+    whole = None if c or o else CLOSE_ALL.match(summary)
     if len(body) != 1:
         raise ValueError("a summary of more than one paragraph")
-    if c and NOT_POLLUTION.search(summary + " " + eff):
+    if not (c or o or whole) and TEMP_OPEN.match(summary) and TEMP_OPEN_EFFECTIVE.match(eff.strip()):
+        row.update(kind="temporary_opening", areas=[])      # opens a normally closed area: no record, ends nothing
+        return row
+    closing = c or whole
+    if closing and NOT_POLLUTION.search(summary + " " + eff):
         row.update(kind="not_pollution", areas=[])
         return row
-    if (c or o) and (NOT_AFFIRMED.search(summary) or NOT_AFFIRMED.search(eff) or not EFFECTIVE_WHOLE.match(eff.strip())):
+    # a closure (never a reopening) may give its Effective Date as the time and date alone
+    bare = bool(closing and BARE_EFFECTIVE.match(eff.strip()))
+    if (closing or o) and (NOT_AFFIRMED.search(summary) or NOT_AFFIRMED.search(eff)
+                           or not (EFFECTIVE_WHOLE.match(eff.strip()) or bare)):
         raise ValueError("wording the reader does not take as DMF's affirmative order (a negation, a condition or an "
                          "unknown form)")
-    if c and re.search(r"\bTemporary Closures?\b", eff, re.I):
-        kind, lst = "temporary_closure", c.group("list")
+    if closing and (bare or re.search(r"\bTemporary Closures?\b", eff, re.I)):
+        kind, lst = "temporary_closure", c.group("list") if c else whole_counties(whole)
+        if bare:
+            row["effective_kind_words"] = False
     elif o and re.search(r"\breopenings?\b", eff, re.I):
         kind, lst = "reopening", o.group("list")
     else:
         raise ValueError("a proclamation the reader cannot type (not a temporary closure or a reopening)")
     try:
-        row["effective"] = effective(eff)
+        row["effective"] = effective(("effective at " + eff) if bare else eff)
     except ValueError:
         raise ValueError("an effective date the reader cannot take") from None
     row["effective"]["text"] = row["effective_text"]
@@ -434,6 +479,8 @@ def build(pages, fetched: str, previous: list[dict], previous_unread: list[dict]
                    "effective": row["effective"], "issued": row["issued"], "reason": None, "reason_basis": REASON_BASIS,
                    "start_basis": START_BASIS, "time_zone": "America/New_York", "state": "NC", "page_url": URL,
                    "_first_seen_at": praw.get("_first_seen_at") or fetched}
+            if row.get("effective_kind_words") is False:
+                raw["effective_kind_words"] = False     # the Effective Date field gave only the time and date
             for k in ("ended_by", "end_text", "end_basis", "ended_at_precision", "reopening_proclaimed",
                       "partial_reopenings"):
                 if praw.get(k) is not None:
@@ -536,9 +583,11 @@ def build(pages, fetched: str, previous: list[dict], previous_unread: list[dict]
             "reopenings": len(reopenings),
             "left_out": {"permanent_boundary": sorted(r["id"] for r in rows if r["kind"] == "permanent_boundary"),
                          "not_pollution": sorted(r["id"] for r in rows if r["kind"] == "not_pollution"),
+                         "temporary_opening": sorted(r["id"] for r in rows if r["kind"] == "temporary_opening"),
                          "rule": "a permanent-closure proclamation (Sanitary Survey boundary changes) is a "
                                  "reclassification, not a dated closure; a closure for a marine biotoxin, a season or "
-                                 "resource management is no sign of sewage or runoff: neither is a record"},
+                                 "resource management is no sign of sewage or runoff; a temporary opening opens a "
+                                 "normally closed area for harvest and ends no closure: none is a record"},
             "unread": unread, "opened": opened, "lifted_this_read": lifted, "advisory_active": len(active),
             "listed_only": sorted({r["raw"]["area_text"] for r in active if r["raw"].get("_placement") == "listed_only"}),
             "no_reopening_named": sorted(r["source_record_id"] for r in active if r["raw"].get("no_reopening_note")
@@ -551,6 +600,28 @@ def build(pages, fetched: str, previous: list[dict], previous_unread: list[dict]
     return out, meta
 
 
+def unread_cause(reason: str) -> str:
+    """The stable class of an unread row's reason, for the standing-gap ledger."""
+    r = (reason or "").lower()
+    if "cannot type" in r:
+        return "unknown-kind"
+    if "affirmative" in r:
+        return "not-affirmed"
+    return re.sub(r"[^a-z0-9]+", "-", r).strip("-")[:60] or "unread"
+
+
+def unread_key(u: dict) -> str:
+    return u.get("id") or f"page {u.get('page')} row {u.get('row')}"
+
+
+def unread_gap(u: dict) -> dict:
+    page = u.get("page")
+    return {"key": unread_key(u), "url": URL + (f"?page={page}" if isinstance(page, int) and page else ""),
+            "cause": unread_cause(u.get("reason")), "barrier": "proclamation in a wording we do not read yet",
+            "unit": "row", "label": u.get("id") or None,
+            "reason": "DMF's list gives this proclamation in a wording we do not read yet, so it makes no record."}
+
+
 def fetch(n: int) -> str:
     r = http_get(URL + (f"?page={n}" if n else ""), get=requests.get, headers=HEADERS, timeout=(30, 120))
     r.raise_for_status()
@@ -560,6 +631,7 @@ def fetch(n: int) -> str:
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     fetched = now_iso()
+    doc = {}
     try:
         doc = read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
         prev = doc.get("records", [])
@@ -584,11 +656,17 @@ def main(argv=None) -> int:
         print(f"{SOURCE_ID}: FAILED {P.safe_error(e)}", file=sys.stderr)
         return 1
     meta = P.deep_clean(meta)
+    prev_meta = doc.get("meta") or {}
+    verdict = G.reconcile(prev_meta, [unread_gap(u) for u in meta["unread"]], fetched,
+                          legacy={unread_key(u): unread_cause(u.get("reason")) for u in prev_meta.get("unread") or []
+                                  if isinstance(u, dict)}, legacy_seen=doc.get("fetched_at"))
+    meta.update(G.meta_fields(verdict))
     if meta["unread"]:
         why = "; ".join(f"{u.get('id') or 'row ' + str(u.get('row'))}: {u['reason']}" for u in meta["unread"])
         path = write_events(SOURCE_ID, recs, ok=False, partial=True, error=f"unread rows: {why}", meta=meta)
-        print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread -> {path}", file=sys.stderr)
-        return 1
+        print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread ({verdict.summary()}) -> {path}",
+              file=sys.stderr)
+        return verdict.exit_code
     path = write_events(SOURCE_ID, recs, meta=meta)
     print(f"{SOURCE_ID}: {meta['proclamations']} proclamations on {len(meta['pages_read'])} page(s), newest "
           f"{meta['newest']}; {len(recs)} records, {meta['advisory_active']} active -> {path}")

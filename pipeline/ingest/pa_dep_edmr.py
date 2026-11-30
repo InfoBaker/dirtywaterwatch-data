@@ -5,6 +5,15 @@ statistics and no-discharge rows are retained. Registry CSOs sharing an ordinary
 plant discharge designation (DSW) are excluded. Plant coordinates never locate an
 outfall. Default history begins January 2024; 12 uncached partitions per run allow
 incremental backfill within the refresh budget. Incomplete coverage stays stale.
+
+Exit code and health (refresh 46313967645, 2026-11-29: the history began that day and every run exited 1 while
+the backfill read 12 of 210 partitions per run). A live run whose only incompleteness is partitions left for later
+runs by the read budget exits 0, health false (partial: last_ok_at stays) until every partition is read. A partition
+whose read fails is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in meta.barriers: the run
+exits 1 while the failure is new and 0 once the same partition has failed with the same cause in three consecutive
+runs; health stays false. A replay that cannot read a partition, or a failed read of the whole snapshot, exits 1.
+The older months (30-day re-reads) are read again 30 to 37 days after their last read, a fixed offset per partition,
+so a history read in one day does not fall due again on one day.
 """
 from __future__ import annotations
 import argparse
@@ -18,6 +27,7 @@ from urllib.parse import urlencode
 from common import (EVENTS_DIR,error_detail,event,load_outfall_registry,now_iso,outfall_key,
                     read_json,write_events)
 from ingest import pa_dep_common as C
+from ingest import standing_gaps as G
 from ingest.pa_echo_violations import registry
 
 SOURCE_ID = 'pa-dep-edmr'
@@ -66,6 +76,12 @@ def validate(key, rows):
                 raise ValueError('DEP eDMR row is outside requested month')
 
 
+def reread_age(key):
+    """Seconds before an older month's partition is read again: 30 days plus a fixed offset of 0 to 7 days from the
+    partition's own key, so a history read in one day is read again over a week."""
+    return 2592000 + int(hashlib.sha256(key.encode()).hexdigest()[:8], 16) % 8 * 86400
+
+
 def fetch_snapshot(args):
     today=datetime.now(C.TZ)
     jobs=[]
@@ -73,8 +89,10 @@ def fetch_snapshot(args):
         for month in range(12,0,-1):
             if (year,month)>(today.year,today.month):
                 continue
-            age=21600 if year*12+month >= today.year*12+today.month-2 else 2592000
-            jobs.extend((f'edmr-{year}-{month:02}-{region}',report_url(year,region,month),age) for region in REGIONS)
+            recent=year*12+month >= today.year*12+today.month-2
+            for region in REGIONS:
+                key=f'edmr-{year}-{month:02}-{region}'
+                jobs.append((key,report_url(year,region,month),21600 if recent else reread_age(key)))
     outfalls=outfall_registry()
     if not outfalls:
         raise ValueError('PA CSO outfall registry is empty')
@@ -251,6 +269,29 @@ def latest_observations(records):
     return latest
 
 
+def failure_cause(error):
+    """The stable class of a partition's failure, for the standing-gap ledger."""
+    m=re.search(r'\bHTTP (\d{3})\b',error or '')
+    if m:
+        return f'http-{m.group(1)}'
+    if re.search(r'timeout|timed out',error or '',re.I):
+        return 'timeout'
+    if re.search(r'connect|refused|reset|resolve',error or '',re.I):
+        return 'connection'
+    return 'read-failed'
+
+
+def failure_gap(item):
+    key=item.get('partition') or ''
+    m=re.fullmatch(r'edmr-(\d{4})-(\d{2})-(\d+)',key)
+    label=(f"{calendar.month_name[int(m.group(2))]} {m.group(1)}, {REGIONS.get(m.group(3),m.group(3))}" if m else key)
+    cause=failure_cause(item.get('error'))
+    return {'key':key,'url':report_url(int(m.group(1)),m.group(3),int(m.group(2))) if m else C.BASE+'EDMR',
+            'cause':cause,'source_side':cause in ('http-404','http-410'),'barrier':'report partition not read',
+            'unit':'page','label':label,
+            'reason':"DEP's report server did not return this region's monthly report; the next runs try again."}
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--since',type=int,default=2024)
@@ -259,7 +300,8 @@ def main(argv=None):
     parser.add_argument('--refresh',action='store_true')
     parser.add_argument('--budget',type=int,default=12)
     args=parser.parse_args(argv)
-    old=(read_json(EVENTS_DIR/f'{SOURCE_ID}.json',{}) or {}).get('records',[])
+    prev=read_json(EVENTS_DIR/f'{SOURCE_ID}.json',{}) or {}
+    old=prev.get('records',[])
     try:
         snapshot=fetch_snapshot(args)
         records=normalize(C.rows_of(snapshot),now_iso(),{r['event_id']:r for r in old},registry(),outfall_registry())
@@ -269,15 +311,30 @@ def main(argv=None):
         meta=C.source_meta(snapshot,records)
         meta.update(monitoring_records=len(records),positive_months=sum(r['raw'].get('discharged') is True for r in records),
                     latest_month_by_outfall=latest_observations(records))
+        verdict=G.reconcile(prev.get('meta'),[failure_gap(f) for f in snapshot['failures']],now_iso())
+        meta.update(G.meta_fields(verdict))
+        pending=snapshot['pending']
+        # partitions left for later runs by the read budget: the backfill goes on, health false, not a failure
+        budget_only=bool(pending) and not snapshot['replay'] and snapshot.get('reads',0)>0
+        parts=[]
+        if pending:
+            parts.append(f"{len(pending)} DEP report partitions are left for the next runs" if budget_only else
+                         f"{len(pending)} DEP report partitions have not been read")
+        if snapshot['failures']:
+            parts.append('Some DEP report partitions have not been read successfully: '+'; '.join(verdict.problems()
+                         or [f"{len(snapshot['failures'])} failed partitions"]))
         write_events(SOURCE_ID,records,ok=snapshot['complete'],partial=not snapshot['complete'],meta=meta,
-                     error=None if snapshot['complete'] else 'Some DEP report partitions have not been read successfully.')
+                     error='; '.join(parts) or None)
     except Exception as exc:
         err=error_detail(exc)
         write_events(SOURCE_ID,[],ok=False,error=err)
         print(f'{SOURCE_ID}: FAILED {err}',file=sys.stderr)
         return 1
-    print(f'{SOURCE_ID}: {len(records)} outfall-month monitoring records')
-    return 0 if snapshot['complete'] else 1
+    print(f"{SOURCE_ID}: {len(records)} outfall-month monitoring records; {snapshot.get('reads',0)} partitions read, "
+          f"{len(pending)} left for later runs, {len(snapshot['failures'])} failed ({verdict.summary()})")
+    if pending and not budget_only:
+        return 1
+    return verdict.exit_code
 
 
 if __name__ == '__main__':

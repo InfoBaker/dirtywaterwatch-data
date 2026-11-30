@@ -14,7 +14,9 @@ Source (registry oh-fremont-cso-notices; 40 CFR 122.38, the Great Lakes CSO publ
   then one row: Date and Time CSO Started, Date and Time CSO Ended, Approximate Volume of CSO (MG). The index's other
   PDFs (annual reports, the notification plan, the storm-water permit) are not notices and are not read; a notice
   link is a PDF whose name says CSO, or NOTIFICATION with COMBINED SEWER, and not annual, report or plan.
-  One notice (CSO-July21-2026.pdf) is a scanned image with no text: it stays unread, and health false, while listed.
+  One notice (CSO-July21-2026.pdf) is a scanned image with no text: a barrier at the source, listed in meta.barriers
+  with its address and first sighting and rechecked weekly; once a run has recorded it, it no longer fails the run
+  (oh_cso_pdf_notices.run_feed, ingest/standing_gaps.py).
   The row's cells are read one by one (start; end and volume when given); a cell that is not what its column holds
   fails the notice.
 

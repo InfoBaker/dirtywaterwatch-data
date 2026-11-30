@@ -491,3 +491,75 @@ def test_review_p1_8_negated_or_conditional_effective_wording_is_unread():
         recs, meta = N.build([page, P1, P2], T, [])
         assert [u["id"] for u in meta["unread"]] == ["PA-65-2026"], words
         assert by_id(recs)["PA-64-2026:queens-creek"]["status"] == "advisory_active", words
+
+
+# ---- 2026-11-29: three wordings the list did not use before (refresh 46313967645: "PARTIAL 3 row(s) unread") ------
+# nc_dmf_proclamations_2026-11-29_p0.html: page 0 as read on 2026-11-29, trimmed like the 2026-11-16 pages.
+
+P0_1129 = (FIX / "nc_dmf_proclamations_2026-11-29_p0.html").read_text()
+T29 = "2026-11-29T23:45:00Z"
+
+
+def test_1129_fixture_holds_no_contact():
+    assert "@" not in P0_1129 and "tel:" not in P0_1129 and not re.search(r"\d{3}-\d{3}-\d{4}", P0_1129)
+
+
+def test_a_closure_of_all_waters_in_named_counties_and_named_areas_is_read():
+    recs, meta = N.build({0: P0_1129}, T29, [])
+    assert "PA-70-2026" not in [u["id"] for u in meta["unread"]]
+    ids = by_id(recs)
+    pa70 = {k: r for k, r in ids.items() if k.startswith("PA-70-2026:")}
+    county = pa70["PA-70-2026:all-waters-in-brunswick-county"]
+    assert county["waterbody_text"] == "all waters in Brunswick County" and county["status"] == "advisory_active"
+    assert county["started_at"] == "2026-11-26T07:40:00-05:00" and county["time_precision"] == "minute"
+    assert county["raw"]["_placement"] == "listed_only" and county["water_slugs"] == []
+    assert {"PA-70-2026:all-waters-in-new-hanover-county", "PA-70-2026:all-waters-in-pender-county",
+            "PA-70-2026:all-waters-in-onslow-county"} <= set(pa70)
+    bogue = pa70["PA-70-2026:bogue-sound"]           # a named area DMF's polygon places
+    assert bogue["water_slugs"] == ["bogue-sound-nc"] and bogue["raw"]["_point_extent_only"] is True
+    assert pa70["PA-70-2026:core-sound-a-portion-of"]["raw"]["portion"] is True
+    assert "PA-70-2026:broad-creek-pamlico" in pa70
+    assert len(pa70) == 4 + 24
+
+
+def test_a_closure_whose_effective_field_gives_only_its_time_is_a_closure_never_a_reopening():
+    recs, meta = N.build({0: P0_1129}, T29, [])
+    assert "PA-69-2026" not in [u["id"] for u in meta["unread"]]
+    t = by_id(recs)["PA-69-2026:tubbs-inlet"]
+    assert t["status"] == "advisory_active" and t["started_at"] == "2026-11-22T07:55:00-05:00"
+    assert t["raw"]["effective_kind_words"] is False
+    # the same bare form never makes a reopening: a reopening ends closures, so it needs DMF's own words
+    page = edit(P0_1129, "This proclamation closes the following areas in Brunswick County: Tubbs Inlet",
+                "This proclamation returns the following areas to normal closure boundaries: Tubbs Inlet")   # invented
+    page = page.replace(", Ocean Isle Beach, Shallotte River, Shallotte Inlet, Lockwoods Folly River, and Lockwoods "
+                        "Folly Inlet.", ".", 1)
+    recs, meta = N.build({0: page}, T29, [])
+    assert [u["id"] for u in meta["unread"]] == ["PA-69-2026"]
+
+
+def test_a_temporary_opening_is_left_out_and_ends_nothing():
+    recs, meta = N.build({0: P0_1129}, T29, [])
+    assert meta["unread"] == [] and meta["left_out"]["temporary_opening"] == ["PA-68-2026"]
+    assert not any(k.startswith("PA-68-2026") for k in by_id(recs))
+    prev = [r for r in N.build({0: P0_1129}, T29, [])[0]]
+    closure = dict(prev[0], source_record_id="PA-60-2026:harlowe-creek-a-portion-of", status="advisory_active",
+                   raw={**prev[0]["raw"], "area_key": "harlowe creek", "portion_words": "a portion of",
+                        "year": 2026, "number": 60, "resolved_counties": ["Carteret"]})
+    recs, _ = N.build({0: P0_1129}, T29, [closure])
+    assert by_id(recs)["PA-60-2026:harlowe-creek-a-portion-of"]["status"] == "advisory_active"
+
+
+def test_an_unread_row_fails_three_runs_then_stands_and_health_stays_false(run_nc):
+    first = as_last(P0_1129).replace("Shellfish Temporary Opening effective", "Shellfish Temporary Gate effective")  # invented
+    codes = [run_nc([first], f"2026-11-30T0{h}:00:00Z") for h in range(4)]
+    assert [c for c, _ in codes] == [1, 1, 0, 0]
+    doc = codes[-1][1]
+    assert doc["ok"] is False and [u["id"] for u in doc["meta"]["unread"]] == ["PA-68-2026"]
+    assert doc["meta"]["gap_ledger"]["PA-68-2026"]["runs"] == 4
+    (b,) = doc["meta"]["barriers"]
+    assert b["barrier"] == "proclamation in a wording we do not read yet" and b["items"][0]["label"] == "PA-68-2026"
+    assert "documents" not in b
+    # a second unread row is new: the run fails again
+    second = first.replace("Shellfish Temporary Closures effective at 7:40", "Shellfish Temporary Closures effective when results allow, 7:40")  # invented
+    code, doc = run_nc([second], "2026-11-30T05:00:00Z")
+    assert code == 1 and doc["meta"]["new_gaps"] == 1

@@ -129,7 +129,7 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
         write_json(retry_path, retries)
     return {'partitions': available, 'pending': pending, 'failures': failures,
             'complete': not pending and not failures, 'replay': bool(file_dir or from_raw),
-            'requested_partitions': len(jobs)}
+            'requested_partitions': len(jobs), 'reads': reads}
 
 
 def rows_of(snapshot):

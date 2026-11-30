@@ -74,9 +74,22 @@ Cadence
   (2020Q1; older reports use earlier layouts and are listed in meta.not_read, not failed); --refresh reads every due
   quarter again.
 
-Exit code: the hourly run exits 1 while anything is unread. --backfill exits 0 when the list was read and at least
-  one month is read (the unread months are named in meta.unread, the error and the output line, and health stays
-  false), and 1 when the list was not read or no month was read (backfill_exit).
+Exit code: each unread month and each quarter whose fetch failed is a gap counted in meta.gap_ledger
+  (ingest/standing_gaps.py) and listed in meta.barriers. The hourly run exits 1 while a gap is new or its cause
+  changed, and 0 once every gap stands: a month whose Table 2-7 lies on pages with no text layer (glyph codes, fonts
+  with no Unicode map: confirmed at the source) from the run after it was first listed; any other unread month (a
+  changed header, a date that is not a calendar day, a note that cannot be tied) once it has been unread for the same
+  reason in three consecutive runs. "No text layer" is judged on the month's own stretch of the report (the pages
+  between the nearest pages with text that name the month before and the month after): a run of at least
+  SECTION_PAGES pages without text there, and no page with text there that holds Table 2-7; a blank cover page or
+  blank pages elsewhere in the quarter are no evidence (the month is then table-not-found, the reader's own gap).
+  Health is true only when every gap stands and is confirmed at the source. A list that cannot be read exits 1.
+  --backfill follows the same verdict (a new unread month exits 1 even when other months were read) and also exits
+  1 when no month was read; the unread months are named in meta.unread, the error and the output line, and the
+  history read is saved either way (backfill_exit).
+Attachments: pages of an attached EPA Sewer Overflow and Bypass Event Report (NPDES form 6100-043, filed for a dry
+  weather overflow) between Table 2-7 and section 4 are not part of the section and do not count toward its page
+  limit (February 2024: six form pages, section 4 on the seventh page after Table 2-7).
 
 Run from pipeline/: python -m ingest.dc_water_cso_quarterly [--backfill] [--refresh] [--file report.pdf --quarter 2026Q3]
 """
@@ -96,6 +109,7 @@ import common
 from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
+from ingest import standing_gaps as G
 
 SOURCE_ID = "dc-water-cso-quarterly"
 REGISTRY_ID = "dc-dcwater-cso-quarterly-reports"
@@ -114,6 +128,9 @@ REREAD_DAYS = 30
 INDEX_EVERY_H = 24
 MAX_INDEX_PAGES = 40
 SECTION_PAGES = 4         # Table 2-7's page, its notes, section 3 and section 4's heading
+ATTACHMENT_PAGES = 12     # at most this many pages of an attached EPA event report form inside a section
+# the first page of an attached EPA Sewer Overflow and Bypass Event Report (the form's own title or number)
+EPA_FORM = re.compile(r"Sewer\s+Overflow\s+and\s+Bypass\s+Event\s+Report|NPDES\s+FORM\s+6100-043", re.I)
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                "November", "December"]
 
@@ -150,6 +167,7 @@ FOOTNOTES = r"(?:\s*\d{1,2}(?:\s*,\s*\d{1,2})*)?"
 UNKNOWN_ROW = re.compile(r"^\s*(?:Outfall\s+Structure\s+\w+|\d{1,3}\s*[A-Za-z]?(?:\s*\([^)]*\))?(?:\d{1,2}(?:\s*,\s*\d{1,2})*)?)"
                          r"\s+(?:\d{1,2}/\d{1,2}/\d{2}|None\b)", re.I)
 GLYPHS = re.compile(r"(?:^|(?<=\s))/i?\d+(?=\s|/|$)", re.M)
+TABLE_2_7 = re.compile(r"Table\s+2-7\b", re.I)
 REPORT_FOR = re.compile(r"Report\s+for\s+(" + "|".join(MONTH_NAMES) + r")\s+(\d{4})", re.I)
 NOTE = re.compile(r"(?m)^\s*(\d{1,2})\.\s+(?=[A-Z][a-z]|A\b)")     # a numbered note; never "3. DRY WEATHER"
 DENIAL = re.compile(r"\b(?:was|were|is)\s+not\s+(?:an?\s+)?overflows?\s+(?:to|into)\s+the\s+(?:river|receiving\s+water)|"
@@ -246,10 +264,19 @@ def month_sections(pages: list[str]) -> dict[str, tuple[int, str]]:
         month = _page_month(p)
         if month is None or month in out:
             continue
-        # the section runs over the following pages of the same month (notes, section 3) to section 4's heading
-        parts, text = [], None
-        for j in range(i, min(i + SECTION_PAGES, len(pages))):
+        # the section runs over the following pages of the same month (notes, section 3) to section 4's heading; the
+        # pages of an attached EPA event report form (its first page names the form; the following ones carry no
+        # page header of the monthly report) are passed over and do not count
+        parts, text, own, attached, j = [], None, 0, 0, i
+        while j < len(pages) and own < SECTION_PAGES:
             pj = pages[j]
+            if j > i and not no_text_layer(pj) and (EPA_FORM.search(pj) or (attached and _page_month(pj) is None)):
+                attached += 1
+                if attached > ATTACHMENT_PAGES:
+                    break
+                j += 1
+                continue
+            attached = 0 if j == i or _page_month(pj) == month else attached
             if j > i and (no_text_layer(pj) or HEADER.search(pj) or _page_month(pj) not in (None, month)):
                 break
             cut = SECTION_END.search(pj)
@@ -257,6 +284,8 @@ def month_sections(pages: list[str]) -> dict[str, tuple[int, str]]:
                 text = "\n".join(parts + [pj[:cut.start()]])
                 break
             parts.append(pj)
+            own += 1
+            j += 1
         out[month] = (i + 1, text)
     return out
 
@@ -447,6 +476,41 @@ def structure_table(pages: list[str]) -> dict[str, str] | None:
     return {s: (next(iter(v)) if len(v) == 1 else None) for s, v in seen.items()}
 
 
+def month_span(pages: list[str], month: str) -> tuple[int, int]:
+    """(first, end) page indexes where a month's section can lie: after the last page with a text layer that names an
+    earlier month in its page header ("Report for August 2026"), before the first such page that names a later one."""
+    lo, hi = 0, len(pages)
+    for i, p in enumerate(pages):
+        pm = None if no_text_layer(p) else _page_month(p)
+        if pm is None or pm == month:
+            continue
+        if pm < month:
+            lo = max(lo, i + 1)
+        else:
+            hi = min(hi, i)
+    return lo, hi
+
+
+def pages_without_text_of(pages: list[str], month: str) -> tuple[int, int] | None:
+    """(first, last) page numbers of the longest run of pages with no text layer where the month's section can lie
+    (month_span), when that run is evidence that the month's Table 2-7 lies on pages that cannot be read: at least
+    SECTION_PAGES pages long, and no page with a text layer in the month's stretch holds Table 2-7 (its caption or its
+    header). Otherwise None: a blank cover page or a few blank pages anywhere in the quarter are no such evidence, and
+    a Table 2-7 on a page with text is the reader's to read (review 2026-11-30, P1)."""
+    lo, hi = month_span(pages, month)
+    if any(not no_text_layer(p) and (TABLE_2_7.search(p) or HEADER.search(p)) for p in pages[lo:hi]):
+        return None
+    best, start = None, None
+    for i in range(lo, hi + 1):
+        if i < hi and no_text_layer(pages[i]):
+            start = i if start is None else start
+            continue
+        if start is not None and (best is None or i - start > best[1] - best[0] + 1):
+            best = (start + 1, i)
+        start = None
+    return best if best and best[1] - best[0] + 1 >= SECTION_PAGES else None
+
+
 def parse_report(pages: list[str], year: int, q: int) -> dict:
     sections = month_sections(pages)
     blank = sum(1 for p in pages if no_text_layer(p))
@@ -459,10 +523,18 @@ def parse_report(pages: list[str], year: int, q: int) -> dict:
         elif month in sections:
             page, text = sections[month]
             months[month] = {**parse_month(text, month), "page": page}
+        elif (run := pages_without_text_of(pages, month)) is not None:
+            # the month's own stretch of the report has no text layer: the cause is confirmed at the source
+            months[month] = {"status": "unread", "page": None, "cause": "no-text-layer",
+                             "pages_without_text": list(run),
+                             "reason": (f"{month}: Table 2-7 not found on a page with a text layer: pages {run[0]} to "
+                                        f"{run[1]}, where this month's section lies, have none (their fonts carry no "
+                                        "Unicode map, or they hold no text)")}
         else:
-            months[month] = {"status": "unread", "page": None,
-                             "reason": (f"{month}: Table 2-7 not found on a page with a text layer ({blank} of "
-                                        f"{len(pages)} pages have none: their fonts carry no Unicode map)")}
+            months[month] = {"status": "unread", "page": None, "cause": "table-not-found",
+                             "reason": (f"{month}: Table 2-7 not found where this month's section lies (no table "
+                                        f"this reader knows; {blank} of {len(pages)} pages of the report have no "
+                                        "text layer, none of them where this month lies)")}
     return {"months": months, "structures": structure_table(pages), "pages": len(pages), "pages_without_text": blank,
             "parser_version": PARSER_VERSION}
 
@@ -505,7 +577,8 @@ def read_quarter(state: dict, entry: dict, content: bytes | None, at: str, error
             if new["status"] != "read":
                 problems.append(new["reason"])
                 if old.get("status") == "read":
-                    months[m] = {**old, "reread_failed": {"at": at, "sha256": sha, "reason": new["reason"]}}
+                    months[m] = {**old, "reread_failed": {"at": at, "sha256": sha, "reason": new["reason"],
+                                                          **({"cause": new["cause"]} if new.get("cause") else {})}}
                 else:
                     months[m] = new
                 continue
@@ -653,6 +726,12 @@ def _age_days(now: str, then: str | None) -> float:
         return float("inf")
 
 
+def unjudged(month: dict) -> bool:
+    """A month whose Table 2-7 was not found, read before its cause was judged on the pages where it lies."""
+    return (isinstance(month, dict) and month.get("status") != "read" and not month.get("cause")
+            and "Table 2-7 not found on a page with a text layer" in str(month.get("reason") or ""))
+
+
 def due(state: dict, listed: list[dict], now: str, refresh: bool = False) -> list[dict]:
     """The quarters to fetch (see the module docstring)."""
     reps = state.get("reports") or {}
@@ -666,6 +745,9 @@ def due(state: dict, listed: list[dict], now: str, refresh: bool = False) -> lis
             continue
         unread = any(m.get("status") != "read" or m.get("reread_failed") for m in (rep.get("months") or {}).values()) \
             or e["quarter"] in (state.get("pending") or {})
+        if any(unjudged(m) for m in (rep.get("months") or {}).values()):
+            out.append(e)           # once: a month left unread by the quarter-wide count, judged on its own pages
+            continue
         last = max([a.get("read_at") or "" for a in rep.get("attempts") or []] or [""])
         if (e["quarter"] in newest or unread) and _age_days(now, last) >= REREAD_DAYS:
             out.append(e)
@@ -698,6 +780,51 @@ def read_index(backfill: bool) -> tuple[list[dict], list[dict]]:
     return listed, odd
 
 
+def gap_cause(reason: str, entry: dict | None = None) -> str:
+    """The stable class of an unread month's or a pending quarter's reason, for the standing-gap ledger. entry: the
+    month's state entry; its cause, judged on the pages where the month lies (parse_report), wins. A month whose
+    Table 2-7 was not found and that carries no such judgement (read before 2026-11-30, when the count of pages
+    without text across the whole quarter was taken as the cause) is not a claim about its own pages: table-not-found,
+    and its quarter is read again (due)."""
+    if isinstance(entry, dict) and (entry.get("cause") or (entry.get("reread_failed") or {}).get("cause")):
+        return str(entry.get("cause") or entry["reread_failed"]["cause"])
+    r = reason or ""
+    if "Table 2-7 not found" in r:
+        return "table-not-found"
+    if "password" in r.lower():
+        return "password"
+    if "runs onto a page that cannot be read" in r:
+        return "section-end"
+    if "not a calendar day" in r:
+        return "bad-date"
+    if re.search(r"\bnote\b", r):
+        return "note-unresolved"
+    if "header" in r:
+        return "changed-header"
+    m = re.search(r"\bHTTP (\d{3})\b", r)
+    if m:
+        return f"http-{m.group(1)}"
+    if "not fetched" in r:
+        return "fetch-failed"
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"^\d{4}-\d{2}:\s*", "", r).lower()).strip("-")[:40] or "unread"
+
+
+GAP_WORDS = {
+    "no-text-layer": ("report pages with no text layer",
+                      "The month's Table 2-7 lies on report pages with no text layer (their fonts carry no character "
+                      "map), so we cannot read its overflows."),
+    "password": ("report locked with a password", "The report file is locked with a password, so we cannot read it."),
+}
+
+
+def month_gap(month: str, reason: str, rep: dict | None) -> dict:
+    cause = gap_cause(reason, ((rep or {}).get("months") or {}).get(month))
+    barrier, words = GAP_WORDS.get(cause, ("report month we do not read yet",
+                                           "We do not read this month's Table 2-7 yet, so its overflows are not shown."))
+    return {"key": month, "url": (rep or {}).get("url"), "cause": cause, "barrier": barrier, "unit": "month",
+            "source_side": cause in GAP_WORDS or cause in ("http-404", "http-410"), "label": month, "reason": words}
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     at = now_iso()
@@ -712,7 +839,9 @@ def main(argv=None) -> int:
         entry = {"quarter": quarter_key(y, q), "year": y, "q": q, "url": url,
                  "published": argv[argv.index("--published") + 1] if "--published" in argv else None}
         read_quarter(state, entry, Path(argv[argv.index("--file") + 1]).read_bytes(), at)
-    elif backfill or refresh or _age_days(at, state.get("index_read_at")) * 24 >= INDEX_EVERY_H:
+    elif backfill or refresh or _age_days(at, state.get("index_read_at")) * 24 >= INDEX_EVERY_H or any(
+            unjudged(mv) for rep in (state.get("reports") or {}).values() for mv in (rep.get("months") or {}).values()):
+        # (a month left unread by the quarter-wide count of pages without text is judged again at once: due)
         try:
             listed, odd = read_index(backfill)
             state["index_read_at"] = at
@@ -731,7 +860,8 @@ def main(argv=None) -> int:
             read_quarter(state, e, content, at, err)
     write_json(STATE_PATH, state)
     recs = records(state)
-    held = retained(read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}, state)
+    prev_doc = read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
+    held = retained(prev_doc, state)
     recs += held
     dups = link_duplicates(recs, echo_rows())
     unread = unread_months(state)
@@ -759,32 +889,50 @@ def main(argv=None) -> int:
                             "overflow is one of its outfall's counted occurrences"),
             "cadence": (f"the list at most every {INDEX_EVERY_H} hours; a new report once; the newest two and any "
                         f"report with an unread month again every {REREAD_DAYS} days")}
-    path = write_events(SOURCE_ID, recs, ok=not errors, error="; ".join(errors) or None, meta=meta,
-                        partial=bool(errors))
+    month_of = {m: rep for rep in reps.values() for m in (rep.get("months") or {})}
+    gaps = [month_gap(m, why, month_of.get(m)) for m, why in sorted(unread.items())]
+    gaps += [{**month_gap(k, v.get("reason"), reps.get(k)), "unit": "document", "label": f"Report {k}"}
+             for k, v in sorted((state.get("pending") or {}).items())]
+    if list_failed:     # the list not read: the ledger stays as the last read left it
+        verdict = None
+        for k in (G.LEDGER, "barriers"):
+            if (prev_doc.get("meta") or {}).get(k) is not None:
+                meta[k] = prev_doc["meta"][k]
+    else:
+        prev_unread = (prev_doc.get("meta") or {}).get("unread") or {}
+        verdict = G.reconcile(prev_doc.get("meta"), gaps, at, legacy_seen=prev_doc.get("fetched_at"),
+                              legacy={m: gap_cause(why, ((month_of.get(m) or {}).get("months") or {}).get(m))
+                                      for m, why in prev_unread.items() if isinstance(why, str)})
+        meta.update(G.meta_fields(verdict))
+    healthy = not errors or (verdict is not None and not list_failed and verdict.health_ok)
+    # every gap standing at the source: a healthy read, the months named in meta.unread and meta.barriers
+    path = write_events(SOURCE_ID, recs, ok=healthy, error=None if healthy else "; ".join(errors) or None, meta=meta,
+                        partial=not healthy)
     print(f"{SOURCE_ID}: {len(recs)} dated overflows from {len(reps)} quarters ({len(unread)} months unread, "
           f"{dups} linked to EPA rows) -> {path}")
-    return backfill_exit(errors, backfill, list_failed, reps, unread, state.get("pending") or {})
+    return backfill_exit(errors, backfill, list_failed, reps, unread, state.get("pending") or {}, verdict)
 
 
 def backfill_exit(errors: list[str], backfill: bool, list_failed: bool, reps: dict, unread: dict,
-                  pending: dict | None = None) -> int:
-    """The exit code. The hourly run: 1 while anything is unread (health false). --backfill: 0 when the list was read
-    and the history saved holds at least one month read, the unread months named in the events file (ok false,
-    meta.unread) and on this line, so the refresh's one-time backfill loads what can be read; 1 when the read itself
-    failed (the list not read, or no month read at all: a changed layout, or a list with no report from
-    FIRST_QUARTER on). A quarter whose fetch or read failed after an earlier read is named from meta.pending."""
+                  pending: dict | None = None, verdict: G.Verdict | None = None) -> int:
+    """The exit code. A list that cannot be read: 1 (the ledger stays as the last read left it). Otherwise the
+    ledger's verdict decides, in the hourly run and in --backfill alike: 0 when every unread month and pending quarter
+    stands, 1 while one is new, changed its cause or is not yet standing (review 2026-11-30, P2: one month read no
+    longer passes a backfill with a new unread month). --backfill also exits 1 when no month was read at all (a changed
+    layout, or a list with no report from FIRST_QUARTER on); the months and quarters not read are named in the events
+    file (meta.unread, meta.pending, meta.barriers) and on this line, and the history read is saved either way."""
     read_any = any(mv.get("status") == "read" for v in reps.values() for mv in (v.get("months") or {}).values())
     if backfill and (list_failed or not read_any):
         if not errors:
             print(f"{SOURCE_ID}: backfill read no month", file=sys.stderr)
         return 1
-    if not errors:
-        return 0
-    if backfill:
-        print(f"{SOURCE_ID}: backfill saved; not read (named in meta.unread and meta.pending, health false until "
-              "read): " + ", ".join(sorted(unread) + sorted(pending or {})), file=sys.stderr)
-        return 0
-    return 1
+    if backfill and errors:
+        print(f"{SOURCE_ID}: backfill saved; not read (named in meta.unread and meta.pending): "
+              + ", ".join(sorted(unread) + sorted(pending or {}))
+              + (f" ({verdict.summary()})" if verdict is not None else ""), file=sys.stderr)
+    if list_failed or verdict is None:
+        return 1 if errors else 0
+    return verdict.exit_code
 
 
 if __name__ == "__main__":

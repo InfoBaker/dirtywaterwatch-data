@@ -3,6 +3,18 @@
 A date is never expanded to a clock time. Site-days merge only when the source
 supplies an incident identity. Scanned tables use hash-bound reviewed rows; a
 changed scan is a review error and leaves previously read history standing.
+
+Standing gaps (2026-11-29; refresh 46313967645 exited 1 on every run with 80 read errors). Every document or index
+page that cannot be read is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in meta.barriers
+with its address, reason and first sighting. A cause confirmed at the source (an address that answers 404 or 410, a
+browser check page where an index or a report should be, a web page or another file where a PDF is listed) stands
+from the run after it is first listed; a cause of the reader's own (a table it does not find, a layout it does not
+read, a changed scan awaiting review, a time limit) once the same item has failed for the same reason in three
+consecutive runs. A document whose catalog entry notes a blank table stands at once when its table is not found. The
+run exits 0 when every gap stands and 1 when a gap is new or its cause changed; an index not checked, a document
+still to read within the run budget, rows lost from the state, or a stop signal still exit 1. Superseded cumulative
+editions and the catalog's coverage notes are listed in meta.coverage_gaps and never fail the run. Health is true
+only when every gap stands and is confirmed at the source.
 """
 from __future__ import annotations
 import argparse
@@ -24,8 +36,9 @@ from urllib.parse import urljoin, unquote, urlsplit, urlunsplit, parse_qsl, urle
 from zoneinfo import ZoneInfo
 import requests
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, error_detail, error_text, now_iso, read_json,
-                    save_raw, write_events, write_json)
+                    save_raw, url_key, write_events, write_json)
 from ingest import oh_cso_history as H
+from ingest import standing_gaps as G
 from ingest.run_limits import DocumentTimeout, Stopped, hard_deadline, is_fetch_error, stop_on_term
 
 SOURCE_ID = 'oh-operator-sso-reports'
@@ -34,6 +47,11 @@ STATE_PATH = BUILD_DIR / 'oh-operator-sso-reports-state.json'
 ZONE = ZoneInfo('America/New_York')
 DATE = r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}'
 NO_WATER = {'none','n/a','na','no water','ground','basement','no receiving water'}
+# a browser check page (bot detection) in place of an index or a report: recorded as a barrier, never passed. Orrville's
+# and Wooster's archive hosts answer "One moment, please... Please wait while your request is being verified" with a
+# script that reloads the page (read 2026-11-29)
+BROWSER_CHECK = re.compile(r'Just a moment|Checking your browser|Enable JavaScript and cookies|One moment, please|'
+                           r'request is being verified', re.I)
 
 
 def stamp(date, clock=None):
@@ -419,6 +437,12 @@ def parse_document(content, document, now, extract=None):
         rows=normalize(document['observations'],operator,url,now)
         for r in rows:r['raw'].update(document_sha256=digest,extraction=document.get('method','Reviewed source table'), review_issues=r['raw'].get('review_issues',[])+document.get('review_issues',[]), report_period=document.get('report_period',''))
         return rows
+    if not content.startswith(b'%PDF'):
+        head=content[:131072].decode('utf-8',errors='replace')
+        if BROWSER_CHECK.search(head):
+            raise ValueError('SSO report address answers a browser check (bot detection), not the report')
+        if re.search(r'<html\b|<!doctype\s+html',head,re.I):
+            raise ValueError('SSO report address serves a web page, not a PDF')
     if document.get('format')=='reviewed':
         raise ValueError('SSO scanned document changed; reviewed table must be updated')
     if not content.startswith(b'%PDF'):raise ValueError('SSO report response is not a PDF')
@@ -1118,7 +1142,7 @@ def collect_documents(catalog,path,now,session=None,*,pause=True,hours=None,time
                     else:
                         response.raise_for_status()
                         text=response.content.decode('utf-8',errors='replace')
-                        if re.search(r'Just a moment|Checking your browser|Enable JavaScript and cookies',text,re.I):
+                        if BROWSER_CHECK.search(text):
                             raise ValueError('Operator report index answered with a browser check')
                         parser=_Links();parser.feed(text);discovered=[]
                         for href,label in parser.links:
@@ -1226,6 +1250,78 @@ def combine(rows, *, include_negatives=False):
                   key=lambda r:r['event_id'])
 
 
+def gap_cause(error):
+    """The stable class of a document's or an index page's read error, for the standing-gap ledger."""
+    e = str(error or '')
+    if re.search(r'browser check|bot check', e, re.I):
+        return 'bot-check'
+    if 'serves a web page, not a PDF' in e:
+        return 'html-not-pdf'
+    if 'response is not a PDF' in e:
+        return 'not-a-pdf'
+    m = re.search(r'\bHTTP (\d{3})\b', e)
+    if m:
+        return f'http-{m.group(1)}'
+    if re.search(r'^(?:\w*(?:Connection|Timeout|SSL|ProxyFetch|ChunkedEncoding)\w*)\b', e) or 'not fetched' in e:
+        return 'fetch-failed'
+    if 'reviewed table must be updated' in e:
+        return 'reviewed-changed'
+    if 'absent or image-only' in e:
+        return 'table-absent'
+    if 'no readable events' in e:
+        return 'no-events'
+    if 'no matching report links' in e:
+        return 'index-no-links'
+    if e.startswith('Not read:') or 'longer than its limit' in e:
+        return 'timeout'
+    return 'layout'
+
+
+SOURCE_SIDE = {'bot-check', 'html-not-pdf', 'not-a-pdf', 'http-404', 'http-410'}
+GAP_WORDS = {
+    'bot-check': ('browser check (bot detection)',
+                  'The address answers a browser check page instead of the report. We do not pass such checks.'),
+    'html-not-pdf': ('web page where a PDF is listed', 'The address serves a web page, not the report.'),
+    'not-a-pdf': ('file that is not the report PDF', 'The address serves a file that is not the report PDF.'),
+    'http-404': ('address answers 404 (not found)', 'The address answers that the report is not there.'),
+    'http-410': ('address answers 410 (gone)', 'The address answers that the report was removed.'),
+    'reviewed-changed': ('changed scan awaiting review',
+                         'The scanned report changed after we checked our reading of it. The earlier reading stands '
+                         'until the new copy is checked.'),
+    'table-absent': ('report with no table we can read',
+                     'We find no overflow table we can read in this report; its tables may be scanned images.'),
+    'no-events': ('report with no table we can read',
+                  "The report's overflow table holds no dated rows and no statement of zero overflows."),
+    'timeout': ('report not read within its time limit', 'The report took longer than its time limit to read.'),
+    'fetch-failed': ('report not fetched', 'The report could not be fetched; the next runs try again.'),
+    'index-no-links': ('operator page we do not read yet',
+                       'The page that lists the operator\'s reports no longer shows report links we recognize.'),
+    'layout': ('report in a layout we do not read yet', 'We do not read this report\'s table layout yet.'),
+    'review-issue': ('rows held for review', 'Some rows of this report are held for review and not shown.'),
+}
+
+
+def standing_gap(url, error, document=None, *, index=False, cause=None):
+    """One unread document or index page as a standing-gap entry (ingest/standing_gaps.py)."""
+    cause = cause or gap_cause(error)
+    if cause.startswith('http-') and cause not in GAP_WORDS:
+        words = ('report not fetched', 'The report could not be fetched; the next runs try again.')
+    else:
+        words = GAP_WORDS.get(cause, GAP_WORDS['layout'])
+    barrier, reason = words
+    if index and cause not in SOURCE_SIDE:
+        barrier, reason = 'operator page we could not read', 'The page that lists the operator\'s reports could not be read.'
+    op = (document or {}).get('operator') or {}
+    gap = {'key': url, 'url': url, 'cause': cause, 'barrier': barrier, 'reason': reason,
+           'source_side': cause in SOURCE_SIDE, 'unit': 'page' if index else 'document',
+           'label': (f"{op.get('name') or op.get('id')}: " if op else '') + ((document or {}).get('report_period') or
+                                                                            ('report index' if index else 'report'))}
+    # a catalog entry that notes the document holds no readable table (reviewed when the catalog was built)
+    if document and document.get('note') and cause in ('table-absent', 'no-events'):
+        gap['recorded'] = True
+    return gap
+
+
 def run(catalog=None, state_path=STATE_PATH, out=None, now=None, session=None, *, force=False,
         budget=RUN_BUDGET_S, clock=time.monotonic, pause=True):
     """One hourly run within its budget, index checks included; the events file is written however the run ends
@@ -1239,7 +1335,9 @@ def run(catalog=None, state_path=STATE_PATH, out=None, now=None, session=None, *
     if hasattr(session, 'headers'):
         session.headers.update(HEADERS)
     index_meta = {'indexes': [], 'errors': {}, 'coverage_gaps': []}
+    previous = read_json(out_path, {}) or {}
     published = lambda: (read_json(out_path, {}) or {}).get('records') or []
+    documents = []
     try:
         documents, index_meta = collect_documents(
             catalog, state_path.with_name(state_path.stem + '-indexes.json'), now, session, pause=pause,
@@ -1264,6 +1362,25 @@ def run(catalog=None, state_path=STATE_PATH, out=None, now=None, session=None, *
     meta['review_issues'] = list({v['url']: v for v in issues}.values())
     still, late = meta.get('still_to_read') or [], meta.get('not_read') or {}
     unchecked = meta.get('indexes_unchecked') or []
+    # the gaps: documents and index pages not read, documents over their time limit, documents with rows held for
+    # review; counted against the previous run's ledger (ingest/standing_gaps.py)
+    by_url = {d['url']: d for d in documents}
+    index_op = {i['url']: {'operator': {k: v for k, v in op.items() if k not in ('documents', 'indexes')}}
+                for op in (catalog or {}).get('operators', []) for i in op.get('indexes', [])}
+    gaps = [standing_gap(u, why, by_url.get(u) or index_op.get(u), index=u in index_op and u not in by_url)
+            for u, why in errors.items()]
+    gaps += [standing_gap(u, why, by_url.get(u), cause='timeout') for u, why in late.items() if u not in errors]
+    gaps += [standing_gap(v['url'], None, by_url.get(v['url']), cause='review-issue') for v in meta['review_issues']
+             if v['url'] not in errors and v['url'] not in late]
+    prev_meta = previous.get('meta') or {}
+    # the previous file's errors are keyed by host and file name (common.public_meta_errors)
+    prev_errors = {k: why for k, why in (prev_meta.get('errors') or {}).items() if isinstance(why, str)}
+    legacy = {g['url']: gap_cause(prev_errors[url_key(g['url'])]) for g in gaps if url_key(g['url']) in prev_errors}
+    legacy.update({u: 'timeout' for u in (prev_meta.get('not_read') or {}) if u not in legacy})
+    legacy.update({v.get('url'): 'review-issue' for v in prev_meta.get('review_issues') or []
+                   if isinstance(v, dict) and v.get('url') not in legacy})
+    verdict = G.reconcile(prev_meta, gaps, now, legacy=legacy, legacy_seen=previous.get('fetched_at'))
+    meta.update(G.meta_fields(verdict))
     parts = []
     if unchecked:
         parts.append(f'{_plural(len(unchecked), "index page")} not checked')
@@ -1277,19 +1394,22 @@ def run(catalog=None, state_path=STATE_PATH, out=None, now=None, session=None, *
     if meta.get('rows_missing'):
         parts.append(f'{_plural(len(meta["rows_missing"]), "document")} lost its saved rows and the last published '
                      'events do not hold them')
-    if errors or meta['review_issues'] or meta.get('coverage_gaps'):
-        parts.append('Some operator reports could not be read')
     if meta.get('stopped'):
         parts.append(meta['stopped'])
+    hard = bool(parts)          # progress or state problems: the run fails whatever the gaps
+    if verdict.problems():
+        parts.append('Some operator reports could not be read: ' + '; '.join(verdict.problems()[:20]))
+    elif gaps and not verdict.health_ok:
+        parts.append(f'{_plural(len(gaps), "operator report")} we do not read yet (standing gaps)')
     meta['run_seconds'] = round(clock() - started, 1)
     meta['run_budget_s'] = budget
     incomplete = bool(parts)
     path = write_events(SOURCE_ID, rows, ok=not incomplete, partial=bool(incomplete and rows),
                         error='; '.join(parts) or None, meta=meta, path=out)
-    print(f'{SOURCE_ID}: {len(rows)} records, {len(errors)} errors, {len(late)} not read in time, '
-          f'{len(still)} still to read, {len(unchecked)} indexes not checked ({meta["run_seconds"]:.0f} s) -> {path}',
-          flush=True)
-    return int(incomplete)
+    print(f'{SOURCE_ID}: {len(rows)} records, {len(errors)} errors ({verdict.summary()}), {len(late)} not read in '
+          f'time, {len(still)} still to read, {len(unchecked)} indexes not checked ({meta["run_seconds"]:.0f} s) -> '
+          f'{path}', flush=True)
+    return 1 if hard else verdict.exit_code
 
 
 def main(argv=None):

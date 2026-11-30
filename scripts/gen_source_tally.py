@@ -980,7 +980,11 @@ def render(inp: Inputs, now: datetime) -> tuple[str, dict]:
             if inside:
                 s.append("\nBarriers inside collected feeds:")
                 for d, b in inside:
-                    count = f" ({n(b['documents'])} documents)" if isinstance(b.get("documents"), int) else ""
+                    # first_seen: the first run that listed the barrier (ingest/standing_gaps.py's ledger)
+                    since = (f"since {b['first_seen'][:10]}" if isinstance(b.get("first_seen"), str)
+                             and re.match(r"\d{4}-\d{2}-\d{2}", b["first_seen"]) else "")
+                    parts = [f"{n(b['documents'])} documents" if isinstance(b.get("documents"), int) else "", since]
+                    count = f" ({', '.join(x for x in parts if x)})" if any(parts) else ""
                     note = f": {clip(scrub(b.get('note')), 240)}" if b.get("note") else ""
                     s.append(f"- {clip(scrub(d['name']), 70)}: {clip(scrub(b['barrier']), 60)}{count}{note}")
         else:

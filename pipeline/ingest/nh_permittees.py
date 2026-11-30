@@ -10,7 +10,13 @@ supplemental one within 24 hours. Four permittees publish something parseable:
    (min) for CSO 002-009 and 014. Parsed with the pure-Python reader in ingest/nh_pdftext.py
    (pdfplumber/pdftotext are not installed) by column position. One record per date and outfall
    with flow > 0 or a duration: cso, ended, started_at = the date (time_precision day),
-   ended_at null (only the duration is given; raw.duration_min keeps it), volume in MG.
+   ended_at null (only the duration is given; raw.duration_min keeps it), volume in MG. data/rules.json
+   unresolved.day_start_caution (source nh-permittees) gives a record with a date, no time and no end (Nashua's rows,
+   Exeter's rows with no time) the site's caution for 72 hours from the start of that day.
+   The layout of 2026-11 (read 2026-11-29) is read too: each outfall heads two columns ("CSO 002" and its name
+   twice), the year stands on its own line, dates are written out ("April 14, 2026"), an empty cell reads "None",
+   and the tables start in 2019. A record of an earlier read that the PDF no longer lists is kept
+   (raw.not_in_current_pdf: the first read that did not list it), never dropped by its absence.
 2. Manchester (NH0100447), CSO Discharge Notification page (DNN announcements module)
    https://www.manchesternh.gov/Departments/Sewer-and-Stormwater/CSO/CSO-Discharge-Notification
    Only about the 10 latest posts are shown, so items are snapshotted by item id and kept across
@@ -29,7 +35,8 @@ supplemental one within 24 hours. Four permittees publish something parseable:
    a scanned memo PDF (daily detail, not text: not parsed). One record per month and outfall with
    volume > 0: cso, ended, started_at = first of the month, time_precision month.
 4. Exeter (NH0100871), Combined Sewer & Sanitary Sewer Overflows page
-   https://www.exeternh.gov/publicworks/combined-sewer-sanitary-sewer-overflows
+   https://www.exeternh.gov/425/Combined-Sewer-Sanitary-Sewer-Overflows (the town's new site; the page was at
+   /publicworks/combined-sewer-sanitary-sewer-overflows until 2026-11)
    CSO table (outfall 003, Clemson Pond tide gate to the Squamscott), SSO table (street
    locations) and "Non-disinfected Discharge" paragraphs (WWTP outfall 001 -> plant_bypass).
    Date, total gallons, description; times and durations are taken from the description when
@@ -76,7 +83,8 @@ URLS = {
     "nashua": "https://www.nashuanh.gov/DocumentCenter/View/11049",
     "manchester": "https://www.manchesternh.gov/Departments/Sewer-and-Stormwater/CSO/CSO-Discharge-Notification",
     "portsmouth": "https://www.portsmouthnh.gov/publicworks/wastewater/combined-sewer-overflows-cso",
-    "exeter": "https://www.exeternh.gov/publicworks/combined-sewer-sanitary-sewer-overflows",
+    # the town's new site (2026-11): the old address answers the site's Custom404 page (checked 2026-11-29)
+    "exeter": "https://www.exeternh.gov/425/Combined-Sewer-Sanitary-Sewer-Overflows",
 }
 PERMITTEES = {
     "nashua": {"discharger_id": "nh-nashua-wastewater", "npdes_permit": "NH0100170",
@@ -222,6 +230,27 @@ def _day(d: date) -> str:
 
 # --------------------------------------------------------------------------- Nashua
 
+NASHUA_EMPTY = {"none", "-", "--", ""}
+
+
+def _nashua_day(text: str) -> date | None:
+    """'8/3/2026' (the layout before 2026-11) or 'August 3, 2026' (the layout of 2026-11) -> the date."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", text)
+    if m:
+        return date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
+    m = re.fullmatch(r"([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{4})", text)
+    if m and m.group(1).lower() in MONTHS:
+        return date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2)))
+    return None
+
+
+def _pairs(texts: list[str]) -> list[str] | None:
+    """['a', 'a', 'b', 'b'] -> ['a', 'b'] (a heading over two columns), else None."""
+    if len(texts) % 2 or texts[0::2] != texts[1::2]:
+        return None
+    return texts[0::2]
+
+
 def nashua(pdf: bytes, fetched_at: str) -> list[dict]:
     items = text_items(pdf)
     if not items:
@@ -229,15 +258,22 @@ def nashua(pdf: bytes, fetched_at: str) -> list[dict]:
     out, cols, year, cso_ids, names, want_names = [], None, None, None, {}, False
     for row in pdf_rows(items):
         texts = [i["text"].strip() for i in row]
-        if any(t.startswith("CSO ") for t in texts) and texts[0] == "Date":
-            cso_ids = [re.sub(r"\D", "", t).zfill(3) for t in texts if t.startswith("CSO ")]
+        heads = [t for t in texts if t.startswith("CSO ")]
+        if heads and (texts[0] == "Date" or len(heads) == len(texts)):
+            ids = [re.sub(r"\D", "", t).zfill(3) for t in heads]
+            cso_ids = _pairs(ids) if texts[0] != "Date" and _pairs(ids) else ids
             want_names = True
             continue
         if want_names:
             want_names = False
-            if cso_ids and len(texts) == len(cso_ids) and not re.match(r"\d", texts[0]):
-                names = dict(zip(cso_ids, texts))
-                continue
+            if cso_ids and texts and not re.match(r"\d", texts[0]):
+                given = texts if len(texts) == len(cso_ids) else _pairs(texts)
+                if given and len(given) == len(cso_ids):
+                    names = dict(zip(cso_ids, given))
+                    continue
+        if len(texts) == 1 and re.fullmatch(r"\d{4}", texts[0]):
+            year = texts[0]             # the layout of 2026-11: the year on its own line
+            continue
         if "Total Flow" in texts:
             starts = [i["x"] for i in row if i["text"].strip() in ("Total Flow", "Total Duration")]
             labels = [i["text"].strip() for i in row if i["text"].strip() in ("Total Flow", "Total Duration")]
@@ -247,12 +283,13 @@ def nashua(pdf: bytes, fetched_at: str) -> list[dict]:
             y = [t for t in texts if re.fullmatch(r"\d{4}", t)]
             year = y[0] if y else year
             continue
-        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", texts[0]) if texts else None
-        if not m or not cols:
+        d = _nashua_day(texts[0]) if texts else None
+        if not d or not cols:
             continue
-        d = date(int(m.group(3)), int(m.group(1)), int(m.group(2)))
         cells: dict[str, dict] = {}
         for it in row[1:]:
+            if it["text"].strip().lower() in NASHUA_EMPTY:
+                continue                # "None": the outfall did not overflow that day
             x = it["x"]
             col = None
             for cx, oid, kind in cols:
@@ -281,9 +318,16 @@ def nashua(pdf: bytes, fetched_at: str) -> list[dict]:
                            material=CSO_MATERIAL, volume_gal=gal, volume_text=f"{flow} MG" if flow else None,
                            estimate_flag="unknown",
                            raw={"date": texts[0], "outfall": f"CSO {oid}", "total_flow_mg": flow,
-                                "duration_min": int(dur) if dur and dur.isdigit() else dur, "table_year": year},
+                                "duration_min": _minutes(dur), "table_year": year},
                            parse_error=perr))
     return out
+
+
+def _minutes(dur):
+    """'175' or '55.000' -> 175 or 55; other text is kept as written."""
+    if dur and re.fullmatch(r"\d+(?:\.0+)?", dur):
+        return int(float(dur))
+    return dur
 
 
 # --------------------------------------------------------------------------- Manchester
@@ -635,6 +679,15 @@ def assemble(prev_file: dict, new: dict[str, list[dict]], errors: dict[str, str]
         elif key == "manchester":                     # page shows ~10 posts: keep older snapshots
             ids = {r["event_id"] for r in new[key]}
             records += [r for r in mine_prev if r["event_id"] not in ids] + new[key]
+        elif key == "nashua":
+            # the PDF's tables began in 2013 and, from 2026-11, in 2019: a record it no longer lists is kept, marked
+            ids = {r["event_id"] for r in new[key]}
+            for r in mine_prev:
+                if r["event_id"] not in ids:
+                    raw = dict(r.get("raw") or {})
+                    raw.setdefault("not_in_current_pdf", fetched_at)
+                    records.append({**r, "raw": raw})
+            records += new[key]
         else:
             records += new[key]                       # full history on the page / in the PDF
     pair_manchester(records)
