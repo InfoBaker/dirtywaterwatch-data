@@ -44,7 +44,10 @@ def http(monkeypatch):
 
 
 def getter(*answers):
-    return Mock(side_effect=answers)
+    """A synthetic GET; the transport retries only a getter it knows is a GET (review 2026-11-30, P2-3)."""
+    get = Mock(side_effect=answers)
+    get.http_method = 'GET'
+    return get
 
 
 def test_direct_datacenter_isp_order_and_meta(http, tmp_path):
@@ -446,8 +449,8 @@ def test_requests_redirects_preserve_cookie_and_auth_rules_and_count_bodies(monk
     assert got.content == b'OK' and len(got.history) == 1
     assert state.used == 4
     assert sent[1].url.endswith('?page=1') and sent[2].url.endswith('/next')
-    assert ('Cookie' in sent[2].headers) is (not cross_host)
-    assert ('Authorization' in sent[2].headers) is (not cross_host)
+    assert ('Cookie' in sent[2].headers) is (not cross_host)     # the origin's own cookie from this attempt
+    assert 'Authorization' not in sent[1].headers and 'Authorization' not in sent[2].headers   # never the caller's
 
 
 def test_gzipped_proxy_body_is_decoded_and_budgeted(http):
@@ -1037,7 +1040,7 @@ def test_refusal_memory_is_shared_through_the_broker(http):
             assert first.refused('other.example.gov') is None
 
 
-@pytest.mark.parametrize('lost', ['refused', 'available', 'proxy'])
+@pytest.mark.parametrize('lost', ['try_host', 'available', 'proxy'])
 def test_a_broker_lost_after_the_direct_403_keeps_the_refusal(http, lost):
     h, state = http
     broker = Mock(wraps=state)
@@ -1095,17 +1098,22 @@ def test_reader_backoff_still_runs_after_a_proxy_challenge(http):
     h.take_barriers()
 
 
-@pytest.mark.parametrize('code,body', [
-    (403, b'<!DOCTYPE html><html><head><title>Please Wait...</title></head><body><div class="cf-browser-verification">'
-          b'<h1><span>Checking your browser before accessing</span> agency.example.gov.</h1><p>This process is '
-          b'automatic. Your browser will redirect to your requested content shortly.</p><p>Please allow up to 5 '
-          b'seconds&hellip;</p></div></body></html>'),
-    (503, b'<html><head><title>Checking your browser before accessing agency.example.gov</title></head><body>'
-          b'<script>setTimeout(function(){location.reload()}, 5000)</script></body></html>'),
-    (200, b'<html><head><title>DDoS protection</title></head><body><h2>Checking your browser before accessing '
-          b'agency.example.gov</h2><p>Please wait a few seconds.</p></body></html>'),
-])
+BROWSER_CHECKS = [
+    (403, b'<!DOCTYPE html><html><head><title>Checking your browser before accessing agency.example.gov</title></head>'
+          b'<body><div class="cf-browser-verification"><h1><span>Checking your browser</span> <span>before accessing'
+          b'</span> agency.example.gov.</h1><p>This process is automatic. Your browser will redirect to your requested '
+          b'content shortly.</p><p>Please allow up to 5 seconds&hellip;</p></div></body></html>'),
+    (503, b'<html><head><title>Checking your browser...</title></head><body><p>Checking <b>your</b> browser '
+          b'before\n accessing agency.example.gov</p><script>setTimeout(function(){location.reload()}, 5000)</script>'
+          b'</body></html>'),
+    (200, b'<html><head><title>Checking your browser</title></head><body><h2>Checking your browser before <!-- x -->'
+          b'accessing agency.example.gov</h2><p>Please wait a few seconds.</p></body></html>'),
+]
+
+
+@pytest.mark.parametrize('code,body', BROWSER_CHECKS)
 def test_checking_your_browser_page_is_a_bot_check(http, monkeypatch, code, body):
+    # Review 2026-11-30 (P1-2, P2-6): the title, the sentence in the visible text (markup removed) and a short page.
     h, state = http
     discover = Mock(wraps=state.proxy)
     monkeypatch.setattr(state, 'proxy', discover)
@@ -1117,17 +1125,302 @@ def test_checking_your_browser_page_is_a_bot_check(http, monkeypatch, code, body
     assert h.take_barriers('tn-test') == ['bot check at agency.example.gov']
 
 
-@pytest.mark.parametrize('code', [200, 403])
-def test_a_page_quoting_checking_your_browser_is_not_a_bot_check(http, code):
+HELP_TEXT = (b'<p>Some visitors see a page that says "Checking your browser before accessing" our site. It comes from the '
+             b'security service in front of the county web site and clears on its own after a few seconds. If it does '
+             b'not, reload the page, allow cookies for this site and try again from another network. Overflow reports '
+             b'stay listed on the reports page with their start and end times and the receiving water.</p>')
+NOT_CHALLENGES = {
+    'long help page': b'<html><head><title>Website help</title></head><body><main><h1>Trouble reaching our reports'
+                      b'</h1>' + HELP_TEXT + b'</main></body></html>',
+    'short help page': b'<html><head><title>Website help</title></head><body><p>If you see "Checking your browser '
+                       b'before accessing" our reports, wait and reload.</p></body></html>',
+    'title alone': b'<html><head><title>Checking your browser before accessing agency.example.gov</title></head><body>'
+                   b'<main><h1>Overflow reports</h1>' + HELP_TEXT + b'</main></body></html>',
+    'title and sentence on a long page': b'<html><head><title>Checking your browser</title></head><body><main>'
+                                         + HELP_TEXT + b'</main></body></html>',
+}
+
+
+@pytest.mark.parametrize('name', sorted(NOT_CHALLENGES))
+def test_a_page_quoting_checking_your_browser_is_read_but_a_403_is_not_retried(http, name):
+    # Not a bot check (a 200 is read, nothing blocked); a 403 that looks like one is in doubt: no proxy attempt.
     h, state = http
-    body = (b'<html><head><title>Website help</title></head><body><main><h1>Trouble reaching our reports</h1>'
-            b'<p>Some visitors see a page that says "Checking your browser before accessing" our site. It comes from '
-            b'the security service in front of the county web site and clears on its own after a few seconds. If it '
-            b'does not, reload the page, allow cookies for this site and try again from another network. Overflow '
-            b'reports stay listed on the reports page with their start and end times and the receiving water.</p>'
-            b'</main></body></html>')
-    get = getter(response(code, body), response(body=b'read'))
-    got = common.http_get(URL, get=get)
-    assert got.content == (body if code == 200 else b'read')      # a plain 403 is retried, not a barrier
-    assert not state.barrier('agency.example.gov')
-    assert h.take_barriers() == []
+    body = NOT_CHALLENGES[name]
+    get = getter(response(200, body))
+    assert common.http_get(URL, get=get).content == body
+    direct = response(403, body)
+    get = getter(direct, response(body=b'read'))
+    assert common.http_get(URL, get=get) is direct
+    assert get.call_count == 1
+    assert not state.barrier('agency.example.gov') and h.take_barriers() == []
+
+
+@pytest.mark.parametrize('body', [
+    b'<html><body><p>Please verify you are <b>human</b> to continue.</p></body></html>',
+    b'<html><body><p>Please <em>complete the</em> CAPTCHA below.</p></body></html>',
+    b'<html><body><p>Enable JavaScript and <span>cookies</span> to continue</p></body></html>',
+])
+def test_challenge_phrases_split_by_markup_are_bot_checks(http, monkeypatch, body):
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    get = getter(response(403, body), response())
+    with pytest.raises(h.BotCheck):
+        common.http_get(URL, get=get)
+    assert get.call_count == 1
+    discover.assert_not_called()
+    h.take_barriers()
+
+
+@pytest.mark.parametrize('body', [
+    b'<html><head><title>Forbidden</title></head><body><p>Please enable JavaScript to view this site.</p></body></html>',
+    b'<html><head><title>Forbidden</title><script src="https://www.google.com/recaptcha/api.js"></script></head>'
+    b'<body><main>' + b'<p>Request blocked by the site firewall for this address and path.</p>' * 8 + b'</main></body>'
+    b'</html>',
+    b'<html><head><title>Access denied</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>'
+    b'</head><body><p>Access denied.</p></body></html>',
+])
+def test_a_403_that_looks_like_a_challenge_is_not_retried(http, monkeypatch, body):
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    direct = response(403, body)
+    get = getter(direct, response(body=b'read'))
+    assert common.http_get(URL, get=get) is direct
+    assert get.call_count == 1
+    discover.assert_not_called()
+    assert not state.barrier('agency.example.gov') and h.take_barriers() == []
+
+
+# Review 2026-11-30 (P1-1): no proxied request carries the caller's credentials, on either retry, for either scheme.
+CREDENTIALS = ('synthetic-origin-password', 'synthetic-session-token', 'synthetic-proxy-auth', 'synthetic-session-cookie',
+               'synthetic-request-cookie', 'synthetic-request-token', 'synthetic-jar-cookie', 'synthetic-request-auth',
+               'synthetic-netrc-password')
+
+
+@pytest.mark.parametrize('scheme', ['http', 'https'])
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_proxied_requests_never_carry_the_callers_credentials(http, monkeypatch, tmp_path, scheme, first):
+    import base64
+    from urllib3.response import HTTPResponse
+    h, state = http
+    netrc = tmp_path / 'netrc'
+    netrc.write_text('machine agency.example.gov login synthetic-netrc password synthetic-netrc-password\n')
+    netrc.chmod(0o600)
+    monkeypatch.setenv('NETRC', str(netrc))
+    url = f'{scheme}://agency.example.gov/feed'
+    sent = []
+
+    class Adapter(requests.adapters.BaseAdapter):
+        def send(self, request, **kwargs):
+            sent.append(request)
+            if len(sent) == 1 and first == 'no-connection':
+                raise requests.ConnectTimeout()
+            r = requests.Response()
+            r.status_code, r.url, r.request = (403 if len(sent) == 1 else 302 if len(sent) == 2 else 200), request.url, request
+            body = PLAIN_403 if r.status_code == 403 else b'feed'
+            r.headers.update({'Content-Length': str(len(body))})
+            if r.status_code == 302:
+                r.headers['Location'] = '/feed2'
+            r.raw = HTTPResponse(body=io.BytesIO(body), preload_content=False, headers=dict(r.headers))
+            return r
+
+        def close(self):
+            pass
+
+    adapter = Adapter()
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+    with requests.Session() as session:
+        session.auth = ('synthetic-origin', 'synthetic-origin-password')
+        session.cookies.set('sid', 'synthetic-session-cookie', domain='agency.example.gov')
+        session.headers.update({'Authorization': 'Bearer synthetic-session-token',
+                                'Proxy-Authorization': 'Basic synthetic-proxy-auth'})
+        got = common.http_get(url, get=session.get, headers={'Cookie': 'k=synthetic-request-cookie',
+                                                             'authorization': 'Bearer synthetic-request-token'},
+                              cookies={'jar': 'synthetic-jar-cookie'}, auth=('u', 'synthetic-request-auth'))
+        assert session.auth == ('synthetic-origin', 'synthetic-origin-password')
+        assert session.cookies.get('sid') == 'synthetic-session-cookie'
+    assert got.status_code == 200 and got.content == b'feed'
+    assert len(sent) == 3
+    for request in sent[1:]:
+        assert not {'authorization', 'proxy-authorization', 'cookie'} & {k.lower() for k in request.headers}
+        text = request.url + str(dict(request.headers))
+        for value in CREDENTIALS + (base64.b64encode(b'u:synthetic-request-auth').decode(),
+                                    base64.b64encode(b'synthetic-netrc:synthetic-netrc-password').decode()):
+            assert value not in text
+
+
+def test_injected_getter_proxy_call_carries_no_credentials(http):
+    h, state = http
+    get = getter(response(403, PLAIN_403), response())
+    common.http_get(URL, get=get, auth=('u', 'synthetic-request-auth'), cookies={'jar': 'synthetic-jar-cookie'},
+                    headers={'Cookie': 'k=synthetic-request-cookie', 'Authorization': 'Bearer synthetic-request-token',
+                             'Proxy-Authorization': 'Basic synthetic-proxy-auth', 'User-Agent': 'synthetic-agent'})
+    proxied = get.call_args_list[1].kwargs
+    assert 'auth' not in proxied and 'cookies' not in proxied
+    assert proxied['headers'] == {'User-Agent': 'synthetic-agent'}
+
+
+def test_a_reader_needing_credentials_gets_the_direct_answer(http, monkeypatch):
+    h, state = http
+    direct = response(403, PLAIN_403)
+    get = getter(direct, response(401, b'login required'))
+    assert common.http_get(URL, get=get, auth=('u', 'synthetic-request-auth')) is direct
+
+
+# Review 2026-11-30 (P2-3): only a GET is retried through a proxy.
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_a_session_post_is_never_retried_through_a_proxy(http, monkeypatch, first):
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    calls = []
+
+    class Adapter(requests.adapters.BaseAdapter):
+        def send(self, request, **kwargs):
+            calls.append(request.method)
+            if first == 'no-connection':
+                raise requests.ConnectTimeout()
+            from urllib3.response import HTTPResponse
+            r = requests.Response()
+            r.status_code, r.url, r.request = 403, request.url, request
+            r.raw = HTTPResponse(body=io.BytesIO(PLAIN_403), preload_content=False)
+            return r
+
+        def close(self):
+            pass
+
+    adapter = Adapter()
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: adapter)
+    with requests.Session() as session:
+        if first == 'no-connection':
+            with pytest.raises(requests.ConnectTimeout):
+                common.http_get(URL, get=session.post, data=b'q=1')
+        else:
+            assert common.http_get(URL, get=session.post, data=b'q=1').status_code == 403
+    assert calls == ['POST']
+    discover.assert_not_called()
+
+
+def test_an_unmarked_getter_is_never_retried_through_a_proxy(http):
+    h, state = http
+    post = Mock(side_effect=[response(403, PLAIN_403), response()])
+    direct = common.http_get(URL, get=post)
+    assert direct.status_code == 403 and post.call_count == 1
+    def requests_post(url, **kwargs):
+        raise requests.ConnectTimeout()
+    with pytest.raises(requests.ConnectTimeout):
+        common.http_get(URL, get=requests_post)
+
+
+# Review 2026-11-30 (P2-4): the memory is kept after a connection failure too, once a tier answered a plain 403.
+@pytest.mark.parametrize('isp,note', [(lambda: response(403, PLAIN_403), None),
+                                      (lambda: requests.ConnectTimeout(), None),
+                                      (lambda: response(403, b'<title>Just a moment...</title>'),
+                                       'bot check at agency.example.gov')])
+def test_refused_host_memory_after_a_connection_failure(http, isp, note):
+    h, state = http
+    first = getter(requests.ConnectTimeout(), response(403, PLAIN_403), isp())
+    assert common.http_get(URL, get=first, source_id='tn-a').status_code == 403
+    h.take_barriers('tn-a')
+    later = getter(response(403, PLAIN_403), response())
+    assert common.http_get(URL, get=later, source_id='tn-b').status_code == 403
+    assert later.call_count == 1
+    assert h.take_barriers('tn-b') == ([note] if note else [])
+
+
+def test_no_connection_on_every_route_leaves_no_memory(http):
+    h, state = http
+    first = getter(requests.ConnectTimeout(), requests.ConnectTimeout(), requests.ConnectTimeout())
+    with pytest.raises(h.ProxyFetchError):
+        common.http_get(URL, get=first)
+    later = getter(response(403, PLAIN_403), response(body=b'read'))
+    assert common.http_get(URL, get=later).content == b'read'
+
+
+# Review 2026-11-30 (P2-5): one worker at a time tries a host's plain 403; another waits for its verdict.
+def _held_getter(entered, release, calls):
+    def get(url, **kwargs):
+        calls.append('proxy' if 'proxies' in kwargs else 'direct')
+        if 'proxies' in kwargs and not entered.is_set():
+            entered.set()
+            release.wait(5)
+        return response(403, PLAIN_403)
+    get.http_method = 'GET'
+    return get
+
+
+def test_a_second_worker_waits_for_the_first_workers_verdict(http):
+    import threading
+    h, state = http
+    entered, release, calls, results = threading.Event(), threading.Event(), [], {}
+    get = _held_getter(entered, release, calls)
+    worker = lambda name: results.__setitem__(name, common.http_get(URL, get=get).status_code)
+    first = threading.Thread(target=worker, args=('first',))
+    first.start()
+    assert entered.wait(5)
+    second = threading.Thread(target=worker, args=('second',))
+    second.start()
+    threading.Event().wait(0.3)          # the second worker is waiting, not reading through a proxy
+    assert calls.count('proxy') == 1
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert results == {'first': 403, 'second': 403}
+    assert calls.count('proxy') == 2 and calls.count('direct') == 2   # the second took the first's verdict
+
+
+def test_a_second_worker_that_waits_too_long_gets_the_direct_403(http):
+    import threading
+    h, state = http
+    state.host_wait = 0.1
+    entered, release, calls, results = threading.Event(), threading.Event(), [], {}
+    get = _held_getter(entered, release, calls)
+    first = threading.Thread(target=lambda: results.__setitem__('first', common.http_get(URL, get=get).status_code))
+    first.start()
+    assert entered.wait(5)
+    assert common.http_get(URL, get=get).status_code == 403
+    assert calls.count('proxy') == 1
+    release.set()
+    first.join(5)
+    assert results == {'first': 403}
+
+
+def test_an_abandoned_claim_expires(http):
+    h, state = http
+    assert state.try_host('agency.example.gov') is None        # a worker that never released it
+    state.host_lease = 0
+    get = getter(response(403, PLAIN_403), response(body=b'read'))
+    assert common.http_get(URL, get=get).content == b'read'
+
+
+def test_host_claims_are_atomic_through_the_broker(http):
+    from proxy_run import serve, connect
+    import tempfile
+    h, state = http
+    state.host_wait = 0.1
+    with tempfile.TemporaryDirectory(dir='/tmp') as directory:
+        with serve(state, Path(directory) / 'proxy.sock'):
+            first, second = (connect(str(Path(directory) / 'proxy.sock')) for _ in range(2))
+            assert first.try_host('agency.example.gov') is None
+            assert second.try_host('agency.example.gov') is False      # busy: the caller returns the direct 403
+            first.release_host('agency.example.gov', 'bot check at agency.example.gov')
+            assert second.try_host('agency.example.gov') == 'bot check at agency.example.gov'
+            assert first.try_host('other.example.gov') is None
+            first.release_host('other.example.gov')
+            assert second.try_host('other.example.gov') is None
+
+
+def test_a_one_moment_please_403_is_never_retried_through_a_proxy(http, monkeypatch):
+    # Its recognizer is anchored elsewhere (title, sentence, short page); here only: a 403 like it is never proxied.
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    direct = response(403, b'<html><head><title>One moment, please...</title></head><body><p>Loading</p></body></html>')
+    get = getter(direct, response(body=b'read'))
+    try:
+        assert common.http_get(URL, get=get) is direct
+    except h.BotCheck:
+        h.take_barriers()
+    assert get.call_count == 1
+    discover.assert_not_called()
