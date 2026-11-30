@@ -68,10 +68,18 @@ same holds for Kansas's "mill creek" alias on `south-fork-mill-creek-ks` (four o
 
 ## Measured on the saved pipeline state
 
-Input: the pipeline state saved 2026-11-28 (329,813 reports loaded). Every report with no point whose receiving-water
-text holds "branch", "fork", "prong", "Town River", "West River", "Mill River", "Mill Creek", "Inner Harbor", "Harbor
-Cove", "Gloucester" or "Falmouth" was resolved before and after the change: 6,391 reports. This set holds every report
-the rule can touch, since the rule acts only on those names and only without a point.
+Input: the pipeline state saved 2026-11-28 (329,813 reports loaded). Every report was resolved twice, once with the
+status resolver on main and once with this branch's, and the two placements compared (water records, how matched, waters
+named but not placed, and no-receiving-water findings). This covers every caller of the name step, not only the main
+one: the outfall-group and operator steps of the registry fallback, negation, the registry pass, the note on waters a
+report names, and the ingest-side CIWQS placement.
+
+- All 109,811 reports with no point: **0 differences**.
+- All 329,813 reports, with and without a point: **0 differences**.
+
+A first pass resolved only the 6,391 no-point reports whose text holds one of the names; it missed the other callers
+(an outfall group's name, a negated clause, a county list), which the review of 2026-11-29 found. The full comparison
+above replaces it. The names that place reports today, all unchanged:
 
 | Name (state) | Placed by the name before | Stay | Moved | Unplaced |
 |---|---|---|---|---|
@@ -81,18 +89,45 @@ the rule can touch, since the rule acts only on those names and only without a p
 | "Unnamed tributary of the West River" (MA, Upton) | 1 | 1 | 0 | 0 |
 | "Town River" (MA) | 0 | 0 | 0 | 0 |
 | every other branch alias above | 0 | 0 | 0 | 0 |
-| **All 6,391 reports** | | **6,391 unchanged** | **0** | **0** |
+| **All 329,813 reports** | | **329,813 unchanged** | **0** | **0** |
 
 The four placements that stay are right: Montpelier is on the North Branch of the Winooski, Catonsville on the West
 Branch of Herbert Run, and the Upton report names a tributary of Upton's West River. No report moved or lost its
 water, so there were no moved or unplaced samples to read; the change closes the gap before a report falls into it.
 Reports placed by a registry outfall with the same words ("North Branch" or "North Branch River" at Montpelier's
-outfalls, 162 reports; "West Fork" at Cincinnati's, 2) are placed before the name step and are untouched. Reports already unplaced stay so: "Middle
-Prong" (NC, 2), "Middle Branch" (SC, 2; MD, 1), "North Branch" (CT, 1), "East Branch" (VT, 1).
+outfalls, 162 reports; "West Fork" at Cincinnati's, 2) are placed before the name step and are untouched. Reports
+already unplaced stay so: "Middle Prong" (NC, 2), "Middle Branch" (SC, 2; MD, 1), "North Branch" (CT, 1), "East Branch" (VT, 1).
 
 MassDEP crosswalk: of the 19,811 cached portal rows, none gives "Town River" or "West River" as its water body; one
 (Upton) names "Unnamed tributary of the West River" in its description, which the crosswalk does not read and the
 status resolver places on `west-river-ma` by Upton, as before.
+
+## Which steps apply the check
+
+The check sits in `Resolver.by_name` and is on by default; a caller turns it off with `tie=False` where it recognises a
+name rather than places a report on it, or reads the operator's own listing:
+
+| Caller | Check | Why |
+|---|---|---|
+| main name step (`_resolve`), waters also named (`_also_named_waters`), CIWQS placement | on | positive placement |
+| registry fallback: the water an outfall group names ("North Branch CSOs: 009") | on | positive placement; the permit's registry outfalls and the discharger's towns are ties |
+| registry pass: whether the report names another water (`registry_first`) | on | an untied generic name does not overrule the registry |
+| registry row's receiving water (`row_water`) | on | the row's own point decides; the row's city and permit are ties |
+| water named but not placed (`named_in`) | on | lists only waters the report ties to |
+| negated clauses (`negated_waters`) | off | "did not reach Town River" must still take the Town River off (review P2-1) |
+| operator's listed receiving waters (`by_registry`, data/dischargers.json) | off | the operator itself is the tie |
+| whether the report named the river it is on (`report_named_rivers`) | off | recognition for a note |
+| provisional outfall match (`provisional_outfalls.py`) | off | its own distance check decides |
+
+The ties (`Resolver.place_ties`): a town of the report or its discharger among the record's towns; the county or
+counties the report gives, read as the county step reads them (`report_county`: `raw.county`, and `raw.counties` for
+Missouri's operators; review P2-2); or a registry outfall of the report's permit within the name-match distance of the
+record (review P3).
+
+One shape changes from main, and no report in the saved state has it: an outfall group named only "North Branch" with
+no permit, town or point was placed on the North Branch Winooski; it now stays unplaced. With another operator's
+permit (Bellows Falls' or Burlington's) main also put it on Montpelier's North Branch; it now falls to that permit's own
+registry water.
 
 ## Left as they are
 

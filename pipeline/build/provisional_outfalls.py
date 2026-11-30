@@ -1244,7 +1244,7 @@ class WaterMatcher:
             return (near[1] if near else slugs[0]), f"GNIS id {gnis_id}"
         if not name or not state:
             return None, "no name"
-        slugs, _, _ = self.resolver.by_name(name, state, lat, lon)
+        slugs, _, _ = self.resolver.by_name(name, state, lat, lon, tie=False)   # the distance check below decides
         for s in slugs:
             if S.norm_name(self.waters[s].get("name") or "") != S.norm_name(name) and \
                     S.norm_name(name) not in [S.norm_name(a) for a in self.waters[s].get("aliases") or []]:

@@ -1676,6 +1676,24 @@ def record_counties(state: str, w: dict) -> frozenset:
     return _RECORD_COUNTIES[key]
 
 
+def report_county(state: str, ev: dict) -> tuple[tuple | None, bool]:
+    """((geoid or frozenset of geoids, name), from_field) of the report's county in a COUNTY_STATES state: its point's
+    county, else (COUNTY_FIELD_STATES) the county its raw.county names, or the several its raw.counties names
+    (COUNTY_LIST_STATES); (None, False) when none is known. county_slugs and Resolver.place_ties read it."""
+    if state not in COUNTY_STATES:
+        return None, False
+    here = point_county(state, ev.get("lat"), ev.get("lon"))
+    if here is not None or state not in COUNTY_FIELD_STATES:
+        return here, False
+    names = (ev.get("raw") or {}).get("counties") if state in COUNTY_LIST_STATES else None
+    if isinstance(names, list) and names:      # an operator's area across county lines (KC Water: four counties)
+        found = [c for c in (named_county(state, n) for n in names) if c]
+        here = (frozenset(g for g, _ in found), " or ".join(n for _, n in found)) if found else None
+    else:
+        here = named_county(state, (ev.get("raw") or {}).get("county"))
+    return here, here is not None
+
+
 def county_slugs(slugs: list, ev: dict, waters: dict, distance) -> tuple[list, str | None]:
     """(the slugs a report's county allows, why others were set aside). A slug within NAME_MATCH_M of the point stays,
     and so does a record with no box (nothing to judge it by); a report with no point, or a point in no county, keeps
@@ -1684,16 +1702,7 @@ def county_slugs(slugs: list, ev: dict, waters: dict, distance) -> tuple[list, s
     if state not in COUNTY_STATES:
         return list(slugs), None
     lat, lon = ev.get("lat"), ev.get("lon")
-    here = point_county(state, lat, lon)
-    field = False
-    if here is None and state in COUNTY_FIELD_STATES:
-        names = (ev.get("raw") or {}).get("counties") if state in COUNTY_LIST_STATES else None
-        if isinstance(names, list) and names:      # an operator's area across county lines (KC Water: four counties)
-            found = [c for c in (named_county(state, n) for n in names) if c]
-            here = (frozenset(g for g, _ in found), " or ".join(n for _, n in found)) if found else None
-        else:
-            here = named_county(state, (ev.get("raw") or {}).get("county"))
-        field = here is not None
+    here, field = report_county(state, ev)
     if here is None:
         return list(slugs), None
     kept, off = [], []
@@ -2647,11 +2656,14 @@ class Resolver:
         self._labels[key] = out
         return out
 
-    def by_name(self, text, state, lat, lon, ev: dict | None = None):
+    def by_name(self, text, state, lat, lon, ev: dict | None = None, tie: bool = True):
         """(slugs, note, ambiguous): waters of the state named in the text. A name several records share
         goes to the nearest of them when it lies within NAME_MATCH_M of the point; otherwise to the one
         whose towns hold the report's town; else the nearest (the guard then judges it). A watershed label in the
-        text is not read (watershed_labels)."""
+        text is not read (watershed_labels). tie: with no point, a generic or shared name (needs_place_tie) is kept
+        only for a record the report agrees with (place_ties); False for callers that recognise a name rather than
+        place on it (negated_waters, report_named_rivers) or read the operator's own listed receiving water
+        (by_registry's data/dischargers.json step)."""
         if not text or not state:
             return [], None, False
         text = state_text(text, state)          # Puerto Rico: accents folded, as the index reads its records
@@ -2700,7 +2712,7 @@ class Resolver:
                 slugs = kept
                 if not slugs:
                     continue
-            if lat is None or lon is None:
+            if tie and (lat is None or lon is None):
                 # a generic or shared name and no point: only a record whose place the report agrees with
                 # (GENERIC_BRANCH, PLACE_TIE_NAMES; town check 2026-11-29)
                 kept = [x for x in slugs
@@ -2816,15 +2828,23 @@ class Resolver:
 
     def place_ties(self, slug: str, ev: dict, state) -> bool:
         """Whether the report agrees with the record's place: a town of the report or its discharger (event_towns)
-        among the record's towns, or, in a COUNTY_STATES state, the county the report gives reached by the record's
-        box. A record with no towns and no county agreement is not tied."""
+        among the record's towns; in a COUNTY_STATES state, the county or counties the report gives (report_county, as
+        county_slugs reads them) reached by the record's box; or a registry outfall of the report's permit within
+        NAME_MATCH_M of the record. Otherwise not tied."""
         w = self.waters.get(slug) or {}
         towns = {t.replace(" ", "") for t in self.event_towns(ev)}
         if towns & {t.replace(" ", "") for t in water_town_keys(w.get("towns"))}:
             return True
-        if state in COUNTY_STATES:
-            c = named_county(state, (ev.get("raw") or {}).get("county"))
-            if c and c[0] in record_counties(state, w):
+        here, _ = report_county(state, ev) if state in COUNTY_STATES else (None, False)
+        if here is not None:
+            rc = record_counties(state, w)
+            if (here[0] & rc) if isinstance(here[0], frozenset) else here[0] in rc:
+                return True
+        # the permit's registry outfalls (permit_points: the report's own outfall's row when it names one the registry
+        # has, else every row of the permit) within NAME_MATCH_M of the record: the operator discharges there
+        for a, b in self.permit_points(ev):
+            d = self.distance_m(slug, a, b)
+            if d is not None and d <= NAME_MATCH_M:
                 return True
         return False
 
@@ -3168,7 +3188,7 @@ class Resolver:
                 and ev.get("event_type") == "cso":
             slugs = list(dict.fromkeys(known))
             for n in d["names"]:
-                cands, _, _ = self.by_name(n, d.get("state") or state, ev.get("lat"), ev.get("lon"), ev)
+                cands, _, _ = self.by_name(n, d.get("state") or state, ev.get("lat"), ev.get("lon"), ev, tie=False)
                 if len(cands) == 1 and cands[0] not in slugs:
                     slugs.append(cands[0])
             if len(slugs) > 1:
@@ -3182,7 +3202,7 @@ class Resolver:
         slug = known[0] if known else None
         if slug is None and d["names"]:
             st = d.get("state") or state
-            cands, _, _ = self.by_name(d["names"][0], st, ev.get("lat"), ev.get("lon"), ev)
+            cands, _, _ = self.by_name(d["names"][0], st, ev.get("lat"), ev.get("lon"), ev, tie=False)
             slug = cands[0] if len(cands) == 1 else None
         if slug is None:
             return None, None, (f"the report names no water and the operator's one receiving water "
@@ -3262,10 +3282,10 @@ class Resolver:
             return set()
         neg = set()
         for c in negated_clauses(text):
-            neg.update(self.by_name(c, state, ev.get("lat"), ev.get("lon"), ev)[0])
+            neg.update(self.by_name(c, state, ev.get("lat"), ev.get("lon"), ev, tie=False)[0])
         for c in clauses(text):
             if _reached_in(c):
-                neg -= set(self.by_name(c, state, ev.get("lat"), ev.get("lon"), ev)[0])
+                neg -= set(self.by_name(c, state, ev.get("lat"), ev.get("lon"), ev, tie=False)[0])
         return neg
 
     def placed_elsewhere(self, ev: dict, known: list[str], neg: set) -> bool:
@@ -4692,7 +4712,7 @@ def report_named_rivers(ev: dict, resolver) -> set[str]:
     out = {s for s in ev.get("water_slugs") or [] if isinstance(s, str)}
     text = ev.get("waterbody_text")
     if text and str(text).strip():
-        slugs, _, _ = resolver.by_name(text, event_state(ev), None, None, ev)
+        slugs, _, _ = resolver.by_name(text, event_state(ev), None, None, ev, tie=False)
         if slugs:
             out.update(resolver.guard_detail(slugs, ev)[0])
     return out

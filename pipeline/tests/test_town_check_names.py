@@ -259,3 +259,61 @@ def test_an_ingesters_crosswalk_placement_is_kept(resolver):
     ev = _ev("TOWN RIVER", "MA", town="BRIDGEWATER")
     ev = {**ev, "water_slugs": ["town-river-ma"], "water_match": "name"}
     assert _slugs(resolver, ev) == ["town-river-ma"]
+
+
+# --- review of 2026-11-29 (Astra): negation, county lists, the other callers of by_name ----------------------------
+
+def test_a_negated_shared_name_still_takes_the_ingesters_water_off(resolver):
+    """P2-1: negated_waters reads names without the town check. A no-point MA report the ingester put on the Town River,
+    with no town, saying it did not reach the Town River, is placed on the Charles River it names, as on main."""
+    ev = _ev("Did not reach Town River; sewage entered Charles River", "MA")
+    ev = {**ev, "water_slugs": ["town-river-ma"], "water_match": "name"}
+    assert "town-river-ma" in resolver.negated_waters(ev["waterbody_text"], "MA", ev)
+    got = _slugs(resolver, ev)
+    assert "town-river-ma" not in got and "charles-river-ma" in got
+
+
+def test_an_operators_county_list_is_a_tie(resolver):
+    """P2-2: the county step's reading of raw.counties (Missouri, KC Water) counts as the tie, as county_slugs reads it."""
+    ev = _ev("East Branch", "MO")
+    ev["raw"]["counties"] = ["Jackson County", "Clay County", "Platte County", "Cass County"]
+    assert _slugs(resolver, ev) == ["east-branch-mo"]
+    far = _ev("East Branch", "MO")
+    far["raw"]["counties"] = ["Greene County"]
+    assert "east-branch-mo" not in _slugs(resolver, far)
+
+
+def _cso(oname, permit=None):
+    return {**_ev("", "VT"), "waterbody_text": None, "event_type": "cso", "npdes_permit": permit, "outfall_name": oname}
+
+
+def test_an_outfall_group_named_for_a_branch_is_tied_by_the_permits_registry_outfalls(resolver):
+    """P3: by_registry reads the water an outfall group names ('North Branch CSOs: 009') through by_name. Montpelier's
+    permit VT0100196 has registry outfall 009 on the North Branch and its discharger town is Montpelier: placed there,
+    as on main."""
+    assert _slugs(resolver, _cso("North Branch CSOs: 009", "VT0100196")) == ["north-branch-winooski-river-vt"]
+
+
+@pytest.mark.parametrize("permit", ["VT0100013", "VT0100153"])
+def test_an_outfall_group_branch_name_of_another_permit_is_not_the_north_branch(resolver, permit):
+    """Another operator's group called 'North Branch' is not Montpelier's North Branch: main put these on it; now the
+    report falls to the permit's own registry water."""
+    assert "north-branch-winooski-river-vt" not in _slugs(resolver, _cso("North Branch CSOs: 001", permit))
+
+
+def test_an_outfall_group_branch_name_with_no_permit_and_no_town_stays_unplaced(resolver):
+    """Nothing in hand ties a bare 'North Branch' group to a record: no permit, no town, no point. Not placed (main
+    placed it on the North Branch Winooski; no report of the saved state is of this shape)."""
+    assert _slugs(resolver, _cso("North Branch CSOs: 001")) == []
+
+
+def test_a_permits_registry_outfalls_elsewhere_are_no_tie(resolver):
+    """A permit whose registry outfalls lie far from the North Branch does not tie a bare 'North Branch' to it."""
+    ev = {**_ev("North Branch", "VT"), "npdes_permit": "VT0100153"}      # Burlington Main
+    assert "north-branch-winooski-river-vt" not in _slugs(resolver, ev)
+
+
+def test_report_named_rivers_recognises_a_generic_name_without_a_tie(resolver):
+    """report_named_rivers says whether the report itself named the river it is placed on: recognition, not placement."""
+    ev = _ev("North Branch", "VT")
+    assert "north-branch-winooski-river-vt" in S.report_named_rivers(ev, resolver)
