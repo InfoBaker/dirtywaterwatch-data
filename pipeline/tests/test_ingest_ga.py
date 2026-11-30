@@ -468,7 +468,10 @@ def test_a_day_precision_spill_with_no_end_gets_72_hours_of_caution_from_the_day
         ("unresolved", "unresolved", day0 + timedelta(hours=72), day0 + timedelta(days=30))]
     assert ivs[0]["rule_applied"]["rule"] == "unresolved.day_start_caution" and ivs[0]["rule_applied"]["hours"] == 72
     assert "safe" not in rules["unresolved"]["day_start_caution"]["rationale"].lower()
-    other = {**recs[0], "source_id": "nh-permittees", "event_id": "nh-permittees:x"}
+    # a source not registered for the rule keeps the unknown-end window (nh-permittees, the control here before
+    # 2026-11-30, is now registered: Nashua's day-only rows)
+    other = {**recs[0], "source_id": "example-unregistered-feed", "event_id": "example-unregistered-feed:x"}
+    assert "example-unregistered-feed" not in rules["unresolved"]["day_start_caution"]["sources"]
     assert S.event_intervals(other, "NH", now, rules=rules)[0]["rule"] == "no_end"
 
 
