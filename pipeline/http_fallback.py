@@ -15,13 +15,14 @@ import copy
 import io
 import os
 import re
+import secrets
 import socket
 import ssl
 import threading
 import time
 from contextvars import ContextVar
 from html.parser import HTMLParser
-from urllib.parse import quote, quote_plus, unquote, unquote_plus, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, quote_plus, unquote, unquote_plus, urljoin, urlsplit
 
 import requests
 # Readers may replace the public factory before common.http_get lazily imports this module.
@@ -268,8 +269,9 @@ def _browser_check(title, text):
 
 
 def _doubtful(body):
-    """A 403 that looks like a challenge without passing a strict test."""
-    if _DOUBT_RAW.search(body[:131072]):
+    """A 403 that looks like a challenge without passing a strict test, or one longer than the recognizer's window
+    (128 KiB): its tail was never judged (re-read 2026-11-30)."""
+    if len(body) > 131072 or _DOUBT_RAW.search(body):
         return True
     title, text = _visible(body)
     return bool(_DOUBT_TEXT.search(f'{title} {text}'))
@@ -392,26 +394,30 @@ class ProxyState:
             return self.refusals.get(host)
 
     def try_host(self, host):
-        """Check and claim a host's plain-403 retry in one step: None (go ahead, then release_host), the run's verdict
-        ('' or a bot-check note) when every tier refused it, or False when another worker still holds it after
-        host_wait seconds (the caller returns its direct 403). A claim older than host_lease was abandoned."""
+        """Check and claim a host's plain-403 retry in one step: {'claim': token} (go ahead, then release_host with
+        that token), {'refused': '' or a bot-check note} when no tier read it this run, or {'busy': True} when another
+        worker still holds it after host_wait seconds (the caller returns its direct 403). A claim older than
+        host_lease was abandoned."""
         with self.cond:
             deadline = time.monotonic() + self.host_wait
             while True:
                 if host in self.refusals:
-                    return self.refusals[host]
+                    return {'refused': self.refusals[host]}
                 held = self.trying.get(host)
-                if held is None or time.monotonic() - held >= self.host_lease:
-                    self.trying[host] = time.monotonic()
-                    return None
+                if held is None or time.monotonic() - held[1] >= self.host_lease:
+                    token = secrets.token_hex(16)
+                    self.trying[host] = (token, time.monotonic())
+                    return {'claim': token}
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return False
+                    return {'busy': True}
                 self.cond.wait(min(remaining, 1.0))
 
-    def release_host(self, host, note=None):
+    def release_host(self, host, token, note=None):
+        """Remove the caller's own claim only (an expired owner cannot clear its successor's) and keep a verdict."""
         with self.cond:
-            self.trying.pop(host, None)
+            if (self.trying.get(host) or (None,))[0] == token:
+                del self.trying[host]
             if note is not None:
                 self.refusals[host] = self.refusals.get(host) or note
             self.cond.notify_all()
@@ -675,11 +681,48 @@ def _read_proxy(r, shared, host, values, mark=True):
     return r
 
 
-_CREDENTIAL_HEADERS = {'authorization', 'proxy-authorization', 'cookie'}
+# Re-read 2026-11-30: the only headers a proxied request carries, those a public read needs. If-Range goes with Range
+# (a ranged read joined across versions without it would be wrong); Connection is Requests' own default.
+_PUBLIC_HEADERS = frozenset({'accept', 'accept-language', 'accept-encoding', 'user-agent', 'if-none-match',
+                             'if-modified-since', 'if-range', 'range', 'referer', 'cache-control', 'connection'})
+# A query parameter whose name looks like a credential (case-insensitive, also as the last part of a longer name).
+_SECRET_PARAM = re.compile(r'(?:^|[_.-])(?:key|apikey|api_key|token|access_token|auth|sig|signature|password|secret)$',
+                           re.I)
 
 
 def _public_headers(headers):
-    return {k: v for k, v in (headers or {}).items() if str(k).lower() not in _CREDENTIAL_HEADERS}
+    return {k: v for k, v in (headers or {}).items() if str(k).lower() in _PUBLIC_HEADERS}
+
+
+def _proxy_kwargs(getter, url, kwargs):
+    """What a proxied request may carry, or None when the request must not go through a proxy at all.
+
+    Every scheme: only the public headers; no auth, cookies, data, json or files. Plain http (the proxy reads it all):
+    a request that would carry any other header (a session's cookies and auth included) or a query parameter named
+    like a credential gets no proxy attempt. https keeps its query (the tunnel hides it from the proxy).
+    """
+    fields = {k: kwargs[k] for k in ('headers', 'params', 'auth', 'cookies') if kwargs.get(k) is not None}
+    caller = getattr(getter, '__self__', None)
+    try:
+        if isinstance(caller, _REQUESTS_SESSION):
+            prepared = caller.prepare_request(requests.Request('GET', url, **fields))
+        elif getter is _REQUESTS_GET or getter is requests.get:
+            with _REQUESTS_SESSION() as session:
+                prepared = session.prepare_request(requests.Request('GET', url, **fields))
+        else:
+            prepared = requests.Request('GET', url, **fields).prepare()
+    except Exception:   # a request Requests cannot prepare is not replayed through a proxy
+        return None
+    if urlsplit(prepared.url).scheme != 'https':
+        if {str(k).lower() for k in prepared.headers} - _PUBLIC_HEADERS:
+            return None
+        if any(_SECRET_PARAM.search(name) for name, _ in parse_qsl(urlsplit(prepared.url).query,
+                                                                   keep_blank_values=True)):
+            return None
+    send = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
+    if send.get('headers') is not None:
+        send['headers'] = _public_headers(send['headers'])
+    return send
 
 
 def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True):
@@ -700,9 +743,11 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
         settings = session.merge_environment_settings(request.url, proxies.copy(), True,
                                                        kwargs.get('verify'), kwargs.get('cert'))
         settings['timeout'] = kwargs.get('timeout')
-        # Never the caller's credentials: netrc and Requests' redirect handling can add them back at any hop.
-        for name in ('Authorization', 'Proxy-Authorization') + (() if history else ('Cookie',)):
-            request.headers.pop(name, None)
+        # Only the public headers at every hop: netrc and Requests' redirect handling can add others back. A later
+        # hop may carry a cookie the source set during this attempt.
+        keep = _PUBLIC_HEADERS | ({'cookie'} if history else set())
+        for name in [k for k in request.headers if k.lower() not in keep]:
+            del request.headers[name]
         r = session.get_adapter(request.url).send(request, **settings)
         received.append(r.status_code)
         try:
@@ -730,9 +775,9 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
 
 
 def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True):
-    """One proxied GET. The caller's credentials (auth, Authorization, Proxy-Authorization, Cookie and cookie jars)
-    never go through a proxy, for any scheme (review 2026-11-30); a source that needs them refuses the proxy."""
-    kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies'}}
+    """One proxied GET carrying only the public headers (_proxy_kwargs decides whether it may go at all); a source
+    that needs more refuses the proxy and the caller gets its direct answer."""
+    kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
     if kwargs.get('headers') is not None:
         kwargs['headers'] = _public_headers(kwargs['headers'])
     caller = getattr(get, '__self__', None)
@@ -836,11 +881,12 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         direct_error = e
     is_get = _is_get(getter)
     if r is None:
-        if not is_get:
+        send = _proxy_kwargs(getter, url, kwargs) if is_get else None
+        if send is None:
             raise direct_error
         outcome = {}
         try:
-            return _fallback(getter, url, kwargs, shared, host, source_id, None, direct_error, outcome)
+            return _fallback(getter, url, send, shared, host, source_id, None, direct_error, outcome)
         finally:
             if outcome.get('refused') is not None:
                 try:
@@ -852,23 +898,28 @@ def _get(url, *, get=None, source_id=None, **kwargs):
     _challenge(r, r.content, shared, host)
     if not is_get or not _plain_refusal(r):
         return r
+    send = _proxy_kwargs(getter, url, kwargs)
+    if send is None:
+        return r
     # Decision 66: a plain 403 tries the tiers, and the caller never gets a worse answer than this one.
     try:
         verdict = shared.try_host(host)
     except ProxyFetchError:
         return r
-    if verdict is not None:           # every tier refused this host in this run, or another worker still holds it
-        if verdict:
-            _note_barrier(source_id, verdict)
+    if not isinstance(verdict, dict) or not verdict.get('claim'):
+        # no tier read this host in this run, or another worker still holds it
+        note = verdict.get('refused') if isinstance(verdict, dict) else None
+        if note:
+            _note_barrier(source_id, note)
         return r
     outcome = {}
     try:
-        return _fallback(getter, url, kwargs, shared, host, source_id, r, None, outcome)
+        return _fallback(getter, url, send, shared, host, source_id, r, None, outcome)
     except ProxyFetchError:           # a lost broker, a spent budget, an unsafe redirect: today's answer
         return r
     finally:
         try:
-            shared.release_host(host, outcome.get('refused'))
+            shared.release_host(host, verdict['claim'], outcome.get('refused'))
         except ProxyFetchError:
             pass
 
@@ -877,8 +928,8 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     """The proxy tiers in order, after no connection (refusal None) or a plain direct 403 (refusal: that answer).
 
     Once a plain 403 is in hand (the direct answer or a tier's), a later tier's bot check becomes a barrier note that
-    does not stop the host's direct reads, and the refusal is returned. When no tier read the host after a plain 403
-    (each answered 403, a bot check or no connection), outcome['refused'] is set ('' or the note) for the run's memory.
+    does not stop the host's direct reads, and the refusal is returned. Whenever the tiers end without a read once a
+    plain 403 is in hand, whatever each tier answered, outcome['refused'] is set ('' or the note) for the run's memory.
     """
     if not shared.available():
         if direct_error is not None:
@@ -886,13 +937,16 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
         return refusal
     last_kind = None
     values = set()
-    tried, unread = False, True
+    tried = False
+
+    def unread(note=''):
+        if tried:
+            outcome['refused'] = note
+        return refusal
+
     for tier in TIERS:
         address = shared.proxy(tier)
-        if not address:
-            continue
-        if not shared.available():
-            unread = False
+        if not address or not shared.available():
             continue
         time.sleep(2)
         values.update(_credential_values(address))
@@ -905,19 +959,17 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                 raise
             note = _barrier_note(error)
             _note_barrier(source_id, note)
-            if unread:
-                outcome['refused'] = note
-            return refusal
+            return unread(note)
         except ProxyFetchError:
             if refusal is not None:
-                return refusal
+                return unread()
             raise
         except Exception as e:  # discard all provider/library words before any caller sees them
             last_kind = f'HTTP {received[-1]}' if received else _kind(e)
             retry = not received and _retry_error(e)
             if not retry:
                 if refusal is not None:
-                    return refusal
+                    return unread()
                 raise ProxyFetchError(f'{last_kind} at {host}') from None
             continue
         if _plain_refusal(got):
@@ -926,13 +978,11 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             continue
         if got.status_code >= 400:
             # Preserve status inspection (e.g. 404 ends paging) while bounding any raised error.
-            return refusal if refusal is not None else _status_response(got, host)
+            return unread() if refusal is not None else _status_response(got, host)
         _remember_route(source_id, tier)
         return got
     if refusal is not None:
-        if tried and unread:
-            outcome['refused'] = ''
-        return refusal
+        return unread()
     if last_kind:
         raise ProxyFetchError(f'{last_kind} at {host}') from None
     if direct_error is not None:

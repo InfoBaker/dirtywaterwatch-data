@@ -381,7 +381,7 @@ def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect, se
         monkeypatch.setattr(requests, 'Session', lambda: session_class())
     with requests.Session() as session:
         session.trust_env = False
-        session.auth = ('synthetic-origin', 'synthetic-origin-password')
+        # no auth here: on plain http a request carrying credentials gets no proxy attempt (re-read 2026-11-30)
         monkeypatch.setattr(requests, 'get', session.get)
         for _ in range(2):
             result = pages.run([channel], store=tmp_path / 'store', raw_saver=raw_writer)
@@ -389,7 +389,7 @@ def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect, se
         surfaces = [session.cookies.get_dict(), session.headers, session.auth, adapter.calls[-1].headers,
                     *writes, *raws]
         assert session.cookies.get_dict() == {}
-        assert session.auth == ('synthetic-origin', 'synthetic-origin-password')
+        assert session.auth is None
     assert len(adapter.calls) == (4 if redirect else 3)
     assert writes and len(raws) == 2
     for surface in surfaces:

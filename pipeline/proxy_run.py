@@ -61,8 +61,8 @@ class Client:
     def try_host(self, host):
         return self._call('try_host', host)
 
-    def release_host(self, host, note=None):
-        return self._call('release_host', host, note)
+    def release_host(self, host, token, note=None):
+        return self._call('release_host', host, token, note)
 
 
 def connect(path):
