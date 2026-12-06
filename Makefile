@@ -92,7 +92,7 @@
 #                  report once; `--backfill` once for Q1 2024 on; runs after echo_sewer_overflow_events and links to it)
 #                  Georgia: ga_dekalb_cd_quarterly (DeKalb County's consent-decree quarterly SSO reports: spills and
 #                  overflows from the time reported to the restoration; index at most every 6 hours, each report once;
-#                  `--backfill` once for Q3 2023 on; links to the previous run's ga_epd_spills events file),
+#                  `--backfill` once for Q1 2012 on; links to the previous run's ga_epd_spills events file),
 #                  ga_epd_spills and ga_dnr_beaches
 #                  Nebraska: echo_sewer_overflow_events (EPA's overflow tables, NE permits: the statewide record, each
 #                  event in the zone of its own point, data/reference/ne-mountain-time-counties.json) and the generic
