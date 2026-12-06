@@ -49,7 +49,8 @@ def test_index_quarterly_reports_only():
             '<a href="/sites/default/files/2026-04/x.pdf">2025 Semi-Annual Report (July - December)</a>'
             '<a href="/sites/default/files/2026-04/y.pdf">DeKalb County 2013 Combined Quarterly Reports</a>')
     links = G.report_links(page)
-    assert set(links) == {"2026Q3", "2019Q3", "2016Q1"}
+    # the combined reports of 2012 to 2015 are the parts of the County's November 2016 supplement (2013S)
+    assert set(links) == {"2026Q3", "2019Q3", "2016Q1", "2013S"}
     assert links["2026Q3"]["url"].startswith("https://dekalbcountyga.gov/sites/default/files/2026-11/DeKalb_3Q2026")
 
 

@@ -9,6 +9,8 @@ a helper, not a feed).
   AreaWaters                the state's water records of a name whose line or box reaches an operator's area
   place_on_area(...)        the record fields that place a report on a water it names inside the operator's area, or
                             list it with its place (raw._placement "listed_only") when we hold no record of it there
+  pdf_layout(content)       each page's positioned text runs and drawn cell borders
+  table_rows(page)          the rows of a ruled table that begin with a row number and a date, cell by cell
 
 Placement: these reports give a street and a water name, never a point. A name such as "Shoal Creek" or "Sugar
 Creek" belongs to several Georgia records, and Jackson's Town Creek has no record while two Mississippi creeks of that
@@ -259,3 +261,252 @@ class CachedWaters:
         if hit is None:
             return [], "no record of that name in the area"
         return list(hit.get("slugs") or []), hit.get("why") or ""
+
+
+# ---------------------------------------------------------------- ruled tables read by position
+
+def pdf_layout(content: bytes, limit: int = MAX_PAGES) -> tuple[list[dict | None], int]:
+    """(pages, pages not read): per page {"runs": [(x0, x1, y, text, height)], "hrules": [y], "vrules": [(x, y0, y1)]}
+    from the positioned text pypdf's layout mode computes (each text-show piece with its start and end x) and the thin
+    rectangles and lines the page draws as cell borders. A page that fails is None and counted.
+
+    Plain text joins a table's cells with spaces, so a cell that runs into the next ("GREASE BLOCKED MAIN" then "NANCY
+    CREEK") cannot be cut apart; their positions can. The pieces come from pypdf's own layout internals
+    (pypdf._text_extraction._layout_mode, the same in 7.1.0 and 7.1.1)."""
+    import logging
+    import pypdf
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    reader = pypdf.PdfReader(io.BytesIO(content))
+    out, bad = [], 0
+    for i, page in enumerate(reader.pages):
+        if i >= limit:
+            break
+        try:
+            hrules, vrules = _rules(page)
+            runs = _runs(_pieces(page), sorted({round(v[0], 1) for v in vrules}))
+            out.append({"runs": runs, "hrules": hrules, "vrules": vrules})
+        except Exception:       # noqa: BLE001 - one page that fails never stops the report; it is counted
+            out.append(None)
+            bad += 1
+    return out, bad
+
+
+def _pieces(page) -> list[tuple]:
+    from pypdf.generic import ContentStream
+    from pypdf._text_extraction._layout_mode import _fixed_width_page as fw
+    from pypdf._text_extraction._layout_mode._text_state_manager import TextStateManager
+    contents = page.get("/Contents")
+    if contents is None:
+        return []
+    fonts = page._layout_mode_fonts()
+    ops = iter(ContentStream(contents.get_object(), page.pdf, "bytes").operations)
+    mgr = TextStateManager()
+    tjs = []
+    for operands, op in ops:
+        if op in (b"BT", b"q"):
+            _, t = fw.recurse_to_target_op(ops, mgr, b"ET" if op == b"BT" else b"Q", fonts, False)
+            tjs.extend(t)
+        elif op == b"Tf":
+            fw.set_font_operation(mgr, fonts, operands)
+        else:
+            mgr.set_state_param(op, operands)
+    out = []
+    for t in tjs:
+        if t.text and not t.rotated:
+            out.append((float(t.tx), float(t.displaced_tx), float(t.ty), t.text,
+                        abs(float(t.space_tx * t.transform[0])) or 1.0, abs(float(t.font_height)) or 5.0))
+    return out
+
+
+def _runs(pieces: list[tuple], walls: list[float] = ()) -> list[tuple]:
+    """Upright pieces on one baseline joined left to right while the gap between them is under 0.6 of a space
+    (a word drawn in several pieces) and no vertical rule (walls: a cell border) lies between them; a wider gap or a
+    border starts another run (another cell)."""
+    lines: list[list] = []
+    for p in sorted(pieces, key=lambda p: -p[2]):
+        for ln in lines:
+            if abs(ln[0] - p[2]) < 0.3 * p[5]:
+                ln[1].append(p)
+                break
+        else:
+            lines.append([p[2], [p]])
+    runs = []
+    for y, ps in lines:
+        cur = None
+        for x0, x1, _, t, sp, fh in sorted(ps, key=lambda p: p[0]):
+            if (cur and -0.5 * sp <= x0 - cur[1] <= 0.6 * sp
+                    and not any(min(cur[1], x0) - 0.3 <= w <= max(cur[1], x0) + 0.3 for w in walls)):
+                if x0 - cur[1] > 0.25 * sp and not cur[3].endswith(" ") and not t.startswith(" "):
+                    t = " " + t
+                cur[1], cur[3], cur[4] = max(cur[1], x1), cur[3] + t, max(cur[4], fh)
+            else:
+                if cur:
+                    runs.append(cur)
+                cur = [x0, x1, y, t, fh]
+        if cur:
+            runs.append(cur)
+    return [(round(r[0], 2), round(r[1], 2), round(r[2], 2), " ".join(r[3].split()), round(r[4], 2))
+            for r in runs if r[3].strip()]
+
+
+def _rules(page) -> tuple[list[float], list[tuple]]:
+    """([y] of thin horizontal rules, [(x, y0, y1)] of thin vertical rules) the page draws (rectangles under 2.5 points
+    thick, and straight line segments), in page coordinates for unrotated transforms."""
+    from pypdf.generic import ContentStream
+    ys, vs = [], []
+    contents = page.get("/Contents")
+    if contents is None:
+        return ys, vs
+    cm, stack, cur = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], [], None
+    for a, op in ContentStream(contents.get_object(), page.pdf, "bytes").operations:
+        if op == b"q":
+            stack.append(list(cm))
+        elif op == b"Q":
+            cm = stack.pop() if stack else [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+        elif op == b"cm" and len(a) == 6:
+            m = [float(v) for v in a]
+            cm = [m[0] * cm[0] + m[1] * cm[2], m[0] * cm[1] + m[1] * cm[3], m[2] * cm[0] + m[3] * cm[2],
+                  m[2] * cm[1] + m[3] * cm[3], m[4] * cm[0] + m[5] * cm[2] + cm[4], m[4] * cm[1] + m[5] * cm[3] + cm[5]]
+        elif abs(cm[1]) > 1e-6 or abs(cm[2]) > 1e-6:
+            continue                    # a rotated or skewed drawing: not a cell border of an upright table
+        elif op == b"re" and len(a) == 4:
+            x, y, w, h = (float(v) for v in a)
+            x, y, w, h = x * cm[0] + cm[4], y * cm[3] + cm[5], w * cm[0], h * cm[3]
+            if abs(h) < 2.5 and abs(w) > 8:
+                ys.append(y + h / 2)
+            if abs(w) < 2.5 and abs(h) > 4:
+                vs.append((x + w / 2, min(y, y + h), max(y, y + h)))
+        elif op == b"m" and len(a) == 2:
+            cur = (float(a[0]) * cm[0] + cm[4], float(a[1]) * cm[3] + cm[5])
+        elif op == b"l" and len(a) == 2 and cur:
+            x, y = float(a[0]) * cm[0] + cm[4], float(a[1]) * cm[3] + cm[5]
+            if abs(y - cur[1]) < 0.5 and abs(x - cur[0]) > 8:
+                ys.append(y)
+            if abs(x - cur[0]) < 0.5 and abs(y - cur[1]) > 4:
+                vs.append((x, min(y, cur[1]), max(y, cur[1])))
+            cur = (x, y)
+    return sorted({round(y, 1) for y in ys}, reverse=True), vs
+
+
+ROW_NO = re.compile(r"^(\d{1,4})\s*(\*{1,2})?'?$")
+CELL_DATE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}$")
+
+
+def table_rows(page: dict) -> tuple[list[tuple], list[list[str]], str]:
+    """(anchors, rows, how) of a ruled table whose rows begin with a row number and a date: anchors are the number runs
+    (top down), rows the cell texts of each row, column by column. A row is the band between the rules drawn just above
+    and below its number when every row has its own pair (how "rules"), else the band halfway to the neighbouring rows
+    ("midway"); the columns are the spaces between the vertical rules that cross the rows ("+vrules"), else the
+    stretches of x no run crosses ("+gutters", where a column empty on the page is lost). A cell's lines are joined top
+    down; a line ending in a hyphen joins the next without a space ("15-034-" "S090")."""
+    runs = page.get("runs") or []
+    anchors = _anchors(runs)
+    if not anchors:
+        return [], [], ""
+    fh = sorted(a[4] for a in anchors)[len(anchors) // 2]
+    bands, how = _bands(anchors, page.get("hrules") or [], fh)
+    member = {}
+    for k, r in enumerate(runs):
+        for i, (top, bot) in enumerate(bands):
+            if bot < r[2] < top:
+                member[k] = i
+                break
+    cols = _vcols(page.get("vrules") or [], bands) if how == "rules" else None
+    by_rules = cols is not None
+    if not by_rules:
+        cols = []
+        for a, b in sorted((runs[k][0], runs[k][1]) for k in member):
+            if cols and a <= cols[-1][1] + 0.6:
+                cols[-1][1] = max(cols[-1][1], b)
+            else:
+                cols.append([a, b])
+    cells: list[list[list]] = [[[] for _ in cols] for _ in anchors]
+    for k, i in member.items():
+        r = runs[k]
+        for ci, (a, b) in enumerate(cols):
+            if (a - 0.5 <= r[0] < b) if by_rules else (r[0] >= a - 0.5 and r[1] <= b + 0.5):
+                cells[i][ci].append(r)
+                break
+    rows = []
+    for cs in cells:
+        row = []
+        for c in cs:
+            lines: list[list] = []
+            for r in sorted(c, key=lambda r: (-r[2], r[0])):
+                if lines and abs(lines[-1][0] - r[2]) < 0.3 * fh:
+                    lines[-1][1].append(r[3])
+                else:
+                    lines.append([r[2], [r[3]]])
+            text = ""
+            for _, parts in lines:
+                t = " ".join(parts)
+                text = text + t if text.endswith("-") and t[:1].isalnum() else (text + " " + t).strip()
+            row.append(text)
+        rows.append(row)
+    return anchors, rows, how + ("+vrules" if by_rules else "+gutters")
+
+
+def _anchors(runs: list[tuple]) -> list[tuple]:
+    """The row-number runs: a number with a date just right of it on its baseline, in the leftmost column."""
+    by_y: dict[int, list[tuple]] = {}
+    for r in runs:
+        by_y.setdefault(round(r[2]), []).append(r)
+    out = []
+    for r in runs:
+        if not ROW_NO.match(r[3]):
+            continue
+        near = [s for k in (round(r[2]) - 1, round(r[2]), round(r[2]) + 1) for s in by_y.get(k, [])]
+        right = sorted((s for s in near if abs(s[2] - r[2]) < 0.35 * r[4] and r[1] - 0.5 < s[0] < r[1] + 60),
+                       key=lambda s: s[0])
+        if right and CELL_DATE.match(right[0][3]):
+            out.append(r)
+    if out:
+        left = min(a[0] for a in out)
+        out = [a for a in out if a[0] <= left + 20]
+    return sorted(out, key=lambda a: -a[2])
+
+
+def _bands(anchors: list[tuple], hrules: list[float], fh: float) -> tuple[list[tuple], str]:
+    ays = [a[2] for a in anchors]
+    out = []
+    for i, y in enumerate(ays):
+        above = [h for h in hrules if h > y + 0.2 * fh]
+        below = [h for h in hrules if h < y - 0.2 * fh]
+        if not above or not below:
+            break
+        top, bot = min(above), max(below)
+        if (i > 0 and top > ays[i - 1]) or (i + 1 < len(ays) and bot < ays[i + 1]):
+            break
+        out.append((top, bot))
+    else:
+        return out, "rules"
+    out = []
+    for i, y in enumerate(ays):
+        up = (ays[i - 1] - y) / 2 if i > 0 else None
+        dn = (y - ays[i + 1]) / 2 if i + 1 < len(ays) else None
+        up = up if up is not None else (dn if dn is not None else 3 * fh)
+        out.append((y + up, y - (dn if dn is not None else up)))
+    return out, "midway"
+
+
+def _vcols(vrules: list[tuple], bands: list[tuple]) -> list[list[float]] | None:
+    """Columns between the vertical rules crossing the rows' bands (a border drawn in pieces, cell by cell, counts by
+    the length its pieces cover; rules under 2.5 points apart are one border); None when fewer than nine borders cross
+    more than half the rows' height."""
+    top, bot = bands[0][0], bands[-1][1]
+    cover: dict[float, float] = {}
+    for x, y0, y1 in vrules:
+        if y1 > bot and y0 < top:
+            k = round(x * 2) / 2
+            cover[k] = cover.get(k, 0.0) + min(y1, top) - max(y0, bot)
+    xs = sorted(x for x, c in cover.items() if c > 0.5 * (top - bot))
+    edges: list[list[float]] = []
+    for x in xs:
+        if edges and x - edges[-1][-1] < 2.5:
+            edges[-1].append(x)
+        else:
+            edges.append([x])
+    mids = [sum(e) / len(e) for e in edges]
+    if len(mids) < 9:
+        return None
+    return [[a, b] for a, b in zip(mids, mids[1:])]
