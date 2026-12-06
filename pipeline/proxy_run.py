@@ -1,5 +1,8 @@
 """Run an ingestion command with a shared, memory-only Webshare cache and body-byte budget.
 
+The residential tier's day ledger (data/build/proxy-residential/ledger.json) is written by this supervisor's state
+alone while it runs; its run total is this supervisor's life.
+
 Usage (repository root): pipeline/.venv/bin/python pipeline/proxy_run.py sh scripts/refresh-data.sh --ingest-only
 The child receives a private Unix-socket path, never the API key. The socket and server disappear on exit.
 """
@@ -19,7 +22,8 @@ import threading
 from http_fallback import ProxyFetchError, ProxyState
 
 METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier', 'refused', 'try_host', 'release_host', 'announce',
-           'unreachable', 'no_connection'}
+           'unreachable', 'no_connection', 'residential', 'residential_status', 'residential_claim',
+           'residential_refund'}
 MAX_MESSAGE = 16384
 
 
@@ -73,6 +77,20 @@ class Client:
 
     def no_connection(self, host, tier, attempt):
         return self._call('no_connection', host, tier, attempt)
+
+    # the residential tier: one session's address, and its bytes under the run's and the day's caps (the day's ledger
+    # is the supervisor's to write)
+    def residential(self, session):
+        return self._call('residential', session)
+
+    def residential_status(self):
+        return self._call('residential_status')
+
+    def residential_claim(self, amount):
+        return self._call('residential_claim', amount)
+
+    def residential_refund(self, amount):
+        return self._call('residential_refund', amount)
 
 
 def connect(path):

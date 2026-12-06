@@ -27,12 +27,16 @@ def response(code=200, body=b'id\n1\n', headers=None, url=URL):
 
 
 @pytest.fixture
-def http(monkeypatch):
+def http(monkeypatch, tmp_path):
     import http_fallback as h
     monkeypatch.setenv('WEBSHARE_API', 'synthetic-api-value')
     monkeypatch.delenv('WEBSHARE_SOCKET', raising=False)
     monkeypatch.delenv('GITHUB_ACTIONS', raising=False)
     monkeypatch.setattr(h.time, 'sleep', lambda _: None)
+    # hermetic: no host on the residential allow list (its tests give their own) and its state in the test's folder
+    monkeypatch.setattr(h, 'RESIDENTIAL_HOSTS', tmp_path / 'no-residential-hosts.json')
+    monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'proxy-residential')
+    h._hosts_cache.clear()
     manager = h.ProxyState(limit=300_000_000)
     manager.loaded = True
     manager.proxies = {'proxy-datacenter': 'http://synthetic-user:synthetic-pass@192.0.2.90:18888',
@@ -40,7 +44,13 @@ def http(monkeypatch):
     monkeypatch.setattr(h, '_state', manager)
     h.take_route()
     h.take_barriers()
-    return h, manager
+    # every feed's memory, not only the unscoped one: a route a test left under its source id would outrank a later
+    # test's (the residential tier ranks above the ISP tier)
+    for memory in (h._route, h._barriers, h._withheld, h._pins):
+        memory.set({})
+    yield h, manager
+    for memory in (h._route, h._barriers, h._withheld, h._pins):   # and none left for the next test file
+        memory.set({})
 
 
 def getter(*answers):
@@ -188,8 +198,12 @@ def test_discovery_filters_active_plans_and_caches(http, monkeypatch):
     state = h.ProxyState()
     assert state.proxy('proxy-datacenter') and state.proxy('proxy-isp')
     assert state.proxy('proxy-datacenter')
-    assert len(calls) == 3
-    assert {c[1]['params']['plan_id'] for c in calls[1:]} == {1, 2}
+    # 2026-12-06: the residential plan is the third tier (allow-listed hosts only), listed in backbone mode, one entry
+    assert len(calls) == 4
+    assert {c[1]['params']['plan_id'] for c in calls[1:]} == {1, 2, 3}
+    assert [c[1]['params'] for c in calls[1:] if c[1]['params']['plan_id'] == 3] == [
+        {'mode': 'backbone', 'plan_id': 3, 'page': 1, 'page_size': 1}]
+    assert state.residential_login == ('synthetic', 'synthetic-pass')
     assert all(c[1]['headers']['Authorization'] == 'Token synthetic-api-value' for c in calls)
 
 

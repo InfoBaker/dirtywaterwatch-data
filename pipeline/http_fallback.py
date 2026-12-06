@@ -1,7 +1,8 @@
 """Public-source GET fallback. Credentials live only in memory, never in errors or feed metadata.
 
 The ingestion supervisor shares ProxyState across reader processes; standalone reads use one local state.
-Only default/premium (data centre) and isp plans are eligible. Residential and unknown plans fail closed.
+Default/premium (data centre) and isp plans are the first two tiers; a residential plan is the third, for the hosts on
+its allow list only (below); unknown plans fail closed.
 A read is retried through those tiers, in order, after a proven connection-phase failure (decision 65) or a complete
 plain HTTP 403 answer that no recognizer calls a bot check (decision 66); a bot check is never retried. After a plain
 403, a proxy's bot check is a barrier note that leaves the host's direct reads alone, and a host whose 403 no tier
@@ -17,13 +18,38 @@ After a failed direct connection, threads of one process take the host's fallbac
 reader's thread pool, as notification_pages has), so the next rechecks the run's memory of proxies that failed to
 connect before trying any; across reader processes there is no such lease, which is accepted because the refresh runs
 readers one at a time (re-read 2026-12-06).
+
+The residential tier (proxy-residential, 2026-12-06): Webshare's rotating residential plan, tried third, after the
+data-centre and ISP tiers have each ended with a plain 403, no connection or no proxy, and only for a host on the allow
+list data/residential-proxy-hosts.json, each with its written reason (www.tn.gov and dataviewers.tdec.tn.gov: refresh
+47651192570, both refused by the other tiers). The plan is 1 GB a month in all, so its bytes are capped by a day's
+total (WEBSHARE_RESIDENTIAL_DAY_BYTES, 20 MB) and a run's (WEBSHARE_RESIDENTIAL_RUN_BYTES, 6 MB): body bytes as read,
+plus REQUEST_OVERHEAD per request and FRAMING per body byte, counted before they are read; the day's total is kept in
+data/build/proxy-residential/ledger.json (saved with the pipeline state). A read that would pass a cap ends unread
+and the host's line says "cap reached". Its
+reads are conditional: the ETag and Last-Modified a host gave are sent back, and a 304 returns the copy kept from that
+read (a 200 to the caller; the host has just said the file is unchanged); a file whose host gave neither is not read
+through the tier again within the host's min_interval_hours (6 by default): the request raises Deferred, and the
+reader keeps its previous records. Each read uses Webshare's sticky session form ({base}-us-{n}: one exit address for
+all its requests and redirects; apidocs.webshare.io/proxy-connection), five sessions at most when a handshake fails. A
+bot check through the tier is a barrier as on any tier. Every residential engagement prints its own line, with the
+bytes it counted and the day's total.
+
+A host listed there with "session": true (an Oracle APEX report, whose CSV is given only in the session its page opens,
+to the same address with the session's cookie) keeps the exit of whichever proxy tier read the session's first page (a
+data-centre or ISP proxy, whose address is fixed, or the residential session) and the cookies the host set through it:
+every later GET of the feed to that host goes straight to that exit carrying those cookies (https only; never the
+caller's), and prints its own line ("session"), until the feed is written (take_barriers) or a request fails. Any other
+host keeps the rule above: a cookie set through a proxy stays with that attempt.
 """
 from __future__ import annotations
 
 import codecs
 import contextlib
 import copy
+import hashlib
 import io
+import json
 import os
 import random
 import re
@@ -33,7 +59,9 @@ import ssl
 import threading
 import time
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import parse_qsl, quote, quote_plus, unquote, unquote_plus, urljoin, urlsplit
 
 import requests
@@ -46,15 +74,44 @@ from urllib3.util.ssl_match_hostname import CertificateError
 API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
 TRIES = 3            # proxies of one tier tried after connection-phase failures (one, then up to two others)
+# Residential sessions tried after connection-phase failures: a failed handshake costs almost nothing, and on
+# 2026-12-06 www.tn.gov failed TLS through about half of the residential exits tried (the others read it).
+RES_TRIES = 5
 CANDIDATES = 25      # valid proxies of a plan read at discovery, from which TRIES are drawn
 MAX_HOSTS = 5000     # hosts a run gives a line or remembers as unreachable; beyond, the run goes on without either
 UNREACHABLE = 'no proxy connects, not retried again this run'
 DEFAULT_LIMIT = 300_000_000
 CHUNK = 64 * 1024
 _REQUESTS_GET = requests.get
+ROOT = Path(__file__).resolve().parent.parent
+# The residential tier (module docstring). Webshare's backbone address and username form are its own documentation's
+# (apidocs.webshare.io/proxy-connection): p.webshare.io, port 80 with a username and password, {base}-{country}-{n}.
+RESIDENTIAL = 'proxy-residential'
+RESIDENTIAL_HOST = 'p.webshare.io'
+RESIDENTIAL_PORT = 80
+RESIDENTIAL_COUNTRY = 'us'
+RESIDENTIAL_HOSTS = ROOT / 'data' / 'residential-proxy-hosts.json'      # the allow list, with a reason per host
+RESIDENTIAL_DIR = ROOT / 'data' / 'build' / 'proxy-residential'          # its ledger and file memory (pipeline state)
+DAY_BYTES = 20_000_000     # a UTC day's residential bytes (WEBSHARE_RESIDENTIAL_DAY_BYTES)
+RUN_BYTES = 6_000_000      # a run's (WEBSHARE_RESIDENTIAL_RUN_BYTES): one supervisor's life, or one reader alone
+INTERVAL_HOURS = 6         # a file whose host gives no validator is read through the tier at most once in this
+# Bytes counted per residential request beyond its body: Webshare counts every byte up and down (its activity object's
+# "bytes"), so the request, the answer's headers and the TLS handshake through the tunnel (certificates included). On
+# 2026-12-06 it counted 7,096 to 8,748 bytes for a small answer, a 58,368-byte page as 67,516 and TDEC's 2,098,151-byte
+# CSV as 2,109,297; the TLS records' framing grows with the body, so FRAMING more per body byte (a body sent compressed
+# is counted as read, larger than on the wire: www.tn.gov's 590,047-byte list came as 544,414).
+REQUEST_OVERHEAD = 12_000
+FRAMING = 0.005
+CACHE_MAX = 10_000_000     # the largest body kept for a 304; a larger file is governed by the interval instead
+FILES_MAX = 200            # file memories kept (the oldest read go first); a memory unread for 30 days is dropped
+LEDGER_DAYS = 62
+_RANK = {'proxy-datacenter': 1, 'proxy-isp': 2, RESIDENTIAL: 3}
 _route = ContextVar('fetch_route', default=None)
 _barriers = ContextVar('fetch_barriers', default=None)
 _withheld = ContextVar('session_withheld', default=None)
+_pins = ContextVar('residential_sessions', default=None)   # source_id -> {host: {'session': n, 'jar': cookies}}
+_files_lock = threading.Lock()
+_hosts_cache = {}
 _state = None
 _announced_here = set()   # hosts whose line this process printed when the shared service was lost
 _announce_lock = threading.Lock()   # reserves a host in _announced_here: only the reservation's winner prints
@@ -68,6 +125,11 @@ class ProxyFetchError(requests.RequestException):
 
 class BotCheck(ProxyFetchError):
     pass
+
+
+class Deferred(ProxyFetchError):
+    """Not read this run: the residential tier read this file within the host's minimum interval and the host gave no
+    validator to ask with. Not a failure: the reader keeps its previous records as they are."""
 
 
 def mask_secret(value):
@@ -98,12 +160,17 @@ def take_barriers(source_id=None):
     if withheld.pop(source_id, None) is None and source_id is not None:
         withheld.pop(None, None)
     _withheld.set(withheld)
+    pins = dict(_pins.get() or {})       # and so do its residential sessions
+    if pins.pop(source_id, None) is None and source_id is not None:
+        pins.pop(None, None)
+    _pins.set(pins)
     return sorted(messages)
 
 
 def _remember_route(source_id, tier):
+    """The feed's route: the highest tier any of its reads needed (residential, then ISP, then data centre)."""
     routes = dict(_route.get() or {})
-    if routes.get(source_id) != 'proxy-isp':
+    if _RANK.get(routes.get(source_id), 0) < _RANK.get(tier, 0):
         routes[source_id] = tier
     _route.set(routes)
 
@@ -389,6 +456,198 @@ def _bot(response, body=b'', *, complete=True):
     return page.is_gate(complete)
 
 
+# ------------------------------------------------------------------ the residential tier's files (pipeline state)
+
+def _env_bytes(name, default):
+    try:
+        return max(0, int(os.environ.get(name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _today():
+    return datetime.now(UTC).strftime('%Y-%m-%d')
+
+
+def _atomic_write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'.{path.name}.{os.getpid()}.{threading.get_ident()}.tmp')
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _read_ledger(day_cap):
+    """The day ledger. A missing file starts empty; an unreadable one counts today as spent (the tier rests until the
+    next UTC day rather than guess what was used), and is replaced at the next write."""
+    path = RESIDENTIAL_DIR / 'ledger.json'
+    try:
+        doc = json.loads(path.read_text())
+        days = doc['days']
+        if not isinstance(days, dict) or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0
+                                                 for v in days.values()):
+            raise ValueError('ledger')
+        return {'days': dict(days)}
+    except FileNotFoundError:
+        return {'days': {}}
+    except (OSError, ValueError, KeyError, TypeError):
+        print('residential byte ledger unreadable; today counted as spent', flush=True)
+        return {'days': {_today(): day_cap}}
+
+
+def _write_ledger(ledger):
+    days = dict(sorted(ledger['days'].items())[-LEDGER_DAYS:])
+    ledger['days'] = days
+    _atomic_write(RESIDENTIAL_DIR / 'ledger.json', json.dumps({'days': days}, indent=1, sort_keys=True).encode())
+
+
+def residential_hosts():
+    """{host: entry} from the allow list: a host is listed only with its written reason (an entry without one is
+    ignored). Read again when the file changes; a missing or unreadable list allows no host."""
+    path = RESIDENTIAL_HOSTS
+    try:
+        st = path.stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+        if _hosts_cache.get('key') != key:
+            doc = json.loads(path.read_text())
+            hosts = {}
+            for name, entry in (doc.get('hosts') or {}).items():
+                if (_valid_host(name) and isinstance(entry, dict) and isinstance(entry.get('reason'), str)
+                        and entry['reason'].strip()):
+                    hosts[name.lower()] = entry
+            _hosts_cache.clear()
+            _hosts_cache.update(key=key, hosts=hosts)
+        return _hosts_cache['hosts']
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def _allowed(host):
+    return residential_hosts().get(host.lower()) if _valid_host(host) else None
+
+
+def _interval_hours(entry):
+    value = entry.get('min_interval_hours', INTERVAL_HOURS)
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else \
+        INTERVAL_HOURS
+
+
+def _file_key(url):
+    return hashlib.sha256(url.encode('utf-8', 'surrogatepass')).hexdigest()[:32]
+
+
+def _files():
+    try:
+        doc = json.loads((RESIDENTIAL_DIR / 'files.json').read_text())
+        return doc if isinstance(doc, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _body_path(key):
+    return RESIDENTIAL_DIR / 'bodies' / f'{key}.bin'
+
+
+def _save_files(doc):
+    """Keep the FILES_MAX most recently read memories, none unread for 30 days, and only their kept bodies."""
+    now = time.time()
+    live = {k: v for k, v in doc.items() if isinstance(v, dict) and re.fullmatch(r'[0-9a-f]{32}', k)
+            and now - float(v.get('read_at_epoch') or 0) < 30 * 86400}
+    keep = dict(sorted(live.items(), key=lambda kv: -float(kv[1].get('read_at_epoch') or 0))[:FILES_MAX])
+    _atomic_write(RESIDENTIAL_DIR / 'files.json', json.dumps(keep, indent=1, sort_keys=True).encode())
+    bodies = RESIDENTIAL_DIR / 'bodies'
+    if bodies.is_dir():
+        for path in bodies.glob('*.bin'):
+            if not keep.get(path.stem, {}).get('body'):
+                path.unlink(missing_ok=True)
+
+
+def _clean_header(value):
+    """A validator as it may be sent back: printable ASCII on one line, at most 200 characters."""
+    return value if isinstance(value, str) and 0 < len(value) <= 200 and re.fullmatch(r'[\x20-\x7e]+', value) else None
+
+
+def _if_none_match(etag):
+    """The ETag as the host gave it and, when it ends in the content coding Apache's mod_deflate or mod_brotli adds to a
+    compressed answer ('"900df-659dfeda73000-gzip"'), also as it was before that suffix: Apache compares a request's
+    tags with the file's own, so the suffixed tag alone never matches (www.tn.gov, 2026-12-06: it answered 200 with the
+    whole file again; If-Modified-Since is ignored whenever If-None-Match is sent, RFC 9110 13.1.3)."""
+    m = re.fullmatch(r'(W/)?"([^"]+)-(?:gzip|br|deflate|zstd)"', etag)
+    return f'{etag}, {m.group(1) or ""}"{m.group(2)}"' if m else etag
+
+
+def _remember_file(key, host, got):
+    """After a complete 200 through the tier: its validators and, with one, its body (up to CACHE_MAX), or only the
+    time of the read (the interval)."""
+    etag, modified = _clean_header(got.headers.get('ETag')), _clean_header(got.headers.get('Last-Modified'))
+    body = got.content or b''
+    keep = bool(etag or modified) and len(body) <= CACHE_MAX
+    with _files_lock:
+        doc = _files()
+        doc[key] = {'host': host, 'read_at': datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                    'read_at_epoch': time.time(), 'etag': etag if keep else None,
+                    'last_modified': modified if keep else None, 'body': keep, 'size': len(body),
+                    'content_type': _clean_header(got.headers.get('Content-Type'))}
+        try:
+            if keep:
+                _atomic_write(_body_path(key), body)
+            _save_files(doc)
+        except OSError:
+            pass   # no memory: the next read is a full one, still under the caps
+
+
+def _kept_copy(key):
+    """(memory, body) for a file whose validators can be sent back, else (memory or None, None)."""
+    with _files_lock:
+        memory = _files().get(key)
+        if not isinstance(memory, dict):
+            return None, None
+        if not memory.get('body') or not (memory.get('etag') or memory.get('last_modified')):
+            return memory, None
+        try:
+            return memory, _body_path(key).read_bytes()
+        except OSError:
+            return memory, None
+
+
+def _touch_file(key, got):
+    """A 304: the kept copy is current; its validators follow the host's latest."""
+    with _files_lock:
+        doc = _files()
+        memory = doc.get(key)
+        if not isinstance(memory, dict):
+            return
+        memory['read_at'] = datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+        memory['read_at_epoch'] = time.time()
+        for header, name in (('ETag', 'etag'), ('Last-Modified', 'last_modified')):
+            if _clean_header(got.headers.get(header)):
+                memory[name] = _clean_header(got.headers.get(header))
+        try:
+            _save_files(doc)
+        except OSError:
+            pass
+
+
+def _from_copy(got, memory, body):
+    """The kept copy as the 200 it was, for a 304 to the tier's own conditional request."""
+    safe = requests.Response()
+    safe.status_code, safe.url, safe.reason = 200, got.url, 'OK'
+    if memory.get('content_type'):
+        safe.headers['Content-Type'] = memory['content_type']
+    for header, name in (('ETag', 'etag'), ('Last-Modified', 'last_modified')):
+        if memory.get(name):
+            safe.headers[header] = memory[name]
+    safe.headers['Content-Length'] = str(len(body))
+    safe.encoding = requests.utils.get_encoding_from_headers(safe.headers)
+    safe._content, safe._content_consumed = body, True
+    safe.raw = io.BytesIO(body)
+    safe.history, safe.request, safe.elapsed = list(getattr(got, 'history', ())), got.request, got.elapsed
+    safe.cookies = got.cookies
+    return safe
+
+
 class ProxyState:
     """In-memory discovery, host barriers, and atomic body-byte reservations for one ingestion run."""
     host_wait = 30      # seconds a worker waits for another worker's verdict on the same host
@@ -413,6 +672,12 @@ class ProxyState:
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
         self.trying = {}
+        self.residential_login = None   # (username base, password) of the active residential plan, from discovery
+        self.res_caps = (_env_bytes('WEBSHARE_RESIDENTIAL_DAY_BYTES', DAY_BYTES),
+                         _env_bytes('WEBSHARE_RESIDENTIAL_RUN_BYTES', RUN_BYTES))
+        self.res_run = 0
+        self.res_ledger = None          # {'days': {YYYY-MM-DD: bytes}}, read at first use
+        self.res_broken = False         # the ledger could not be saved: the tier is off for the run
 
     def announce(self, host):
         """True the first time a host's fallback line is due in this run: one line per host per run, whatever later
@@ -517,7 +782,88 @@ class ProxyState:
         with self.lock:
             self.used = max(0, self.used - max(0, amount))
 
-    def _pages(self, path, params=None):
+    # ---- the residential tier's bytes: a run's in memory, a UTC day's in the ledger file saved with the state
+
+    def _ledger(self):
+        if self.res_ledger is None:
+            self.res_ledger = _read_ledger(self.res_caps[0])
+        return self.res_ledger
+
+    def _save_ledger(self):
+        try:
+            _write_ledger(self.res_ledger)
+            return True
+        except OSError:
+            if not self.res_broken:
+                print('residential byte ledger could not be saved; residential tier off for this run', flush=True)
+            self.res_broken = True
+            return False
+
+    def residential_status(self):
+        """{'day', 'day_cap', 'run', 'run_cap', 'stop'}: bytes counted today (UTC) and this run, and which cap is
+        reached ('run', 'day') or None."""
+        with self.lock:
+            day_cap, run_cap = self.res_caps
+            used = int(self._ledger()['days'].get(_today(), 0))
+            stop = ('run' if self.res_broken or self.res_run >= run_cap else 'day' if used >= day_cap else None)
+            return {'day': used, 'day_cap': day_cap, 'run': self.res_run, 'run_cap': run_cap, 'stop': stop}
+
+    def residential_claim(self, amount):
+        """Reserve up to `amount` residential bytes under both caps; the bytes granted (0 at a cap). The day's total
+        is saved before the bytes are granted, so a run that dies keeps its count."""
+        with self.lock:
+            if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0 or self.res_broken:
+                return 0
+            day_cap, run_cap = self.res_caps
+            ledger, today = self._ledger(), _today()
+            used = int(ledger['days'].get(today, 0))
+            size = max(0, min(amount, run_cap - self.res_run, day_cap - used))
+            if size:
+                ledger['days'][today] = used + size
+                if not self._save_ledger():
+                    ledger['days'][today] = used
+                    return 0
+                self.res_run += size
+            return size
+
+    def residential_refund(self, amount):
+        with self.lock:
+            if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+                return
+            ledger, today = self._ledger(), _today()
+            self.res_run = max(0, self.res_run - amount)
+            ledger['days'][today] = max(0, int(ledger['days'].get(today, 0)) - amount)
+            self._save_ledger()
+
+    def residential(self, session):
+        """The residential plan's address for one sticky session (Webshare's username {base}-{country}-{session}: the
+        same session id routes to the same exit address), or None without an active residential plan."""
+        if isinstance(session, bool) or not isinstance(session, int) or not 0 < session < 10 ** 9:
+            return None
+        with self.lock:
+            self.proxy(TIERS[0], 0)   # discovery, once per run
+            if not self.residential_login:
+                return None
+            base, password = self.residential_login
+            return (f'http://{base}-{RESIDENTIAL_COUNTRY}-{session}:{quote(password, safe="")}'
+                    f'@{RESIDENTIAL_HOST}:{RESIDENTIAL_PORT}')
+
+    def _backbone(self, plan_id):
+        """(username base, password) of a residential plan: the first entry of its backbone list (one entry of one
+        page; a residential plan is listed in backbone mode only: apidocs.webshare.io/proxy-list/list). The port (80)
+        and the host (p.webshare.io) are Webshare's public ones, never masked: a mask of '80' would hide every 80 in
+        the log."""
+        for p in self._pages('proxy/list/', {'mode': 'backbone', 'plan_id': plan_id, 'page': 1, 'page_size': 1},
+                             mask=('username', 'password')):
+            user, password = str(p.get('username') or ''), str(p.get('password') or '')
+            base = user.split('-')[0]
+            mask_secret(base)
+            if re.fullmatch(r'[A-Za-z0-9_]{4,64}', base) and re.fullmatch(r'[\x21-\x7e]{4,128}', password):
+                return base, password
+            return None
+        return None
+
+    def _pages(self, path, params=None, mask=('proxy_address', 'port', 'username', 'password')):
         url = urljoin(API, path)
         seen = set()
         while url:
@@ -535,7 +881,7 @@ class ProxyState:
                 r.close()
             if path == 'proxy/list/':
                 for proxy in doc['results']:
-                    for name in ('proxy_address', 'port', 'username', 'password'):
+                    for name in mask:
                         mask_secret(proxy.get(name))
             yield from doc['results']
             url = urljoin(url, doc['next']) if doc.get('next') else None
@@ -553,6 +899,14 @@ class ProxyState:
                         if plan.get('status') != 'active':
                             continue
                         subtype = plan.get('proxy_subtype')
+                        if subtype == 'residential':
+                            # the third tier, for allow-listed hosts only (module docstring); never a direct proxy
+                            if self.residential_login is None:
+                                try:
+                                    self.residential_login = self._backbone(plan['id'])
+                                except Exception:
+                                    self.residential_login = None
+                            continue
                         route = ('proxy-datacenter' if subtype in {'default', 'premium'} else
                                  'proxy-isp' if subtype == 'isp' else None)
                         if route is None or route in self.proxies:
@@ -654,13 +1008,20 @@ def _read_direct(r, shared, host):
     return r
 
 
-def _credential_values(address):
-    """The exact proxy values in this attempt, including their wire and URL-encoded forms."""
+def _credential_values(address, port=True):
+    """The exact proxy values in this attempt, including their wire and URL-encoded forms. port=False (the residential
+    tier): its port is Webshare's public 80, which must not be cut out of a body's numbers or a redirect's query; its
+    username base is kept as well, the part every session's username shares."""
     parts = urlsplit(address)
     user, password = unquote(parts.username or ''), unquote(parts.password or '')
-    host, port = parts.hostname or '', str(parts.port or '')
-    raw_url = f'{parts.scheme}://{user}:{password}@{host}:{port}'
-    raw = {address, raw_url, host, port, user, password, parts.username, parts.password} - {'', None}
+    host, number = parts.hostname or '', str(parts.port or '')
+    raw_url = f'{parts.scheme}://{user}:{password}@{host}:{number}'
+    raw = {address, raw_url, host, user, password, parts.username, parts.password} - {'', None}
+    if port:
+        raw.add(number)
+    else:
+        raw.add(user.split('-')[0])
+    raw -= {''}
     values = set(raw)
     for value in raw:
         values.update((quote(value, safe=''), quote(value), quote_plus(value)))
@@ -734,12 +1095,64 @@ def _scrub_response(r, values):
     return safe
 
 
-def _read_proxy(r, shared, host, values, mark=True):
+class _Meter:
+    """The residential tier's count for one engagement: each byte is reserved under the tier's caps (the broker's day
+    ledger and run total) and the run's whole proxy budget; each request adds REQUEST_OVERHEAD. stop says which cap
+    ended a read ('day', 'run' or 'budget')."""
+    def __init__(self, shared):
+        self.shared, self.used, self.stop = shared, 0, None
+
+    def claim(self, amount):
+        got = self.shared.residential_claim(int(amount))
+        if not got:
+            self.stop = self.shared.residential_status().get('stop') or 'run'
+            return 0
+        general = self.shared.claim(got)
+        if general < got:
+            self.shared.residential_refund(got - general)
+        if not general:
+            self.stop = 'budget'
+        self.used += general
+        return general
+
+    def refund(self, amount):
+        amount = max(0, int(amount))
+        if amount:
+            self.shared.refund(amount)
+            self.shared.residential_refund(amount)
+            self.used = max(0, self.used - amount)
+
+    def settle(self, size):
+        """After a whole body: its TLS framing (FRAMING of its bytes), counted as far as the caps allow."""
+        extra = int(size * FRAMING)
+        if extra > 0:
+            self.claim(extra)
+
+    def hop(self, length=None):
+        """Count a request's overhead; False at a cap, or when the body's stated length would pass one (its body is
+        then never read)."""
+        if length is not None:
+            status = self.shared.residential_status()
+            room = min(status['day_cap'] - status['day'], status['run_cap'] - status['run'])
+            if REQUEST_OVERHEAD + length + int(length * FRAMING) > room:
+                self.stop = status.get('stop') or ('run' if status['run_cap'] - status['run'] <= status['day_cap']
+                                                   - status['day'] else 'day')
+                return False
+        if self.claim(REQUEST_OVERHEAD) < REQUEST_OVERHEAD:   # a part granted stays counted
+            self.stop = self.stop or self.shared.residential_status().get('stop') or 'run'
+            return False
+        return True
+
+
+def _read_proxy(r, shared, host, values, mark=True, meter=None):
     """Bound decoded body bytes before buffering, including refusals and redirect bodies.
 
     Reservations precede reads. Failed reads keep their reservation (conservative). A stream with no stated
-    length that exactly fills the budget fails closed; no extra read is made just to find its EOF.
+    length that exactly fills the budget fails closed; no extra read is made just to find its EOF. meter: what the
+    bytes are counted against (the run's budget; the residential tier's _Meter adds its caps, a request's overhead, and
+    ends a read whose stated length would pass them before any of its body is read).
     """
+    meter = meter if meter is not None else shared
     _validate_response_urls(r)
     _validate_proxy_redirect(r, values)
     # Challenge metadata must not be allowed to echo a diagnostic proxy host.
@@ -748,21 +1161,35 @@ def _read_proxy(r, shared, host, values, mark=True):
     chunks, size = [], 0
     length = r.headers.get('Content-Length')
     length = int(length) if length and length.isdigit() and not r.headers.get('Content-Encoding') else None
+    if hasattr(meter, 'hop') and not meter.hop(length):
+        raise ProxyFetchError(f'proxy byte cap at {host}')
     while length is None or size < length:
-        amount = shared.claim(min(CHUNK, length - size) if length is not None else CHUNK)
+        amount = meter.claim(min(CHUNK, length - size) if length is not None else CHUNK)
         if not amount:
             raise ProxyFetchError(f'proxy byte cap at {host}')
         try:
             chunk = r.raw.read(amount, decode_content=True)
         except Exception:
             return _incomplete_response(r, host)
-        shared.refund(amount - len(chunk))
+        meter.refund(amount - len(chunk))
         if not chunk:
             break
         chunks.append(chunk)
         size += len(chunk)
         if size <= 131072 + CHUNK:
             _challenge(r, b''.join(chunks), shared, host, complete=False, mark=mark)
+    # The body is whole: let urllib3 see its end, so the connection goes back to the pool clean. A stated length met
+    # (above all Content-Length: 0, an APEX redirect's) leaves http.client's answer open, and the redirect's next hop on
+    # the kept-alive connection then failed with "Connection aborted (ResponseNotReady)" (TDEC through a residential
+    # exit, 2026-12-06, logged as "HTTP 302, then reset"). Nothing is left to read, so this costs no byte.
+    drain = getattr(r.raw, 'drain_conn', None)
+    if callable(drain):
+        try:
+            drain()
+        except Exception:
+            pass
+    if hasattr(meter, 'settle'):
+        meter.settle(size)
     r._content = b''.join(chunks)
     r._content_consumed = True
     _challenge(r, r._content, shared, host, mark=mark)
@@ -820,13 +1247,16 @@ def _proxy_kwargs(getter, url, kwargs):
     return send
 
 
-def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True, marks=None):
+def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True, marks=None,
+                       meter=None, carry=False):
     """Read at the adapter boundary: Session.send consumes redirect bodies even with stream=True.
 
     Prepare requests and resolve redirects using Requests itself (cookie jars, auth stripping, params and
     redirect method rules). Only the body read moves earlier, so even a redirect cannot evade the budget.
     marks['session'] is set when a redirect of this attempt set a cookie (a source opening a session, as an Oracle
-    APEX page does): the cookie stays in this attempt's session and never reaches the caller's.
+    APEX page does): the cookie stays in this attempt's session and never reaches the caller's. carry: the first hop
+    may carry a cookie too, because the attempt's session holds only the cookies the host set earlier in this read
+    through the same residential exit (a residential session, https only; never the caller's).
     """
     request_keys = {'params', 'headers', 'cookies', 'auth', 'hooks', 'data', 'json', 'files'}
     request = session.prepare_request(requests.Request('GET', url, **{k: v for k, v in kwargs.items()
@@ -842,13 +1272,13 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
         settings['timeout'] = kwargs.get('timeout')
         # Only the public headers at every hop: netrc and Requests' redirect handling can add others back. A later
         # hop may carry a cookie the source set during this attempt.
-        keep = _PUBLIC_HEADERS | ({'cookie'} if history else set())
+        keep = _PUBLIC_HEADERS | ({'cookie'} if history or carry else set())
         for name in [k for k in request.headers if k.lower() not in keep]:
             del request.headers[name]
         r = session.get_adapter(request.url).send(request, **settings)
         received.append(r.status_code)
         try:
-            read = _read_proxy(r, shared, host, values, mark)
+            read = _read_proxy(r, shared, host, values, mark, meter)
             held = len(session.cookies)
             requests.cookies.extract_cookies_to_jar(session.cookies, request, r.raw)
             if marks is not None and read.is_redirect and len(session.cookies) > held:
@@ -874,9 +1304,12 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
     raise ProxyFetchError(f'redirects at {host}')
 
 
-def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True, marks=None):
+def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True, marks=None, meter=None,
+               jar=None):
     """One proxied GET carrying only the public headers (_proxy_kwargs decides whether it may go at all); a source
-    that needs more refuses the proxy and the caller gets its direct answer."""
+    that needs more refuses the proxy and the caller gets its direct answer. jar (the residential tier): the cookies
+    the host set in this read through the same exit; an https request carries them, and the cookies this attempt is
+    given are added to it. The caller's own cookies never enter it."""
     kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
     if kwargs.get('headers') is not None:
         kwargs['headers'] = _public_headers(kwargs['headers'])
@@ -889,7 +1322,15 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
                     if name not in {'adapters', 'auth', 'cookies'}:
                         setattr(session, name, copy.deepcopy(getattr(caller, name)))
             session.headers = requests.structures.CaseInsensitiveDict(_public_headers(session.headers))
-            return _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark, marks)
+            carry = jar is not None and len(jar) > 0 and urlsplit(url).scheme == 'https'
+            if carry:
+                session.cookies = requests.cookies.merge_cookies(session.cookies, jar)
+            try:
+                return _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark, marks,
+                                          meter, carry)
+            finally:
+                if jar is not None:
+                    requests.cookies.merge_cookies(jar, session.cookies)
     # Injectable non-Requests getters keep their interface (used by reader fixtures).
     opts = {**kwargs, 'proxies': {'http': address, 'https': address}, 'stream': True, 'allow_redirects': False}
     follow = kwargs.get('allow_redirects', True)
@@ -898,7 +1339,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
         r = get(url, **opts)
         received.append(r.status_code)
         try:
-            read = _read_proxy(r, shared, host, values, mark)
+            read = _read_proxy(r, shared, host, values, mark, meter)
         finally:
             r.close()
         r = _scrub_response(read, values)
@@ -960,6 +1401,12 @@ class _Trace:
     filters it as it does theirs.
 
     fallback: www.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp no connection (timeout) x2, then HTTP 200 (read)
+    fallback: www.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp HTTP 403; proxy-residential HTTP 304 (not
+        modified) (read); residential 0.01 MB, 0.61 MB of 20 MB today
+
+    The residential tier adds its outcomes "cap reached (day)" or "(run)", "interval" (not read this run, the previous
+    records kept), "HTTP 304 (not modified)" and "no plan", and the bytes it counted; a later request of a residential
+    session starts "session". Every engagement of the residential tier prints its line, not only a host's first.
     """
     def __init__(self, host, start):
         self.host, self.start = _safe_host(host), start
@@ -967,6 +1414,8 @@ class _Trace:
         self.end = None      # 'read', or how it ended without one
         self.silent = False  # this request's verdict came from another engagement, which prints the host's line
         self.unreachable = False  # this engagement found that no proxy of any tier connects to the host
+        self.residential = None   # (bytes counted, the tier's status after) when the residential tier was engaged
+        self.always = False       # a later request of a proxy session: its line is printed as well
 
     def tried(self, tier, outcome):
         if not self.tiers or self.tiers[-1][0] != tier:
@@ -993,6 +1442,13 @@ class _Trace:
             parts.append(self.end if self.end and self.end != 'read' else 'ended unread')
         if self.unreachable:
             parts.append(UNREACHABLE)
+        if self.residential is not None:
+            used, status = self.residential
+            if isinstance(status, dict):
+                parts.append(f'residential {used / 1e6:.2f} MB, {status["day"] / 1e6:.2f} MB of '
+                             f'{status["day_cap"] / 1e6:g} MB today')
+            else:
+                parts.append(f'residential {used / 1e6:.2f} MB')
         return '; '.join(parts)
 
 
@@ -1026,7 +1482,7 @@ def _report(shared, trace):
         first = first is True and trace.host not in _announced_here
         if first and len(_announced_here) < MAX_HOSTS:
             _announced_here.add(trace.host)
-    if first:
+    if first or trace.residential is not None or trace.always:
         print(trace.line(), flush=True)
     elif trace.unreachable:
         print(f'fallback: {trace.host} {UNREACHABLE}', flush=True)
@@ -1108,6 +1564,228 @@ def _session_note(getter, url, kwargs, host, source_id):
         _note_barrier(source_id, f'session cookie at {_safe_host(host)} is never sent through a proxy')
 
 
+# ------------------------------------------------------------------ the residential tier
+
+def _pin_of(source_id, host):
+    pins = _pins.get() or {}
+    for scope in (source_id, None):
+        pin = (pins.get(scope) or {}).get(host)
+        if pin:
+            return pin
+    return None
+
+
+def _set_pin(source_id, host, pin):
+    pins = dict(_pins.get() or {})
+    pins[source_id] = {**(pins.get(source_id) or {}), host: pin}
+    _pins.set(pins)
+
+
+def _drop_pin(source_id, host):
+    pins = dict(_pins.get() or {})
+    for scope in (source_id, None):
+        if host in (pins.get(scope) or {}):
+            pins[scope] = {k: v for k, v in pins[scope].items() if k != host}
+    _pins.set(pins)
+
+
+def _status_after(shared):
+    try:
+        return shared.residential_status()
+    except ProxyFetchError:
+        return None
+
+
+def _session_number():
+    return secrets.randbelow(900_000_000) + 100_000_000   # Webshare's sticky session id: numeric
+
+
+def _redirect_then_no_connection(error, received):
+    """A residential try whose answers were all redirects and whose next hop failed to connect (the TDEC report on
+    2026-12-06: its 302, then a reset): nothing was read, so another session may begin the read again."""
+    return bool(received) and all(300 <= code < 400 for code in received) and _retry_error(error)
+
+
+def _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, entry, session_caller):
+    """The third tier, after the data-centre and ISP tiers each ended with a plain 403, no connection or no proxy, for
+    an allow-listed host (module docstring). Returns {'got': the read}, {'answer': a status the caller keeps},
+    {'note': a bot-check note} (a refusal in hand), {'refusal': its own plain 403} or {} (not read), with 'tried'
+    when a request went out. Raises Deferred within the host's interval, and BotCheck and ProxyFetchError as the other
+    tiers do when no refusal is in hand.
+
+    Each try is one sticky session (one exit address for the request and its redirects); a connection-phase failure,
+    or one on a redirect's next hop before anything was read, tries another session, RES_TRIES in all. A file whose host gave validators is asked conditionally, and its 304 returns
+    the copy kept from that read; a file whose host gave neither is not read again within the interval."""
+    meter, result = _Meter(shared), {}
+    try:
+        try:
+            status = shared.residential_status()
+        except ProxyFetchError:
+            trace.tried(RESIDENTIAL, 'proxy service unavailable')
+            return result
+        if status['stop']:
+            trace.tried(RESIDENTIAL, f"cap reached ({status['stop']})")
+            return result
+        prepared = _prepared(getter, url, kwargs)
+        own = prepared is not None and any(str(k).lower() in {'if-none-match', 'if-modified-since'}
+                                           for k in prepared.headers)
+        key = _file_key(prepared.url) if prepared is not None and not own else None
+        memory, kept = _kept_copy(key) if key else (None, None)
+        send = dict(kwargs)
+        if kept is not None:
+            headers = dict(send.get('headers') or {})
+            if memory.get('etag'):
+                headers['If-None-Match'] = _if_none_match(memory['etag'])
+            if memory.get('last_modified'):
+                headers['If-Modified-Since'] = memory['last_modified']
+            send['headers'] = headers
+        elif memory is not None and not (memory.get('etag') or memory.get('last_modified')):
+            hours = _interval_hours(entry)
+            age = time.time() - float(memory.get('read_at_epoch') or 0)
+            if 0 <= age < hours * 3600:
+                trace.tried(RESIDENTIAL, 'interval')
+                trace.finish('not read this run (previous records kept)')
+                raise Deferred(f'not read this run at {host}: read through the residential proxy within '
+                               f'{hours:g} hours') from None
+        for attempt in range(RES_TRIES):
+            number = _session_number()
+            address = shared.residential(number)
+            if not address:
+                trace.tried(RESIDENTIAL, 'no plan')
+                return result
+            values = _credential_values(address, port=False)
+            time.sleep(2)
+            received, marks, jar = [], {}, requests.cookies.RequestsCookieJar()
+            result['tried'] = True
+            try:
+                got = _proxy_get(getter, url, send, address, shared, host, values, received, mark=refusal is None,
+                                 marks=marks, meter=meter, jar=jar)
+            except BotCheck as error:
+                trace.tried(RESIDENTIAL, 'bot check')
+                if refusal is None:
+                    trace.finish('ended unread')
+                    raise
+                result['note'] = _barrier_note(error)
+                _note_barrier(source_id, result['note'])
+                return result
+            except ProxyFetchError as error:
+                trace.tried(RESIDENTIAL, f'cap reached ({meter.stop})' if meter.stop else _stop_outcome(error))
+                if refusal is not None:
+                    return result
+                trace.finish('ended unread')
+                raise
+            except Exception as e:  # discard all provider/library words before any caller sees them
+                trace.tried(RESIDENTIAL, _error_outcome(e, received))
+                if _connection_failure(e, received) or _redirect_then_no_connection(e, received):
+                    continue          # another session: another exit address
+                if refusal is not None:
+                    return result
+                trace.finish('ended unread')
+                raise ProxyFetchError(f"{f'HTTP {received[-1]}' if received else _kind(e)} at {host}") from None
+            if got.status_code == 304 and kept is not None:
+                trace.tried(RESIDENTIAL, 'HTTP 304 (not modified)')
+                _touch_file(key, got)
+                got = _from_copy(got, memory, kept)
+            else:
+                trace.tried(RESIDENTIAL, _answer(got))
+                if _plain_refusal(got):
+                    result['refusal'] = _status_response(got, host)
+                    return result
+                empty_202 = got.status_code == 202 and not (got.content or b'').strip()
+                if got.status_code >= 400 or empty_202:
+                    if refusal is not None:
+                        return result
+                    trace.finish('ended unread')
+                    if empty_202:
+                        raise ProxyFetchError(f'HTTP 202 at {host}') from None
+                    result['answer'] = _status_response(got, host)
+                    return result
+                if key and got.status_code == 200 and not getattr(got, '_body_incomplete', False):
+                    _remember_file(key, host, got)
+            _remember_route(source_id, RESIDENTIAL)
+            if (session_caller and entry.get('session') is True and len(jar) > 0
+                    and urlsplit(url).scheme == 'https'):
+                _set_pin(source_id, host, {'tier': RESIDENTIAL, 'session': number, 'jar': jar})   # the read goes on
+            elif session_caller and marks.get('session'):
+                _remember_withheld(source_id, host)
+            trace.finish('read')
+            result['got'] = got
+            return result
+        return result             # no session connected
+    finally:
+        trace.residential = (meter.used, _status_after(shared))
+
+
+def _pinned_get(getter, url, kwargs, shared, host, source_id, pin):
+    """A later GET of a read whose session a proxy tier opened (an allow-listed host with "session": true; the tier
+    that read its first page, data centre, ISP or residential): straight to the same exit with the cookies the host
+    set in it, no other route tried, since another address would not be the session's. A failure ends the session,
+    and the read fails with a bounded error."""
+    tier = pin['tier']
+    residential = tier == RESIDENTIAL
+    trace, received, ok = _Trace(host, 'session'), [], False
+    trace.always = True
+    meter = _Meter(shared) if residential else None
+    try:
+        send = _proxy_kwargs(getter, url, kwargs)
+        if residential:
+            status = shared.residential_status()
+            stop = status['stop']
+            address = shared.residential(pin['session']) if send is not None else None
+        else:
+            stop = None if shared.available() else 'budget'
+            address = shared.proxy(tier, pin['attempt']) if send is not None else None
+        if send is None or not address:
+            trace.tried(tier, 'no plan' if send is not None else 'not sent')
+            trace.finish('ended unread')
+            raise ProxyFetchError(f'proxy service unavailable at {host}')
+        if stop:
+            trace.tried(tier, f'cap reached ({stop})')
+            trace.finish('ended unread')
+            raise ProxyFetchError(f'proxy byte cap at {host}')
+        values = _credential_values(address, port=not residential)
+        for attempt in range(TRIES):   # a failed connection tries the same exit again (its address is the session's)
+            received = []
+            try:
+                got = _proxy_get(getter, url, send, address, shared, host, values, received, mark=True, meter=meter,
+                                 jar=pin['jar'])
+                break
+            except BotCheck:
+                trace.tried(tier, 'bot check')
+                trace.finish('ended unread')
+                raise
+            except ProxyFetchError as error:
+                trace.tried(tier, f'cap reached ({meter.stop})' if meter is not None and meter.stop else
+                            _stop_outcome(error))
+                trace.finish('ended unread')
+                raise
+            except Exception as e:  # discard all provider/library words before any caller sees them
+                trace.tried(tier, _error_outcome(e, received))
+                lost = _connection_failure(e, received) or _redirect_then_no_connection(e, received)
+                if lost and attempt + 1 < TRIES:
+                    time.sleep(2)
+                    continue
+                trace.finish('session lost, ended unread' if lost else 'ended unread')
+                raise ProxyFetchError(f"{f'HTTP {received[-1]}' if received else _kind(e)} at {host}") from None
+        trace.tried(tier, _answer(got))
+        empty_202 = got.status_code == 202 and not (got.content or b'').strip()
+        if got.status_code >= 400 or empty_202:
+            trace.finish('ended unread')
+            if empty_202:
+                raise ProxyFetchError(f'HTTP 202 at {host}') from None
+            return _status_response(got, host)
+        _remember_route(source_id, tier)
+        trace.finish('read')
+        ok = True
+        return got
+    finally:
+        if not ok:
+            _drop_pin(source_id, host)
+        if residential:
+            trace.residential = (meter.used, _status_after(shared))
+        _report(shared, trace)
+
+
 def _get(url, *, get=None, source_id=None, **kwargs):
     """Keep the caller's getter/session, headers, cookies, timeout and status handling.
 
@@ -1129,6 +1807,9 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         blocked = False
     if blocked:
         raise BotCheck(f'bot check at {host}')
+    pin = _pin_of(source_id, host)
+    if pin is not None and _is_get(getter) and urlsplit(url).scheme == 'https':
+        return _pinned_get(getter, url, kwargs, shared, host, source_id, pin)
     direct_error, r = None, None
     try:
         r = _direct_get(getter, url, kwargs, shared, host)
@@ -1200,6 +1881,8 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         outcome = {}
         try:
             return _fallback(getter, url, send, shared, host, source_id, r, None, outcome, trace)
+        except Deferred:                  # the residential tier's interval: the reader keeps its records
+            raise
         except ProxyFetchError as error:  # a lost broker, a spent budget, an unsafe redirect: today's answer
             trace.finish(f'{_stop_outcome(error)}, ended unread')
             return r
@@ -1238,6 +1921,7 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     unreachable = ({tier: set(tries) for tier, tries in unreachable.items() if isinstance(tries, (list, set, tuple))}
                    if isinstance(unreachable, dict) else {})
     session_caller = isinstance(getattr(getter, '__self__', None), _REQUESTS_SESSION)
+    session_host = (_allowed(host) or {}).get('session') is True
 
     def unread(note=''):
         if tried:
@@ -1259,10 +1943,11 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             time.sleep(2)
             values.update(_credential_values(address))
             received, marks = [], {}
+            jar = requests.cookies.RequestsCookieJar() if session_host else None
             tried = True
             try:
                 got = _proxy_get(getter, url, kwargs, address, shared, host, values, received,
-                                 mark=refusal is None, marks=marks)
+                                 mark=refusal is None, marks=marks, jar=jar)
             except BotCheck as error:
                 trace.tried(tier, 'bot check')
                 if refusal is None:
@@ -1306,11 +1991,24 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                     raise ProxyFetchError(f'HTTP 202 at {host}') from None
                 return _status_response(got, host)
             _remember_route(source_id, tier)
-            if session_caller and marks.get('session'):
+            if session_caller and session_host and len(jar) > 0 and urlsplit(url).scheme == 'https':
+                _set_pin(source_id, host, {'tier': tier, 'attempt': attempt, 'jar': jar})   # the read goes on here
+            elif session_caller and marks.get('session'):
                 _remember_withheld(source_id, host)
             trace.finish('read')
             return got
-    if not tried:
+    # Every tier ended with a plain 403, no connection or no proxy: the residential tier, for an allow-listed host.
+    entry = None if capped else _allowed(host)
+    if entry is not None:
+        res = _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, entry, session_caller)
+        if 'got' in res or 'answer' in res:
+            return res.get('got', res.get('answer'))
+        tried = tried or bool(res.get('tried'))
+        if res.get('note') is not None:
+            return unread(res['note'])
+        if refusal is None and res.get('refusal') is not None:
+            refusal = res['refusal']
+    if not tried and entry is None:
         trace.finish('not retried (byte cap reached)' if capped else
                      'not retried (no proxy connected to this host earlier in the run)' if skipped else
                      'not retried (no proxy tier available)')
