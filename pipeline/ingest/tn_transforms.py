@@ -24,11 +24,20 @@ Event Address, Event City. Dates only; no coordinates; no receiving water; no ro
     the day of the latest end the duration allows (common.end_after: the start day's end plus the duration), at day
     precision, said in raw._basis.ended_at; where neither is given there is no end (status unknown: "end not
     confirmed"). reported_at and published_at stay null: the table gives neither (TDEC receives the written report
-    within five days; the rows reach the table about five days after the event began).
-  - Placement (owner default 2026-11-07): the table gives no coordinates and no receiving water: every row is kept with
-    its county, city and permittee and placed on no water (raw._placement named_water_only, so build/provisional_outfalls
-    never stands the plant's point in for it and never geolocates it from the address). A model pass could later read
-    the per-event PDF's receiving water; a model never supplies a place or a colour.
+    within five days; the rows reach the table about five days after the event began). Where the operator's form is
+    read (Placement, below), the start is the row's day at the form's approximate time and the end the form's date
+    and time (time_precision minute; the day-precision values kept in raw._started_day_as_given and
+    raw._ended_as_given_by_table).
+  - Placement (owner default 2026-11-07; decision 56): the table gives no coordinates and no receiving water. Each
+    row is kept with its county, city and permittee and raw._placement named_water_only (build/provisional_outfalls
+    never stands the plant's point in for it and never geolocates it from the address). Where the operator's own
+    report to TDEC, the per-event Sewer Overflow form (the copy of record), has been read and tied to the row
+    (data/reference/tn-tdec-sewerof.json, built by scripts/tn_tdec_sewerof.py; ingest/tn_sewerof.py), the post hook
+    tn_tdec_sewerof adds the form's receiving water (the segment's own water as waterbody_text, TDEC's words and
+    segment id in raw), the operator's point (a source point, raw._place_from_operator_coords tier 1, three
+    decimals), the times of day and the answer "reached water": the status build places the row by the water it
+    names, else by the point, and a form that answers No (or a release) is placed on no water. Rows without a form
+    read stay on no water. A model never supplies a place or a colour.
   - Operator: npdes_permit is Permit No when it is a federal id (TN plus seven digits); state operating permits (SOP-,
     TNG general permits) stay in raw.state_permit. discharger_id is the data/dischargers.json row holding the permit.
   - Key (the block's template): the table has no id; source_record_id is permit, start day, TDEC's event type and
@@ -76,8 +85,10 @@ from common import DATA_DIR, NAME_REMOVED, end_after, scrub_discharger
 from ingest.generic import fieldmap as F
 
 ZONE_NOTE = "{zone} time ({county}; 49 CFR 71.5(d)); dates only"
-PLACEMENT = ("TDEC's table gives no coordinates and no receiving water: every report is listed with its county, city "
-             "and permittee and placed on no water; it is never placed at the plant or geolocated from its address")
+PLACEMENT = ("TDEC's table gives no coordinates and no receiving water. Where we have read the operator's own report "
+             "to TDEC (the copy of record), we place the report by the receiving water it names or, if it names none, "
+             "by its coordinates. Other reports are listed with their county, city and permittee and placed on no "
+             "water. A report is never placed at the plant or by its street address.")
 FEDERAL = re.compile(r"^TN\d{7}$")
 # TDEC's event types (the Event Type column) -> (event_type, weather)
 KINDS = [
@@ -208,6 +219,15 @@ def tn_tdec_record(row: dict, rec: dict, notes: dict, ctx: F.Ctx) -> None:
     if street:
         rec["outfall_name"] = loc
         notes["_outfall_name_basis"] = "Event Address and Event City (the house number removed)"
+
+
+@F.hook
+def tn_tdec_sewerof(records: list[dict], ctx: F.Ctx) -> dict:
+    """The events block's post hook: the operator's Sewer Overflow event report (TDEC's copy of record) for each row
+    data/reference/tn-tdec-sewerof.json ties to one (ingest/tn_sewerof.py: the point, the receiving water, the times,
+    the answer "reached water", the document)."""
+    from ingest import tn_sewerof
+    return tn_sewerof.tn_sewerof_join(records, ctx)
 
 
 # ---------------------------------------------------------------- HAB advisory layer
