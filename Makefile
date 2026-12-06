@@ -85,8 +85,15 @@
 #                  sd_danr_hab_advisories (the list of the year's bloom advisories on DANR's HAB page)
 #                  Mississippi: echo_sewer_overflow_events (EPA's overflow tables, MS permits in Central time: the
 #                  statewide record; MDEQ posts none), ms_mdeq_water_contact (MDEQ's news releases: water contact
-#                  advisories issued and lifted, the standing Pearl River advisory) and ms_mdeq_beaches (MDEQ's
-#                  beach layer: advisories, closures and coastal blooms on both flags and MDEQ's start date)
+#                  advisories issued and lifted, the standing Pearl River advisory), ms_mdeq_beaches (MDEQ's
+#                  beach layer: advisories, closures and coastal blooms on both flags and MDEQ's start date) and
+#                  ms_jxn_sewer_quarterly (JXN Water's quarterly sewer reports to the court for Jackson: every overflow
+#                  by month with its start, street, volume, basin and status; index pages at most every 6 hours, each
+#                  report once; `--backfill` once for Q1 2024 on; runs after echo_sewer_overflow_events and links to it)
+#                  Georgia: ga_dekalb_cd_quarterly (DeKalb County's consent-decree quarterly SSO reports: spills and
+#                  overflows from the time reported to the restoration; index at most every 6 hours, each report once;
+#                  `--backfill` once for Q3 2023 on; links to the previous run's ga_epd_spills events file),
+#                  ga_epd_spills and ga_dnr_beaches
 #                  Nebraska: echo_sewer_overflow_events (EPA's overflow tables, NE permits: the statewide record, each
 #                  event in the zone of its own point, data/reference/ne-mountain-time-counties.json) and the generic
 #                  ArcGIS block ne-dwee-beachwatch (DWEE Beach Watch: microcystin health alerts and elevated E. coli)

@@ -4908,7 +4908,7 @@
    "operator_id": "la-sewerage-and-water-board-of-new-orleans",
    "agency": null,
    "permit": "LA0038091",
-   "checked": "2026-11-14",
+   "checked": "2026-11-29",
    "id": "la-swbno-consent-decree-page",
    "name": "Sewerage and Water Board of New Orleans",
    "channel_kind": "operator_page",
@@ -4924,7 +4924,7 @@
    "records": false,
    "every_hours": 24,
    "noun": "Voluntary page",
-   "note": "The Board's consent-decree reports, quarterly since 2008: the Q3 2026 report (624 pages, read 2026-11-14) covers repairs, inspections and private-property letters but holds no dated list of overflows. Watched daily for a new report.",
+   "note": "The Board's consent-decree reports, quarterly since 2008: the Q3 2026 report (624 pages, read again 2026-11-29) covers repairs, inspections and private-property letters but holds no dated list of overflows and no monthly overflow totals. Watched daily for a new report.",
    "sources": [
     "la-swbno-consent-decree"
    ],

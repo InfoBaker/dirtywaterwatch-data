@@ -15,14 +15,14 @@
     "water_slugs": [],
     "outfall_count": null,
     "outfalls_source": null,
-    "notification_channel": "Quarterly court status reports; news releases and signs for significant overflows (SORP, per press); no dashboard found",
+    "notification_channel": "JXN Water's quarterly sewer reports to the court (PDF, https://jxnwater.com/resources/ and the home page): every overflow of the quarter by month with its start, street, duration, volume, basin and status, read by the ms-jxn-sewer-quarterly feed; news releases and signs for significant overflows (overflow response plan, per press)",
     "notification_feed_machine_readable": false,
     "towns": [
       "Jackson"
     ],
     "notes": "89 SOBE events (78 + 11), the second most in the state. Federal consent decree 2013; interim stipulated order 2023.",
-    "verified": "search_only",
-    "checked": "2026-11-03"
+    "verified": "fetched",
+    "checked": "2026-11-29"
   },
   {
     "id": "ms-jcua",

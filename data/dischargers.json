@@ -243232,7 +243232,7 @@
    "Jackson"
   ],
   "notes": "Owner: EPA's permit name gives the place and EPA types the plant municipal; Jackson is a city (Census Bureau 2024 Gazetteer). Plants and systems: Jackson POTW, Presidential Hills (MS0030295), Jackson POTW, Savanna Street (MS0024295), Jackson POTW, Trahon and Big Creek WWTF (MS0044059). 89 SOBE events (78 + 11), the second most in the state. Federal consent decree 2013; interim stipulated order 2023.",
-  "verified": "search_only",
+  "verified": "fetched",
   "checked": "2026-11-07",
   "aliases": [
    "ms-jackson-jxn"

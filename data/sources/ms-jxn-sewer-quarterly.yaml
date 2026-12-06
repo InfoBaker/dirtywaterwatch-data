@@ -1,0 +1,44 @@
+
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ms-jxn-sewer-quarterly"
+name: "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables"
+url: "https://jxnwater.com/resources/"
+homepage: "https://jxnwater.com/"
+kind: "pdf"
+level: "municipal"
+# Feed row: written by pipeline/ingest/ms_jxn_sewer_quarterly.py (data/build/events/ms-jxn-sewer-quarterly.json; the
+#   parsed rows of every report read are kept in data/build/ms-jxn-sewer-state.json, never the PDF).
+# Built 2026-11-29. JXN Water, the court-appointed interim third-party manager of Jackson's sewer system, files a
+#   quarterly status report under Section 17 of the Stipulated Order on the Sewer System (United States and State of
+#   Mississippi v. City of Jackson, S.D. Miss. No. 3:12-cv-790, entered September 30, 2023). The Resources page lists
+#   the sewer reports for Q4 2023 to Q4 2025 and the home page the newest (Q1 2026 and Q3 2026 on 2026-11-29; Q2 2026
+#   is linked from neither). Appendix A: monthly tables, one row per overflow per month (original start date and time,
+#   street, overflow source, estimated duration in days and volume in gallons within the month, reached waters of the
+#   state, receiving water as a creek basin, line ownership, reported cause, SSO Stopped or Ongoing); prohibited
+#   bypass tables in Q1 and Q2 2024 (Savanna Street plant's storm lagoon, million gallons).
+# Read from Q1 2024 (the first report with the SSO Status column): 1,535 overflow records and 7 bypass records from
+#   10 reports (Q1 2024 to Q3 2026, Q2 2026 not linked) on 2026-11-29; 13 rows in layouts not read (a pump-station table with no times in Q2 2025, one in Q1
+#   2026) are counted in meta.
+# Times: Jackson (Central time), to the minute; 12:00 AM, a time with no AM or PM below 13:00 and a time a clock
+#   change skips or repeats are dated to the day. No end is given: the tables state each month's estimated duration,
+#   kept with the record (our estimated end, where shown, is labelled as ours). Status: the newest month's SSO Status.
+# Volume: one month's row gives the overflow's volume; an overflow listed in several months keeps each month's
+#   figure in volume_text (the reports give no total).
+# Place: the receiving-water basin read as its creek ("Town" as Town Creek, labelled as our reading), placed only on
+#   a record of that name reaching Jackson; otherwise listed with its street. Reached No: kept, colouring no water.
+# One event, one record: a record matching exactly one EPA sewer overflow report of a Jackson permit to the minute,
+#   or five hours later (EPA's table runs five hours ahead of JXN Water's times: 25 of the 28 pairs found on
+#   2026-11-29), with the same basin or none, is marked its duplicate.
+cadence: "the index pages at most every 6 hours; each report once; a failed report again every 24 hours (quarterly, about a month after the quarter)"
+license: "none stated (public record filed with the court)"
+attribution: "JXN Water"
+enabled: true
+role: "events"
+event_types: ["sso", "bypass"]
+states: ["MS"]
+registry_ids: ["ms-jxn-water"]
+access: ["pdf"]
+access_detail: "HTML index pages https://jxnwater.com/resources/ and https://jxnwater.com/ (200 to a browser User-Agent from this build's Mac, 2026-11-29) link one PDF per quarter under /wp-content/uploads/<YYYY>/<MM>/ (0.4 to 15 MB); the tables are text, read with pypdf."
+machine_readable: false
+legal_basis: "Stipulated Order on the Sewer System, United States and State of Mississippi v. City of Jackson (S.D. Miss. No. 3:12-cv-790, entered September 30, 2023), Section 17 (written status reports to the parties, filed on the court's docket)"
+checked: "2026-11-29"
