@@ -216,16 +216,39 @@ def _published(value: str | None) -> str | None:
     return datetime.fromisoformat(m[1] + "+00:00").isoformat() if m else None
 
 
-def parse_update_list(html: str) -> list[dict]:
+class LogPage(list):
+    """Entries of one log page, newest first, with the visible cards that could not be read (unreadable): a page
+    with an unreadable card is never a complete read, so no stored entry is dropped on it (review 2026-12-06 P1)."""
+
+    def __init__(self, entries=(), unreadable=()):
+        super().__init__(entries)
+        self.unreadable = list(unreadable)
+
+
+def parse_update_list(html: str) -> LogPage:
     """The log as redesigned in late 2026: one <details class="cso-update"> per message, newest
     first. The summary holds the publication stamp, a stage label and the alert date; the detail
-    holds the message as before (wording, then In/Out/Dry) and "Published <time datetime>"."""
-    out = []
-    for item in re.findall(r'<details[^>]*class="[^"]*\bcso-update\b[^"]*"[^>]*>(.*?)</details>', html, re.S):
+    holds the message as before (wording, then In/Out/Dry) and "Published <time datetime>".
+    Every <details> card in the update list is counted: a card without its class, alert date or
+    message is listed in .unreadable with its position and summary stamp, never skipped silently."""
+    # the list element itself (the page's style and script blocks name the same classes)
+    m = re.search(r'<div\b[^>]*class="[^"]*\bcso-update-list\b', html)
+    block = html[m.start():] if m else html
+    end = re.search(r'<div\b[^>]*class="[^"]*\bcso-native-pager\b|<nav\b[^>]*aria-label="Pagination"', block)
+    block = block[:end.start()] if end else block
+    out, unreadable = [], []
+    cards = re.findall(r"<details\b([^>]*)>(.*?)</details>", block, re.S | re.I)
+    for k, (attrs, item) in enumerate(cards, 1):
+        when = re.search(r'<time[^>]*datetime="([^"]+)"', item)
+        label = f"card {k}" + (f" (summary stamp {_published(when.group(1)) or when.group(1)})" if when else "")
         body = re.search(r'<span[^>]*class="[^"]*\bcso-update-body\b[^"]*"[^>]*>(.*?)</summary>', item, re.S)
         spans = re.findall(r"<span[^>]*>([^<]*)</span>", body.group(1)) if body else []
         message = re.search(r'<div[^>]*class="[^"]*\bsf-Long-text\b[^"]*"[^>]*>(.*?)</div>', item, re.S)
-        if not spans or not message:
+        why = ("not marked as an update card" if not re.search(r'class="[^"]*\bcso-update\b', attrs)
+               else "no alert date in its summary" if not spans or not _clean(spans[-1])
+               else "no message" if not message else None)
+        if why:
+            unreadable.append(f"{label}: {why}")
             continue
         status, times = _times(_clean(re.sub(r"<[^>]+>", " ", message.group(1))))
         stamp = re.search(r'class="[^"]*\bcso-published\b[^"]*"[^>]*>.*?<time[^>]*datetime="([^"]+)"', item, re.S)
@@ -233,17 +256,20 @@ def parse_update_list(html: str) -> list[dict]:
                     "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry"),
                     "stage_label": _clean(spans[0]) if len(spans) > 1 else None,
                     "published_at": _published(stamp.group(1) if stamp else None)})
-    return out
+    opened = len(re.findall(r"<details\b", block, re.I))
+    if opened > len(cards):
+        unreadable.append(f"{opened - len(cards)} card(s) without their closing tag")
+    return LogPage(out, unreadable)
 
 
-def parse_log_page(html: str) -> list[dict]:
+def parse_log_page(html: str) -> LogPage:
     """Entries of one log page, newest first: {alert_date, status, in, out, dry} (and, in the
-    redesigned log, the page's publication stamp and stage label)."""
-    if re.search(r'class="[^"]*\bcso-update\b', html):
+    redesigned log, the page's publication stamp and stage label); .unreadable lists cards not read."""
+    if re.search(r'class="[^"]*\bcso-update(?:-list)?\b', html):
         return parse_update_list(html)
     i = html.find("SOAK-alerts")
     if i < 0:
-        return []
+        return LogPage()
     block = html[i:]
     j = block.find('aria-label="Pagination"')
     block = block[:j] if j > 0 else block
@@ -255,7 +281,7 @@ def parse_log_page(html: str) -> list[dict]:
         status, times = _times(_clean(re.sub(r"<[^>]+>", " ", li[h.end():])))
         out.append({"alert_date": _clean(re.sub(r"<[^>]+>", " ", h.group(1))), "status": status,
                     "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry")})
-    return out
+    return LogPage(out)
 
 
 def stage_of(status: str) -> str:
@@ -690,6 +716,7 @@ def fetch_log(sess, state: dict, backfill: bool) -> tuple[list[dict], int, bool]
     entries, n, prev_sig = [], 0, None
     last = MAX_PAGES if backfill else DEFAULT_PAGES
     complete = True
+    state["log_unreadable"] = []
     while n < last:
         n += 1
         url = LOG_URL if n == 1 else f"{LOG_URL}/{n}"
@@ -702,6 +729,11 @@ def fetch_log(sess, state: dict, backfill: bool) -> tuple[list[dict], int, bool]
             complete = False
             break
         page = parse_log_page(html)
+        bad = getattr(page, "unreadable", [])
+        if bad:   # a card not read: the stretch this page covers is not complete, nothing in it is dropped
+            complete = False
+            state["log_unreadable"] += [f"page {n} {b}" for b in bad]
+            print(f"pa-alcosan: page {n}: {len(bad)} card(s) not read ({'; '.join(bad)})", file=sys.stderr)
         if n == 1:
             links = history.archive_links(html)
             state["archive_index_error"] = None if links else "annual archive links missing from the SOAK page"
@@ -796,8 +828,11 @@ def main(argv=None) -> int:
         print(f"pa-alcosan: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     if not fetched:
-        write_events(SOURCE_ID, [], ok=False, error="log page 1 has no SOAK entries (layout changed?)")
-        print("pa-alcosan: FAILED no entries on page 1", file=sys.stderr)
+        unread = state.get("log_unreadable") or []
+        why = f"log page 1 has no readable SOAK entries ({'; '.join(unread)})" if unread else \
+            "log page 1 has no SOAK entries (layout changed?)"
+        write_events(SOURCE_ID, [], ok=False, error=why)
+        print(f"pa-alcosan: FAILED {why}", file=sys.stderr)
         return 1
     merged = merge_entries(state, fetched, now, complete)
     links = {int(y): u for y, u in state.get("archive_links", {}).items()}
@@ -826,7 +861,10 @@ def main(argv=None) -> int:
     news_posts = {u: p for u, p in state.get("news_posts", {}).items() if p.get("posted_at")}
     records += [incident_record(inc, waters) for inc in group_incidents(news_posts) if inc]
     errors = archive_errors + ([news_err] if news_err else [])
-    if not complete:
+    if state.get("log_unreadable"):
+        errors.append("log cards not read: " + "; ".join(state["log_unreadable"])
+                      + "; previously read entries retained")
+    elif not complete:
         errors.append("log pagination incomplete; previously read entries retained")
     if errors:
         # The durable output can outlive a lost/incomplete state cache. A partial

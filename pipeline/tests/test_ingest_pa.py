@@ -305,3 +305,48 @@ def test_alcosan_merge_keeps_the_stamp_beside_the_entry():
     stored = list(state["entries"].values())
     assert len(stored) == 5 and all(e["published_at"] for e in stored)
     assert all(e["first_seen_at"] == "2026-12-06T02:00:00Z" for e in stored)
+
+
+# Review 2026-12-06 P1: a visible card the reader cannot read must not be skipped, and a page with one is never a
+# complete read (no stored entry is dropped on it).
+def _card3_class_changed():
+    page = REDESIGN.read_text()
+    cards = page.split('<details class="cso-update" >')
+    assert len(cards) == 6
+    return '<details class="cso-update" >'.join(cards[:3]) + '<details class="cso-note" >' + \
+        '<details class="cso-update" >'.join(cards[3:])                      # invented: card 3's class changed
+
+
+def test_alcosan_an_unreadable_card_is_named_never_skipped():
+    page = A.parse_log_page(_card3_class_changed())
+    assert len(page) == 4
+    assert page.unreadable == ["card 3 (summary stamp 2026-10-14T13:29:35+00:00): not marked as an update card"]
+    no_message = A.parse_log_page(REDESIGN.read_text().replace('class="sf-Long-text cso-imported-message"',
+                                                               'class="cso-imported-message"', 1))
+    assert len(no_message) == 4 and no_message.unreadable[0].endswith("no message")
+    assert A.parse_log_page(REDESIGN.read_text()).unreadable == []
+
+
+def test_alcosan_a_page_with_an_unreadable_card_keeps_every_stored_entry_and_reports_the_card(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(A.common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(A, "save_raw", lambda *a, **k: None)
+    monkeypatch.setattr(A, "fetch_news", lambda *a: (0, None))
+    monkeypatch.setattr(A, "river_slugs", lambda: {"slugs": ["allegheny-river-pa"], "missing": []})
+    monkeypatch.setattr(A.history, "fetch_archives", lambda *a, **k: [])
+    monkeypatch.setattr(A.history, "archive_links", lambda html: {2025: "https://example.test/2025.pdf"})
+    full, broken = REDESIGN.read_text(), _card3_class_changed()
+    empty = "<html><body><div class=\"cso-update-list\"></div></body></html>"
+    pages = {A.LOG_URL: full}
+    monkeypatch.setattr(A, "get", lambda sess, url: pages.get(url, empty))
+    assert A.main([]) == 0
+    stored = A.read_json(A.STATE_PATH)["entries"]
+    first = {r["event_id"] for r in A.read_json(tmp_path / "pa-alcosan.json")["records"]}
+    assert len(stored) == 5 and "soak-20261014T0909" in {i.split(":", 1)[1] for i in first}
+    pages[A.LOG_URL] = broken
+    assert A.main([]) == 1
+    state = A.read_json(A.STATE_PATH)
+    assert len(state["entries"]) == 5 and not state.get("dropped_entries")
+    feed = A.read_json(tmp_path / "pa-alcosan.json")
+    assert "page 1 card 3 (summary stamp 2026-10-14T13:29:35+00:00): not marked as an update card" in feed["error"]
+    assert first <= {r["event_id"] for r in feed["records"]}
