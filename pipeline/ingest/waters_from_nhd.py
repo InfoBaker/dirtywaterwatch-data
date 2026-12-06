@@ -3498,6 +3498,18 @@ HAND: list[dict] = [
              "own published line for the creek, 'Longfellow - Mainstem' in its Urban Watercourses layer "
              "(https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Urban_Watercourses/FeatureServer/0): "
              "86% of the reach lies within 60 m of that line."),
+    # DeKalb County's consent-decree reports (wave 5 follow-ups, 2026-12-06): the County writes "Marsh Creek" for the
+    # stream NHD and USGS GNIS name March Creek (GNIS 325991, the only one in Georgia). Built by a --names run on
+    # research/ga/receiving-waters-missing-dekalb.json (names_file) and by every other Georgia run. No alias here: the
+    # County's spelling is read by its reader inside the County only (ga_dekalb_cd_quarterly.SPELLINGS), since a
+    # record's alias is indexed statewide.
+    dict(name="March Creek", state="GA", kind="stream", source="nhd", gnis_id="325991",
+         names_file="research/ga/receiving-waters-missing-dekalb.json",
+         why="DeKalb County's quarterly SSO report gives 'unnamed tributary of Marsh Creek' for a spill at 1123 Winding "
+             "Branch Circle, Dunwoody (spill 23 of 2026, 2026-02-24); the address (U.S. Census Bureau geocoder) lies 6 m "
+             "from NHDPlus V2.1's March Creek and its downstream path (USGS NLDI) runs down March Creek to the "
+             "Chattahoochee River. USGS GNIS lists one March Creek in Georgia (feature 325991, DeKalb and Fulton "
+             "counties)."),
 ]
 
 

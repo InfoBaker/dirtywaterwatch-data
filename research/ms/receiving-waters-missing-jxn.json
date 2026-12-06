@@ -1,19 +1,27 @@
 {
- "about": "Receiving-water names that JXN Water's quarterly sewer reports for the City of Jackson give (source ms-jxn-sewer-quarterly, the Receiving Water column's creek basins as the reader reads them: 'Cany' as GNIS's Cany Creek) for overflows that reached a water, where no water record of that name reached Jackson on 2026-11-29 (the reports listed with their place, 213 of 1,542). Each row: the reports giving the name, the places of up to twelve of their street addresses as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, and the town. Kept apart from research/ms/receiving-waters-missing.json (EPA's overflow tables) so a --names run on this file asks only these names (wave 5 follow-ups, 2026-12-06).",
+ "about": "Receiving-water names that JXN Water's quarterly sewer reports for the City of Jackson give (source ms-jxn-sewer-quarterly, the Receiving Water column's creek basins as the reader reads them: 'Cany' as GNIS's Cany Creek) for overflows that reached a water, where no water record of that name reached Jackson on 2026-11-29 (the reports listed with their place, 213 of 1,542). Each row: the reports giving the name, the places of up to twelve of their street addresses as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, and the town. Kept apart from research/ms/receiving-waters-missing.json (EPA's overflow tables) so a --names run on this file asks only these names; names that other streams of the state share are in left_out, never built (wave 5 follow-ups, 2026-12-06).",
  "state": "MS",
+ "left_out": [
+  {
+   "name": "Big Creek",
+   "reports": 1,
+   "reason": "USGS GNIS lists 20 streams named Big Creek in Mississippi: a water record of Jackson's would take every report naming Big Creek with no point anywhere in the state (the site's name matcher indexes names statewide), as the Michigan follow-up of 2026-11-28 found; the report stays listed with its place",
+   "nhd": "NHDPlus GNIS 667103 (the report's address drains to it)"
+  }
+ ],
  "waters": 4,
  "reports": 75,
  "by_reason": {
   "no NHD flowline or waterbody of that name in MS": 4
  },
- "resolved_names": 4,
- "resolved_reports": 138,
+ "resolved_names": 3,
+ "resolved_reports": 137,
  "build": {
   "date": "2026-12-06",
   "command": "python -m ingest.waters_from_nhd --names research/ms/receiving-waters-missing-jxn.json --state MS",
-  "records_built": 4,
-  "names_resolved": 4,
-  "network_requests": 0
+  "records_built": 3,
+  "names_resolved": 3,
+  "network_requests": 1
  },
  "rows": [
   {
@@ -78,8 +86,8 @@
    "places_from": [
     "U.S. Census Bureau geocoder, street addresses in the reports"
    ],
-   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points",
-   "place_check": "No stream named Belhaven Creek in GNIS, NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of the 27 report addresses geocoded and traced downstream (USGS NLDI), 24 drain straight to the Pearl River through flowlines NHD leaves unnamed: Belhaven is the basin's name, not a mapped stream's."
+   "place_check": "No stream named Belhaven Creek in GNIS, NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of the 27 report addresses geocoded and traced downstream (USGS NLDI), 24 drain straight to the Pearl River through flowlines NHD leaves unnamed: Belhaven is the basin's name, not a mapped stream's.",
+   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points"
   },
   {
    "name": "Three Mile Creek",
@@ -143,8 +151,8 @@
    "places_from": [
     "U.S. Census Bureau geocoder, street addresses in the reports"
    ],
-   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points",
-   "place_check": "No stream named Three Mile Creek (or Threemile Creek) near Jackson in GNIS, NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of 18 report addresses traced downstream (USGS NLDI), 16 drain to the Pearl River through unnamed NHD flowlines."
+   "place_check": "No stream named Three Mile Creek (or Threemile Creek) near Jackson in GNIS, NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of 18 report addresses traced downstream (USGS NLDI), 16 drain to the Pearl River through unnamed NHD flowlines.",
+   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points"
   },
   {
    "name": "Eastover",
@@ -208,8 +216,8 @@
    "places_from": [
     "U.S. Census Bureau geocoder, street addresses in the reports"
    ],
-   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points",
-   "place_check": "Eastover is a Jackson neighbourhood and basin; no stream of that name in GNIS (Streams layer), NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of 15 report addresses traced downstream (USGS NLDI), 11 drain straight to the Pearl River and 4 to Eubanks Creek."
+   "place_check": "Eastover is a Jackson neighbourhood and basin; no stream of that name in GNIS (Streams layer), NHDPlus V2.1 or the NHD high-resolution flowlines (checked 2026-12-06). Of 15 report addresses traced downstream (USGS NLDI), 11 drain straight to the Pearl River and 4 to Eubanks Creek.",
+   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points"
   },
   {
    "name": "Bakers",
@@ -229,8 +237,8 @@
    "places_from": [
     "U.S. Census Bureau geocoder, street addresses in the reports"
    ],
-   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points",
-   "place_check": "The one report (410 S Jefferson St, downtown) drains to the Pearl River (USGS NLDI); Bakers Creek (GNIS 666476, record bakers-creek-ms) runs west of the city, so the name is not read as it."
+   "place_check": "The one report (410 S Jefferson St, downtown) drains to the Pearl River (USGS NLDI); Bakers Creek (GNIS 666476, record bakers-creek-ms) runs west of the city, so the name is not read as it.",
+   "reason": "no NHD flowline or waterbody of that name in MS; no NHD high-resolution flowline of that name within 3 km of the points"
   }
  ],
  "resolved": [
@@ -396,26 +404,6 @@
     [
      32.37805,
      -90.13436
-    ]
-   ],
-   "towns": [
-    "Jackson"
-   ],
-   "places_from": [
-    "U.S. Census Bureau geocoder, street addresses in the reports"
-   ]
-  },
-  {
-   "name": "Big Creek",
-   "reports": 1,
-   "slugs": [
-    "big-creek-ms"
-   ],
-   "how": "record built from the name",
-   "points": [
-    [
-     32.16699,
-     -90.26508
     ]
    ],
    "towns": [

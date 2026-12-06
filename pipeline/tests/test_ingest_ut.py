@@ -165,7 +165,7 @@ def test_utahs_epa_report_is_read_in_mountain_time_with_its_sign_repaired():
     k = kept[0]
     assert k["started_at"] == "2026-08-17" and k["ended_at"] == "2026-08-17" and k["time_precision"] == "day"
     assert k["raw"]["sewer_overflow_bypass_start_datetime"] == "2026-08-17 14:39:00"        # NET_CLOCK: kept as filed
-    assert k["raw"]["time_zone"] == "America/Denver" and "not established" in k["raw"]["clock_note"]
+    assert k["raw"]["time_zone"] == "America/Denver" and "no record of the operator's pairs" in k["raw"]["clock_note"]
     assert k["lon"] == -111.798013 and k["raw"]["reported_longitude"] == "111.798013"
     assert k["volume_gal"] == 1000 and k["reported_at"] == "2026-08-25" and k["npdes_permit"] == "UT0023639"
 

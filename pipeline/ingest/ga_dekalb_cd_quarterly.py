@@ -37,13 +37,13 @@ Records (one per spill or overflow)
   - water: spills name a Receiving Stream or Waterbody and a Tributary ("Unnamed", "N/A" or a named stream): placed
     on the named tributary or else the stream, only when one record of that name reaches DeKalb County
     (cd_report_common.place_on_area; "Shoal Creek" and "Sugar Creek" name several Georgia records), else listed with
-    its place. The County's streams that had no record (Stephenson, Corn and Swift creeks, Fowler Branch, North Fork
-    Nancy, Glenn, Morse and Johnson creeks) have NHD records since 2026-12-06, and its spellings of streams on file
-    ("Cobb Creek", "Lucky Shoal Creek", "Panthers Branch Creek", "Barbashela", "Upper Crooked Creek", "Lower" and
-    "Upper Snapfinger Creek") are their aliases (data/water-aliases.json), each checked against the reports'
-    addresses; the names with no stream of their own, or shared by two records (Crooked Creek), stay listed
-    (research/ga/receiving-waters-missing-dekalb.json). Overflows: raw.reached_water false (the County's definition),
-    no water.
+    its place. Streams of the County's reports with no record before have NHD records since 2026-12-06 (Stephenson
+    Creek, Swift Creek at Stonecrest, North Fork Nancy, Glenn, Morse and March creeks), and the County's spellings of
+    streams on file are read inside the County only (SPELLINGS: "Cobb Creek", "Marsh Creek" ...), each checked against
+    the reports' addresses. The names with no stream of their own, shared by two records here (Crooked Creek), or
+    shared by other streams of the state (Johnson and Corn creeks, Fowler Branch: a record would take every Georgia
+    report naming it with no point) stay listed (research/ga/receiving-waters-missing-dekalb.json). Overflows:
+    raw.reached_water false (the County's definition), no water.
   - Place: the address and city as written (outfall_name), the manhole id; DeKalb County.
   - One event, one record: a record of the same begin day and street as exactly one row of Georgia EPD's daily spill
     list for a DeKalb permit (ga-epd-spills events file, the previous run's; EPD's location read without the city,
@@ -93,6 +93,20 @@ AUTHORITY = ("DeKalb County Department of Watershed Management, consent-decree q
              "Georgia EPD (Modification to Consent Decree, Paragraph 56)")
 AREA = "DeKalb County"
 BOX = (-84.36, 33.60, -84.02, 33.98)        # DeKalb County's extent (west, south, east, north)
+# The County's spellings of streams on file, read as those records inside the County's box only (AreaWaters aliases;
+# never data/water-aliases.json, whose aliases the site's name matcher indexes statewide: a Georgia report with no point
+# naming "Cobb Creek" anywhere would take DeKalb's Cobbs Creek). Each was checked against the reports' own places
+# (2026-12-06): the Census-geocoded address's downstream path (USGS NLDI) reaches the record's stream.
+SPELLINGS = {
+    "cobbs-creek-ga": ["Cobb Creek"],                    # 5 reports (Memorial Dr, Larkspur Ter, Cobbs Branch Dr ...)
+    "lucky-shoals-creek-ga": ["Lucky Shoal Creek"],      # Lenora Dr, Tucker
+    "panthers-branch-ga": ["Panthers Branch Creek"],     # Panola Industrial Blvd
+    "barbashela-creek-ga": ["Barbashela"],               # Chapman Dr, Stone Mountain (the report writes no kind word)
+    "snapfinger-creek-ga": ["Lower Snapfinger Creek", "Upper Snapfinger Creek"],    # the County's parts of the creek
+    "crooked-creek-decatur-ga": ["Upper Crooked Creek"],  # both Shadow Lakes Dr reports drain to GNIS 325913
+    # GNIS and NHD name it March Creek (325991, the only one in Georgia); 1123 Winding Branch Cir lies 6 m from it
+    "march-creek-ga": ["Marsh Creek"],
+}
 BACKFILL_FROM = "2023Q3"
 NEWEST = 2
 PARSER_VERSION = 1
@@ -685,8 +699,13 @@ def names_in(state: dict) -> set[str]:
     return out
 
 
+def area_waters(data_dir=None) -> C.AreaWaters:
+    """Georgia's water records reaching the County's box, with the County's own spellings (SPELLINGS)."""
+    return C.AreaWaters.load("GA", BOX, **({"data_dir": data_dir} if data_dir else {}), aliases=SPELLINGS)
+
+
 def places_for(state: dict, now: str) -> dict[str, dict]:
-    return C.placement_cache(state, names_in(state), lambda: C.AreaWaters.load("GA", BOX), PLACE_VERSION, now)
+    return C.placement_cache(state, names_in(state), area_waters, PLACE_VERSION, now)
 
 
 def _get(url: str):

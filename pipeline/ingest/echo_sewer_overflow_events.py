@@ -549,14 +549,17 @@ Clock times of reports filed through EPA's own system (2026-12-06; NET_CLOCK)
     it shift later in every NeT state (mean 16.0 h, 49%), while some permits (Puerto Rico's) keep a working-hours
     pattern. Reports from the state systems (Georgia's GEOS, Arizona's and Kentucky's, ES2) are not shifted: two
     Kentucky texts give the filed time to the minute.
-  The rule (net_clock), for NeT reports processed after the reload (payload id above NET_RELOAD_LAST_PAYLOAD):
-  - NET_SHIFT_ESTABLISHED (Jackson's three permits, where the operator's own records establish it): the start and end
-    are read five hours earlier (raw.clock_correction says so with the evidence; the times as filed stay in raw,
-    sewer_overflow_bypass_start_datetime and _end_datetime, EPA's own text), time_precision minute.
-  - Every other NeT report processed after the reload: not shifted, since the offset is not established for its
-    permit and some permits show none; the record is dated to the day (time_precision day) from the day of the earlier
-    reading (filed start less five hours) to the day of the filed end, which holds both readings (raw.clock_note).
-  Reports processed at or before the reload, state-system reports and extreme-event reports are read as before.
+  The rule (net_clock), for NeT reports processed after the reload (payload id above NET_RELOAD_LAST_PAYLOAD): the
+  offset is not established for any permit by this table alone (Jackson has an exception, MWRA a report at +1 h, some
+  permits show none), so the times as filed are kept and the record is dated to the day (time_precision day), from the
+  day of the earlier reading (filed start less five hours) to the day of the filed end, which holds both readings
+  (raw.clock_note, raw.time_zone). Where the operator's own record of the same overflow pairs with the EPA row, the
+  operator's time decides the reading: JXN Water's reader (ingest/ms_jxn_sewer_quarterly.py, run after this module)
+  pairs Jackson's rows with its records (its link, or the same street address and house number with a start the same
+  minute or five hours earlier) and writes the reading back into this feed's events file each run (net_reread: read
+  five hours earlier with raw.clock_correction, or as filed with raw.clock_reading; minute), as Georgia EPD's reader
+  writes its duplicate links. Reports processed at or before the reload, state-system reports and extreme-event
+  reports are read as before.
 
 Lag and cadence
   'The data are refreshed daily' (extract ~07:10 ET); event-to-receipt lag in NE: median 2-3 days,
@@ -831,21 +834,17 @@ TZ_NOTE = "ECHO gives event times without a timezone; recorded as given (presuma
 NET_SUBMISSION = "ES1"                  # EPA's NeT-SewerOverflow ("EPA electronic reporting system")
 NET_RELOAD_LAST_PAYLOAD = 278577515     # the last payload of EPA's reload of every NeT report on 2025-03-06
 NET_SHIFT_H = 5
-NET_SHIFT_ESTABLISHED = {
-    p: ("EPA's table gives Jackson's reports five hours later than JXN Water's own times (its quarterly reports to "
-        "the court): of 16 reports paired by street address and day, February to September 2026, standard and "
-        "daylight time, 15 are exactly 5 hours later and one is the same minute; read five hours earlier")
-    for p in ("MS0024295", "MS0030295", "MS0044059")}
 NET_UNCERTAIN_NOTE = (
     "Filed through EPA's NeT-SewerOverflow and processed after EPA's reload of 2025-03-06: such reports give clock "
     "times five hours later than the operator's own in the cases checked (Jackson, MWRA, a Taos report's own text), "
-    "but not on every permit, and not established for this one; the times as filed are kept and the record is dated "
-    "to the day, from the day of the earlier reading (the filed start less five hours) to the day of the filed end")
+    "but not on every report, and no record of the operator's pairs with this one; the times as filed are kept and the "
+    "record is dated to the day, from the day of the earlier reading (the filed start less five hours) to the day of "
+    "the filed end")
 
 
-def net_clock(ev: dict, permit: str) -> str | None:
-    """'shift' for a NeT report of a NET_SHIFT_ESTABLISHED permit processed after EPA's reload of 2025-03-06, 'day'
-    for any other NeT report processed after it, None otherwise (state systems, the reload's own rows and earlier)."""
+def net_clock(ev: dict, permit: str = "") -> str | None:
+    """'day' for a NeT report processed after EPA's reload of 2025-03-06, None otherwise (state systems, the reload's
+    own rows and earlier reports). ev: the report's row (or a record's raw, which keeps the row's fields)."""
     if (ev.get("electronic_submission_type_code") or "").strip() != NET_SUBMISSION:
         return None
     try:
@@ -853,13 +852,12 @@ def net_clock(ev: dict, permit: str) -> str | None:
             return None
     except ValueError:
         return None
-    return "shift" if permit in NET_SHIFT_ESTABLISHED else "day"
+    return "day"
 
 
-def net_read(start: str | None, end: str | None, how: str, permit: str) -> tuple[str | None, str | None, str, dict]:
-    """(start, end, precision, raw notes) of a naive start and end under net_clock's answer: 'shift' reads both five
-    hours earlier (minute); 'day' keeps the filed times in raw and dates the record from the day of the filed start
-    less five hours to the day of the filed end."""
+def net_read(start: str | None, end: str | None, how: str) -> tuple[str | None, str | None, str]:
+    """(start, end, precision) of a naive start and end as filed: 'shift' reads both five hours earlier, 'filed' as
+    they are (minute); 'day' dates them from the day of the filed start less five hours to the day of the filed end."""
     from datetime import timedelta
     back = timedelta(hours=NET_SHIFT_H)
 
@@ -867,10 +865,32 @@ def net_read(start: str | None, end: str | None, how: str, permit: str) -> tuple
         return datetime.fromisoformat(t) if t and "T" in t else None
     s, e = parse(start), parse(end)
     if how == "shift":
-        return ((s - back).isoformat() if s else start, (e - back).isoformat() if e else end, "minute",
-                {"clock_correction": NET_SHIFT_ESTABLISHED[permit]})
-    return ((s - back).date().isoformat() if s else start, e.date().isoformat() if e else end, "day",
-            {"clock_note": NET_UNCERTAIN_NOTE})
+        return (s - back).isoformat() if s else start, (e - back).isoformat() if e else end, "minute"
+    if how == "filed":
+        return start, end, "minute"
+    return (s - back).date().isoformat() if s else start, e.date().isoformat() if e else end, "day"
+
+
+def net_reread(rec: dict, how: str, notes: dict) -> bool:
+    """Read a NeT record of this feed again from EPA's own text in raw (sewer_overflow_bypass_start_datetime and
+    _end_datetime) as net_read's how, in the record's zone, with notes in raw in place of the earlier clock notes
+    (another reader's pairing with the operator's own record decides how: module docstring). False, and the record
+    unchanged, when it is not a NeT report after the reload or EPA gives no clock time."""
+    raw = rec.get("raw") or {}
+    start = naive(raw.get("sewer_overflow_bypass_start_datetime"))
+    if not start or "T" not in start or net_clock(raw) is None \
+            or raw.get("program_report_npdes_data_group_number_code") == "G9B":
+        return False
+    state = raw.get("state") if isinstance(raw.get("state"), str) and len(raw["state"]) == 2 else (rec.get("npdes_permit") or "")[:2]
+    tz = raw.get("time_zone") or STATE_TZ.get(state)
+    s, e, prec = net_read(start, naive(raw.get("sewer_overflow_bypass_end_datetime")), how)
+    rec["started_at"], rec["ended_at"], rec["time_precision"] = zoned(s, state, tz), zoned(e, state, tz), prec
+    for k in ("clock_note", "clock_correction", "clock_reading"):
+        raw.pop(k, None)
+    raw.update(notes)
+    return True
+
+
 # Arizona (module docstring): a wash, arroyo or canal named ('Queen Creek Wash', 'RID canal') or one the overflow went
 # to, into or through; read only for AZ permits
 AZ_NAMED_WASH = re.compile(r"\b((?:[A-Z][\w'-]*\s+){1,3})(Wash|Washes|Arroyo|Canal)\b")
@@ -1838,7 +1858,8 @@ def build(tables: dict, info: dict) -> tuple[list[dict], list[dict], Counter]:
         clock_notes = {}
         net = net_clock(ev, permit) if precision == "minute" and not extreme else None
         if net:   # module docstring, "Clock times of reports filed through EPA's own system"
-            start, end, precision, clock_notes = net_read(start, end, net, permit)
+            start, end, precision = net_read(start, end, net)
+            clock_notes = {"clock_note": NET_UNCERTAIN_NOTE}
         vol = ev.get("sewer_overflow_bypass_discharge_volume_gallons")
         try:
             vol_gal = int(round(float(vol))) if vol not in (None, "") else None
