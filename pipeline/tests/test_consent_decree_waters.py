@@ -115,10 +115,11 @@ def test_a_georgia_report_with_no_point_elsewhere_never_takes_dekalbs_records(re
 
 
 def test_dekalb_names_with_no_stream_or_several_stay_listed(dekalb):
+    # (Fowler Branch and Corn Creek have records since the history back-fill, with the other Georgia stream of each
+    # name: tests/test_ga_dekalb_waters.py)
     for name in ("Cobb Fowler Creek", "Cobb Fowler Branch Creek", "Crockett Creek", "Perimeter Creek", "Peachtree Branch",
                  "South Fork Peavine Creek", "Northeast Creek", "Warren Creek", "Blue Creek", "Lamont Drive Branch",
-                 "Glendale Tributary", "Browns Mill Lake", "Johnson Creek", "Corn Creek", "Fowler Branch",
-                 "Fowler Branch Creek"):
+                 "Glendale Tributary", "Browns Mill Lake", "Johnson Creek"):
         assert dekalb.match(name)[0] == [], name
     assert dekalb.match("Crooked Creek") == ([], "2 records of that name in the area")   # Dunwoody's and Stonecrest's
 
@@ -140,8 +141,7 @@ def test_every_listed_name_has_a_record_a_reading_or_a_reason(jackson, dekalb):
             assert "would take every report naming" in r["reason"] and waters.match(r["name"])[0] == []
     assert {r["name"] for r in json.loads(JXN_NAMES.read_text())["rows"]} == {"Belhaven Creek", "Three Mile Creek",
                                                                              "Eastover", "Bakers"}
-    assert {r["name"] for r in json.loads(DEKALB_NAMES.read_text())["left_out"]} == {
-        "Johnson Creek", "Corn Creek", "Fowler Branch", "Fowler Branch Creek"}
+    assert {r["name"] for r in json.loads(DEKALB_NAMES.read_text())["left_out"]} == {"Johnson Creek"}
 
 
 def test_epas_caney_reports_read_as_cany_creek_within_reach():

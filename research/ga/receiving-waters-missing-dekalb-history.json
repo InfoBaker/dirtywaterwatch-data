@@ -1,0 +1,204 @@
+{
+ "about": "Receiving-water names that DeKalb County's consent-decree quarterly SSO reports of 2012 to 2026 give for spills listed with their place after the history back-fill (source ga-dekalb-cd-quarterly, 338 of 4,248 records listed on 2026-12-06), whose stream is a GNIS stream at the reports' places with no water record. Each row: the reports giving the name (the County's spellings of it included, read by its reader inside the County only), and the places of the street addresses that drain to the stream as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, checked downstream with USGS NLDI (research/ga/dekalb-waters-check.json). Kept apart from receiving-waters-missing-dekalb.json (the names of 2026-11-29) so a --names run on this file asks only these names.",
+ "state": "GA",
+ "waters": 0,
+ "reports": 0,
+ "resolved_names": 6,
+ "resolved_reports": 72,
+ "build": {
+  "date": "2026-12-06",
+  "command": "python -m ingest.waters_from_nhd --names research/ga/receiving-waters-missing-dekalb-history.json --state GA",
+  "records_built": 8,
+  "names_resolved": 6,
+  "network_requests": 2
+ },
+ "rows": [],
+ "resolved": [
+  {
+   "name": "Camp Creek",
+   "reports": 29,
+   "slugs": [
+    "camp-creek-tucker-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.85151,
+     -84.20081
+    ],
+    [
+     33.85633,
+     -84.18749
+    ],
+    [
+     33.84912,
+     -84.19919
+    ],
+    [
+     33.84915,
+     -84.20309
+    ],
+    [
+     33.85265,
+     -84.20091
+    ],
+    [
+     33.85617,
+     -84.18512
+    ]
+   ],
+   "towns": [
+    "Tucker"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Fowler Branch",
+   "reports": 28,
+   "slugs": [
+    "fowler-branch-ga",
+    "fowler-branch-355900-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.72726,
+     -84.22874
+    ],
+    [
+     33.70999,
+     -84.21875
+    ],
+    [
+     33.71744,
+     -84.22033
+    ],
+    [
+     33.7144,
+     -84.22851
+    ],
+    [
+     33.71748,
+     -84.22286
+    ],
+    [
+     33.71762,
+     -84.22032
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Pine Mountain Creek",
+   "reports": 7,
+   "slugs": [
+    "pine-mountain-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.72002,
+     -84.07048
+    ],
+    [
+     33.71065,
+     -84.10083
+    ],
+    [
+     33.71155,
+     -84.10213
+    ],
+    [
+     33.718,
+     -84.07183
+    ],
+    [
+     33.71867,
+     -84.09953
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Tom George Creek",
+   "reports": 5,
+   "slugs": [
+    "tom-george-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.72286,
+     -84.07994
+    ],
+    [
+     33.72201,
+     -84.08286
+    ],
+    [
+     33.7194,
+     -84.10135
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Lullwater Creek",
+   "reports": 2,
+   "slugs": [
+    "lullwater-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.78076,
+     -84.3363
+    ]
+   ],
+   "towns": [
+    "Atlanta"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Corn Creek",
+   "reports": 1,
+   "slugs": [
+    "corn-creek-ga",
+    "corn-creek-young-harris-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.6491,
+     -84.20679
+    ]
+   ],
+   "towns": [
+    "Ellenwood"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  }
+ ]
+}

@@ -70,13 +70,18 @@ Records (one per spill or overflow)
     on the named tributary or else the stream, only when one record of that name reaches DeKalb County
     (cd_report_common.place_on_area; "Shoal Creek" and "Sugar Creek" name several Georgia records), else listed with
     its place. Streams of the County's reports with no record before have NHD records since 2026-12-06 (Stephenson
-    Creek, Swift Creek at Stonecrest, North Fork Nancy, Glenn, Morse and March creeks), and the County's spellings of
-    streams on file are read inside the County only (SPELLINGS: "Cobb Creek", "Marsh Creek" ...), each checked against
-    the reports' addresses, and the tracking sheets' misspellings of a stream's own name ("Southfork Peachtree Creek",
-    "Indain Creek"). The names with no stream of their own, shared by two records here (Crooked Creek), or
-    shared by other streams of the state (Johnson and Corn creeks, Fowler Branch: a record would take every Georgia
-    report naming it with no point) stay listed (research/ga/receiving-waters-missing-dekalb.json). Overflows:
-    raw.reached_water false (the County's definition), no water.
+    Creek, Swift Creek at Stonecrest, North Fork Nancy, Glenn, Morse and March creeks; after the history back-fill,
+    Camp Creek at Tucker, Fowler Branch, Corn and Lullwater creeks, and Pine Mountain and Tom George creeks from the
+    NHD high-resolution lines: research/ga/receiving-waters-missing-dekalb-history.json), and the County's spellings
+    of streams on file are read inside the County only (SPELLINGS: "Cobb Creek", "Marsh Creek", "Entrenchment Creek",
+    "North Crooked Creek" ...), each checked against the reports' addresses, and the tracking sheets' misspellings of
+    a stream's own name ("Southfork Peachtree Creek", "Indain Creek"). Fowler Branch and Corn Creek share their names
+    with one other Georgia stream each, which has a record too, so a Georgia report naming either with no point is
+    placed only where its town ties it. The names with no stream of their own (Perimeter Creek, Peachtree Branch, Blue
+    Creek: unnamed NHD lines), shared by several records here (Crooked Creek), shared by other streams of the state
+    with no record (Johnson and Clarks creeks: a record would take every Georgia report naming it with no point), and
+    the ponds stay listed (research/ga/dekalb-waters-check.json). Overflows: raw.reached_water false (the County's
+    definition), no water.
   - Place: the address and city as written (outfall_name; the address alone where the table gives no city), the
     manhole id; DeKalb County. A row the supplement marks newly reported carries raw.newly_reported.
   - One event, one record: a record of the same begin day and street as exactly one row of Georgia EPD's daily spill
@@ -144,8 +149,11 @@ SPELLINGS = {
     "lucky-shoals-creek-ga": ["Lucky Shoal Creek"],      # Lenora Dr, Tucker
     "panthers-branch-ga": ["Panthers Branch Creek"],     # Panola Industrial Blvd
     "barbashela-creek-ga": ["Barbashela", "Barbarshela Creek"],  # Chapman Dr (no kind word); S Hairston Rd, Q4 2016
-    "snapfinger-creek-ga": ["Lower Snapfinger Creek", "Upper Snapfinger Creek"],    # the County's parts of the creek
-    "crooked-creek-decatur-ga": ["Upper Crooked Creek"],  # both Shadow Lakes Dr reports drain to GNIS 325913
+    "snapfinger-creek-ga": ["Lower Snapfinger Creek", "Upper Snapfinger Creek",     # the County's parts of the creek
+                            "Snapfinger"],
+    # both Shadow Lakes Dr reports drain to GNIS 325913; "North Crooked Creek" (the tracking sheets, 2012-2023): 19 of
+    # 21 traced addresses drain to it, the County's name for this Crooked Creek against the one to the South River
+    "crooked-creek-decatur-ga": ["Upper Crooked Creek", "North Crooked Creek", "North Cooked Creek"],
     # GNIS and NHD name it March Creek (325991, the only one in Georgia); 1123 Winding Branch Cir lies 6 m from it
     "march-creek-ga": ["Marsh Creek"],
     # the tracking sheets' misspellings of the record's own name (2012-2021), each checked 2026-12-06 against the
@@ -153,10 +161,20 @@ SPELLINGS = {
     # South Fork addresses at the edge of its basin aside (research/ga/dekalb-spellings-check.json)
     "south-fork-peachtree-creek-ga": ["South Fork of Peachtree Creek", "Southfork Peachtree Creek",
                                       "South Fork Peachtee Creek"],
+    # "North Peachtree Creek" (2015-2021) since the back-fill: 4 of 4 traced addresses drain to the North Fork
     "north-fork-peachtree-creek-ga": ["Northfork Peachtree Creek", "N. Fork Peachtree Creek",
-                                      "North Fork Peachtee Creek", "Nork Fork Peachtree Creek"],
+                                      "North Fork Peachtee Creek", "Nork Fork Peachtree Creek", "North Peachtree Creek"],
     "indian-creek-scottdale-ga": ["Indain Creek"],
     "burnt-fork-creek-ga": ["Burtn Fork Creek", "Burn Fork Creek"],
+    # after the history back-fill (2026-12-06), each checked the same way against the reports that use it
+    # (research/ga/dekalb-spellings-check.json): the County's other names and misspellings of streams on file
+    "intrenchment-creek-ga": ["Entrenchment Creek"],                 # 8 of 8 traced addresses (GNIS 325966)
+    "shoal-creek-candler-mcafee-ga": ["Shoals Creek"],
+    "conley-creek-ga": ["Conley Crrek"],
+    "pole-bridge-creek-ga": ["Pole Bridge"],
+    # the County's Fowler Branch and Camp Creek (records since the back-fill): its other forms of their names
+    "fowler-branch-ga": ["Fowler Branch Creek", "Fowler Creek", "Cobbs Creek Fowler Branch"],
+    "camp-creek-tucker-ga": ["Camping Creek"],
 }
 # a revised date inside the date cell's brackets; a year of more than four digits ("12/28/20214") is no date, and the
 # revision is kept as written
@@ -164,7 +182,8 @@ REVISED_DATE = re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\s*(?:\d{4}|\d{2})(?!\d)")
 BACKFILL_FROM = "2012Q1"            # read through the 2016 supplement for 2012 to 2015 (SUPERSEDED)
 NEWEST = 2
 PARSER_VERSION = 2             # 2 (2026-12-06): the tracking sheets, Yes/No flags, revised restorations, "Outside Con"
-PLACE_VERSION = 3              # 3 (2026-12-06): the tracking sheets' misspellings (SPELLINGS); 2: new records and aliases
+PLACE_VERSION = 4              # 4 (2026-12-06): the back-fill's streams and spellings; 3: the tracking sheets'
+#                                misspellings (SPELLINGS); 2: new records and aliases
 INDEX_EVERY_H = 6
 RETRY_H = 24
 ORD = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "first": 1, "second": 2, "third": 3, "fourth": 4}
