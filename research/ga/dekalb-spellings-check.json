@@ -1,0 +1,597 @@
+{
+ "about": "DeKalb County's misspellings of a stream's own name in its consent-decree reports of 2012 to 2021 (ingest/ga_dekalb_cd_quarterly.py SPELLINGS), each checked against the reports that use it: the report's street address geocoded (U.S. Census Bureau geocoder), the NHDPlus flowline of its catchment and the main path downstream (USGS NLDI, 25 km) with its GNIS names (EPA NHDPlus), and the distance from the point to the record's line. A spelling is kept when the addresses drain to the stream it maps to.",
+ "checked": "2026-12-06",
+ "spellings": [
+  {
+   "spelling": "Southfork Peachtree Creek",
+   "slug": "south-fork-peachtree-creek-ga",
+   "gnis_id": "326080",
+   "reports": [
+    {
+     "record": "spill:2023:120",
+     "town": "Decatur",
+     "point": [
+      33.81826,
+      -84.29708
+     ],
+     "downstream": [
+      "Burnt Fork Creek",
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "325889",
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 1.11,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:113",
+     "town": "Clarkston",
+     "point": [
+      33.81561,
+      -84.23573
+     ],
+     "downstream": [
+      "Snapfinger Creek"
+     ],
+     "downstream_gnis": [
+      "326079"
+     ],
+     "km_to_record": 0.43,
+     "fits": false
+    },
+    {
+     "record": "spill:2013:111",
+     "town": "Decatur",
+     "point": [
+      33.7927,
+      -84.30222
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.9,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:69",
+     "town": "Decatur",
+     "point": [
+      33.79055,
+      -84.29746
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 1.2,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:9",
+     "town": "Decatur",
+     "point": [
+      33.80493,
+      -84.30197
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.02,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:49",
+     "town": "Tucker",
+     "point": [
+      33.84301,
+      -84.21841
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.7,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:45",
+     "town": "Tucker",
+     "point": [
+      33.84257,
+      -84.22793
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 1.55,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "6 of 7 report addresses drain to south-fork-peachtree-creek-ga (GNIS 326080); spill:2013:113's address drains to Snapfinger Creek, 0.43 km from the record's line (the County names this stream; the spelling is read as written, and the record is placed as the correctly spelled name would place it)"
+  },
+  {
+   "spelling": "Burn Fork Creek",
+   "slug": "burnt-fork-creek-ga",
+   "gnis_id": "325889",
+   "reports": [
+    {
+     "record": "spill:2022:176",
+     "town": "Decatur",
+     "point": [
+      33.80917,
+      -84.3039
+     ],
+     "downstream": [
+      "Burnt Fork Creek",
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "325889",
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.1,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to burnt-fork-creek-ga (GNIS 325889)"
+  },
+  {
+   "spelling": "Nork Fork Peachtree Creek",
+   "slug": "north-fork-peachtree-creek-ga",
+   "gnis_id": "326028",
+   "reports": [
+    {
+     "record": "spill:2022:13",
+     "town": "Chamblee",
+     "point": null,
+     "note": "the Census geocoder found no match for the address"
+    },
+    {
+     "record": "spill:2017:14",
+     "town": null,
+     "point": [
+      33.91426,
+      -84.25625
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311"
+     ],
+     "km_to_record": 1.78,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 2 report addresses drain to north-fork-peachtree-creek-ga (GNIS 326028); 1 address not geocoded"
+  },
+  {
+   "spelling": "Northfork Peachtree Creek",
+   "slug": "north-fork-peachtree-creek-ga",
+   "gnis_id": "326028",
+   "reports": [
+    {
+     "record": "spill:2021:176",
+     "town": "Atlanta",
+     "point": [
+      33.83016,
+      -84.32463
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.83,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:9",
+     "town": "Doraville",
+     "point": [
+      33.89522,
+      -84.26693
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311"
+     ],
+     "km_to_record": 0.73,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "2 of 2 report addresses drain to north-fork-peachtree-creek-ga (GNIS 326028)"
+  },
+  {
+   "spelling": "Burtn Fork Creek",
+   "slug": "burnt-fork-creek-ga",
+   "gnis_id": "325889",
+   "reports": [
+    {
+     "record": "spill:2021:80",
+     "town": "Decatur",
+     "point": [
+      33.8215,
+      -84.27446
+     ],
+     "downstream": [
+      "Burnt Fork Creek",
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "325889",
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.04,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to burnt-fork-creek-ga (GNIS 325889)"
+  },
+  {
+   "spelling": "Indain Creek",
+   "slug": "indian-creek-scottdale-ga",
+   "gnis_id": "325963",
+   "reports": [
+    {
+     "record": "spill:2021:49",
+     "town": "Clarkston",
+     "point": [
+      33.80055,
+      -84.24837
+     ],
+     "downstream": [
+      "Indian Creek",
+      "Snapfinger Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325963",
+      "326079",
+      "356546"
+     ],
+     "km_to_record": 1.22,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:126",
+     "town": "Scottdale",
+     "point": [
+      33.78407,
+      -84.25128
+     ],
+     "downstream": [
+      "Indian Creek",
+      "Snapfinger Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325963",
+      "326079",
+      "356546"
+     ],
+     "km_to_record": 0.32,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "2 of 2 report addresses drain to indian-creek-scottdale-ga (GNIS 325963)"
+  },
+  {
+   "spelling": "North Fork Peachtee Creek",
+   "slug": "north-fork-peachtree-creek-ga",
+   "gnis_id": "326028",
+   "reports": [
+    {
+     "record": "spill:2021:37",
+     "town": "Atlanta",
+     "point": [
+      33.83271,
+      -84.30133
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 1.31,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to north-fork-peachtree-creek-ga (GNIS 326028)"
+  },
+  {
+   "spelling": "South Fork Peachtee Creek",
+   "slug": "south-fork-peachtree-creek-ga",
+   "gnis_id": "326080",
+   "reports": [
+    {
+     "record": "spill:2021:36",
+     "town": "Decatur",
+     "point": [
+      33.78162,
+      -84.29498
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 2.05,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to south-fork-peachtree-creek-ga (GNIS 326080)"
+  },
+  {
+   "spelling": "N. Fork Peachtree Creek",
+   "slug": "north-fork-peachtree-creek-ga",
+   "gnis_id": "326028",
+   "reports": [
+    {
+     "record": "spill:2021:17",
+     "town": "Atlanta",
+     "point": [
+      33.8545,
+      -84.31574
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.87,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to north-fork-peachtree-creek-ga (GNIS 326028)"
+  },
+  {
+   "spelling": "Barbarshela Creek",
+   "slug": "barbashela-creek-ga",
+   "gnis_id": "325854",
+   "reports": [
+    {
+     "record": "spill:2016:117",
+     "town": "Stone Mtn",
+     "point": [
+      33.76584,
+      -84.1951
+     ],
+     "downstream": [
+      "Barbashela Creek",
+      "Snapfinger Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325854",
+      "326079",
+      "356546"
+     ],
+     "km_to_record": 0.57,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to barbashela-creek-ga (GNIS 325854)"
+  },
+  {
+   "spelling": "South Fork of Peachtree Creek",
+   "slug": "south-fork-peachtree-creek-ga",
+   "gnis_id": "326080",
+   "reports": [
+    {
+     "record": "spill:2012:134",
+     "town": "Atlanta",
+     "point": [
+      33.80149,
+      -84.33113
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.22,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:103",
+     "town": "Decatur",
+     "point": [
+      33.81602,
+      -84.26324
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:83",
+     "town": "Tucker",
+     "point": [
+      33.84257,
+      -84.22793
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 1.55,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:72",
+     "town": "Decatur",
+     "point": [
+      33.83756,
+      -84.3123
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 3.04,
+     "fits": false
+    },
+    {
+     "record": "spill:2012:40",
+     "town": "Decatur",
+     "point": [
+      33.7956,
+      -84.27889
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.84,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:36",
+     "town": "Decatur",
+     "point": [
+      33.79724,
+      -84.27932
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.72,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:9",
+     "town": "Decatur",
+     "point": [
+      33.80484,
+      -84.28802
+     ],
+     "downstream": [
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.15,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "6 of 7 report addresses drain to south-fork-peachtree-creek-ga (GNIS 326080); spill:2012:72's address drains to North Fork Peachtree Creek, 3.04 km from the record's line (the County names this stream; the spelling is read as written, and the record is placed as the correctly spelled name would place it)"
+  },
+  {
+   "spelling": "Conley Crreek",
+   "slug": "conley-creek-ga",
+   "gnis_id": "325904",
+   "reports": [],
+   "decision": "dropped",
+   "finding": "no report is placed through it (the report writes \"CONLEY CRREK\"): no address to check"
+  }
+ ]
+}
