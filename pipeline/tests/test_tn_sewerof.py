@@ -493,3 +493,95 @@ def test_the_committed_table_is_small_and_holds_no_address():
     text = T.TABLE.read_text()
     assert not re.search(r"\b\d{2,5} [A-Z][a-z]+ (St|Rd|Dr|Ave|Ln|Ct)\b", text)   # no street address
     assert "@" not in text and "Users" not in text
+
+
+# ---------------------------------------------------------------- the table builder (scripts/tn_tdec_sewerof.py)
+
+FAKE_FETCHER = r'''
+import json, sys
+canned = json.load(open(CANNED))
+log = open(LOG, "a")
+url, out = sys.argv[1], sys.argv[2]
+args = sys.argv[3:]
+cap = int(args[args.index("--max-bytes") + 1])
+assert args[args.index("--only") + 1] == "isp"
+if "--post" in args:
+    body = json.load(open(args[args.index("--post") + 1]))
+    key = "search:" + body["criteria"]["DocDate"]
+else:
+    key = "doc:" + url.rsplit("/", 1)[1].strip("{}")
+log.write(key + "\n")
+log.flush()
+ans = canned.get(key)
+if isinstance(ans, list) and ans and ans[0] == "403-then":   # a refused exit, then an answer
+    seen = open(LOG).read().count(key + "\n")
+    ans = None if seen == 1 else ans[1]
+if ans is None:
+    open(out, "wb").write(b"<html>403</html>"[:118]); print("isp 403 text/html 16 bytes"); sys.exit(0)
+data = (json.dumps(ans) if not isinstance(ans, str) else ans).encode()
+if len(data) > cap:
+    print(f"failed: isp 200: answer larger than {cap} bytes, cut off and not saved"); sys.exit(1)
+open(out, "wb").write(data)
+print(f"isp 200 application/octet-stream {len(data)} bytes")
+'''
+
+
+def _script():
+    import importlib.util
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("tn_tdec_sewerof_script", root / "scripts" / "tn_tdec_sewerof.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_backfill_searches_skips_zips_caps_answers_resumes_and_writes_the_table(monkeypatch, tmp_path):
+    S = _script()
+    monkeypatch.setattr(S, "PAUSE_S", 0)
+    monkeypatch.setattr(S, "RETRY_PAUSE_S", 0)
+    monkeypatch.setattr(S, "SPLIT_AT", 3)                    # a full answer is asked again by ten-day prefix
+    form = "%PDF-fake\n" + V2
+    row = lambda gid, dd, title="x.pdf": {"Id": "{" + gid + "}", "PermitNumber": "TN0099901", "DocDate": dd,
+                                          "DocumentTitle": title}
+    month = [row("AAAAAAAA-0000-0000-0000-000000000001", "20261109"), row("B", "20261110", "y.zip"),
+             row("C", "20261111")]
+    canned = {"search:202611": month, "search:2026110": [month[0]],
+              "search:2026111": ["403-then", month[1:]], "search:2026112": [], "search:2026113": [],
+              "search:202612": [], "doc:AAAAAAAA-0000-0000-0000-000000000001": form,
+              "doc:C": "%PDF-" + "x" * 9000}
+    (tmp_path / "canned.json").write_text(json.dumps(canned))
+    fetcher = tmp_path / "fetcher.py"
+    fetcher.write_text(f"CANNED = {str(tmp_path / 'canned.json')!r}\nLOG = {str(tmp_path / 'log.txt')!r}\n"
+                       + FAKE_FETCHER)
+    records = [rec("TN0099901", "2026-11-04", " 105 Drakewood Dr", "SSO, Wet Weather", 1200, sid="r-drakewood"),
+               rec("TN0099901", "2026-11-04", "101 Fawn Ct", "Release [Sewer], Dry Weather", 9000, sid="r-fawn"),
+               rec("TN0099901", "2026-11-08", "1 Other St", "SSO, Wet Weather", 10, sid="r-other")]
+    events = tmp_path / "events.json"
+    events.write_text(json.dumps({"records": records}))
+    out = tmp_path / "table.json"
+    monkeypatch.setattr(T, "parse_document",
+                        lambda content: {**T.parse_lines(T.clean_lines(content.decode()[10:])), "read": True,
+                                         "from_zip": False} if content.startswith(b"%PDF-fake") else
+                        {"read": "no event block found", "events": []})
+    args = ["--fetcher", str(fetcher), "--events", str(events), "--state", str(tmp_path / "state"), "--out", str(out),
+            "--max-doc-bytes", "8000"]
+    assert S.main(args) == 0
+    doc = json.loads(out.read_text())
+    assert doc["format"] == T.TABLE_FORMAT and doc["counts"]["rows_matched"] == 2
+    assert set(doc["rows"]) == {T.record_key("r-drakewood"), T.record_key("r-fawn")}
+    assert doc["rows"][T.record_key("r-fawn")][5] == 0 and doc["rows"][T.record_key("r-drakewood")][2] == 0
+    state = json.loads((tmp_path / "state" / "state.json").read_text())
+    docs = state["docs"]
+    assert docs["B"]["status"] == "not read" and docs["B"]["why"] == "title says ZIP (not read)"
+    assert docs["C"]["status"] == "not read" and docs["C"]["why"] == "larger than 8000 bytes (not read)"
+    assert docs["AAAAAAAA-0000-0000-0000-000000000001"]["status"] == "parsed"
+    log = (tmp_path / "log.txt").read_text().split()
+    assert "doc:B" not in log                                  # a ZIP title is never requested
+    assert log.count("search:2026111") == 2                    # a refused exit, then another
+    assert state["bytes"]["total"] > 0 and state["searches"]["202612"]["n"] == 0
+    # a second run reads nothing again and keeps the table
+    before = len(log)
+    assert S.main(args) == 0
+    log = (tmp_path / "log.txt").read_text().split()
+    assert not any(x.startswith("doc:") for x in log[before:])
+    assert json.loads(out.read_text())["rows"] == doc["rows"]
