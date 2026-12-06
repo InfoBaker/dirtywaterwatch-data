@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import sys
 from datetime import datetime
 import requests
 from common import EVENTS_DIR, HEADERS, ROOT, event, error_text, read_json, write_events, write_json
@@ -90,6 +91,11 @@ def publish(sid,state,state_path,out,errors,meta=None):
     records=sorted(state.get('events',{}).values(),key=lambda r:(r.get('started_at') or '',r['event_id']))
     write_events(sid,records,ok=not errors,partial=bool(errors),error='; '.join(errors) or None,
                  meta={'registry_ids':[sid],**(meta or {})},path=out)
+    # The refresh log shows only what a reader prints; a failure must say why.
+    if errors:
+        print(f'{sid}: FAILED {"; ".join(errors)}',file=sys.stderr)
+    else:
+        print(f'{sid}: {len(records)} records')
     return int(bool(errors))
 
 def getter():

@@ -245,3 +245,40 @@ def test_missing_annual_row_retains_saved_measurement(tmp_path):
     assert replay({missing['source_url']: text}, state, out) == 0
     rows = read_json(out)['records']
     assert next(r for r in rows if r['event_id'] == missing['event_id']) == missing
+
+
+# December 6, 2026: the seven-day supplemental notice replaced the initial notice on the
+# city's page with dashed dates, dotted clocks and the end on two lines; the reader
+# failed with "notice start missing" and printed nothing.
+SUPPLEMENTAL = (Path(__file__).parent / 'fixtures/oh_sandusky/supplemental-2026-11-26.txt').read_text()
+SUPPLEMENTAL_URL = 'https://www.cityofsandusky.com/CSO%20Event%2011-26-2026%207%20Day%20Notice.pdf?t=202611301420260'
+
+
+def test_supplemental_notice_dashed_dates_dotted_clocks_and_two_line_end():
+    rec = S.parse_notice(SUPPLEMENTAL, SUPPLEMENTAL_URL, NOW)
+    assert rec['started_at'] == '2026-11-26T14:30:00'
+    assert rec['ended_at'] == '2026-11-27T03:50:00' and rec['status'] == 'ended'
+    assert rec['volume_gal'] == 9_400_000 and rec['volume_text'] == 'volume of discharge: 9.4 MG'
+    assert rec['raw']['notice_kind'] == 'supplemental' and 'end_note' not in rec['raw']
+    assert rec['event_id'] == INITIAL['event_id']
+
+
+def test_supplemental_notice_closes_the_saved_initial_event(tmp_path, capsys):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    write_json(out, {'records': copy.deepcopy(SAVED)})
+    assert replay({SUPPLEMENTAL_URL: SUPPLEMENTAL}, state, out) == 0
+    records = read_json(out)['records']
+    assert len(records) == len(SAVED)
+    [rec] = [r for r in records if r['event_id'] == INITIAL['event_id']]
+    assert rec['ended_at'] == '2026-11-27T03:50:00' and rec['volume_gal'] == 9_400_000
+    assert len(rec['raw']['notice_documents']) == 2
+    assert f'{S.SOURCE_ID}: {len(SAVED)} records' in capsys.readouterr().out
+
+
+def test_a_notice_the_reader_cannot_read_is_named_in_the_printed_failure(tmp_path, capsys):
+    state, out = tmp_path / 'state.json', tmp_path / 'out.json'
+    broken = SUPPLEMENTAL.replace('Date discharge commenced:', 'Date commenced:')
+    assert replay({SUPPLEMENTAL_URL: broken}, state, out) == 1
+    err = capsys.readouterr().err
+    assert f'{S.SOURCE_ID}: FAILED CSO Event 11-26-2026 7 Day Notice.pdf: ValueError: notice start missing' in err
+    assert 'notice start missing' in read_json(out)['error']

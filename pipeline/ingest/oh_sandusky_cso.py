@@ -23,8 +23,10 @@ PERMIT='OH0027332'
 PAGE='https://www.cityofsandusky.com/government/department/public_works/sewer/sewer_notification_plan.php'
 STATE=BUILD_DIR/'oh-sandusky-cso-state.json'
 OUTFALLS=['004','005','006','007','008','009','011','013','014','015','016','017','019','021']
-DATE=r'\d{1,2}/\d{1,2}/(?:\d{4}|\d{2})'
-CLOCK=r'\d{1,2}:\d{2}\s*[AP]M'
+# Initial notices write 11/26/26 and 02:30 PM; the seven-day supplemental notice
+# (December 2026) writes 11-26-2026 and 2:30 P.M. (or 3:50 A.M).
+DATE=r'\d{1,2}[/-]\d{1,2}[/-](?:\d{4}|\d{2})'
+CLOCK=r'\d{1,2}:\d{2}\s*[AP]\.?\s*M\b\.?'
 
 def links(html):
     out=[]
@@ -36,8 +38,11 @@ def links(html):
     return out
 
 def source_dt(day,clock):
+    day=day.replace('-','/')
     fmt='%m/%d/%Y' if len(day.rsplit('/',1)[-1])==4 else '%m/%d/%y'
-    return datetime.strptime(day+' '+clock.strip(),fmt+(' %I:%M %p' if re.search('[AP]M',clock,re.I) else ' %H%M')).isoformat()
+    meridiem=re.search(r'([AP])\.?\s*M\b\.?',clock,re.I)
+    if meridiem: clock=clock[:meridiem.start()].strip()+' '+meridiem[1].upper()+'M'
+    return datetime.strptime(day+' '+clock.strip(),fmt+(' %I:%M %p' if meridiem else ' %H%M')).isoformat()
 
 def record(start,end,status,url,now,raw,volume=None,volume_text=None,water='Sandusky Bay and Pipe Creek'):
     raw.update(state='OH',time_zone=None,time_note=C.TIME_NOTE,status_time_basis=C.STATUS_TIME_BASIS,potential_outfalls=OUTFALLS,
@@ -59,11 +64,16 @@ def parse_notice(text,url,now):
     if not streams or not streams[1].strip(): raise ValueError('notice receiving waters missing')
     water=streams[1].strip()
     stop=re.search(r'Approximate time discharge\s*ended:\s*('+DATE+r')\s+('+CLOCK+')',flat,re.I)
+    # The supplemental notice gives the end on two lines: "Date discharge ended: 11-27-2026"
+    # and "Approximate time discharge ended: 3:50 A.M".
+    end_day=re.search(r'Date discharge ended:\s*('+DATE+')',flat,re.I)
+    end_clock=re.search(r'Approximate time discharge\s*ended:\s*('+CLOCK+')',flat,re.I)
     if stop: end=source_dt(stop[1],stop[2])
+    elif end_day and end_clock: end=source_dt(end_day[1],end_clock[1])
     status=re.search(r'Discharge continuing or ended:\s*(continuing|ended)',flat,re.I)
     status='ended' if end or (status and status[1].lower()=='ended') else ('ongoing' if status and status[1].lower()=='continuing' else 'unknown')
     access=re.search(r'Public Access Areas potentially(.*?)(?:Point of Contact|$)',flat,re.I)
-    volume=re.search(r'Volume(?:\s+discharged)?\s*:\s*([\d,.]+)\s*(MG|million gallons|gallons)',flat,re.I)
+    volume=re.search(r'Volume(?:\s+discharged|\s+of\s+discharge)?\s*:\s*([\d,.]+)\s*(MG|million gallons|gallons)',flat,re.I)
     cause=re.search(r'Cause\s*:\s*([^\n]+)',text,re.I)
     v=C.number(volume[1].replace(',','')) if volume else None
     gal=v*(1000000 if volume[2].lower()!='gallons' else 1) if volume else None
@@ -72,6 +82,7 @@ def parse_notice(text,url,now):
          'approximate_times':True}
     # A clock-only ending has no published calendar date; preserve it without inventing one.
     if not end and re.search(r'ended:\s*'+CLOCK,flat,re.I): raw['end_note']='End clock given without a date; retained in source text.'
+    if not end and end_day and not end_clock: raw['end_note']='End date given without a clock; retained in source text.'
     return record(start,end,status,url,now,raw,gal,volume[0] if volume else None,water)
 
 def parse_annual(text,url,now):
@@ -207,7 +218,8 @@ def run(get,now,state_path=STATE,out=None,text_of=None):
             docs[url]={'read_at':now,'sha256':hashlib.sha256(text.encode()).hexdigest(),'events':len(rows),
                        'event_ids':[row['event_id'] for row in rows]}
         except (requests.RequestException,ValueError,KeyError,TypeError,ImportError) as exc:
-            errors.append(error_text(exc))
+            # Name the document, so a failed notice can be found on the city's page.
+            errors.append(f'{Path(urlsplit(url).path).name.replace("%20"," ")}: {error_text(exc)}')
     return C.publish(SOURCE_ID,state,state_path,out,errors,{'listed_documents':urls,'documents':docs})
 
 def main(argv=None):
