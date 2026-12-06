@@ -18,3 +18,8 @@ keeps its source URL. The tests make no network requests.
   [2024 ALCOSAN PDF](https://www.alcosan.org/docs/default-source/cso-advisories/cso-2024.pdf?sfvrsn=3a69c8bd_1).
   It parses as 13 notification entries / 11 advisories. The page was rendered
   with PDFKit and visually checked against its extracted notification text.
+- `soak-redesign-2026-12.html`: the redesigned SOAK log, page 1 of
+  https://www.alcosan.org/clean-water-plan/sewer-overflow-advisories as served on
+  Dec. 6, 2026 (01:32Z, direct, 99,439 bytes): the five newest messages, each a
+  `<details class="cso-update">` with a "Published" stamp. Page head, icons and
+  most pager links are cut; the message markup is unchanged.

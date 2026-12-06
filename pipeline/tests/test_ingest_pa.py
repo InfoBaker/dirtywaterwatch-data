@@ -263,3 +263,90 @@ def test_beach_rows(monkeypatch):
     assert by["PA995339-20260702"]["ended_at"] == "2026-07-03T00:00:00-04:00"
     last = by["PA995339-20260921"]
     assert last["status"] == "advisory_lifted" and last["source_updated_at"] == "2026-09-28T00:00:00-04:00"
+
+
+# December 6, 2026: ALCOSAN redesigned the log (one <details class="cso-update"> per message,
+# with a "Published" stamp) and the reader found "no entries on page 1".
+REDESIGN = Path(__file__).parent / "fixtures" / "alcosan" / "soak-redesign-2026-12.html"
+
+
+def test_alcosan_redesigned_log_reads_the_same_entries_with_their_published_stamp():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    assert len(rows) == 5
+    assert rows[0]["alert_date"] == "October 16, 2026" and rows[0]["stage_label"] == "Dry weather operation"
+    assert rows[0]["status"] == "System is in dry weather operation; No advisories are in effect"
+    assert (rows[0]["in"], rows[0]["out"], rows[0]["dry"]) == ("10/14/2026 - 09:09 AM", "10/14/2026 - 09:32 AM",
+                                                              "10/16/2026 - 09:32 AM")
+    assert rows[2]["out"] is None and A.stage_of(rows[2]["status"]) == "effect"
+    assert rows[2]["published_at"] == "2026-10-14T13:29:35+00:00"
+    # Entries keep the identities the old layout gave them, so stored entries are not doubled.
+    old = {"alert_date": "October 14, 2026", "status": "Overflows are in effect; Minimize contact with waterways",
+           "in": "10/14/2026 - 09:09 AM", "out": None, "dry": None}
+    assert A.entry_key(rows[2]) == A.entry_key(old)
+
+
+def test_alcosan_period_publication_is_the_first_message_stamp_never_the_fetch():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    for k, r in enumerate(rows):
+        r["_pos"] = -k
+    w = {"slugs": ["allegheny-river-pa"], "missing": []}
+    recs = {r["source_record_id"]: r for r in (A.period_record(p, w) for p in A.group_periods(rows))}
+    r = recs["soak-20261014T0909"]
+    assert r["started_at"] == "2026-10-14T09:09:00-04:00" and r["ended_at"] == "2026-10-14T09:32:00-04:00"
+    assert r["published_at"] == "2026-10-14T13:29:35+00:00"   # the "in effect" message, 20 minutes after In
+    assert [e["published_at"] for e in r["raw"]["entries"]][-1] == "2026-10-22T12:21:39+00:00"
+    assert not r["parse_error"]
+
+
+def test_alcosan_merge_keeps_the_stamp_beside_the_entry():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    state = {}
+    A.merge_entries(state, rows, "2026-12-06T02:00:00Z", True)
+    stored = list(state["entries"].values())
+    assert len(stored) == 5 and all(e["published_at"] for e in stored)
+    assert all(e["first_seen_at"] == "2026-12-06T02:00:00Z" for e in stored)
+
+
+# Review 2026-12-06 P1: a visible card the reader cannot read must not be skipped, and a page with one is never a
+# complete read (no stored entry is dropped on it).
+def _card3_class_changed():
+    page = REDESIGN.read_text()
+    cards = page.split('<details class="cso-update" >')
+    assert len(cards) == 6
+    return '<details class="cso-update" >'.join(cards[:3]) + '<details class="cso-note" >' + \
+        '<details class="cso-update" >'.join(cards[3:])                      # invented: card 3's class changed
+
+
+def test_alcosan_an_unreadable_card_is_named_never_skipped():
+    page = A.parse_log_page(_card3_class_changed())
+    assert len(page) == 4
+    assert page.unreadable == ["card 3 (summary stamp 2026-10-14T13:29:35+00:00): not marked as an update card"]
+    no_message = A.parse_log_page(REDESIGN.read_text().replace('class="sf-Long-text cso-imported-message"',
+                                                               'class="cso-imported-message"', 1))
+    assert len(no_message) == 4 and no_message.unreadable[0].endswith("no message")
+    assert A.parse_log_page(REDESIGN.read_text()).unreadable == []
+
+
+def test_alcosan_a_page_with_an_unreadable_card_keeps_every_stored_entry_and_reports_the_card(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(A.common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(A, "save_raw", lambda *a, **k: None)
+    monkeypatch.setattr(A, "fetch_news", lambda *a: (0, None))
+    monkeypatch.setattr(A, "river_slugs", lambda: {"slugs": ["allegheny-river-pa"], "missing": []})
+    monkeypatch.setattr(A.history, "fetch_archives", lambda *a, **k: [])
+    monkeypatch.setattr(A.history, "archive_links", lambda html: {2025: "https://example.test/2025.pdf"})
+    full, broken = REDESIGN.read_text(), _card3_class_changed()
+    empty = "<html><body><div class=\"cso-update-list\"></div></body></html>"
+    pages = {A.LOG_URL: full}
+    monkeypatch.setattr(A, "get", lambda sess, url: pages.get(url, empty))
+    assert A.main([]) == 0
+    stored = A.read_json(A.STATE_PATH)["entries"]
+    first = {r["event_id"] for r in A.read_json(tmp_path / "pa-alcosan.json")["records"]}
+    assert len(stored) == 5 and "soak-20261014T0909" in {i.split(":", 1)[1] for i in first}
+    pages[A.LOG_URL] = broken
+    assert A.main([]) == 1
+    state = A.read_json(A.STATE_PATH)
+    assert len(state["entries"]) == 5 and not state.get("dropped_entries")
+    feed = A.read_json(tmp_path / "pa-alcosan.json")
+    assert "page 1 card 3 (summary stamp 2026-10-14T13:29:35+00:00): not marked as an update card" in feed["error"]
+    assert first <= {r["event_id"] for r in feed["records"]}

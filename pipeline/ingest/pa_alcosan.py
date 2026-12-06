@@ -203,11 +203,73 @@ def iso(dt: datetime | None) -> str | None:
 
 # ---------------------------------------------------------------- the log page
 
-def parse_log_page(html: str) -> list[dict]:
-    """Entries of one log page, newest first: {alert_date, status, in, out, dry}."""
+def _times(body: str) -> tuple[str, dict]:
+    times = {}
+    for k, v in re.findall(r"\b(In|Out|Dry)\s*:\s*(.*?)(?=\s*\b(?:In|Out|Dry)\s*:|$)", body):
+        times.setdefault(k.lower(), v.strip())
+    return re.split(r"\b(?:In|Out|Dry)\s*:", body, maxsplit=1)[0].strip(), times
+
+
+def _published(value: str | None) -> str | None:
+    """The page's own publication stamp ("2026-10-14T13:29:35.5870000Z", UTC) to whole seconds."""
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z", (value or "").strip())
+    return datetime.fromisoformat(m[1] + "+00:00").isoformat() if m else None
+
+
+class LogPage(list):
+    """Entries of one log page, newest first, with the visible cards that could not be read (unreadable): a page
+    with an unreadable card is never a complete read, so no stored entry is dropped on it (review 2026-12-06 P1)."""
+
+    def __init__(self, entries=(), unreadable=()):
+        super().__init__(entries)
+        self.unreadable = list(unreadable)
+
+
+def parse_update_list(html: str) -> LogPage:
+    """The log as redesigned in late 2026: one <details class="cso-update"> per message, newest
+    first. The summary holds the publication stamp, a stage label and the alert date; the detail
+    holds the message as before (wording, then In/Out/Dry) and "Published <time datetime>".
+    Every <details> card in the update list is counted: a card without its class, alert date or
+    message is listed in .unreadable with its position and summary stamp, never skipped silently."""
+    # the list element itself (the page's style and script blocks name the same classes)
+    m = re.search(r'<div\b[^>]*class="[^"]*\bcso-update-list\b', html)
+    block = html[m.start():] if m else html
+    end = re.search(r'<div\b[^>]*class="[^"]*\bcso-native-pager\b|<nav\b[^>]*aria-label="Pagination"', block)
+    block = block[:end.start()] if end else block
+    out, unreadable = [], []
+    cards = re.findall(r"<details\b([^>]*)>(.*?)</details>", block, re.S | re.I)
+    for k, (attrs, item) in enumerate(cards, 1):
+        when = re.search(r'<time[^>]*datetime="([^"]+)"', item)
+        label = f"card {k}" + (f" (summary stamp {_published(when.group(1)) or when.group(1)})" if when else "")
+        body = re.search(r'<span[^>]*class="[^"]*\bcso-update-body\b[^"]*"[^>]*>(.*?)</summary>', item, re.S)
+        spans = re.findall(r"<span[^>]*>([^<]*)</span>", body.group(1)) if body else []
+        message = re.search(r'<div[^>]*class="[^"]*\bsf-Long-text\b[^"]*"[^>]*>(.*?)</div>', item, re.S)
+        why = ("not marked as an update card" if not re.search(r'class="[^"]*\bcso-update\b', attrs)
+               else "no alert date in its summary" if not spans or not _clean(spans[-1])
+               else "no message" if not message else None)
+        if why:
+            unreadable.append(f"{label}: {why}")
+            continue
+        status, times = _times(_clean(re.sub(r"<[^>]+>", " ", message.group(1))))
+        stamp = re.search(r'class="[^"]*\bcso-published\b[^"]*"[^>]*>.*?<time[^>]*datetime="([^"]+)"', item, re.S)
+        out.append({"alert_date": _clean(spans[-1]), "status": status,
+                    "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry"),
+                    "stage_label": _clean(spans[0]) if len(spans) > 1 else None,
+                    "published_at": _published(stamp.group(1) if stamp else None)})
+    opened = len(re.findall(r"<details\b", block, re.I))
+    if opened > len(cards):
+        unreadable.append(f"{opened - len(cards)} card(s) without their closing tag")
+    return LogPage(out, unreadable)
+
+
+def parse_log_page(html: str) -> LogPage:
+    """Entries of one log page, newest first: {alert_date, status, in, out, dry} (and, in the
+    redesigned log, the page's publication stamp and stage label); .unreadable lists cards not read."""
+    if re.search(r'class="[^"]*\bcso-update(?:-list)?\b', html):
+        return parse_update_list(html)
     i = html.find("SOAK-alerts")
     if i < 0:
-        return []
+        return LogPage()
     block = html[i:]
     j = block.find('aria-label="Pagination"')
     block = block[:j] if j > 0 else block
@@ -216,14 +278,10 @@ def parse_log_page(html: str) -> list[dict]:
         h = re.search(r"<h5[^>]*>(.*?)</h5>", li, re.S)
         if not h:
             continue
-        body = _clean(re.sub(r"<[^>]+>", " ", li[h.end():]))
-        times = {}
-        for k, v in re.findall(r"\b(In|Out|Dry)\s*:\s*(.*?)(?=\s*\b(?:In|Out|Dry)\s*:|$)", body):
-            times.setdefault(k.lower(), v.strip())
-        status = re.split(r"\b(?:In|Out|Dry)\s*:", body, maxsplit=1)[0].strip()
+        status, times = _times(_clean(re.sub(r"<[^>]+>", " ", li[h.end():])))
         out.append({"alert_date": _clean(re.sub(r"<[^>]+>", " ", h.group(1))), "status": status,
                     "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry")})
-    return out
+    return LogPage(out)
 
 
 def stage_of(status: str) -> str:
@@ -388,6 +446,7 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         problems += [f"{p['alert_date']}: {p['problem']}" for p in entry_problems]
     raw = {
         "entries": [{k: e.get(k) for k in ("alert_date", "status", "in", "out", "dry")} | {"stage": x["stage"]}
+                    | ({"published_at": e["published_at"]} if e.get("published_at") else {})
                     for e, x in items],
         "stage": stage, "dry_at": iso(dry_at),
         "time_corrections": [{"alert_date": e["alert_date"], "correction": f} for e, x in items for f in x["fixes"]],
@@ -404,6 +463,10 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         raw["archive_note"] = ("Annual SOAK advisories describe the whole system. They do not establish "
                                "which outfalls spilled. Effective times are not posting times.")
     sent = sorted({e["sent_at"] for e in archives if e.get("sent_at")})
+    stamps = sorted({e["published_at"] for e, _ in items if e.get("published_at") and not e.get("archive_year")})
+    if stamps:
+        raw["published_note"] = ("published_at is the log's own \"Published\" stamp on the period's first "
+                                 "message; the In and Out times are the overflow's.")
     fetched = sorted({e.get("last_seen_at") or e.get("fetched_at") for e, _ in items
                       if e.get("last_seen_at") or e.get("fetched_at")})
     return event(
@@ -412,7 +475,8 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         waterbody_text="Allegheny, Monongahela and Ohio rivers (ALCOSAN service area, system-wide)",
         water_slugs=waters["slugs"], water_match="inferred" if waters["slugs"] else "none",
         started_at=iso(started), ended_at=iso(ended) if status == "ended" else None, time_precision="minute",
-        published_at=(datetime.combine(first_alert, datetime.min.time(), TZ).isoformat()
+        published_at=(stamps[0] if stamps else
+                      datetime.combine(first_alert, datetime.min.time(), TZ).isoformat()
                       if started is None and first_alert else None),
         reported_at=sent[0] if sent else None, source_updated_at=sent[-1] if sent else None,
         fetched_at=fetched[-1] if fetched else now_iso(),
@@ -652,6 +716,7 @@ def fetch_log(sess, state: dict, backfill: bool) -> tuple[list[dict], int, bool]
     entries, n, prev_sig = [], 0, None
     last = MAX_PAGES if backfill else DEFAULT_PAGES
     complete = True
+    state["log_unreadable"] = []
     while n < last:
         n += 1
         url = LOG_URL if n == 1 else f"{LOG_URL}/{n}"
@@ -664,6 +729,11 @@ def fetch_log(sess, state: dict, backfill: bool) -> tuple[list[dict], int, bool]
             complete = False
             break
         page = parse_log_page(html)
+        bad = getattr(page, "unreadable", [])
+        if bad:   # a card not read: the stretch this page covers is not complete, nothing in it is dropped
+            complete = False
+            state["log_unreadable"] += [f"page {n} {b}" for b in bad]
+            print(f"pa-alcosan: page {n}: {len(bad)} card(s) not read ({'; '.join(bad)})", file=sys.stderr)
         if n == 1:
             links = history.archive_links(html)
             state["archive_index_error"] = None if links else "annual archive links missing from the SOAK page"
@@ -697,6 +767,8 @@ def merge_entries(state: dict, fetched: list[dict], now: str, complete: bool) ->
         rec = store.setdefault(k, {kk: e.get(kk) for kk in ("alert_date", "status", "in", "out", "dry")} | {"first_seen_at": now})
         rec["last_seen_at"] = now
         rec["_pos"] = e.get("_pos", 0)
+        if e.get("published_at"):   # the redesigned log's own stamp; never the fetch time
+            rec["published_at"] = e["published_at"]
     dropped = 0
     dates = [d for d in (parse_alert_date(e["alert_date"]) for e in fetched) if d]
     if complete and dates:
@@ -756,8 +828,11 @@ def main(argv=None) -> int:
         print(f"pa-alcosan: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     if not fetched:
-        write_events(SOURCE_ID, [], ok=False, error="log page 1 has no SOAK entries (layout changed?)")
-        print("pa-alcosan: FAILED no entries on page 1", file=sys.stderr)
+        unread = state.get("log_unreadable") or []
+        why = f"log page 1 has no readable SOAK entries ({'; '.join(unread)})" if unread else \
+            "log page 1 has no SOAK entries (layout changed?)"
+        write_events(SOURCE_ID, [], ok=False, error=why)
+        print(f"pa-alcosan: FAILED {why}", file=sys.stderr)
         return 1
     merged = merge_entries(state, fetched, now, complete)
     links = {int(y): u for y, u in state.get("archive_links", {}).items()}
@@ -786,7 +861,10 @@ def main(argv=None) -> int:
     news_posts = {u: p for u, p in state.get("news_posts", {}).items() if p.get("posted_at")}
     records += [incident_record(inc, waters) for inc in group_incidents(news_posts) if inc]
     errors = archive_errors + ([news_err] if news_err else [])
-    if not complete:
+    if state.get("log_unreadable"):
+        errors.append("log cards not read: " + "; ".join(state["log_unreadable"])
+                      + "; previously read entries retained")
+    elif not complete:
         errors.append("log pagination incomplete; previously read entries retained")
     if errors:
         # The durable output can outlive a lost/incomplete state cache. A partial

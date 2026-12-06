@@ -2,7 +2,8 @@
 
 Fixture tx_dshs_shellfish_status_2026-11-16.html: the page as read on 2026-11-16, trimmed to the title, the status
 heading, the table and the link below it (the contact card is not kept). Variants are edited copies; invented text is
-marked so.
+marked so. Fixture tx_dshs_shellfish_status_2026-12-06.html: the page read on 2026-12-06 at 01:36Z (HTTP date header), trimmed the same
+way, whose table is dated the next day in Texas.
 """
 import json
 import re
@@ -206,8 +207,10 @@ def test_review_p1_2_only_a_strictly_newer_table_ends_a_closure():
     older = row(redate(PAGE, "11.15.2026"), "TX 19", "Open", "n/a", "n/a")      # an older table than the one held
     with pytest.raises(ValueError):
         X.build(older, T2, first)
-    with pytest.raises(ValueError):                                              # dated after the read's local day
-        X.parse(redate(PAGE, "11.18.2026"), T2)
+    # dated one day after the read's local day: DSHS posts ahead (2026-12-06); read, and flagged
+    assert X.parse(redate(PAGE, "11.18.2026"), T2)["dated_ahead"]["read_local_day"] == "2026-11-17"
+    with pytest.raises(ValueError):                                              # more than a day after it
+        X.parse(redate(PAGE, "11.19.2026"), T2)
 
 
 def test_review_p1_3_a_table_missing_known_areas_holds_every_closure():
@@ -240,3 +243,40 @@ def test_runner_page_with_the_title_twice_reads():
 def test_every_h1_must_be_the_title(bad):
     with pytest.raises(ValueError):
         X.parse(bad, T1)
+
+
+# ---- 2026-12-06: DSHS posted the table the day before the date it carries --------------------------------------------
+# The page read at 01:36Z on December 6 (19:36 Central on December 5) carried "12.06.2026"; its Last-Modified was
+# 17:17:32 GMT on December 5 and the linked PDF reads "Status of Shellfish Harvesting Areas on December 6, 2026".
+AHEAD = (Path(__file__).parent / "fixtures" / "tx_dshs_shellfish_status_2026-12-06.html").read_text()
+RUN = "2026-12-06T00:31:00Z"            # the failing refresh: still December 5 in Texas
+MODIFIED = "Sat, 05 Dec 2026 17:17:32 GMT"
+
+
+def test_a_table_posted_a_day_ahead_reads_and_says_so():
+    parsed = X.parse(AHEAD, RUN)
+    assert parsed["updated"] == "2026-12-06" and not parsed["unread"]
+    assert parsed["dated_ahead"] == {"table_date": "2026-12-06", "read_local_day": "2026-12-05"}
+    recs, meta = X.build(AHEAD, RUN, [], MODIFIED)
+    assert recs == [] and len(meta["left_out"]["areas"]) == 19 and meta["open"] == 9
+    assert meta["table_dated_ahead"]["published_at"] == "2026-12-05T17:17:32Z"
+    assert "the day after the read's local day (2026-12-05" in meta["table_dated_ahead"]["note"]
+    # after midnight in Texas the same table is no longer ahead
+    assert X.parse(AHEAD, "2026-12-06T07:00:00Z")["dated_ahead"] is None
+
+
+def test_a_closure_on_a_table_dated_ahead_never_carries_a_future_publication():
+    page = row(AHEAD, "TX 19", "Closed", "n/a", "Rainfall")                       # invented closure
+    [r] = X.build(page, RUN, [], MODIFIED)[0]
+    assert r["published_at"] == r["source_updated_at"] == "2026-12-05T17:17:32Z"
+    assert r["raw"]["table_updated"] == "2026-12-06" and r["raw"]["table_dated_ahead"]["table_date"] == "2026-12-06"
+    assert r["started_at"] == RUN and "dated 2026-12-06" in r["advice_text"]
+    # no usable Last-Modified (missing, or after the read): no publication time rather than the future date
+    for stamp in (None, "Sun, 06 Dec 2026 03:00:00 GMT", "not a date"):
+        [r] = X.build(page, RUN, [], stamp)[0]
+        assert r["published_at"] is None and "not given" in r["raw"]["table_dated_ahead"]["note"]
+
+
+def test_a_table_dated_more_than_a_day_ahead_still_fails():
+    with pytest.raises(ValueError, match="more than a day after the read's local day"):
+        X.parse(AHEAD, "2026-12-05T05:00:00Z")                                     # December 4 in Texas

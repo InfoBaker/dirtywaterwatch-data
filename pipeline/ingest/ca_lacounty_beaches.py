@@ -36,7 +36,7 @@ INDEX = 'https://admin.publichealth.lacounty.gov/phcommon/public/media/mediapubO
 RELEASE = 'https://admin.publichealth.lacounty.gov/phcommon/public/media/mediapubhpdetail.cfm?prid='
 AUTHORITY = 'Los Angeles County Department of Public Health'
 NS = {'k': 'http://www.opengis.net/kml/2.2'}
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 STATION_REFERENCES = {
     'DPH111': 'https://www.waterqualitydata.us/provider/STORET/CABEACH_WQX/CABEACH_WQX-DPH%20111/',
 }
@@ -74,19 +74,53 @@ def area_key(name):
     return C.slug(low)
 
 
+# Legend colours (LEGEND, checked December 6, 2026): green meets standards, yellow
+# advisory (also every beach in a rain advisory), red closed, white no recent samples.
+MAP_STATUS = {'009D57': 'OPEN', '62AF44': 'OPEN', 'FFFFFF': 'NO RECENT SAMPLES',
+              'F4EB37': 'ADVISORY', 'DB4436': 'CLOSED'}
+MAP_CAUSE = {
+    'ADVISORY': 'Ocean water bacteria level exceeds State Standards; also used for all beaches during an ocean water quality rain advisory.',
+    'CLOSED': 'Ocean water closed to water contact due to sewage contaminated water or other health hazard.',
+}
+
+
+def map_lines(body):
+    """Lines the county draws on its map (closure extents since December 2026).
+
+    They carry no station number or date of their own; we keep them as drawn
+    evidence beside the dated station layer, never as stations."""
+    root = ET.fromstring(body)
+    lines = []
+    for folder in root.findall('.//k:Folder', NS):
+        for pm in folder.findall('k:Placemark', NS):
+            if pm.find('k:Point', NS) is not None:
+                continue
+            coords = pm.findtext('.//k:coordinates', default='', namespaces=NS).split()
+            fields = {d.attrib['name']: d.findtext('k:value', namespaces=NS) or '' for d in pm.findall('k:ExtendedData/k:Data', NS)}
+            color = re.search(r'line-([A-Fa-f0-9]{6})', pm.findtext('k:styleUrl', default='', namespaces=NS))
+            lines.append({'layer': folder.findtext('k:name', default='', namespaces=NS),
+                          'name': pm.findtext('k:name', default='', namespaces=NS) or '',
+                          'label': fields.get('Beach Name', ''), 'color': color[1].upper() if color else None,
+                          'vertices': len(coords)})
+    return lines
+
+
 def parse_map(body):
     root = ET.fromstring(body)
     rows = []
     updated = None
     for folder in root.findall('.//k:Folder', NS):
         label = folder.findtext('k:name', default='', namespaces=NS)
-        if folder.findall('k:Placemark', NS):
+        # Station markers are points. A layer of drawn lines (the county's closure
+        # extents, added December 2026) has an undated default name and no stations.
+        points = [pm for pm in folder.findall('k:Placemark', NS) if pm.find('k:Point', NS) is not None]
+        if points:
             label = re.sub(r'(\d+)(?:st|nd|rd|th)', r'\1', label)
             try:
                 updated = datetime.strptime(label, '%A, %B %d, %Y %I:%M %p').replace(tzinfo=ZoneInfo(C.TZ)).isoformat()
             except ValueError:
-                raise ValueError('Unrecognized LA map publication date') from None
-        for pm in folder.findall('k:Placemark', NS):
+                raise ValueError(f'Unrecognized LA map publication date on a station layer named {label!r}') from None
+        for pm in points:
             fields = {d.attrib['name']: d.findtext('k:value', namespaces=NS) for d in pm.findall('k:ExtendedData/k:Data', NS)}
             sid = C.station_id(fields.get('Station No.') or '')
             if not sid:
@@ -98,10 +132,8 @@ def parse_map(body):
             style = pm.findtext('k:styleUrl', default='', namespaces=NS)
             # Exact codes observed in the public file and checked against the linked legend.
             color = re.search(r'icon-503-([A-Fa-f0-9]{6})-', style)
-            status = {'009D57': 'OPEN', '62AF44': 'OPEN', 'FFFFFF': 'NO RECENT SAMPLES',
-                      'F4EB37': 'ADVISORY'}.get(color[1].upper() if color else '', 'UNRECOGNIZED MAP STATUS')
-            cause = ('Ocean water bacteria level exceeds State Standards; also used for all beaches during an ocean water quality rain advisory.'
-                     if status == 'ADVISORY' else None)
+            status = MAP_STATUS.get(color[1].upper() if color else '', 'UNRECOGNIZED MAP STATUS')
+            cause = MAP_CAUSE.get(status)
             name = pm.findtext('k:name', default='', namespaces=NS)
             key = 'marina-mothers-beach' if sid.startswith('MDRH-') else sid
             rows.append({'station_id': sid, 'name': name, 'area_key': key, 'status': status,
@@ -175,6 +207,38 @@ def bullets(section):
     return items
 
 
+# A release whose own sentence names a treatment plant or reclamation facility as the source of partially
+# treated or untreated wastewater is a plant release (plant_bypass), not a sewer overflow (owner's coordinator,
+# 2026-12-06: the Tapia Water Reclamation Facility release of December 4, 2026).
+PLANT = re.compile(r'treatment (?:plant|facility)|(?:water )?reclamation (?:facility|plant)|\bWWTP\b|'
+                   r'wastewater treatment|water resource recovery facility', re.I)
+TREATMENT_STATE = re.compile(r'partially treated|untreated|\braw (?:sewage|wastewater)', re.I)
+SENTENCE = re.compile(r'(?:[^.]|(?<=\d)\.(?=\d))+')
+SEWAGE_CLOSURE = ('sso', 'plant_bypass')
+# The causal clause: what was released and from where, with or without its quantity ("due to a release of untreated
+# sewage from a ruptured sewer line", "due to the release of approximately 300 gallons of sewage ..."). A mention of a
+# release that has stopped or will stop is not a cause ("once the release of sewage has been stopped").
+RELEASE_START = re.compile(r'\b(?:(?:an?|the)\s+)?(?:(?:ongoing|new|continuing)\s+)?(?:release|discharge|spill)\s+of\s+', re.I)
+RETRO_BEFORE = re.compile(r'\b(?:once|after|when|until|before|since|whether)\s*$', re.I)
+RETRO_VERB = re.compile(r'\b(?:has|have|had|is|was|were|be)\s+(?:been\s+)?(?:stopped|ended|ceased|contained|halted|'
+                        r'repaired|controlled)\b|\b(?:stopped|ended|ceased)\b', re.I)
+
+
+def cause_clause(plain):
+    """The first clause in the notice that says what was released (sewage or wastewater), to the end of its sentence
+    or its first ', and'; never a retrospective mention."""
+    for sentence in SENTENCE.findall(plain or ''):
+        for m in RELEASE_START.finditer(sentence):
+            clause = re.split(r',\s+and\b', sentence[m.start():], maxsplit=1)[0].strip()
+            if not re.search(r'\b(?:sewage|wastewater)\b', clause, re.I):
+                continue
+            if RETRO_BEFORE.search(sentence[:m.start()]) or RETRO_VERB.search(clause):
+                continue
+            return clause
+    return None
+EXTENT = re.compile(r'(?i)\d+(?:\.\d+)?\s*(?:miles?|yards|feet)\b|Entire swim area')
+
+
 def section(body, heading, end):
     m = re.search(heading, body, re.I)
     if not m:
@@ -207,15 +271,43 @@ def parse_release(body, rid):
         # This release names its area in prose, with only the extent in the bullet.
         # Restrict the extraction to the actual source phrase, not a guessed geography.
         m = re.search(r'sewage discharge on\s+([A-Z][^.]+? Beach)\b', plain)
+        listed = bullets(narrative)
+        extents = [x['name'] for x in listed if EXTENT.match(x['name'])]
+        named = [x['name'].rstrip('.') for x in listed if not EXTENT.match(x['name'])]
+        stretch = re.search(r'impacts beaches from\s+([A-Z][^.]*? Beach)\s+to\s+([A-Z][^.]*? Beach)\b([^.]*)', plain)
         if m:
-            closures = [{'name': m[1], 'extent': next((x['name'] for x in bullets(narrative)), None)}]
-    sewage = bool(re.search(r'\bsewage (?:discharge|spill|contamination)\b', plain, re.I))
+            closures = [{'name': m[1], 'extent': next((x['name'] for x in listed), None)}]
+        elif named and not re.search(r'BEACH AREA WARNINGS|BEACH AREAS NOW CLEARED', narrative, re.I):
+            # December 2026: an extent bullet ("4 miles south from ...") followed by
+            # the closed beaches, one bullet each, with no section heading. Never
+            # when the notice also lists warnings or cleared areas: those bullets are not closures.
+            closures = [{'name': n, 'extent': extents[0] if extents else None} for n in named]
+        elif stretch:
+            # December 2026: the closed stretch named in prose only, from one beach to another.
+            closures = [{'name': f'{stretch[1]} to {stretch[2]}',
+                         'extent': f'From {stretch[1]} to {stretch[2]}{stretch[3]}'.strip()}]
+    sewage = bool(re.search(r'\bsewage (?:discharge|spill|contamination)\b|gallons of (?:raw |untreated )?sewage\b'
+                            r'|release of (?:raw |untreated )?sewage\b|(?:partially treated|untreated) (?:wastewater|sewage)'
+                            r'|\braw sewage', plain, re.I))
+    plant = next((x.strip() for x in SENTENCE.findall(plain)
+                  if PLANT.search(x) and TREATMENT_STATE.search(x) and re.search(r'sewage|wastewater', x, re.I)), None)
     reason = re.search(r'[^.]*bacter(?:ial|ia) levels exceed[^.]*\.', plain, re.I)
-    volume = re.search(r'((?:approximately\s+|about\s+)?([\d,]+(?:\.\d+)?)\s*(million\s+)?gallons) of sewage', plain, re.I)
-    until = re.search(r'until (?:at least )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Z][a-z]+ \d{1,2}, \d{4}),?\s*at\s*(\d{1,2}:\d{2}\s*[ap]m)', plain, re.I)
+    volume = re.search(r'((?:approximately\s+|about\s+)?([\d,]+(?:\.\d+)?)\s*(million\s+)?gallons) of '
+                       r'(sewage|(?:combined |raw |untreated |partially treated )+(?:sewage|wastewater)(?: and stormwater)?)'
+                       r'(\s+per day)?', plain, re.I)
+    # The clause runs to the sentence's end; a decimal point inside a number is not one.
+    release = cause_clause(plain)
+    # Extensions write the hour as "8:00 a.m."; the first notices as "12:00pm".
+    until = re.search(r'until (?:at least )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Z][a-z]+ \d{1,2}, \d{4}),?\s*at\s*(\d{1,2}:\d{2}\s*[ap]\.?\s*m\b\.?)', plain, re.I)
     announced = None
     if until:
-        announced = datetime.strptime(f'{until[1]} {until[2].replace(" ", "")}', '%B %d, %Y %I:%M%p').replace(tzinfo=ZoneInfo(C.TZ)).isoformat()
+        hour = re.sub(r'[\s.]', '', until[2])
+        announced = datetime.strptime(f'{until[1]} {hour}', '%B %d, %Y %I:%M%p').replace(tzinfo=ZoneInfo(C.TZ)).isoformat()
+    volume_gal = volume_basis = None
+    if volume and not volume[5]:
+        volume_gal = float(volume[2].replace(',', '')) * (1_000_000 if volume[3] else 1)
+        if volume[3]:
+            volume_basis = f'The notice states {volume[1]}; we write it out in gallons.'
     raw_links = re.findall(r'(?i)prid=(\d+)', narrative)
     rain_action = 'rain advisory' in title.lower() and re.search(r'avoid.*?water contact', plain, re.I)
     if not (warnings or cleared or closures or rain_action):
@@ -233,8 +325,13 @@ def parse_release(body, rid):
             'warnings': warnings, 'cleared': cleared, 'closures': closures, 'closure_lifted': closure_lifted,
             'warning_list': bool(re.search(r'BEACH AREA WARNINGS', narrative, re.I)),
             'cause': reason[0].strip() if reason else None, 'sewage': sewage,
-            'volume_text': volume[1] if volume else None,
-            'volume_gal': float(volume[2].replace(',', '')) if volume and not volume[3] else None,
+            # A rate ("gallons of sewage per day") is kept as the source's words, never as a total.
+            'volume_text': volume[0] if volume else None,
+            'volume_gal': volume_gal, 'volume_basis': volume_basis,
+            'volume_rate': bool(volume and volume[5]),
+            'material': volume[4].lower() if volume else None,
+            'release_text': release,
+            'plant_release': bool(sewage and plant), 'plant_text': plant,
             'estimated': bool(volume and re.match(r'approximately|about', volume[1], re.I)),
             'rain': 'rain advisory' in title.lower(), 'announced_until': announced, 'links': raw_links}
 
@@ -268,7 +365,8 @@ def release_records(notices, previous, fetched):
                     r = None
             if r is None:
                 rid = f'press-{note["id"]}-{kind}-{C.slug(key[1])}'
-                etype = {'warning': 'beach_advisory', 'closure': 'sso' if note['sewage'] else 'beach_closure', 'rain': 'rain_advisory'}[kind]
+                etype = {'warning': 'beach_advisory', 'rain': 'rain_advisory',
+                         'closure': ('plant_bypass' if note.get('plant_release') else 'sso') if note['sewage'] else 'beach_closure'}[kind]
                 r = event(source_id=SOURCE_ID, source_record_id=rid, event_type=etype,
                           status='advisory_active', outfall_name=part['name'], waterbody_text=part['name'],
                           started_at=None, published_at=published, time_precision='day', fetched_at=fetched,
@@ -291,22 +389,38 @@ def release_records(notices, previous, fetched):
                 raw['announced_until'] = note['announced_until']
                 raw['announced_until_basis'] = 'The announced minimum advisory duration, which the county may extend; not a reported lifting.'
             elif note['sewage']:
-                r['event_type'] = 'sso'
-                raw['cause'] = 'Sewage discharge'
+                # A plant release stays one once a notice names it so; the county's own words are the cause.
+                plant = note.get('plant_release') or r['event_type'] == 'plant_bypass'
+                r['event_type'] = 'plant_bypass' if plant else 'sso'
+                words = note.get('release_text')
+                if note.get('plant_release') and not (words and PLANT.search(words)):
+                    words = note.get('plant_text')      # the sentence that names the plant
+                # a later notice that names no release keeps the earlier notice's own words
+                raw['cause'] = (words[0].upper() + words[1:]) if words else (raw.get('cause') or 'Sewage discharge')
                 raw['sewage_cause'] = True
+                if note.get('release_text'):
+                    raw['release_text'] = note['release_text']
+                if note.get('plant_release'):
+                    raw['plant_basis'] = ('The notice names a treatment or reclamation facility as the source of '
+                                          'partially treated or untreated wastewater: a plant release, not a sewer overflow.')
                 raw['_ages_after_confirmation'] = True
                 raw['advisory_noun'] = 'Sewage-related beach closure'
                 raw['time_basis'] = 'The dates describe the beach closure, not the sewage discharge duration.'
                 if note['volume_text']:
                     r.update(volume_gal=note['volume_gal'], volume_text=note['volume_text'],
-                             estimate_flag='estimated' if note['estimated'] else 'unknown', material='sewage')
+                             estimate_flag='estimated' if note['estimated'] else 'unknown',
+                             material=note.get('material') or 'sewage')
                     raw['volume_source_url'] = RELEASE + note['id']
+                    if note.get('volume_basis'):
+                        raw['volume_basis'] = note['volume_basis']
+                    if note.get('volume_rate'):
+                        raw['volume_basis'] = 'The notice states a daily rate, not a total; no total is computed.'
             r['advice_text'] = raw['cause'] or note['title']
             r['source_updated_at'] = published
             if lifted:
                 # Only the explicitly lifted beach action ends here. For sewage we retain the
                 # closure end separately, avoiding a field that looks like a discharge end.
-                if r['event_type'] == 'sso':
+                if r['event_type'] in SEWAGE_CLOSURE:
                     raw['closure_lifted_at'] = published
                     raw['_unlisted_since'] = published
                 else:
@@ -345,7 +459,7 @@ def release_records(notices, previous, fetched):
         if eid not in records and r['raw'].get('action_kind') and first_notice not in notice_ids:
             records[eid] = copy.deepcopy(r)
     for r in records.values():
-        if r['raw'].get('action_kind') and r['event_type'] == 'sso':
+        if r['raw'].get('action_kind') and r['event_type'] in SEWAGE_CLOSURE:
             r['raw']['_ages_after_confirmation'] = True
     return list(records.values())
 
@@ -441,7 +555,9 @@ def main(argv=None):
         save_raw(SOURCE_ID, body, hashlib.sha256(url.encode()).hexdigest()[:12] + '.html')
         return body
     try:
-        stations, updated = parse_map(get(MAP))
+        kml = get(MAP)
+        stations, updated = parse_map(kml)
+        lines = map_lines(kml)
         page = get(PAGE)
         if 'Beach Water Quality' not in page:
             raise ValueError('LA beach status page content missing')
@@ -472,6 +588,8 @@ def main(argv=None):
     meta = {'registry_ids': [SOURCE_ID], 'stations': len(stations), 'archive_releases': len(cache),
             'archive_by_year': dict(Counter(x['notice']['published'][:4] for x in cache.values())),
             'by_type': dict(Counter(r['event_type'] for r in records)), 'map_updated_at': updated,
+            'map_by_status': dict(Counter(s['status'] for s in stations)),
+            'map_drawn_lines': lines,
             'by_publication_year': dict(Counter((r.get('published_at') or 'unknown')[:4] for r in records)),
             'time_note': 'Notice dates and map update dates are publication dates. Missing starts and lifting times remain unknown.'}
     write_events(SOURCE_ID, records, path=out, meta=meta)

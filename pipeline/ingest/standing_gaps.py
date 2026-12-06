@@ -24,7 +24,9 @@ same cause and either the cause is confirmed at the source or the item has now b
 consecutive runs. A run exits 0 when every gap is standing and 1 when any gap is new or its cause changed (exit_code).
 An item no longer listed leaves the ledger (it was read, or taken off the source). A whole-source failure (no answer,
 the index refused, an index that cannot be parsed) is the reader's own exit 1; it writes no new ledger, so the
-previous one stays (common.write_events keeps the previous meta on a failed write).
+previous one stays (common.write_events keeps the previous meta on a failed write). A page barrier confirmed at the
+source (a bot check answering in place of the page, unit 'page') stands like any other page gap, whether or not that
+page is the whole source: Spokane's CSO page exits 0 from its second run while ok stays false (review 2026-12-06).
 
 Every gap, standing or new, is listed in meta.barriers ([{barrier, documents?, items, first_seen, note}]), which the
 public feed meta and the source tally show (export.build.PUBLIC_FEED_META, scripts/gen_source_tally.py), so a standing
