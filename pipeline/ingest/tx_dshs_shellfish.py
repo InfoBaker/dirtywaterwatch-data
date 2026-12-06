@@ -24,12 +24,15 @@ Which closures make records (the site's rule)
 Times (America/Chicago: the Texas coast lies in the Central zone; DSHS gives a day only)
   - DSHS gives no closure date. started_at is this site's first read that listed the closure (time_precision poll);
     the heading's date is DSHS's publication of the table (published_at, source_updated_at), never a start.
+    DSHS may post the table the day before the date it carries (12.06.2026 posted 2026-12-05 17:17 GMT): a table
+    dated one day after the read's local day is read and flagged (raw.table_dated_ahead, meta.table_dated_ahead);
+    its published_at is the page's Last-Modified time, or none, never the future date. Further ahead fails.
   - End: a complete healthy read (every area of ROSTER listed, nothing unread) of a table dated after the one that
     last listed the closure, in which the area is no longer closed for a reason taken
     (listed Open, or closed for a reason left out only, or gone from the table) ends it at that read (advisory_lifted,
     raw.ended_at_precision poll, an upper bound; raw.end_seen_as). An area gone from, or changed in, a table with the
-    same date is an incomplete read (held, health false); a table dated before one already read, or after the read's
-    local day, fails the read. raw._last_seen_in_source and raw._poll_confirmed: the colour runs to 14
+    same date is an incomplete read (held, health false); a table dated before one already read, or more than a day
+    after the read's local day, fails the read. raw._last_seen_in_source and raw._poll_confirmed: the colour runs to 14
     days after the last read that listed the closure. A closure listed again after an end is a new record.
 
 Place: DSHS's harvest-area layer names its polygons by bay and class, not by the table's "TX" codes, so no area can be
@@ -116,8 +119,12 @@ def parse(page: str, fetched: str | None = None) -> dict:
         raise ValueError("the table's date cannot be read") from None
     fetched_day = (datetime.fromisoformat(fetched.replace("Z", "+00:00")).astimezone(ZONE).date()
                    if fetched else date.today())
-    if updated > fetched_day:
-        raise ValueError("the table's date is after the read's local day")
+    # DSHS dates the table for the day its statuses apply and may post it the day before (12.06.2026 on the page
+    # last modified 2026-12-05 17:17 GMT, read at 18:31 Central on December 5). One day ahead is read and flagged
+    # (dated_ahead); a table dated further ahead fails the read.
+    if updated > fetched_day + timedelta(days=1):
+        raise ValueError(f"the table's date ({updated}) is more than a day after the read's local day "
+                         f"({fetched_day}, America/Chicago)")
     after = page[hs[0].end():]
     t = TABLE.search(after)
     if not t or re.search(r"<h[1-6]\b", after[:t.start()], re.I):
@@ -161,7 +168,25 @@ def parse(page: str, fetched: str | None = None) -> dict:
     for a in sorted(ROSTER - present):
         unread.append({"row": None, "area": a, "reason": "an area of DSHS's table is missing"})
     return {"updated": updated.isoformat(), "rows": rows, "unread": unread,
-            "new_areas": sorted({r["area"] for r in rows} - ROSTER)}
+            "new_areas": sorted({r["area"] for r in rows} - ROSTER),
+            "dated_ahead": ({"table_date": updated.isoformat(), "read_local_day": fetched_day.isoformat()}
+                            if updated > fetched_day else None)}
+
+
+def page_modified(value: str | None, fetched: str, table_date: str) -> str | None:
+    """The page's Last-Modified header as an ISO time, when it is readable, not after the read and not after the
+    table's own day; else None."""
+    from email.utils import parsedate_to_datetime
+    try:
+        stamp = parsedate_to_datetime(value) if value else None
+    except (TypeError, ValueError):
+        return None
+    if stamp is None or stamp.tzinfo is None:
+        return None
+    read = datetime.fromisoformat(fetched.replace("Z", "+00:00"))
+    if stamp > read or stamp.astimezone(ZONE).date().isoformat() > table_date:
+        return None
+    return stamp.astimezone(ZoneInfo("UTC")).isoformat().replace("+00:00", "Z")
 
 
 def key_of(area: str) -> str:
@@ -173,9 +198,23 @@ def saved_form(parsed: dict) -> str:
     return json.dumps(P.deep_clean({"url": URL, **parsed}), ensure_ascii=False, indent=1)
 
 
-def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], dict]:
+AHEAD_NOTE = ("DSHS dated this table {table_date}, the day after the read's local day ({read_local_day}, "
+              "America/Chicago): the date is the day the statuses apply, posted ahead. published_at is {published}.")
+
+
+def build(page: str, fetched: str, previous: list[dict], last_modified: str | None = None) -> tuple[list[dict], dict]:
     parsed = parse(page, fetched)
     unread = list(parsed["unread"])
+    # The table's date is its publication unless DSHS posted it ahead; then a date still in the future of the read
+    # is never a publication time: the page's own Last-Modified stamp is, when it has one, else none is given.
+    ahead = parsed["dated_ahead"]
+    published = parsed["updated"]
+    if ahead:
+        published = page_modified(last_modified, fetched, parsed["updated"])
+        ahead = {**ahead, "published_at": published,
+                 "note": AHEAD_NOTE.format(**ahead, published=("the page's Last-Modified time" if published else
+                                                               "not given (the page sent no usable Last-Modified "
+                                                               "time)"))}
     held_dates = [(p.get("raw") or {}).get("table_updated") for p in previous if p.get("status") == "advisory_active"]
     if any(d and parsed["updated"] < d for d in held_dates):
         # an older table than one already read (a cached copy): never read as the current state (Astra P1-2)
@@ -211,13 +250,15 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                "_first_seen_at": praw.get("_first_seen_at") or fetched, "_last_seen_in_source": fetched,
                "_poll_confirmed": True, "page_url": URL, "state": "TX", "_placement": "listed_only",
                "placement_note": LISTED_ONLY_NOTE}
+        if ahead:
+            raw["table_dated_ahead"] = ahead
         which = " and ".join(x for x, s in (("public harvest", row["public_status"]),
                                             ("private oyster leases", row["private_status"])) if s.lower() == "closed")
         records[srid] = event(
             source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
             waterbody_text=f"Shellfish harvest area {row['area']}", water_slugs=[], water_match="none",
             started_at=prev["started_at"] if prev else fetched, time_precision="poll",
-            published_at=parsed["updated"], source_updated_at=parsed["updated"], fetched_at=fetched,
+            published_at=published, source_updated_at=published, fetched_at=fetched,
             authority=AUTHORITY, source_url=URL, raw=raw,
             advice_text=(f"Shellfish harvest closure (Texas DSHS): area {row['area']}, closed to {which}. DSHS's "
                          f"reason: {row['reason']}. DSHS's table dated {parsed['updated']}."))
@@ -268,7 +309,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                          "rule": "closed only for TPWD action (a season or resource management) or a harmful algal "
                                  "bloom: no sign of sewage or runoff, not a record"},
             "open": sum(1 for r in parsed["rows"] if r["kind"] == "open"), "unread": unread, "opened": opened,
-            "new_areas": parsed["new_areas"],
+            "new_areas": parsed["new_areas"], "table_dated_ahead": ahead,
             "lifted_this_read": lifted, "held_unread": held, "kept_from_previous": kept - lifted - held,
             "advisory_active": sum(1 for r in out if r["status"] == "advisory_active"),
             "cadence": "page read every run; DSHS dates the table each time it changes",
@@ -295,8 +336,9 @@ def main(argv=None) -> int:
             r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(30, 120))
             r.raise_for_status()
             page = r.text
+        modified = None if "--file" in argv else r.headers.get("Last-Modified")
         prev = (read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", [])
-        recs, meta = build(page, fetched, prev)
+        recs, meta = build(page, fetched, prev, modified)
         if "--file" not in argv:
             save_raw(SOURCE_ID, saved_form(parse(page, fetched)), "json")   # the parsed table only, never the page
     except Exception as e:  # noqa: BLE001 (any failure keeps the previous records)
@@ -309,6 +351,8 @@ def main(argv=None) -> int:
         print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread -> {path}", file=sys.stderr)
         return 1
     path = write_events(SOURCE_ID, recs, meta=meta)
+    if meta["table_dated_ahead"]:
+        print(f"{SOURCE_ID}: NOTE {meta['table_dated_ahead']['note']}", file=sys.stderr)
     print(f"{SOURCE_ID}: table dated {meta['table_updated']}, {len(meta['closed_for_pollution_or_runoff'])} closed for "
           f"pollution or runoff, {len(meta['left_out']['areas'])} left out; {len(recs)} records -> {path}")
     return 0

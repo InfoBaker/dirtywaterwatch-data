@@ -20,6 +20,6 @@ keeps its source URL. The tests make no network requests.
   with PDFKit and visually checked against its extracted notification text.
 - `soak-redesign-2026-12.html`: the redesigned SOAK log, page 1 of
   https://www.alcosan.org/clean-water-plan/sewer-overflow-advisories as served on
-  Dec. 6, 2026 (01:55Z, direct, 99,439 bytes): the five newest messages, each a
+  Dec. 6, 2026 (01:32Z, direct, 99,439 bytes): the five newest messages, each a
   `<details class="cso-update">` with a "Published" stamp. Page head, icons and
   most pager links are cut; the message markup is unchanged.
