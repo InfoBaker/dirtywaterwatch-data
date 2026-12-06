@@ -24,7 +24,7 @@ level: "state"
 #   residential proxies included) and to data-centre addresses; with a browser's (browser_headers below) the ISP and
 #   residential proxies get the session, and the whole read stays on the exit that opened it (http_fallback.py). Read
 #   then: 12,965 rows, 2,098,151 bytes, newest event 2026-12-04; no ETag or Last-Modified, so the residential tier
-#   reads it at most once in 6 hours (data/residential-proxy-hosts.json).
+#   reads it at most once in 24 hours (data/residential-proxy-hosts.json, min_interval_hours).
 # No receiving water, no coordinates, no time of day, no row id; CSO discharges (Nashville, Chattanooga, Clarksville)
 #   are permitted and never appear. The per-event PDF (TDEC Document Viewer, SewerOF) is the copy of record.
 cadence: "24 hours (read each run; rows appear about five days after the event began: newest event 2026-10-29 when read on 2026-11-03)"

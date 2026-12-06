@@ -652,11 +652,35 @@ def test_the_port_80_is_never_cut_out_of_a_body(res):
     assert got.content == body
 
 
-def test_the_residential_password_and_base_are_cut_out_of_a_body(res):
+def test_a_body_holding_the_residential_credentials_is_refused(res, capsys):
     h, state = res
     body = f'echo {BASE}-us-1 {PASSWORD} end'.encode()
-    got = common.http_get(PDF_URL, get=getter(*refused(), response(body=body, url=PDF_URL)))
-    assert BASE.encode() not in got.content and PASSWORD.encode() not in got.content
+    direct = response(403, PLAIN_403, url=PDF_URL)
+    got = common.http_get(PDF_URL, get=getter(direct, *refused(2), response(body=body, url=PDF_URL)))
+    assert got is direct                                        # never the body, never rewritten
+    out = lines(capsys)[0]
+    assert 'proxy-residential answer refused (proxy values); ended unread' in out
+    no_leak(out)
+
+
+def test_a_csv_holding_the_isp_port_comes_through_the_session_byte_for_byte(res, monkeypatch, tmp_path):
+    # follow-up 2026-12-06: TDEC's CSV through the ISP tier; a volume equal to the ISP proxy's port (18889 here)
+    h, state = res
+    csv = (FIX / 'tn_tdec_events.csv').read_bytes().replace(b'"15000"', b'"18889"', 1)
+    assert b'18889' in csv
+    adapter = IspApex(csv=csv)
+    seen = []
+    from ingest.generic import csv_json
+    real = csv_json.get
+
+    def keep(sess, url, params=None, *a, **k):
+        r = real(sess, url, params, *a, **k)
+        seen.append(r.content)
+        return r
+    monkeypatch.setattr(csv_json, 'get', keep)
+    doc = run_tdec(monkeypatch, tmp_path, adapter)
+    assert doc['ok'] is True and seen[-1] == csv
+    assert any(r['raw'].get('volume_gal') == 18889 or '18889' in json.dumps(r) for r in doc['records'])
 
 
 def test_discovery_reads_the_backbone_login_and_never_masks_the_port(http, monkeypatch, capsys):
@@ -774,3 +798,50 @@ def test_the_tennessee_readers_send_a_browser_user_agent(monkeypatch, tmp_path):
     monkeypatch.setattr(common, 'EVENTS_DIR', tmp_path)
     M.main(['--force'])
     assert seen['User-Agent'] == common.BROWSER_HEADERS['User-Agent']
+
+
+def test_a_redirect_whose_query_holds_a_proxy_port_is_followed(http, monkeypatch):
+    # follow-up 2026-12-06: an APEX session id (or any query) may hold a proxy's port digits; only the proxy's address,
+    # credentials or URL in a redirect target refuse it
+    h, state = http
+    target = 'https://agency.example.gov/f?p=2005:34140:1188889012345:::::'
+    calls = []
+
+    class Site(requests.adapters.BaseAdapter):
+        def send(self, request, **kwargs):
+            proxied = '192.0.2.' in str((kwargs.get('proxies') or {}).get('https'))
+            calls.append((proxied, request.url))
+            if not proxied:
+                return streamed(request, 403, PLAIN_403)
+            if request.url == target:
+                return streamed(request, 200, b'report 18888')
+            return streamed(request, 302, b'', {'Location': target})
+
+        def close(self):
+            pass
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: Site())
+    with requests.Session() as session:
+        session.trust_env = False
+        got = common.http_get('https://agency.example.gov/start', get=session.get)
+    assert got.status_code == 200 and got.url == target and got.content == b'report 18888'
+    assert calls[-1] == (True, target)
+
+
+def test_the_repository_allow_list_reads_tdec_once_a_day_and_other_files_at_the_default(monkeypatch):
+    import http_fallback as h
+    monkeypatch.setattr(h, 'RESIDENTIAL_HOSTS', common.ROOT / 'data' / 'residential-proxy-hosts.json')
+    h._hosts_cache.clear()
+    hosts = h.residential_hosts()
+    assert set(hosts) == {'www.tn.gov', 'dataviewers.tdec.tn.gov'}
+    assert h._interval_hours(hosts['dataviewers.tdec.tn.gov']) == 24 and hosts['dataviewers.tdec.tn.gov']['session']
+    assert h._interval_hours(hosts['www.tn.gov']) == h.INTERVAL_HOURS == 6 and not hosts['www.tn.gov']['session']
+    assert all(entry['reason'].strip() and entry['evidence'].startswith('Refresh 47651192570') for entry in hosts.values())
+    h._hosts_cache.clear()
+
+
+@pytest.mark.parametrize('route,published', [('proxy-datacenter', True), ('proxy-isp', True),
+                                             ('proxy-residential', True), ('proxy-other', False)])
+def test_the_export_publishes_the_residential_route(route, published):
+    from export.build import public_feed_meta
+    out = public_feed_meta({'fetch_route': route, 'credit': 'TDEC', 'session_jar': 'never'})
+    assert out == ({'credit': 'TDEC', 'fetch_route': route} if published else {'credit': 'TDEC'})

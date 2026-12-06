@@ -743,9 +743,10 @@ PUBLIC_FEED_META = {"credit", "disclaimer", "terms", "attribution", "license", "
 
 
 def public_feed_meta(meta: dict) -> dict:
-    """Publish the metadata allowlist and only the two supported proxy route labels."""
+    """Publish the metadata allowlist and only the supported proxy route labels (the residential tier since
+    2026-12-06, pipeline/http_fallback.py)."""
     out = {k: v for k, v in meta.items() if k in PUBLIC_FEED_META}
-    if meta.get("fetch_route") in ("proxy-datacenter", "proxy-isp"):
+    if meta.get("fetch_route") in ("proxy-datacenter", "proxy-isp", "proxy-residential"):
         out["fetch_route"] = meta["fetch_route"]
     return out
 

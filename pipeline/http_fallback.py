@@ -8,6 +8,10 @@ plain HTTP 403 answer that no recognizer calls a bot check (decision 66); a bot 
 403, a proxy's bot check is a barrier note that leaves the host's direct reads alone, and a host whose 403 no tier
 read is not tried through the proxies again in the run (one worker at a time tries a host). Only a GET is retried, and
 a proxied request never carries the caller's credentials (auth, Authorization, Proxy-Authorization, cookies).
+A proxied answer's body reaches the reader byte for byte (follow-up 2026-12-06); the proxy's credentials, address and
+URL are taken out of what a reader may log or raise (its URL, reason, headers and cookies), never its bare port (four
+digits that are a source's numbers too, which neither corrupt a body nor refuse a redirect any longer), and an answer
+whose body holds the proxy's credentials is refused rather than rewritten. Log lines and errors carry fixed words only.
 
 Within a tier, a connection-phase failure (no connection, a tunnel the proxy could not open, a connect timeout) tries
 another proxy of the same tier, three tries in all (2026-12-06; the ISP tier read www.tn.gov from the Mac on its third
@@ -44,7 +48,6 @@ host keeps the rule above: a cookie set through a proxy stays with that attempt.
 """
 from __future__ import annotations
 
-import codecs
 import contextlib
 import copy
 import hashlib
@@ -1008,18 +1011,19 @@ def _read_direct(r, shared, host):
     return r
 
 
-def _credential_values(address, port=True):
-    """The exact proxy values in this attempt, including their wire and URL-encoded forms. port=False (the residential
-    tier): its port is Webshare's public 80, which must not be cut out of a body's numbers or a redirect's query; its
-    username base is kept as well, the part every session's username shares."""
+def _credential_values(address, residential=False):
+    """The exact proxy values in this attempt, including their wire and URL-encoded forms: the credentials, the proxy's
+    address and address:port, and the whole proxy URL. Never the bare port (follow-up 2026-12-06): four digits that
+    turn up in a source's own numbers, an APEX session id or a redirect's query, where taking them out corrupted data
+    and refused redirects; a port with its address is still taken out. residential: the username's base as well, the
+    part every session's username shares (its address and port, p.webshare.io:80, are Webshare's public ones)."""
     parts = urlsplit(address)
     user, password = unquote(parts.username or ''), unquote(parts.password or '')
     host, number = parts.hostname or '', str(parts.port or '')
     raw_url = f'{parts.scheme}://{user}:{password}@{host}:{number}'
-    raw = {address, raw_url, host, user, password, parts.username, parts.password} - {'', None}
-    if port:
-        raw.add(number)
-    else:
+    raw = {address, raw_url, host, f'{host}:{number}' if host and number else '', user, password, parts.username,
+           parts.password} - {'', None}
+    if residential:
         raw.add(user.split('-')[0])
     raw -= {''}
     values = set(raw)
@@ -1027,6 +1031,24 @@ def _credential_values(address, port=True):
         values.update((quote(value, safe=''), quote(value), quote_plus(value)))
     values.update(re.sub(r'%[0-9A-Fa-f]{2}', lambda m: m[0].lower(), value) for value in list(values))
     return values
+
+
+def _secret_values(address):
+    """The proxy's credentials as they could appear in an answer's body: the username (and a residential session's
+    username base) and the password, with their URL-encoded forms, in the encodings a text body may use. A body that
+    holds one is refused, never rewritten (_read_proxy)."""
+    parts = urlsplit(address)
+    user, password = unquote(parts.username or ''), unquote(parts.password or '')
+    raw = {user, password, user.split('-')[0] if parts.hostname == RESIDENTIAL_HOST else ''}
+    raw = {v for v in raw if len(v) >= 6}
+    texts = set(raw)
+    for value in raw:
+        texts.update((quote(value, safe=''), quote_plus(value)))
+    texts.update(re.sub(r'%[0-9A-Fa-f]{2}', lambda m: m[0].lower(), value) for value in list(texts))
+    found = set()
+    for encoding in ('utf-8', 'utf-16-le', 'utf-16-be', 'utf-32-le', 'utf-32-be'):
+        found.update(value.encode(encoding) for value in texts)
+    return found
 
 
 def _scrubber(values):
@@ -1054,35 +1076,18 @@ def _validate_proxy_redirect(r, values):
 
 
 def _scrub_response(r, values):
-    """Return a detached response: raw streams, requests and cookies must not retain the original values."""
+    """Return a detached response: raw streams, requests and cookies must not retain the original values. The proxy's
+    values are taken out of what a reader may log or raise (the URL, the reason, the headers, the cookies, the request's
+    URL and headers); the body is the source's, byte for byte, never rewritten (follow-up 2026-12-06: taking a port's
+    digits out of TDEC's CSV would have turned its numbers into "[proxy]"). A refusal's body never reaches a reader
+    anyway (_status_response keeps only its status)."""
     scrub = _scrubber(values)
     safe = requests.Response()
     safe.status_code, safe.url, safe.reason = r.status_code, scrub(r.url), scrub(r.reason)
     safe._body_incomplete = getattr(r, '_body_incomplete', False)
     safe.encoding, safe.elapsed = r.encoding, r.elapsed
     safe.headers.update({scrub(k): scrub(v) for k, v in r.headers.items()})
-    body = r.content
-    encoding = r.encoding
-    if encoding is None:
-        if body.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
-            encoding = 'utf-32'
-        elif body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-            encoding = 'utf-16'
-    if encoding:
-        try:
-            body = scrub(body.decode(encoding)).encode(encoding)
-        except (LookupError, UnicodeError):
-            pass
-    # Bytes are authoritative for binary downloads. Include the response's text encoding for text readers.
-    replacements = {}
-    for encoding in {'utf-8', 'utf-16-le', 'utf-16-be', 'utf-32-le', 'utf-32-be', r.encoding or 'utf-8'}:
-        try:
-            for value in values:
-                replacements[value.encode(encoding)] = '[proxy]'.encode(encoding)
-        except (LookupError, UnicodeError):
-            continue
-    pattern = re.compile(b'|'.join(re.escape(v) for v in sorted(replacements, key=len, reverse=True)))
-    safe._content = pattern.sub(lambda m: replacements[m.group()], body)
+    safe._content = r.content
     safe._content_consumed = True
     safe.raw = io.BytesIO(safe._content)
     safe.history = [_scrub_response(item, values) for item in getattr(r, 'history', ())]
@@ -1144,7 +1149,7 @@ class _Meter:
         return True
 
 
-def _read_proxy(r, shared, host, values, mark=True, meter=None):
+def _read_proxy(r, shared, host, values, mark=True, meter=None, secrets=()):
     """Bound decoded body bytes before buffering, including refusals and redirect bodies.
 
     Reservations precede reads. Failed reads keep their reservation (conservative). A stream with no stated
@@ -1193,6 +1198,12 @@ def _read_proxy(r, shared, host, values, mark=True, meter=None):
     r._content = b''.join(chunks)
     r._content_consumed = True
     _challenge(r, r._content, shared, host, mark=mark)
+    # The body is passed on byte for byte (follow-up 2026-12-06), so one that holds this attempt's proxy credentials (a
+    # proxy's own page, never a source's over https) is refused instead of handed to a reader that may save or print it.
+    # A refusal's body (400 and over) never reaches a reader: _status_response keeps only its status.
+    if secrets and r.status_code < 400 and any(secret in r._content for secret in secrets):
+        r.close()
+        raise ProxyFetchError(f'proxy values in the answer at {host}') from None
     return r
 
 
@@ -1248,7 +1259,7 @@ def _proxy_kwargs(getter, url, kwargs):
 
 
 def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True, marks=None,
-                       meter=None, carry=False):
+                       meter=None, carry=False, secrets=()):
     """Read at the adapter boundary: Session.send consumes redirect bodies even with stream=True.
 
     Prepare requests and resolve redirects using Requests itself (cookie jars, auth stripping, params and
@@ -1278,7 +1289,7 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
         r = session.get_adapter(request.url).send(request, **settings)
         received.append(r.status_code)
         try:
-            read = _read_proxy(r, shared, host, values, mark, meter)
+            read = _read_proxy(r, shared, host, values, mark, meter, secrets)
             held = len(session.cookies)
             requests.cookies.extract_cookies_to_jar(session.cookies, request, r.raw)
             if marks is not None and read.is_redirect and len(session.cookies) > held:
@@ -1313,6 +1324,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
     kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
     if kwargs.get('headers') is not None:
         kwargs['headers'] = _public_headers(kwargs['headers'])
+    secrets = _secret_values(address)
     caller = getattr(get, '__self__', None)
     if isinstance(caller, _REQUESTS_SESSION) or get is _REQUESTS_GET:
         with _REQUESTS_SESSION() as session:
@@ -1327,7 +1339,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
                 session.cookies = requests.cookies.merge_cookies(session.cookies, jar)
             try:
                 return _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark, marks,
-                                          meter, carry)
+                                          meter, carry, secrets)
             finally:
                 if jar is not None:
                     requests.cookies.merge_cookies(jar, session.cookies)
@@ -1339,7 +1351,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
         r = get(url, **opts)
         received.append(r.status_code)
         try:
-            read = _read_proxy(r, shared, host, values, mark, meter)
+            read = _read_proxy(r, shared, host, values, mark, meter, secrets)
         finally:
             r.close()
         r = _scrub_response(read, values)
@@ -1530,6 +1542,8 @@ def _stop_outcome(error):
         return 'incomplete answer'
     if 'unavailable' in text:
         return 'proxy service unavailable'
+    if 'proxy values in the answer' in text:
+        return 'answer refused (proxy values)'
     match = re.match(r'HTTP (\d{3}) ', text)
     return f'HTTP {match.group(1)}' if match else 'stopped'
 
@@ -1653,7 +1667,7 @@ def _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, e
             if not address:
                 trace.tried(RESIDENTIAL, 'no plan')
                 return result
-            values = _credential_values(address, port=False)
+            values = _credential_values(address, residential=True)
             time.sleep(2)
             received, marks, jar = [], {}, requests.cookies.RequestsCookieJar()
             result['tried'] = True
@@ -1743,7 +1757,7 @@ def _pinned_get(getter, url, kwargs, shared, host, source_id, pin):
             trace.tried(tier, f'cap reached ({stop})')
             trace.finish('ended unread')
             raise ProxyFetchError(f'proxy byte cap at {host}')
-        values = _credential_values(address, port=not residential)
+        values = _credential_values(address, residential=residential)
         for attempt in range(TRIES):   # a failed connection tries the same exit again (its address is the session's)
             received = []
             try:
