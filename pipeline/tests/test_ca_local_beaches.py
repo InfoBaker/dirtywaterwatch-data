@@ -402,3 +402,65 @@ def test_review_lifting_alone_and_unflagged_unknown_start_do_not_invent_history(
                  if r['raw']['area_key'] == 'SMB-1-18')
     known['raw'].pop('_publication_anchored_advisory', None)
     assert intervals(known) == []
+
+
+# December 6, 2026: the live map gained an undated layer of red closure lines and
+# red (closed) station markers; the notices gained two closure wordings.
+def test_map_closure_line_layer_is_not_a_station_layer_and_red_is_closed():
+    body = (FIX / 'la-closure-layer.kml').read_text()
+    rows, updated = LA.parse_map(body)
+    assert updated == '2026-12-03T13:00:00-08:00'
+    st = {r['station_id']: r for r in rows}
+    assert set(st) == {'DPH10', 'SMB-1-18', 'DPH106'}
+    assert st['DPH10']['status'] == 'CLOSED' and 'closed to water contact' in st['DPH10']['cause']
+    assert st['SMB-1-18']['status'] == 'ADVISORY'
+    lines = LA.map_lines(body)
+    assert len(lines) == 3 and {l['color'] for l in lines} == {'DB4436'}
+    assert lines[0]['label'] == 'Beach Closure' and lines[0]['vertices'] == 4
+    recs = C.snapshot(LA.SOURCE_ID, rows, updated, [], POLL, LA.MAP, LA.AUTHORITY)
+    assert {r['raw']['station_id']: r['event_type'] for r in recs}['DPH10'] == 'beach_closure'
+
+
+def test_map_station_layer_without_a_date_still_fails():
+    body = (FIX / 'la-closure-layer.kml').read_text().replace(
+        'Thursday, December 3rd, 2026 01:00 PM', 'Untitled layer')
+    with pytest.raises(ValueError, match='publication date'):
+        LA.parse_map(body)
+
+
+def test_bulleted_beaches_under_an_extent_bullet_are_a_sewage_closure_with_a_daily_rate():
+    n = notice('5506')
+    assert [c['name'] for c in n['closures']] == [
+        'Leo Carillo State Beach', 'Nicholas Canyon County Beach', 'El Pescador State Beach', 'El Matador State Beach']
+    assert all(c['extent'].startswith('4 miles south from Ventura County/LA County Line') for c in n['closures'])
+    assert n['sewage'] and n['volume_rate']
+    # A daily rate is the source's words, never a total.
+    assert n['volume_text'] == 'approximately 3.9 million gallons of sewage per day' and n['volume_gal'] is None
+    recs = LA.release_records([n], [], POLL)
+    assert len(recs) == 4 and {r['event_type'] for r in recs} == {'sso'}
+    r = recs[0]
+    assert r['volume_gal'] is None and 'daily rate' in r['raw']['volume_basis']
+    assert r['raw']['release_text'].startswith('an ongoing release of approximately 3.9 million gallons of sewage per day from Calleguas Creek')
+    assert r['started_at'] is None and r['ended_at'] is None
+
+
+def test_closed_stretch_named_in_prose_keeps_the_release_words_and_writes_out_millions():
+    n = notice('5507')
+    assert n['closures'] == [{'name': 'El Matador Beach to Las Tunas Beach',
+                              'extent': 'From El Matador Beach to Las Tunas Beach in Malibu'}]
+    assert n['sewage'] and not n['volume_rate'] and n['volume_gal'] == 4_790_000
+    [r] = LA.release_records([n], [], POLL)
+    assert r['event_type'] == 'sso' and r['material'] == 'combined partially treated wastewater and stormwater'
+    assert r['advice_text'] == 'Partially treated wastewater release'
+    assert r['volume_text'] == 'approximately 4.79 million gallons of combined partially treated wastewater and stormwater'
+    assert 'states approximately 4.79 million gallons' in r['raw']['volume_basis']
+    assert 'Tapia Water Reclamation Facility' in r['raw']['release_text']
+
+
+def test_extension_deadline_written_am_with_periods_keeps_one_rain_episode():
+    assert notice('5508')['announced_until'] == '2026-12-07T08:00:00-08:00'
+    first = copy.deepcopy(notice('5496'))
+    first.update(published='2026-12-02T00:00:00-08:00', announced_until='2026-12-04T12:00:00-08:00', id='5502')
+    recs = LA.release_records([first, notice('5508')], [], POLL)
+    assert len(recs) == 1 and recs[0]['raw']['announced_until'] == '2026-12-07T08:00:00-08:00'
+    assert recs[0]['ended_at'] is None

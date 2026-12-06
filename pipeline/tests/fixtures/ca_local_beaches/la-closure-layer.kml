@@ -1,0 +1,251 @@
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>LAC Ocean Monitoring Locations</name>
+    <description />
+    <Style id="icon-503-DB4436-labelson">
+      <IconStyle>
+        <color>ff3644db</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels" />
+      </IconStyle>
+    </Style>
+    <Style id="icon-503-F4EB37-labelson">
+      <IconStyle>
+        <color>ff37ebf4</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels" />
+      </IconStyle>
+    </Style>
+    <Style id="line-DB4436-12257-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>12.257</width>
+      </LineStyle>
+    </Style>
+    <Style id="line-DB4436-12257-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>18.3855</width>
+      </LineStyle>
+    </Style>
+    <StyleMap id="line-DB4436-12257">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-12257-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-12257-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-8169-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>8.169</width>
+      </LineStyle>
+    </Style>
+    <Style id="line-DB4436-8169-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>12.2535</width>
+      </LineStyle>
+    </Style>
+    <StyleMap id="line-DB4436-8169">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-8169-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-8169-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Style id="line-DB4436-9138-normal">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>9.138</width>
+      </LineStyle>
+    </Style>
+    <Style id="line-DB4436-9138-highlight">
+      <LineStyle>
+        <color>ff3644db</color>
+        <width>13.707</width>
+      </LineStyle>
+    </Style>
+    <StyleMap id="line-DB4436-9138">
+      <Pair>
+        <key>normal</key>
+        <styleUrl>#line-DB4436-9138-normal</styleUrl>
+      </Pair>
+      <Pair>
+        <key>highlight</key>
+        <styleUrl>#line-DB4436-9138-highlight</styleUrl>
+      </Pair>
+    </StyleMap>
+    <Folder>
+      <name>Thursday, December 3rd, 2026 01:00 PM</name>
+      <Placemark>
+        <name>DPH10 Leo Carillo State Beach</name>
+        <description>Location: Arroyo Sequit Creek outlet&lt;br&gt;Station No.: DPH010&lt;br&gt;Inspection Frequency: Tuesday, all year&lt;br&gt;Latitude: 34.0445211&lt;br&gt;Longitude: -118.9338129</description>
+        <styleUrl>#icon-503-DB4436-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Arroyo Sequit Creek outlet</value>
+          </Data>
+          <Data name="Station No.">
+            <value>DPH010</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tuesday, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0445211</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.9338129</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.9338129,34.0445211,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>SMB-1-18 Topanga County Beach</name>
+        <description>Location: Topanga Canyon Lagoon&lt;br&gt;Station No.: SMB-1-18&lt;br&gt;Inspection Frequency: Tue, Wed, Thur, Fri, Sat, all year&lt;br&gt;Latitude: 34.0381256&lt;br&gt;Longitude: -118.5829415</description>
+        <styleUrl>#icon-503-F4EB37-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Topanga Canyon Lagoon</value>
+          </Data>
+          <Data name="Station No.">
+            <value>SMB-1-18</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tue, Wed, Thur, Fri, Sat, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0381256</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.5829415</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.5829415,34.0381256,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>DPH106 Santa Monica State Beach</name>
+        <description>Location: Strand Street extended&lt;br&gt;Station No.: DPH 106&lt;br&gt;Inspection Frequency: Monday, all year&lt;br&gt;Latitude: 34.0024369&lt;br&gt;Longitude: -118.49071</description>
+        <styleUrl>#icon-503-F4EB37-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Strand Street extended</value>
+          </Data>
+          <Data name="Station No.">
+            <value>DPH 106</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Monday, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0024369</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.49071</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.49071,34.0024369,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      </Folder>
+    <Folder>
+      <name>Untitled layer</name>
+    </Folder>
+    <Folder>
+      <name>Untitled layer</name>
+    </Folder>
+    <Folder>
+      <name>Untitled layer</name>
+      <Placemark>
+        <name />
+        <description>description: &lt;br&gt;Beach Name: Beach Closure</description>
+        <styleUrl>#line-DB4436-8169</styleUrl>
+        <ExtendedData>
+          <Data name="description">
+            <value />
+          </Data>
+          <Data name="Beach Name">
+            <value>Beach Closure</value>
+          </Data>
+        </ExtendedData>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+-118.8747744,34.0376675,0
+-118.8768811,34.038112,0
+-118.8778662,34.0380231,0
+-118.9407655,34.0446795,0
+</coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Line 4</name>
+        <description>description: &lt;br&gt;Beach Name: </description>
+        <styleUrl>#line-DB4436-9138</styleUrl>
+        <ExtendedData>
+          <Data name="description">
+            <value />
+          </Data>
+          <Data name="Beach Name">
+            <value />
+          </Data>
+        </ExtendedData>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+-118.8747468,34.0378556,0
+-118.8620961,34.0344868,0
+-118.8608477,34.0355214,0
+-118.6784918,34.0354189,0
+</coordinates>
+        </LineString>
+      </Placemark>
+      <Placemark>
+        <name>Line 5</name>
+        <description>description: &lt;br&gt;Beach Name: </description>
+        <styleUrl>#line-DB4436-12257</styleUrl>
+        <ExtendedData>
+          <Data name="description">
+            <value />
+          </Data>
+          <Data name="Beach Name">
+            <value />
+          </Data>
+        </ExtendedData>
+        <LineString>
+          <tessellate>1</tessellate>
+          <coordinates>
+-118.6783378,34.0353747,0
+-118.6776356,34.0363931,0
+-118.675958,34.0372175,0
+-118.5897329,34.0387519,0
+</coordinates>
+        </LineString>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>
