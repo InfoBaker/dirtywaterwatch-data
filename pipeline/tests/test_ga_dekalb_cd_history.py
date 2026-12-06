@@ -309,7 +309,10 @@ def test_pdf_layout_reads_pieces_rules_and_cells():
     text = (b"BT /F1 6 Tf 1 0 0 1 12 148 Tm (1) Tj 20 0 Td (1/3/2012) Tj 50 0 Td (GREASE BLOCKED) Tj 70 0 Td "
             b"(NANCY CREEK) Tj ET\n"
             b"BT /F1 6 Tf 1 0 0 1 12 128 Tm (2*) Tj 20 0 Td (1/4/2012) Tj 50 0 Td (ROOTS) Tj 70 0 Td (SHOAL) Tj ET\n")
+    import logging
+    level = logging.getLogger("pypdf").level
     pages, bad = C.pdf_layout(_pdf(rules + text))
+    assert logging.getLogger("pypdf").level == level        # pypdf's warnings quieted for the read only
     assert bad == 0 and len(pages[0]["hrules"]) == 3 and len(pages[0]["vrules"]) == 9
     texts = [r[3] for r in pages[0]["runs"]]
     assert "GREASE BLOCKED" in texts and "NANCY CREEK" in texts

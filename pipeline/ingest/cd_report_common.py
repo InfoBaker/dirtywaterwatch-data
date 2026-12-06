@@ -275,19 +275,24 @@ def pdf_layout(content: bytes, limit: int = MAX_PAGES) -> tuple[list[dict | None
     (pypdf._text_extraction._layout_mode, the same in 7.1.0 and 7.1.1)."""
     import logging
     import pypdf
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
-    reader = pypdf.PdfReader(io.BytesIO(content))
-    out, bad = [], 0
-    for i, page in enumerate(reader.pages):
-        if i >= limit:
-            break
-        try:
-            hrules, vrules = _rules(page)
-            runs = _runs(_pieces(page), sorted({round(v[0], 1) for v in vrules}))
-            out.append({"runs": runs, "hrules": hrules, "vrules": vrules})
-        except Exception:       # noqa: BLE001 - one page that fails never stops the report; it is counted
-            out.append(None)
-            bad += 1
+    log = logging.getLogger("pypdf")
+    level = log.level
+    log.setLevel(logging.ERROR)         # pypdf's warnings about a page's fonts, for this read only
+    try:
+        reader = pypdf.PdfReader(io.BytesIO(content))
+        out, bad = [], 0
+        for i, page in enumerate(reader.pages):
+            if i >= limit:
+                break
+            try:
+                hrules, vrules = _rules(page)
+                runs = _runs(_pieces(page), sorted({round(v[0], 1) for v in vrules}))
+                out.append({"runs": runs, "hrules": hrules, "vrules": vrules})
+            except Exception:   # noqa: BLE001 - one page that fails never stops the report; it is counted
+                out.append(None)
+                bad += 1
+    finally:
+        log.setLevel(level)
     return out, bad
 
 
