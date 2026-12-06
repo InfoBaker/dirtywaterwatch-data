@@ -1035,3 +1035,30 @@ def test_a_residential_session_csv_within_its_interval_is_deferred_too(res, monk
     assert [url for kind, user, url, cookie in adapter.calls if kind == 'residential'] == [TDEC, SESSION_URL]
     assert 'fallback: dataviewers.tdec.tn.gov session; proxy-residential interval; not read this run' in \
         capsys.readouterr().out
+
+
+class _Drip:
+    """An answer that never ends: one byte per read."""
+    def read(self, n, **kw):
+        return b' '
+
+
+@pytest.mark.parametrize('limit', ['size', 'time'])
+def test_a_webshare_answer_that_never_ends_gives_up_within_its_bounds(http, monkeypatch, tmp_path, limit):
+    # re-read P2: the day total is read whole within STATS_DEADLINE_S and STATS_MAX_BYTES, else the ledger counts
+    h, state = http
+    monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'state')
+    state.residential_login, state.residential_plan = (BASE, PASSWORD), 4242
+    if limit == 'size':
+        monkeypatch.setattr(h, 'STATS_MAX_BYTES', 1000)
+    else:
+        monkeypatch.setattr(h, 'STATS_DEADLINE_S', -1)
+
+    def api(url, **kwargs):
+        assert kwargs.get('stream') is True
+        r = response(200, b'')
+        r.raw = _Drip()
+        return r
+    monkeypatch.setattr(h.requests, 'get', api)
+    status = state.residential_status()
+    assert status['counted_by'] == 'ledger' and status['stop'] is None

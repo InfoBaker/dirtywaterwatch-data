@@ -80,6 +80,8 @@ from urllib3.util.ssl_match_hostname import CertificateError
 
 API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
+STATS_DEADLINE_S = 30     # Webshare's day total: the whole answer within this many seconds (plus one idle read), else None
+STATS_MAX_BYTES = 65536   # and no larger than this (the answer is a few hundred bytes)
 TRIES = 3            # proxies of one tier tried after connection-phase failures (one, then up to two others)
 # Residential sessions tried after connection-phase failures: a failed handshake costs almost nothing, and on
 # 2026-12-06 www.tn.gov failed TLS through about half of the residential exits tried (the others read it).
@@ -847,9 +849,22 @@ class ProxyState:
             r = requests.get(urljoin(API, 'stats/aggregate/'),
                              params={'plan_id': self.residential_plan, 'timestamp__gte': start.isoformat(),
                                      'timestamp__lte': now.isoformat()},
-                             headers={'Authorization': 'Token ' + self.key}, timeout=(15, 30), allow_redirects=False)
+                             headers={'Authorization': 'Token ' + self.key}, timeout=(15, 15), allow_redirects=False,
+                             stream=True)
             try:
-                total = r.json().get('bandwidth_total') if r.status_code == 200 else None
+                total = None
+                if r.status_code == 200:
+                    # a bounded read (re-read 2026-12-06, P2): requests' read timeout limits idle time only, so an
+                    # answer that trickles in could hold the lock residential_status() keeps around this call
+                    deadline, body = time.monotonic() + STATS_DEADLINE_S, bytearray()
+                    while True:
+                        if time.monotonic() > deadline or len(body) > STATS_MAX_BYTES:
+                            return None
+                        chunk = r.raw.read(8192, decode_content=True)
+                        if not chunk:
+                            break
+                        body += chunk
+                    total = json.loads(bytes(body)).get('bandwidth_total')
             finally:
                 r.close()
         except Exception:  # no address, account value or answer text escapes
