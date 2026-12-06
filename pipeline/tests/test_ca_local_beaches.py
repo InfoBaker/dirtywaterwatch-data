@@ -502,6 +502,50 @@ def test_untreated_sewage_from_a_treatment_plant_is_a_plant_release_and_a_creek_
     assert n['plant_release'] and 'Hyperion Water Reclamation Plant' in n['plant_text']
     recs = LA.release_records([n], [], POLL)
     assert {r['event_type'] for r in recs} == {'plant_bypass'}
-    assert recs[0]['raw']['cause'].startswith('The Los Angeles County Department of Public Health has issued')
+    assert recs[0]['raw']['cause'] == ('A discharge of approximately 2 million gallons of untreated sewage from the '
+                                       'Hyperion Water Reclamation Plant')
     creek = LA.release_records([notice('5506')], [], POLL)
     assert {r['event_type'] for r in creek} == {'sso'} and not notice('5506')['plant_release']
+
+
+# Re-read 2026-12-06 P2: the cause is the clause that says what was released and from where, with or without a
+# gallon figure; a mention of a release that has stopped or will stop is not a cause.
+RUPTURE = 'due to a release of untreated sewage from a ruptured sewer line'
+
+
+def test_a_release_clause_without_a_quantity_is_the_cause():
+    body = (FIX / 'pr-5506.html').read_text().replace(
+        'due to an ongoing release of approximately <strong>3.9 million gallons of sewage per day from Calleguas Creek in '
+        'Camarillo in Ventura County</strong>', RUPTURE, 1)                    # invented wording, no quantity
+    assert RUPTURE in body
+    n = LA.parse_release(body, '5506')
+    assert n['release_text'] == 'a release of untreated sewage from a ruptured sewer line'
+    assert n['volume_text'] is None and n['volume_gal'] is None and not n['plant_release']
+    recs = LA.release_records([n], [], POLL)
+    assert {r['event_type'] for r in recs} == {'sso'}
+    assert {r['raw']['cause'] for r in recs} == {r['advice_text'] for r in recs} == {
+        'A release of untreated sewage from a ruptured sewer line'}
+
+
+def test_a_release_clause_with_a_quantity_gives_the_cause_and_the_quantity():
+    n = notice('5507')
+    assert n['release_text'].startswith('a release of approximately 4.79 million gallons of combined partially treated')
+    assert n['volume_gal'] == 4_790_000
+    assert LA.cause_clause('Closed due to the release of approximately 300 gallons of sewage on Avalon Beach.') == \
+        'the release of approximately 300 gallons of sewage on Avalon Beach'
+
+
+@pytest.mark.parametrize('sentence', [
+    'The Department of Public Health will conduct water sampling once the release of sewage has been stopped, and '
+    'the closure will remain in effect.',                                       # notice 5506's own sentence
+    'Sampling will begin after the release of sewage ended.',
+    'The closure stays until the discharge of wastewater is stopped.',
+])
+def test_a_retrospective_mention_of_a_release_is_never_the_cause(sentence):
+    assert LA.cause_clause(sentence) is None
+
+
+def test_a_later_notice_without_a_release_clause_keeps_the_earlier_notices_own_words():
+    [r] = [x for x in LA.release_records([notice(k) for k in ('5285', '5286', '5287')], [], POLL)
+           if x['event_type'] == 'sso']
+    assert r['raw']['cause'] == 'The release of approximately 300 gallons of sewage discharge on Avalon Beach'

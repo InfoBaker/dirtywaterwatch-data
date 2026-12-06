@@ -215,6 +215,27 @@ PLANT = re.compile(r'treatment (?:plant|facility)|(?:water )?reclamation (?:faci
 TREATMENT_STATE = re.compile(r'partially treated|untreated|\braw (?:sewage|wastewater)', re.I)
 SENTENCE = re.compile(r'(?:[^.]|(?<=\d)\.(?=\d))+')
 SEWAGE_CLOSURE = ('sso', 'plant_bypass')
+# The causal clause: what was released and from where, with or without its quantity ("due to a release of untreated
+# sewage from a ruptured sewer line", "due to the release of approximately 300 gallons of sewage ..."). A mention of a
+# release that has stopped or will stop is not a cause ("once the release of sewage has been stopped").
+RELEASE_START = re.compile(r'\b(?:(?:an?|the)\s+)?(?:(?:ongoing|new|continuing)\s+)?(?:release|discharge|spill)\s+of\s+', re.I)
+RETRO_BEFORE = re.compile(r'\b(?:once|after|when|until|before|since|whether)\s*$', re.I)
+RETRO_VERB = re.compile(r'\b(?:has|have|had|is|was|were|be)\s+(?:been\s+)?(?:stopped|ended|ceased|contained|halted|'
+                        r'repaired|controlled)\b|\b(?:stopped|ended|ceased)\b', re.I)
+
+
+def cause_clause(plain):
+    """The first clause in the notice that says what was released (sewage or wastewater), to the end of its sentence
+    or its first ', and'; never a retrospective mention."""
+    for sentence in SENTENCE.findall(plain or ''):
+        for m in RELEASE_START.finditer(sentence):
+            clause = re.split(r',\s+and\b', sentence[m.start():], maxsplit=1)[0].strip()
+            if not re.search(r'\b(?:sewage|wastewater)\b', clause, re.I):
+                continue
+            if RETRO_BEFORE.search(sentence[:m.start()]) or RETRO_VERB.search(clause):
+                continue
+            return clause
+    return None
 EXTENT = re.compile(r'(?i)\d+(?:\.\d+)?\s*(?:miles?|yards|feet)\b|Entire swim area')
 
 
@@ -275,10 +296,7 @@ def parse_release(body, rid):
                        r'(sewage|(?:combined |raw |untreated |partially treated )+(?:sewage|wastewater)(?: and stormwater)?)'
                        r'(\s+per day)?', plain, re.I)
     # The clause runs to the sentence's end; a decimal point inside a number is not one.
-    # Only a release with its quantity ("a release of approximately 4.79 million gallons of ..."): "once the release
-    # of sewage has been stopped" is not the cause.
-    release = re.search(r'\b((?:an? )?(?:ongoing )?release of (?:approximately |about )?[\d,]+(?:\.\d+)?\s*(?:million\s+)?gallons of '
-                        r'(?:[^.]|(?<=\d)\.(?=\d))*?\b(?:sewage|wastewater)\b(?:[^.]|(?<=\d)\.(?=\d))*)', plain, re.I)
+    release = cause_clause(plain)
     # Extensions write the hour as "8:00 a.m."; the first notices as "12:00pm".
     until = re.search(r'until (?:at least )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Z][a-z]+ \d{1,2}, \d{4}),?\s*at\s*(\d{1,2}:\d{2}\s*[ap]\.?\s*m\b\.?)', plain, re.I)
     announced = None
@@ -312,7 +330,7 @@ def parse_release(body, rid):
             'volume_gal': volume_gal, 'volume_basis': volume_basis,
             'volume_rate': bool(volume and volume[5]),
             'material': volume[4].lower() if volume else None,
-            'release_text': release[1].strip() if release else None,
+            'release_text': release,
             'plant_release': bool(sewage and plant), 'plant_text': plant,
             'estimated': bool(volume and re.match(r'approximately|about', volume[1], re.I)),
             'rain': 'rain advisory' in title.lower(), 'announced_until': announced, 'links': raw_links}
@@ -377,7 +395,8 @@ def release_records(notices, previous, fetched):
                 words = note.get('release_text')
                 if note.get('plant_release') and not (words and PLANT.search(words)):
                     words = note.get('plant_text')      # the sentence that names the plant
-                raw['cause'] = (words[0].upper() + words[1:]) if words else 'Sewage discharge'
+                # a later notice that names no release keeps the earlier notice's own words
+                raw['cause'] = (words[0].upper() + words[1:]) if words else (raw.get('cause') or 'Sewage discharge')
                 raw['sewage_cause'] = True
                 if note.get('release_text'):
                     raw['release_text'] = note['release_text']
