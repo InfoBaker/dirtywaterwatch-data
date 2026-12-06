@@ -18,7 +18,8 @@ import threading
 
 from http_fallback import ProxyFetchError, ProxyState
 
-METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier', 'refused', 'try_host', 'release_host'}
+METHODS = {'proxy', 'available', 'claim', 'refund', 'barrier', 'refused', 'try_host', 'release_host', 'announce',
+           'unreachable', 'no_connection'}
 MAX_MESSAGE = 16384
 
 
@@ -40,8 +41,8 @@ class Client:
             pass
         raise ProxyFetchError('proxy service unavailable') from None
 
-    def proxy(self, tier):
-        return self._call('proxy', tier)
+    def proxy(self, tier, attempt=0):
+        return self._call('proxy', tier, attempt)
 
     def available(self):
         return self._call('available')
@@ -63,6 +64,15 @@ class Client:
 
     def release_host(self, host, token, note=None):
         return self._call('release_host', host, token, note)
+
+    def announce(self, host):
+        return self._call('announce', host)
+
+    def unreachable(self, host):
+        return self._call('unreachable', host)
+
+    def no_connection(self, host, tier, attempt):
+        return self._call('no_connection', host, tier, attempt)
 
 
 def connect(path):

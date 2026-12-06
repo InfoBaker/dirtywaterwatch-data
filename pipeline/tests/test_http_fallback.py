@@ -1364,13 +1364,20 @@ def test_refused_host_memory_after_a_connection_failure(http, isp, note):
     assert h.take_barriers('tn-b') == ([note] if note else [])
 
 
-def test_no_connection_on_every_route_leaves_no_memory(http):
+def test_no_connection_on_every_route_leaves_no_refusal_memory_but_skips_the_routes(http):
+    # Review 2026-12-06 (P2-2, coordinator's decision): a proxy that failed to connect to a host is not tried for it
+    # again in the run, so a later 403 from a host no proxy connects to costs only its direct read. It is still not
+    # remembered as refused (that memory is for a 403 no tier read).
     h, state = http
     first = getter(requests.ConnectTimeout(), requests.ConnectTimeout(), requests.ConnectTimeout())
     with pytest.raises(h.ProxyFetchError):
         common.http_get(URL, get=first)
-    later = getter(response(403, PLAIN_403), response(body=b'read'))
-    assert common.http_get(URL, get=later).content == b'read'
+    assert state.refused('agency.example.gov') is None
+    direct = response(403, PLAIN_403)
+    later = getter(direct, response(body=b'read'))
+    assert common.http_get(URL, get=later) is direct and later.call_count == 1
+    other = getter(response(403, PLAIN_403), response(body=b'read'))
+    assert common.http_get('https://other.example.gov/x', get=other).content == b'read'   # per host
 
 
 # Review 2026-11-30 (P2-5): one worker at a time tries a host's plain 403; another waits for its verdict.
