@@ -347,9 +347,14 @@ def main(argv=None) -> int:
         else:
             r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 90))
             status = r.status_code
+            # a refusal carrying either of Incapsula's check pages is the barrier, named before any HTTP error
             if r.status_code != 200 and CHALLENGE.search(r.text or ""):
                 raise BarrierError(f"the host's bot check (Imperva Incapsula) answered HTTP {r.status_code} in place "
                                    f"of the page ({what_came(r.text)}): a barrier, not read")
+            if r.status_code != 200 and challenge_stub(r.text or ""):
+                raise BarrierError("the host's bot check (Imperva Incapsula's JavaScript challenge: a page holding only "
+                                   f"its script and no text) answered HTTP {r.status_code} in place of the page "
+                                   f"({what_came(r.text)}): a barrier, not read")
             r.raise_for_status()
             pages = [r.text]
         parsed = [parse(p) for p in pages]

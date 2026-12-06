@@ -283,3 +283,34 @@ def test_the_barrier_names_the_answers_status_once(tmp_path, monkeypatch):
     assert SP.main(["--out", str(out)]) == 0                                # the same barrier, met again
     error = json.loads(out.read_text())["error"]
     assert error.count("HTTP 403") == 1
+
+
+# Review 2026-12-06 P2: a refusal (HTTP 403) carrying the script-only challenge is the barrier, not an HTTP failure.
+# Runner probe 47596746167 (2026-12-06 02:05Z) received the real page: HTTP 200, 24,439 bytes, the table and
+# Incapsula's script tag; the fixture keeps its title, the table's header and two rows, and that script tag.
+RUNNER = (FIX / "wa_spokane_cso_runner_2026-12-06.html").read_text()
+
+
+def test_a_403_carrying_the_javascript_challenge_is_the_barrier_in_meta(tmp_path, monkeypatch):
+    class Answer:
+        status_code, text = 403, STUB
+
+        def raise_for_status(self):
+            raise SP.requests.HTTPError("403 Client Error")
+
+    out = tmp_path / "events.json"
+    monkeypatch.setattr(SP, "http_get", lambda *a, **k: Answer())
+    assert SP.main(["--out", str(out)]) == 1
+    f = json.loads(out.read_text())
+    assert "JavaScript challenge" in f["error"] and f["error"].count("HTTP 403") == 1
+    assert f["meta"]["barriers"][0]["barrier"] == SP.BARRIER
+
+
+def test_the_runners_real_page_with_incapsulas_script_is_read_never_taken_for_the_check():
+    rows, unread = SP.parse(RUNNER)
+    assert [r["site"] for r in rows] == ["CSO2", "CSO6"] and unread == []
+    assert all(r["status"] == "IS" and r["start"] is None for r in rows)
+    assert SP.INCAPSULA_SCRIPT.search(RUNNER) and not SP.challenge_stub(RUNNER)
+    # each test of the check on its own keeps the real page out: its table, its words, and its size
+    assert not SP.challenge_stub(re.sub(r"<table.*?</table>", "", RUNNER, flags=re.S))           # words remain
+    assert not SP.challenge_stub(STUB.replace("<body>", "<body>" + " " * SP.STUB_MAX_BYTES))      # over the bound
