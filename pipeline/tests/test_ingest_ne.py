@@ -25,6 +25,15 @@ def _build(tables=None):
     t = copy.deepcopy(tables or _fixture())
     return E.build(t, {"extract_date": "2026-11-04", "last_modified": "2026-11-04T12:21:15Z"})
 
+def _at_reload(tables):
+    """The fixture's NeT reports as if processed at EPA's reload of 2025-03-06 (echo_sewer_overflow_events.NET_CLOCK
+    dates the later ones to the day), so the zone reading below is tested on their clock times as filed."""
+    for e in tables["events"]:
+        if e.get("electronic_submission_type_code") == "ES1":
+            e["payload_id"] = str(E.NET_RELOAD_LAST_PAYLOAD)
+    return tables
+
+
 
 def test_nebraska_is_read_with_the_point_zone_and_the_scrub():
     assert "NE" in E.STATES and E.STATE_TZ["NE"] == "America/Chicago" and E.STATE_TZ["IL"] == "America/Chicago"
@@ -85,13 +94,15 @@ def test_real_rows_kept_and_dropped_by_reason():
 
 
 def test_times_carry_the_zone_of_the_point_and_say_which_county_decided():
-    by = {r["source_record_id"]: r for r in _build()[0]}
+    day = {r["source_record_id"]: r for r in _build()[0]}["NE0112810:63:1"]   # a NeT report: by day (NET_CLOCK)
+    assert (day["started_at"], day["time_precision"], day["raw"]["time_zone"]) == ("2026-09-11", "day", "America/Chicago")
+    by = {r["source_record_id"]: r for r in _build(_at_reload(_fixture()))[0]}
     om = by["NE0112810:63:1"]                                                 # Omaha, September: CDT
     assert om["started_at"] == "2026-09-11T14:34:00-05:00" and om["ended_at"] == "2026-09-11T14:35:00-05:00"
     assert "America/Chicago" in om["raw"]["timezone_note"] and "49 CFR 71.7(c)" in om["raw"]["timezone_note"]
     assert by["NE0133680:8:1"]["started_at"] == "2026-03-05T12:10:00-06:00"   # March 5: CST
     assert by["NE0021148:6:1"]["started_at"] == "2026-06-05"                  # a date stays a date
-    fx = _fixture()                                                           # the same row filed from Scottsbluff
+    fx = _at_reload(_fixture())                                               # the same row filed from Scottsbluff
     ev = next(e for e in fx["events"] if e["permit_identifier"] == "NE0112810" and e["program_report_form_set_id"] == "63")
     ev["latitude_measure"], ev["longitude_measure"] = "41.866", "-103.667"
     moved = next(r for r in _build(fx)[0] if r["source_record_id"] == "NE0112810:63:1")

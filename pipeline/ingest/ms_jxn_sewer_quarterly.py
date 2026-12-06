@@ -43,19 +43,26 @@ Records (one per overflow; the monthly rows of one overflow are one record)
   - volume: one month's row: its Estimated Month Volume as volume_gal (estimate_flag estimated); several months: the
     month figures are listed in volume_text and raw.months, volume_gal null (the reports give no total).
   - water: the Receiving Water cell as written (raw.receiving_water_as_written); a basin name is read as its creek
-    (BASINS: "Town" as Town Creek, "Cany" as Caney Creek ...; raw.receiving_water_reading says so, as ours) and placed
-    on that water only when one record of the name reaches Jackson (cd_report_common.place_on_area; the two
-    Mississippi records named Town Creek lie near Tupelo and Columbus, so a Jackson "Town" row is listed, not placed
-    there). Reached No (or FALSE): raw.reached_water false (colours no water, the water named is kept). N/A: no water.
+    (BASINS: "Town" as Town Creek, "Cany" as Cany Creek ...; raw.receiving_water_reading says so, as ours) and placed
+    on that water only when one record of the name reaches Jackson (cd_report_common.place_on_area; the
+    Mississippi records named Town Creek near Tupelo and Columbus and White Oak Creek west of Jackson never reach it,
+    while Jackson's own Town Creek, Cany Creek and White Oak Creek have their records since 2026-12-06,
+    data/waters-nhd.json; Big Creek has none: twenty Mississippi streams carry the name, and a record would take every
+    Mississippi report naming Big Creek with no point). Reached No (or FALSE): raw.reached_water false (colours no water, the water named is kept). N/A: no water.
   - Line Ownership Private: the overflow came from a privately owned lateral; JXN Water reports it and says it is
     not responsible (discharger_id null, discharger_name says so).
   - published_at: the date on the report's cover (the earliest report that lists the overflow); source_updated_at:
     the newest report's date, when a later report lists it again.
   - One event, one record: a record whose start matches exactly one EPA sewer overflow report of a Jackson permit
     (echo-sewer-overflow events file) to the minute, or five hours later (EPA's table runs five hours ahead of JXN
-    Water's times for Jackson's reports, on every pair checked on 2026-11-29), and no other record of ours does, is
-    marked its duplicate (link_echo): an EPA row naming a basin must name ours; one naming none links only to the
-    minute, never at the five hours. A bypass row carries the Savanna Street permit
+    Water's times for Jackson's reports, on every pair checked on 2026-11-29; the pairing is on EPA's time as filed,
+    which the EPA feed keeps in raw while it reads these reports five hours earlier), and no other record of ours
+    does, is marked its duplicate (link_echo): an EPA row naming a basin must name ours; one naming none links only to the
+    minute, never at the five hours. The EPA feed dates these NeT reports to the day (its clock rule); each run this
+    reader decides the clock of every EPA report one of our records pairs with (clock_pairs: that link, or the same
+    street address with a house number and a start the same minute or five hours earlier, one each way) from our time,
+    read five hours earlier or as filed, and writes it back into the EPA feed's events file (apply_clock; the reading
+    and the pairing in raw), as Georgia EPD's reader writes its links there. A bypass row carries the Savanna Street permit
     (MS0024295, the plant its location names) and is left to the build's permit-and-day rule.
 
 Cadence: the two index pages at most every INDEX_EVERY_H hours; a report is fetched once (by its address) when it is
@@ -108,7 +115,7 @@ BOX = (-90.345, 32.17, -90.05, 32.45)       # around the City of Jackson's sewer
 BACKFILL_FROM = "2024Q1"                    # the first report with the SSO Status column
 NEWEST = 2
 PARSER_VERSION = 1
-PLACE_VERSION = 1
+PLACE_VERSION = 2              # 2 (2026-12-06): new water records and aliases for the reports' streams; match again at once
 INDEX_EVERY_H = 6
 RETRY_H = 24
 ECHO_SHIFTS = (0, 5)        # hours EPA's naive start may run ahead of JXN Water's (see link_echo)
@@ -144,10 +151,12 @@ SPACED_MONTHS = "|".join(r"\s?".join(m) for m in C.MONTHS)       # pypdf may bre
 COVER_QUARTER = re.compile(rf"Quarter\s+End(?:ed|ing)\s+({SPACED_MONTHS})\s+(\d[\d ]*?)\s*,\s*(\d[\d ]{{3,5}})", re.I)
 COVER_DATE = re.compile(rf"\b({MONTHS})\s+(\d{{1,2}})\s*,\s*(\d{{4}})\b")
 # the Receiving Water column's creek basins, read as the water of that name in Jackson (ours; a name not here is used
-# as written). "Eastover" and "Bakers" name basins with no water of that name known to this reader.
+# as written). "Cany" is GNIS's own spelling of the creek of that basin (Cany Creek, GNIS 668051), which some reports
+# write "Caney". "Eastover" and "Bakers" name basins with no water of that name known to this reader: no stream named
+# Eastover in GNIS or NHD, and the one "Bakers" report lies downtown, away from Bakers Creek west of the city.
 BASINS = {"TOWN": "Town Creek", "TRAHON": "Trahon Creek", "HANGINGMOSS": "Hanging Moss Creek", "EUBANKS": "Eubanks Creek",
           "LYNCH": "Lynch Creek", "HARDY": "Hardy Creek", "WHITEOAK": "White Oak Creek", "THREEMILE": "Three Mile Creek",
-          "BELHAVEN": "Belhaven Creek", "CANY": "Caney Creek", "CANEY": "Caney Creek", "PURPLE": "Purple Creek",
+          "BELHAVEN": "Belhaven Creek", "CANY": "Cany Creek", "CANEY": "Cany Creek", "PURPLE": "Purple Creek",
           "PEARL": "Pearl River", "BOGUECHITTO": "Bogue Chitto Creek", "BIG": "Big Creek"}
 NO_WATER = {"NA", "N/A", "NONE", ""}
 DIRECTIONS = {"N", "S", "E", "W", "NORTH", "SOUTH", "EAST", "WEST"}
@@ -663,6 +672,14 @@ def _wall(v) -> datetime | None:
         return None
 
 
+def _epa_wall(e: dict) -> datetime | None:
+    """EPA's start as its table gives it (raw.sewer_overflow_bypass_start_datetime, EPA's own text), else the record's
+    start: the EPA feed dates Jackson's NeT reports to the day until this reader's pairing decides their clock
+    (apply_clock), and the pairing below is on the time as filed."""
+    filed = (e.get("raw") or {}).get("sewer_overflow_bypass_start_datetime")
+    return _wall(str(filed).replace(" ", "T")) if filed else _wall(e.get("started_at"))
+
+
 def _basins(r: dict) -> set[str]:
     raw = r.get("raw") or {}
     return {C.key(x) for x in (raw.get("receiving_water_as_written"), r.get("waterbody_text")) if x and C.key(x) not in
@@ -684,7 +701,7 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
     for e in echo:
         if e.get("npdes_permit") not in PERMITS or e.get("duplicate_of") or e.get("event_type") not in ("sso", "unknown"):
             continue
-        t = _wall(e.get("started_at"))
+        t = _epa_wall(e)
         if t is not None:
             cands.append((t, e))
     counts: Counter = Counter()
@@ -712,7 +729,7 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
             counts["not linked: several EPA reports at that time"] += 1
             continue
         e, shift = hits[0]
-        u = _wall(e.get("started_at"))
+        u = _epa_wall(e)
         rivals = [x for x, tx in ours if tx is not None and x is not r and pair(tx, u) is not None
                   and agree(x, e, pair(tx, u))]
         if rivals:
@@ -725,6 +742,85 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
                                                    "Water's times for Jackson's reports)")
             + (" and names the same basin" if _epa_basins(e) else ""))
         counts["linked" if shift == 0 else f"linked at +{shift} h"] += 1
+    return counts
+
+
+def _street(text: str | None) -> str | None:
+    """A street address in one form (loc_key: words, suffixes and house number; direction letters dropped), only when it
+    begins with a house number; EPA's description gives the address before " - " ("4049 N. WEST ST - MANHOLE")."""
+    t = (text or "").split(" - ")[0].strip()
+    return loc_key(t) if re.match(r"^\d+\s", t) else None
+
+
+def clock_pairs(records: list[dict], echo: list[dict]) -> dict[str, dict]:
+    """{EPA event id: {"shift_h": 0 or 5, "jxn_record": event id, "by": [...]}} for each EPA report of a Jackson permit
+    that one of our records pairs with: our link to it (link_echo, duplicate_of), or the same street address with a
+    house number and a start the same minute or five hours earlier than EPA's (ECHO_SLACK), one record each way. Both
+    ways naming another record or another shift decide nothing. The operator's own time then decides how EPA's clock
+    is read (apply_clock)."""
+    epa = {e["event_id"]: e for e in echo if e.get("npdes_permit") in PERMITS and e.get("event_id")}
+    found: dict[str, set] = {}
+    ours = [(r, _wall(r["started_at"])) for r in records if r["event_type"] == "sso" and r["time_precision"] == "minute"]
+
+    def shift_of(t, u):
+        d = (u - t).total_seconds() / 60
+        return next((h for h in ECHO_SHIFTS if abs(d - h * 60) <= ECHO_SLACK), None)
+    for r, t in ours:
+        e = epa.get(r.get("duplicate_of") or "")
+        u = _epa_wall(e) if e else None
+        if t is not None and u is not None and shift_of(t, u) is not None:
+            found.setdefault(e["event_id"], set()).add((r["event_id"], shift_of(t, u), "link"))
+    by_street: dict[str, list] = {}
+    for e in epa.values():
+        k, u = _street((e.get("raw") or {}).get("sewer_overflow_bypass_description_text")), _epa_wall(e)
+        if k and u is not None:
+            by_street.setdefault(k, []).append((e, u))
+    pairs = []
+    for r, t in ours:
+        k = _street(r.get("outfall_name"))
+        if not k or t is None:
+            continue
+        for e, u in by_street.get(k, []):
+            h = shift_of(t, u)
+            if h is not None:
+                pairs.append((r["event_id"], e["event_id"], h))
+    per_ours, per_epa = Counter(a for a, _, _ in pairs), Counter(b for _, b, _ in pairs)
+    for a, b, h in pairs:
+        if per_ours[a] == 1 and per_epa[b] == 1:
+            found.setdefault(b, set()).add((a, h, "address"))
+    out = {}
+    for eid, ways in found.items():
+        if len({(a, h) for a, h, _ in ways}) == 1:
+            a, h, _ = next(iter(ways))
+            out[eid] = {"shift_h": h, "jxn_record": a, "by": sorted({w for _, _, w in ways})}
+    return out
+
+
+def apply_clock(echo: list[dict], pairs: dict[str, dict]) -> Counter:
+    """Read each NeT report of a Jackson permit (in the EPA feed's records, in place) by our pairing: five hours earlier
+    where our record's start is five hours earlier than EPA's, as filed where it is the same minute (minute
+    precision), and dated to the day, both readings held, where none of ours pairs with it (the EPA feed's own rule).
+    Recomputed from EPA's text each run, so a pairing that goes away goes back to the day."""
+    from ingest import echo_sewer_overflow_events as E
+    counts: Counter = Counter()
+    for e in echo:
+        if e.get("npdes_permit") not in PERMITS:
+            continue
+        p = pairs.get(e.get("event_id") or "")
+        if p:
+            how = "shift" if p["shift_h"] else "filed"
+            basis = (f"JXN Water's own record of this overflow ({p['jxn_record']}, its quarterly report to the court; "
+                     f"paired by {' and '.join('our link' if w == 'link' else 'street address and day' for w in p['by'])}) "
+                     + ("gives the start five hours earlier than EPA's table: read five hours earlier"
+                        if p["shift_h"] else "gives the same minute as EPA's table: read as filed"))
+            notes = {"clock_correction" if p["shift_h"] else "clock_reading": basis,
+                     "clock_pairing": {"jxn_record": p["jxn_record"], "shift_h": p["shift_h"], "by": p["by"]}}
+        else:
+            how, notes = "day", {"clock_note": E.NET_UNCERTAIN_NOTE}
+        (e.get("raw") or {}).pop("clock_pairing", None)
+        if E.net_reread(e, how, notes):
+            counts["read five hours earlier" if how == "shift" else "read as filed" if how == "filed"
+                   else "dated to the day (no record of ours pairs)"] += 1
     return counts
 
 
@@ -879,7 +975,15 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
             pend[u] = {"reason": why, "since": p.get("since") or now, "last_tried": now}
     place_map = places if places is not None else places_for(state, names_in(state), now)
     write_json(state_path, state)
+    epa_doc = None
+    if echo is None:            # the EPA feed's events file: read here, and written back with the clock readings
+        epa_doc = read_json(ECHO_EVENTS, {}) or {}
+        echo = epa_doc.get("records") or []
     recs, links_echo = build(state, echo, place_map)
+    clock = apply_clock(echo, clock_pairs(recs, echo))
+    if epa_doc and epa_doc.get("records") and clock:
+        epa_doc["meta"] = {**(epa_doc.get("meta") or {}), "jxn_clock": {"at": now, **dict(clock)}}
+        write_json(ECHO_EVENTS, epa_doc)
     held = retained(read_json(out if out else EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}, state, recs)
     recs += held
     reps = state.get("reports") or {}
@@ -893,7 +997,7 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
             "quarters_listed": listed,
             "listed_not_read": sorted(u for u, v in links.items() if u not in reps and u not in pend
                                       and (v.get("guess") or "") >= BACKFILL_FROM),
-            "pending": dict(sorted(pend.items())), "echo_links": dict(links_echo),
+            "pending": dict(sorted(pend.items())), "echo_links": dict(links_echo), "echo_clock": dict(clock),
             "placement": dict(Counter("placed" if r["water_slugs"] else ("listed, no record in Jackson"
                                                                          if (r["raw"].get("_placement") == "listed_only")
                                                                          else "no water reached or named")

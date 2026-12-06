@@ -252,7 +252,7 @@ Mississippi (permits MS...; research/ms/report.md section 2.2; not live until da
   - Free text: descriptions name the manhole's or break's street address ('<number> <street> DR - <manhole no.>'),
     so MS is in FREE_TEXT_STATES and every free-text field gets the Illinois scrub.
   - The City of Jackson's reports (MS0024295, MS0044059, run by JXN Water) give a creek's name without 'Creek'
-    ('EUBANKS', 'HANGING MOSS ', 'TOWN'), and Meridian's (MS0020117) misspell its creeks three times ('OAKTIBEE
+    ('EUBANKS', 'HANGING MOSS ', 'TOWN', 'CANEY' for GNIS's Cany Creek), and Meridian's (MS0020117) misspell its creeks three times ('OAKTIBEE
     CREEK', 'OKATIBBEE CREED', 'SAWASHEE CREEK'). STATE_WATER_ALIASES reads such a name, for that permit only, as
     the NHD flowline of the name (USGS NHD large-scale flowlines, GNIS id and the lines' bbox in the table, checked
     2026-11-07), and only when the report's point lies within ALIAS_REACH_KM (3.5 km) of that bbox: in the
@@ -529,6 +529,38 @@ Idaho (permits ID...; research/id/report.md; not live until data/rules.json says
     (data/reference/id-counties.json); a report with no point is read as America/Denver (Mountain, the state's larger
     part). raw.time_zone is on every Idaho record (ZONE_ALWAYS_STATES) and raw.timezone_note says which side decided it.
   - Free text: ID is in FREE_TEXT_STATES (the Illinois scrub) as a precaution.
+Clock times of reports filed through EPA's own system (2026-12-06; NET_CLOCK)
+  EPA's column metadata gives the start and end as "timestamp without time zone" and says the permittee sends them as
+  "CCYY-MM-DDThh:mm:ssZ" (UTC) or with an offset, its example being Eastern Standard Time "-5:00". The reports filed
+  through EPA's NeT-SewerOverflow (submission type ES1) that EPA processed after it reloaded every NeT report on
+  2025-03-06 (the all-versions file: one transaction, payloads 278576835 to 278577515; that reload moved older times by
+  +2, +1 or -5 hours) carry clock times five hours later than the operator's own clock in the cases checked, in
+  winter and summer and in every zone alike, which no UTC conversion gives (Central is UTC-6 in winter):
+  - Jackson, Mississippi (MS0024295, MS0030295, MS0044059): JXN Water's quarterly reports to the court give each
+    overflow's start; paired with EPA's rows by street address and day (no time used), 15 of 16 pairs are exactly 5
+    hours later in EPA's table (February 2026, standard time, to September 2026, daylight time) and one is the same
+    minute (1391 N State St, 2026-02-19 14:16). The 2026-11-29 check by time and basin found 25 of 28 links at +5.
+  - MWRA's Deer Island blending (MA0103284) against MassDEP's portal, paired by equal durations: 7 events in 4 reports
+    at +5 (July to October 2026, daylight time, where UTC would be +4), 2 events of one report at +1 (March 2026).
+  - EPA's own text: a Taos report (NM0024066, February 2026) "from 1:10pm to 1:30pm" is filed 18:10 to 18:30 (+5;
+    Mountain standard time to UTC would be +7); an Illinois report (IL0029238) "at 5:30 PM" on August 31 is filed 22:30.
+  - Across the table, the dry-weather starts of NeT reports processed before the reload peak in working hours (mean
+    12.8 h, 67% between 08:00 and 15:59, as the state systems' reports, ES2, at 13.0 h and 68%); those processed after
+    it shift later in every NeT state (mean 16.0 h, 49%), while some permits (Puerto Rico's) keep a working-hours
+    pattern. Reports from the state systems (Georgia's GEOS, Arizona's and Kentucky's, ES2) are not shifted: two
+    Kentucky texts give the filed time to the minute.
+  The rule (net_clock), for NeT reports processed after the reload (payload id above NET_RELOAD_LAST_PAYLOAD): the
+  offset is not established for any permit by this table alone (Jackson has an exception, MWRA a report at +1 h, some
+  permits show none), so the times as filed are kept and the record is dated to the day (time_precision day), from the
+  day of the earlier reading (filed start less five hours) to the day of the filed end, which holds both readings
+  (raw.clock_note, raw.time_zone). Where the operator's own record of the same overflow pairs with the EPA row, the
+  operator's time decides the reading: JXN Water's reader (ingest/ms_jxn_sewer_quarterly.py, run after this module)
+  pairs Jackson's rows with its records (its link, or the same street address and house number with a start the same
+  minute or five hours earlier) and writes the reading back into this feed's events file each run (net_reread: read
+  five hours earlier with raw.clock_correction, or as filed with raw.clock_reading; minute), as Georgia EPD's reader
+  writes its duplicate links. Reports processed at or before the reload, state-system reports and extreme-event
+  reports are read as before.
+
 Lag and cadence
   'The data are refreshed daily' (extract ~07:10 ET); event-to-receipt lag in NE: median 2-3 days,
   90th percentile 6-7 days (NH, MA), 38 days (RI), so weeks of lag overall. Poll daily.
@@ -644,6 +676,9 @@ STATE_WATER_ALIASES = {"MS": {
     ("MS0024295", "lynch"): ("Lynch Creek", "00672967", (-90.2806, 32.2725, -90.1872, 32.3394)),
     ("MS0024295", "white oak"): ("White Oak Creek", "00679605", (-90.2005, 32.3641, -90.1270, 32.4497)),
     ("MS0024295", "hardy"): ("Hardy Creek", "00670914", (-90.2530, 32.2508, -90.2049, 32.2860)),
+    # Jackson's "Caney" basin is GNIS's Cany Creek (668051; the large-scale flowlines' bbox, checked 2026-12-06); the
+    # reports' points lie in it and JXN Water's own overflows of that basin drain to it (wave 5 follow-ups)
+    ("MS0024295", "caney"): ("Cany Creek", "00668051", (-90.2827, 32.2256, -90.1979, 32.2947)),
     ("MS0044059", "trahon"): ("Trahon Creek", "00678852", (-90.2825, 32.1780, -90.2399, 32.2570)),
     # Meridian's misspellings of its own creeks (its other reports spell them right)
     ("MS0020117", "oaktibee creek"): ("Okatibbee Creek", "00691590", (-88.8433, 32.1826, -88.7475, 32.6101)),
@@ -795,6 +830,67 @@ WATER_WORDS = re.compile(r"\b(river|brook|stream|creek|pond|lake|harbou?r|bay|co
                          r"storm ?drain|catch basin|wetland|swamp|ocean)\b", re.I)
 OUTFALL_TEXT = re.compile(r"\bcso\b|regulator|outfall", re.I)
 TZ_NOTE = "ECHO gives event times without a timezone; recorded as given (presumably local time)"
+# Clock times of NeT reports (module docstring, "Clock times of reports filed through EPA's own system"; NET_CLOCK)
+NET_SUBMISSION = "ES1"                  # EPA's NeT-SewerOverflow ("EPA electronic reporting system")
+NET_RELOAD_LAST_PAYLOAD = 278577515     # the last payload of EPA's reload of every NeT report on 2025-03-06
+NET_SHIFT_H = 5
+NET_UNCERTAIN_NOTE = (
+    "Filed through EPA's NeT-SewerOverflow and processed after EPA's reload of 2025-03-06: such reports give clock "
+    "times five hours later than the operator's own in the cases checked (Jackson, MWRA, a Taos report's own text), "
+    "but not on every report, and no record of the operator's pairs with this one; the times as filed are kept and the "
+    "record is dated to the day, from the day of the earlier reading (the filed start less five hours) to the day of "
+    "the filed end")
+
+
+def net_clock(ev: dict, permit: str = "") -> str | None:
+    """'day' for a NeT report processed after EPA's reload of 2025-03-06, None otherwise (state systems, the reload's
+    own rows and earlier reports). ev: the report's row (or a record's raw, which keeps the row's fields)."""
+    if (ev.get("electronic_submission_type_code") or "").strip() != NET_SUBMISSION:
+        return None
+    try:
+        if int(str(ev.get("payload_id") or "").strip()) <= NET_RELOAD_LAST_PAYLOAD:
+            return None
+    except ValueError:
+        return None
+    return "day"
+
+
+def net_read(start: str | None, end: str | None, how: str) -> tuple[str | None, str | None, str]:
+    """(start, end, precision) of a naive start and end as filed: 'shift' reads both five hours earlier, 'filed' as
+    they are (minute); 'day' dates them from the day of the filed start less five hours to the day of the filed end."""
+    from datetime import timedelta
+    back = timedelta(hours=NET_SHIFT_H)
+
+    def parse(t):
+        return datetime.fromisoformat(t) if t and "T" in t else None
+    s, e = parse(start), parse(end)
+    if how == "shift":
+        return (s - back).isoformat() if s else start, (e - back).isoformat() if e else end, "minute"
+    if how == "filed":
+        return start, end, "minute"
+    return (s - back).date().isoformat() if s else start, e.date().isoformat() if e else end, "day"
+
+
+def net_reread(rec: dict, how: str, notes: dict) -> bool:
+    """Read a NeT record of this feed again from EPA's own text in raw (sewer_overflow_bypass_start_datetime and
+    _end_datetime) as net_read's how, in the record's zone, with notes in raw in place of the earlier clock notes
+    (another reader's pairing with the operator's own record decides how: module docstring). False, and the record
+    unchanged, when it is not a NeT report after the reload or EPA gives no clock time."""
+    raw = rec.get("raw") or {}
+    start = naive(raw.get("sewer_overflow_bypass_start_datetime"))
+    if not start or "T" not in start or net_clock(raw) is None \
+            or raw.get("program_report_npdes_data_group_number_code") == "G9B":
+        return False
+    state = raw.get("state") if isinstance(raw.get("state"), str) and len(raw["state"]) == 2 else (rec.get("npdes_permit") or "")[:2]
+    tz = raw.get("time_zone") or STATE_TZ.get(state)
+    s, e, prec = net_read(start, naive(raw.get("sewer_overflow_bypass_end_datetime")), how)
+    rec["started_at"], rec["ended_at"], rec["time_precision"] = zoned(s, state, tz), zoned(e, state, tz), prec
+    for k in ("clock_note", "clock_correction", "clock_reading"):
+        raw.pop(k, None)
+    raw.update(notes)
+    return True
+
+
 # Arizona (module docstring): a wash, arroyo or canal named ('Queen Creek Wash', 'RID canal') or one the overflow went
 # to, into or through; read only for AZ permits
 AZ_NAMED_WASH = re.compile(r"\b((?:[A-Z][\w'-]*\s+){1,3})(Wash|Washes|Arroyo|Canal)\b")
@@ -1759,6 +1855,11 @@ def build(tables: dict, info: dict) -> tuple[list[dict], list[dict], Counter]:
         if not start:
             perr = (perr + "; " if perr else "") + "no start time"
             precision = None
+        clock_notes = {}
+        net = net_clock(ev, permit) if precision == "minute" and not extreme else None
+        if net:   # module docstring, "Clock times of reports filed through EPA's own system"
+            start, end, precision = net_read(start, end, net)
+            clock_notes = {"clock_note": NET_UNCERTAIN_NOTE}
         vol = ev.get("sewer_overflow_bypass_discharge_volume_gallons")
         try:
             vol_gal = int(round(float(vol))) if vol not in (None, "") else None
@@ -1870,6 +1971,7 @@ def build(tables: dict, info: dict) -> tuple[list[dict], list[dict], Counter]:
         })
         raw.update(ne_notes)
         raw.update(type_notes)
+        raw.update(clock_notes)
         if home:
             for k2 in ("latitude_measure", "longitude_measure"):
                 raw.pop(k2, None)
@@ -1901,6 +2003,8 @@ def build(tables: dict, info: dict) -> tuple[list[dict], list[dict], Counter]:
             # a date with no time keeps no offset: the zone it is a day of goes with it, so the status build ends the
             # day in the event's own zone, not New York's (SOL 2026-11-07 wave 2 P1-1)
             raw["time_zone"] = ev_tz
+        if "clock_note" in clock_notes and (ev_tz or STATE_TZ.get(state)):
+            raw["time_zone"] = ev_tz or STATE_TZ[state]   # a NeT report dated to the day: the zone it is a day of
         if w_aliases:
             raw["receiving_water_aliases"] = w_aliases
         if az_wbid:

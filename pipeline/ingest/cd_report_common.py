@@ -162,7 +162,11 @@ class AreaWaters:
                         lst.append(w)
 
     @classmethod
-    def load(cls, state: str, box: tuple[float, float, float, float], data_dir: Path = DATA_DIR) -> "AreaWaters":
+    def load(cls, state: str, box: tuple[float, float, float, float], data_dir: Path = DATA_DIR,
+             aliases: dict[str, list[str]] | None = None) -> "AreaWaters":
+        """The state's records reaching the box. aliases ({slug: [spellings]}): a reader's own spellings of records,
+        read inside this box only (never written to data/water-aliases.json, whose aliases the site's name matcher
+        indexes statewide)."""
         out, seen = [], set()
         for name in (f"waters-{state.lower()}.json", "waters-nhd.json", "waters-extra.json"):
             d = read_json(data_dir / name, {}) or {}
@@ -171,11 +175,12 @@ class AreaWaters:
                     seen.add(w["slug"])
                     out.append({k: w.get(k) for k in ("slug", "name", "aliases", "bbox", "geometry", "gnis_id",
                                                        "covers_part_of", "kind")})
-        aliases = read_json(data_dir / "water-aliases.json", {}) or {}
+        hand = read_json(data_dir / "water-aliases.json", {}) or {}
         for w in out:
-            extra = aliases.get(w["slug"]) if isinstance(aliases, dict) else None
-            if isinstance(extra, list):
-                w["aliases"] = list(dict.fromkeys(list(w.get("aliases") or []) + [a for a in extra if isinstance(a, str)]))
+            for src in (hand, aliases or {}):
+                extra = src.get(w["slug"]) if isinstance(src, dict) else None
+                if isinstance(extra, list):
+                    w["aliases"] = list(dict.fromkeys(list(w.get("aliases") or []) + [a for a in extra if isinstance(a, str)]))
         return cls(out, box)
 
     def match(self, name: str | None) -> tuple[list[str], str]:

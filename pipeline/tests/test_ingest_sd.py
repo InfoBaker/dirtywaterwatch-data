@@ -24,6 +24,15 @@ def _build(tables=None, now="2026-11-07T12:00:00Z"):
     t = copy.deepcopy(tables or _fixture())
     return E.build(t, {"extract_date": "2026-11-04", "last_modified": "2026-11-04T12:21:15Z", "now": now})
 
+def _at_reload(tables):
+    """The fixture's NeT reports as if processed at EPA's reload of 2025-03-06 (echo_sewer_overflow_events.NET_CLOCK
+    dates the later ones to the day), so the zone reading below is tested on their clock times as filed."""
+    for e in tables["events"]:
+        if e.get("electronic_submission_type_code") == "ES1":
+            e["payload_id"] = str(E.NET_RELOAD_LAST_PAYLOAD)
+    return tables
+
+
 
 def test_south_dakota_is_read_with_the_point_zone_and_the_scrub():
     assert "SD" in E.STATES and E.STATE_TZ["SD"] == "America/Chicago" and E.STATE_TZ["IL"] == "America/Chicago"
@@ -87,7 +96,9 @@ def test_real_rows_kept_and_dropped_by_reason():
 
 
 def test_times_carry_the_zone_of_the_point_and_say_which_county_decided():
-    by = {r["source_record_id"]: r for r in _build()[0]}
+    day = {r["source_record_id"]: r for r in _build()[0]}["SD0023574:23:1"]   # a NeT report: by day (NET_CLOCK)
+    assert (day["started_at"], day["time_precision"], day["raw"]["time_zone"]) == ("2026-11-02", "day", "America/Denver")
+    by = {r["source_record_id"]: r for r in _build(_at_reload(_fixture()))[0]}
     rc = by["SD0023574:23:1"]                                                  # Rapid City, 2 November 2026: MST
     assert rc["started_at"] == "2026-11-02T17:00:00-07:00"
     assert "America/Denver" in rc["raw"]["timezone_note"] and "Pennington County" in rc["raw"]["timezone_note"]
@@ -272,14 +283,17 @@ def test_a_planned_bypass_runs_to_its_planned_end_and_is_coloured_to_it():
     2027-04-30, was written 'ended' and its end thrown away by the 31-day check."""
     from datetime import UTC, datetime
     from build import status
-    rc = next(r for r in _build()[0] if r["source_record_id"] == "SD0023574:23:1")
+    day = next(r for r in _build()[0] if r["source_record_id"] == "SD0023574:23:1")     # by day (NET_CLOCK)
+    assert day["status"] == "ongoing" and day["raw"]["end_is_planned"] is True and day["ended_at"] == "2027-04-30"
+    rc = next(r for r in _build(_at_reload(_fixture()))[0] if r["source_record_id"] == "SD0023574:23:1")
     assert E.planned_notice(rc["raw"]) and rc["status"] == "ongoing" and rc["raw"]["end_is_planned"] is True
     assert rc["ended_at"] == "2027-04-30T21:00:00-06:00" and "planned end" in rc["raw"]["planned_end_note"]
     now = datetime(2026, 11, 20, 12, tzinfo=UTC)
     assert status.end_not_credible(rc, now) is None
     ivs = status.event_intervals(rc, "SD", now)
     assert ivs[0]["rule"] == "discharge" and ivs[0]["end"] == status.parse_time("2027-04-30T21:00:00-06:00")
-    after = next(r for r in _build(now="2027-05-02T00:00:00Z")[0] if r["source_record_id"] == "SD0023574:23:1")
+    after = next(r for r in _build(_at_reload(_fixture()), now="2027-05-02T00:00:00Z")[0]
+                 if r["source_record_id"] == "SD0023574:23:1")
     assert after["status"] == "ended" and "end_is_planned" not in after["raw"]       # once passed, an ordinary end
 
 
