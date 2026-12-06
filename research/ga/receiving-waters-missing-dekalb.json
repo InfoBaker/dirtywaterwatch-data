@@ -1,0 +1,762 @@
+{
+ "about": "Receiving-water names that DeKalb County's consent-decree quarterly SSO reports give (source ga-dekalb-cd-quarterly: the named tributary when the report names one, and the receiving stream) for spills, where no water record of that name reached DeKalb County on 2026-11-29 (the reports listed with their place, 53 of 923; 'Crooked Creek', which names two records there, is left out: it is not missing but shared). Each row: the reports giving the name, the places of their street addresses as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, and the County's City column. Kept apart from research/ga/receiving-waters-missing.json (EPD's and EPA's lists, scripts/ga_report_water_names.py) so a --names run on this file asks only these names (wave 5 follow-ups, 2026-12-06).",
+ "state": "GA",
+ "waters": 13,
+ "reports": 26,
+ "by_reason": {
+  "no NHD flowline or waterbody of that name in GA": 7,
+  "1 NHD water of that name in GA, none within reach of the reports' places": 4,
+  "3 NHD waters of that name in GA, none within reach of the reports' places": 1,
+  "a tributary named by a place, not by the water it joins": 1
+ },
+ "resolved_names": 16,
+ "resolved_reports": 23,
+ "build": {
+  "date": "2026-12-06",
+  "command": "python -m ingest.waters_from_nhd --names research/ga/receiving-waters-missing-dekalb.json --state GA --recheck",
+  "records_built": 0,
+  "names_resolved": 0,
+  "network_requests": 0,
+  "last_build": {
+   "date": "2026-12-06",
+   "command": "python -m ingest.waters_from_nhd --names research/ga/receiving-waters-missing-dekalb.json --state GA",
+   "records_built": 8,
+   "names_resolved": 16,
+   "network_requests": 2
+  }
+ },
+ "rows": [
+  {
+   "name": "Cobb Fowler Creek",
+   "reports": 9,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.71458,
+     -84.25252
+    ],
+    [
+     33.71748,
+     -84.22299
+    ],
+    [
+     33.71716,
+     -84.22481
+    ],
+    [
+     33.76214,
+     -84.26219
+    ],
+    [
+     33.74975,
+     -84.25496
+    ],
+    [
+     33.75167,
+     -84.24389
+    ]
+   ],
+   "towns": [
+    "Decatur",
+    "Avondale Estates"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "No stream of that name in NHD. All nine report addresses drain to Cobbs Creek (cobbs-creek-ga), three of them through Fowler Branch (fowler-branch-ga) (USGS NLDI from the geocoded addresses): the County's name joins both, so it is not read as either.",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points"
+  },
+  {
+   "name": "Perimeter Creek",
+   "reports": 3,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.92703,
+     -84.34145
+    ],
+    [
+     33.90477,
+     -84.33805
+    ]
+   ],
+   "towns": [
+    "Atlanta",
+    "Dunwoody"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD; the traced address drains to Nancy Creek (USGS NLDI).",
+   "reason": "no NHD flowline or waterbody of that name in GA; NHD high resolution not asked (the run's time or request limit was reached on 2026-11-04)"
+  },
+  {
+   "name": "Crockett Creek",
+   "reports": 2,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.79196,
+     -84.28366
+    ],
+    [
+     33.79236,
+     -84.28222
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD at the County's places; both addresses drain to South Fork Peachtree Creek (USGS NLDI).",
+   "reason": "1 NHD water of that name in GA, none within reach of the reports' places; no NHD high-resolution flowline of that name within 3 km of the points; OSM fallback not tried (the run's time or request limit was reached on 2026-11-04)",
+   "places_failed": [
+    {
+     "lon": -84.28246,
+     "lat": 33.79267,
+     "reason": "no NHD water of that name within 2 km of the reports' point (33.79267, -84.28246) (the nearest is 103.1 km away)"
+    },
+    {
+     "town": "Decatur",
+     "reason": "no NHD water of that name within 3 km of Decatur (the nearest is 103.2 km away)"
+    },
+    {
+     "town": "Stonecrest",
+     "reason": "no NHD water of that name within 3 km of Stonecrest (the nearest is 92.4 km away)"
+    },
+    {
+     "town": "Tucker",
+     "reason": "no NHD water of that name within 3 km of Tucker (the nearest is 89.4 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Peachtree Branch",
+   "reports": 2,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.87924,
+     -84.24425
+    ]
+   ],
+   "towns": [
+    "Chamblee"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD at the County's places; the address drains to Henderson Mill Creek, then North Fork Peachtree Creek (USGS NLDI).",
+   "reason": "1 NHD water of that name in GA, none within reach of the reports' places; NHD high resolution not asked (the run's time or request limit was reached on 2026-11-04)",
+   "places_failed": [
+    {
+     "lon": -84.24558,
+     "lat": 33.8667,
+     "reason": "no NHD water of that name within 2 km of the reports' point (33.86670, -84.24558) (the nearest is 159.0 km away)"
+    },
+    {
+     "town": "Decatur",
+     "reason": "no NHD water of that name within 3 km of Decatur (the nearest is 145.2 km away)"
+    },
+    {
+     "town": "Stonecrest",
+     "reason": "no NHD water of that name within 3 km of Stonecrest (the nearest is 136.0 km away)"
+    },
+    {
+     "town": "Tucker",
+     "reason": "no NHD water of that name within 3 km of Tucker (the nearest is 153.4 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Warren Creek",
+   "reports": 2,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.88562,
+     -84.25383
+    ]
+   ],
+   "towns": [
+    "Chamblee"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD at the County's places; the traced address drains to North Fork Peachtree Creek (USGS NLDI).",
+   "reason": "1 NHD water of that name in GA, none within reach of the reports' places; NHD high resolution not asked (the run's time or request limit was reached on 2026-11-04)",
+   "places_failed": [
+    {
+     "town": "Atlanta",
+     "reason": "no NHD water of that name within 3 km of Atlanta (the nearest is 157.8 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Blue Creek",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.6817,
+     -84.27303
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD in DeKalb County; the address drains to the South River (USGS NLDI).",
+   "reason": "3 NHD waters of that name in GA, none within reach of the reports' places; no NHD high-resolution flowline of that name within 3 km of the points",
+   "places_failed": [
+    {
+     "lon": -84.27303,
+     "lat": 33.6817,
+     "reason": "no NHD water of that name within 2 km of the reports' point (33.68170, -84.27303) (the nearest is 75.5 km away)"
+    },
+    {
+     "town": "Decatur",
+     "reason": "no NHD water of that name within 3 km of Decatur (the nearest is 79.2 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Browns Mill Lake",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.64182,
+     -84.11353
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD; the report's stream, Crooked Creek, names two records in the County (Dunwoody's and Stonecrest's) and the address drains to a third (GNIS 325912, no record), so the report stays listed.",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points"
+  },
+  {
+   "name": "Cobb Fowler Branch Creek",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.71748,
+     -84.22299
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "No stream of that name in NHD; the report's address drains to Fowler Branch, then Cobbs Creek (USGS NLDI).",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points"
+  },
+  {
+   "name": "Glendale Tributary",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.78157,
+     -84.2848
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "A tributary named by a place; the address drains to South Fork Peachtree Creek (USGS NLDI). The County's other report at that address names Glenn Creek, now a record.",
+   "reason": "a tributary named by a place, not by the water it joins"
+  },
+  {
+   "name": "Lamont Drive Branch",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.7804,
+     -84.2974
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD; the address drains to Peavine Creek (USGS NLDI).",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points"
+  },
+  {
+   "name": "Marsh Creek",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.95002,
+     -84.34332
+    ]
+   ],
+   "towns": [
+    "Dunwoody"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "NHD names the stream at the County's place March Creek (GNIS 325991; the address drains to it, USGS NLDI); the spelling differs, so no record is built for the County's name without a decision.",
+   "reason": "1 NHD water of that name in GA, none within reach of the reports' places; no NHD high-resolution flowline of that name within 3 km of the points; OSM fallback not tried (the run's time or request limit was reached on 2026-11-04)",
+   "places_failed": [
+    {
+     "lon": -84.21842,
+     "lat": 33.66478,
+     "reason": "no NHD water of that name within 2 km of the reports' point (33.66478, -84.21842) (the nearest is 365.7 km away)"
+    },
+    {
+     "town": "Alpharetta",
+     "reason": "no NHD water of that name within 3 km of Alpharetta (the nearest is 394.8 km away)"
+    },
+    {
+     "town": "Decatur",
+     "reason": "no NHD water of that name within 3 km of Decatur (the nearest is 376.5 km away)"
+    },
+    {
+     "town": "Johns Creek",
+     "reason": "no NHD water of that name within 3 km of Johns Creek (the nearest is 387.0 km away)"
+    },
+    {
+     "town": "Roswell",
+     "reason": "no NHD water of that name within 3 km of Roswell (the nearest is 391.6 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Northeast Creek",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.95426,
+     -84.29872
+    ]
+   ],
+   "towns": [
+    "Dunwoody"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD; the address drains to the Chattahoochee River (USGS NLDI).",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points"
+  },
+  {
+   "name": "South Fork Peavine Creek",
+   "reports": 1,
+   "sources": [
+    "ga-dekalb-cd-quarterly"
+   ],
+   "points": [
+    [
+     33.7721,
+     -84.32922
+    ]
+   ],
+   "towns": [
+    "Atlanta"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "place_check": "Not in NHD; the address drains to Lullwater Creek, then Peavine Creek (USGS NLDI).",
+   "reason": "no NHD flowline or waterbody of that name in GA; no NHD high-resolution flowline of that name within 3 km of the points; OSM fallback not tried (the run's time or request limit was reached on 2026-11-04)"
+  }
+ ],
+ "resolved": [
+  {
+   "name": "Cobb Creek",
+   "reports": 5,
+   "slugs": [
+    "cobbs-creek-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.76144,
+     -84.25926
+    ],
+    [
+     33.73929,
+     -84.24273
+    ],
+    [
+     33.73274,
+     -84.24728
+    ],
+    [
+     33.75167,
+     -84.24389
+    ],
+    [
+     33.74975,
+     -84.25496
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Fowler Branch",
+   "reports": 2,
+   "slugs": [
+    "fowler-branch-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.71777,
+     -84.2281
+    ],
+    [
+     33.72726,
+     -84.22874
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Stephenson Creek",
+   "reports": 2,
+   "slugs": [
+    "stephenson-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.64246,
+     -84.13765
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Upper Crooked Creek",
+   "reports": 2,
+   "slugs": [
+    "crooked-creek-decatur-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.76811,
+     -84.14063
+    ],
+    [
+     33.76818,
+     -84.14056
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Barbashela",
+   "reports": 1,
+   "slugs": [
+    "barbashela-creek-ga"
+   ],
+   "how": "a water record already holds the name",
+   "towns": [
+    "Stone Mountain"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Corn Creek",
+   "reports": 1,
+   "slugs": [
+    "corn-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.6491,
+     -84.20679
+    ]
+   ],
+   "towns": [
+    "Ellenwood"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Fowler Branch Creek",
+   "reports": 1,
+   "slugs": [
+    "fowler-branch-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.7144,
+     -84.22851
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Glenn Creek",
+   "reports": 1,
+   "slugs": [
+    "glenn-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.78157,
+     -84.2848
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Johnson Creek",
+   "reports": 1,
+   "slugs": [
+    "johnson-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.73759,
+     -84.07619
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ],
+   "places_failed": [
+    {
+     "lon": -84.07619,
+     "lat": 33.73759,
+     "reason": "no NHD water of that name within 2 km of the reports' point (33.73759, -84.07619) (the nearest is 102.5 km away)"
+    },
+    {
+     "town": "Lithonia",
+     "reason": "no NHD water of that name within 3 km of Lithonia (the nearest is 103.3 km away)"
+    }
+   ]
+  },
+  {
+   "name": "Lower Snapfinger Creek",
+   "reports": 1,
+   "slugs": [
+    "snapfinger-creek-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.69723,
+     -84.19259
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Lucky Shoal Creek",
+   "reports": 1,
+   "slugs": [
+    "lucky-shoals-creek-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.86621,
+     -84.20279
+    ]
+   ],
+   "towns": [
+    "Tucker"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Morse Creek",
+   "reports": 1,
+   "slugs": [
+    "morse-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.79041,
+     -84.29978
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "North Fork Nancy Creek",
+   "reports": 1,
+   "slugs": [
+    "north-fork-nancy-creek-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.91748,
+     -84.32198
+    ]
+   ],
+   "towns": [
+    "Atlanta"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Panthers Branch Creek",
+   "reports": 1,
+   "slugs": [
+    "panthers-branch-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.70548,
+     -84.17678
+    ]
+   ],
+   "towns": [
+    "Decatur"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Swift Creek",
+   "reports": 1,
+   "slugs": [
+    "swift-creek-stonecrest-ga"
+   ],
+   "how": "record built from the name",
+   "points": [
+    [
+     33.75452,
+     -84.1022
+    ]
+   ],
+   "towns": [
+    "Lithonia"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Upper Snapfinger Creek",
+   "reports": 1,
+   "slugs": [
+    "snapfinger-creek-ga"
+   ],
+   "how": "a water record already holds the name",
+   "points": [
+    [
+     33.79585,
+     -84.22969
+    ]
+   ],
+   "towns": [
+    "Clarkston"
+   ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  }
+ ]
+}

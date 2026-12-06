@@ -43,10 +43,11 @@ Records (one per overflow; the monthly rows of one overflow are one record)
   - volume: one month's row: its Estimated Month Volume as volume_gal (estimate_flag estimated); several months: the
     month figures are listed in volume_text and raw.months, volume_gal null (the reports give no total).
   - water: the Receiving Water cell as written (raw.receiving_water_as_written); a basin name is read as its creek
-    (BASINS: "Town" as Town Creek, "Cany" as Caney Creek ...; raw.receiving_water_reading says so, as ours) and placed
-    on that water only when one record of the name reaches Jackson (cd_report_common.place_on_area; the two
-    Mississippi records named Town Creek lie near Tupelo and Columbus, so a Jackson "Town" row is listed, not placed
-    there). Reached No (or FALSE): raw.reached_water false (colours no water, the water named is kept). N/A: no water.
+    (BASINS: "Town" as Town Creek, "Cany" as Cany Creek ...; raw.receiving_water_reading says so, as ours) and placed
+    on that water only when one record of the name reaches Jackson (cd_report_common.place_on_area; the
+    Mississippi records named Town Creek near Tupelo and Columbus and White Oak Creek west of Jackson never reach it,
+    while Jackson's own Town Creek, Cany Creek, White Oak Creek and Big Creek have their records since 2026-12-06,
+    data/waters-nhd.json). Reached No (or FALSE): raw.reached_water false (colours no water, the water named is kept). N/A: no water.
   - Line Ownership Private: the overflow came from a privately owned lateral; JXN Water reports it and says it is
     not responsible (discharger_id null, discharger_name says so).
   - published_at: the date on the report's cover (the earliest report that lists the overflow); source_updated_at:
@@ -109,7 +110,7 @@ BOX = (-90.345, 32.17, -90.05, 32.45)       # around the City of Jackson's sewer
 BACKFILL_FROM = "2024Q1"                    # the first report with the SSO Status column
 NEWEST = 2
 PARSER_VERSION = 1
-PLACE_VERSION = 1
+PLACE_VERSION = 2              # 2 (2026-12-06): new water records and aliases for the reports' streams; match again at once
 INDEX_EVERY_H = 6
 RETRY_H = 24
 ECHO_SHIFTS = (0, 5)        # hours EPA's naive start may run ahead of JXN Water's (see link_echo)
@@ -145,10 +146,12 @@ SPACED_MONTHS = "|".join(r"\s?".join(m) for m in C.MONTHS)       # pypdf may bre
 COVER_QUARTER = re.compile(rf"Quarter\s+End(?:ed|ing)\s+({SPACED_MONTHS})\s+(\d[\d ]*?)\s*,\s*(\d[\d ]{{3,5}})", re.I)
 COVER_DATE = re.compile(rf"\b({MONTHS})\s+(\d{{1,2}})\s*,\s*(\d{{4}})\b")
 # the Receiving Water column's creek basins, read as the water of that name in Jackson (ours; a name not here is used
-# as written). "Eastover" and "Bakers" name basins with no water of that name known to this reader.
+# as written). "Cany" is GNIS's own spelling of the creek of that basin (Cany Creek, GNIS 668051), which some reports
+# write "Caney". "Eastover" and "Bakers" name basins with no water of that name known to this reader: no stream named
+# Eastover in GNIS or NHD, and the one "Bakers" report lies downtown, away from Bakers Creek west of the city.
 BASINS = {"TOWN": "Town Creek", "TRAHON": "Trahon Creek", "HANGINGMOSS": "Hanging Moss Creek", "EUBANKS": "Eubanks Creek",
           "LYNCH": "Lynch Creek", "HARDY": "Hardy Creek", "WHITEOAK": "White Oak Creek", "THREEMILE": "Three Mile Creek",
-          "BELHAVEN": "Belhaven Creek", "CANY": "Caney Creek", "CANEY": "Caney Creek", "PURPLE": "Purple Creek",
+          "BELHAVEN": "Belhaven Creek", "CANY": "Cany Creek", "CANEY": "Cany Creek", "PURPLE": "Purple Creek",
           "PEARL": "Pearl River", "BOGUECHITTO": "Bogue Chitto Creek", "BIG": "Big Creek"}
 NO_WATER = {"NA", "N/A", "NONE", ""}
 DIRECTIONS = {"N", "S", "E", "W", "NORTH", "SOUTH", "EAST", "WEST"}

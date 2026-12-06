@@ -252,7 +252,7 @@ Mississippi (permits MS...; research/ms/report.md section 2.2; not live until da
   - Free text: descriptions name the manhole's or break's street address ('<number> <street> DR - <manhole no.>'),
     so MS is in FREE_TEXT_STATES and every free-text field gets the Illinois scrub.
   - The City of Jackson's reports (MS0024295, MS0044059, run by JXN Water) give a creek's name without 'Creek'
-    ('EUBANKS', 'HANGING MOSS ', 'TOWN'), and Meridian's (MS0020117) misspell its creeks three times ('OAKTIBEE
+    ('EUBANKS', 'HANGING MOSS ', 'TOWN', 'CANEY' for GNIS's Cany Creek), and Meridian's (MS0020117) misspell its creeks three times ('OAKTIBEE
     CREEK', 'OKATIBBEE CREED', 'SAWASHEE CREEK'). STATE_WATER_ALIASES reads such a name, for that permit only, as
     the NHD flowline of the name (USGS NHD large-scale flowlines, GNIS id and the lines' bbox in the table, checked
     2026-11-07), and only when the report's point lies within ALIAS_REACH_KM (3.5 km) of that bbox: in the
@@ -673,6 +673,9 @@ STATE_WATER_ALIASES = {"MS": {
     ("MS0024295", "lynch"): ("Lynch Creek", "00672967", (-90.2806, 32.2725, -90.1872, 32.3394)),
     ("MS0024295", "white oak"): ("White Oak Creek", "00679605", (-90.2005, 32.3641, -90.1270, 32.4497)),
     ("MS0024295", "hardy"): ("Hardy Creek", "00670914", (-90.2530, 32.2508, -90.2049, 32.2860)),
+    # Jackson's "Caney" basin is GNIS's Cany Creek (668051; the large-scale flowlines' bbox, checked 2026-12-06); the
+    # reports' points lie in it and JXN Water's own overflows of that basin drain to it (wave 5 follow-ups)
+    ("MS0024295", "caney"): ("Cany Creek", "00668051", (-90.2827, 32.2256, -90.1979, 32.2947)),
     ("MS0044059", "trahon"): ("Trahon Creek", "00678852", (-90.2825, 32.1780, -90.2399, 32.2570)),
     # Meridian's misspellings of its own creeks (its other reports spell them right)
     ("MS0020117", "oaktibee creek"): ("Okatibbee Creek", "00691590", (-88.8433, 32.1826, -88.7475, 32.6101)),

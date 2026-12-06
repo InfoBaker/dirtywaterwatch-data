@@ -37,7 +37,13 @@ Records (one per spill or overflow)
   - water: spills name a Receiving Stream or Waterbody and a Tributary ("Unnamed", "N/A" or a named stream): placed
     on the named tributary or else the stream, only when one record of that name reaches DeKalb County
     (cd_report_common.place_on_area; "Shoal Creek" and "Sugar Creek" name several Georgia records), else listed with
-    its place. Overflows: raw.reached_water false (the County's definition), no water.
+    its place. The County's streams that had no record (Stephenson, Corn and Swift creeks, Fowler Branch, North Fork
+    Nancy, Glenn, Morse and Johnson creeks) have NHD records since 2026-12-06, and its spellings of streams on file
+    ("Cobb Creek", "Lucky Shoal Creek", "Panthers Branch Creek", "Barbashela", "Upper Crooked Creek", "Lower" and
+    "Upper Snapfinger Creek") are their aliases (data/water-aliases.json), each checked against the reports'
+    addresses; the names with no stream of their own, or shared by two records (Crooked Creek), stay listed
+    (research/ga/receiving-waters-missing-dekalb.json). Overflows: raw.reached_water false (the County's definition),
+    no water.
   - Place: the address and city as written (outfall_name), the manhole id; DeKalb County.
   - One event, one record: a record of the same begin day and street as exactly one row of Georgia EPD's daily spill
     list for a DeKalb permit (ga-epd-spills events file, the previous run's; EPD's location read without the city,
@@ -90,7 +96,7 @@ BOX = (-84.36, 33.60, -84.02, 33.98)        # DeKalb County's extent (west, sout
 BACKFILL_FROM = "2023Q3"
 NEWEST = 2
 PARSER_VERSION = 1
-PLACE_VERSION = 1
+PLACE_VERSION = 2              # 2 (2026-12-06): new water records and aliases for the reports' streams; match again at once
 INDEX_EVERY_H = 6
 RETRY_H = 24
 ORD = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "first": 1, "second": 2, "third": 3, "fourth": 4}

@@ -70,7 +70,8 @@
   "ICW"
  ],
  "barbashela-creek-ga": [
-  "Babashela Creek"
+  "Babashela Creek",
+  "Barbashela"
  ],
  "begunn-creek-mi": [
   "Beguns Creek",
@@ -504,5 +505,24 @@
  "los-angeles-river-ca": [
   "L.A. River",
   "LA River"
+ ],
+ "cobbs-creek-ga": [
+  "Cobb Creek"
+ ],
+ "crooked-creek-decatur-ga": [
+  "Upper Crooked Creek"
+ ],
+ "fowler-branch-ga": [
+  "Fowler Branch Creek"
+ ],
+ "lucky-shoals-creek-ga": [
+  "Lucky Shoal Creek"
+ ],
+ "panthers-branch-ga": [
+  "Panthers Branch Creek"
+ ],
+ "snapfinger-creek-ga": [
+  "Lower Snapfinger Creek",
+  "Upper Snapfinger Creek"
  ]
 }
