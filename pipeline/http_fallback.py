@@ -42,6 +42,8 @@ API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
 TRIES = 3            # proxies of one tier tried after connection-phase failures (one, then up to two others)
 CANDIDATES = 25      # valid proxies of a plan read at discovery, from which TRIES are drawn
+MAX_HOSTS = 5000     # hosts a run gives a line or remembers as unreachable; beyond, the run goes on without either
+UNREACHABLE = 'no proxy connects, not retried again this run'
 DEFAULT_LIMIT = 300_000_000
 CHUNK = 64 * 1024
 _REQUESTS_GET = requests.get
@@ -107,6 +109,12 @@ def _kind(error):
 def _host(url):
     from common import url_host
     return url_host(url) or '[host]'
+
+
+def _valid_host(host):
+    """A host name fit for the public line and the broker's memory: letters, digits, dots and hyphens, at most 253
+    characters (a DNS name's limit)."""
+    return isinstance(host, str) and 0 < len(host) <= 253 and re.fullmatch(r'[a-zA-Z0-9.-]+', host) is not None
 
 
 def validate_url(url):
@@ -391,6 +399,8 @@ class ProxyState:
         self.blocked = set()
         self.refusals = {}
         self.announced = set()
+        self.announce_full = False
+        self.unreachable_at = {}   # host -> {tier: {attempt, ...}}: proxies that failed to connect to it this run
         self.warned = False
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
@@ -398,12 +408,41 @@ class ProxyState:
 
     def announce(self, host):
         """True the first time a host's fallback line is due in this run: one line per host per run, whatever later
-        requests to it meet."""
+        requests to it meet. Only a valid host name; at most MAX_HOSTS hosts, then one line says the run stops
+        announcing new ones."""
         with self.lock:
-            if host in self.announced:
+            if not _valid_host(host) or host in self.announced:
+                return False
+            if len(self.announced) >= MAX_HOSTS:
+                if not self.announce_full:
+                    self.announce_full = True
+                    print(f'fallback: {MAX_HOSTS} hosts reported this run; no line for further hosts', flush=True)
                 return False
             self.announced.add(host)
             return True
+
+    def unreachable(self, host):
+        """{tier: [attempt, ...]}: the proxies of each tier that failed to connect to the host this run."""
+        with self.lock:
+            return {tier: sorted(tries) for tier, tries in self.unreachable_at.get(host, {}).items()}
+
+    def no_connection(self, host, tier, attempt):
+        """Remember that the tier's proxy for this attempt failed to connect to the host (review 2026-12-06, P2-2).
+        True once per host: when this makes every proxy of every tier unreachable for it."""
+        with self.lock:
+            if (not _valid_host(host) or tier not in TIERS or isinstance(attempt, bool) or not isinstance(attempt, int)
+                    or not 0 <= attempt < TRIES):
+                return False
+            if host not in self.unreachable_at and len(self.unreachable_at) >= MAX_HOSTS:
+                return False
+            tiers = self.unreachable_at.setdefault(host, {})
+            before = self._all_unreachable(tiers)
+            tiers.setdefault(tier, set()).add(attempt)
+            return not before and self._all_unreachable(tiers)
+
+    def _all_unreachable(self, tiers):
+        counts = {tier: 1 + len(self.spares.get(tier) or []) for tier, address in self.proxies.items() if address}
+        return bool(counts) and all(set(range(n)) <= tiers.get(tier, set()) for tier, n in counts.items())
 
     def barrier(self, host, mark=False):
         with self.lock:
@@ -903,7 +942,7 @@ def _note_barrier(source_id, note):
 
 
 def _safe_host(host):
-    return host if isinstance(host, str) and re.fullmatch(r'[a-zA-Z0-9.-]+', host) else '[host]'
+    return host if _valid_host(host) else '[host]'
 
 
 class _Trace:
@@ -919,6 +958,7 @@ class _Trace:
         self.tiers = []      # [(tier, [outcome, ...])] in the order tried
         self.end = None      # 'read', or how it ended without one
         self.silent = False  # this request's verdict came from another engagement, which prints the host's line
+        self.unreachable = False  # this engagement found that no proxy of any tier connects to the host
 
     def tried(self, tier, outcome):
         if not self.tiers or self.tiers[-1][0] != tier:
@@ -943,20 +983,30 @@ class _Trace:
             parts[-1] += ' (read)'
         else:
             parts.append(self.end if self.end and self.end != 'read' else 'ended unread')
+        if self.unreachable:
+            parts.append(UNREACHABLE)
         return '; '.join(parts)
 
 
 def _report(shared, trace):
-    """Print the host's line once per run (shared through the broker; this process's own memory if it is lost)."""
-    if trace is None or trace.silent:
+    """Print the host's line once per run (shared through the broker; this process's own memory if it is lost, and
+    a host this process printed is never printed again, even when a recovered broker has not seen it: review
+    2026-12-06, P3). A host that is not a valid name of at most 253 characters is not announced. When an engagement
+    after the host's line finds that no proxy connects to the host, one short line says so (once: the broker's
+    no_connection answers True once per host)."""
+    if trace is None or trace.silent or not _valid_host(trace.host):
         return
     try:
         first = shared.announce(trace.host)
     except ProxyFetchError:
-        first = trace.host not in _announced_here
-    _announced_here.add(trace.host)
-    if first is True:
+        first = len(_announced_here) < MAX_HOSTS
+    first = first is True and trace.host not in _announced_here
+    if first:
+        if len(_announced_here) < MAX_HOSTS:
+            _announced_here.add(trace.host)
         print(trace.line(), flush=True)
+    elif trace.unreachable:
+        print(f'fallback: {trace.host} {UNREACHABLE}', flush=True)
 
 
 def _tunnel_status(error):
@@ -1143,8 +1193,11 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     source (a 403, a 202, another status) or a bot check ends the tier. Once a plain 403 is in hand (the direct answer
     or a tier's), a later tier's bot check becomes a barrier note that does not stop the host's direct reads, and the
     refusal is returned. Whenever the tiers end without a read once a plain 403 is in hand, whatever each tier
-    answered, outcome['refused'] is set ('' or the note) for the run's memory. A proxied 202 is never a read (AWS
-    WAF's challenge status; an accepted request is not a document). trace records each try for the host's line.
+    answered, outcome['refused'] is set ('' or the note) for the run's memory. A proxied 202 with an empty body is not
+    a read (AWS WAF's challenge answers so; one it labels is a bot check already); a 202 with a body is (review
+    2026-12-06, P2-1). A proxy that failed to connect to the host is not tried for it again in the run, so a tier none
+    of whose proxies connects is skipped, and a host no proxy connects to costs only its direct read (P2-2; shared
+    through the broker). trace records each try for the host's line.
     """
     trace = trace if trace is not None else _Trace(host, '')
     if not shared.available():
@@ -1154,7 +1207,10 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
         return refusal
     last_kind = None
     values = set()
-    tried = capped = False
+    tried = capped = skipped = False
+    unreachable = shared.unreachable(host)
+    unreachable = ({tier: set(tries) for tier, tries in unreachable.items() if isinstance(tries, (list, set, tuple))}
+                   if isinstance(unreachable, dict) else {})
     session_caller = isinstance(getattr(getter, '__self__', None), _REQUESTS_SESSION)
 
     def unread(note=''):
@@ -1165,6 +1221,9 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
 
     for tier in TIERS:
         for attempt in range(TRIES):
+            if attempt in unreachable.get(tier, ()):
+                skipped = True        # this proxy failed to connect to the host earlier in the run
+                continue
             address = shared.proxy(tier) if attempt == 0 else shared.proxy(tier, attempt)
             if not address:
                 break
@@ -1196,6 +1255,11 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                 last_kind = f'HTTP {received[-1]}' if received else _kind(e)
                 trace.tried(tier, _error_outcome(e, received))
                 if _connection_failure(e, received):
+                    try:
+                        if shared.no_connection(host, tier, attempt) is True:
+                            trace.unreachable = True
+                    except ProxyFetchError:
+                        pass
                     continue          # another proxy of this tier, then the next tier
                 if refusal is not None:
                     return unread()
@@ -1206,12 +1270,13 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                 if refusal is None:
                     refusal = _status_response(got, host)
                 break                 # a tier's answer is not retried within the tier: on to the next tier
-            if got.status_code >= 400 or got.status_code == 202:
+            empty_202 = got.status_code == 202 and not (got.content or b'').strip()
+            if got.status_code >= 400 or empty_202:
                 # Preserve status inspection (e.g. 404 ends paging) while bounding any raised error.
                 if refusal is not None:
                     return unread()
                 trace.finish('ended unread')
-                if got.status_code == 202:
+                if empty_202:
                     raise ProxyFetchError(f'HTTP 202 at {host}') from None
                 return _status_response(got, host)
             _remember_route(source_id, tier)
@@ -1220,7 +1285,9 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             trace.finish('read')
             return got
     if not tried:
-        trace.finish('not retried (byte cap reached)' if capped else 'not retried (no proxy tier available)')
+        trace.finish('not retried (byte cap reached)' if capped else
+                     'not retried (no proxy connected to this host earlier in the run)' if skipped else
+                     'not retried (no proxy tier available)')
     if refusal is not None:
         return unread()
     trace.finish('byte cap reached, ended unread' if capped else 'ended unread')

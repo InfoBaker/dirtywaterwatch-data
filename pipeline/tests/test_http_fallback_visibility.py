@@ -211,7 +211,8 @@ def test_three_tries_per_tier_after_connection_failures(tiers, capsys):
     assert common.http_get(URL, get=get).status_code == 403
     assert routes(get) == ['direct', '18888', '18890', '18891', '18889', '18892', '18893']
     assert lines(capsys) == [LINE + 'plain 403; proxy-datacenter no connection (timeout) x3; '
-                             'proxy-isp no connection (timeout) x3; ended unread']
+                             'proxy-isp no connection (timeout) x3; ended unread; '
+                             'no proxy connects, not retried again this run']
     later = getter(response(403, PLAIN_403), response())
     assert common.http_get(URL, get=later).status_code == 403 and later.call_count == 1   # the memory still holds
 
@@ -508,3 +509,170 @@ def test_the_session_ends_with_the_feed(tiers, monkeypatch, tmp_path):
             'session cookie at dataviewers.tdec.tn.gov is never sent through a proxy')
         common.http_get(TDEC + ':1234567890123:CSV::::', get=session.get, source_id='tn-a')
     assert h.take_barriers('tn-a') == []     # the session the earlier feed opened ended with its write
+
+
+# ------------------------------------------------------------------ review 2026-12-06 (gpt-6-luna): fix round
+
+# P2-1: a proxied 202 is not a read only when it is a recognized challenge or its body is empty.
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_a_proxied_202_challenge_is_a_bot_check(tiers, capsys, first):
+    h, state = tiers
+    head = response(403, PLAIN_403) if first == 'direct-403' else requests.ConnectTimeout()
+    get = getter(head, response(202, b'', {'x-amzn-waf-action': 'challenge'}), response())
+    if first == 'direct-403':
+        assert common.http_get(URL, get=get, source_id='tn-test') is head
+        assert h.take_barriers('tn-test') == ['bot check at agency.example.gov']
+    else:
+        with pytest.raises(h.BotCheck):
+            common.http_get(URL, get=get)
+    assert routes(get) == ['direct', '18888']
+    assert lines(capsys)[0].endswith('proxy-datacenter bot check; ended unread')
+
+
+@pytest.mark.parametrize('body', [b'', b' \r\n'])
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_a_proxied_202_with_an_empty_body_is_not_a_read(tiers, capsys, first, body):
+    h, state = tiers
+    head = response(403, PLAIN_403) if first == 'direct-403' else requests.ConnectTimeout()
+    get = getter(head, response(202, body), response())
+    if first == 'direct-403':
+        assert common.http_get(URL, get=get, source_id='tn-test') is head
+    else:
+        with pytest.raises(h.ProxyFetchError, match='HTTP 202 at agency.example.gov'):
+            common.http_get(URL, get=get, source_id='tn-test')
+    assert routes(get) == ['direct', '18888'] and h.take_route('tn-test') is None
+    assert lines(capsys)[0].endswith('proxy-datacenter HTTP 202; ended unread')
+
+
+@pytest.mark.parametrize('first', ['direct-403', 'no-connection'])
+def test_a_proxied_202_with_a_body_is_read(tiers, capsys, first):
+    h, state = tiers
+    head = response(403, PLAIN_403) if first == 'direct-403' else requests.ConnectTimeout()
+    get = getter(head, response(202, b'{"status": "queued", "rows": []}'), response())
+    got = common.http_get(URL, get=get, source_id='tn-test')
+    assert got.status_code == 202 and got.content == b'{"status": "queued", "rows": []}'
+    assert routes(get) == ['direct', '18888'] and h.take_route('tn-test') == 'proxy-datacenter'
+    assert lines(capsys)[0].endswith('proxy-datacenter HTTP 202 (read)')
+
+
+# P2-2: a per-run memory of proxies that failed to connect, per host and tier, shared through the broker.
+def test_a_second_request_to_a_down_host_makes_no_proxied_tries(tiers, monkeypatch, capsys):
+    h, state = tiers
+    sleeps = []
+    monkeypatch.setattr(h.time, 'sleep', sleeps.append)
+    first = getter(*[requests.ConnectTimeout()] * 7)
+    with pytest.raises(h.ProxyFetchError, match='timeout at agency.example.gov'):
+        common.http_get(URL, get=first)
+    assert len(routes(first)) == 7 and sleeps == [2] * 6           # the first request's cost, as built
+    for answer in (requests.ConnectTimeout(), response(403, PLAIN_403)):
+        later = getter(answer, response(), response())
+        if isinstance(answer, Exception):
+            with pytest.raises(requests.Timeout):                 # the direct error, as with no proxy at all
+                common.http_get(URL + '?page=2', get=later)
+        else:
+            assert common.http_get(URL, get=later).status_code == 403
+        assert routes(later) == ['direct']                       # no proxied try, no pause
+    assert sleeps == [2] * 6
+    assert lines(capsys) == [LINE + 'no connection (timeout); proxy-datacenter no connection (timeout) x3; '
+                             'proxy-isp no connection (timeout) x3; ended unread; '
+                             'no proxy connects, not retried again this run']
+    other = getter(requests.ConnectTimeout(), response())
+    assert common.http_get('https://other.example.gov/x', get=other).status_code == 200   # memory is per host
+
+
+def test_a_proxy_that_failed_to_connect_is_not_tried_again_for_the_host(tiers):
+    h, state = tiers
+    first = getter(response(403, PLAIN_403), requests.ConnectTimeout(), response(body=b'read'))
+    assert common.http_get(URL, get=first).content == b'read'
+    assert routes(first) == ['direct', '18888', '18890']
+    later = getter(response(403, PLAIN_403), response(body=b'read'))
+    assert common.http_get(URL, get=later).content == b'read'
+    assert routes(later) == ['direct', '18890']                  # straight to the proxy that connected
+    assert state.unreachable('agency.example.gov') == {'proxy-datacenter': [0]}
+
+
+def test_a_tier_none_of_whose_proxies_connects_is_skipped(tiers, capsys):
+    h, state = tiers
+    first = getter(requests.ConnectTimeout(), *[requests.ConnectTimeout()] * 3, response(body=b'read'))
+    assert common.http_get(URL, get=first).content == b'read'
+    later = getter(requests.ConnectTimeout(), response(body=b'read'))
+    assert common.http_get(URL, get=later).content == b'read'
+    assert routes(later) == ['direct', '18889']                  # the data-centre tier is skipped
+    assert lines(capsys) == [LINE + 'no connection (timeout); proxy-datacenter no connection (timeout) x3; '
+                             'proxy-isp HTTP 200 (read)']
+
+
+def test_a_host_found_unreachable_after_its_line_says_so_once(tiers, capsys):
+    h, state = tiers
+    first = getter(requests.ConnectTimeout(), *[requests.ConnectTimeout()] * 3, response(body=b'read'))
+    common.http_get(URL, get=first)
+    second = getter(requests.ConnectTimeout(), *[requests.ConnectTimeout()] * 3)
+    with pytest.raises(h.ProxyFetchError):
+        common.http_get(URL, get=second)
+    assert routes(second) == ['direct', '18889', '18892', '18893']
+    third = getter(requests.ConnectTimeout())
+    with pytest.raises(requests.Timeout):
+        common.http_get(URL, get=third)
+    assert lines(capsys) == [LINE + 'no connection (timeout); proxy-datacenter no connection (timeout) x3; '
+                             'proxy-isp HTTP 200 (read)',
+                             LINE + 'no proxy connects, not retried again this run']
+
+
+def test_the_connection_memory_is_shared_through_the_broker(tiers):
+    from proxy_run import connect, serve
+    import tempfile
+    from pathlib import Path
+    h, state = tiers
+    with tempfile.TemporaryDirectory(dir='/tmp') as directory:
+        with serve(state, Path(directory) / 'proxy.sock'):
+            first, second = (connect(str(Path(directory) / 'proxy.sock')) for _ in range(2))
+            assert first.unreachable('agency.example.gov') == {}
+            done = [first.no_connection('agency.example.gov', tier, n) for tier in h.TIERS for n in range(3)]
+            assert done == [False] * 5 + [True]                  # True once: every proxy of every tier
+            assert second.no_connection('agency.example.gov', 'proxy-isp', 2) is False
+            assert second.unreachable('agency.example.gov') == {'proxy-datacenter': [0, 1, 2], 'proxy-isp': [0, 1, 2]}
+            assert second.no_connection('agency.example.gov', 'proxy-residential', 0) is False
+            assert second.no_connection('bad host', 'proxy-isp', 0) is False
+            assert second.unreachable('other.example.gov') == {}
+            h._state = second
+            later = getter(requests.ConnectTimeout(), response())
+            with pytest.raises(requests.Timeout):
+                common.http_get(URL, get=later)
+            assert routes(later) == ['direct']
+
+
+def test_the_connection_memory_is_bounded(tiers, monkeypatch):
+    h, state = tiers
+    monkeypatch.setattr(h, 'MAX_HOSTS', 1)
+    assert state.no_connection('one.example.gov', 'proxy-isp', 0) is False
+    assert state.no_connection('two.example.gov', 'proxy-isp', 0) is False
+    assert state.unreachable('one.example.gov') == {'proxy-isp': [0]} and state.unreachable('two.example.gov') == {}
+
+
+# P3: no second line after a transient broker error; oversized hosts; a bounded announced set.
+def test_a_recovered_broker_does_not_print_a_host_twice(tiers, capsys):
+    h, state = tiers
+    broker = Mock(wraps=state)
+    broker.announce.side_effect = [h.ProxyFetchError('proxy service unavailable'), True, True]
+    h._state = broker
+    for _ in range(3):
+        common.http_get(URL, get=getter(response(403, PLAIN_403), response()))
+    assert lines(capsys) == [LINE + 'plain 403; proxy-datacenter HTTP 200 (read)']
+
+
+def test_a_host_longer_than_253_characters_is_not_announced(tiers, capsys):
+    h, state = tiers
+    host = '.'.join(['a' * 63] * 4) + '.gov'                     # 259 characters
+    url = f'https://{host}/reports.csv'
+    get = getter(response(403, PLAIN_403, url=url), response(url=url))
+    assert common.http_get(url, get=get).status_code == 200
+    assert lines(capsys) == []
+    assert state.announce(host) is False and state.announce('bad host\n') is False
+    assert h._safe_host(host) == '[host]' and h._safe_host('a' * 253) == 'a' * 253
+
+
+def test_the_announced_set_is_bounded_with_one_line(tiers, monkeypatch, capsys):
+    h, state = tiers
+    monkeypatch.setattr(h, 'MAX_HOSTS', 2)
+    assert [state.announce(f'h{n}.example.gov') for n in range(4)] == [True, True, False, False]
+    assert capsys.readouterr().out == 'fallback: 2 hosts reported this run; no line for further hosts\n'
