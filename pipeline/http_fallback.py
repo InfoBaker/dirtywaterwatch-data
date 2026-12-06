@@ -204,6 +204,11 @@ _BOT = re.compile(
 # _cf_chl_opt, cf-chl- and its orchestrate script); Incapsula's interstitial loads that resource in an iframe,
 # which an ordinary page does not, so the iframe is a gate at any page size.
 _INCAPSULA_GATE = re.compile(rb'<iframe\b[^>]*\bsrc\s*=\s*["\']?[^"\'\s>]*/_Incapsula_Resource', re.I | re.S)
+# The verification page of Orrville's and Wooster's archive hosts (2026-11-29; review 2026-11-30): the title "One
+# moment, please...", the text "Please wait while your request is being verified..." and a script that reloads the
+# page. A gate only together, on a small complete page (its text outside scripts at most 40 words): either alone, or
+# the words quoted on an ordinary page, is not.
+_WAIT = re.compile(rb'please wait while your request is being verified', re.I)
 
 
 class _ChallengePage(HTMLParser):
@@ -262,6 +267,13 @@ def _bot(response, body=b'', *, complete=True):
             or headers.get('x-amzn-waf-action', '').lower() in {'challenge', 'captcha'}
             or gate or bool(_BOT.search(body))):
         return True
+    if complete and _WAIT.search(body):
+        page = _ChallengePage()
+        page.feed(body.decode('utf-8', errors='replace'))
+        text = ' '.join(' '.join(page.outside).split())
+        if (page.title and re.match(r'\s*one moment,\s*please\b', page.title[0], re.I)
+                and _WAIT.search(text.encode()) and len(text.split()) <= 40):
+            return True
     # Explicit gate titles plus widgets remain recognizable in a prefix; dominance needs a complete page.
     if not re.search(rb'captcha|turnstile|challenge-form', body, re.I):
         return False

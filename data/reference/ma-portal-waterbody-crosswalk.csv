@@ -75,8 +75,11 @@ WARE RIVER,ware-river-ma,high,
 AGAWAM RIVER,agawam-river-ma,high,Wareham
 PLYMOUTH HARBOR,plymouth-harbor-ma,high,
 COHASSET COVE,cohasset-harbor-ma,medium,
-TOWN RIVER,town-river-ma,medium,Bridgewater
-WEST RIVER,west-river-ma,medium,Upton
+TOWN RIVER,,none,"a name two waters carry (West Bridgewater and Bridgewater's, Quincy's): placed only by the reporting town's row below"
+TOWN RIVER@BRIDGEWATER,town-river-ma,medium,the Town River of West Bridgewater and Bridgewater
+TOWN RIVER@WEST BRIDGEWATER,town-river-ma,medium,the Town River of West Bridgewater and Bridgewater
+WEST RIVER,,none,a common name: placed only by the reporting town's row below
+WEST RIVER@UPTON,west-river-ma,medium,Upton's West River (the record's towns)
 TEN MILE RIVER,,none,Attleboro/North Attleborough - no slug
 THREE MILE RIVER,,none,no slug
 NEMASKET RIVER,,none,no slug

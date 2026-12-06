@@ -567,3 +567,40 @@ def test_review_p2_5_a_carried_record_gains_its_sheet_link(beaches):
     recs, _ = F.build(FEED.replace(m.group(0), ""), T2, first, _sheet(beaches), beaches)
     kp = next(r for r in recs if r["raw"]["beach"] == "King Park Beach")
     assert kp["duplicate_of"] == "ri-ridoh-beaches:king-park-beach:newport:2026-08-13"
+
+
+# ---- 2026-11-29: DEM wrote "CLOSED Noon 11/27" in Point Judith Pond's status cell (refresh 46313967645: "PARTIAL 1
+# row(s) unread"; the page as read on 2026-11-29 has the same table form with Updated 11/27/2026)
+
+PJ_CLOSED = '<h5 class="text-align-center">CLOSED&nbsp;</h5>'
+PAGE_1129 = edit(edit(PAGE, PJ_CLOSED, '<h5 class="text-align-center">CLOSED Noon 11/27</h5>'),
+                 "Updated 11/7/2026", "Updated 11/27/2026")
+T29 = "2026-11-29T23:45:00Z"
+
+
+def test_closed_with_the_time_dem_closed_it_is_a_closure_and_keeps_that_time_as_dems():
+    recs, meta = D.build(PAGE_1129, T29, [])
+    assert meta["unread"] == []
+    pj = by_codes(recs)[("10PJ-N", "10PJ-E")]
+    assert pj["status"] == "advisory_active" and pj["raw"]["status_text"] == "CLOSED Noon 11/27"
+    assert pj["raw"]["closed_time"] == {"text": "Noon 11/27", "at": "2026-11-27T12:00:00-05:00", "precision": "hour",
+                                        "basis": D.CLOSED_TIME_BASIS}
+    assert pj["started_at"] == T29 and pj["time_precision"] == "poll"       # the start rule is unchanged
+    # words after CLOSED that are not a time stay unread
+    for words in ("CLOSED pending results", "CLOSED Noon 11/27 unless rain", "CLOSED 11/27 or later"):  # invented
+        recs, meta = D.build(edit(PAGE, PJ_CLOSED, f'<h5 class="text-align-center">{words}</h5>'), T1, [])
+        assert [u["reason"] for u in meta["unread"]] == ["a status the reader does not take (not CLOSED or OPEN)"], words
+
+
+def test_an_unread_row_fails_three_runs_then_stands_and_health_stays_false(run_dem):
+    page = edit(PAGE, PJ_CLOSED, '<h5 class="text-align-center">PENDING</h5>')                    # invented
+    stamps = ["2026-11-16T14:00:00Z", "2026-11-16T15:00:00Z", "2026-11-16T16:00:00Z", "2026-11-16T17:00:00Z"]
+    codes = [run_dem(page, s) for s in stamps]
+    assert [c for c, _ in codes] == [1, 1, 0, 0]
+    doc = codes[-1][1]
+    assert doc["ok"] is False and doc["meta"]["gap_ledger"]["areas-10pj-e-10pj-n"]["runs"] == 4
+    (b,) = doc["meta"]["barriers"]
+    assert b["barrier"] == "status in a wording we do not read yet" and b["items"][0]["first_seen"] == stamps[0]
+    # read again: the gap leaves the ledger and the run is healthy
+    code, doc = run_dem(PAGE, "2026-11-16T18:00:00Z")
+    assert code == 0 and doc["ok"] and doc["meta"]["barriers"] == [] and doc["meta"]["gap_ledger"] == {}

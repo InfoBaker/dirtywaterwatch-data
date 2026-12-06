@@ -22,6 +22,14 @@ Reading the PDF (pypdf, layout text)
   every table is one of the two under its own district name, every row's cells are read with confidence, and the
   rows read for each district equal the number its own summary gives (raw.layout_check); a report that fails is
   listed in meta.failed_checks and makes none of its rows records, so a misread table never reaches the site.
+  The gallons column is headed "Amt. Gals", or "Gals" alone (Report 91's North table). Rows listed below the
+  City-Parish's note that they were left off an earlier quarter's report ("NOTE: The two overflows below from 12/2025
+  were inadvertently left off the 4th Qtr. 2025 Report", Report 97) are kept as records (raw.late_report_note) and
+  not counted against the summary, which counts the quarter's own: they must be dated before the quarter, and as many
+  as the note says when it gives a number.
+  Exit code: a report that fails its check stays pending (health false) and is a gap counted in meta.gap_ledger
+  (ingest/standing_gaps.py) and listed in meta.barriers; the run exits 1 while the failure is new and 0 once the same
+  report has failed with the same cause in three consecutive runs. An index that cannot be read exits 1.
 
 Records
   One per table row: event_type sso (a discharge from the collection system), status unknown (the table gives no end:
@@ -29,8 +37,13 @@ Records
   unresolved.day_start_caution gives the site's caution for 72 hours from the start of that day), published_at the
   report's issue date, volume_gal the gallons given; waterbody_text the receiving water as written, except 'None',
   which the City gives when no water was reached or named: such a row is kept, with its parish and permit, and
-  placed on no water (never at the plant's point, never geocoded). source_record_id 'r<report>-<permit>-<date>-<n>'
-  (n the row's order on that date in that table). The Action, Prevention and laboratory columns are not kept.
+  placed on no water (never at the plant's point, never geocoded). source_record_id (assign_ids, kept with the row in
+  the state as rid) follows the row's own content, never its place in the table: 'r<report>-<permit>-<date>-1' for
+  the only row of its permit and date, else 'r<report>-<permit>-<date>-<water>' ('none' when no water is named;
+  '-2', '-3' for rows sharing that water, in the order of their cause and gallons). An id saved before stays with the
+  row whose content matches (the same water, then cause and gallons; a lone row of its date corrected); ids published
+  before 2026-11-30 ('r<report>-<permit>-<date>-<n>', n the row's order on that date) are kept as saved. The Action,
+  Prevention and laboratory columns are not kept.
   The Cause is read only as one of the tables' own cause phrases (CAUSE) found on the row's lines, else null.
   Privacy: the Address cell is a street location, often a house: it is never kept (its cell runs into the Cause cell
   in the layout text, so it cannot be cut reliably, and the parish places nothing anyway); no free text of the row is
@@ -43,8 +56,8 @@ Cadence and lag
   SHA-256 and every read (attempts). A report is fetched when its number is new or its address changed, and the
   newest two again every REREAD_DAYS (an amended copy at the same address); --refresh reads all again. Each read
   keeps PARSER_VERSION: a report no read of which was made by the current parser is fetched and read again on the
-  next ordinary run (parsed_by_older), and its rows replace the earlier ones under the same ids (the ids are built
-  from the report, permit, date and order, which a corrected read of the same table does not change). A copy that
+  next ordinary run (parsed_by_older), and its rows replace the earlier ones under the same ids (each new row takes
+  the saved id of the earlier row whose content it matches, assign_ids). A copy that
   fails the layout check never replaces an accepted one: the accepted copy stays and the run is ok=False, naming it.
   Every failed read (a fetch error, a failed check, a failed amendment) stays in state 'pending' (meta.pending) until a
   read of that report succeeds: each run is ok=False while anything is pending (last_ok_at does not advance), and a
@@ -73,6 +86,7 @@ import common
 from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_detail, error_text
+from ingest import standing_gaps as G
 from ingest import wv_la_privacy
 
 SOURCE_ID = "la-baton-rouge-quarterly"
@@ -92,6 +106,15 @@ SUMMARY = re.compile(r"(North|South)\s+Plant\s*-\s*(LA\d{7})\s*AI\s*#\s*(\d+)\s+
 ISSUED = re.compile(r"Issued:\s*([A-Z][a-z]+ \d{1,2}, \d{4})")
 PERIOD = re.compile(r"(\d{2}/\d{2}/\d{4})\s+To\s+(\d{2}/\d{2}/\d{4})")
 COLUMNS = ("Date", "Address", "Cause", "Action", "Prevention", "Rec. Waters", "Amt. Gals", "PS")
+# a column's other heading in some tables: Report 91's North table heads the gallons "Gals"
+HEADER_ALIASES = {"Amt. Gals": re.compile(r"(?<![\w.])Gals\b")}
+# the City-Parish's note above rows that belong to an earlier quarter's report (Report 97, July 2026), one sentence
+LATE_NOTE = re.compile(r"\bNOTE:\s*The\s+(?:(?P<n>one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+)?"
+                       r"(?:overflows?|discharges?)\s+below\b[^.]*?\bleft\s+off\s+the\b.{0,60}?\bReport\b", re.I)
+NUMBER_WORDS = {w: i for i, w in enumerate(("one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                                            "ten"), start=1)}
+LATE_BASIS = ("listed in this report below the City-Parish's note that it was left off an earlier quarter's report; "
+              "not counted in this report's summary")
 # the summary's own Total line (the four counts added); checked against their sum
 SUMMARY_TOTAL = re.compile(r"^\s*Total\s+(\d+)\s*$", re.M)
 # a line that ends a row's block: the table's legend, the page footer
@@ -101,7 +124,9 @@ UNKNOWN_GALLONS = re.compile(r"Unknown|Unk\.?|N/?A|TBD", re.I)      # the City's
 # the parser's version, kept with each report it reads: a report read by an older version is read again on the next
 # run (due), and its rows replace the earlier ones under the same ids. 2: the gallons and the receiving water read
 # over the whole row block (Report 93's layout), one figure in the Amt. Gals column required, the summary's Total.
-PARSER_VERSION = 2
+# 3 (2026-11-29): a gallons column headed "Gals" (Report 91) and the rows below a note that they were left off an
+# earlier report (Report 97); every report is fetched and read once more.
+PARSER_VERSION = 3
 # the Cause column's words, as the tables write them; a cause is read only when one of these is found on the row's
 # lines (the Address and Cause cells run together in the layout text, so the cell is not cut by position)
 CAUSE = re.compile(r"Blockage\s*-\s*(?:Collection|Service)\s+Lines?|Grease(?:\s+and\s+Debris)?|Debris\s+and\s+Rags"
@@ -121,12 +146,18 @@ def pdf_pages(content: bytes) -> list[str]:
 
 
 def _columns(header: str) -> dict[str, int] | None:
-    cols = {}
+    cols, widths = {}, {}
     for c in COLUMNS:
-        i = header.find(c)
+        i, width = header.find(c), len(c)
+        if i < 0 and c in HEADER_ALIASES and (m := HEADER_ALIASES[c].search(header)):
+            i, width = m.start(), len(m.group(0))
         if i < 0:
             return None
         cols[c] = i
+        if width != len(c):
+            widths[c] = width
+    if widths:
+        cols["_widths"] = widths        # a heading in its other form: its own width parts the columns
     return cols
 
 
@@ -134,9 +165,10 @@ def _cell(line: str, cols: dict, name: str) -> str:
     """The text of one column on a line: the chunks (runs split by two or more spaces) whose start lies between the
     midpoints that part this column's header from its neighbours' (the cells are centred under wide headers)."""
     names = list(COLUMNS)
+    width = (cols.get("_widths") or {}).get
     i = names.index(name)
-    lo = (cols[names[i - 1]] + len(names[i - 1]) + cols[name]) / 2 if i else -1
-    hi = (cols[name] + len(name) + cols[names[i + 1]]) / 2 if i + 1 < len(names) else 10 ** 6
+    lo = (cols[names[i - 1]] + width(names[i - 1], len(names[i - 1])) + cols[name]) / 2 if i else -1
+    hi = (cols[name] + width(name, len(name)) + cols[names[i + 1]]) / 2 if i + 1 < len(names) else 10 ** 6
     out = [m.group(0) for m in re.finditer(r"\S+(?: \S+)*", line) if lo <= m.start() < hi]
     return " ".join(out).strip()
 
@@ -160,7 +192,7 @@ def _runs(cells: dict[int, str]) -> list[tuple[int, int, str]]:
 
 
 def read_rows(lines: list[str], cols: dict, head: int, anchors: list[int], district: dict,
-              page: int) -> tuple[list[dict], list[str]]:
+              page: int, late_from: int | None = None) -> tuple[list[dict], list[str]]:
     """The rows of one table page, and what could not be read with confidence.
 
     The reports print a row's cells in one of two layouts: the receiving water and the gallons centred on the date
@@ -230,6 +262,8 @@ def read_rows(lines: list[str], cols: dict, head: int, anchors: list[int], distr
         g, gt = gallons[a]
         row = {"date": dates[a], "cause": " ".join(cm.group(0).split()) if cm else None,
                "receiving_water": w, "gallons": g, "gallons_text": gt, "page": page, **district}
+        if late_from is not None and a > late_from:
+            row["late"] = True          # below the note that these rows were left off an earlier report
         if withheld:
             row["receiving_water_withheld"] = withheld
         out.append(row)
@@ -245,6 +279,7 @@ def parse_report(pages: list[str]) -> dict:
     unreadable: list[str] = []
     totals: list[int] = []
     district = None
+    notes: dict[str, list] = {}          # permit -> the late-row notes of its table: [stated count or None, ...]
     for pi, text in enumerate(pages):
         if issued is None and (m := ISSUED.search(text)):
             issued = datetime.strptime(m.group(1), "%B %d, %Y").date().isoformat()
@@ -261,10 +296,17 @@ def parse_report(pages: list[str]) -> dict:
         cols = None
         head = None
         anchors: list[int] = []
+        late_from = -1 if district and notes.get(district["permit"]) else None   # a note on an earlier page
         for i, ln in enumerate(lines):
             if (m := HEADING.search(ln)):
                 district = {"name": m.group(1).title(), "permit": m.group(2).upper(), "ai": m.group(3)}
                 tables.append(dict(district))
+                late_from = None
+            if district and (m := LATE_NOTE.search(" ".join(ln.split()))):
+                n = m.group("n")
+                notes.setdefault(district["permit"], []).append(
+                    None if n is None else NUMBER_WORDS.get(n.lower()) or int(n))
+                late_from = i if late_from is None else late_from
             if period is None and (m := PERIOD.search(ln)):
                 period = [datetime.strptime(x, "%m/%d/%Y").date().isoformat() for x in m.groups()]
             if cols is None and "Rec. Waters" in ln and "Address" in ln:
@@ -273,15 +315,27 @@ def parse_report(pages: list[str]) -> dict:
                 anchors.append(i)
         if not cols or not district:
             continue
-        rows_here, problems_here = read_rows(lines, cols, head, anchors, district, pi + 1)
+        rows_here, problems_here = read_rows(lines, cols, head, anchors, district, pi + 1, late_from)
         rows += rows_here
         unreadable += problems_here
     check = {}
     for p in sorted(set(summary) | set(DISTRICTS) | {r["permit"] for r in rows}):
         s = summary.get(p) or {}
-        read = sum(1 for r in rows if r["permit"] == p)
+        read = sum(1 for r in rows if r["permit"] == p and not r.get("late"))
         check[p] = {"read": read, "summary_collection": s.get("collection"), "summary_plant": s.get("plant")}
+        late = [r for r in rows if r["permit"] == p and r.get("late")]
+        if late:
+            check[p]["late"] = len(late)
     problems = layout_problems(summary, rows, tables, totals)
+    per = period or []
+    for p, stated in sorted(notes.items()):
+        late = [r for r in rows if r["permit"] == p and r.get("late")]
+        if None not in stated and sum(stated) != len(late):
+            problems.append(f"{DISTRICTS.get(p, p)}: the note above the late rows gives {sum(stated)}, "
+                            f"{len(late)} rows read below it")
+        if len(per) == 2 and any(r["date"] >= per[0] for r in late):
+            problems.append(f"{DISTRICTS.get(p, p)}: a row below the note of rows left off an earlier report is dated "
+                            "in this report's quarter")
     if unreadable:
         problems.append(f"{len(unreadable)} table cells not read with confidence ("
                         + "; ".join(unreadable[:5]) + ("; ..." if len(unreadable) > 5 else "") + ")")
@@ -314,16 +368,117 @@ def layout_problems(summary: dict, rows: list[dict], tables: list[dict], totals:
     return out
 
 
+def _norm(text) -> str:
+    return " ".join(str(text or "").split()).lower()
+
+
+def _water_key(row: dict) -> str:
+    w = _norm(row.get("receiving_water"))
+    return "none" if w in NO_WATER else w
+
+
+def legacy_ids(number, rows: list[dict]) -> list[str]:
+    """The ids rows were published under before 2026-11-30: 'r<report>-<permit>-<date>-<n>', n the row's order on
+    that date in that table. Used only for rows saved with no id of their own (a state written before then), so the
+    ids already published stay as they are."""
+    seen: dict = {}
+    out = []
+    for r in rows:
+        k = (r["permit"], r["date"])
+        seen[k] = seen.get(k, 0) + 1
+        out.append(f"r{number}-{r['permit']}-{r['date']}-{seen[k]}")
+    return out
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "none"
+
+
+def assign_ids(number, rows: list[dict], saved: list[tuple[str, dict]]) -> None:
+    """Give each row of an accepted copy its id (row['rid']) from its own content, never from its place in the table
+    (review 2026-11-30, P2: a copy listing one date's rows in another order moved the ids between waters).
+
+    saved: (id, row) pairs of the rows saved before for this report (the accepted copy in the state, else the
+    previous events file's records). A row keeps a saved id when its content matches, in three passes over the rows
+    not yet matched: the same permit, date, receiving water, cause and gallons (rows identical in all of these are
+    paired in order: swapping them changes nothing shown); the same permit, date and water (a corrected cause or
+    figure, paired in order); the same permit and date when exactly one row on each side is left (a corrected water).
+    Any other row takes a new id: 'r<report>-<permit>-<date>-1' when it is the only row of its permit and date in the
+    copy, else 'r<report>-<permit>-<date>-<water>' ('none' when the City names no water), with '-2', '-3' for rows
+    sharing that water, in the order of their cause and gallons. A saved id is never given to another row."""
+    keys = (lambda r: (r["permit"], r["date"], _water_key(r), _norm(r.get("cause")), _norm(r.get("gallons_text"))),
+            lambda r: (r["permit"], r["date"], _water_key(r)),
+            lambda r: (r["permit"], r["date"]))
+    ids: list[str | None] = [None] * len(rows)
+    left = list(saved)
+    for level, key in enumerate(keys):
+        olds: dict = {}
+        for rid, r in left:
+            olds.setdefault(key(r), []).append(rid)
+        used = set()
+        for i, r in enumerate(rows):
+            if ids[i] is not None:
+                continue
+            cands = olds.get(key(r)) or []
+            if level == 2:
+                news = [j for j, x in enumerate(rows) if ids[j] is None and key(x) == key(r)]
+                if len(news) != 1 or len(cands) != 1:
+                    continue
+            if cands:
+                ids[i] = cands.pop(0)
+                used.add(ids[i])
+        left = [(rid, r) for rid, r in left if rid not in used]
+    taken = {rid for rid, _ in saved} | {x for x in ids if x}
+    per_day: dict = {}
+    for r in rows:
+        per_day[(r["permit"], r["date"])] = per_day.get((r["permit"], r["date"]), 0) + 1
+    fresh = sorted((i for i in range(len(rows)) if ids[i] is None),
+                   key=lambda i: (_norm(rows[i].get("cause")), _norm(rows[i].get("gallons_text")), i))
+    for i in fresh:
+        r = rows[i]
+        base = f"r{number}-{r['permit']}-{r['date']}"
+        by_water = f"{base}-{_slug(_water_key(r))}"
+        cands = ([f"{base}-1"] if per_day[(r["permit"], r["date"])] == 1 else []) + [by_water]
+        n = 1
+        while all(c in taken for c in cands):
+            n += 1
+            cands = [f"{by_water}-{n}"]
+        ids[i] = next(c for c in cands if c not in taken)
+        taken.add(ids[i])
+    for r, rid in zip(rows, ids):
+        r["rid"] = rid
+
+
+def saved_rows(rep: dict | None) -> list[tuple[str, dict]]:
+    """(id, row) for the rows of an accepted copy kept in the state (ids saved before 2026-11-30 are the order ids)."""
+    if not rep or not rep.get("layout_ok"):
+        return []
+    rows = rep.get("rows") or []
+    legacy = legacy_ids(rep.get("number"), rows)
+    return [(r.get("rid") or legacy[i], r) for i, r in enumerate(rows)]
+
+
+def saved_from_records(records: list, number) -> list[tuple[str, dict]]:
+    """(id, row) for the previous events file's records of one report: the ids published, with the content they were
+    made from (permit, date, water, cause and gallons as given)."""
+    out = []
+    for r in records or []:
+        raw = (r or {}).get("raw") or {} if isinstance(r, dict) else {}
+        if str(raw.get("report")) != str(number) or not r.get("source_record_id"):
+            continue
+        out.append((r["source_record_id"], {"permit": r.get("npdes_permit"), "date": str(r.get("started_at"))[:10],
+                                            "receiving_water": raw.get("receiving_water_as_given"),
+                                            "cause": raw.get("cause"), "gallons_text": raw.get("gallons_as_given")}))
+    return out
+
+
 def records(state: dict) -> list[dict]:
     out = []
     for _, rep in sorted(migrate(state).get("reports", {}).items(), key=lambda kv: kv[1].get("number") or 0):
         if not rep.get("layout_ok"):
             continue
         url = rep.get("url")
-        seen: dict = {}
         for r in rep["rows"]:
-            k = (r["permit"], r["date"])
-            seen[k] = seen.get(k, 0) + 1
             water = r.get("receiving_water")
             named = water and water.strip().lower() not in NO_WATER
             raw = {"report": rep.get("number"), "report_url": url, "report_period": rep.get("period"),
@@ -336,6 +491,8 @@ def records(state: dict) -> list[dict]:
                    "_placement": "named_water_only",
                    "date_basis": "the table's Date column (a date; the City gives no time and no end)"}
             per = rep.get("period") or []
+            if r.get("late"):
+                raw["late_report_note"] = LATE_BASIS
             if len(per) == 2 and not (per[0] <= r["date"] <= per[1]):
                 raw["date_note"] = (f"the date given lies outside the report's quarter ({per[0]} to {per[1]}); kept as "
                                     "the City-Parish wrote it")
@@ -346,7 +503,7 @@ def records(state: dict) -> list[dict]:
                 raw["placement_note"] = ("the City's table gives no receiving water ('None'): kept with its parish "
                                          "and permit, placed on no water")
             out.append(event(
-                source_id=SOURCE_ID, source_record_id=f"r{rep.get('number')}-{r['permit']}-{r['date']}-{seen[k]}",
+                source_id=SOURCE_ID, source_record_id=r["rid"],
                 event_type="sso", status="unknown", discharger_name=OPERATOR, npdes_permit=r["permit"],
                 waterbody_text=water if named else None, water_slugs=[], water_match="none",
                 started_at=r["date"], ended_at=None, time_precision="day", reported_at=None,
@@ -403,6 +560,12 @@ def migrate(state: dict) -> dict:
                 w, why = receiving_water(r["receiving_water"])
                 if why:
                     r["receiving_water"], r["receiving_water_withheld"] = w, why
+    for v in state["reports"].values():
+        # rows of an accepted copy saved before 2026-11-30 carry no id: they keep the order id they were published under
+        rows = v.get("rows") or []
+        if v.get("layout_ok") and any(not r.get("rid") for r in rows):
+            for r, rid in zip(rows, legacy_ids(v.get("number"), rows)):
+                r.setdefault("rid", rid)
     pend = state.setdefault("pending", {})
     for k, v in state["reports"].items():
         # a state file from before pending was kept: a report with no accepted copy is unresolved since its last read
@@ -424,15 +587,20 @@ def note_success(state: dict, number: int) -> None:
     state.setdefault("pending", {}).pop(str(number), None)
 
 
-def read_report(state: dict, url: str, number: int, content: bytes, at: str) -> tuple[dict, str | None]:
+def read_report(state: dict, url: str, number: int, content: bytes, at: str,
+                saved_records: list | None = None) -> tuple[dict, str | None]:
     """Parse a report and keep it under its number. A report that fails the layout check never replaces one that
     passed (an amended copy under a new address, or a re-read): the accepted version stays, the failed attempt is
-    kept in attempts and named as an error. Returns (the report kept, the error or None)."""
+    kept in attempts and named as an error. An accepted copy's rows take their ids from their content, keeping the
+    ids saved before (assign_ids: the accepted copy in the state, else saved_records, the previous events file's
+    records). Returns (the report kept, the error or None)."""
     migrate(state)
     rep = parse_report(pdf_pages(content))
     rep.update(number=number, url=url, sha256=hashlib.sha256(content).hexdigest(), read_at=at)
     key = str(number)
     prev = state["reports"].get(key)
+    if rep.get("layout_ok"):
+        assign_ids(number, rep["rows"], saved_rows(prev) or saved_from_records(saved_records, number))
     attempt = {k: rep.get(k) for k in ("url", "sha256", "read_at", "layout_ok", "check", "parser_version")}
     if prev and prev.get("layout_ok") and not rep.get("layout_ok"):
         prev.setdefault("attempts", []).append(attempt)
@@ -502,15 +670,41 @@ def due(state: dict, links: dict[int, str], now: str, refresh: bool = False) -> 
     return out
 
 
+def pending_cause(reason: str) -> str:
+    """The stable class of a pending report's failure, for the standing-gap ledger."""
+    m = re.search(r"\bHTTP (\d{3})\b", reason or "")
+    if m:
+        return f"http-{m.group(1)}"
+    if "layout check" in (reason or ""):
+        return "layout-check"
+    return "read-failed"
+
+
+def pending_gap(number: str, item: dict) -> dict:
+    cause = pending_cause(item.get("reason"))
+    gap = {"key": str(number), "url": item.get("url"), "cause": cause, "label": f"Report {number}",
+           "source_side": cause in ("http-404", "http-410")}
+    if cause == "layout-check":
+        gap.update(barrier="report whose table we do not read yet",
+                   reason="Its discharge tables do not read as complete against the report's own summary, so none of "
+                          "its rows is shown yet.")
+    else:
+        gap.update(barrier="report not fetched", reason="The report could not be fetched; the next runs try again.")
+    return gap
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     at = now_iso()
     state = read_json(STATE_PATH, {}) or {}
+    prev_doc = read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
+    prev_records = prev_doc.get("records") or []
     errors = []
+    index_failed = False
     if "--file" in argv:
         url = argv[argv.index("--url") + 1] if "--url" in argv else Path(argv[argv.index("--file") + 1]).name
         n = int(argv[argv.index("--report") + 1])
-        _, err = read_report(state, url, n, Path(argv[argv.index("--file") + 1]).read_bytes(), at)
+        _, err = read_report(state, url, n, Path(argv[argv.index("--file") + 1]).read_bytes(), at, prev_records)
         if err:
             errors.append(err)
             note_failure(state, n, url, err, at)
@@ -527,11 +721,12 @@ def main(argv=None) -> int:
             print(f"{SOURCE_ID}: index not read ({error_detail(e)})", file=sys.stderr)
             errors.append(f"index: {error_detail(e)}")
             links = None
+            index_failed = True
         for n, url in (due(state, links, at, "--refresh" in argv) if links is not None else []):
             try:
                 pr = http_get(url, get=requests.get, headers=HEADERS, timeout=300)
                 pr.raise_for_status()
-                _, err = read_report(state, url, n, pr.content, at)
+                _, err = read_report(state, url, n, pr.content, at, prev_records)
                 if err:
                     errors.append(err)
                     note_failure(state, n, url, err, at)
@@ -549,7 +744,7 @@ def main(argv=None) -> int:
     # the state is the record of what was read; where it holds no accepted copy of a report whose rows the events file
     # already carries (no state file, an emptied one, or a report whose re-read failed before it was ever accepted
     # here), those earlier rows are kept, checked again, and never dropped by a failed or partial read
-    held = retained(read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}, state)
+    held = retained(prev_doc, state)
     recs += held
     reps = state.get("reports") or {}
     meta = {"registry_ids": ["la-baton-rouge-quarterly-reports"], "index": INDEX, "first_report": FIRST_REPORT,
@@ -567,6 +762,18 @@ def main(argv=None) -> int:
             "pending": dict(sorted((state.get("pending") or {}).items())),
             "cadence": (f"the index with the refresh; a new report once, the newest two and any report with no accepted "
                         f"copy again every {REREAD_DAYS} days")}
+    if not index_failed:
+        prev_pending = (prev_doc.get("meta") or {}).get("pending") or {}
+        verdict = G.reconcile(prev_doc.get("meta"), [pending_gap(k, v) for k, v in meta["pending"].items()], at,
+                              legacy={str(k): pending_cause((v or {}).get("reason")) for k, v in prev_pending.items()},
+                              legacy_seen=prev_doc.get("fetched_at"))
+    else:       # the index not read: the ledger stays as the last read left it
+        verdict = None
+        if (prev_doc.get("meta") or {}).get(G.LEDGER) is not None:
+            meta[G.LEDGER] = prev_doc["meta"][G.LEDGER]
+            meta["barriers"] = prev_doc["meta"].get("barriers") or []
+    if verdict is not None:
+        meta.update(G.meta_fields(verdict))
     # a failure not retried this run is still unresolved: the run stays not ok until a read of that report succeeds
     errors += [f"report {k}: unresolved since {v.get('since')} ({v.get('reason')}); tried again on the re-read cadence"
                for k, v in sorted((state.get("pending") or {}).items()) if v.get("last_tried") != at]
@@ -580,8 +787,11 @@ def main(argv=None) -> int:
     else:
         path = write_events(SOURCE_ID, recs, meta=meta)
     print(f"{SOURCE_ID}: {len(recs)} rows from {sum(1 for v in reps.values() if v.get('layout_ok'))} reports "
-          f"({len(meta['failed_checks'])} failed the layout check) -> {path}")
-    return 0 if not errors else 1
+          f"({len(meta['failed_checks'])} failed the layout check" +
+          (f"; {verdict.summary()}" if verdict is not None and meta["pending"] else "") + f") -> {path}")
+    if index_failed or verdict is None:
+        return 1 if errors else 0
+    return verdict.exit_code
 
 
 if __name__ == "__main__":

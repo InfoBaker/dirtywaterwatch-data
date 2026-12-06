@@ -38,6 +38,13 @@ Record rules
     the table's three headings as expected, a table not read whole or with no row writes ok=False and keeps the
     earlier records. One row that cannot be read (an empty location, a status other than CLOSED or OPEN) is listed in
     meta.unread; the readable rows update, no earlier closure ends on that read (raw._held_unread), health stays false.
+    Each unread row is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in meta.barriers: the run
+    exits 1 while the row is new to the unread list and 0 once the same row has been unread for the same reason in
+    three consecutive runs; health stays false while any row is unread.
+  - A status cell that gives the time DEM closed the area after the word ("CLOSED Noon 11/27", Point Judith Pond on
+    2026-11-29) is a closure: the time is kept as DEM wrote it (raw.closed_time: the text, and the time it names,
+    in the table's year), and the start rule above is unchanged. Any other words after CLOSED without a separator
+    ("CLOSED pending results") stay unread.
   - Privacy: only the heading, the Updated line, the rain totals line and the table are read (the contact paragraph
     below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
 
@@ -57,6 +64,7 @@ import requests
 from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
 from ingest import nv_state_parks_hab as P
+from ingest import standing_gaps as G
 
 SOURCE_ID = "ri-ridem-shellfish-closure-page"
 URL = "https://dem.ri.gov/shellfish"
@@ -74,6 +82,7 @@ CODES = re.compile(r"\(\s*Areas?\s+(?P<codes>[^)]+)\)", re.I)
 CODE = re.compile(r"^\d{1,2}[A-Z]{0,2}(?:-[A-Z]{1,2})?$")
 CLOSED = re.compile(r"^CLOSED(?:\s*[-:–(].*)?$", re.I)
 OPEN = re.compile(r"^OPEN$", re.I)
+CLOSED_AT = re.compile(r"^CLOSED\s+(?P<when>(?:Noon\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?)$", re.I)
 REOPEN = re.compile(r"^(?:(?P<when>Noon)\s+)?(?P<m>\d{1,2})/(?P<d>\d{1,2})(?:/(?P<y>\d{2,4}))?$", re.I)
 
 # DEM's area codes -> DEM's own Conditional Closure polygons in the Shellfish Harvest Restrictions layer (June 2026
@@ -113,6 +122,8 @@ START_BASIS = ("this site's first read of DEM's table that listed the closure: D
 END_BASIS = ("the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's "
              "table gives no reopening time")
 REOPEN_BASIS = "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+CLOSED_TIME_BASIS = ("the time DEM's status cell gives after CLOSED, as DEM wrote it, read in the year of DEM's 'Updated' "
+                     "date; the record's start stays this site's first read that listed the closure")
 REASON_BASIS = ("DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency "
                 "closures (harmful algal blooms, sewage releases) together")
 POINT_BASIS = ("a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest "
@@ -159,6 +170,25 @@ def scheduled(text: str, updated: date) -> dict:
     else:
         out.update(at=day.isoformat(), precision="day")
     return out
+
+
+def closed_time(text: str, updated: date) -> dict | None:
+    """'Noon 11/27' after CLOSED -> DEM's closing time: 12:00 local on that day of the table's year (the year before
+    when the month is well after the table's), precision hour; a date alone -> the day; None when it cannot be read."""
+    m = REOPEN.match(text or "")
+    if not m:
+        return None
+    try:
+        y = us_date(f"1/1/{m.group('y')}").year if m.group("y") else updated.year
+        if not m.group("y") and int(m.group("m")) > updated.month + 6:
+            y -= 1
+        day = date(y, int(m.group("m")), int(m.group("d")))
+    except ValueError:
+        return None
+    if m.group("when"):
+        return {"text": text, "at": datetime(day.year, day.month, day.day, 12, tzinfo=ZONE).isoformat(),
+                "precision": "hour", "basis": CLOSED_TIME_BASIS}
+    return {"text": text, "at": day.isoformat(), "precision": "day", "basis": CLOSED_TIME_BASIS}
 
 
 def parse(page: str, fetched: str | None = None) -> dict:
@@ -215,7 +245,9 @@ def parse(page: str, fetched: str | None = None) -> dict:
             # only DEM's code form is read ("1A", "10PJ-N"): other text in the brackets is never kept (Astra P1-3)
             unread.append({"row": n, "location": P.clean_field(loc, "place"), "reason": "area codes the reader cannot take"})
             continue
-        if CLOSED.match(status):
+        closed_at = CLOSED_AT.match(status)
+        when = closed_time(P.clean_field(closed_at.group("when"), "place"), updated) if closed_at else None
+        if CLOSED.match(status) or when:
             kind = "closed"
         elif OPEN.match(status):
             kind = "open"
@@ -226,7 +258,8 @@ def parse(page: str, fetched: str | None = None) -> dict:
             continue
         rows.append({"row": n, "location": P.clean_field(loc, "place"), "footnote_mark": mark,
                      "codes": area_codes(loc), "status_text": P.clean_field(status, "place"), "kind": kind,
-                     "scheduled_reopen": scheduled(P.clean_field(reopen, "place"), updated)})
+                     "scheduled_reopen": scheduled(P.clean_field(reopen, "place"), updated),
+                     **({"closed_time": when} if when else {})})
     return {"updated": updated.isoformat(), "rain_totals_text": P.clean_text(text_of(rain.group("text")))[0]
             if rain else None, "rows": rows, "unread": unread}
 
@@ -282,6 +315,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                "reason": None, "reason_basis": REASON_BASIS, "start_basis": START_BASIS, "time_zone": "America/New_York",
                "_first_seen_at": praw.get("_first_seen_at") or fetched, "_last_seen_in_source": fetched,
                "_poll_confirmed": True, "page_url": URL, "state": "RI"}
+        if row.get("closed_time"):
+            raw["closed_time"] = row["closed_time"]
         if passed:
             raw["scheduled_reopen_note"] = ("DEM's scheduled reopening has passed and DEM's table still lists the area "
                                             "CLOSED: shown as DEM lists it")
@@ -352,9 +387,31 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
     return out, meta
 
 
+def unread_key(u: dict) -> str:
+    return u.get("area_key") or (P.slug(u["location"]) if u.get("location") else f"row {u.get('row')}")
+
+
+def unread_cause(reason: str) -> str:
+    """The stable class of an unread row's reason, for the standing-gap ledger."""
+    r = (reason or "").lower()
+    if "status" in r and "not take" in r:
+        return "unknown-status"
+    return re.sub(r"[^a-z0-9]+", "-", r).strip("-")[:60] or "unread"
+
+
+def unread_gap(u: dict) -> dict:
+    cause = unread_cause(u.get("reason"))
+    return {"key": unread_key(u), "url": URL, "cause": cause, "unit": "row", "label": u.get("location") or None,
+            "barrier": "status in a wording we do not read yet" if cause == "unknown-status" else "row we could not read",
+            "reason": ("DEM's table gives this area's status in a wording we do not read yet, so it makes no record and "
+                       "no earlier closure ends on this read." if cause == "unknown-status" else
+                       "This row of DEM's table could not be read, so no earlier closure ends on this read.")}
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     fetched = now_iso()
+    prev_doc = read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
     try:
         if "--file" in argv:
             page = Path(argv[argv.index("--file") + 1]).read_text(errors="replace")
@@ -370,11 +427,17 @@ def main(argv=None) -> int:
         P.write_refused(SOURCE_ID, P.safe_error(e), EVENTS_DIR)
         print(f"{SOURCE_ID}: FAILED {P.safe_error(e)}", file=sys.stderr)
         return 1
+    prev_meta = prev_doc.get("meta") or {}
+    verdict = G.reconcile(prev_meta, [unread_gap(u) for u in meta["unread"]], fetched,
+                          legacy={unread_key(u): unread_cause(u.get("reason")) for u in prev_meta.get("unread") or []
+                                  if isinstance(u, dict)}, legacy_seen=prev_doc.get("fetched_at"))
+    meta.update(G.meta_fields(verdict))
     if meta["unread"]:
         why = "; ".join(f"row {u['row']}: {u['reason']}" for u in meta["unread"])
         path = write_events(SOURCE_ID, recs, ok=False, partial=True, error=f"unread rows: {why}", meta=meta)
-        print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread -> {path}", file=sys.stderr)
-        return 1
+        print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread ({verdict.summary()}) -> {path}",
+              file=sys.stderr)
+        return verdict.exit_code
     path = write_events(SOURCE_ID, recs, meta=meta)
     print(f"{SOURCE_ID}: table updated {meta['table_updated']}, {meta['closed']} closed, {meta['open']} open; "
           f"{len(recs)} records, {meta['advisory_active']} active -> {path}")
