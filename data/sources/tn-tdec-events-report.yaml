@@ -27,6 +27,13 @@ level: "state"
 #   reads it at most once in 24 hours (data/residential-proxy-hosts.json, min_interval_hours).
 # No receiving water, no coordinates, no time of day, no row id; CSO discharges (Nashville, Chattanooga, Clarksville)
 #   are permitted and never appear. The per-event PDF (TDEC Document Viewer, SewerOF) is the copy of record.
+# 2026-12-06: the per-event PDF, the operator's "Sewer Overflow" form, gives the operator's coordinates, the receiving
+#   water by TDEC's segment name and id, times of day and "Did this event reach Waters of the State?". It is read by
+#   scripts/tn_tdec_sewerof.py into data/reference/tn-tdec-sewerof.json (run by hand: the document search is a POST,
+#   which the proxy fallback does not replay, and the host refuses the runner) and joined by the post hook below
+#   (ingest/tn_sewerof.py). Sample of 2026-12-06: 81 documents, 123 events, 120 tied to their rows; two identical
+#   events of one form are left untied (nothing says which of TDEC's two rows is which), and one event's row was not
+#   yet in the table.
 cadence: "24 hours (read each run; rows appear about five days after the event began: newest event 2026-10-29 when read on 2026-11-03)"
 license: "No licence; the page's disclaimer, quoted: \"This table is provided for informational purposes only and should not be used to determine compliance.\""
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"
@@ -79,6 +86,8 @@ fetch:
     authority: {const: "Tennessee Department of Environment and Conservation, Division of Water Resources (Events Report)"}
     source_url: {const: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34140"}
   transform: "ingest.tn_transforms.tn_tdec_record"
+  # the operator's own form for each row data/reference/tn-tdec-sewerof.json ties to one (after the repeats get id~2)
+  post: "ingest.tn_transforms.tn_tdec_sewerof"
   raw_notes:
     _efo: {field: efo_name}
     _permit_type: {field: permit_type}
@@ -91,6 +100,6 @@ fetch:
   meta:
     credit: "Tennessee Department of Environment and Conservation, Division of Water Resources, Events Report"
     license: "No licence stated; TDEC's disclaimer: \"This table is provided for informational purposes only and should not be used to determine compliance.\""
-    caveat: "Filed by the permittee through MyTDEC Forms; the table gives dates without times, no receiving water and no location beyond a street and city, often no end date, and no combined sewer overflows (permitted discharges). A release is, by TDEC's definition, sewage that did not reach water. Memphis's systems have no rows."
-    time_basis: "Dates only (the day the event began and, where given, the day it ended); no time of day. Read in the county's zone: Eastern in East Tennessee, Central elsewhere."
-    placement_rule: "TDEC's table gives no coordinates and no receiving water: every report is listed with its county, city and permittee and placed on no water; it is never placed at the plant or geolocated from its address."
+    caveat: "Filed by the permittee through MyTDEC Forms. The table gives dates without times, no receiving water and no location beyond a street and city, often no end date, and no combined sewer overflows (permitted discharges). Where we have read the operator's own report to TDEC (the copy of record), we add its receiving water, its coordinates, its times of day and its answer on whether the sewage reached water. A release is, by TDEC's definition, sewage that did not reach water. Memphis's systems have no rows."
+    time_basis: "The table gives dates only (the day the event began and, where given, the day it ended). Where we have read the operator's own report to TDEC, the start and end carry its approximate times of day. Read in the county's zone: Eastern in East Tennessee, Central elsewhere."
+    placement_rule: "TDEC's table gives no coordinates and no receiving water. Where we have read the operator's own report to TDEC (the copy of record), we place the report by the receiving water it names or, if it names none, by its coordinates. Other reports are listed with their county, city and permittee and placed on no water. A report is never placed at the plant or by its street address."
