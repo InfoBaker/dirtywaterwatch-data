@@ -45,6 +45,8 @@ def res(http, monkeypatch, tmp_path):
     monkeypatch.setattr(h, 'RESIDENTIAL_HOSTS', hosts)
     monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'state')
     monkeypatch.setattr(h, '_announced_here', set())
+    # Webshare's statistics (one call a run): none used today unless a test says otherwise; never the network
+    monkeypatch.setattr(h.ProxyState, '_webshare_today', lambda self: 0)
     h._hosts_cache.clear()
     h.take_barriers('tn-test')
     return h, state
@@ -208,7 +210,9 @@ def test_a_stated_length_past_the_cap_is_never_read(res, capsys):
     assert common.http_get(PDF_URL, get=get).status_code == 403
     assert big.raw.read.call_count == 0                       # the body was never read
     assert 'proxy-residential cap reached (run); ended unread' in lines(capsys)[0]
-    assert state.residential_status()['run'] == 0
+    # but its request and headers crossed the proxy: their overhead is counted (Luna review 2026-12-06, P1)
+    assert state.residential_status()['run'] == h.REQUEST_OVERHEAD
+    assert json.loads((h.RESIDENTIAL_DIR / 'ledger.json').read_text())['days'][h._today()] == h.REQUEST_OVERHEAD
 
 
 def test_a_body_with_no_length_stops_at_the_cap(res, capsys):
@@ -229,7 +233,7 @@ def test_the_day_total_is_saved_and_read_by_the_next_run(res, monkeypatch):
     assert ledger == {'days': {h._today(): counted}}
     nxt = h.ProxyState(limit=300_000_000)             # the next run: a new supervisor, the same saved state
     assert nxt.residential_status() == {'day': counted, 'day_cap': 20_000_000, 'run': 0, 'run_cap': 6_000_000,
-                                        'stop': None}
+                                        'stop': None, 'counted_by': 'webshare'}
     monkeypatch.setattr(h, '_today', lambda: '2099-01-01')
     assert nxt.residential_status()['day'] == 0           # a new UTC day starts empty
 
@@ -845,3 +849,189 @@ def test_the_export_publishes_the_residential_route(route, published):
     from export.build import public_feed_meta
     out = public_feed_meta({'fetch_route': route, 'credit': 'TDEC', 'session_jar': 'never'})
     assert out == ({'credit': 'TDEC', 'fetch_route': route} if published else {'credit': 'TDEC'})
+
+
+# ------------------------------------------------------------------ Luna review 2026-12-06: the fix round
+
+def test_short_credentials_are_never_used_and_every_accepted_one_is_checked(http, monkeypatch):
+    # P1: the body check covers every credential discovery accepts; discovery accepts none shorter than SECRET_MIN
+    h, _ = http
+    rows = [{'proxy_address': '192.0.2.31', 'port': 18031, 'username': 'synthetic-user', 'password': 'pw4!',
+             'valid': True},
+            {'proxy_address': '192.0.2.32', 'port': 18032, 'username': 'usr', 'password': 'synthetic-pass',
+             'valid': True},
+            {'proxy_address': '192.0.2.33', 'port': 18033, 'username': 'synthetic-user', 'password': 'six6six',
+             'valid': True}]
+
+    def api(url, **kwargs):
+        if 'subscription' in url:
+            return response(body=json.dumps({'results': [
+                {'id': 1, 'status': 'active', 'proxy_subtype': 'default'},
+                {'id': 7, 'status': 'active', 'proxy_subtype': 'residential'}], 'next': None}).encode())
+        if kwargs['params'].get('mode') == 'backbone':
+            return response(body=json.dumps({'results': [{'username': f'{BASE}-1', 'password': 'pw4!',
+                                                          'proxy_address': None, 'port': 80}]}).encode())
+        return response(body=json.dumps({'results': rows, 'next': None}).encode())
+    monkeypatch.setattr(h.requests, 'get', api)
+    state = h.ProxyState()
+    assert state.proxy('proxy-datacenter').endswith('@192.0.2.33:18033')        # the only one with long credentials
+    assert state.proxy('proxy-datacenter', 1) is None
+    assert state.residential_login is None and state.residential(123456789) is None   # a 4-character password
+    secrets = h._secret_values('http://synthetic-user:six6six@192.0.2.33:18033')
+    assert b'six6six' in secrets and b'synthetic-user' in secrets
+    assert 'six6six'.encode('utf-16-le') in secrets
+
+
+def test_a_body_holding_a_six_character_password_is_refused(http):
+    h, state = http
+    state.proxies = {'proxy-datacenter': 'http://synthetic-user:six6six@192.0.2.90:18888'}
+    url = 'https://agency.example.gov/r.csv'
+    with pytest.raises(h.ProxyFetchError, match='proxy values in the answer'):
+        common.http_get(url, get=getter(requests.ConnectTimeout(), response(body=b'id,code\n1,six6six\n', url=url)))
+
+
+def stats_api(calls, total=None, status=200, fail=False):
+    def api(url, **kwargs):
+        calls.append((url, kwargs.get('params')))
+        if fail:
+            raise requests.ConnectTimeout('synthetic')
+        return response(status, json.dumps({'bandwidth_total': total, 'requests_total': 3}).encode())
+    return api
+
+
+def test_webshare_day_total_is_asked_once_a_run_for_the_plan_from_midnight_utc(http, monkeypatch, tmp_path, capsys):
+    # P1: today's residential bytes by Webshare's own statistics, the larger of them and the ledger
+    h, state = http
+    monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'state')
+    state.residential_login, state.residential_plan = (BASE, PASSWORD), 4242
+    calls = []
+    monkeypatch.setattr(h.requests, 'get', stats_api(calls, total=1_234_567))
+    status = state.residential_status()
+    assert status['day'] == 1_234_567 and status['counted_by'] == 'webshare' and status['stop'] is None
+    state.residential_status()
+    state.residential_claim(1000)
+    assert len(calls) == 1                                                   # one call a run
+    url, params = calls[0]
+    assert url == 'https://proxy.webshare.io/api/v2/stats/aggregate/'
+    assert params['plan_id'] == 4242 and params['timestamp__gte'] == f'{h._today()}T00:00:00+00:00'
+    assert json.loads((tmp_path / 'state' / 'ledger.json').read_text())['days'][h._today()] == 1_235_567
+    out = capsys.readouterr().out
+    assert '4242' not in out and 'synthetic-api-value' not in out
+
+
+def test_a_run_after_a_failed_one_cannot_spend_the_day_again(http, monkeypatch, tmp_path, capsys):
+    # the failed run's ledger never reached R2: the restored ledger says nothing was spent, Webshare says 20 MB
+    h, state = http
+    monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'state')
+    (tmp_path / 'state').mkdir()
+    (tmp_path / 'state' / 'ledger.json').write_text(json.dumps({'days': {h._today(): 1000}}))
+    hosts = tmp_path / 'hosts.json'
+    hosts.write_text(json.dumps({'hosts': {'www.tn.gov': {'reason': 'synthetic'}}}))
+    monkeypatch.setattr(h, 'RESIDENTIAL_HOSTS', hosts)
+    h._hosts_cache.clear()
+    monkeypatch.setattr(h, '_announced_here', set())
+    state.proxies, state.spares = {'proxy-datacenter': DC, 'proxy-isp': ISP}, {}
+    state.residential_login, state.residential_plan = (BASE, PASSWORD), 4242
+    monkeypatch.setattr(h.requests, 'get', stats_api([], total=20_000_000))
+    get = getter(*refused(), response(url=PDF_URL))
+    assert common.http_get(PDF_URL, get=get).status_code == 403
+    assert routes(get) == ['direct', '18888', '18889']                       # no residential request
+    assert 'proxy-residential cap reached (day); ended unread; residential 0.00 MB, 20.00 MB of 20 MB today' in \
+        lines(capsys)[0]
+
+
+@pytest.mark.parametrize('api', ['error', 'refused', 'nonsense', 'no plan'])
+def test_without_webshare_statistics_the_ledger_counts_and_the_line_says_so(http, monkeypatch, tmp_path, capsys, api):
+    h, state = http
+    monkeypatch.setattr(h, 'RESIDENTIAL_DIR', tmp_path / 'state')
+    hosts = tmp_path / 'hosts.json'
+    hosts.write_text(json.dumps({'hosts': {'www.tn.gov': {'reason': 'synthetic'}}}))
+    monkeypatch.setattr(h, 'RESIDENTIAL_HOSTS', hosts)
+    h._hosts_cache.clear()
+    monkeypatch.setattr(h, '_announced_here', set())
+    state.proxies, state.spares = {'proxy-datacenter': DC, 'proxy-isp': ISP}, {}
+    state.residential_login, state.residential_plan = (BASE, PASSWORD), (None if api == 'no plan' else 4242)
+    monkeypatch.setattr(h.requests, 'get', stats_api([], total='lots' if api == 'nonsense' else 5,
+                                                     status=403 if api == 'refused' else 200, fail=api == 'error'))
+    got = common.http_get(PDF_URL, get=getter(*refused(), response(body=b'pdf', url=PDF_URL)))
+    assert got.content == b'pdf'
+    line = lines(capsys)[0]
+    assert line.endswith("of 20 MB today (the ledger's count: Webshare's statistics unavailable)")
+    no_leak(line)
+    assert '4242' not in line
+
+
+def test_a_notice_page_read_through_residential_gives_the_notice_feed_its_route(res, monkeypatch, tmp_path):
+    # P2: notification_pages names the highest route its pages needed, residential included
+    from ingest import notification_pages as pages
+    from test_notification_pages import chan
+    h, state = res
+    channels = [chan(id='tn-thread-0', urls=['https://www.tn.gov/advisories']),
+                chan(id='nj-thread-1', urls=['https://datacenter.example.gov/reports'])]
+
+    def transport(url, **kwargs):
+        proxy = str((kwargs.get('proxies') or {}).get('https'))
+        if 'datacenter.' in url:
+            return response(body=b'<p>Agency reports</p>', url=url) if '192.0.2.' in proxy else \
+                response(403, PLAIN_403, url=url)
+        if 'p.webshare.io' in proxy:
+            return response(body=b'<p>TDEC advisories</p>', url=url)
+        return response(403, PLAIN_403, url=url)
+    monkeypatch.setattr(requests, 'get', transport)
+    monkeypatch.setattr(pages, 'load_register', lambda _: {'channels': channels})
+    monkeypatch.setattr(pages, 'validate_layout', lambda *args: [])
+    monkeypatch.setattr(pages, 'validate_register', lambda *args: [])
+    run = pages.run
+    monkeypatch.setattr(pages, 'run', lambda rows, **kwargs: run(rows, store=tmp_path / 'store', save=False, **kwargs))
+    documents = []
+    monkeypatch.setattr(common, 'write_json', lambda path, doc: documents.append(doc))
+    monkeypatch.setattr(pages, 'write_events', lambda source, records, **kwargs: common.write_events(
+        source, records, path=tmp_path / 'feed.json', **kwargs))
+    assert pages.main([]) == 0
+    assert documents[-1]['meta'].get('fetch_route') == 'proxy-residential'
+    assert documents[-1]['meta']['reachable'] == 2
+
+
+def test_two_apex_sessions_share_the_csv_memory_and_the_second_read_is_deferred(res, monkeypatch):
+    # P2: the CSV's address holds the session id (f?p=2005:34140:<session>:CSV::::); the memory leaves it out, so a
+    # second session's CSV within the host's interval (24 hours for TDEC) is not read again
+    h, state = res
+    hosts = json.loads(h.RESIDENTIAL_HOSTS.read_text())
+    hosts['hosts']['dataviewers.tdec.tn.gov']['min_interval_hours'] = 24
+    h.RESIDENTIAL_HOSTS.write_text(json.dumps(hosts))
+    h._hosts_cache.clear()
+    first, second = TDEC + ':1111111111111:CSV::::', TDEC + ':2222222222222:CSV::::'
+    assert h._file_key(first) == h._file_key(second) != h._file_key(TDEC + ':1111111111111:::::')
+    assert h._file_key(first, 'tn-a') != h._file_key(first, 'tn-b')               # per source and file
+    csv = (FIX / 'tn_tdec_events.csv').read_bytes()
+    one = getter(*[response(403, PLAIN_403, url=first) for _ in range(3)], response(body=csv, url=first))
+    assert common.http_get(first, get=one, source_id='tn-a').content == csv
+    state.refusals.clear()
+    real = h.time.time
+    monkeypatch.setattr(h.time, 'time', lambda: real() + 23 * 3600)
+    two = getter(*[response(403, PLAIN_403, url=second) for _ in range(3)], response(body=csv, url=second))
+    with pytest.raises(h.Deferred, match='within 24 hours'):
+        common.http_get(second, get=two, source_id='tn-a')
+    assert routes(two) == ['direct', '18888', '18889']
+
+
+def test_a_residential_session_csv_within_its_interval_is_deferred_too(res, monkeypatch, tmp_path, capsys):
+    # the session's own later file (the CSV, read straight through the pinned session) keeps the same memory
+    h, state = res
+    first = run_tdec(monkeypatch, tmp_path, Apex())
+    assert first['ok'] is True
+    memory = json.loads((h.RESIDENTIAL_DIR / 'files.json').read_text())
+    assert len(memory) == 2                       # the report page and the CSV, the CSV keyed without its session
+    # the page's memory is lost (another source read it, say), but the CSV's is not: the second session reads the
+    # page, then its CSV is deferred, and the feed keeps its records
+    page_key = h._file_key(TDEC)
+    memory.pop(page_key)
+    (h.RESIDENTIAL_DIR / 'files.json').write_text(json.dumps(memory))
+    state.refusals.clear()
+    capsys.readouterr()
+    adapter = Apex()
+    second = run_tdec(monkeypatch, tmp_path, adapter)
+    assert second == first
+    assert [url for kind, user, url, cookie in adapter.calls if kind == 'residential'] == [TDEC, SESSION_URL]
+    assert 'fallback: dataviewers.tdec.tn.gov session; proxy-residential interval; not read this run' in \
+        capsys.readouterr().out

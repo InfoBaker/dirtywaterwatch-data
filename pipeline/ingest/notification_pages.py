@@ -1257,7 +1257,8 @@ def run(channels: list[dict], now: datetime | None = None, fetcher=fetch, store:
         fetched = list(ex.map(fetch_with_transport, todo))
     results = dict(zip(todo, (item[0] for item in fetched)))
     routes = {item[1] for item in fetched}
-    fetch_route = next((tier for tier in ('proxy-isp', 'proxy-datacenter') if tier in routes), None)
+    fetch_route = next((tier for tier in ('proxy-residential', 'proxy-isp', 'proxy-datacenter') if tier in routes),
+                       None)
     fetch_barriers = sorted({message for item in fetched for message in item[2]})
     store_records = read_json(store / "records.json", {}) or {}
     generic = set()
