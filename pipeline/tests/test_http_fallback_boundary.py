@@ -162,7 +162,13 @@ def assert_scrubbed(value, credentials):
 
 
 def test_proxy_success_scrubs_every_response_surface_and_hooks(monkeypatch, http, credential_values):
+    # Follow-up 2026-12-06: the proxy's values are taken out of what a reader may log or raise (the URL, the reason, the
+    # headers, the hooks' settings), but the body is the source's, byte for byte, its port digits and the address
+    # included; the bare port is never taken out of anything (its digits are a source's numbers too).
     payload = ' | '.join(credential_values)
+    port = '18888'
+    metadata = [v for v in credential_values if v != port]
+    body = b'volume,day\n18888,2026-08-01\n192.0.2.90 answered\n'
     observed = []
     hook_settings = []
 
@@ -176,7 +182,7 @@ def test_proxy_success_scrubs_every_response_surface_and_hooks(monkeypatch, http
         headers = {'X-Diagnostic': payload, 'Content-Type': 'text/plain; charset=utf-8'}
         if count == 2:
             headers['Location'] = '/next'
-        r = streamed(request, 302 if count == 2 else 200, payload.encode(), headers)
+        r = streamed(request, 302 if count == 2 else 200, body, headers)
         r.reason = payload
         # A malicious diagnostic may echo credentials in the response's final URL too.
         r.url += '?diagnostic=' + quote(payload, safe='')
@@ -188,10 +194,20 @@ def test_proxy_success_scrubs_every_response_surface_and_hooks(monkeypatch, http
         got = common.http_get(URL, get=session.get, hooks={'response': hook})
     assert len(got.history) == 1 and observed
     for item in [got, *got.history, *observed]:
-        for value in [item.url, dict(item.headers), item.reason, item.content, item.text]:
-            assert_scrubbed(value, credential_values)
-    assert '[proxy]' in got.text
-    assert_scrubbed(hook_settings, credential_values)
+        for value in [item.url, dict(item.headers), item.reason]:
+            assert_scrubbed(value, metadata)
+        assert item.content == body                      # never rewritten
+    assert '[proxy]' in got.headers['X-Diagnostic']
+    assert_scrubbed(hook_settings, metadata)
+
+
+def test_a_body_holding_the_proxy_credentials_is_refused_not_rewritten(http, credential_values):
+    h, _ = http
+    payload = (' | '.join(credential_values)).encode()
+    with pytest.raises(h.ProxyFetchError) as error:
+        common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=payload)))
+    assert str(error.value) == 'proxy values in the answer at agency.example.gov'
+    assert_scrubbed(common.error_text(error.value), credential_values)
 
 
 @pytest.mark.parametrize('target', ['host', 'query', 'encoded-query'])
@@ -243,11 +259,9 @@ def test_reread_notification_writers_never_receive_proxy_credentials(
         result = pages.run([channel], store=tmp_path / 'store', raw_saver=raw_writer)
     assert writes
     assert len(adapter.calls) == 2
-    if redirect:
-        assert result['stats']['reachable'] == 0 and not raws
-    else:
-        assert result['stats']['reachable'] == 1 and raws
-        assert b'[proxy]' in raws[0]
+    # a redirect to the proxy's own address is refused; a page holding the credentials is refused, never rewritten
+    # (follow-up 2026-12-06): either way no writer receives them
+    assert result['stats']['reachable'] == 0 and not raws
 
 
 @pytest.mark.parametrize('injected', [False, True])
@@ -295,12 +309,12 @@ def test_interrupted_success_is_never_returned_as_success_or_retried(http, monke
 
 
 def test_proxy_text_encoding_cannot_hide_known_values(http, credential_values):
+    h, _ = http
     payload = ' | '.join(credential_values)
     r = response(body=payload.encode('utf-16'), headers={'Content-Type': 'text/plain; charset=utf-16'})
     r.encoding = 'utf-16'
-    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), r))
-    assert_scrubbed(got.text, credential_values)
-    assert_scrubbed(got.content.decode('utf-16'), credential_values)
+    with pytest.raises(h.ProxyFetchError, match='proxy values in the answer'):
+        common.http_get(URL, get=getter(requests.ConnectTimeout(), r))
 
 
 def test_proxy_response_hook_failure_cannot_enable_another_tier(http, monkeypatch):
@@ -322,18 +336,26 @@ def test_proxy_response_hook_failure_cannot_enable_another_tier(http, monkeypatc
     discover.assert_called_once_with('proxy-datacenter')
 
 
-def test_proxy_inferred_utf16_text_is_scrubbed(http, credential_values):
+def test_proxy_inferred_utf16_text_is_refused(http, credential_values):
+    h, _ = http
     payload = ' | '.join(credential_values)
-    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=payload.encode('utf-16'))))
-    assert_scrubbed(got.text, credential_values)
-    assert_scrubbed(got.content.decode('utf-16'), credential_values)
+    with pytest.raises(h.ProxyFetchError, match='proxy values in the answer'):
+        common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=payload.encode('utf-16'))))
 
 
-def test_proxy_lowercase_url_encoding_is_scrubbed(http, credential_values):
+def test_proxy_lowercase_url_encoding_is_refused(http, credential_values):
     import re
+    h, _ = http
     payload = ' | '.join(re.sub(r'%[0-9A-F]{2}', lambda m: m[0].lower(), v) for v in credential_values)
-    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=payload.encode())))
-    assert_scrubbed(got.text, payload.split(' | '))
+    with pytest.raises(h.ProxyFetchError, match='proxy values in the answer'):
+        common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=payload.encode())))
+
+
+def test_a_body_with_the_proxy_port_and_address_comes_through_byte_for_byte(http, credential_values):
+    # TDEC's CSV through the ISP tier (follow-up 2026-12-06): a value equal to a proxy's port stays the value
+    body = 'id,volume\n1,18888\n2,118888\n3,192.0.2.90\n'.encode('utf-16')
+    got = common.http_get(URL, get=getter(requests.ConnectTimeout(), response(body=body)))
+    assert got.content == body
 
 
 @pytest.mark.parametrize('error', [requests.HTTPError('synthetic HTTP error'),
@@ -365,7 +387,7 @@ def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect, se
         if count == 1:
             raise requests.ConnectTimeout()
         if count == 2:
-            headers = {'Set-Cookie': 'diagnostic=synthetic-pass; Path=/'}
+            headers = {'Set-Cookie': 'diagnostic=agency-session-token; Path=/'}
             if redirect:
                 headers['Location'] = '/next'
             r = streamed(request, 302 if redirect else 200, b'<html>Agency report</html>', headers)
@@ -392,8 +414,11 @@ def test_final_proxy_session_isolation(http, monkeypatch, tmp_path, redirect, se
         assert session.auth is None
     assert len(adapter.calls) == (4 if redirect else 3)
     assert writes and len(raws) == 2
-    for surface in surfaces:
-        assert_scrubbed(surface, ['synthetic-pass'])
+    # the cookie the source set through the proxy never reaches the caller's session; a page that echoes it is the
+    # source's own and is kept byte for byte (follow-up 2026-12-06: bodies are never rewritten)
+    for surface in surfaces[:4]:
+        assert_scrubbed(surface, ['agency-session-token'])
+    assert all(raw.startswith(b'<html>Agency report') for raw in raws)
 
 
 class WireSocket:

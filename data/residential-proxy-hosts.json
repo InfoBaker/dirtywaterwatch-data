@@ -1,0 +1,27 @@
+{
+  "about": "Hosts the proxy fallback (pipeline/http_fallback.py) may read through Webshare's rotating residential plan, its third tier, tried only after the data-centre and ISP tiers have each ended with a plain HTTP 403, no connection or no proxy. The plan is 1 GB a month in all, so a host is listed only with a written reason, from the hourly refresh's own log, that both other tiers fail for it; each residential read counts against a day's and a run's byte cap and is conditional (http_fallback's docstring). A bot check (a challenge page, a CAPTCHA, a JavaScript check) is never worked around on any tier: it stays a barrier.",
+  "fields": {
+    "reason": "why the host needs the residential tier (required: a host without one is ignored)",
+    "evidence": "the refresh run and its public fallback line for the host",
+    "sources": "the feeds and notice channels that read the host",
+    "session": "true: a read opens a session at the host; whichever proxy tier reads its first page (data centre, ISP or residential) keeps that exit and the cookies the host set for every later request of the feed's read",
+    "min_interval_hours": "a file whose host gives no ETag or Last-Modified is not read through the tier again within this many hours (default 6)",
+    "min_interval_reason": "why a host's interval differs from the default"
+  },
+  "hosts": {
+    "www.tn.gov": {
+      "reason": "TDEC's posted-streams list (the standing bacteriological water-contact advisories, a PDF) and its advisory page are on www.tn.gov, which refuses the runner's own connection and both other proxy tiers.",
+      "evidence": "Refresh 47651192570 (2026-12-06): fallback: www.tn.gov no connection (reset); proxy-datacenter no connection (tls), then HTTP 403; proxy-isp HTTP 403; ended unread",
+      "sources": ["tn-tdec-bacteriological-advisories", "notice channel tn-tdec-bacteriological-advisories (TDEC's advisory page)"],
+      "session": false
+    },
+    "dataviewers.tdec.tn.gov": {
+      "reason": "TDEC's Events Report (every sewer overflow, release, bypass, upset and washout filed since 2020) is an Oracle APEX report on dataviewers.tdec.tn.gov, whose load balancer refuses the runner and both other proxy tiers with a plain 403. Its CSV is read in the session the report page opens, so the whole read keeps one exit address and the session's cookies.",
+      "evidence": "Refresh 47651192570 (2026-12-06): fallback: dataviewers.tdec.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp HTTP 403; ended unread",
+      "sources": ["tn-tdec-events-report"],
+      "session": true,
+      "min_interval_hours": 24,
+      "min_interval_reason": "The table gives no ETag or Last-Modified and its rows trail the events by about five days (the newest event was two days old on 2026-12-06), so one residential read a day is enough: about 2.2 MB each (the page, then the 2.1 MB CSV)."
+    }
+  }
+}

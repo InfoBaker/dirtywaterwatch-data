@@ -75,7 +75,7 @@
   "license": "Disclaimer quoted: \"This table is provided for informational purposes only and should not be used to determine compliance.\"",
   "legal_basis": "Tenn. Comp. R. & Regs. 0400-40-05-.07(2)(o)",
   "status": "used",
-  "status_reason": "Read through the generic CSV reader (data/sources/tn-tdec-events-report.yaml): Tennessee's statewide table of every SSO, release, bypass, upset and washout since 2020, day precision, no receiving water, no CSO events. On 2026-11-07 the host answered 403 to the pipeline's identified client; the feed retries each run.",
+  "status_reason": "Read through the generic CSV reader (data/sources/tn-tdec-events-report.yaml): Tennessee's statewide table of every SSO, release, bypass, upset and washout since 2020, day precision, no receiving water, no CSO events. On 2026-11-07 the host answered 403 to the pipeline's identified client. 2026-12-06: its AWS load balancer answers 403 to any client without a browser user agent, on every route, and to the data-centre proxies either way; the feed reads with a browser user agent through the proxy tiers, the APEX session kept on the exit that opened it (the ISP tier read 12,965 rows, 2,098,151 bytes; the residential tier read the same CSV in one sticky session). The CSV is declared UTF-8 but carries three Windows-1252 bytes, read as such.",
   "verified": "fetched",
   "checked": "2026-11-07",
   "notes": "Event types: SSO Wet Weather 5,817; Release [Sewer] Dry 3,067; SSO Dry 1,870; Release Wet 1,406; Bypass 591; Upset 41; Extreme Event 30; Unpermitted 23; Washout 10. 'Date Event Ended' blank on 11,104 rows. Memphis (TN0020711, TN0020729) has no rows at all. Official PDF for each event in the FileNet viewer https://tdec.tn.gov/document-viewer/search/SewerOF."
@@ -215,7 +215,7 @@
    "html",
    "pdf"
   ],
-  "access_detail": "WebFetch 2026-11-03: no active water-contact advisory shown; last update 2026-08-25 (Cash Hollow Creek advisory lifted 2026-08-21); PDF list Rev. 08/25/2026. tn.gov returns 403 to curl.",
+  "access_detail": "WebFetch 2026-11-03: no active water-contact advisory shown; last update 2026-08-25 (Cash Hollow Creek advisory lifted 2026-08-21); PDF list Rev. 08/25/2026. tn.gov returns 403 to curl. 2026-12-06: www.tn.gov's AWS load balancer answers 403 to any client without a browser user agent, on every route, and the runner gets no connection; the feed reads the list with a browser user agent through the proxy tiers (the ISP tier and the residential tier each read it: 25 segments, Rev. August 2026). The list carries ETag and Last-Modified; the residential tier asks with them and gets 304 while it is unchanged.",
   "machine_readable": false,
   "sample_record": null,
   "fields": [],

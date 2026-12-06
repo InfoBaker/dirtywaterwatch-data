@@ -8,19 +8,43 @@ fetch block keys
        the download url's {session} (an Oracle APEX interactive report's CSV: f?p=<app>:<page>:<session>:CSV::::);
        no match is an error, so a changed handshake fails the fetch instead of reading an error page
   csv: delimiter (","), encoding ("utf-8-sig"), skip_rows (lines before the header), headers: snake (the default:
-       "FACILITY/COLLECTION_SYSTEM" -> facility_collection_system) or as_is
+       "FACILITY/COLLECTION_SYSTEM" -> facility_collection_system) or as_is; invalid_bytes: "cp1252" reads a byte
+       the encoding cannot as Windows-1252 (a file declared UTF-8 with a few stray Windows bytes: TDEC's events CSV,
+       2026-12-06, three among 2 MB), where without it the read fails
   json: records_path, the dotted path to the list of rows ("" = the document is the list; "features" with
        rows_from: properties for GeoJSON); paging: {param: offset, size_param: limit, size: 1000, max_rows}
        or {next: "links.next"} (a dotted path to the next page's URL)
 """
 from __future__ import annotations
 
+import codecs
 import csv
 import io
 import json
 import re
 
 from ingest.generic.base import Fetched, get, get_json, load_pages, pages_doc
+
+
+def _cp1252_bytes(err):
+    """A codecs error handler: the bytes the declared encoding cannot read, read as Windows-1252 (its five unassigned
+    bytes as U+FFFD)."""
+    if isinstance(err, UnicodeDecodeError):
+        return err.object[err.start:err.end].decode("cp1252", errors="replace"), err.end
+    raise err
+
+
+codecs.register_error("dww_cp1252_bytes", _cp1252_bytes)
+
+
+def decode_csv(content: bytes, block: dict) -> str:
+    """The CSV's text in the block's encoding (csv.encoding, utf-8-sig by default); csv.invalid_bytes: "cp1252" reads
+    each byte that encoding cannot as Windows-1252 instead of failing."""
+    opts = block.get("csv") or {}
+    enc = opts.get("encoding", "utf-8-sig")
+    if opts.get("invalid_bytes") == "cp1252":
+        return content.decode(enc, errors="dww_cp1252_bytes")
+    return content.decode(enc)
 
 
 def field_name(h: str) -> str:
@@ -86,8 +110,7 @@ def session_url(block: dict, sess) -> str:
 def fetch(block: dict, sess) -> Fetched:
     if block["platform"] == "csv":
         r = get(sess, session_url(block, sess), block.get("params"))
-        enc = (block.get("csv") or {}).get("encoding", "utf-8-sig")
-        text = r.content.decode(enc)
+        text = decode_csv(r.content, block)
         if "<html" in text[:500].lower():
             raise ValueError(f"an HTML page, not a CSV ({len(r.content)} bytes)")
         return Fetched(r.content, "csv")
@@ -120,8 +143,7 @@ def fetch(block: dict, sess) -> Fetched:
 
 def parse(block: dict, content: bytes) -> list[dict]:
     if block["platform"] == "csv":
-        enc = (block.get("csv") or {}).get("encoding", "utf-8-sig")
-        return read_csv(content.decode(enc) if isinstance(content, bytes) else content, block)
+        return read_csv(decode_csv(content, block) if isinstance(content, bytes) else content, block)
     rows = []
     for page in load_pages(content):
         rows += rows_of_json(page, block)

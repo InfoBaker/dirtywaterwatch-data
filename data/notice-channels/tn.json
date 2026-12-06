@@ -10744,8 +10744,9 @@
    "publishes": "notices",
    "records": false,
    "every_hours": 24,
+   "headers": "browser",
    "noun": "Water-contact advisories",
-   "note": "TDEC's Bacteriological and Fishing Advisories page (answered 200 on 2026-11-07; last updated 2026-08-25): the press releases issuing and lifting water-contact advisories (Cash Hollow Creek lifted 2026-08-21) and a link to the posted-streams list. No table: watched for changes. (tn-tdec-bacteriological-advisories)",
+   "note": "TDEC's Bacteriological and Fishing Advisories page (answered 200 on 2026-11-07; last updated 2026-08-25): the press releases issuing and lifting water-contact advisories (Cash Hollow Creek lifted 2026-08-21) and a link to the posted-streams list. No table: watched for changes. Read with a browser user agent: on 2026-12-06 www.tn.gov's load balancer answered 403 to any other on every route. (tn-tdec-bacteriological-advisories)",
    "sources": [
     "tn-tdec-bacteriological-advisories"
    ],
@@ -10797,7 +10798,7 @@
    "publishes": "notices",
    "records": false,
    "noun": "Overflow reports map",
-   "note": "TDEC's Events Map (APEX page 34152): the same reports as points, loaded by the page's script. The host answers 403 to this pipeline's identified client (2026-11-07), so whether the points can be read is not known. (tn-tdec-events-report)",
+   "note": "TDEC's Events Map (APEX page 34152): the same reports as points, loaded by the page's script. The host answers 403 to this pipeline's identified client (2026-11-07; on 2026-12-06 to any client without a browser user agent), so whether the points can be read is not known. (tn-tdec-events-report)",
    "sources": [
     "tn-tdec-events-report"
    ],
@@ -10823,7 +10824,7 @@
    "publishes": "notices",
    "records": false,
    "noun": "Overflow reports table",
-   "note": "TDEC's Events Report (an Oracle APEX interactive report): every sewer overflow, release, bypass, upset and washout filed through MyTDEC Forms since 2020 (12,857 rows on 2026-11-03), about five days after the event, with dates, county, city, street, permittee and volume; one CSV download. No rule requires TDEC to publish it. The host answers 403 to this pipeline's identified client (AWS load balancer, every path, 2026-11-07); the tn-tdec-events-report feed retries each run. (tn-tdec-events-report)",
+   "note": "TDEC's Events Report (an Oracle APEX interactive report): every sewer overflow, release, bypass, upset and washout filed through MyTDEC Forms since 2020 (12,857 rows on 2026-11-03), about five days after the event, with dates, county, city, street, permittee and volume; one CSV download. No rule requires TDEC to publish it. The host answers 403 to this pipeline's identified client (AWS load balancer, every path, 2026-11-07); on 2026-12-06 it answered 403 to any client without a browser user agent, on every route, and to data-centre addresses either way. The tn-tdec-events-report feed reads it with a browser user agent through the proxy tiers (12,965 rows through the ISP tier, 2026-12-06). (tn-tdec-events-report)",
    "sources": [
     "tn-tdec-events-report"
    ],

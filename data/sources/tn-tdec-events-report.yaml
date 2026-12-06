@@ -20,6 +20,11 @@ level: "state"
 #   path (the report, the map page 34152 and robots.txt), so this build's counts are the research's. The block stays
 #   live: each run that is refused writes ok false with the reason and keeps the previous records; the first run the
 #   host answers reads the table whole.
+# 2026-12-06: the 403 is the load balancer's answer to a client without a browser user agent (every route, the
+#   residential proxies included) and to data-centre addresses; with a browser's (browser_headers below) the ISP and
+#   residential proxies get the session, and the whole read stays on the exit that opened it (http_fallback.py). Read
+#   then: 12,965 rows, 2,098,151 bytes, newest event 2026-12-04; no ETag or Last-Modified, so the residential tier
+#   reads it at most once in 24 hours (data/residential-proxy-hosts.json, min_interval_hours).
 # No receiving water, no coordinates, no time of day, no row id; CSO discharges (Nashville, Chattanooga, Clarksville)
 #   are permitted and never appear. The per-event PDF (TDEC Document Viewer, SewerOF) is the copy of record.
 cadence: "24 hours (read each run; rows appear about five days after the event began: newest event 2026-10-29 when read on 2026-11-03)"
@@ -31,18 +36,25 @@ event_types: ["sso", "plant_bypass"]
 states: ["TN"]
 registry_ids: ["tn-tdec-events-report"]
 access: ["html", "csv"]
-access_detail: "Oracle APEX 24.2 interactive report (public, GUEST). The CSV is f?p=2005:34140:<session>:CSV:::: in the session the first GET opens (cookies kept). About 2 MB, 12,857 rows on 2026-11-03. On 2026-11-07 the host answered this pipeline's identified client 403 Forbidden (AWS load balancer) on every path."
+access_detail: "Oracle APEX 24.2 interactive report (public, GUEST). The CSV is f?p=2005:34140:<session>:CSV:::: in the session the first GET opens (cookies kept). About 2 MB, 12,857 rows on 2026-11-03. On 2026-11-07 the host answered this pipeline's identified client 403 Forbidden (AWS load balancer) on every path; on 2026-12-06 it answered a browser user agent through the ISP and residential proxies (12,965 rows)."
 machine_readable: true
 legal_basis: "Tenn. Comp. R. & Regs. 0400-40-05-.07(2)(o); 0400-40-05-.07(2)(n)1"
 checked: "2026-11-07"
 fetch:
   platform: "csv"
   live: true
+  # 2026-12-06: the load balancer answers 403 to the pipeline's own user agent on every route and a 302 (the APEX
+  #   session) to a browser's through the ISP and residential proxies; the data centre's addresses get 403 either way.
+  #   The session is kept on the proxy exit that opened it, with its cookies (http_fallback.py;
+  #   data/residential-proxy-hosts.json, "session": true).
+  browser_headers: true
   url: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34140:{session}:CSV::::"
   session:
     url: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34140"
     pattern: "f\\?p=2005:34140:(?P<session>\\d+)"
-  csv: {encoding: "utf-8-sig"}
+  # declared UTF-8, but three bytes of the 2,098,151 on 2026-12-06 are Windows-1252 (a no-break space 0xA0 in two
+  #   street addresses, a right quote 0x92 in a third; the file has no UTF-8 sequence at all): read as such
+  csv: {encoding: "utf-8-sig", invalid_bytes: "cp1252"}
   time_zone: "America/Chicago"   # dates only; each record names its county's zone (tn_tdec_record)
   # every column of the table; none holds a reporter, a contact or free text about people
   # Historical identity projection; all returned source fields are retained.

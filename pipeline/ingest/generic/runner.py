@@ -734,6 +734,16 @@ def run(source_id: str, file: str | None = None, meta_file: str | None = None, o
     try:
         rows, pmeta, raw_path = fetch_rows(source_id, block, file, meta_file)
     except Exception as e:  # noqa: BLE001
+        from http_fallback import Deferred, take_barriers, take_route
+        if isinstance(e, Deferred):
+            # the residential proxy read this source within its interval and its host gives no validator to ask
+            # with: not a failure; the events file stays as the last run wrote it (http_fallback's docstring)
+            take_route(source_id)
+            take_barriers(source_id)
+            kept = len((read_json(path, {}) or {}).get("records") or [])
+            print(f"{source_id}: not read this run (read through the residential proxy within its interval); "
+                  f"{kept} records kept from the last read")
+            return 0
         return fail(failed(e))
     prev_doc = read_json(path, {}) or {}
     prev = prev_doc.get("records", [])

@@ -34,6 +34,12 @@ Record rules
   - The PDF's text is read with ingest.nh_pdftext (positioned text): the stream column's lines grouped by their gaps
     are the segments; every other cell is assigned to the segment whose band holds it. Some words are set in a font
     whose text comes out shifted ("1 H H O H \\ ¶ V" for "Neeley's"): they are shifted back (unshift).
+Fetch: with a browser's user agent (common.BROWSER_HEADERS). www.tn.gov's load balancer answers 403 to the pipeline's
+  own user agent through every route, and the runner gets no connection at all (refresh 47651192570, 2026-12-06), so
+  the read goes through the proxy tiers (http_fallback.py: the ISP tier, or the residential tier, which has the host on
+  its allow list), as a browser's request; a 304 to the residential tier's conditional request is the list unchanged,
+  read again from the copy kept, and a read deferred by the tier's interval (Deferred) keeps the last records as they
+  are.
 Privacy: the list names no person; the contact on TDEC's page is not read.
 Run from pipeline/:  python -m ingest.tn_tdec_posted_streams [--file list.pdf] [--force]
 (read at most once in EVERY_HOURS; the status build ages an advisory out 14 days after its last confirmation)
@@ -49,8 +55,9 @@ import requests
 
 import common
 from common import http_get
-from common import HEADERS, event, now_iso, read_json, save_raw, write_events
+from common import BROWSER_HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
+from http_fallback import Deferred, take_barriers, take_route
 from ingest import nh_pdftext as P
 
 SOURCE_ID = "tn-tdec-bacteriological-advisories"
@@ -354,12 +361,20 @@ def main(argv=None) -> int:
         if "--file" in argv:
             pdf = Path(argv[argv.index("--file") + 1]).read_bytes()
         else:
-            r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(15, 120))
+            r = http_get(URL, get=requests.get, headers=BROWSER_HEADERS, timeout=(15, 120))
             r.raise_for_status()
             pdf = r.content
             save_raw(SOURCE_ID, pdf, "pdf")              # TDEC's public list: it names no person
         items = P.text_items(pdf)
         recs, stats = run(items, prev, now_iso())
+    except Deferred:
+        # the residential proxy read the list within its interval and www.tn.gov gave no validator to ask with: not
+        # a failure; the events file stays as the last run wrote it (http_fallback's docstring)
+        take_route(SOURCE_ID)
+        take_barriers(SOURCE_ID)
+        print(f"{SOURCE_ID}: not read this run (read through the residential proxy within its interval); "
+              f"{len(prev)} records kept from the last read")
+        return 0
     except (requests.RequestException, OSError, ValueError) as e:
         write_events(SOURCE_ID, prev, ok=False, error=error_detail(e))
         print(f"{SOURCE_ID}: {error_detail(e)}", file=sys.stderr)
