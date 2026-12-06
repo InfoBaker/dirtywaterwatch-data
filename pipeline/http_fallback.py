@@ -7,6 +7,12 @@ plain HTTP 403 answer that no recognizer calls a bot check (decision 66); a bot 
 403, a proxy's bot check is a barrier note that leaves the host's direct reads alone, and a host whose 403 no tier
 read is not tried through the proxies again in the run (one worker at a time tries a host). Only a GET is retried, and
 a proxied request never carries the caller's credentials (auth, Authorization, Proxy-Authorization, cookies).
+
+Within a tier, a connection-phase failure (no connection, a tunnel the proxy could not open, a connect timeout) tries
+another proxy of the same tier, three tries in all (2026-12-06; the ISP tier read www.tn.gov from the Mac on its third
+try on 2026-11-30); a tier's HTTP answer and a bot check are never retried. Each host's first engagement in a run
+prints one line (_Trace): host, tier names, status codes and error kinds, never an address, path, header or body.
+A request that needs a session cookie a proxy never carries gets a barrier note saying so (_session_note).
 """
 from __future__ import annotations
 
@@ -14,6 +20,7 @@ import codecs
 import copy
 import io
 import os
+import random
 import re
 import secrets
 import socket
@@ -33,12 +40,16 @@ from urllib3.util.ssl_match_hostname import CertificateError
 
 API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
+TRIES = 3            # proxies of one tier tried after connection-phase failures (one, then up to two others)
+CANDIDATES = 25      # valid proxies of a plan read at discovery, from which TRIES are drawn
 DEFAULT_LIMIT = 300_000_000
 CHUNK = 64 * 1024
 _REQUESTS_GET = requests.get
 _route = ContextVar('fetch_route', default=None)
 _barriers = ContextVar('fetch_barriers', default=None)
+_withheld = ContextVar('session_withheld', default=None)
 _state = None
+_announced_here = set()   # hosts whose line this process printed when the shared service was lost
 
 
 class ProxyFetchError(requests.RequestException):
@@ -72,6 +83,11 @@ def take_barriers(source_id=None):
     if source_id is not None and not messages:
         messages = barriers.pop(None, ())
     _barriers.set(barriers)
+    # The feed is written (write_events): the sessions its proxied reads opened end with it.
+    withheld = dict(_withheld.get() or {})
+    if withheld.pop(source_id, None) is None and source_id is not None:
+        withheld.pop(None, None)
+    _withheld.set(withheld)
     return sorted(messages)
 
 
@@ -370,13 +386,24 @@ class ProxyState:
             self.limit = DEFAULT_LIMIT
         self.used = 0
         self.loaded = False
-        self.proxies = {}
+        self.proxies = {}       # tier -> the first proxy tried
+        self.spares = {}        # tier -> other proxies of the tier, tried only after a connection-phase failure
         self.blocked = set()
         self.refusals = {}
+        self.announced = set()
         self.warned = False
         self.lock = threading.RLock()
         self.cond = threading.Condition(self.lock)
         self.trying = {}
+
+    def announce(self, host):
+        """True the first time a host's fallback line is due in this run: one line per host per run, whatever later
+        requests to it meet."""
+        with self.lock:
+            if host in self.announced:
+                return False
+            self.announced.add(host)
+            return True
 
     def barrier(self, host, mark=False):
         with self.lock:
@@ -467,7 +494,9 @@ class ProxyState:
             url = urljoin(url, doc['next']) if doc.get('next') else None
             params = None
 
-    def proxy(self, tier):
+    def proxy(self, tier, attempt=0):
+        """The tier's proxy for this try: attempt 0 is the tier's first proxy; 1 and 2, tried only after a
+        connection-phase failure, are others of the same tier; None when the tier has no such proxy."""
         with self.lock:
             if not self.loaded:
                 self.loaded = True  # API failures too: do not retry discovery for every feed.
@@ -481,7 +510,9 @@ class ProxyState:
                                  'proxy-isp' if subtype == 'isp' else None)
                         if route is None or route in self.proxies:
                             continue
-                        # One selected proxy per tier, never cycle through addresses after a refusal.
+                        # Up to TRIES proxies per tier, drawn from the plan's first valid ones. A refusal never moves
+                        # on to another address of the tier; only a connection-phase failure does (_fallback).
+                        found = []
                         for p in self._pages('proxy/list/', {'mode': 'direct', 'plan_id': plan['id']}):
                             if p.get('valid') is not True:
                                 continue
@@ -494,11 +525,21 @@ class ProxyState:
                             mask_secret(password)
                             address = f'http://{user}:{password}@{host}:{port}'
                             mask_secret(address)
-                            self.proxies[route] = address
-                            break
+                            if address not in found:
+                                found.append(address)
+                            if len(found) >= CANDIDATES:
+                                break
+                        if found:
+                            chosen = random.sample(found, min(TRIES, len(found)))
+                            self.proxies[route], self.spares[route] = chosen[0], chosen[1:]
                 except Exception:  # no discovery error, address, credential or response body escapes
                     print('proxy discovery unavailable; available routes only', flush=True)
-            return self.proxies.get(tier)
+            if not isinstance(attempt, int) or isinstance(attempt, bool) or not 0 <= attempt < TRIES:
+                return None
+            if attempt == 0:
+                return self.proxies.get(tier)
+            spares = self.spares.get(tier) or []
+            return spares[attempt - 1] if attempt <= len(spares) else None
 
 
 def state():
@@ -694,6 +735,22 @@ def _public_headers(headers):
     return {k: v for k, v in (headers or {}).items() if str(k).lower() in _PUBLIC_HEADERS}
 
 
+def _prepared(getter, url, kwargs):
+    """The request as the caller's own getter would prepare it (session headers, cookie jar, auth, netrc, params), or
+    None when Requests cannot prepare it."""
+    fields = {k: kwargs[k] for k in ('headers', 'params', 'auth', 'cookies') if kwargs.get(k) is not None}
+    caller = getattr(getter, '__self__', None)
+    try:
+        if isinstance(caller, _REQUESTS_SESSION):
+            return caller.prepare_request(requests.Request('GET', url, **fields))
+        if getter is _REQUESTS_GET or getter is requests.get:
+            with _REQUESTS_SESSION() as session:
+                return session.prepare_request(requests.Request('GET', url, **fields))
+        return requests.Request('GET', url, **fields).prepare()
+    except Exception:
+        return None
+
+
 def _proxy_kwargs(getter, url, kwargs):
     """What a proxied request may carry, or None when the request must not go through a proxy at all.
 
@@ -701,17 +758,8 @@ def _proxy_kwargs(getter, url, kwargs):
     a request that would carry any other header (a session's cookies and auth included) or a query parameter named
     like a credential gets no proxy attempt. https keeps its query (the tunnel hides it from the proxy).
     """
-    fields = {k: kwargs[k] for k in ('headers', 'params', 'auth', 'cookies') if kwargs.get(k) is not None}
-    caller = getattr(getter, '__self__', None)
-    try:
-        if isinstance(caller, _REQUESTS_SESSION):
-            prepared = caller.prepare_request(requests.Request('GET', url, **fields))
-        elif getter is _REQUESTS_GET or getter is requests.get:
-            with _REQUESTS_SESSION() as session:
-                prepared = session.prepare_request(requests.Request('GET', url, **fields))
-        else:
-            prepared = requests.Request('GET', url, **fields).prepare()
-    except Exception:   # a request Requests cannot prepare is not replayed through a proxy
+    prepared = _prepared(getter, url, kwargs)
+    if prepared is None:   # a request Requests cannot prepare is not replayed through a proxy
         return None
     if urlsplit(prepared.url).scheme != 'https':
         if {str(k).lower() for k in prepared.headers} - _PUBLIC_HEADERS:
@@ -725,11 +773,13 @@ def _proxy_kwargs(getter, url, kwargs):
     return send
 
 
-def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True):
+def _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark=True, marks=None):
     """Read at the adapter boundary: Session.send consumes redirect bodies even with stream=True.
 
     Prepare requests and resolve redirects using Requests itself (cookie jars, auth stripping, params and
     redirect method rules). Only the body read moves earlier, so even a redirect cannot evade the budget.
+    marks['session'] is set when a redirect of this attempt set a cookie (a source opening a session, as an Oracle
+    APEX page does): the cookie stays in this attempt's session and never reaches the caller's.
     """
     request_keys = {'params', 'headers', 'cookies', 'auth', 'hooks', 'data', 'json', 'files'}
     request = session.prepare_request(requests.Request('GET', url, **{k: v for k, v in kwargs.items()
@@ -752,7 +802,10 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
         received.append(r.status_code)
         try:
             read = _read_proxy(r, shared, host, values, mark)
+            held = len(session.cookies)
             requests.cookies.extract_cookies_to_jar(session.cookies, request, r.raw)
+            if marks is not None and read.is_redirect and len(session.cookies) > held:
+                marks['session'] = True
         finally:
             r.close()
         r = _scrub_response(read, values)
@@ -774,7 +827,7 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
     raise ProxyFetchError(f'redirects at {host}')
 
 
-def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True):
+def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True, marks=None):
     """One proxied GET carrying only the public headers (_proxy_kwargs decides whether it may go at all); a source
     that needs more refuses the proxy and the caller gets its direct answer."""
     kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
@@ -789,7 +842,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
                     if name not in {'adapters', 'auth', 'cookies'}:
                         setattr(session, name, copy.deepcopy(getattr(caller, name)))
             session.headers = requests.structures.CaseInsensitiveDict(_public_headers(session.headers))
-            return _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark)
+            return _session_proxy_get(session, url, kwargs, address, shared, host, values, received, mark, marks)
     # Injectable non-Requests getters keep their interface (used by reader fixtures).
     opts = {**kwargs, 'proxies': {'http': address, 'https': address}, 'stream': True, 'allow_redirects': False}
     follow = kwargs.get('allow_redirects', True)
@@ -849,6 +902,139 @@ def _note_barrier(source_id, note):
     _barriers.set(barriers)
 
 
+def _safe_host(host):
+    return host if isinstance(host, str) and re.fullmatch(r'[a-zA-Z0-9.-]+', host) else '[host]'
+
+
+class _Trace:
+    """What the fallback did for one host, as one public log line (the data repository's Actions log is public): the
+    host, the tier names, status codes and error kinds only; never a proxy address, port or credential, the URL's path
+    or query, a header or a body. The line goes to standard output with the readers' own, so scripts/log_redact.py
+    filters it as it does theirs.
+
+    fallback: www.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp no connection (timeout) x2, then HTTP 200 (read)
+    """
+    def __init__(self, host, start):
+        self.host, self.start = _safe_host(host), start
+        self.tiers = []      # [(tier, [outcome, ...])] in the order tried
+        self.end = None      # 'read', or how it ended without one
+        self.silent = False  # this request's verdict came from another engagement, which prints the host's line
+
+    def tried(self, tier, outcome):
+        if not self.tiers or self.tiers[-1][0] != tier:
+            self.tiers.append((tier, []))
+        self.tiers[-1][1].append(outcome)
+
+    def finish(self, end):
+        if self.end is None:
+            self.end = end
+
+    def line(self):
+        parts = [f'fallback: {self.host} {self.start}']
+        for tier, outcomes in self.tiers:
+            runs = []
+            for outcome in outcomes:
+                if runs and runs[-1][0] == outcome:
+                    runs[-1][1] += 1
+                else:
+                    runs.append([outcome, 1])
+            parts.append(f'{tier} ' + ', then '.join(o + (f' x{n}' if n > 1 else '') for o, n in runs))
+        if self.end == 'read' and self.tiers:
+            parts[-1] += ' (read)'
+        else:
+            parts.append(self.end if self.end and self.end != 'read' else 'ended unread')
+        return '; '.join(parts)
+
+
+def _report(shared, trace):
+    """Print the host's line once per run (shared through the broker; this process's own memory if it is lost)."""
+    if trace is None or trace.silent:
+        return
+    try:
+        first = shared.announce(trace.host)
+    except ProxyFetchError:
+        first = trace.host not in _announced_here
+    _announced_here.add(trace.host)
+    if first is True:
+        print(trace.line(), flush=True)
+
+
+def _tunnel_status(error):
+    """The status a proxy answered the tunnel request with (Requests' "Tunnel connection failed: 502 ..."), or None."""
+    for e in _error_chain(error):
+        match = re.search(r'Tunnel connection failed:\s*(\d{3})\b', str(e), re.I)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def _connection_failure(error, received):
+    """A failure before any answer from the source: no connection to the proxy or through it (a connect timeout, a
+    refusal, a TLS handshake), or a tunnel the proxy could not open (5xx). Another proxy of the tier may get through.
+    A tunnel the proxy refused (403, 407) is the proxy's own answer and is not retried."""
+    if received:
+        return False
+    status = _tunnel_status(error)
+    return 500 <= status <= 599 if status is not None else _retry_error(error)
+
+
+def _error_outcome(error, received):
+    """The fixed words for a proxied try that raised: a status, an error kind, never the exception's text."""
+    status = _tunnel_status(error)
+    if status is not None and not received:
+        return f'tunnel HTTP {status}'
+    if _connection_failure(error, received):
+        return f'no connection ({_kind(error)})'
+    kind = 'read timeout' if any(isinstance(e, (requests.ReadTimeout, ReadTimeoutError))
+                                 for e in _error_chain(error)) else _kind(error)
+    return f'HTTP {received[-1]}, then {kind}' if received else kind
+
+
+def _stop_outcome(error):
+    """A ProxyFetchError's fixed meaning (this module's own wording only)."""
+    text = str(error)
+    if 'byte cap' in text:
+        return 'byte cap'
+    if 'redirect' in text or 'invalid public source URL' in text:
+        return 'redirect refused'
+    if 'incomplete' in text:
+        return 'incomplete answer'
+    if 'unavailable' in text:
+        return 'proxy service unavailable'
+    match = re.match(r'HTTP (\d{3}) ', text)
+    return f'HTTP {match.group(1)}' if match else 'stopped'
+
+
+def _answer(got):
+    code = got.status_code
+    if getattr(got, '_body_incomplete', False):
+        return f'HTTP {code} (incomplete)'
+    if code == 403 and _doubtful(got.content or b''):
+        return f'HTTP {code} (looks like a challenge)'
+    return f'HTTP {code}'
+
+
+def _remember_withheld(source_id, host):
+    hosts = dict(_withheld.get() or {})
+    hosts[source_id] = {*hosts.get(source_id, ()), host}
+    _withheld.set(hosts)
+
+
+def _session_note(getter, url, kwargs, host, source_id):
+    """A request that needs a proxy and depends on a session cookie, which a proxy never carries (the caller's cookies
+    stay with the caller, and a cookie a source sets through a proxy stays with that attempt): the caller's request
+    carries a cookie for the host, or a proxied read in this feed opened a session at the host (a redirect that set a
+    cookie, as an Oracle APEX report's first page does) that the caller's session never received. The note says so,
+    so a feed whose next step fails names the cause rather than a bare 403 (TDEC's events report, 2026-12-06)."""
+    withheld = _withheld.get() or {}
+    needs = host in withheld.get(source_id, ()) or host in withheld.get(None, ())
+    if not needs:
+        prepared = _prepared(getter, url, kwargs)
+        needs = prepared is not None and any(str(k).lower() == 'cookie' for k in prepared.headers)
+    if needs:
+        _note_barrier(source_id, f'session cookie at {_safe_host(host)} is never sent through a proxy')
+
+
 def _get(url, *, get=None, source_id=None, **kwargs):
     """Keep the caller's getter/session, headers, cookies, timeout and status handling.
 
@@ -881,108 +1067,163 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         direct_error = e
     is_get = _is_get(getter)
     if r is None:
-        send = _proxy_kwargs(getter, url, kwargs) if is_get else None
-        if send is None:
-            raise direct_error
-        outcome = {}
+        trace = _Trace(host, f'no connection ({_kind(direct_error)})')
         try:
-            return _fallback(getter, url, send, shared, host, source_id, None, direct_error, outcome)
+            if not is_get:
+                trace.finish('not retried (not a GET)')
+                raise direct_error
+            _session_note(getter, url, kwargs, host, source_id)
+            send = _proxy_kwargs(getter, url, kwargs)
+            if send is None:
+                trace.finish('not retried (private header, cookie or parameter on http)')
+                raise direct_error
+            outcome = {}
+            try:
+                return _fallback(getter, url, send, shared, host, source_id, None, direct_error, outcome, trace)
+            finally:
+                if outcome.get('refused') is not None:
+                    try:
+                        shared.refused(host, outcome['refused'])
+                    except ProxyFetchError:
+                        pass
         finally:
-            if outcome.get('refused') is not None:
-                try:
-                    shared.refused(host, outcome['refused'])
-                except ProxyFetchError:
-                    pass
+            _report(shared, trace)
     for previous in getattr(r, 'history', ()):
         _challenge(previous, previous.content, shared, host)
     _challenge(r, r.content, shared, host)
-    if not is_get or not _plain_refusal(r):
+    if r.status_code != 403:
         return r
-    send = _proxy_kwargs(getter, url, kwargs)
-    if send is None:
-        return r
-    # Decision 66: a plain 403 tries the tiers, and the caller never gets a worse answer than this one.
+    plain = _plain_refusal(r)
+    trace = _Trace(host, 'plain 403' if plain else 'HTTP 403')
     try:
-        verdict = shared.try_host(host)
-    except ProxyFetchError:
-        return r
-    if not isinstance(verdict, dict) or not verdict.get('claim'):
-        # no tier read this host in this run, or another worker still holds it
-        note = verdict.get('refused') if isinstance(verdict, dict) else None
-        if note:
-            _note_barrier(source_id, note)
-        return r
-    outcome = {}
-    try:
-        return _fallback(getter, url, send, shared, host, source_id, r, None, outcome)
-    except ProxyFetchError:           # a lost broker, a spent budget, an unsafe redirect: today's answer
-        return r
-    finally:
+        if not plain:
+            trace.finish('not retried (incomplete answer)' if getattr(r, '_body_incomplete', False) else
+                         'not retried (looks like a challenge)')
+            return r
+        if not is_get:
+            trace.finish('not retried (not a GET)')
+            return r
+        _session_note(getter, url, kwargs, host, source_id)
+        send = _proxy_kwargs(getter, url, kwargs)
+        if send is None:
+            trace.finish('not retried (private header, cookie or parameter on http)')
+            return r
+        # Decision 66: a plain 403 tries the tiers, and the caller never gets a worse answer than this one.
         try:
-            shared.release_host(host, verdict['claim'], outcome.get('refused'))
+            verdict = shared.try_host(host)
         except ProxyFetchError:
-            pass
+            trace.finish('not retried (proxy service unavailable)')
+            return r
+        if not isinstance(verdict, dict) or not verdict.get('claim'):
+            # no tier read this host in this run, or another worker still holds it: that engagement prints the line
+            trace.silent = True
+            note = verdict.get('refused') if isinstance(verdict, dict) else None
+            if note:
+                _note_barrier(source_id, note)
+            return r
+        outcome = {}
+        try:
+            return _fallback(getter, url, send, shared, host, source_id, r, None, outcome, trace)
+        except ProxyFetchError as error:  # a lost broker, a spent budget, an unsafe redirect: today's answer
+            trace.finish(f'{_stop_outcome(error)}, ended unread')
+            return r
+        finally:
+            try:
+                shared.release_host(host, verdict['claim'], outcome.get('refused'))
+            except ProxyFetchError:
+                pass
+    finally:
+        _report(shared, trace)
 
 
-def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_error, outcome):
+def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_error, outcome, trace=None):
     """The proxy tiers in order, after no connection (refusal None) or a plain direct 403 (refusal: that answer).
 
-    Once a plain 403 is in hand (the direct answer or a tier's), a later tier's bot check becomes a barrier note that
-    does not stop the host's direct reads, and the refusal is returned. Whenever the tiers end without a read once a
-    plain 403 is in hand, whatever each tier answered, outcome['refused'] is set ('' or the note) for the run's memory.
+    Within a tier, a connection-phase failure tries another proxy of the tier (TRIES in all); any answer from the
+    source (a 403, a 202, another status) or a bot check ends the tier. Once a plain 403 is in hand (the direct answer
+    or a tier's), a later tier's bot check becomes a barrier note that does not stop the host's direct reads, and the
+    refusal is returned. Whenever the tiers end without a read once a plain 403 is in hand, whatever each tier
+    answered, outcome['refused'] is set ('' or the note) for the run's memory. A proxied 202 is never a read (AWS
+    WAF's challenge status; an accepted request is not a document). trace records each try for the host's line.
     """
+    trace = trace if trace is not None else _Trace(host, '')
     if not shared.available():
+        trace.finish('not retried (byte cap reached)')
         if direct_error is not None:
             raise direct_error
         return refusal
     last_kind = None
     values = set()
-    tried = False
+    tried = capped = False
+    session_caller = isinstance(getattr(getter, '__self__', None), _REQUESTS_SESSION)
 
     def unread(note=''):
         if tried:
             outcome['refused'] = note
+        trace.finish('byte cap reached, ended unread' if capped else 'ended unread')
         return refusal
 
     for tier in TIERS:
-        address = shared.proxy(tier)
-        if not address or not shared.available():
-            continue
-        time.sleep(2)
-        values.update(_credential_values(address))
-        received = []
-        tried = True
-        try:
-            got = _proxy_get(getter, url, kwargs, address, shared, host, values, received, mark=refusal is None)
-        except BotCheck as error:
-            if refusal is None:
-                raise
-            note = _barrier_note(error)
-            _note_barrier(source_id, note)
-            return unread(note)
-        except ProxyFetchError:
-            if refusal is not None:
-                return unread()
-            raise
-        except Exception as e:  # discard all provider/library words before any caller sees them
-            last_kind = f'HTTP {received[-1]}' if received else _kind(e)
-            retry = not received and _retry_error(e)
-            if not retry:
+        for attempt in range(TRIES):
+            address = shared.proxy(tier) if attempt == 0 else shared.proxy(tier, attempt)
+            if not address:
+                break
+            if not shared.available():
+                capped = True
+                break
+            time.sleep(2)
+            values.update(_credential_values(address))
+            received, marks = [], {}
+            tried = True
+            try:
+                got = _proxy_get(getter, url, kwargs, address, shared, host, values, received,
+                                 mark=refusal is None, marks=marks)
+            except BotCheck as error:
+                trace.tried(tier, 'bot check')
+                if refusal is None:
+                    trace.finish('ended unread')
+                    raise
+                note = _barrier_note(error)
+                _note_barrier(source_id, note)
+                return unread(note)
+            except ProxyFetchError as error:
+                trace.tried(tier, _stop_outcome(error))
                 if refusal is not None:
                     return unread()
+                trace.finish('ended unread')
+                raise
+            except Exception as e:  # discard all provider/library words before any caller sees them
+                last_kind = f'HTTP {received[-1]}' if received else _kind(e)
+                trace.tried(tier, _error_outcome(e, received))
+                if _connection_failure(e, received):
+                    continue          # another proxy of this tier, then the next tier
+                if refusal is not None:
+                    return unread()
+                trace.finish('ended unread')
                 raise ProxyFetchError(f'{last_kind} at {host}') from None
-            continue
-        if _plain_refusal(got):
-            if refusal is None:
-                refusal = _status_response(got, host)
-            continue
-        if got.status_code >= 400:
-            # Preserve status inspection (e.g. 404 ends paging) while bounding any raised error.
-            return unread() if refusal is not None else _status_response(got, host)
-        _remember_route(source_id, tier)
-        return got
+            trace.tried(tier, _answer(got))
+            if _plain_refusal(got):
+                if refusal is None:
+                    refusal = _status_response(got, host)
+                break                 # a tier's answer is not retried within the tier: on to the next tier
+            if got.status_code >= 400 or got.status_code == 202:
+                # Preserve status inspection (e.g. 404 ends paging) while bounding any raised error.
+                if refusal is not None:
+                    return unread()
+                trace.finish('ended unread')
+                if got.status_code == 202:
+                    raise ProxyFetchError(f'HTTP 202 at {host}') from None
+                return _status_response(got, host)
+            _remember_route(source_id, tier)
+            if session_caller and marks.get('session'):
+                _remember_withheld(source_id, host)
+            trace.finish('read')
+            return got
+    if not tried:
+        trace.finish('not retried (byte cap reached)' if capped else 'not retried (no proxy tier available)')
     if refusal is not None:
         return unread()
+    trace.finish('byte cap reached, ended unread' if capped else 'ended unread')
     if last_kind:
         raise ProxyFetchError(f'{last_kind} at {host}') from None
     if direct_error is not None:
