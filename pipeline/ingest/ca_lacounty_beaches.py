@@ -207,6 +207,14 @@ def bullets(section):
     return items
 
 
+# A release whose own sentence names a treatment plant or reclamation facility as the source of partially
+# treated or untreated wastewater is a plant release (plant_bypass), not a sewer overflow (owner's coordinator,
+# 2026-12-06: the Tapia Water Reclamation Facility release of December 4, 2026).
+PLANT = re.compile(r'treatment (?:plant|facility)|(?:water )?reclamation (?:facility|plant)|\bWWTP\b|'
+                   r'wastewater treatment|water resource recovery facility', re.I)
+TREATMENT_STATE = re.compile(r'partially treated|untreated|\braw (?:sewage|wastewater)', re.I)
+SENTENCE = re.compile(r'(?:[^.]|(?<=\d)\.(?=\d))+')
+SEWAGE_CLOSURE = ('sso', 'plant_bypass')
 EXTENT = re.compile(r'(?i)\d+(?:\.\d+)?\s*(?:miles?|yards|feet)\b|Entire swim area')
 
 
@@ -258,13 +266,19 @@ def parse_release(body, rid):
             closures = [{'name': f'{stretch[1]} to {stretch[2]}',
                          'extent': f'From {stretch[1]} to {stretch[2]}{stretch[3]}'.strip()}]
     sewage = bool(re.search(r'\bsewage (?:discharge|spill|contamination)\b|gallons of (?:raw |untreated )?sewage\b'
-                            r'|release of (?:raw |untreated )?sewage\b|(?:partially treated|untreated) wastewater', plain, re.I))
+                            r'|release of (?:raw |untreated )?sewage\b|(?:partially treated|untreated) (?:wastewater|sewage)'
+                            r'|\braw sewage', plain, re.I))
+    plant = next((x.strip() for x in SENTENCE.findall(plain)
+                  if PLANT.search(x) and TREATMENT_STATE.search(x) and re.search(r'sewage|wastewater', x, re.I)), None)
     reason = re.search(r'[^.]*bacter(?:ial|ia) levels exceed[^.]*\.', plain, re.I)
     volume = re.search(r'((?:approximately\s+|about\s+)?([\d,]+(?:\.\d+)?)\s*(million\s+)?gallons) of '
                        r'(sewage|(?:combined |raw |untreated |partially treated )+(?:sewage|wastewater)(?: and stormwater)?)'
                        r'(\s+per day)?', plain, re.I)
     # The clause runs to the sentence's end; a decimal point inside a number is not one.
-    release = re.search(r'\b((?:an? )?(?:ongoing )?release of (?:[^.]|(?<=\d)\.(?=\d))*?\b(?:sewage|wastewater)\b(?:[^.]|(?<=\d)\.(?=\d))*)', plain, re.I)
+    # Only a release with its quantity ("a release of approximately 4.79 million gallons of ..."): "once the release
+    # of sewage has been stopped" is not the cause.
+    release = re.search(r'\b((?:an? )?(?:ongoing )?release of (?:approximately |about )?[\d,]+(?:\.\d+)?\s*(?:million\s+)?gallons of '
+                        r'(?:[^.]|(?<=\d)\.(?=\d))*?\b(?:sewage|wastewater)\b(?:[^.]|(?<=\d)\.(?=\d))*)', plain, re.I)
     # Extensions write the hour as "8:00 a.m."; the first notices as "12:00pm".
     until = re.search(r'until (?:at least )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s*([A-Z][a-z]+ \d{1,2}, \d{4}),?\s*at\s*(\d{1,2}:\d{2}\s*[ap]\.?\s*m\b\.?)', plain, re.I)
     announced = None
@@ -299,6 +313,7 @@ def parse_release(body, rid):
             'volume_rate': bool(volume and volume[5]),
             'material': volume[4].lower() if volume else None,
             'release_text': release[1].strip() if release else None,
+            'plant_release': bool(sewage and plant), 'plant_text': plant,
             'estimated': bool(volume and re.match(r'approximately|about', volume[1], re.I)),
             'rain': 'rain advisory' in title.lower(), 'announced_until': announced, 'links': raw_links}
 
@@ -332,7 +347,8 @@ def release_records(notices, previous, fetched):
                     r = None
             if r is None:
                 rid = f'press-{note["id"]}-{kind}-{C.slug(key[1])}'
-                etype = {'warning': 'beach_advisory', 'closure': 'sso' if note['sewage'] else 'beach_closure', 'rain': 'rain_advisory'}[kind]
+                etype = {'warning': 'beach_advisory', 'rain': 'rain_advisory',
+                         'closure': ('plant_bypass' if note.get('plant_release') else 'sso') if note['sewage'] else 'beach_closure'}[kind]
                 r = event(source_id=SOURCE_ID, source_record_id=rid, event_type=etype,
                           status='advisory_active', outfall_name=part['name'], waterbody_text=part['name'],
                           started_at=None, published_at=published, time_precision='day', fetched_at=fetched,
@@ -355,12 +371,19 @@ def release_records(notices, previous, fetched):
                 raw['announced_until'] = note['announced_until']
                 raw['announced_until_basis'] = 'The announced minimum advisory duration, which the county may extend; not a reported lifting.'
             elif note['sewage']:
-                r['event_type'] = 'sso'
-                raw['cause'] = ('Partially treated wastewater release' if re.search(r'partially treated wastewater', note['text'], re.I)
-                                else 'Sewage discharge')
+                # A plant release stays one once a notice names it so; the county's own words are the cause.
+                plant = note.get('plant_release') or r['event_type'] == 'plant_bypass'
+                r['event_type'] = 'plant_bypass' if plant else 'sso'
+                words = note.get('release_text')
+                if note.get('plant_release') and not (words and PLANT.search(words)):
+                    words = note.get('plant_text')      # the sentence that names the plant
+                raw['cause'] = (words[0].upper() + words[1:]) if words else 'Sewage discharge'
                 raw['sewage_cause'] = True
                 if note.get('release_text'):
                     raw['release_text'] = note['release_text']
+                if note.get('plant_release'):
+                    raw['plant_basis'] = ('The notice names a treatment or reclamation facility as the source of '
+                                          'partially treated or untreated wastewater: a plant release, not a sewer overflow.')
                 raw['_ages_after_confirmation'] = True
                 raw['advisory_noun'] = 'Sewage-related beach closure'
                 raw['time_basis'] = 'The dates describe the beach closure, not the sewage discharge duration.'
@@ -378,7 +401,7 @@ def release_records(notices, previous, fetched):
             if lifted:
                 # Only the explicitly lifted beach action ends here. For sewage we retain the
                 # closure end separately, avoiding a field that looks like a discharge end.
-                if r['event_type'] == 'sso':
+                if r['event_type'] in SEWAGE_CLOSURE:
                     raw['closure_lifted_at'] = published
                     raw['_unlisted_since'] = published
                 else:
@@ -417,7 +440,7 @@ def release_records(notices, previous, fetched):
         if eid not in records and r['raw'].get('action_kind') and first_notice not in notice_ids:
             records[eid] = copy.deepcopy(r)
     for r in records.values():
-        if r['raw'].get('action_kind') and r['event_type'] == 'sso':
+        if r['raw'].get('action_kind') and r['event_type'] in SEWAGE_CLOSURE:
             r['raw']['_ages_after_confirmation'] = True
     return list(records.values())
 

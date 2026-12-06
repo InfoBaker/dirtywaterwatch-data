@@ -4352,8 +4352,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                 # its observed history; publication remains separate from the unknown start.
                 published = pt(ev.get("published_at"))
                 lifted = end
-                if lifted is None and et == "sso":
-                    # The closure's lifting is not the sewage discharge's end.
+                if lifted is None and et in ("sso", "plant_bypass"):
+                    # The closure's lifting is not the sewage discharge's end (nor a plant release's).
                     lifted = pt(raw.get("closure_lifted_at"))
                     if lifted is not None and ev.get("time_precision") == "day":
                         lifted = end_of_local_day(lifted, tz)

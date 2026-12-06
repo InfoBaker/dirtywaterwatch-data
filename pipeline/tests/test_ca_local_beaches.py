@@ -450,8 +450,13 @@ def test_closed_stretch_named_in_prose_keeps_the_release_words_and_writes_out_mi
                               'extent': 'From El Matador Beach to Las Tunas Beach in Malibu'}]
     assert n['sewage'] and not n['volume_rate'] and n['volume_gal'] == 4_790_000
     [r] = LA.release_records([n], [], POLL)
-    assert r['event_type'] == 'sso' and r['material'] == 'combined partially treated wastewater and stormwater'
-    assert r['advice_text'] == 'Partially treated wastewater release'
+    # a reclamation facility's release of partially treated wastewater is a plant release, not a sewer overflow
+    assert r['event_type'] == 'plant_bypass' and r['material'] == 'combined partially treated wastewater and stormwater'
+    assert r['advice_text'] == r['raw']['cause'] == (
+        'A release of approximately 4.79 million gallons of combined partially treated wastewater and stormwater '
+        'from the Tapia Water Reclamation Facility in Calabasas')
+    assert r['started_at'] is None and r['ended_at'] is None and 'not the sewage discharge' in r['raw']['time_basis']
+    assert 'plant release' in r['raw']['plant_basis']
     assert r['volume_text'] == 'approximately 4.79 million gallons of combined partially treated wastewater and stormwater'
     assert 'states approximately 4.79 million gallons' in r['raw']['volume_basis']
     assert 'Tapia Water Reclamation Facility' in r['raw']['release_text']
@@ -472,3 +477,31 @@ def test_bullets_of_a_closure_notice_that_also_lists_warnings_are_never_taken_fo
         '<p>These warnings are issued for bacteria levels.</p><p>Public Health officials', 1)   # invented mixture
     n = LA.parse_release(body, '5506')
     assert n['closures'] == [] and [w['name'] for w in n['warnings']] == ['Mothers Beach']
+
+
+def test_a_plant_release_is_typed_plant_bypass_and_its_lifting_is_the_closure_end_not_the_release_end():
+    from datetime import datetime
+    tapia = notice('5507')
+    lift = copy.deepcopy(notice('5224'))       # a saved lifting notice, moved to the Tapia stretch and a later date
+    lift.update(id='9998', published='2026-12-12T00:00:00-08:00',
+                closures=[{'name': 'El Matador Beach to Las Tunas Beach', 'extent': None}])
+    [r] = [x for x in LA.release_records([tapia, lift], [], POLL) if x['raw'].get('action_kind') == 'closure']
+    assert r['event_type'] == 'plant_bypass' and r['status'] == 'advisory_lifted'
+    assert r['ended_at'] is None and r['raw']['closure_lifted_at'] == '2026-12-12T00:00:00-08:00'
+    assert intervals(r)[0]['end'] == datetime.fromisoformat('2026-12-13T00:00:00-08:00')
+
+
+def test_untreated_sewage_from_a_treatment_plant_is_a_plant_release_and_a_creek_release_stays_a_sewer_overflow():
+    body = (FIX / 'pr-5506.html').read_text().replace(
+        'an ongoing release of approximately <strong>3.9 million gallons of sewage per day from Calleguas Creek in '
+        'Camarillo in Ventura County</strong>',
+        'a discharge of approximately <strong>2 million gallons of untreated sewage from the Hyperion Water '
+        'Reclamation Plant</strong>', 1)                                        # invented plant wording
+    assert body != (FIX / 'pr-5506.html').read_text()
+    n = LA.parse_release(body, '5506')
+    assert n['plant_release'] and 'Hyperion Water Reclamation Plant' in n['plant_text']
+    recs = LA.release_records([n], [], POLL)
+    assert {r['event_type'] for r in recs} == {'plant_bypass'}
+    assert recs[0]['raw']['cause'].startswith('The Los Angeles County Department of Public Health has issued')
+    creek = LA.release_records([notice('5506')], [], POLL)
+    assert {r['event_type'] for r in creek} == {'sso'} and not notice('5506')['plant_release']

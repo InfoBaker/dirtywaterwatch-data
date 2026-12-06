@@ -29,7 +29,7 @@ def day(value):
 def action(record):
     # A Beach Watch closure contributes only to beach status, even with a sewage
     # cause. Keep the local sewage contribution independently counted.
-    return {'beach_advisory': 'warning', 'beach_closure': 'closure', 'sso': 'sewage',
+    return {'beach_advisory': 'warning', 'beach_closure': 'closure', 'sso': 'sewage', 'plant_bypass': 'sewage',
             'rain_advisory': 'rain'}.get(record.get('event_type'))
 
 
@@ -83,7 +83,7 @@ def reconcile(records, state_records, spills):
                 raw['same_action_records'] = [{'event_id': r['event_id'], 'source_url': r['source_url']} for r in matches]
         # These notices supply no native spill ID. Volume/day/water matches are
         # labelled related evidence only, not an automatic sewage-incident duplicate.
-        if rec['event_type'] == 'sso':
+        if rec['event_type'] in ('sso', 'plant_bypass'):
             related = []
             for spill in spills:
                 if day(spill.get('started_at')) != first or not rec.get('volume_gal'):
