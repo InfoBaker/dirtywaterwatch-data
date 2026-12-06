@@ -1,5 +1,5 @@
 {
- "about": "DeKalb County's misspellings of a stream's own name in its consent-decree reports of 2012 to 2021 (ingest/ga_dekalb_cd_quarterly.py SPELLINGS), each checked against the reports that use it: the report's street address geocoded (U.S. Census Bureau geocoder), the NHDPlus flowline of its catchment and the main path downstream (USGS NLDI, 25 km) with its GNIS names (EPA NHDPlus), and the distance from the point to the record's line. A spelling is kept when the addresses drain to the stream it maps to.",
+ "about": "DeKalb County's misspellings of a stream's own name in its consent-decree reports of 2012 to 2021 (ingest/ga_dekalb_cd_quarterly.py SPELLINGS), each checked against the reports that use it: the report's street address geocoded (U.S. Census Bureau geocoder), the NHDPlus flowline of its catchment and the main path downstream (USGS NLDI, 25 km) with its GNIS names (EPA NHDPlus), and the distance from the point to the record's line. A spelling is kept when the addresses drain to the stream it maps to. Entries marked checked_with 'history back-fill' (2026-12-06) are the County's other names and misspellings found among the spills of 2012 to 2026 listed with their place after the history back-fill, checked the same way; two of them map to records built then (fowler-branch-ga, camp-creek-tucker-ga; research/ga/dekalb-waters-check.json).",
  "checked": "2026-12-06",
  "spellings": [
   {
@@ -592,6 +592,1259 @@
    "reports": [],
    "decision": "dropped",
    "finding": "no report is placed through it (the report writes \"CONLEY CRREK\"): no address to check"
+  },
+  {
+   "spelling": "Entrenchment Creek",
+   "slug": "intrenchment-creek-ga",
+   "gnis_id": "325966",
+   "reports": [
+    {
+     "record": "spill:2021:171",
+     "town": "Atlanta",
+     "point": null,
+     "fits": null,
+     "note": "the address does not geocode"
+    },
+    {
+     "record": "spill:2021:110",
+     "town": "Atlanta",
+     "point": [
+      33.73062,
+      -84.34607
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.96,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:277",
+     "town": "Atlanta",
+     "point": [
+      33.72386,
+      -84.34289
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.69,
+     "fits": true
+    },
+    {
+     "record": "spill:2018:152",
+     "town": "Atlanta",
+     "point": [
+      33.71861,
+      -84.34011
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.46,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:75",
+     "town": "Atlanta",
+     "point": null,
+     "fits": null,
+     "note": "the address does not geocode"
+    },
+    {
+     "record": "spill:2017:41",
+     "town": null,
+     "point": [
+      33.71163,
+      -84.33366
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.53,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:36",
+     "town": "Atlanta",
+     "point": [
+      33.72153,
+      -84.34633
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.43,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:1",
+     "town": "Atlanta",
+     "point": null,
+     "fits": null,
+     "note": "the address does not geocode"
+    },
+    {
+     "record": "spill:2015:46",
+     "town": "Atlanta",
+     "point": [
+      33.72386,
+      -84.34289
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.69,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:85",
+     "town": "Atlanta",
+     "point": [
+      33.72386,
+      -84.34289
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.69,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:39",
+     "town": "Atlanta",
+     "point": [
+      33.73042,
+      -84.34723
+     ],
+     "downstream": [
+      "Intrenchment Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325966",
+      "356546"
+     ],
+     "km_to_record": 0.87,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "8 of 8 report addresses drain to intrenchment-creek-ga (GNIS 325966); 3 addresses not geocoded; Intrenchment Creek is the only GNIS stream of that name in Georgia",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "North Crooked Creek",
+   "slug": "crooked-creek-decatur-ga",
+   "gnis_id": "325913",
+   "reports": [
+    {
+     "record": "spill:2023:73",
+     "town": "Stone Mountain",
+     "point": [
+      33.78357,
+      -84.15503
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.21,
+     "fits": true
+    },
+    {
+     "record": "spill:2023:55",
+     "town": "Stone Mountain",
+     "point": [
+      33.77148,
+      -84.14859
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.74,
+     "fits": true
+    },
+    {
+     "record": "spill:2022:98",
+     "town": "Stone Mountain",
+     "point": [
+      33.80971,
+      -84.16475
+     ],
+     "downstream": [
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 2.77,
+     "fits": false
+    },
+    {
+     "record": "spill:2021:46",
+     "town": "Stone Mountain",
+     "point": [
+      33.78051,
+      -84.1516
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.02,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:296",
+     "town": "Stone Mountain",
+     "point": [
+      33.78122,
+      -84.10545
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.16,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:292",
+     "town": "Lithonia",
+     "point": [
+      33.78268,
+      -84.10148
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.26,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:93",
+     "town": "Stone Mountain",
+     "point": [
+      33.78607,
+      -84.10985
+     ],
+     "downstream": [
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.72,
+     "fits": false
+    },
+    {
+     "record": "spill:2019:114",
+     "town": "Stone Mountain",
+     "point": [
+      33.77013,
+      -84.13166
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.08,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:44",
+     "town": "Stone Mountain",
+     "point": [
+      33.77218,
+      -84.13722
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.12,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:35",
+     "town": "Stone Mountain",
+     "point": [
+      33.78236,
+      -84.15619
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.14,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:19",
+     "town": "Stone Mountain",
+     "point": [
+      33.77304,
+      -84.15559
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.74,
+     "fits": true
+    },
+    {
+     "record": "spill:2018:80",
+     "town": "Lithonia",
+     "point": [
+      33.76422,
+      -84.1462
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 1.18,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:50",
+     "town": "Lithonia",
+     "point": [
+      33.76512,
+      -84.11538
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.11,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:59",
+     "town": "Stone Mountain",
+     "point": [
+      33.77444,
+      -84.14578
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.44,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:55",
+     "town": "Stone Mountain",
+     "point": [
+      33.77461,
+      -84.14504
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.39,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:48",
+     "town": "Lithonia",
+     "point": [
+      33.76309,
+      -84.11912
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.25,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:36",
+     "town": "Lithonia",
+     "point": [
+      33.76457,
+      -84.14916
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 1.31,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:87",
+     "town": "Stone Mountain",
+     "point": [
+      33.772,
+      -84.13584
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.08,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:70",
+     "town": "Stone Mountain",
+     "point": [
+      33.77335,
+      -84.14333
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.34,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:108",
+     "town": "Stone Mountain",
+     "point": [
+      33.77304,
+      -84.15559
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.74,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "18 of 20 report addresses drain to crooked-creek-decatur-ga (GNIS 325913); spill:2022:98's and spill:2020:93's addresses drain to Stone Mountain Creek, which this Crooked Creek joins, 2.77 and 0.72 km from the record's line. The County's other Crooked Creek report names, 'Crooked Creek' and 'South Crooked Creek', cover the Crooked Creek that runs to the South River (GNIS 325912) as well, and stay listed",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "North Cooked Creek",
+   "slug": "crooked-creek-decatur-ga",
+   "gnis_id": "325913",
+   "reports": [
+    {
+     "record": "spill:2019:157",
+     "town": "Lithonia",
+     "point": [
+      33.75305,
+      -84.13738
+     ],
+     "downstream": [
+      "Crooked Creek",
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325913",
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 1.58,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to crooked-creek-decatur-ga (GNIS 325913)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "North Peachtree Creek",
+   "slug": "north-fork-peachtree-creek-ga",
+   "gnis_id": "326028",
+   "reports": [
+    {
+     "record": "spill:2021:31",
+     "town": "Chamblee",
+     "point": [
+      33.88065,
+      -84.31884
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 2.99,
+     "fits": false
+    },
+    {
+     "record": "spill:2019:48",
+     "town": "Doraville",
+     "point": [
+      33.88794,
+      -84.23981
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311"
+     ],
+     "km_to_record": 0.94,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:155",
+     "town": "Atlanta",
+     "point": [
+      33.81798,
+      -84.32995
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 1.6,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:68",
+     "town": "Atlanta",
+     "point": [
+      33.8175,
+      -84.33511
+     ],
+     "downstream": [
+      "North Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326028",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 1.37,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "3 of 4 report addresses drain to north-fork-peachtree-creek-ga (GNIS 326028); spill:2021:31's address also drains to the North Fork (an unnamed stream joins it 2.99 km from the address), beyond the 2.5 km the check allows",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Shoals Creek",
+   "slug": "shoal-creek-candler-mcafee-ga",
+   "gnis_id": "326073",
+   "reports": [
+    {
+     "record": "spill:2019:146",
+     "town": "Decatur",
+     "point": [
+      33.74631,
+      -84.27799
+     ],
+     "downstream": [
+      "Shoal Creek",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "326073",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.09,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:143",
+     "town": "Decatur",
+     "point": [
+      33.74631,
+      -84.27799
+     ],
+     "downstream": [
+      "Shoal Creek",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "326073",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.09,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "2 of 2 report addresses drain to shoal-creek-candler-mcafee-ga (GNIS 326073)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Conley Crrek",
+   "slug": "conley-creek-ga",
+   "gnis_id": "325904",
+   "reports": [
+    {
+     "record": "spill:2021:3",
+     "town": "Ellenwood",
+     "point": [
+      33.65105,
+      -84.30079
+     ],
+     "downstream": [
+      "Conley Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325904",
+      "356546"
+     ],
+     "km_to_record": 0.15,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to conley-creek-ga (GNIS 325904)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Pole Bridge",
+   "slug": "pole-bridge-creek-ga",
+   "gnis_id": "326049",
+   "reports": [
+    {
+     "record": "spill:2019:177",
+     "town": "Lithonia",
+     "point": [
+      33.70288,
+      -84.12255
+     ],
+     "downstream": [
+      "Pole Bridge Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "326049",
+      "356546"
+     ],
+     "km_to_record": 0.92,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to pole-bridge-creek-ga (GNIS 326049)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Snapfinger",
+   "slug": "snapfinger-creek-ga",
+   "gnis_id": "326079",
+   "reports": [
+    {
+     "record": "spill:2022:165",
+     "town": "Stone Mountain",
+     "point": [
+      33.80836,
+      -84.21304
+     ],
+     "downstream": [
+      "Snapfinger Creek"
+     ],
+     "downstream_gnis": [
+      "326079"
+     ],
+     "km_to_record": 1.23,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to snapfinger-creek-ga (GNIS 326079)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Fowler Branch Creek",
+   "slug": "fowler-branch-ga",
+   "gnis_id": "325949",
+   "reports": [
+    {
+     "record": "spill:2026:117",
+     "town": "Decatur",
+     "point": [
+      33.7144,
+      -84.22851
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.2,
+     "fits": true
+    },
+    {
+     "record": "spill:2023:51",
+     "town": "Decatur",
+     "point": [
+      33.71748,
+      -84.22286
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.53,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:290",
+     "town": "Decatur",
+     "point": [
+      33.70999,
+      -84.21875
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 1.13,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:164",
+     "town": "Decatur",
+     "point": [
+      33.71762,
+      -84.22032
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.76,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:126",
+     "town": "Decatur",
+     "point": [
+      33.71972,
+      -84.22824
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.03,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:83",
+     "town": "Decatur",
+     "point": [
+      33.71656,
+      -84.22147
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.67,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:76",
+     "town": "Decatur",
+     "point": [
+      33.75013,
+      -84.22757
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.41,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:45",
+     "town": "Decatur",
+     "point": [
+      33.72726,
+      -84.22874
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.02,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:108",
+     "town": "Decatur",
+     "point": [
+      33.72052,
+      -84.22094
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.7,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:88",
+     "town": "Decatur",
+     "point": [
+      33.73939,
+      -84.22499
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.04,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:131",
+     "town": "Decatur",
+     "point": [
+      33.71457,
+      -84.222
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.67,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:156",
+     "town": "Decatur",
+     "point": [
+      33.73159,
+      -84.2223
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.45,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:128",
+     "town": "Decatur",
+     "point": [
+      33.75063,
+      -84.23057
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.58,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:95",
+     "town": "Decatur",
+     "point": [
+      33.73958,
+      -84.22625
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.07,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "14 of 14 report addresses drain to fowler-branch-ga (GNIS 325949)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Fowler Creek",
+   "slug": "fowler-branch-ga",
+   "gnis_id": "325949",
+   "reports": [
+    {
+     "record": "spill:2017:167",
+     "town": "Decatur",
+     "point": [
+      33.71744,
+      -84.22033
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.77,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:166",
+     "town": "Decatur",
+     "point": [
+      33.71744,
+      -84.22033
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.77,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:30",
+     "town": null,
+     "point": [
+      33.72726,
+      -84.22874
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.02,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "3 of 3 report addresses drain to fowler-branch-ga (GNIS 325949)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Cobbs Creek Fowler Branch",
+   "slug": "fowler-branch-ga",
+   "gnis_id": "325949",
+   "reports": [
+    {
+     "record": "spill:2015:57",
+     "town": "Decatur",
+     "point": [
+      33.70999,
+      -84.21875
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 1.13,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to fowler-branch-ga (GNIS 325949)",
+   "checked_with": "history back-fill, 2026-12-06"
+  },
+  {
+   "spelling": "Camping Creek",
+   "slug": "camp-creek-tucker-ga",
+   "gnis_id": "325890",
+   "reports": [
+    {
+     "record": "spill:2022:183",
+     "town": "Tucker",
+     "point": [
+      33.85686,
+      -84.17691
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.18,
+     "fits": true
+    }
+   ],
+   "decision": "kept",
+   "finding": "1 of 1 report addresses drain to camp-creek-tucker-ga (GNIS 325890)",
+   "checked_with": "history back-fill, 2026-12-06"
   }
  ]
 }

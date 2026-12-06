@@ -3510,6 +3510,22 @@ HAND: list[dict] = [
              "from NHDPlus V2.1's March Creek and its downstream path (USGS NLDI) runs down March Creek to the "
              "Chattahoochee River. USGS GNIS lists one March Creek in Georgia (feature 325991, DeKalb and Fulton "
              "counties)."),
+    # DeKalb County's history back-fill (2026-12-06): USGS GNIS lists two Georgia streams of each of these names, and
+    # DeKalb County's is now a record (built from research/ga/receiving-waters-missing-dekalb-history.json, its reports'
+    # places traced downstream in research/ga/dekalb-waters-check.json). The other stream of the name is a record too:
+    # the status resolver gives a report that names a water and no point to the one record of that name in the state,
+    # wherever the report is, and to one of two only where the report's town ties it, so DeKalb County's record never
+    # takes another county's report by the name alone (wave 5 follow-ups review, P2-2). near: the GNIS mouth point
+    # (USGS GNIS, Streams (Mouth)), so DeKalb County's record of the name, far from it, does not stand in for it. Built
+    # by a --names run on that file and by every other Georgia run.
+    dict(name="Fowler Branch", state="GA", kind="stream", source="nhd", gnis_id="355900", near=(-83.156264, 34.20567),
+         names_file="research/ga/receiving-waters-missing-dekalb-history.json",
+         why="USGS GNIS lists two Fowler Branches in Georgia: feature 325949 in DeKalb County and feature 355900 in "
+             "Madison County. This record is Madison County's; DeKalb County's has its own."),
+    dict(name="Corn Creek", state="GA", kind="stream", source="nhd", gnis_id="327528", near=(-83.854627, 34.942596),
+         names_file="research/ga/receiving-waters-missing-dekalb-history.json",
+         why="USGS GNIS lists two Corn Creeks in Georgia: feature 325907 in DeKalb and Henry counties and feature 327528 "
+             "in Towns County. This record is Towns County's; DeKalb County's has its own."),
 ]
 
 

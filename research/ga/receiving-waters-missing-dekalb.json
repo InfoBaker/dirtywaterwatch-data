@@ -1,25 +1,7 @@
 {
- "about": "Receiving-water names that DeKalb County's consent-decree quarterly SSO reports give (source ga-dekalb-cd-quarterly: the named tributary when the report names one, and the receiving stream) for spills, where no water record of that name reached DeKalb County on 2026-11-29 (the reports listed with their place, 53 of 923; 'Crooked Creek', which names two records there, is left out: it is not missing but shared). Each row: the reports giving the name, the places of their street addresses as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, and the County's City column. Kept apart from research/ga/receiving-waters-missing.json (EPD's and EPA's lists, scripts/ga_report_water_names.py) so a --names run on this file asks only these names; names that other streams of the state share are in left_out, never built (wave 5 follow-ups, 2026-12-06).",
+ "about": "Receiving-water names that DeKalb County's consent-decree quarterly SSO reports give (source ga-dekalb-cd-quarterly: the named tributary when the report names one, and the receiving stream) for spills, where no water record of that name reached DeKalb County on 2026-11-29 (the reports listed with their place, 53 of 923; 'Crooked Creek', which names two records there, is left out: it is not missing but shared). Each row: the reports giving the name, the places of their street addresses as the U.S. Census Bureau's geocoder (Public_AR_Current) matches them, and the County's City column. Kept apart from research/ga/receiving-waters-missing.json (EPD's and EPA's lists, scripts/ga_report_water_names.py) so a --names run on this file asks only these names; names that other streams of the state share, with no record of any, are in left_out, never built (wave 5 follow-ups, 2026-12-06); Fowler Branch and Corn Creek have records since the history back-fill (2026-12-06), with the other Georgia stream of each name.",
  "state": "GA",
  "left_out": [
-  {
-   "name": "Fowler Branch",
-   "reports": 2,
-   "reason": "USGS GNIS lists 2 streams named Fowler Branch in GA: a water record of the County's one would take every report naming it with no point anywhere in the state (the site's name matcher indexes names statewide and a report with no point has no distance to check), as the Michigan follow-up of 2026-11-28 found; the reports stay listed with their place",
-   "nhd": "NHDPlus GNIS 325949 (both addresses drain to it)"
-  },
-  {
-   "name": "Corn Creek",
-   "reports": 1,
-   "reason": "USGS GNIS lists 2 streams named Corn Creek in GA: a water record of the County's one would take every report naming it with no point anywhere in the state (the site's name matcher indexes names statewide and a report with no point has no distance to check), as the Michigan follow-up of 2026-11-28 found; the reports stay listed with their place",
-   "nhd": "NHDPlus GNIS 325907 (the address drains to it)"
-  },
-  {
-   "name": "Fowler Branch Creek",
-   "reports": 1,
-   "reason": "USGS GNIS lists 2 streams named Fowler Branch in GA: a water record of the County's one would take every report naming it with no point anywhere in the state (the site's name matcher indexes names statewide and a report with no point has no distance to check), as the Michigan follow-up of 2026-11-28 found; the reports stay listed with their place",
-   "nhd": "NHDPlus GNIS 325949 (the address drains to it)"
-  },
   {
    "name": "Johnson Creek",
    "reports": 1,
@@ -36,8 +18,8 @@
   "3 NHD waters of that name in GA, none within reach of the reports' places": 1,
   "a tributary named by a place, not by the water it joins": 1
  },
- "resolved_names": 7,
- "resolved_reports": 8,
+ "resolved_names": 10,
+ "resolved_reports": 12,
  "build": {
   "date": "2026-12-06",
   "command": "python -m ingest.waters_from_nhd --names research/ga/receiving-waters-missing-dekalb.json --state GA",
@@ -678,6 +660,42 @@
    "towns": [
     "Lithonia"
    ],
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Fowler Branch",
+   "reports": 2,
+   "slugs": [
+    "fowler-branch-ga"
+   ],
+   "how": "record built from the name on 2026-12-06 after the history back-fill (research/ga/receiving-waters-missing-dekalb-history.json; research/ga/dekalb-waters-check.json): the other Georgia stream of the name (USGS GNIS) is a record too, so the name is shared and a report naming it with no point is placed only where its town ties it",
+   "nhd": "NHDPlus GNIS 325949 (both addresses drain to it)",
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Corn Creek",
+   "reports": 1,
+   "slugs": [
+    "corn-creek-ga"
+   ],
+   "how": "record built from the name on 2026-12-06 after the history back-fill (research/ga/receiving-waters-missing-dekalb-history.json; research/ga/dekalb-waters-check.json): the other Georgia stream of the name (USGS GNIS) is a record too, so the name is shared and a report naming it with no point is placed only where its town ties it",
+   "nhd": "NHDPlus GNIS 325907 (the address drains to it)",
+   "places_from": [
+    "U.S. Census Bureau geocoder, street addresses in the reports"
+   ]
+  },
+  {
+   "name": "Fowler Branch Creek",
+   "reports": 1,
+   "slugs": [
+    "fowler-branch-ga"
+   ],
+   "how": "record built from the name on 2026-12-06 after the history back-fill (research/ga/receiving-waters-missing-dekalb-history.json; research/ga/dekalb-waters-check.json): the other Georgia stream of the name (USGS GNIS) is a record too, so the name is shared and a report naming it with no point is placed only where its town ties it; 'Fowler Branch Creek' is the County's spelling, read inside the County only (ga_dekalb_cd_quarterly.SPELLINGS)",
+   "nhd": "NHDPlus GNIS 325949 (the address drains to it)",
    "places_from": [
     "U.S. Census Bureau geocoder, street addresses in the reports"
    ]

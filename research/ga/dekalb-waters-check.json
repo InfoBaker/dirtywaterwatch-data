@@ -1,0 +1,2052 @@
+{
+ "about": "DeKalb County's consent-decree spills of 2012 to 2026 that were listed with their place after the history back-fill (338 of 4,248 records; ingest/ga_dekalb_cd_quarterly.py), checked for a stream at the reports' places: each street address geocoded (U.S. Census Bureau geocoder, batch and one-line, benchmark Public_AR_Current), the NHDPlus flowline of its catchment and the main path downstream (USGS NLDI comid/position and DM navigation, 25 km) with their GNIS names (EPA NHDPlus V2.1 MapServer), and the distance to the record's line (degrees times 111 km times cos 33.8 degrees, as in dekalb-spellings-check.json). GNIS counts: USGS GNIS (The National Map geonames service, Streams (Mouth)). No street addresses; points are the geocoder's. The County's spellings are in dekalb-spellings-check.json.",
+ "checked": "2026-12-06",
+ "geocoded": {
+  "addresses": 338,
+  "census_batch": 320,
+  "one_line_retry": 5,
+  "not_geocoded": 13
+ },
+ "replay": {
+  "note": "the reader over the saved reports, before and after this change (same reports, same EPD snapshot)",
+  "before": {
+   "spills_placed": 2565,
+   "spills_listed": 338,
+   "overflows": 1345
+  },
+  "after": {
+   "spills_placed": 2677,
+   "spills_listed": 226,
+   "overflows": 1345
+  },
+  "placed_spills_moved": 0,
+  "newly_placed": {
+   "camp-creek-tucker-ga": 29,
+   "fowler-branch-ga": 27,
+   "crooked-creek-decatur-ga": 21,
+   "intrenchment-creek-ga": 11,
+   "pine-mountain-creek-ga": 7,
+   "tom-george-creek-ga": 5,
+   "north-fork-peachtree-creek-ga": 4,
+   "lullwater-creek-ga": 2,
+   "shoal-creek-candler-mcafee-ga": 2,
+   "corn-creek-ga": 1,
+   "snapfinger-creek-ga": 1,
+   "conley-creek-ga": 1,
+   "pole-bridge-creek-ga": 1
+  },
+  "newly_placed_by_name": {
+   "fowler-branch-ga": {
+    "Fowler Branch Creek": 14,
+    "Fowler Branch": 9,
+    "Fowler Creek": 3,
+    "Cobbs Creek Fowler Branch": 1
+   },
+   "corn-creek-ga": {
+    "Corn Creek": 1
+   },
+   "camp-creek-tucker-ga": {
+    "Camp Creek": 28,
+    "Camping Creek": 1
+   },
+   "crooked-creek-decatur-ga": {
+    "North Crooked Creek": 20,
+    "North Cooked Creek": 1
+   },
+   "snapfinger-creek-ga": {
+    "Snapfinger": 1
+   },
+   "intrenchment-creek-ga": {
+    "Entrenchment Creek": 11
+   },
+   "lullwater-creek-ga": {
+    "Lullwater Creek": 2
+   },
+   "pine-mountain-creek-ga": {
+    "Pine Mountain Creek": 7
+   },
+   "north-fork-peachtree-creek-ga": {
+    "North Peachtree Creek": 4
+   },
+   "conley-creek-ga": {
+    "Conley Crrek": 1
+   },
+   "pole-bridge-creek-ga": {
+    "Pole Bridge": 1
+   },
+   "shoal-creek-candler-mcafee-ga": {
+    "Shoals Creek": 2
+   },
+   "tom-george-creek-ga": {
+    "Tom George Creek": 5
+   }
+  }
+ },
+ "records": [
+  {
+   "slug": "camp-creek-tucker-ga",
+   "name": "Camp Creek",
+   "gnis_id": "325890",
+   "from": "NHDPlus V2.1",
+   "county_names": [
+    "Camp Creek",
+    "Camping Creek"
+   ],
+   "reports": 28,
+   "traced": 28,
+   "fit": 26,
+   "fits_rule": "the record's GNIS id is on the address's NHDPlus path downstream (USGS NLDI, 25 km) and the address lies within 2.5 km of its line",
+   "finding": "26 of 28 traced addresses drain to Camp Creek (GNIS 325890, Tucker, to Jackson Creek and the Yellow River); spill:2023:30 and spill:2012:76 drain to Stone Mountain Creek, 0.83 and 0.63 km from the line, on the divide. USGS GNIS lists 33 Camp Creeks in Georgia and three had records (Atlanta's, Alpharetta's, Habersham County's), none reaching the County: a fourth keeps the name shared, so a Georgia report naming Camp Creek with no point is placed only where its town ties it. 'Camping Creek' (1 report) is read as this record inside the County (research/ga/dekalb-spellings-check.json).",
+   "report_checks": [
+    {
+     "record": "spill:2023:107",
+     "town": "Tucker",
+     "point": [
+      33.85265,
+      -84.20091
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.25,
+     "fits": true
+    },
+    {
+     "record": "spill:2023:30",
+     "town": "Tucker",
+     "point": [
+      33.84659,
+      -84.20321
+     ],
+     "downstream": [
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.83,
+     "fits": false
+    },
+    {
+     "record": "spill:2022:154",
+     "town": "Tucker",
+     "point": [
+      33.85633,
+      -84.18749
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.19,
+     "fits": true
+    },
+    {
+     "record": "spill:2022:106",
+     "town": "Tucker",
+     "point": [
+      33.84912,
+      -84.19919
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.48,
+     "fits": true
+    },
+    {
+     "record": "spill:2022:105",
+     "town": "Tucker",
+     "point": [
+      33.84912,
+      -84.19919
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.48,
+     "fits": true
+    },
+    {
+     "record": "spill:2021:10",
+     "town": "Tucker",
+     "point": [
+      33.85069,
+      -84.20708
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.81,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:299",
+     "town": "Tucker",
+     "point": [
+      33.86399,
+      -84.18414
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.94,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:25",
+     "town": "Tucker",
+     "point": [
+      33.86283,
+      -84.18266
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.81,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:2",
+     "town": "Tucker",
+     "point": [
+      33.85705,
+      -84.19655
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.24,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:203",
+     "town": "Tucker",
+     "point": [
+      33.85633,
+      -84.18749
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.19,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:42",
+     "town": "Tucker",
+     "point": [
+      33.85151,
+      -84.20081
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2018:72",
+     "town": "Tucker",
+     "point": [
+      33.85151,
+      -84.20081
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2018:65",
+     "town": "Tucker",
+     "point": [
+      33.85151,
+      -84.20081
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:147",
+     "town": "Tucker",
+     "point": [
+      33.85806,
+      -84.20414
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.4,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:140",
+     "town": "Tucker",
+     "point": [
+      33.85633,
+      -84.18749
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.19,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:83",
+     "town": "Tucker",
+     "point": [
+      33.85151,
+      -84.20081
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:32",
+     "town": "Tucker",
+     "point": [
+      33.86429,
+      -84.18301
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.95,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:131",
+     "town": "Tucker",
+     "point": [
+      33.85617,
+      -84.18512
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.24,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:130",
+     "town": "Tucker",
+     "point": [
+      33.85617,
+      -84.18512
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.24,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:126",
+     "town": "Tucker",
+     "point": [
+      33.86391,
+      -84.18774
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.88,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:84",
+     "town": "Tucker",
+     "point": [
+      33.84915,
+      -84.20309
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.63,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:78",
+     "town": "Tucker",
+     "point": [
+      33.84912,
+      -84.19919
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.48,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:76",
+     "town": "Tucker",
+     "point": [
+      33.84904,
+      -84.20302
+     ],
+     "downstream": [
+      "Stone Mountain Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326089",
+      "326124"
+     ],
+     "km_to_record": 0.63,
+     "fits": false
+    },
+    {
+     "record": "spill:2012:61",
+     "town": "Tucker",
+     "point": [
+      33.84915,
+      -84.20309
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.63,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:59",
+     "town": "Tucker",
+     "point": [
+      33.84915,
+      -84.20309
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.63,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:43",
+     "town": "Tucker",
+     "point": [
+      33.85151,
+      -84.20081
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.33,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:34",
+     "town": "Tucker",
+     "point": [
+      33.86415,
+      -84.18357
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.94,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:25",
+     "town": "Tucker",
+     "point": [
+      33.85265,
+      -84.20091
+     ],
+     "downstream": [
+      "Camp Creek",
+      "Jackson Creek",
+      "Sweetwater Creek",
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "325890",
+      "316010",
+      "323839",
+      "326124"
+     ],
+     "km_to_record": 0.25,
+     "fits": true
+    }
+   ]
+  },
+  {
+   "slug": "fowler-branch-ga",
+   "name": "Fowler Branch",
+   "gnis_id": "325949",
+   "from": "NHDPlus V2.1",
+   "county_names": [
+    "Fowler Branch",
+    "Fowler Branch Creek",
+    "Fowler Creek",
+    "Cobbs Creek Fowler Branch"
+   ],
+   "reports": 9,
+   "traced": 9,
+   "fit": 9,
+   "fits_rule": "the record's GNIS id is on the address's NHDPlus path downstream (USGS NLDI, 25 km) and the address lies within 2.5 km of its line",
+   "finding": "Every traced address drains to Fowler Branch (GNIS 325949), then Cobbs Creek: 9 of 9 reports naming Fowler Branch, and 18 of 18 under the County's other forms of the name (research/ga/dekalb-spellings-check.json). USGS GNIS lists two Fowler Branches in Georgia; Madison County's (355900) is a record too (fowler-branch-355900-ga), so the name is shared and a report naming it with no point is placed only where its town ties it.",
+   "report_checks": [
+    {
+     "record": "spill:2024:342",
+     "town": "Decatur",
+     "point": [
+      33.71777,
+      -84.2281
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.05,
+     "fits": true
+    },
+    {
+     "record": "spill:2023:158",
+     "town": "Decatur",
+     "point": [
+      33.72726,
+      -84.22874
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.02,
+     "fits": true
+    },
+    {
+     "record": "spill:2022:222",
+     "town": "Decatur",
+     "point": [
+      33.72441,
+      -84.22584
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.31,
+     "fits": true
+    },
+    {
+     "record": "spill:2022:48",
+     "town": "Decatur",
+     "point": [
+      33.73972,
+      -84.22299
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.23,
+     "fits": true
+    },
+    {
+     "record": "spill:2021:112",
+     "town": "Decatur",
+     "point": [
+      33.71716,
+      -84.22481
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.36,
+     "fits": true
+    },
+    {
+     "record": "spill:2021:53",
+     "town": "Decatur",
+     "point": [
+      33.71666,
+      -84.22512
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.34,
+     "fits": true
+    },
+    {
+     "record": "spill:2016:89",
+     "town": "Decatur",
+     "point": [
+      33.73296,
+      -84.22309
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.35,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:72",
+     "town": "Decatur",
+     "point": [
+      33.71414,
+      -84.22423
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.5,
+     "fits": true
+    },
+    {
+     "record": "spill:2013:110",
+     "town": "Decatur",
+     "point": [
+      33.71926,
+      -84.22723
+     ],
+     "downstream": [
+      "Fowler Branch",
+      "Cobbs Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325949",
+      "325901",
+      "356546"
+     ],
+     "km_to_record": 0.12,
+     "fits": true
+    }
+   ]
+  },
+  {
+   "slug": "lullwater-creek-ga",
+   "name": "Lullwater Creek",
+   "gnis_id": "325986",
+   "from": "NHDPlus V2.1",
+   "county_names": [
+    "Lullwater Creek"
+   ],
+   "reports": 2,
+   "traced": 2,
+   "fit": 1,
+   "fits_rule": "the record's GNIS id is on the address's NHDPlus path downstream (USGS NLDI, 25 km) and the address lies within 2.5 km of its line",
+   "finding": "The only GNIS stream of the name in Georgia (325986, Druid Hills). spill:2021:139's address drains to it (0.30 km); spill:2014:143's lies 0.48 km from it in the catchment of Peavine Creek, which Lullwater Creek joins there.",
+   "report_checks": [
+    {
+     "record": "spill:2021:139",
+     "town": "Atlanta",
+     "point": [
+      33.78076,
+      -84.3363
+     ],
+     "downstream": [
+      "Lullwater Creek",
+      "Peavine Creek",
+      "South Fork Peachtree Creek",
+      "Peachtree Creek"
+     ],
+     "downstream_gnis": [
+      "325986",
+      "326039",
+      "326080",
+      "320311"
+     ],
+     "km_to_record": 0.3,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:143",
+     "town": "Atlanta",
+     "point": [
+      33.78713,
+      -84.3329
+     ],
+     "downstream": [
+      "Peavine Creek",
+      "South Fork Peachtree Creek",
+      "Peachtree Creek",
+      "Chattahoochee River"
+     ],
+     "downstream_gnis": [
+      "326039",
+      "326080",
+      "320311",
+      "354236"
+     ],
+     "km_to_record": 0.48,
+     "fits": false
+    }
+   ]
+  },
+  {
+   "slug": "corn-creek-ga",
+   "name": "Corn Creek",
+   "gnis_id": "325907",
+   "from": "NHDPlus V2.1",
+   "county_names": [
+    "Corn Creek"
+   ],
+   "reports": 1,
+   "traced": 1,
+   "fit": 1,
+   "fits_rule": "the record's GNIS id is on the address's NHDPlus path downstream (USGS NLDI, 25 km) and the address lies within 2.5 km of its line",
+   "finding": "The one report's address drains to Corn Creek (GNIS 325907, DeKalb and Henry counties). USGS GNIS lists two Corn Creeks in Georgia; Towns County's (327528) is a record too (corn-creek-young-harris-ga), so the name is shared.",
+   "report_checks": [
+    {
+     "record": "spill:2025:61",
+     "town": "Ellenwood",
+     "point": [
+      33.6491,
+      -84.20679
+     ],
+     "downstream": [
+      "Corn Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325907",
+      "356546"
+     ],
+     "km_to_record": 0.21,
+     "fits": true
+    }
+   ]
+  },
+  {
+   "slug": "pine-mountain-creek-ga",
+   "name": "Pine Mountain Creek",
+   "gnis_id": "326044",
+   "from": "NHD high resolution (NHDPlus V2.1 does not carry it)",
+   "county_names": [
+    "Pine Mountain Creek"
+   ],
+   "reports": 7,
+   "traced": 7,
+   "fit": 5,
+   "fits_rule": "the first named NHDPlus water downstream of the address (USGS NLDI) is the Yellow River (GNIS 326124), which the stream joins, and the address lies within 1.5 km of its line",
+   "finding": "The only GNIS stream of the name in Georgia (326044, Lithonia). It joins Tom George Creek, which joins the Yellow River; NHDPlus V2.1 carries neither, so an address on either drains to the Yellow River first. 5 of 7 traced addresses do so and lie 0.18 to 0.86 km from the line; spill:2015:126 and spill:2015:106 share a quarry address that drains to Honey Creek (1.12 km away), which the County also files under Tom George Creek, Tom George Lake and an unnamed lake.",
+   "report_checks": [
+    {
+     "record": "spill:2021:50",
+     "town": "Lithonia",
+     "point": [
+      33.72002,
+      -84.07048
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.71,
+     "fits": true
+    },
+    {
+     "record": "spill:2020:297",
+     "town": "Lithonia",
+     "point": [
+      33.71065,
+      -84.10083
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.18,
+     "fits": true
+    },
+    {
+     "record": "spill:2019:145",
+     "town": "Lithonia",
+     "point": [
+      33.71155,
+      -84.10213
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.15,
+     "fits": true
+    },
+    {
+     "record": "spill:2017:142",
+     "town": "Lithonia",
+     "point": [
+      33.718,
+      -84.07183
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.49,
+     "fits": true
+    },
+    {
+     "record": "spill:2015:126",
+     "town": "Lithonia",
+     "point": [
+      33.69987,
+      -84.07598
+     ],
+     "downstream": [
+      "Honey Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325959",
+      "356546"
+     ],
+     "km_to_record": 1.12,
+     "fits": false
+    },
+    {
+     "record": "spill:2015:106",
+     "town": "Lithonia",
+     "point": [
+      33.69987,
+      -84.07598
+     ],
+     "downstream": [
+      "Honey Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325959",
+      "356546"
+     ],
+     "km_to_record": 1.12,
+     "fits": false
+    },
+    {
+     "record": "spill:2014:110",
+     "town": "Lithonia",
+     "point": [
+      33.71867,
+      -84.09953
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.54,
+     "fits": true
+    }
+   ]
+  },
+  {
+   "slug": "tom-george-creek-ga",
+   "name": "Tom George Creek",
+   "gnis_id": "326098",
+   "from": "NHD high resolution (NHDPlus V2.1 does not carry it)",
+   "county_names": [
+    "Tom George Creek"
+   ],
+   "reports": 5,
+   "traced": 5,
+   "fit": 4,
+   "fits_rule": "the first named NHDPlus water downstream of the address (USGS NLDI) is the Yellow River (GNIS 326124), which the stream joins, and the address lies within 1.5 km of its line",
+   "finding": "The only GNIS stream of the name in Georgia (326098, DeKalb and Rockdale counties); it joins the Yellow River 50 m from NHDPlus's line. 4 of 5 traced addresses drain to the Yellow River first and lie 0.19 to 1.46 km from the line; spill:2016:74 is the quarry address that drains to Honey Creek.",
+   "report_checks": [
+    {
+     "record": "spill:2016:74",
+     "town": "Lithonia",
+     "point": [
+      33.69978,
+      -84.07584
+     ],
+     "downstream": [
+      "Honey Creek",
+      "South River"
+     ],
+     "downstream_gnis": [
+      "325959",
+      "356546"
+     ],
+     "km_to_record": 1.28,
+     "fits": false
+    },
+    {
+     "record": "spill:2015:14",
+     "town": "Lithonia",
+     "point": [
+      33.72286,
+      -84.07994
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.31,
+     "fits": true
+    },
+    {
+     "record": "spill:2014:55",
+     "town": "Lithonia",
+     "point": [
+      33.72286,
+      -84.07994
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.31,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:137",
+     "town": "Lithonia",
+     "point": [
+      33.72201,
+      -84.08286
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 0.16,
+     "fits": true
+    },
+    {
+     "record": "spill:2012:13",
+     "town": "Lithonia",
+     "point": [
+      33.7194,
+      -84.10135
+     ],
+     "downstream": [
+      "Yellow River"
+     ],
+     "downstream_gnis": [
+      "326124"
+     ],
+     "km_to_record": 1.21,
+     "fits": true
+    }
+   ]
+  }
+ ],
+ "namesakes": [
+  {
+   "slug": "fowler-branch-355900-ga",
+   "name": "Fowler Branch",
+   "gnis_id": "355900",
+   "county": "Madison",
+   "why": "USGS GNIS lists two Fowler Branches in Georgia (325949 DeKalb, 355900 Madison). With both as records the status resolver gives a Georgia report naming Fowler Branch with no point to neither unless the report's town ties one; with DeKalb County's alone it would take every such report in the state. Hand record (waters_from_nhd HAND, near the GNIS mouth point)."
+  },
+  {
+   "slug": "corn-creek-young-harris-ga",
+   "name": "Corn Creek",
+   "gnis_id": "327528",
+   "county": "Towns",
+   "why": "USGS GNIS lists two Corn Creeks in Georgia (325907 DeKalb and Henry, 327528 Towns); the same reasoning as Fowler Branch. Hand record."
+  }
+ ],
+ "still_listed": [
+  {
+   "names": [
+    "perimeter creek"
+   ],
+   "spills": 24,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS feature of the name in Georgia; all 23 traced addresses (Dunwoody, Brookhaven, Atlanta) drain to unnamed NHD lines and then Nancy Creek.",
+   "first_named_water_downstream": {
+    "Nancy Creek": 23,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "peachtree branch",
+    "peachtree branch creek",
+    "lake erin peachtree branch creek"
+   ],
+   "spills": 31,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "GNIS's only Peachtree Branch in Georgia is in Marion County (344114); every traced address (Chamblee, Doraville, Tucker) drains to unnamed NHD lines and then Henderson Mill Creek.",
+   "first_named_water_downstream": {
+    "Henderson Mill Creek": 30,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "blue creek"
+   ],
+   "spills": 12,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "GNIS's Blue Creeks in Georgia are in Troup and Meriwether, White and Early counties (the record blue-creek-ga is Early County's); the traced addresses (Conley, Decatur, Ellenwood) drain to unnamed NHD lines and then the South River.",
+   "first_named_water_downstream": {
+    "South River": 11,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "warren creek"
+   ],
+   "spills": 8,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "GNIS's one Warren Creek in Georgia is in Dade and Jackson counties (128585); the traced addresses (Chamblee) lie in the North Fork Peachtree Creek's own catchment, on a stream NHD does not name.",
+   "first_named_water_downstream": {
+    "North Fork Peachtree Creek": 7,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "doless creek",
+    "doles creek",
+    "doless crrek"
+   ],
+   "spills": 9,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS feature of the name; the traced addresses drain to unnamed NHD lines and then Doolittle Creek.",
+   "first_named_water_downstream": {
+    "Doolittle Creek": 8,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "lamont drive branch",
+    "lamont drive branch of peavine creek",
+    "lamont dr branch of peavine creek",
+    "lamont drive branch creek",
+    "peavine creek trib | lamont drive branch"
+   ],
+   "spills": 9,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "A branch named for a street; no GNIS feature; the addresses drain to Peavine Creek.",
+   "first_named_water_downstream": {
+    "Peavine Creek": 9
+   }
+  },
+  {
+   "names": [
+    "church street branch",
+    "church street branch creek",
+    "church street branch of south fork peachtree",
+    "church street branch south fork peachtree creek"
+   ],
+   "spills": 4,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "A branch named for a street; no GNIS feature; the addresses drain to unnamed NHD lines and then South Fork Peachtree Creek.",
+   "first_named_water_downstream": {
+    "South Fork Peachtree Creek": 4
+   }
+  },
+  {
+   "names": [
+    "northeast creek"
+   ],
+   "spills": 3,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS feature of the name; the traced addresses (Dunwoody) drain to unnamed NHD lines and then the Chattahoochee River.",
+   "first_named_water_downstream": {
+    "Chattahoochee River": 3
+   }
+  },
+  {
+   "names": [
+    "west nancy creek"
+   ],
+   "spills": 3,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS feature of the name; the addresses drain to Nancy Creek and North Fork Nancy Creek.",
+   "first_named_water_downstream": {
+    "Nancy Creek": 2,
+    "North Fork Nancy Creek": 1
+   }
+  },
+  {
+   "names": [
+    "crockett creek"
+   ],
+   "spills": 2,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "GNIS's only Crockett Creek in Georgia is in Franklin County; the addresses (Decatur) drain to unnamed NHD lines and then South Fork Peachtree Creek.",
+   "first_named_water_downstream": {
+    "South Fork Peachtree Creek": 2
+   }
+  },
+  {
+   "names": [
+    "peavine creek south fork",
+    "south fork peavine creek"
+   ],
+   "spills": 4,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS feature of the name; all four addresses drain to Lullwater Creek (now a record), then Peavine Creek. Whether the County means Lullwater Creek is not shown by any source found, so they stay listed.",
+   "first_named_water_downstream": {
+    "Lullwater Creek": 4
+   }
+  },
+  {
+   "names": [
+    "rock creek"
+   ],
+   "spills": 4,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "GNIS has no Rock Creek in DeKalb County: the one inside the County's box is Rockdale County's (321725). The addresses (near Emory) drain to South Fork Peachtree Creek and Lullwater Creek, so a record of Rockdale's creek would have placed them wrongly.",
+   "first_named_water_downstream": {
+    "South Fork Peachtree Creek": 3,
+    "Lullwater Creek": 1
+   }
+  },
+  {
+   "names": [
+    "glendale tributary",
+    "south fork peachtree creek tributary",
+    "south river creek",
+    "stone mill creek",
+    "club creek",
+    "plunkett creek",
+    "panthers creek"
+   ],
+   "spills": 7,
+   "group": "no stream of the name at the places: unnamed NHD lines",
+   "reason": "No GNIS stream of the name at the place (GNIS's Plunkett Creek is in Hancock County); a tributary named by a place, or a name with no NHD line.",
+   "first_named_water_downstream": {
+    "South Fork Peachtree Creek": 2,
+    "South River": 2,
+    "Stone Mountain Creek": 1,
+    "(not geocoded)": 1,
+    "Honey Creek": 1
+   }
+  },
+  {
+   "names": [
+    "peachtree creek"
+   ],
+   "spills": 9,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "The record of Peachtree Creek (GNIS 320311) begins where its forks meet in Atlanta, outside the County; the County uses the name for addresses that drain to the North Fork, the South Fork and Henderson Mill Creek.",
+   "first_named_water_downstream": {
+    "North Fork Peachtree Creek": 3,
+    "South Fork Peachtree Creek": 3,
+    "Peavine Creek": 1,
+    "Henderson Mill Creek": 1,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "crooked creek",
+    "browns mill lake | crooked creek",
+    "south crooked creek",
+    "lake on crooked creek"
+   ],
+   "spills": 16,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "Three GNIS Crooked Creeks reach the County (325913 to Stone Mountain Creek, a record; 325912 to the South River, no record; 313144 at Dunwoody, a record); the addresses drain to each of them.",
+   "first_named_water_downstream": {
+    "Crooked Creek": 11,
+    "Nancy Creek": 1,
+    "(not geocoded)": 1,
+    "Chattahoochee River": 1,
+    "Honey Creek": 1,
+    "Stone Mountain Creek": 1
+   }
+  },
+  {
+   "names": [
+    "cobb fowler creek",
+    "cobb fowler branch creek"
+   ],
+   "spills": 12,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "The County's combined name: its addresses drain to Cobbs Creek, Fowler Branch and Shoal Creek (read as neither, as before).",
+   "first_named_water_downstream": {
+    "Cobbs Creek": 7,
+    "Fowler Branch": 4,
+    "Shoal Creek": 1
+   }
+  },
+  {
+   "names": [
+    "south peachtree creek"
+   ],
+   "spills": 2,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "One address drains to South Fork Peachtree Creek and one to Sugar Creek.",
+   "first_named_water_downstream": {
+    "Sugar Creek": 1,
+    "South Fork Peachtree Creek": 1
+   }
+  },
+  {
+   "names": [
+    "east fork shoal creek",
+    "shoal creek east fork"
+   ],
+   "spills": 2,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "A fork NHD does not carry; the addresses drain to Shoal Creek, and a qualified water is not read as its namesake.",
+   "first_named_water_downstream": {
+    "Shoal Creek": 2
+   }
+  },
+  {
+   "names": [
+    "stone mountain"
+   ],
+   "spills": 2,
+   "group": "the County's name for more than one water, or a qualified name",
+   "reason": "The name of a mountain and a city; the addresses drain to Stone Mountain Creek.",
+   "first_named_water_downstream": {
+    "Stone Mountain Creek": 2
+   }
+  },
+  {
+   "names": [
+    "johnson creek"
+   ],
+   "spills": 4,
+   "group": "a name other Georgia streams share, with no record in the state",
+   "reason": "NHD high resolution carries Johnson Creek (GNIS 325971) at Lithonia; 2 of 3 traced addresses lie within 0.34 km of it. USGS GNIS lists seven Johnson Creeks in Georgia and none has a record: a lone record would take every Georgia report naming Johnson Creek with no point.",
+   "first_named_water_downstream": {
+    "Yellow River": 2,
+    "Swift Creek": 1,
+    "(not geocoded)": 1
+   }
+  },
+  {
+   "names": [
+    "clarks creek"
+   ],
+   "spills": 2,
+   "group": "a name other Georgia streams share, with no record in the state",
+   "reason": "1 of 2 traced addresses drains to Clarks Creek (GNIS 325899, Ellenwood); the other drains to the South River. USGS GNIS lists four Clarks Creeks in Georgia and none has a record.",
+   "first_named_water_downstream": {
+    "Clarks Creek": 1,
+    "South River": 1
+   }
+  },
+  {
+   "names": [
+    "rockbridge lake",
+    "leisure lake",
+    "lake louise",
+    "stewart lake",
+    "capital city club lake",
+    "crawford lakes",
+    "howell lake",
+    "lake prestwick",
+    "silver lake",
+    "brookhaven country club lake",
+    "brown mill lake",
+    "buena vista lake",
+    "candler lake",
+    "crawford lake",
+    "flair lake",
+    "forest lake",
+    "kingley lake",
+    "kingscliff lake",
+    "lake erin",
+    "lake | tom george lake",
+    "lanford lake",
+    "lehigh lake",
+    "mainlake lake",
+    "mainstreet lake",
+    "mystery valley lake",
+    "northlake lake",
+    "rock bridge lake",
+    "sandy lake",
+    "silver lake on nancy creek",
+    "stone haven lake",
+    "tolani lake",
+    "tom george lake",
+    "tributary of kingsley lake",
+    "tributary to leisure lake",
+    "twin brothers lake",
+    "u d | silver lake",
+    "unknown lake at vulcan materials",
+    "unnamed lake",
+    "unnamed lake connected to stone mountain",
+    "wohelo lake"
+   ],
+   "spills": 57,
+   "group": "a lake or pond",
+   "reason": "Ponds and lakes stay listed in this pass, which built streams only. Some are NHD waterbodies at the places (Rock Bridge Lake, GNIS 326903; Crawford Lakes 325911; Tom George Lake 337880; Browns Mill Lake 342277 ...); others have no NHD feature."
+  }
+ ],
+ "placement": {
+  "note": "every receiving-stream and tributary name the County's saved reports give (the reader's placement cache), as the reader matched it before this change (placement version 3) and after it (version 4): no name placed before moves; the names newly placed; the names still matching no record in the County",
+  "placed_before": {
+   "BALL MILL CREEK": [
+    "ball-mill-creek-ga"
+   ],
+   "BARBARSHELA CREEK": [
+    "barbashela-creek-ga"
+   ],
+   "BARBASHELA CREEK": [
+    "barbashela-creek-ga"
+   ],
+   "BURNT FORK CREEK": [
+    "burnt-fork-creek-ga"
+   ],
+   "BURTN FORK CREEK": [
+    "burnt-fork-creek-ga"
+   ],
+   "Ball Mill Creek": [
+    "ball-mill-creek-ga"
+   ],
+   "Barbashela": [
+    "barbashela-creek-ga"
+   ],
+   "Barbashela Creek": [
+    "barbashela-creek-ga"
+   ],
+   "Burn Fork Creek": [
+    "burnt-fork-creek-ga"
+   ],
+   "Burnt Fork Creek": [
+    "burnt-fork-creek-ga"
+   ],
+   "CHATTAHOOCHEE RIVER": [
+    "chattahoochee-river-ga"
+   ],
+   "COBB CREEK": [
+    "cobbs-creek-ga"
+   ],
+   "COBB CREEK.": [
+    "cobbs-creek-ga"
+   ],
+   "COBBS CREEK": [
+    "cobbs-creek-ga"
+   ],
+   "CONLEY CREEK": [
+    "conley-creek-ga"
+   ],
+   "Cobb Creek": [
+    "cobbs-creek-ga"
+   ],
+   "Cobbs Creek": [
+    "cobbs-creek-ga"
+   ],
+   "Conley Creek": [
+    "conley-creek-ga"
+   ],
+   "DOOLITTLE CREEK": [
+    "doolittle-creek-ga"
+   ],
+   "Doolittle Creek": [
+    "doolittle-creek-ga"
+   ],
+   "Glenn Creek": [
+    "glenn-creek-ga"
+   ],
+   "HENDERSON MILL CREEK": [
+    "henderson-mill-creek-ga"
+   ],
+   "HONEY CREEK": [
+    "honey-creek-ga"
+   ],
+   "Henderson Mill Creek": [
+    "henderson-mill-creek-ga"
+   ],
+   "Honey Creek": [
+    "honey-creek-ga"
+   ],
+   "INDAIN CREEK": [
+    "indian-creek-scottdale-ga"
+   ],
+   "INDIAN CREEK": [
+    "indian-creek-scottdale-ga"
+   ],
+   "Indian Creek": [
+    "indian-creek-scottdale-ga"
+   ],
+   "Intrenchment Creek": [
+    "intrenchment-creek-ga"
+   ],
+   "JACKSON CREEK": [
+    "jackson-creek-ga"
+   ],
+   "Jackson Creek": [
+    "jackson-creek-ga"
+   ],
+   "KINGSLEY LAKE": [
+    "kingsley-lake-ga"
+   ],
+   "Kingsley Lake": [
+    "kingsley-lake-ga"
+   ],
+   "LUCKY SHOALS CREEK": [
+    "lucky-shoals-creek-ga"
+   ],
+   "Lower Snapfinger Creek": [
+    "snapfinger-creek-ga"
+   ],
+   "Lucky Shoal Creek": [
+    "lucky-shoals-creek-ga"
+   ],
+   "MARSH CREEK": [
+    "march-creek-ga"
+   ],
+   "Marsh Creek": [
+    "march-creek-ga"
+   ],
+   "Morse Creek": [
+    "morse-creek-ga"
+   ],
+   "N. FORK PEACHTREE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "NANCY CREEK": [
+    "nancy-creek-ga"
+   ],
+   "NORK FORK PEACHTREE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "NORTH FORK NANCY CREEK": [
+    "north-fork-nancy-creek-ga"
+   ],
+   "NORTH FORK PEACHTEE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "NORTH FORK PEACHTREE": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "NORTH FORK PEACHTREE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "NORTH LAKE": [
+    "north-lake-ga"
+   ],
+   "NORTHFORK PEACHTREE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "Nancy Creek": [
+    "nancy-creek-ga"
+   ],
+   "Nork Fork Peachtree Creek": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "North Fork Nancy Creek": [
+    "north-fork-nancy-creek-ga"
+   ],
+   "North Fork Peachtree Creek": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "North Lake": [
+    "north-lake-ga"
+   ],
+   "PANTHERS BRANCH": [
+    "panthers-branch-ga"
+   ],
+   "PANTHERS BRANCH CREEK": [
+    "panthers-branch-ga"
+   ],
+   "PEAVINE CREEK": [
+    "peavine-creek-ga"
+   ],
+   "POLE BRIDGE CREEK": [
+    "pole-bridge-creek-ga"
+   ],
+   "POLEBRIDGE CREEK": [
+    "pole-bridge-creek-ga"
+   ],
+   "Panthers Branch": [
+    "panthers-branch-ga"
+   ],
+   "Panthers Branch Creek": [
+    "panthers-branch-ga"
+   ],
+   "Peavine Creek": [
+    "peavine-creek-ga"
+   ],
+   "Pole Bridge Creek": [
+    "pole-bridge-creek-ga"
+   ],
+   "Polebridge Creek": [
+    "pole-bridge-creek-ga"
+   ],
+   "SHOAL CREEK": [
+    "shoal-creek-candler-mcafee-ga"
+   ],
+   "SNAPFINGER CREEK": [
+    "snapfinger-creek-ga"
+   ],
+   "SOUTH FORK OF PEACHTREE CREEK": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "SOUTH FORK PEACHTEE CREEK": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "SOUTH FORK PEACHTREE CREEK": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "SOUTH RIVER": [
+    "south-river-ga"
+   ],
+   "SOUTHFORK PEACHTREE CREEK": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "STONE MOUNTAIN CREEK": [
+    "stone-mountain-creek-ga"
+   ],
+   "SUGAR CREEK": [
+    "sugar-creek-gresham-park-ga"
+   ],
+   "SWIFT CREEK": [
+    "swift-creek-stonecrest-ga"
+   ],
+   "Shoal Creek": [
+    "shoal-creek-candler-mcafee-ga"
+   ],
+   "Shoal creek": [
+    "shoal-creek-candler-mcafee-ga"
+   ],
+   "Snapfinger Creek": [
+    "snapfinger-creek-ga"
+   ],
+   "South Fork Peachtree Creek": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "South River": [
+    "south-river-ga"
+   ],
+   "Southfork Peachtree Creek": [
+    "south-fork-peachtree-creek-ga"
+   ],
+   "Stephenson Creek": [
+    "stephenson-creek-ga"
+   ],
+   "Stone Mountain Creek": [
+    "stone-mountain-creek-ga"
+   ],
+   "Sugar Creek": [
+    "sugar-creek-gresham-park-ga"
+   ],
+   "Swift Creek": [
+    "swift-creek-stonecrest-ga"
+   ],
+   "UPPER SNAPFINGER CREEK": [
+    "snapfinger-creek-ga"
+   ],
+   "Upper Crooked Creek": [
+    "crooked-creek-decatur-ga"
+   ],
+   "Upper Snapfinger Creek": [
+    "snapfinger-creek-ga"
+   ],
+   "Wolfpack Creek": [
+    "wolfpack-creek-ga"
+   ],
+   "YELLOW RIVER": [
+    "yellow-river-ga"
+   ],
+   "Yellow River": [
+    "yellow-river-ga"
+   ]
+  },
+  "newly_placed": {
+   "CAMP CREEK": [
+    "camp-creek-tucker-ga"
+   ],
+   "COBBS CREEK FOWLER BRANCH": [
+    "fowler-branch-ga"
+   ],
+   "CONLEY CRREK": [
+    "conley-creek-ga"
+   ],
+   "Camp Creek": [
+    "camp-creek-tucker-ga"
+   ],
+   "Camping Creek": [
+    "camp-creek-tucker-ga"
+   ],
+   "Corn Creek": [
+    "corn-creek-ga"
+   ],
+   "ENTRENCHMENT CREEK": [
+    "intrenchment-creek-ga"
+   ],
+   "Entrenchment Creek": [
+    "intrenchment-creek-ga"
+   ],
+   "FOWLER BRANCH": [
+    "fowler-branch-ga"
+   ],
+   "FOWLER BRANCH CREEK": [
+    "fowler-branch-ga"
+   ],
+   "FOWLER CREEK": [
+    "fowler-branch-ga"
+   ],
+   "Fowler Branch": [
+    "fowler-branch-ga"
+   ],
+   "Fowler Branch Creek": [
+    "fowler-branch-ga"
+   ],
+   "LULLWATER CREEK": [
+    "lullwater-creek-ga"
+   ],
+   "NORTH COOKED CREEK": [
+    "crooked-creek-decatur-ga"
+   ],
+   "NORTH CROOKED CREEK": [
+    "crooked-creek-decatur-ga"
+   ],
+   "NORTH PEACHTREE CREEK": [
+    "north-fork-peachtree-creek-ga"
+   ],
+   "North Crooked Creek": [
+    "crooked-creek-decatur-ga"
+   ],
+   "PINE MOUNTAIN CREEK": [
+    "pine-mountain-creek-ga"
+   ],
+   "POLE BRIDGE": [
+    "pole-bridge-creek-ga"
+   ],
+   "SHOALS CREEK": [
+    "shoal-creek-candler-mcafee-ga"
+   ],
+   "Snapfinger": [
+    "snapfinger-creek-ga"
+   ],
+   "TOM GEORGE CREEK": [
+    "tom-george-creek-ga"
+   ]
+  },
+  "still_listed": [
+   "B1",
+   "BLUE CREEK",
+   "BROOKHAVEN COUNTRY CLUB LAKE",
+   "BROWN MILL LAKE",
+   "BUENA VISTA LAKE",
+   "Blue Creek",
+   "Browns Mill Lake",
+   "CANDLER LAKE",
+   "CAPITAL CITY CLUB LAKE",
+   "CHURCH STREET BRANCH",
+   "CHURCH STREET BRANCH CREEK",
+   "CHURCH STREET BRANCH OF SOUTH FORK PEACHTREE",
+   "CII",
+   "CLARKS CREEK",
+   "CLUB CREEK",
+   "COBB FOWLER CREEK",
+   "CRAWFORD LAKE",
+   "CRAWFORD LAKES",
+   "CREEK UNNAME D",
+   "CROOKED CREEK",
+   "Church Street Branch South Fork Peachtree Creek",
+   "Cobb Fowler Branch Creek",
+   "Cobb Fowler Creek",
+   "Crawford Lakes",
+   "Creek N/A",
+   "Crockett Creek",
+   "Crooked Creek",
+   "D1",
+   "DOLES CREEK",
+   "DOLESS CREEK",
+   "DOLESS CRREK",
+   "Doless Creek",
+   "EAST FORK",
+   "EAST FORK SHOAL CREEK",
+   "East Fork N/A",
+   "FLAIR LAKE",
+   "Forest Lake",
+   "Glen Stream",
+   "HENDERS ON MILL",
+   "HOWELL LAKE",
+   "II",
+   "JOHNSON CREEK",
+   "Johnson Creek",
+   "KINGLEY LAKE",
+   "KINGSCLIFF LAKE",
+   "LAKE",
+   "LAKE ERIN",
+   "LAKE ERIN/PEACHTREE BRANCH CREEK",
+   "LAKE LOUISE",
+   "LAKE ON CROOKED CREEK",
+   "LAKE PRESTWICK",
+   "LAMONT DR BRANCH OF PEAVINE CREEK",
+   "LAMONT DRIVE BRANCH",
+   "LAMONT DRIVE BRANCH CREEK",
+   "LAMONT DRIVE BRANCH OF PEAVINE CREEK",
+   "LANFORD LAKE",
+   "LEHIGH LAKE",
+   "LEISURE LAKE",
+   "Lamont",
+   "Lamont Drive Branch",
+   "MAINLAKE LAKE",
+   "MAINSTREET LAKE",
+   "MYSTERY VALLEY LAKE",
+   "NORTHEAST CREEK",
+   "NORTHLAKE LAKE",
+   "Northeast Creek",
+   "PEACHTREE BRANCH",
+   "PEACHTREE BRANCH CREEK",
+   "PEACHTREE CREEK",
+   "PEAVINE CREEK SOUTH FORK",
+   "PEAVINE CREEK TRIB",
+   "PERIMETER CREEK",
+   "PLUNKETT CREEK",
+   "Panthers Creek",
+   "Peachtree Branch",
+   "Peachtree Creek",
+   "Perimeter Creek",
+   "Pole Bridge Creek Tributary B",
+   "ROCK CREEK",
+   "ROCKBRIDGE LAKE",
+   "Rock Bridge Lake",
+   "Rock Creek",
+   "SHOAL CREEK EAST FORK",
+   "SHOAL CREEK WEST",
+   "SHOAL CREEK WEST TRIB",
+   "SILVER LAKE",
+   "SILVER LAKE ON NANCY CREEK",
+   "SOUTH CROOKED CREEK",
+   "SOUTH FORK PEACHTREE CREEK TRIBUTARY",
+   "SOUTH PEACHTREE CREEK",
+   "SOUTH RIVER CREEK",
+   "STEWART LAKE",
+   "STONE HAVEN LAKE",
+   "STONE MILL CREEK",
+   "Sandy Lake",
+   "Shoal Creek East Fork",
+   "Shoal Creek West",
+   "South Fork N/A",
+   "South Fork Peavine Creek",
+   "South Fork Unnamed",
+   "Stone Mountain",
+   "TOLANI LAKE",
+   "TOM GEORGE LAKE",
+   "TRIB A",
+   "TRIB B",
+   "TRIBUTARY OF KINGSLEY LAKE",
+   "TRIBUTARY TO LEISURE LAKE",
+   "TWIN BROTHERS LAKE",
+   "Tributary N/A",
+   "Tributary Unnamed",
+   "U-C",
+   "U-D",
+   "U-D2",
+   "U-T1",
+   "U1",
+   "UA",
+   "UNKNOWN LAKE AT VULCAN MATERIALS",
+   "UNNAMED LAKE",
+   "UNNAMED LAKE CONNECTED TO STONE MOUNTAIN",
+   "Unnamed Private Lake",
+   "WARREN CREEK",
+   "WEST",
+   "WEST NANCY CREEK",
+   "WILLOW LAKE",
+   "WOHELO LAKE",
+   "Warren Creek",
+   "West"
+  ]
+ }
+}
