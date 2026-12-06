@@ -248,9 +248,10 @@ def parse_release(body, rid):
         stretch = re.search(r'impacts beaches from\s+([A-Z][^.]*? Beach)\s+to\s+([A-Z][^.]*? Beach)\b([^.]*)', plain)
         if m:
             closures = [{'name': m[1], 'extent': next((x['name'] for x in listed), None)}]
-        elif named:
+        elif named and not re.search(r'BEACH AREA WARNINGS|BEACH AREAS NOW CLEARED', narrative, re.I):
             # December 2026: an extent bullet ("4 miles south from ...") followed by
-            # the closed beaches, one bullet each, with no section heading.
+            # the closed beaches, one bullet each, with no section heading. Never
+            # when the notice also lists warnings or cleared areas: those bullets are not closures.
             closures = [{'name': n, 'extent': extents[0] if extents else None} for n in named]
         elif stretch:
             # December 2026: the closed stretch named in prose only, from one beach to another.

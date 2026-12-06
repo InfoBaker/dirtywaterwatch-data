@@ -464,3 +464,11 @@ def test_extension_deadline_written_am_with_periods_keeps_one_rain_episode():
     recs = LA.release_records([first, notice('5508')], [], POLL)
     assert len(recs) == 1 and recs[0]['raw']['announced_until'] == '2026-12-07T08:00:00-08:00'
     assert recs[0]['ended_at'] is None
+
+
+def test_bullets_of_a_closure_notice_that_also_lists_warnings_are_never_taken_for_closures():
+    body = (FIX / 'pr-5506.html').read_text().replace(
+        '<p>Public Health officials', '<p><strong>BEACH AREA WARNINGS:</strong></p><ul><li>Mothers Beach</li></ul>'
+        '<p>These warnings are issued for bacteria levels.</p><p>Public Health officials', 1)   # invented mixture
+    n = LA.parse_release(body, '5506')
+    assert n['closures'] == [] and [w['name'] for w in n['warnings']] == ['Mothers Beach']
