@@ -1248,12 +1248,18 @@ GAP_NOTES = {"scanned image, no text layer": lambda n: (f"{n} quarterly report"
                                                   "saw it.")}
 
 
+# reports checked by hand and recorded as scans with no text layer (standing from their first run, ingest/standing_gaps.py
+# "recorded"): the 2018 Q1 report, every page an image (checked 2026-12-06 in the history build and its review); without
+# this the backfill's first run exits 1 on it and the refresh's backfill step stops before the state is saved
+RECORDED_SCANS = {"2018Q1"}
+
+
 def unread_gap(q: str, v: dict) -> dict:
     """The standing-gap item of a report fetched whole and not read."""
     cause = v.get("cause") or "layout-check"
     return {"key": q, "url": v.get("url"), "cause": cause, "barrier": GAP_BARRIER.get(cause, cause),
             "source_side": cause == "no-text-layer", "unit": "document", "label": f"the {quarter_label(q)} report",
-            "reason": v.get("reason")}
+            "reason": v.get("reason"), "recorded": cause == "no-text-layer" and q in RECORDED_SCANS}
 
 
 def quarter_label(q: str) -> str:

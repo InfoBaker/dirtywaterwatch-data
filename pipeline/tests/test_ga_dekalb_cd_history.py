@@ -242,10 +242,10 @@ class Resp:
 
 
 def test_a_scanned_report_is_a_standing_gap_and_not_fetched_every_day(tmp_path, monkeypatch):
-    """A report whose pages hold no text (Q1 2018 is a scan): kept out of pending, listed in meta.unread and
+    """A report whose pages hold no text, not among the recorded scans (here a made-up Q1 2019 scan): kept out of pending, listed in meta.unread and
     meta.barriers as a gap confirmed at the source; new in its first run (exit 1, partial), standing from the second
     (exit 0, health true); fetched again only for a new address or a new parser."""
-    index = ('<a href="/f/q1.pdf">DeKalb County 2018 1st Quarterly Report</a>'
+    index = ('<a href="/f/q1.pdf">DeKalb County 2019 1st Quarterly Report</a>'
              '<a href="/f/q3.pdf">DeKalb County 2022 3rd Quarterly Report</a>')
     monkeypatch.setattr(G.C, "pdf_pages", lambda content: ((["", ""], 0) if content == b"scan"
                                                            else (X["q3_2022_the_pasarp"], 0)))
@@ -259,8 +259,8 @@ def test_a_scanned_report_is_a_standing_gap_and_not_fetched_every_day(tmp_path, 
     out, st = tmp_path / "ev.json", tmp_path / "st.json"
     assert G.run("2026-12-06T12:00:00Z", st, out, get=get, backfill=True, epd=[], places=PLACES) == 1
     doc = json.loads(out.read_text())
-    assert doc["ok"] is False and "Q1 2018" in doc["error"] and doc["count"] == 1
-    assert doc["meta"]["unread"] == {"2018Q1": "the report is a scanned image with no text layer"}
+    assert doc["ok"] is False and "Q1 2019" in doc["error"] and doc["count"] == 1
+    assert doc["meta"]["unread"] == {"2019Q1": "the report is a scanned image with no text layer"}
     assert doc["meta"]["pending"] == {} and doc["meta"]["barriers"][0]["barrier"] == "scanned image, no text layer"
     calls.clear()
     assert G.run("2026-12-06T13:00:00Z", st, out, get=get, backfill=True, epd=[], places=PLACES) == 0
@@ -468,3 +468,15 @@ def test_a_revised_date_with_an_overlong_year_is_no_date():
     assert found("- (12/28/18)") == "12/28/18"
     assert found("(spill started date 8/14/2019)") == "8/14/2019"
     assert found("(1/3/219)") is None
+
+
+def test_the_recorded_2018_scan_stands_from_its_first_run_and_another_scan_does_not():
+    from ingest import ga_dekalb_cd_quarterly as G
+    from ingest import standing_gaps as SG
+    scan = {"url": "https://example.org/2018q1.pdf", "cause": "no-text-layer", "reason": "a scanned image"}
+    first = SG.reconcile(None, [G.unread_gap("2018Q1", scan)], "2026-12-06T16:00:00Z")
+    assert first.exit_code == 0 and first.standing == ["2018Q1"]
+    other = SG.reconcile(None, [G.unread_gap("2019Q2", scan)], "2026-12-06T16:00:00Z")
+    assert other.exit_code == 1
+    layout = SG.reconcile(None, [G.unread_gap("2018Q1", dict(scan, cause="layout-check"))], "2026-12-06T16:00:00Z")
+    assert layout.exit_code == 1
