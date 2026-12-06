@@ -258,6 +258,22 @@ def rule_of(spec: dict | None) -> str:
            f"{hashlib.sha1(body.encode()).hexdigest()[:10]}"
 
 
+def resolve_list(lists: dict, list_id: str | None) -> tuple[str | None, dict | None]:
+    """(the list's own id, its settings) for the address a message was sent to: the address's local part is a list's
+    id or one of its aliases (spec.aliases: another address the same list was signed up with; Springfield's alerts
+    were signed up again with springfieldma@ on 2026-12-06 after mail to springfield@ never arrived). (None, None)
+    when no list names it."""
+    lid = list_id or ""
+    if not lid:
+        return None, None
+    if lid in lists:
+        return lid, lists[lid]
+    for k, spec in lists.items():
+        if lid in (spec.get("aliases") or []):
+            return k, spec
+    return None, None
+
+
 def read_message(raw: bytes, row: dict, spec: dict | None, ctx: dict | None = None) -> dict:
     """One message -> its index entry (result, reason, records). Never raises for a message's content. ctx None (the
     job): the Massachusetts records are not placed; the refresh places them (ingest/mail/ma_common.apply_place)."""
@@ -318,7 +334,7 @@ def update_index(index: dict, rows: list[dict], tr, lists: dict, ctx: dict | Non
         if not mid or not row.get("raw_key"):
             stats["index_row_without_key"] += 1
             continue
-        spec = lists.get(row.get("list_id") or "")
+        _, spec = resolve_list(lists, row.get("list_id"))
         old = msgs.get(mid)
         if old is None or old.get("result") == "pending":
             new.append(row)
@@ -331,7 +347,9 @@ def update_index(index: dict, rows: list[dict], tr, lists: dict, ctx: dict | Non
     fetched = 0
     for row in new + reread + retry:
         mid = str(row["id"])
-        spec = lists.get(row.get("list_id") or "")
+        lid, spec = resolve_list(lists, row.get("list_id"))
+        if lid and lid != row.get("list_id"):       # mail to an alias is filed, read and counted as its list's
+            row = {**row, "list_id": lid}
         old = msgs.get(mid)
         base = {"list_id": row.get("list_id"), "received_at": row.get("received_at"), "raw_key": row.get("raw_key"),
                 "size": row.get("size"), "rule": rule_of(spec)}
