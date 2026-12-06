@@ -17,6 +17,15 @@ FIX = Path(__file__).parent / "fixtures" / "az_sobe_rows.json"
 def tables():
     return {k: v for k, v in json.loads(FIX.read_text()).items() if isinstance(v, list)}
 
+def _at_reload(tables):
+    """The fixture's NeT reports as if processed at EPA's reload of 2025-03-06 (echo_sewer_overflow_events.NET_CLOCK
+    dates the later ones to the day), so the zone reading below is tested on their clock times as filed."""
+    for e in tables["events"]:
+        if e.get("electronic_submission_type_code") == "ES1":
+            e["payload_id"] = str(E.NET_RELOAD_LAST_PAYLOAD)
+    return tables
+
+
 
 def built(t=None):
     """Arizona's records only: the fixture's Shiprock bypass lies in New Mexico, which reads it since 2026-11-07
@@ -65,8 +74,10 @@ def test_navajo_nation_reports_are_placed_by_their_point_on_daylight_time():
     nn = [r for r in kept if r["npdes_permit"].startswith("NN")]
     assert len(nn) == 3 and all(r["raw"]["state"] == "AZ" and "Four Corners" in r["raw"]["state_basis"] for r in nn)
     k = next(r for r in nn if r["npdes_permit"] == "NN0020281")
-    assert k["started_at"] == "2026-10-20T13:00:00-06:00"                  # October: Mountain daylight time
-    assert "America/Denver" in k["raw"]["timezone_note"]
+    assert k["started_at"] == "2026-10-20" and k["time_precision"] == "day"  # a NeT report: by day (NET_CLOCK)
+    assert k["raw"]["time_zone"] == "America/Denver" and "America/Denver" in k["raw"]["timezone_note"]
+    at = next(r for r in built(_at_reload(tables()))[0] if r["npdes_permit"] == "NN0020281")
+    assert at["started_at"] == "2026-10-20T13:00:00-06:00"                 # October: Mountain daylight time
     b = next(r for r in nn if r["npdes_permit"] == "NN0021555")
     assert b["waterbody_text"] == "Black Creek wash"                       # "... however it was bypassed into lagoon"
     assert not [r for r in kept + dropped if (r.get("npdes_permit") or r.get("permit")) == "NN0020621"]  # Shiprock, NM

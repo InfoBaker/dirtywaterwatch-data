@@ -53,8 +53,9 @@ Records (one per overflow; the monthly rows of one overflow are one record)
     the newest report's date, when a later report lists it again.
   - One event, one record: a record whose start matches exactly one EPA sewer overflow report of a Jackson permit
     (echo-sewer-overflow events file) to the minute, or five hours later (EPA's table runs five hours ahead of JXN
-    Water's times for Jackson's reports, on every pair checked on 2026-11-29), and no other record of ours does, is
-    marked its duplicate (link_echo): an EPA row naming a basin must name ours; one naming none links only to the
+    Water's times for Jackson's reports, on every pair checked on 2026-11-29; the pairing is on EPA's time as filed,
+    which the EPA feed keeps in raw while it reads these reports five hours earlier), and no other record of ours
+    does, is marked its duplicate (link_echo): an EPA row naming a basin must name ours; one naming none links only to the
     minute, never at the five hours. A bypass row carries the Savanna Street permit
     (MS0024295, the plant its location names) and is left to the build's permit-and-day rule.
 
@@ -663,6 +664,14 @@ def _wall(v) -> datetime | None:
         return None
 
 
+def _epa_wall(e: dict) -> datetime | None:
+    """EPA's start as its table gives it (raw.sewer_overflow_bypass_start_datetime, EPA's own text), else the record's
+    start: the EPA feed reads Jackson's NeT reports five hours earlier (echo_sewer_overflow_events.NET_SHIFT_ESTABLISHED),
+    and the pairing below is on the time as filed, so that reading changes no link."""
+    filed = (e.get("raw") or {}).get("sewer_overflow_bypass_start_datetime")
+    return _wall(str(filed).replace(" ", "T")) if filed else _wall(e.get("started_at"))
+
+
 def _basins(r: dict) -> set[str]:
     raw = r.get("raw") or {}
     return {C.key(x) for x in (raw.get("receiving_water_as_written"), r.get("waterbody_text")) if x and C.key(x) not in
@@ -684,7 +693,7 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
     for e in echo:
         if e.get("npdes_permit") not in PERMITS or e.get("duplicate_of") or e.get("event_type") not in ("sso", "unknown"):
             continue
-        t = _wall(e.get("started_at"))
+        t = _epa_wall(e)
         if t is not None:
             cands.append((t, e))
     counts: Counter = Counter()
@@ -712,7 +721,7 @@ def link_echo(records: list[dict], echo: list[dict]) -> Counter:
             counts["not linked: several EPA reports at that time"] += 1
             continue
         e, shift = hits[0]
-        u = _wall(e.get("started_at"))
+        u = _epa_wall(e)
         rivals = [x for x, tx in ours if tx is not None and x is not r and pair(tx, u) is not None
                   and agree(x, e, pair(tx, u))]
         if rivals:

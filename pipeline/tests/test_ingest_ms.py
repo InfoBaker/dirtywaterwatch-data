@@ -24,6 +24,15 @@ def _build(tables=None):
     kept, dropped, why = E.build(copy.deepcopy(tables or _tables()), INFO)
     return {r["source_record_id"]: r for r in kept}, {d["source_record_id"]: d for d in dropped}, why
 
+def _at_reload(tables):
+    """The fixture's NeT reports as if processed at EPA's reload of 2025-03-06 (echo_sewer_overflow_events.NET_CLOCK
+    dates the later ones to the day), so the zone reading below is tested on their clock times as filed."""
+    for e in tables["events"]:
+        if e.get("electronic_submission_type_code") == "ES1":
+            e["payload_id"] = str(E.NET_RELOAD_LAST_PAYLOAD)
+    return tables
+
+
 
 def test_mississippi_is_read_in_central_time_with_the_scrub_and_its_own_points():
     assert "MS" in E.STATES and E.STATE_TZ["MS"] == "America/Chicago" and "MS" in E.FREE_TEXT_STATES
@@ -49,13 +58,14 @@ def test_a_bypass_is_kept_and_an_extreme_event_report_keeps_its_days():
     kept, _, _ = _build()
     vb = kept["MS0022381:1:1"]                                               # Vicksburg's plant bypass
     assert vb["event_type"] == "bypass" and vb["waterbody_text"] == "Mississippi River" and vb["outfall_id"] is None
-    assert vb["started_at"] == "2026-01-10T11:00:00-06:00" and vb["lat"] is not None
+    assert vb["started_at"] == "2026-01-10" and vb["time_precision"] == "day" and vb["lat"] is not None   # NET_CLOCK
+    assert vb["raw"]["sewer_overflow_bypass_start_datetime"] == "2026-01-10 11:00:00"
     g9b = kept["MS0061191:1:1"]                                              # no per-event times: the report period
     assert g9b["time_precision"] == "day" and g9b["started_at"] == "2026-06-20" and g9b["ended_at"] == "2026-06-23"
 
 
 def test_times_carry_central_offsets_winter_and_summer():
-    kept, _, _ = _build()
+    kept, _, _ = _build(_at_reload(_tables()))
     assert kept["MS0020117:1:1"]["started_at"] == "2026-01-09T21:50:00-06:00"
     assert kept["MS0045446:10:18"]["started_at"] == "2026-06-18T23:20:00-05:00"
     assert "America/Chicago" in kept["MS0020117:1:1"]["raw"]["timezone_note"]

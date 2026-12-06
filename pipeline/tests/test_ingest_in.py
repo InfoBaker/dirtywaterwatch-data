@@ -69,6 +69,15 @@ def _build(tables=None):
     t = copy.deepcopy(tables or _fixture())
     return E.build(t, {"extract_date": "2026-11-12", "last_modified": None, "now": "2026-11-14T00:00:00Z"})
 
+def _at_reload(tables):
+    """The fixture's NeT reports as if processed at EPA's reload of 2025-03-06 (echo_sewer_overflow_events.NET_CLOCK
+    dates the later ones to the day), so the zone reading below is tested on their clock times as filed."""
+    for e in tables["events"]:
+        if e.get("electronic_submission_type_code") == "ES1":
+            e["payload_id"] = str(E.NET_RELOAD_LAST_PAYLOAD)
+    return tables
+
+
 
 def test_indiana_is_read_with_the_point_zone_and_the_scrub():
     assert "IN" in E.STATES and E.STATE_TZ["IN"] == "America/New_York"
@@ -82,8 +91,11 @@ def test_the_shelbyville_bypass_is_kept_with_its_times_volume_and_water():
     by = {r["source_record_id"]: r for r in kept}
     assert not [r for r in dropped if str(r.get("npdes_permit")).startswith("IN")]
     r = by["IN0032867:1:1"]
-    assert r["event_type"] == "bypass" and r["status"] == "ended" and r["time_precision"] == "minute"
-    assert r["started_at"] == "2026-08-12T21:30:00-04:00" and r["ended_at"] == "2026-08-13T14:55:00-04:00"
+    assert r["event_type"] == "bypass" and r["status"] == "ended" and r["time_precision"] == "day"   # NET_CLOCK
+    assert r["started_at"] == "2026-08-12" and r["ended_at"] == "2026-08-13"
+    assert r["raw"]["sewer_overflow_bypass_start_datetime"] == "2026-08-12 21:30:00"
+    at = {x["source_record_id"]: x for x in _build(_at_reload(_fixture()))[0]}["IN0032867:1:1"]
+    assert at["started_at"] == "2026-08-12T21:30:00-04:00" and at["ended_at"] == "2026-08-13T14:55:00-04:00"
     assert r["reported_at"] == "2026-08-13" and r["volume_gal"] == 5055000 and r["estimate_flag"] == "measured"
     assert r["waterbody_text"] == "Big Blue River"
     assert r["raw"]["time_zone"] == "America/New_York" and "twelve Central-time counties" in r["raw"]["timezone_note"]
