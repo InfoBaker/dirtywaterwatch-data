@@ -263,3 +263,45 @@ def test_beach_rows(monkeypatch):
     assert by["PA995339-20260702"]["ended_at"] == "2026-07-03T00:00:00-04:00"
     last = by["PA995339-20260921"]
     assert last["status"] == "advisory_lifted" and last["source_updated_at"] == "2026-09-28T00:00:00-04:00"
+
+
+# December 6, 2026: ALCOSAN redesigned the log (one <details class="cso-update"> per message,
+# with a "Published" stamp) and the reader found "no entries on page 1".
+REDESIGN = Path(__file__).parent / "fixtures" / "alcosan" / "soak-redesign-2026-12.html"
+
+
+def test_alcosan_redesigned_log_reads_the_same_entries_with_their_published_stamp():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    assert len(rows) == 5
+    assert rows[0]["alert_date"] == "October 16, 2026" and rows[0]["stage_label"] == "Dry weather operation"
+    assert rows[0]["status"] == "System is in dry weather operation; No advisories are in effect"
+    assert (rows[0]["in"], rows[0]["out"], rows[0]["dry"]) == ("10/14/2026 - 09:09 AM", "10/14/2026 - 09:32 AM",
+                                                              "10/16/2026 - 09:32 AM")
+    assert rows[2]["out"] is None and A.stage_of(rows[2]["status"]) == "effect"
+    assert rows[2]["published_at"] == "2026-10-14T13:29:35+00:00"
+    # Entries keep the identities the old layout gave them, so stored entries are not doubled.
+    old = {"alert_date": "October 14, 2026", "status": "Overflows are in effect; Minimize contact with waterways",
+           "in": "10/14/2026 - 09:09 AM", "out": None, "dry": None}
+    assert A.entry_key(rows[2]) == A.entry_key(old)
+
+
+def test_alcosan_period_publication_is_the_first_message_stamp_never_the_fetch():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    for k, r in enumerate(rows):
+        r["_pos"] = -k
+    w = {"slugs": ["allegheny-river-pa"], "missing": []}
+    recs = {r["source_record_id"]: r for r in (A.period_record(p, w) for p in A.group_periods(rows))}
+    r = recs["soak-20261014T0909"]
+    assert r["started_at"] == "2026-10-14T09:09:00-04:00" and r["ended_at"] == "2026-10-14T09:32:00-04:00"
+    assert r["published_at"] == "2026-10-14T13:29:35+00:00"   # the "in effect" message, 20 minutes after In
+    assert [e["published_at"] for e in r["raw"]["entries"]][-1] == "2026-10-22T12:21:39+00:00"
+    assert not r["parse_error"]
+
+
+def test_alcosan_merge_keeps_the_stamp_beside_the_entry():
+    rows = A.parse_log_page(REDESIGN.read_text())
+    state = {}
+    A.merge_entries(state, rows, "2026-12-06T02:00:00Z", True)
+    stored = list(state["entries"].values())
+    assert len(stored) == 5 and all(e["published_at"] for e in stored)
+    assert all(e["first_seen_at"] == "2026-12-06T02:00:00Z" for e in stored)

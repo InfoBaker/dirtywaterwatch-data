@@ -203,8 +203,44 @@ def iso(dt: datetime | None) -> str | None:
 
 # ---------------------------------------------------------------- the log page
 
+def _times(body: str) -> tuple[str, dict]:
+    times = {}
+    for k, v in re.findall(r"\b(In|Out|Dry)\s*:\s*(.*?)(?=\s*\b(?:In|Out|Dry)\s*:|$)", body):
+        times.setdefault(k.lower(), v.strip())
+    return re.split(r"\b(?:In|Out|Dry)\s*:", body, maxsplit=1)[0].strip(), times
+
+
+def _published(value: str | None) -> str | None:
+    """The page's own publication stamp ("2026-10-14T13:29:35.5870000Z", UTC) to whole seconds."""
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z", (value or "").strip())
+    return datetime.fromisoformat(m[1] + "+00:00").isoformat() if m else None
+
+
+def parse_update_list(html: str) -> list[dict]:
+    """The log as redesigned in late 2026: one <details class="cso-update"> per message, newest
+    first. The summary holds the publication stamp, a stage label and the alert date; the detail
+    holds the message as before (wording, then In/Out/Dry) and "Published <time datetime>"."""
+    out = []
+    for item in re.findall(r'<details[^>]*class="[^"]*\bcso-update\b[^"]*"[^>]*>(.*?)</details>', html, re.S):
+        body = re.search(r'<span[^>]*class="[^"]*\bcso-update-body\b[^"]*"[^>]*>(.*?)</summary>', item, re.S)
+        spans = re.findall(r"<span[^>]*>([^<]*)</span>", body.group(1)) if body else []
+        message = re.search(r'<div[^>]*class="[^"]*\bsf-Long-text\b[^"]*"[^>]*>(.*?)</div>', item, re.S)
+        if not spans or not message:
+            continue
+        status, times = _times(_clean(re.sub(r"<[^>]+>", " ", message.group(1))))
+        stamp = re.search(r'class="[^"]*\bcso-published\b[^"]*"[^>]*>.*?<time[^>]*datetime="([^"]+)"', item, re.S)
+        out.append({"alert_date": _clean(spans[-1]), "status": status,
+                    "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry"),
+                    "stage_label": _clean(spans[0]) if len(spans) > 1 else None,
+                    "published_at": _published(stamp.group(1) if stamp else None)})
+    return out
+
+
 def parse_log_page(html: str) -> list[dict]:
-    """Entries of one log page, newest first: {alert_date, status, in, out, dry}."""
+    """Entries of one log page, newest first: {alert_date, status, in, out, dry} (and, in the
+    redesigned log, the page's publication stamp and stage label)."""
+    if re.search(r'class="[^"]*\bcso-update\b', html):
+        return parse_update_list(html)
     i = html.find("SOAK-alerts")
     if i < 0:
         return []
@@ -216,11 +252,7 @@ def parse_log_page(html: str) -> list[dict]:
         h = re.search(r"<h5[^>]*>(.*?)</h5>", li, re.S)
         if not h:
             continue
-        body = _clean(re.sub(r"<[^>]+>", " ", li[h.end():]))
-        times = {}
-        for k, v in re.findall(r"\b(In|Out|Dry)\s*:\s*(.*?)(?=\s*\b(?:In|Out|Dry)\s*:|$)", body):
-            times.setdefault(k.lower(), v.strip())
-        status = re.split(r"\b(?:In|Out|Dry)\s*:", body, maxsplit=1)[0].strip()
+        status, times = _times(_clean(re.sub(r"<[^>]+>", " ", li[h.end():])))
         out.append({"alert_date": _clean(re.sub(r"<[^>]+>", " ", h.group(1))), "status": status,
                     "in": times.get("in"), "out": times.get("out"), "dry": times.get("dry")})
     return out
@@ -388,6 +420,7 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         problems += [f"{p['alert_date']}: {p['problem']}" for p in entry_problems]
     raw = {
         "entries": [{k: e.get(k) for k in ("alert_date", "status", "in", "out", "dry")} | {"stage": x["stage"]}
+                    | ({"published_at": e["published_at"]} if e.get("published_at") else {})
                     for e, x in items],
         "stage": stage, "dry_at": iso(dry_at),
         "time_corrections": [{"alert_date": e["alert_date"], "correction": f} for e, x in items for f in x["fixes"]],
@@ -404,6 +437,10 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         raw["archive_note"] = ("Annual SOAK advisories describe the whole system. They do not establish "
                                "which outfalls spilled. Effective times are not posting times.")
     sent = sorted({e["sent_at"] for e in archives if e.get("sent_at")})
+    stamps = sorted({e["published_at"] for e, _ in items if e.get("published_at") and not e.get("archive_year")})
+    if stamps:
+        raw["published_note"] = ("published_at is the log's own \"Published\" stamp on the period's first "
+                                 "message; the In and Out times are the overflow's.")
     fetched = sorted({e.get("last_seen_at") or e.get("fetched_at") for e, _ in items
                       if e.get("last_seen_at") or e.get("fetched_at")})
     return event(
@@ -412,7 +449,8 @@ def period_record(items: list[tuple[dict, dict]], waters: dict) -> dict:
         waterbody_text="Allegheny, Monongahela and Ohio rivers (ALCOSAN service area, system-wide)",
         water_slugs=waters["slugs"], water_match="inferred" if waters["slugs"] else "none",
         started_at=iso(started), ended_at=iso(ended) if status == "ended" else None, time_precision="minute",
-        published_at=(datetime.combine(first_alert, datetime.min.time(), TZ).isoformat()
+        published_at=(stamps[0] if stamps else
+                      datetime.combine(first_alert, datetime.min.time(), TZ).isoformat()
                       if started is None and first_alert else None),
         reported_at=sent[0] if sent else None, source_updated_at=sent[-1] if sent else None,
         fetched_at=fetched[-1] if fetched else now_iso(),
@@ -697,6 +735,8 @@ def merge_entries(state: dict, fetched: list[dict], now: str, complete: bool) ->
         rec = store.setdefault(k, {kk: e.get(kk) for kk in ("alert_date", "status", "in", "out", "dry")} | {"first_seen_at": now})
         rec["last_seen_at"] = now
         rec["_pos"] = e.get("_pos", 0)
+        if e.get("published_at"):   # the redesigned log's own stamp; never the fetch time
+            rec["published_at"] = e["published_at"]
     dropped = 0
     dates = [d for d in (parse_alert_date(e["alert_date"]) for e in fetched) if d]
     if complete and dates:
