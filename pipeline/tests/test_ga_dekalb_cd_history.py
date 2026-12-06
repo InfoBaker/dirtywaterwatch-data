@@ -457,3 +457,14 @@ def test_date_cells_with_a_revision_in_parentheses():
         m = G.DATE_REV.match(cell)
         assert (m.group("d"), m.group("r")) == (d, r), cell
     assert C.CELL_DATE_START.match("1/3/2019- (12/28/18)") and not C.CELL_DATE_START.match("1/3/20190")
+
+
+def test_a_revised_date_with_an_overlong_year_is_no_date():
+    from ingest import ga_dekalb_cd_quarterly as G
+    found = lambda text: (m.group(0) if (m := G.REVISED_DATE.search(text)) else None)
+    assert found("(spill started date 12/28/20214)") is None
+    assert found("(spill date 2/6/2020)") == "2/6/2020"
+    assert found("(10/10 /2020)") is None or found("(10/10 /2020)").replace(" ", "") == "10/10/2020"
+    assert found("- (12/28/18)") == "12/28/18"
+    assert found("(spill started date 8/14/2019)") == "8/14/2019"
+    assert found("(1/3/219)") is None

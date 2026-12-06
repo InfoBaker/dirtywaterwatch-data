@@ -158,6 +158,9 @@ SPELLINGS = {
     "indian-creek-scottdale-ga": ["Indain Creek"],
     "burnt-fork-creek-ga": ["Burtn Fork Creek", "Burn Fork Creek"],
 }
+# a revised date inside the date cell's brackets; a year of more than four digits ("12/28/20214") is no date, and the
+# revision is kept as written
+REVISED_DATE = re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\s*(?:\d{4}|\d{2})(?!\d)")
 BACKFILL_FROM = "2012Q1"            # read through the 2016 supplement for 2012 to 2015 (SUPERSEDED)
 NEWEST = 2
 PARSER_VERSION = 2             # 2 (2026-12-06): the tracking sheets, Yes/No flags, revised restorations, "Outside Con"
@@ -565,7 +568,7 @@ def sheet_row(kind: str, f: dict, cells: list[str]) -> dict | None:
     time_w = clock(written) or written
     date_rw = None if d.group("t") else ((d.group("r") or "").strip() or None)
     # "(10/10 /2020)", "(spill date 2/6/2020)", "(spill started date 8/14/2019)": the date the County revised it to
-    dm = re.search(r"\d{1,2}/\d{1,2}/\s*\d{2,4}", date_rw or "")
+    dm = REVISED_DATE.search(date_rw or "")
     date_r = re.sub(r"\s+", "", dm.group(0)) if dm else date_rw
     if time_r and clock(time_r):
         time_r = clock(time_r)
