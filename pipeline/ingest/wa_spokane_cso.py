@@ -31,10 +31,14 @@ Records (a status page read hourly; records build up from the reads, as oh_lakew
   - A site whose status is OS or N/A has no working monitor: its "none" is no evidence (meta.sites_not_in_service).
 State: data/build/wa-spokane-cso-state.json (every start seen; the archive). Do not delete it.
 Barrier: the host sits behind Imperva Incapsula. A page that is Incapsula's bot check (an iframe on its own resource,
-  "Incapsula incident ID") in place of the table is a barrier (BarrierError): a failed read that says so, with the
-  answer's status, size and title, never solved or worked around and never "no overflows". The runner received the
-  whole page with the pipeline's own user agent (runner probe 44016859738, 2026-11-17); the hourly read of
-  2026-11-17 02:41Z did not (no table): what it received was not recorded then, and is named now.
+  "Incapsula incident ID"; or its JavaScript challenge, a small page holding only a script from /_Incapsula_Resource
+  and no text) in place of the table is a barrier (BarrierError): a failed read that says so, with the answer's
+  status, size, title, words of text and script addresses, never solved or worked around and never "no overflows".
+  It is a standing gap of unit 'page' (ingest/standing_gaps.py, meta.barriers): the first run that meets it exits 1,
+  later runs that meet it exit 0 while it stands, ok stays false (nothing read) and a read of the table clears it.
+  The runner received the whole page with the pipeline's own user agent (runner probe 44016859738, 2026-11-17); the
+  hourly reads of 2026-11-17 02:41Z and 2026-12-06 00:33Z did not (no table; on 2026-12-06 a 212-byte answer with no
+  title, the size of Incapsula's JavaScript challenge). This Mac and the proxies meet the iframe page (HTTP 403).
 Failures: a failed request, a page without the table or with another header, fewer than MIN_ROWS rows or more than
   DROP_ALLOWED fewer than the last read (truncated): a failed read (ok=False, the previous records kept, the state
   unchanged). A row whose status or date the reader does not know is unread: the other rows are read and health stays
@@ -58,9 +62,10 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import http_get
-from common import (BUILD_DIR, HEADERS, event, load_outfall_registry, now_iso, outfall_number, read_json, save_raw,
-                    scrub_text, strip_house_numbers, write_events, write_json)
+from common import (BUILD_DIR, EVENTS_DIR, HEADERS, event, load_outfall_registry, now_iso, outfall_number, read_json,
+                    save_raw, scrub_text, strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
+from ingest import standing_gaps as G
 from ingest.oh_cso_pdf_notices import existing
 
 SOURCE_ID = "wa-spokane-cso-update"
@@ -95,13 +100,35 @@ class BarrierError(LayoutError):
 # Incapsula's answer to a client it refuses: an iframe on its own resource and "Incapsula incident ID" (the real page
 # also loads an Incapsula script, after the table: that alone is not the check)
 CHALLENGE = re.compile(r"Incapsula incident ID|<iframe\b[^>]*src=\"/_Incapsula_Resource", re.I)
+# Incapsula's JavaScript challenge: a page of a few hundred bytes holding nothing but a script from /_Incapsula_Resource,
+# no title and no text. GitHub's runner logged such an answer on 2026-12-06 00:33Z (HTTP 2xx, 212 bytes, title ''),
+# the size of Incapsula's standard challenge page; this Mac and the proxies met the iframe page above (HTTP 403).
+INCAPSULA_SCRIPT = re.compile(r"<script\b[^>]*\bsrc\s*=\s*[\"']?/_Incapsula_Resource\?", re.I)
+STUB_MAX_BYTES = 2048
+BARRIER = "bot check (Imperva Incapsula) in place of the page"
+BARRIER_REASON = ("The address answers Imperva Incapsula's bot check instead of the CSO table. We do not pass such "
+                  "checks; the next runs try again.")
+
+
+def visible_words(page: str) -> int:
+    return len(re.sub(r"(?is)<script\b.*?</script>|<style\b.*?</style>|<[^>]+>", " ", page or "").split())
+
+
+def challenge_stub(page: str) -> bool:
+    """Incapsula's JavaScript challenge page: small, its script, no table and no text."""
+    return (bool(page) and len(page.encode()) <= STUB_MAX_BYTES and bool(INCAPSULA_SCRIPT.search(page))
+            and not re.search(r"<table\b", page, re.I) and visible_words(page) == 0)
 
 
 def what_came(page: str) -> str:
-    """Size and title of a page that was not read (no body text is kept)."""
+    """Size, title, the count of words of text and the scripts' addresses (without their queries) of a page that was
+    not read; no body text is kept."""
     t = re.search(r"<title[^>]*>(.*?)</title>", page or "", re.S | re.I)
     title = " ".join(html.unescape(t.group(1)).split())[:80] if t else ""
-    return f"{len((page or '').encode())} bytes, title '{title}'"
+    scripts = sorted({src.split("?", 1)[0][:60] for src in
+                      re.findall(r"<script\b[^>]*\bsrc\s*=\s*[\"']?([^\"'\s>]+)", page or "", re.I)})
+    return (f"{len((page or '').encode())} bytes, title '{title}', {visible_words(page)} words of text"
+            + (f", scripts from {', '.join(scripts)}" if scripts else ""))
 
 
 def clean(v: str) -> str:
@@ -131,6 +158,9 @@ def parse(page: str) -> tuple[list[dict], list[str]]:
     if not m and CHALLENGE.search(page or ""):
         raise BarrierError(f"the host's bot check (Imperva Incapsula) answered in place of the page ({what_came(page)}): "
                            "a barrier, not read")
+    if not m and challenge_stub(page):
+        raise BarrierError("the host's bot check (Imperva Incapsula's JavaScript challenge: a page holding only its "
+                           f"script and no text) answered in place of the page ({what_came(page)}): a barrier, not read")
     if not m:
         raise LayoutError(f"no CSO table (MainContent_CSOGridView) on the page ({what_came(page)})")
     trs = ROW.findall(m.group(1))
@@ -283,6 +313,23 @@ def run(rows: list[dict], now: str, state_path: Path, registry: list[dict] | Non
                   "tied_outfalls": sorted(points), "covers_permits": [PERMIT], "time_zone": TZ_NAME}
 
 
+def barrier(e: BarrierError, out: Path | None, status: int | None) -> int:
+    """The page answered the host's bot check: nothing was read (ok false, the previous records kept). The barrier is
+    one gap of unit 'page' in the standing-gap ledger (ingest/standing_gaps.py), confirmed at the source by the check's
+    own markers, and listed in meta.barriers: the first run that meets it fails, a run that meets it again exits 0 while
+    it stands, and a read of the table clears it. Never solved or worked around."""
+    path = out or EVENTS_DIR / f"{SOURCE_ID}.json"
+    previous = read_json(path, {}) or {}
+    gap = {"key": URL, "url": URL, "cause": "bot-check", "barrier": BARRIER, "reason": BARRIER_REASON,
+           "source_side": True, "unit": "page", "label": "Real Time Combined Sewer Overflow Monitoring"}
+    verdict = G.reconcile(previous.get("meta"), [gap], now_iso())
+    said = f"HTTP {status}: " if status is not None and f"HTTP {status}" not in str(e) else ""
+    write_events(SOURCE_ID, [], ok=False, error=f"page: {said}{error_text(e)}", meta=G.meta_fields(verdict), path=out)
+    word = "BARRIER (standing)" if verdict.exit_code == 0 else "FAILED"
+    print(f"{SOURCE_ID}: {word} {said}{error_detail(e)} ({verdict.summary()})", file=sys.stderr)
+    return verdict.exit_code
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", action="append", help="saved pages, read in order as successive polls (needs --out)")
@@ -293,11 +340,13 @@ def main(argv=None) -> int:
         ap.error("--file needs --out")
     out = Path(a.out) if a.out else None
     state_path = out.with_suffix(".state.json") if out else STATE_PATH
+    status = None
     try:
         if a.file:
             pages = [Path(f).read_text(errors="replace") for f in a.file]
         else:
             r = http_get(URL, get=requests.get, headers=HEADERS, timeout=(20, 90))
+            status = r.status_code
             if r.status_code != 200 and CHALLENGE.search(r.text or ""):
                 raise BarrierError(f"the host's bot check (Imperva Incapsula) answered HTTP {r.status_code} in place "
                                    f"of the page ({what_came(r.text)}): a barrier, not read")
@@ -307,6 +356,8 @@ def main(argv=None) -> int:
         for rows, unread in parsed:
             complete(len(rows) + len(unread), state_path)
             unread += missing_sites(rows, unread, state_path)
+    except BarrierError as e:
+        return barrier(e, out, status)
     except (requests.RequestException, LayoutError, OSError) as e:
         write_events(SOURCE_ID, [], ok=False, error=f"page: {error_text(e)}", path=out)
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)

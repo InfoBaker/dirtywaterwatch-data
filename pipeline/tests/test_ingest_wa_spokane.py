@@ -223,3 +223,63 @@ def test_main_names_the_bot_check_and_keeps_records(tmp_path):
 def test_a_page_without_the_table_says_what_came():
     with pytest.raises(SP.LayoutError, match=r"bytes.*title 'Scheduled maintenance'"):
         SP.parse("<html><head><title>Scheduled maintenance</title></head><body>Back soon</body></html>")
+
+
+# 2026-12-06 00:33Z: the hourly refresh logged "no CSO table (MainContent_CSOGridView) on the page (212 bytes, title
+# '')", after an HTTP 2xx. The answer itself was not kept. 212 bytes with no title is the size of Imperva Incapsula's
+# standard JavaScript challenge page, reconstructed below (its usual markup with CRLF line ends; not a capture). This
+# Mac and the proxies met Incapsula's iframe page that day (HTTP 403, 877 and 882 bytes), the fixture above.
+STUB = ('<html>\r\n<head>\r\n<META NAME="robots" CONTENT="noindex,nofollow">\r\n'
+        '<script src="/_Incapsula_Resource?SWJIYLWA=5074a744e2e3d891814e9a2dace20bd4,719d34d31c8e3a6e6fffd425f7e032f3">'
+        '\r\n</script>\r\n<body>\r\n</body></html>\r\n')
+
+
+def test_incapsulas_javascript_challenge_is_a_barrier_and_says_what_came():
+    assert len(STUB.encode()) == 212
+    with pytest.raises(SP.BarrierError, match=r"JavaScript challenge.*212 bytes, title '', 0 words of text, "
+                                              r"scripts from /_Incapsula_Resource"):
+        SP.parse(STUB)
+
+
+def test_a_short_page_with_incapsulas_script_and_words_is_not_taken_for_the_check():
+    page = STUB.replace("<body>\r\n", "<body>Scheduled maintenance tonight\r\n")
+    with pytest.raises(SP.LayoutError, match="3 words of text") as e:
+        SP.parse(page)
+    assert not isinstance(e.value, SP.BarrierError)
+
+
+def test_a_bot_check_met_again_stands_keeps_health_false_and_a_read_clears_it(tmp_path):
+    good, wall, out = tmp_path / "good.html", tmp_path / "wall.html", tmp_path / "events.json"
+    good.write_text(overflow(PAGE, 0, "11/16/2026 3:45:00 PM"))
+    wall.write_text(STUB)
+    assert SP.main(["--file", str(good), "--out", str(out)]) == 0
+    assert SP.main(["--file", str(wall), "--out", str(out)]) == 1          # first met: a new barrier
+    f = json.loads(out.read_text())
+    assert f["ok"] is False and len(f["records"]) == 1 and f["meta"]["new_gaps"] == 1
+    assert SP.main(["--file", str(wall), "--out", str(out)]) == 0          # met again: standing, at the source
+    f = json.loads(out.read_text())
+    assert f["ok"] is False and len(f["records"]) == 1 and "JavaScript challenge" in f["error"]
+    [b] = f["meta"]["barriers"]
+    assert b["barrier"] == SP.BARRIER and b["items"][0]["url"] == SP.URL and b["items"][0]["standing"] is True
+    assert f["meta"]["standing_gaps"] == 1 and f["meta"]["new_gaps"] == 0
+    assert SP.main(["--file", str(good), "--out", str(out)]) == 0          # the table again: the barrier leaves
+    f = json.loads(out.read_text())
+    assert f["ok"] is True and "barriers" not in f["meta"] and "gap_ledger" not in f["meta"]
+
+
+def test_the_barrier_names_the_answers_status_once(tmp_path, monkeypatch):
+    class Answer:
+        def __init__(self, code, text):
+            self.status_code, self.text = code, text
+
+        def raise_for_status(self):
+            pass
+
+    out = tmp_path / "events.json"
+    monkeypatch.setattr(SP, "http_get", lambda *a, **k: Answer(200, STUB))
+    assert SP.main(["--out", str(out)]) == 1
+    assert json.loads(out.read_text())["error"].startswith("page: HTTP 200: BarrierError: the host's bot check")
+    monkeypatch.setattr(SP, "http_get", lambda *a, **k: Answer(403, CHALLENGE))
+    assert SP.main(["--out", str(out)]) == 0                                # the same barrier, met again
+    error = json.loads(out.read_text())["error"]
+    assert error.count("HTTP 403") == 1
