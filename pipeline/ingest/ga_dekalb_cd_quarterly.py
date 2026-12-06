@@ -40,8 +40,11 @@ Reading, 2012 to Q3 2021: the SSO Tracking Sheets (cd_report_common.pdf_layout a
   borders drawn above and below its number, each column the space between the vertical borders, and the columns are
   mapped by what they hold (sheet_columns: the restoration date is the first column of dates after the description;
   the layouts with and without the city, manhole, PASARP and capacity columns, and Q1 2016's overflow table with no
-  city, cause or restoration). A page whose columns do not map is not read (its rows counted, the page named in
-  meta.reports_read[q].pages_not_mapped). The cells as written, upper case included; a time with seconds or AM/PM
+  city, cause or restoration). A row starts at its number whose next cell begins with a date (a revised date after
+  it in parentheses, "(10/10 /2020)", "(spill date 2/6/2020)", read as the County's revision; the cell on centred
+  lines or drawn lower). A page whose columns do not map is not read (its rows counted, the page named in
+  meta.reports_read[q].pages_not_mapped); so is a page whose text starts more rows than position finds (the difference
+  counted), and a table page whose layout cannot be read at all, which also keeps the report pending (below). The cells as written, upper case included; a time with seconds or AM/PM
   ("12:17:00 PM(12:15)") reads as the clock time with its revision, kept as written in raw; a time reported that is
   no clock time ("UNK", none) dates the record to the day; dates written with two digits of the year ("01/04/12", in
   notice and restoration cells) read as 20yy.
@@ -52,7 +55,8 @@ Records (one per spill or overflow)
   - source_record_id "spill:<year>:<number>" or "overflow:<year>:<number>" (the year of the date reported, the
     report's own number); a row a later report repeats (the same date reported and address) is the same record (the
     newer copy). Two different rows under one year and number (Q4 2021's spills 212 to 221, dated January 2022, and Q4
-    2022's own; a mistyped year) are both kept, the older as "<id>:<its report's quarter>".
+    2022's own; a mistyped year) are both kept, the older as "<id>:<the quarter of the report that first listed it>";
+    a row is compared with every row of its year and number, so a later repeat of the older row updates that record.
   - started_at: the date and time reported to DWM, the revised one when given (the County revises it to when its
     flow monitoring shows the spill began), in Eastern time, time_precision minute; raw.start_is_upper_bound true
     (the spill began at or before it was reported), raw.start_kind says which. The original and revised values are
@@ -86,7 +90,9 @@ Cadence: the index at most every INDEX_EVERY_H hours; a report fetched once (by 
   newest quarters, or with --backfill every listed report from BACKFILL_FROM; a report read by an older parser is
   fetched again once; a failed report stays pending and is tried again every RETRY_H hours, as does one whose new read
   left a page unread and lacks rows the saved read has (the saved rows are kept). A report still pending when its
-  retry comes makes the run partial (health false, exit 1, the records written, the quarter named). A report fetched
+  retry comes makes the run partial (health false, exit 1, the records written, the quarter named), and so, from its
+  first read, does a read that left a page unread (pdf_pages or pdf_layout): its rows are kept and the report stays
+  pending until a read takes every page. A report fetched
   whole that cannot be read (a scan: no-text-layer, confirmed at the source; a layout not read: layout-check) is kept
   apart in state "unread", fetched again only for a new address or parser, and is a gap counted in meta.gap_ledger and
   listed in meta.barriers (ingest/standing_gaps.py): the run exits 1 and is partial while a gap is new or not yet
@@ -137,20 +143,20 @@ SPELLINGS = {
     "cobbs-creek-ga": ["Cobb Creek"],                    # 5 reports (Memorial Dr, Larkspur Ter, Cobbs Branch Dr ...)
     "lucky-shoals-creek-ga": ["Lucky Shoal Creek"],      # Lenora Dr, Tucker
     "panthers-branch-ga": ["Panthers Branch Creek"],     # Panola Industrial Blvd
-    "barbashela-creek-ga": ["Barbashela", "Barbarshela Creek"],  # Chapman Dr, Stone Mountain (no kind word); Q4 2016
+    "barbashela-creek-ga": ["Barbashela", "Barbarshela Creek"],  # Chapman Dr (no kind word); S Hairston Rd, Q4 2016
     "snapfinger-creek-ga": ["Lower Snapfinger Creek", "Upper Snapfinger Creek"],    # the County's parts of the creek
     "crooked-creek-decatur-ga": ["Upper Crooked Creek"],  # both Shadow Lakes Dr reports drain to GNIS 325913
     # GNIS and NHD name it March Creek (325991, the only one in Georgia); 1123 Winding Branch Cir lies 6 m from it
     "march-creek-ga": ["Marsh Creek"],
-    # the tracking sheets' misspellings of the record's own name (2012-2021: no other stream of these names exists;
-    # each canonical name places on that record in the County)
+    # the tracking sheets' misspellings of the record's own name (2012-2021), each checked 2026-12-06 against the
+    # reports that use it: their geocoded addresses drain to the record's stream (USGS NLDI), two of fourteen traced
+    # South Fork addresses at the edge of its basin aside (research/ga/dekalb-spellings-check.json)
     "south-fork-peachtree-creek-ga": ["South Fork of Peachtree Creek", "Southfork Peachtree Creek",
                                       "South Fork Peachtee Creek"],
     "north-fork-peachtree-creek-ga": ["Northfork Peachtree Creek", "N. Fork Peachtree Creek",
                                       "North Fork Peachtee Creek", "Nork Fork Peachtree Creek"],
     "indian-creek-scottdale-ga": ["Indain Creek"],
     "burnt-fork-creek-ga": ["Burtn Fork Creek", "Burn Fork Creek"],
-    "conley-creek-ga": ["Conley Crreek"],
 }
 BACKFILL_FROM = "2012Q1"            # read through the 2016 supplement for 2012 to 2015 (SUPERSEDED)
 NEWEST = 2
@@ -516,9 +522,9 @@ def sheet_columns(kind: str, rows: list[list[str]]) -> tuple[dict | None, str | 
 
 
 CLOCK = r"\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?"
-# a date cell ("8/21/2013", "10/6/2021 (10/5/2021)", "3/2/2020 9:50:00 AM(09:30)": the time written into it) and a time
-# cell ("15:57", "12:41(12:15)", "12:17:00 PM(12:15)")
-DATE_REV = re.compile(rf"^(?P<d>\d{{1,2}}/\d{{1,2}}/\d{{2,4}})(?:\s+(?P<t>{CLOCK}))?(?:\s*\((?P<r>[^)]*)\)?)?$", re.I)
+# a date cell ("8/21/2013", "10/6/2021 (10/5/2021)", "1/3/2019- (12/28/18)", "3/2/2020 9:50:00 AM(09:30)": the time
+# written into it) and a time cell ("15:57", "12:41(12:15)", "12:17:00 PM(12:15)")
+DATE_REV = re.compile(rf"^(?P<d>\d{{1,2}}/\d{{1,2}}/\d{{2,4}})-?(?:\s+(?P<t>{CLOCK}))?(?:\s*\((?P<r>[^)]*)\)?)?$", re.I)
 TIME_REV = re.compile(rf"^(?P<t>{CLOCK})(?:\s*\((?P<r>[^)]*)\)?)?$", re.I)
 
 
@@ -557,7 +563,10 @@ def sheet_row(kind: str, f: dict, cells: list[str]) -> dict | None:
     else:
         written, time_r = time_cell, None
     time_w = clock(written) or written
-    date_r = None if d.group("t") else ((d.group("r") or "").strip() or None)
+    date_rw = None if d.group("t") else ((d.group("r") or "").strip() or None)
+    # "(10/10 /2020)", "(spill date 2/6/2020)", "(spill started date 8/14/2019)": the date the County revised it to
+    dm = re.search(r"\d{1,2}/\d{1,2}/\s*\d{2,4}", date_rw or "")
+    date_r = re.sub(r"\s+", "", dm.group(0)) if dm else date_rw
     if time_r and clock(time_r):
         time_r = clock(time_r)
     gal = re.sub(r"\s+", "", cell("gal") or "") or None
@@ -574,6 +583,7 @@ def sheet_row(kind: str, f: dict, cells: list[str]) -> dict | None:
     row = {"kind": kind, "no": m.group(1), "newly_reported": bool(m.group(2)), "layout": "tracking sheet",
            "date": d.group("d"), "date_revised": date_r, "time": time_w, "time_revised": time_r,
            "time_as_written": written if written != time_w else None,
+           "date_revised_as_written": date_rw if date_rw != date_r else None,
            "fish_kill": cell("fish"), "major_spill": cell("major"), "gallons": gal or "", "gallons_revised": rgal,
            "address": addr or "", "city": city, "pasarp": cell("pasarp"), "manhole": cell("manhole"),
            "pipe_in": cell("pipe"), "cause": cell("cause"), "description": cell("desc"),
@@ -607,16 +617,39 @@ def page_kinds(pages: list[str]) -> list[str | None]:
     return out
 
 
+# a row's first text line: its number and the date reported on one line (a row whose date cell is drawn on lines of
+# its own does not start a text line this way; position finds it, so the text gives a floor, not the count)
+TEXT_ROW = re.compile(r"(?m)^[ \t]*\d{1,4}[ \t]*\*{0,2}'?[ \t]+\d{1,2}/\d{1,2}/\d{2,4}\b")
+
+
 def parse_sheets(pages: list[str], layout: list[dict | None]) -> dict:
-    """{rows, counts, not_read, pages_not_mapped, layout} for a tracking-sheet report (the shape parse_report gives).
-    ReadError when no page holds a Spills table."""
-    rows, counts, not_read, unmapped = [], Counter(), Counter(), []
+    """{rows, counts, not_read, pages_not_mapped, layout_pages_not_read, layout} for a tracking-sheet report (the shape
+    parse_report gives). A page of the Spills or Overflows table whose layout could not be read (pdf_layout's None)
+    is a page not mapped: its rows (as many as its text starts) counted not read, the page counted in
+    layout_pages_not_read (read_report keeps the report pending). A page whose text starts more rows than position
+    finds counts the difference not read and is named. ReadError when no page holds a Spills table."""
+    rows, counts, not_read, unmapped, failed = [], Counter(), Counter(), [], 0
     kinds = page_kinds(pages)
-    for i, page in enumerate(layout):
-        kind = kinds[i] if i < len(kinds) else None
-        if page is None or kind is None:
+    for i, kind in enumerate(kinds):
+        page = layout[i] if i < len(layout) else None
+        if kind is None:
+            continue
+        in_text = len(TEXT_ROW.findall(pages[i] or ""))
+        if page is None:
+            if kind in ("spill", "overflow"):
+                failed += 1
+                not_read[kind] += in_text
+                counts[kind] += in_text
+                unmapped.append({"page": i + 1, "table": kind, "rows": in_text,
+                                 "why": "the page's layout could not be read"})
             continue
         anchors, cells, how = C.table_rows(page)
+        if kind in ("spill", "overflow") and in_text > len(anchors):
+            missing = in_text - len(anchors)
+            not_read[kind] += missing           # rows the text starts that position does not find: counted
+            counts[kind] += missing
+            unmapped.append({"page": i + 1, "table": kind, "rows": missing,
+                             "why": f"{in_text} rows in the page's text, {len(anchors)} found by position"})
         if not anchors:
             continue
         counts[kind] += len(anchors)
@@ -636,7 +669,7 @@ def parse_sheets(pages: list[str], layout: list[dict | None]) -> dict:
     if not counts.get("spill"):
         raise ReadError("no Spills table in the report")
     return {"rows": rows, "counts": dict(counts), "not_read": dict(not_read), "pages_not_mapped": unmapped,
-            "layout": "tracking sheet", "parser_version": PARSER_VERSION}
+            "layout_pages_not_read": failed, "layout": "tracking sheet", "parser_version": PARSER_VERSION}
 
 
 # ---------------------------------------------------------------- records
@@ -692,16 +725,26 @@ def _order(rep: dict) -> tuple:
 
 
 def build(state: dict, epd: list[dict] | None = None, places: dict[str, dict] | None = None) -> tuple[list[dict], Counter]:
-    by_id: dict[str, tuple[dict, dict]] = {}
+    groups: dict[str, list[list]] = {}          # year and number -> [[record id, report, row, first quarter], ...]
     for rep in sorted((v for v in (state.get("reports") or {}).values() if v.get("rows") is not None), key=_order):
         for r in rep["rows"]:
-            rid = record_id(r)
-            prev = by_id.get(rid)
-            if prev is not None and not same_row(prev[1], r):
-                # another spill under the same year and number (Q4 2021's numbers carried into January 2022, a year
-                # mistyped): both are kept, the older under its report's quarter
-                by_id.setdefault(f"{rid}:{prev[0].get('quarter')}", prev)
-            by_id[rid] = (rep, r)                   # a row a newer report repeats: the newer copy
+            base = record_id(r)
+            group = groups.setdefault(base, [])
+            hit = next((e for e in group if same_row(e[2], r)), None)
+            if hit is not None:
+                hit[1], hit[2] = rep, r             # a row a newer report repeats: the newer copy, under its id
+                continue
+            # another spill under the same year and number (Q4 2021's numbers carried into January 2022, a year
+            # mistyped): both are kept; the newest takes the plain id, the one it displaces the quarter of the report
+            # that first listed it
+            plain = next((e for e in group if e[0] == base), None)
+            if plain is not None:
+                rid, n = f"{base}:{plain[3]}", 2
+                while any(e[0] == rid for e in group):
+                    rid, n = f"{base}:{plain[3]}:{n}", n + 1
+                plain[0] = rid
+            group.append([base, rep, r, rep.get("quarter")])
+    by_id = {e[0]: (e[1], e[2]) for group in groups.values() for e in group}
     waters = C.CachedWaters(places or {})
     recs = [to_record(rid, rep, r, waters) for rid, (rep, r) in by_id.items()]
     links = link_epd(recs, epd if epd is not None else (read_json(EPD_EVENTS, {}) or {}).get("records") or [])
@@ -740,7 +783,8 @@ def to_record(rid: str, rep: dict, r: dict, waters) -> dict:
         raw["newly_reported"] = ("the County marks it newly reported: an SSO its 2016 review of service requests found "
                                  "and the quarterly reports of the time did not list")
     if r.get("date_revised") or r.get("time_revised"):
-        raw["reported_to_dwm_revised_as_written"] = f"{r.get('date_revised') or ''} {r.get('time_revised') or ''}".strip()
+        raw["reported_to_dwm_revised_as_written"] = (f"{r.get('date_revised_as_written') or r.get('date_revised') or ''} "
+                                                     f"{r.get('time_revised') or ''}").strip()
     if unread_revision:
         raw["revision_note"] = "a revised date or time in the table does not read as one: kept as written, not used"
     if r["kind"] == "spill":
@@ -951,6 +995,7 @@ def parse_any(pages: list[str], content: bytes) -> dict:
 def read_report(state: dict, quarter: str, info: dict, content: bytes, at: str) -> dict:
     pages, bad_pages = C.pdf_pages(content)
     rep = parse_any(pages, content)
+    bad_pages += rep.get("layout_pages_not_read") or 0      # a table page whose positions could not be read
     period = period_of(quarter)
     rep["rows"], late = in_period(rep["rows"], period)
     for r in late:                      # a date reported a year or more from the report's period: a typo ("5/26/3022")
@@ -974,14 +1019,22 @@ def read_report(state: dict, quarter: str, info: dict, content: bytes, at: str) 
         if bad_pages:
             p = state.setdefault("pending", {}).get(quarter) or {}
             state["pending"][quarter] = {"url": info.get("url"), "reason": why, "since": p.get("since") or at,
-                                         "last_tried": at}
+                                         "last_tried": at, "pages_not_read": bad_pages}
         else:
             state.setdefault("pending", {}).pop(quarter, None)  # read whole: the fuller earlier read stands
         return prev
     rep["attempts"] = ((prev or {}).get("attempts") or []) + [attempt]
     state["reports"][quarter] = rep
-    state.setdefault("pending", {}).pop(quarter, None)
     state.setdefault("unread", {}).pop(quarter, None)
+    if bad_pages:
+        # a read that left a page unread is kept (it loses no saved row) and the report stays pending: tried again
+        # every RETRY_H hours, the run partial until a read takes every page
+        p = state.setdefault("pending", {}).get(quarter) or {}
+        state["pending"][quarter] = {
+            "url": info.get("url"), "since": p.get("since") or at, "last_tried": at, "pages_not_read": bad_pages,
+            "reason": f"the read left {bad_pages} page{'s' if bad_pages > 1 else ''} unread: its rows are not read"}
+    else:
+        state.setdefault("pending", {}).pop(quarter, None)
     return rep
 
 
@@ -1166,7 +1219,7 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
     # not know: the run is partial, its records written, health false until the report reads
     newest = set(listed[-NEWEST:])
     stale = [f"the {q} report is still pending: {v['reason']} (since {v.get('since')})" for q, v in sorted(pend.items())
-             if _hours_since(v.get("since"), now) >= RETRY_H]
+             if _hours_since(v.get("since"), now) >= RETRY_H or v.get("pages_not_read")]
     stale += [f"the {q} report is not read: {v['reason']}" for q, v in sorted(unread.items())
               if q in newest and v.get("cause") != "no-text-layer"]
     stale += verdict.problems()

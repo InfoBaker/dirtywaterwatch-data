@@ -320,3 +320,140 @@ def test_pdf_layout_reads_pieces_rules_and_cells():
     assert how == "rules+vrules" and [a[3] for a in anchors] == ["1", "2*"]
     assert rows[0][:4] == ["1", "1/3/2012", "GREASE BLOCKED", "NANCY CREEK"]
     assert rows[1][:4] == ["2*", "1/4/2012", "ROOTS", "SHOAL"]
+
+
+# ---------------------------------------------------------------- fix round (review 2026-12-06)
+
+PAGE2_TEXT = ("Spill No.\n4 1/8/2012 14:10 N N 1,120 100 DELANO DRIVE DECATUR 183-s023 8 GRDB\n"
+              "5 1/12/2012 21:25 N N 2,600 100 SIGMAN STREET STONE MOUNTAIN 074-s036 8 GRDB")
+
+
+def test_a_table_page_whose_layout_fails_is_a_page_not_mapped():
+    """P1: pdf_layout gives None for a page it could not read; a Spills page so lost counts its rows not read (as
+    many as its text starts), is named, and is counted in layout_pages_not_read."""
+    rep = G.parse_sheets(["Spill No.", PAGE2_TEXT], [S["s2012_spills"]["page"], None])
+    assert len(rep["rows"]) == 3 and rep["not_read"] == {"spill": 2} and rep["layout_pages_not_read"] == 1
+    assert rep["pages_not_mapped"] == [{"page": 2, "table": "spill", "rows": 2, "why": "the page's layout could not be read"}]
+
+
+def test_rows_the_text_starts_that_position_does_not_find_are_counted():
+    text = "Spill No.\n" + "\n".join(f"{n} 1/{n}/2012 8:25 N N 100" for n in (1, 2, 3, 4))
+    rep = G.parse_sheets([text], [S["s2012_spills"]["page"]])
+    assert len(rep["rows"]) == 3 and rep["not_read"] == {"spill": 1}
+    assert rep["pages_not_mapped"][0]["why"] == "4 rows in the page's text, 3 found by position"
+    assert rep["layout_pages_not_read"] == 0
+
+
+def test_a_report_with_a_failed_layout_page_stays_pending_and_the_run_partial(tmp_path, monkeypatch):
+    """P1: the read is kept (it loses no saved row), the report stays pending and is tried again every RETRY_H hours,
+    and the run is partial until a read takes every page."""
+    index = '<a href="/f/a.pdf">DeKalb County Supplement Cover Letter, Introduction, and 2012 Combined Quarterly Reports</a>'
+    whole = {"ok": False}
+    monkeypatch.setattr(G.C, "pdf_pages", lambda content: (["Spill No.", PAGE2_TEXT], 0))
+    monkeypatch.setattr(G.C, "pdf_layout", lambda content: (
+        [S["s2012_spills"]["page"], S["s2012_spills_new"]["page"] if whole["ok"] else None], 0 if whole["ok"] else 1))
+    calls = []
+
+    def get(u):
+        calls.append(u)
+        return Resp(text=index) if u == G.INDEX else Resp(content=b"x")
+    out, st = tmp_path / "ev.json", tmp_path / "st.json"
+    assert G.run("2026-12-06T12:00:00Z", st, out, get=get, backfill=True, epd=[], places=PLACES) == 1
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is False and doc["count"] == 3 and "2012S" in doc["error"] and "1 page unread" in doc["error"]
+    assert doc["meta"]["pending"]["2012S"]["pages_not_read"] == 1
+    assert doc["meta"]["reports_read"]["2012S"]["pages_not_mapped"][0]["page"] == 2
+    calls.clear()
+    assert G.run("2026-12-06T13:00:00Z", st, out, get=get, backfill=True, epd=[], places=PLACES) == 1
+    assert not [u for u in calls if u != G.INDEX] and json.loads(out.read_text())["ok"] is False
+    whole["ok"] = True                  # the page reads on the retry a day later
+    assert G.run("2026-12-07T13:00:00Z", st, out, get=get, backfill=True, epd=[], places=PLACES) == 0
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is True and doc["meta"]["pending"] == {} and doc["count"] == 5
+
+
+def test_a_date_cell_on_two_centred_lines_with_words_starts_its_row():
+    """A row whose date cell reads "4/4/2019 (spill" "date 3/28/2019)" on two centred lines, its first line drawn
+    right of the second: the row is found and the date in the parentheses is the County's revised date."""
+    page = json.loads(json.dumps(S["q4_2016_spills"]["page"]))
+    r = next(x for x in page["runs"] if x[3] == "10/4/2016")
+    page["runs"].remove(r)
+    page["runs"] += [[r[0] + 2.0, r[1] + 12, r[2] + 2.4, "10/4/2016 (spill", r[4]],
+                     [r[0] - 1.0, r[1] + 10, r[2] - 2.4, "date 10/3/2016)", r[4]]]
+    rep = G.parse_sheets(["Spill No."], [page])
+    assert rep["not_read"] == {} and len(rep["rows"]) == 3
+    s = records("2016Q4", rep)["spill:2016:105"]
+    assert s["started_at"] == "2016-10-03T11:29:00-04:00"
+    assert s["raw"]["reported_to_dwm_revised_as_written"] == "spill date 10/3/2016"
+
+
+def _two_reports(*seq):
+    """build() over reports given as (quarter, row) in reading order."""
+    reps = {q: {"rows": [row], "quarter": q, "period": G.period_of(q), "url": q, "read_at": "t"} for q, row in seq}
+    out, _ = G.build({"reports": reps}, epd=[], places=PLACES)
+    return {r["source_record_id"]: r for r in out}
+
+
+def test_a_repeat_after_a_number_collision_is_still_one_record():
+    """P2: Q4 2021's spill 212 (1/3/2022, Thrasher Circle) and Q4 2022's different spill 212 (Martina Way); a later
+    report repeating either one updates that record, never adds a third."""
+    t = dict(G.parse_report(X["q4_2021_yes_no"])["rows"][0], no="212", date="1/3/2022", date_revised=None,
+             address="100 Thrasher Circle", gallons="1,000")
+    m = dict(t, date="12/5/2022", address="100 Martina Way", gallons="2,000")
+    by = _two_reports(("2021Q4", t), ("2022Q4", m), ("2023Q1", dict(t, gallons="1,500")))
+    assert set(by) == {"spill:2022:212", "spill:2022:212:2021Q4"}
+    assert by["spill:2022:212:2021Q4"]["volume_gal"] == 1500 and by["spill:2022:212"]["volume_gal"] == 2000
+    by = _two_reports(("2021Q4", t), ("2022Q4", m), ("2023Q1", dict(m, gallons="2,500")))
+    assert set(by) == {"spill:2022:212", "spill:2022:212:2021Q4"} and by["spill:2022:212"]["volume_gal"] == 2500
+    by = _two_reports(("2021Q4", t), ("2022Q1", dict(t, gallons="1,500")), ("2022Q4", m))
+    assert set(by) == {"spill:2022:212", "spill:2022:212:2021Q4"}       # the quarter that first listed it
+    assert by["spill:2022:212:2021Q4"]["volume_gal"] == 1500
+
+
+ONE = "the record of that name in the area"
+SPELL = json.loads((Path(__file__).resolve().parents[2] / "research" / "ga" / "dekalb-spellings-check.json").read_text())
+
+
+@pytest.fixture(scope="module")
+def dekalb():
+    return G.area_waters()
+
+
+def test_each_kept_spelling_fits_the_addresses_of_the_reports_that_use_it(dekalb):
+    """P3: every misspelling the reader reads (SPELLINGS, added 2026-12-06) was checked against the reports that use
+    it (research/ga/dekalb-spellings-check.json): it places on its record, and each traced address lies near that
+    record's line and drains to it (USGS NLDI), the two South Fork addresses at the edge of its basin named there."""
+    import math
+    from shapely.geometry import Point, shape
+    kept = [e for e in SPELL["spellings"] if e["decision"] == "kept"]
+    assert {e["spelling"] for e in kept} | {"Cobb Creek", "Lucky Shoal Creek", "Panthers Branch Creek", "Barbashela",
+                                            "Lower Snapfinger Creek", "Upper Snapfinger Creek", "Upper Crooked Creek",
+                                            "Marsh Creek"} == {n for v in G.SPELLINGS.values() for n in v}
+    for e in kept:
+        assert e["spelling"] in G.SPELLINGS[e["slug"]] and dekalb.match(e["spelling"]) == ([e["slug"]], ONE)
+        rec = next(w for w in dekalb.by_name[C._name_key(e["spelling"])] if w["slug"] == e["slug"])
+        assert str(rec["gnis_id"]) == str(e["gnis_id"])
+        line = shape(rec["geometry"])
+        traced = [r for r in e["reports"] if r.get("point")]
+        assert traced, e["spelling"]
+        for r in traced:
+            km = line.distance(Point(r["point"][1], r["point"][0])) * 111 * math.cos(math.radians(33.8))
+            assert abs(km - r["km_to_record"]) < 0.05, r["record"]
+            if r["fits"]:
+                assert str(e["gnis_id"]) in r["downstream_gnis"] and km < 2.5, r["record"]
+        misses = [r["record"] for r in traced if not r["fits"]]
+        assert len(misses) < len(traced) / 2 and all(m in e["finding"] for m in misses), e["spelling"]
+    for e in SPELL["spellings"]:
+        if e["decision"] == "dropped":
+            assert e["spelling"] not in {n for v in G.SPELLINGS.values() for n in v}
+    # Luna's example: supplement 2012 spill 45 (Carthage Road, Tucker) drains to the South Fork
+    s45 = next(r for e in kept for r in e["reports"] if r["record"] == "spill:2012:45")
+    assert s45["fits"] and s45["downstream"][0] == "South Fork Peachtree Creek"
+
+
+def test_date_cells_with_a_revision_in_parentheses():
+    for cell, d, r in (("1/3/2019- (12/28/18)", "1/3/2019", "12/28/18"), ("10/11/2020(10/10 /2020)", "10/11/2020", "10/10 /2020"),
+                       ("2/7/2020 (spill date 2/6/2020)", "2/7/2020", "spill date 2/6/2020")):
+        m = G.DATE_REV.match(cell)
+        assert (m.group("d"), m.group("r")) == (d, r), cell
+    assert C.CELL_DATE_START.match("1/3/2019- (12/28/18)") and not C.CELL_DATE_START.match("1/3/20190")

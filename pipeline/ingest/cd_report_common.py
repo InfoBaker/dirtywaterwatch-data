@@ -451,8 +451,13 @@ def table_rows(page: dict) -> tuple[list[tuple], list[list[str]], str]:
     return anchors, rows, how + ("+vrules" if by_rules else "+gutters")
 
 
+CELL_DATE_START = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}(?![\d/])")
+
+
 def _anchors(runs: list[tuple]) -> list[tuple]:
-    """The row-number runs: a number with a date just right of it on its baseline, in the leftmost column."""
+    """The row-number runs: a number in the leftmost column whose next cell to the right (its lines on the number's
+    baseline or up to one and a half lines off it: a date drawn lower in its cell, or on centred lines) has a line
+    that begins with a date ("10/11/2020(10/10 /2020)", "4/4/2019 (spill" "date 3/28/2019)")."""
     by_y: dict[int, list[tuple]] = {}
     for r in runs:
         by_y.setdefault(round(r[2]), []).append(r)
@@ -460,10 +465,13 @@ def _anchors(runs: list[tuple]) -> list[tuple]:
     for r in runs:
         if not ROW_NO.match(r[3]):
             continue
-        near = [s for k in (round(r[2]) - 1, round(r[2]), round(r[2]) + 1) for s in by_y.get(k, [])]
-        right = sorted((s for s in near if abs(s[2] - r[2]) < 0.35 * r[4] and r[1] - 0.5 < s[0] < r[1] + 60),
-                       key=lambda s: s[0])
-        if right and CELL_DATE.match(right[0][3]):
+        reach = 1.5 * r[4]
+        near = [s for k in range(round(r[2] - reach) - 1, round(r[2] + reach) + 2) for s in by_y.get(k, [])]
+        right = [s for s in near if abs(s[2] - r[2]) < max(reach, 1.5 * s[4]) and r[1] - 0.5 < s[0] < r[1] + 60
+                 and s is not r]
+        first = min((s[0] for s in right), default=None)
+        # the lines of the next cell (a date cell on two or three centred lines starts each line at its own x)
+        if first is not None and any(CELL_DATE_START.match(s[3]) for s in right if s[0] <= first + 15):
             out.append(r)
     if out:
         left = min(a[0] for a in out)
