@@ -13,10 +13,15 @@ another proxy of the same tier, three tries in all (2026-12-06; the ISP tier rea
 try on 2026-11-30); a tier's HTTP answer and a bot check are never retried. Each host's first engagement in a run
 prints one line (_Trace): host, tier names, status codes and error kinds, never an address, path, header or body.
 A request that needs a session cookie a proxy never carries gets a barrier note saying so (_session_note).
+After a failed direct connection, threads of one process take the host's fallback one at a time (_host_lock; a
+reader's thread pool, as notification_pages has), so the next rechecks the run's memory of proxies that failed to
+connect before trying any; across reader processes there is no such lease, which is accepted because the refresh runs
+readers one at a time (re-read 2026-12-06).
 """
 from __future__ import annotations
 
 import codecs
+import contextlib
 import copy
 import io
 import os
@@ -52,6 +57,9 @@ _barriers = ContextVar('fetch_barriers', default=None)
 _withheld = ContextVar('session_withheld', default=None)
 _state = None
 _announced_here = set()   # hosts whose line this process printed when the shared service was lost
+_announce_lock = threading.Lock()   # reserves a host in _announced_here: only the reservation's winner prints
+_host_locks = {}                    # host -> lock held around the fallback after a failed direct connection
+_host_locks_guard = threading.Lock()
 
 
 class ProxyFetchError(requests.RequestException):
@@ -988,6 +996,18 @@ class _Trace:
         return '; '.join(parts)
 
 
+def _host_lock(host):
+    """The lock threads of this process hold around a host's connection-failure fallback (at most MAX_HOSTS hosts;
+    beyond, none)."""
+    with _host_locks_guard:
+        lock = _host_locks.get(host)
+        if lock is None:
+            if len(_host_locks) >= MAX_HOSTS:
+                return contextlib.nullcontext()
+            lock = _host_locks[host] = threading.RLock()
+        return lock
+
+
 def _report(shared, trace):
     """Print the host's line once per run (shared through the broker; this process's own memory if it is lost, and
     a host this process printed is never printed again, even when a recovered broker has not seen it: review
@@ -999,11 +1019,14 @@ def _report(shared, trace):
     try:
         first = shared.announce(trace.host)
     except ProxyFetchError:
-        first = len(_announced_here) < MAX_HOSTS
-    first = first is True and trace.host not in _announced_here
-    if first:
-        if len(_announced_here) < MAX_HOSTS:
+        first = None
+    with _announce_lock:     # check and reserve in one step: two threads never both print a host
+        if first is None:
+            first = len(_announced_here) < MAX_HOSTS
+        first = first is True and trace.host not in _announced_here
+        if first and len(_announced_here) < MAX_HOSTS:
             _announced_here.add(trace.host)
+    if first:
         print(trace.line(), flush=True)
     elif trace.unreachable:
         print(f'fallback: {trace.host} {UNREACHABLE}', flush=True)
@@ -1129,7 +1152,10 @@ def _get(url, *, get=None, source_id=None, **kwargs):
                 raise direct_error
             outcome = {}
             try:
-                return _fallback(getter, url, send, shared, host, source_id, None, direct_error, outcome, trace)
+                # One thread of this process at a time: the next waits, then _fallback rereads the run's memory of
+                # proxies that failed to connect to the host before trying any.
+                with _host_lock(host):
+                    return _fallback(getter, url, send, shared, host, source_id, None, direct_error, outcome, trace)
             finally:
                 if outcome.get('refused') is not None:
                     try:

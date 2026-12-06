@@ -676,3 +676,77 @@ def test_the_announced_set_is_bounded_with_one_line(tiers, monkeypatch, capsys):
     monkeypatch.setattr(h, 'MAX_HOSTS', 2)
     assert [state.announce(f'h{n}.example.gov') for n in range(4)] == [True, True, False, False]
     assert capsys.readouterr().out == 'fallback: 2 hosts reported this run; no line for further hosts\n'
+
+
+# Re-read 2026-12-06: threads of one process (notification_pages' pool of six) share hosts.
+def test_two_threads_failing_to_connect_to_one_host_try_its_proxies_once_in_all(tiers, capsys):
+    import threading
+    h, state = tiers
+    calls, guard = [], threading.Lock()
+    entered, second_proxied = threading.Event(), threading.Event()
+
+    def get(url, **kwargs):
+        with guard:
+            calls.append(kwargs['proxies']['https'].rsplit(':', 1)[-1] if 'proxies' in kwargs else 'direct')
+            first_proxied = calls.count('direct') == 1 and len(calls) == 2
+        if 'proxies' in kwargs:
+            if first_proxied:
+                entered.set()
+                second_proxied.wait(0.5)   # without the lock the other thread reaches a proxy meanwhile
+            else:
+                second_proxied.set()
+        raise requests.ConnectTimeout()
+    get.http_method = 'GET'
+    results = {}
+
+    def worker(name):
+        try:
+            common.http_get(URL, get=get)
+        except Exception as error:   # noqa: BLE001
+            results[name] = type(error).__name__
+
+    first = threading.Thread(target=worker, args=('first',))
+    first.start()
+    assert entered.wait(5)
+    second = threading.Thread(target=worker, args=('second',))
+    second.start()
+    first.join(10)
+    second.join(10)
+    proxied = [c for c in calls if c != 'direct']
+    assert sorted(proxied) == ['18888', '18889', '18890', '18891', '18892', '18893']   # each proxy once in all
+    assert calls.count('direct') == 2
+    assert results == {'first': 'ProxyFetchError', 'second': 'ConnectTimeout'}
+    assert len(lines(capsys)) == 1
+
+
+def test_two_threads_with_the_broker_failing_print_a_host_once(tiers, monkeypatch, capsys):
+    import threading
+    h, state = tiers
+
+    class Contested(set):
+        """Membership checks meet at a barrier: without the reservation lock both threads check before either adds."""
+        barrier = threading.Barrier(2, timeout=0.5)
+
+        def __contains__(self, item):
+            found = super().__contains__(item)
+            try:
+                self.barrier.wait()
+            except threading.BrokenBarrierError:
+                pass
+            return found
+
+    monkeypatch.setattr(h, '_announced_here', Contested())
+    broker = Mock(wraps=state)
+    broker.announce.side_effect = h.ProxyFetchError('proxy service unavailable')
+
+    def report():
+        trace = h._Trace('agency.example.gov', 'plain 403')
+        trace.finish('ended unread')
+        h._report(broker, trace)
+
+    threads = [threading.Thread(target=report) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert lines(capsys) == [LINE + 'plain 403; ended unread']
