@@ -31,8 +31,9 @@ level: "state"
 #   water by TDEC's segment name and id, times of day and "Did this event reach Waters of the State?". It is read by
 #   scripts/tn_tdec_sewerof.py into data/reference/tn-tdec-sewerof.json (run by hand: the document search is a POST,
 #   which the proxy fallback does not replay, and the host refuses the runner) and joined by the post hook below
-#   (ingest/tn_sewerof.py). Sample of 2026-12-06: 81 documents, 123 events, 122 tied to their rows (the other
-#   one's row was not yet in the table).
+#   (ingest/tn_sewerof.py). Sample of 2026-12-06: 81 documents, 123 events, 120 tied to their rows; two identical
+#   events of one form are left untied (nothing says which of TDEC's two rows is which), and one event's row was not
+#   yet in the table.
 cadence: "24 hours (read each run; rows appear about five days after the event began: newest event 2026-10-29 when read on 2026-11-03)"
 license: "No licence; the page's disclaimer, quoted: \"This table is provided for informational purposes only and should not be used to determine compliance.\""
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"

@@ -25,10 +25,16 @@ Little West Fork's segment runs from the West Fork Red River, which the sewage d
 is TDEC's segment of X's small tributaries and stays as written; the status build reads it as X, the water they reach.
 The words as given and the segment id are kept.
 
+The point (read_point, point_problem): read as written, never repaired (no sign added, no axes swapped, no minutes of
+60 or more carried over); a value out of range, or a point outside Tennessee's boundary (the union of its counties'
+Census outlines, data/reference/tn-counties.json), is not used, and the record keeps the words and the reason. A point
+in another county than TDEC's row names is used and noted.
+
 Matching (match_events): the table gives no id, so each form event is tied to a row by the row's permit, the day the
 event began, the street, TDEC's type and the volume, one each way (a row takes at most one event and an event at most
 one row). Resubmissions of one event (the same permit, day, street, type and volume in two documents) are one event:
-the later submission is kept. What stays ambiguous is left unmatched and counted.
+the later submission is kept. Rows and events that nothing tells apart (TDEC's repeats with equal or missing volumes)
+are left unmatched as ambiguous and counted: a wrong match is worse than none.
 
 The table (data/reference/tn-tdec-sewerof.json, written by scripts/tn_tdec_sewerof.py) holds per matched row: the
 point rounded to three decimals, the water text as given (an index into its list of waters), the times, the answer
@@ -123,7 +129,7 @@ DATE = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 NUMBER = re.compile(r"^-?\d[\d,]*(?:\.\d+)?$")
 DECIMAL_PAIR = re.compile(r"^\s*\(?\s*(-?\d{1,3}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)\s*\)?\s*$")
 DMS = re.compile(r"(\d{1,3})\s*[°d]\s*(\d{1,2})\s*['m]\s*(\d{1,2}(?:\.\d+)?)?\s*(?:\"|''|s)?\s*([NSEW])?", re.I)
-# Tennessee's extent with a margin of about 5 km (a permit's events lie in the state; a point outside it is a slip)
+# Tennessee's extent with a margin of about 5 km: a quick first test before the county outlines (point_problem)
 TN_BOX = (34.93, -90.36, 36.73, -81.60)
 
 
@@ -131,14 +137,16 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", str(s or "").replace("\u00a0", " ")).strip()
 
 
-def form_bytes(content: bytes) -> tuple[bytes | None, str | None]:
-    """(the form PDF, why not) of a downloaded document: the PDF itself, or the form inside a ZIP (the member named
-    by MyTDEC's submission id, "HQR-CFKZ-94RN8-v1.pdf"), read only up to ZIP_FORM_MAX; None and the reason
-    otherwise."""
+def form_bytes(content: bytes, allow_zip: bool = False) -> tuple[bytes | None, str | None]:
+    """(the form PDF, why not) of a document: the PDF itself, or, with allow_zip (a file already on disk), the form
+    inside a ZIP (the member named by MyTDEC's submission id, "HQR-CFKZ-94RN8-v1.pdf"), read only up to ZIP_FORM_MAX;
+    None and the reason otherwise."""
     if content[:4] == b"%PDF":
         return content, None
     if content[:2] != b"PK":
         return None, "not a PDF or a ZIP"
+    if not allow_zip:
+        return None, "a ZIP (not opened)"
     try:
         z = zipfile.ZipFile(io.BytesIO(content))
     except zipfile.BadZipFile:
@@ -278,9 +286,10 @@ def _event(e: dict) -> dict:
     out["ended_time"] = clock(out["ended_time_as_written"])
     out["duration_hours"] = _number(out["duration_hours_as_written"])
     out["volume_gal"] = _number(out["volume_gal_as_written"])
-    pt = parse_point(out["location_as_written"])
+    pt, why = read_point(out["location_as_written"])
     out["lat"], out["lon"] = (pt[0], pt[1]) if pt else (None, None)
     out["point_form"] = pt[2] if pt else None
+    out["point_problem"] = why if not pt else point_problem(pt[0], pt[1])
     rw = (out["reached_water_as_written"] or "").strip().lower()
     out["reached_water"] = True if rw == "yes" else False if rw == "no" else None
     water = receiving_water(out["receiving_water_as_written"])
@@ -324,35 +333,72 @@ def clock(text: str | None) -> str | None:
     return f"{h:02d}:{mi:02d}"
 
 
-def parse_point(text: str | None) -> tuple[float, float, str] | None:
-    """(lat, lon, form) of the form's Location as decimal degrees: a decimal pair "lat,lon" ("decimal"), or degrees,
-    minutes and seconds with N/S and E/W ("dms"; west and south negative). The pair is taken in the form's own order
-    (latitude first) and never repaired: no sign added, no axes swapped (a point outside Tennessee is refused later)."""
+def read_point(text: str | None) -> tuple[tuple[float, float, str] | None, str | None]:
+    """((lat, lon, form), None) for the form's Location as decimal degrees, or (None, why): a decimal pair "lat,lon"
+    ("decimal"), or degrees, minutes and seconds with N/S and E/W ("dms"; west and south negative). The pair is taken in
+    the form's own order (latitude first) and never repaired: no sign added, no axes swapped, no minutes of 60 or more
+    carried into the degree; a value out of range gives no point (and a point outside Tennessee is refused by
+    point_problem)."""
     t = _norm(text)
     if not t:
-        return None
+        return None, "no Location given"
     m = DECIMAL_PAIR.match(t)
     if m:
-        return float(m.group(1)), float(m.group(2)), "decimal"
+        lat, lon = float(m.group(1)), float(m.group(2))
+        if abs(lat) > 90 or abs(lon) > 180:
+            return None, "the Location's degrees are out of range"
+        return (lat, lon, "decimal"), None
     parts = DMS.findall(t)
     if len(parts) == 2 and all(p[3] for p in parts):
+        if parts[0][3].upper() not in "NS" or parts[1][3].upper() not in "EW":
+            return None, "the Location's degrees, minutes and seconds are not latitude then longitude"
         vals = []
-        for d, mi, s, hemi in parts:
-            v = int(d) + int(mi) / 60 + (float(s) if s else 0) / 3600
-            vals.append((-v if hemi.upper() in "SW" else v, hemi.upper()))
-        if vals[0][1] in "NS" and vals[1][1] in "EW":
-            return vals[0][0], vals[1][0], "dms"
+        for (d, mi, sec, hemi), top in zip(parts, (90, 180)):
+            if int(mi) >= 60 or (sec and float(sec) >= 60):
+                return None, "the Location's minutes or seconds are 60 or more"
+            v = int(d) + int(mi) / 60 + (float(sec) if sec else 0) / 3600
+            if v > top:
+                return None, "the Location's degrees are out of range"
+            vals.append(-v if hemi.upper() in "SW" else v)
+        return (vals[0], vals[1], "dms"), None
+    return None, "the Location is not a pair of coordinates"
+
+
+def parse_point(text: str | None) -> tuple[float, float, str] | None:
+    """(lat, lon, form) of the form's Location, or None (read_point says why)."""
+    return read_point(text)[0]
+
+
+@lru_cache(maxsize=1)
+def _counties() -> list:
+    """Tennessee's counties (data/reference/tn-counties.json, the Census Bureau's TIGERweb outlines), each with its
+    box and a prepared outline: the state is their union."""
+    from shapely.prepared import prep
+    from ingest.tn_transforms import _tn_counties
+    return [(name, g.bounds, prep(g)) for name, g in _tn_counties()]
+
+
+def tn_county(lat, lon) -> str | None:
+    """The Tennessee county a point lies in ("Davidson County"), or None: the point lies outside Tennessee."""
+    if lat is None or lon is None:
+        return None
+    from shapely.geometry import Point
+    p = Point(float(lon), float(lat))
+    for name, (x0, y0, x1, y1), outline in _counties():
+        if x0 <= lon <= x1 and y0 <= lat <= y1 and outline.covers(p):
+            return name
     return None
 
 
 def point_problem(lat, lon) -> str | None:
-    """Why a parsed point is not used as a source point (outside Tennessee's extent, a zero), or None."""
+    """Why a parsed point is not used as a source point (zero, or outside Tennessee's boundary: the union of its
+    counties' Census outlines), or None."""
     if lat is None or lon is None:
         return "no point"
     if abs(lat) < 1e-9 or abs(lon) < 1e-9:
         return "the point is zero"
     s, w, n, e = TN_BOX
-    if not (s <= lat <= n and w <= lon <= e):
+    if not (s <= lat <= n and w <= lon <= e) or tn_county(lat, lon) is None:
         return "the point lies outside Tennessee"
     return None
 
@@ -388,9 +434,10 @@ def receiving_water(text: str | None) -> dict:
     return out
 
 
-def parse_document(content: bytes) -> dict:
-    """The document's fields and events, with "read" (True, or the reason it could not be read)."""
-    pdf, why = form_bytes(content)
+def parse_document(content: bytes, allow_zip: bool = False) -> dict:
+    """The document's fields and events, with "read" (True, or the reason it could not be read). A ZIP is opened only
+    with allow_zip (a file already on disk); the backfill never opens one it was sent."""
+    pdf, why = form_bytes(content, allow_zip)
     if pdf is None:
         return {"read": why, "events": []}
     try:
@@ -514,9 +561,9 @@ def _basis(rec: dict, ev: dict) -> str:
 def match_events(records: list[dict], events: list[dict]) -> dict:
     """{"pairs": [(record, event, basis)], "records_unmatched", "events_unmatched", "ambiguous", "replaced"}: rows and
     form events (each event with "permit", "doc_id", "submitted") tied one each way, best score first (pair_score).
-    Where the best score ties, the rows and events that tie with each other form a block: when every row of it scores
-    alike with every event (TDEC's repeats of one street and day, id~2 ..., and as many form events) they are paired by
-    volume, largest first; otherwise the whole block is left unmatched as ambiguous."""
+    Where the best score ties, the rows and events that tie with each other form a block, and the whole block is left
+    unmatched as ambiguous: TDEC's repeats of one street and day (id~2 ...) pair with their form events only where
+    their volumes tell them apart (the score counts an equal volume)."""
     events, replaced = collapse_resubmissions(events)
     by_permit: dict[str, list[int]] = {}
     for ei, ev in enumerate(events):
@@ -551,17 +598,12 @@ def match_events(records: list[dict], events: list[dict]) -> dict:
             used_e.add(ei)
             pairs.append((records[ri], events[ei], _basis(records[ri], events[ei])))
             continue
-        full = len(rows) == len(evs) and all(scores.get((r, e)) == s for r in rows for e in evs)
-        if full:
-            rs = sorted(rows, key=lambda r: (-(records[r].get("volume_gal") or 0), r))
-            es = sorted(evs, key=lambda e: (-(events[e].get("volume_gal") or 0), e))
-            for r, e in zip(rs, es):
-                pairs.append((records[r], events[e], _basis(records[r], events[e]) +
-                              "; one of TDEC's repeats of this street and day, paired by volume"))
-        else:
-            ambiguous.append({"records": sorted(str(records[r].get("source_record_id")) for r in rows),
-                              "events": sorted(f"{events[e].get('doc_id')}#{events[e].get('k')}" for e in evs),
-                              "why": f"{len(rows)} rows and {len(evs)} form events score alike"})
+        # nothing tells these rows and events apart (an equal volume counts in the score, so a tie means the volumes
+        # are equal, missing or match none): which event belongs to which row is not known, and a wrong match is
+        # worse than none
+        ambiguous.append({"records": sorted(str(records[r].get("source_record_id")) for r in rows),
+                          "events": sorted(f"{events[e].get('doc_id')}#{events[e].get('k')}" for e in evs),
+                          "why": f"{len(rows)} rows and {len(evs)} form events score alike"})
         used_r |= rows
         used_e |= evs
     amb_r = {r for a in ambiguous for r in a["records"]}
@@ -583,9 +625,14 @@ def record_key(source_record_id: str) -> str:
 
 def table_entry(ev: dict, waters: list[str]) -> list:
     """One table row: [lat, lon, water index or None, start "HH:MM" or None, end or None, reached 1/0/None,
-    document id, k, n]. The point is rounded to three decimals, and only a point point_problem accepts is kept; the
-    end is "HH:MM" on the start day or "YYYY-MM-DDTHH:MM"; reached is None where the form did not ask."""
-    ok = point_problem(ev.get("lat"), ev.get("lon")) is None
+    document id, k, n], and a tenth element {"as_written", "why"} only when the form's Location gave no point that is
+    used (read_point, point_problem). The point is rounded to three decimals; the end is "HH:MM" on the start day or
+    "YYYY-MM-DDTHH:MM"; reached is None where the form did not ask."""
+    problem = ev.get("point_problem") if "point_problem" in ev else (
+        read_point(ev.get("location_as_written"))[1] if ev.get("lat") is None else None)
+    if not problem and ev.get("lat") is not None:
+        problem = point_problem(ev.get("lat"), ev.get("lon"))
+    ok = not problem and ev.get("lat") is not None
     lat = round(ev["lat"], 3) if ok else None
     lon = round(ev["lon"], 3) if ok else None
     widx = None
@@ -597,8 +644,11 @@ def table_entry(ev: dict, waters: list[str]) -> list:
     if ev.get("ended_date") and ev.get("ended_time"):
         end = ev["ended_time"] if ev["ended_date"] == ev.get("began_date") else f"{ev['ended_date']}T{ev['ended_time']}"
     reached = 1 if ev.get("reached_water") is True else 0 if ev.get("reached_water") is False else None
-    return [lat, lon, widx, ev.get("began_time"), end, reached, (ev.get("doc_id") or "").strip("{}").upper(),
-            ev.get("k"), ev.get("n")]
+    row = [lat, lon, widx, ev.get("began_time"), end, reached, (ev.get("doc_id") or "").strip("{}").upper(),
+           ev.get("k"), ev.get("n")]
+    if not ok and ev.get("location_as_written"):
+        row.append({"as_written": ev["location_as_written"], "why": problem or "no point"})
+    return row
 
 
 @lru_cache(maxsize=1)
@@ -637,7 +687,7 @@ def apply_entry(rec: dict, row: list, waters: list[str]) -> None:
       - raw.copy_of_record: the document id, k of n, the form's name and its address."""
     from zones import CENTRAL
     raw = rec.setdefault("raw", {})
-    lat, lon, widx, start, end, reached, doc_id, k, n = (list(row) + [None] * 9)[:9]
+    lat, lon, widx, start, end, reached, doc_id, k, n, refused = (list(row) + [None] * 10)[:10]
     raw["copy_of_record"] = {"document_id": doc_id, "event": f"{k} of {n}" if k and n else None, "form": FORM_NAME,
                              "url": DOWNLOAD_URL.format(id="{" + doc_id + "}") if doc_id else None}
     if lat is not None and lon is not None:
@@ -645,6 +695,13 @@ def apply_entry(rec: dict, row: list, waters: list[str]) -> None:
         raw["_place_from_operator_coords"] = {
             "place_tier": 1, "place_method": "operator_coordinates", "place_basis": POINT_BASIS,
             "place_precision_m": None, "source_field": "Location", "source_document": doc_id}
+        county = tn_county(lat, lon)
+        if county and raw.get("county") and county != raw["county"]:
+            # reported, not refused: TDEC's county may be the permit's, and a collection system can cross a line
+            raw["_point_county_note"] = f"the operator's point lies in {county}; TDEC's row gives {raw['county']}"
+    elif isinstance(refused, dict):
+        raw["_location_as_written"] = refused.get("as_written")
+        raw["_place_coords_rejected"] = refused.get("why")
     if widx is not None and 0 <= widx < len(waters):
         given = waters[widx]
         water = receiving_water(given)
@@ -699,7 +756,7 @@ def tn_sewerof_join(records: list[dict], ctx=None) -> dict:
     (apply_entry); counted in the run's duplicates stats as sewerof_*."""
     table = load_table()
     rows, waters = table.get("rows") or {}, table.get("waters") or []
-    n = {"sewerof_joined": 0, "sewerof_points": 0}
+    n = {"sewerof_joined": 0, "sewerof_points": 0, "sewerof_points_refused": 0, "sewerof_point_in_other_county": 0}
     for rec in records:
         sid = rec.get("source_record_id")
         row = rows.get(record_key(sid)) if sid else None
@@ -707,6 +764,11 @@ def tn_sewerof_join(records: list[dict], ctx=None) -> dict:
             continue
         apply_entry(rec, row, waters)
         n["sewerof_joined"] += 1
+        raw = rec.get("raw") or {}
         if rec.get("coord_source") == "source":
             n["sewerof_points"] += 1
+        if raw.get("_place_coords_rejected"):
+            n["sewerof_points_refused"] += 1
+        if raw.get("_point_county_note"):
+            n["sewerof_point_in_other_county"] += 1
     return n

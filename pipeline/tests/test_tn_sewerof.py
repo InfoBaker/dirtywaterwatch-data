@@ -261,12 +261,30 @@ def test_points_are_read_as_written_and_never_repaired():
     lat, lon, form = T.parse_point("36°34'12\" N, 86°28'30\" W")
     assert form == "dms" and round(lat, 4) == 36.57 and round(lon, 4) == -86.475
     assert T.parse_point("Portland, TN") is None and T.parse_point("") is None
+    # out of range: no point, and the reason (never 35°60' read as 36°)
+    assert T.read_point("35°60'00\" N, 86°00'00\" W") == (None, "the Location's minutes or seconds are 60 or more")
+    assert T.read_point("35°30'60\" N, 86°00'00\" W") == (None, "the Location's minutes or seconds are 60 or more")
+    assert T.read_point("95°30'00\" N, 86°00'00\" W") == (None, "the Location's degrees are out of range")
+    assert T.read_point("36.5,-186.4") == (None, "the Location's degrees are out of range")
+    assert T.read_point("86°00'00\" W, 35°30'00\" N")[1].endswith("not latitude then longitude")
+    assert T.read_point("Portland, TN") == (None, "the Location is not a pair of coordinates")
+    assert T.read_point(None) == (None, "no Location given")
     # a slip is refused as a source point, never fixed: a dropped minus, swapped axes, zeros, another state
     assert T.point_problem(36.5, 86.4) == "the point lies outside Tennessee"
     assert T.point_problem(-86.4, 36.5) == "the point lies outside Tennessee"
     assert T.point_problem(0.0, 0.0) == "the point is zero"
     assert T.point_problem(33.75, -84.39) == "the point lies outside Tennessee"          # Atlanta
     assert T.point_problem(36.16, -86.78) is None
+    # inside the state's box but outside its boundary (the counties' Census outlines)
+    assert T.point_problem(35.2, -82.0) == "the point lies outside Tennessee"            # North Carolina
+    assert T.point_problem(36.7, -87.0) == "the point lies outside Tennessee"            # Kentucky
+    assert T.point_problem(34.95, -88.5) == "the point lies outside Tennessee"           # Mississippi
+    assert T.tn_county(35.1055, -85.3595) == "Hamilton County" and T.tn_county(35.2, -82.0) is None
+    # the parsed event carries the reason
+    bad = T.parse_lines(lines(V1.replace("36.142875,-86.9144487", "35.2,-82.0")))["events"][0]
+    assert bad["point_problem"] == "the point lies outside Tennessee"
+    bad = T.parse_lines(lines(V1.replace("36.142875,-86.9144487", "35°60'00\" N, 86°00'00\" W")))["events"][0]
+    assert bad["lat"] is None and bad["point_problem"] == "the Location's minutes or seconds are 60 or more"
 
 
 def test_clock_times():
@@ -283,12 +301,16 @@ def _zip(members):
     return buf.getvalue()
 
 
-def test_a_zip_is_read_for_its_one_form_pdf():
+def test_a_zip_is_opened_only_on_disk_and_for_its_one_form_pdf():
     form = b"%PDF-1.7 form"
     assert T.form_bytes(form) == (form, None)
-    assert T.form_bytes(_zip({"HQR-CFKZ-94RN8-v1.pdf": form, "photo-v1.jpg": b"\xff\xd8"})) == (form, None)
-    assert T.form_bytes(_zip({"HP5-SKGT-XN7F5-v2.pdf": form})) == (form, None)        # a 2021 submission id
-    assert T.form_bytes(_zip({"photo-v1.jpg": b"\xff\xd8"}))[1] == "a ZIP with 0 form PDFs"
+    z = _zip({"HQR-CFKZ-94RN8-v1.pdf": form, "photo-v1.jpg": b"\xff\xd8"})
+    # opened only when asked (a file already on disk); never by default
+    assert T.form_bytes(z) == (None, "a ZIP (not opened)")
+    assert T.parse_document(z) == {"read": "a ZIP (not opened)", "events": []}
+    assert T.form_bytes(z, allow_zip=True) == (form, None)
+    assert T.form_bytes(_zip({"HP5-SKGT-XN7F5-v2.pdf": form}), allow_zip=True) == (form, None)   # a 2021 id
+    assert T.form_bytes(_zip({"photo-v1.jpg": b"\xff\xd8"}), allow_zip=True)[1] == "a ZIP with 0 form PDFs"
     assert T.form_bytes(b"<html>403 Forbidden</html>")[1] == "not a PDF or a ZIP"
 
 
@@ -337,7 +359,7 @@ def test_a_resubmission_is_one_event_and_the_later_filing_is_kept():
     assert m["ambiguous"] == [] and m["events_unmatched"] == []
 
 
-def test_tdecs_repeats_pair_by_volume_and_a_true_tie_is_left_ambiguous():
+def test_tdecs_repeats_pair_by_volume_and_a_tie_is_left_ambiguous():
     # two manholes on one street and day: TDEC's table has two rows (id~2), the form two events (one document)
     rows = [rec("TN0099901", "2026-11-05", "115 Demase St", "SSO, Dry Weather", 3000, sid="x-demase"),
             rec("TN0099901", "2026-11-05", "115 Demase St", "SSO, Dry Weather", 1200, sid="x-demase~2")]
@@ -345,11 +367,15 @@ def test_tdecs_repeats_pair_by_volume_and_a_true_tie_is_left_ambiguous():
               ev("TN0099901", "2026-11-05", "115 Demase St", "SSO, Dry Weather", 3000, "A", 2)]
     m = T.match_events(rows, events)
     assert {(r["source_record_id"], e["k"]) for r, e, _ in m["pairs"]} == {("x-demase", 2), ("x-demase~2", 3)}
-    # the same with no volumes: paired, both sides in order, said so
-    for x in rows + events:
-        x["volume_gal"] = None
-    m = T.match_events(rows, events)
-    assert len(m["pairs"]) == 2 and all("paired by volume" in b for _, _, b in m["pairs"])
+    # the same with no volumes (or equal ones): nothing tells which event is which row's, so neither is matched
+    for vols in ((None, None, None, None), (93000, 93000, 93000, 93000)):
+        for x, v in zip(rows + events, vols):
+            x["volume_gal"] = v
+        m = T.match_events(rows, events)
+        assert m["pairs"] == [] and len(m["ambiguous"]) == 1
+        assert m["ambiguous"][0]["records"] == ["x-demase", "x-demase~2"]
+        assert m["ambiguous"][0]["why"] == "2 rows and 2 form events score alike"
+        assert m["records_unmatched"] == [] and m["events_unmatched"] == []
     # one row and two identical events of one document: which one is not known
     m = T.match_events(rows[:1], events)
     assert m["pairs"] == [] and m["ambiguous"][0]["why"] == "1 rows and 2 form events score alike"
@@ -400,6 +426,29 @@ def test_the_reader_adds_the_operators_point_water_times_and_answer():
     assert r["raw"]["_placement"] == "named_water_only"          # never the plant: the point or the named water
 
 
+def test_a_refused_point_keeps_its_words_and_a_point_in_another_county_is_reported_not_refused():
+    waters = []
+    e = {"lat": 35.2, "lon": -82.0, "location_as_written": "35.2,-82.0", "began_date": "2026-11-04", "doc_id": "D",
+         "k": 1, "n": 1, "reached_water": True}
+    row = T.table_entry(e, waters)
+    assert row[:2] == [None, None] and row[9] == {"as_written": "35.2,-82.0", "why": "the point lies outside Tennessee"}
+    e = {**e, "lat": None, "lon": None, "location_as_written": "35°60'00\" N, 86°00'00\" W",
+         "point_problem": "the Location's minutes or seconds are 60 or more"}
+    assert T.table_entry(e, waters)[9]["why"] == "the Location's minutes or seconds are 60 or more"
+    r = joined(T.table_entry(e, waters), waters)
+    assert r["lat"] is None and r["coord_source"] is None and "_place_from_operator_coords" not in r["raw"]
+    assert r["raw"]["_location_as_written"] == "35°60'00\" N, 86°00'00\" W"
+    assert r["raw"]["_place_coords_rejected"] == "the Location's minutes or seconds are 60 or more"
+    # a point in Tennessee but another county than TDEC's row: kept, with a note
+    r = joined([35.106, -85.36, None, None, None, 1, "D", 1, 1], [],
+               raw={"time_zone": "America/New_York", "row": {}, "county": "Marion County"})
+    assert r["lat"] == 35.106 and r["raw"]["_point_county_note"] == (
+        "the operator's point lies in Hamilton County; TDEC's row gives Marion County")
+    r = joined([35.106, -85.36, None, None, None, 1, "D", 1, 1], [],
+               raw={"time_zone": "America/New_York", "row": {}, "county": "Hamilton County"})
+    assert "_point_county_note" not in r["raw"]
+
+
 def test_eastern_counties_keep_their_zone_and_a_bad_end_is_not_used():
     r = joined([35.987, -83.858, None, "06:00", "05:00", 1, "D", 1, 1], [],
                started_at="2026-02-26T00:00:00-05:00", ended_at=None, status="unknown",
@@ -444,6 +493,7 @@ def test_the_post_hook_joins_the_table_through_the_events_block(monkeypatch, tmp
     finally:
         T.load_table.cache_clear()
     assert stats["duplicates"]["sewerof_joined"] == 1 and stats["with_coordinates"] == 1
+    assert stats["duplicates"]["sewerof_point_in_other_county"] == 0 and stats["duplicates"]["sewerof_points_refused"] == 0
     r = next(x for x in recs if x["source_record_id"] == sid)
     assert r["lat"] == 35.961 and r["waterbody_text"] == "Third Creek" and r["volume_gal"] == 400
     assert r["started_at"] == "2026-09-15T10:00:00-04:00"                      # Knox County: Eastern
@@ -482,8 +532,10 @@ def test_the_committed_table_is_small_and_holds_no_address():
     assert doc["format"] == T.TABLE_FORMAT and T.TABLE.stat().st_size < 3_000_000
     assert doc["counts"]["rows_matched"] == len(doc["rows"]) > 0
     for key, row in doc["rows"].items():
-        assert re.fullmatch(r"[0-9a-f]{12}", key) and len(row) == 9
-        lat, lon, widx, start, end, reached, doc_id, k, n = row
+        assert re.fullmatch(r"[0-9a-f]{12}", key) and len(row) in (9, 10)
+        lat, lon, widx, start, end, reached, doc_id, k, n = row[:9]
+        if len(row) == 10:                                  # the Location as written and why no point was used
+            assert lat is None and set(row[9]) == {"as_written", "why"}
         assert lat is None or (round(lat, 3) == lat and T.point_problem(lat, lon) is None)
         assert widx is None or 0 <= widx < len(doc["waters"])
         assert start is None or re.fullmatch(r"\d{2}:\d{2}", start)
@@ -535,53 +587,132 @@ def _script():
     return mod
 
 
-def test_the_backfill_searches_skips_zips_caps_answers_resumes_and_writes_the_table(monkeypatch, tmp_path):
+def _backfill(monkeypatch, tmp_path, canned, records, *extra, split_at=3):
     S = _script()
     monkeypatch.setattr(S, "PAUSE_S", 0)
     monkeypatch.setattr(S, "RETRY_PAUSE_S", 0)
-    monkeypatch.setattr(S, "SPLIT_AT", 3)                    # a full answer is asked again by ten-day prefix
-    form = "%PDF-fake\n" + V2
-    row = lambda gid, dd, title="x.pdf": {"Id": "{" + gid + "}", "PermitNumber": "TN0099901", "DocDate": dd,
-                                          "DocumentTitle": title}
-    month = [row("AAAAAAAA-0000-0000-0000-000000000001", "20261109"), row("B", "20261110", "y.zip"),
-             row("C", "20261111")]
-    canned = {"search:202611": month, "search:2026110": [month[0]],
-              "search:2026111": ["403-then", month[1:]], "search:2026112": [], "search:2026113": [],
-              "search:202612": [], "doc:AAAAAAAA-0000-0000-0000-000000000001": form,
-              "doc:C": "%PDF-" + "x" * 9000}
+    monkeypatch.setattr(S, "SPLIT_AT", split_at)             # a full answer is asked again by ten-day prefix
     (tmp_path / "canned.json").write_text(json.dumps(canned))
     fetcher = tmp_path / "fetcher.py"
     fetcher.write_text(f"CANNED = {str(tmp_path / 'canned.json')!r}\nLOG = {str(tmp_path / 'log.txt')!r}\n"
                        + FAKE_FETCHER)
-    records = [rec("TN0099901", "2026-11-04", " 105 Drakewood Dr", "SSO, Wet Weather", 1200, sid="r-drakewood"),
-               rec("TN0099901", "2026-11-04", "101 Fawn Ct", "Release [Sewer], Dry Weather", 9000, sid="r-fawn"),
-               rec("TN0099901", "2026-11-08", "1 Other St", "SSO, Wet Weather", 10, sid="r-other")]
+    (tmp_path / "log.txt").touch()
     events = tmp_path / "events.json"
     events.write_text(json.dumps({"records": records}))
     out = tmp_path / "table.json"
     monkeypatch.setattr(T, "parse_document",
-                        lambda content: {**T.parse_lines(T.clean_lines(content.decode()[10:])), "read": True,
-                                         "from_zip": False} if content.startswith(b"%PDF-fake") else
-                        {"read": "no event block found", "events": []})
+                        lambda content, allow_zip=False: {**T.parse_lines(T.clean_lines(content.decode()[10:])),
+                                                          "read": True, "from_zip": False}
+                        if content.startswith(b"%PDF-fake") else {"read": "no event block found", "events": []})
     args = ["--fetcher", str(fetcher), "--events", str(events), "--state", str(tmp_path / "state"), "--out", str(out),
-            "--max-doc-bytes", "8000"]
+            *extra]
+    return S, args, out
+
+
+def _state(tmp_path):
+    return json.loads((tmp_path / "state" / "state.json").read_text())
+
+
+def _log(tmp_path):
+    return (tmp_path / "log.txt").read_text().split()
+
+
+PDF = "application/pdf"
+
+
+def _row(gid, dd, title="x.pdf", mime=PDF, size=None, permit="TN0099901"):
+    r = {"Id": "{" + gid + "}", "PermitNumber": permit, "DocDate": dd, "DocumentTitle": title, "MimeType": mime}
+    if size is not None:
+        r["ContentSize"] = str(size)
+    return r
+
+
+RECORDS = [rec("TN0099901", "2026-11-04", " 105 Drakewood Dr", "SSO, Wet Weather", 1200, sid="r-drakewood"),
+           rec("TN0099901", "2026-11-04", "101 Fawn Ct", "Release [Sewer], Dry Weather", 9000, sid="r-fawn"),
+           rec("TN0099901", "2026-11-08", "1 Other St", "SSO, Wet Weather", 10, sid="r-other")]
+FORM = "%PDF-fake\n" + V2
+
+
+def test_the_backfill_searches_skips_zips_caps_answers_resumes_and_writes_the_table(monkeypatch, tmp_path):
+    month = [_row("AAAAAAAA-0000-0000-0000-000000000001", "20261109"), _row("B", "20261110", "y.zip", None),
+             _row("C", "20261111")]
+    canned = {"search:202611": month, "search:2026110": [month[0]],
+              "search:2026111": ["403-then", month[1:]], "search:2026112": [], "search:2026113": [],
+              "search:202612": [], "doc:AAAAAAAA-0000-0000-0000-000000000001": FORM,
+              "doc:C": "%PDF-" + "x" * 9000}
+    S, args, out = _backfill(monkeypatch, tmp_path, canned, RECORDS, "--max-doc-bytes", "8000")
     assert S.main(args) == 0
     doc = json.loads(out.read_text())
     assert doc["format"] == T.TABLE_FORMAT and doc["counts"]["rows_matched"] == 2
     assert set(doc["rows"]) == {T.record_key("r-drakewood"), T.record_key("r-fawn")}
     assert doc["rows"][T.record_key("r-fawn")][5] == 0 and doc["rows"][T.record_key("r-drakewood")][2] == 0
-    state = json.loads((tmp_path / "state" / "state.json").read_text())
+    state = _state(tmp_path)
     docs = state["docs"]
-    assert docs["B"]["status"] == "not read" and docs["B"]["why"] == "title says ZIP (not read)"
+    assert docs["B"]["status"] == "not read" and docs["B"]["why"] == "a ZIP by its title or type (not read)"
     assert docs["C"]["status"] == "not read" and docs["C"]["why"] == "larger than 8000 bytes (not read)"
     assert docs["AAAAAAAA-0000-0000-0000-000000000001"]["status"] == "parsed"
-    log = (tmp_path / "log.txt").read_text().split()
+    log = _log(tmp_path)
     assert "doc:B" not in log                                  # a ZIP title is never requested
     assert log.count("search:2026111") == 2                    # a refused exit, then another
     assert state["bytes"]["total"] > 0 and state["searches"]["202612"]["n"] == 0
+    # the search asks for each document's title, size and type
+    assert {"DocumentTitle", "ContentSize", "MimeType"} <= set(S.SEARCH_FIELDS)
     # a second run reads nothing again and keeps the table
     before = len(log)
     assert S.main(args) == 0
-    log = (tmp_path / "log.txt").read_text().split()
+    log = _log(tmp_path)
     assert not any(x.startswith("doc:") for x in log[before:])
     assert json.loads(out.read_text())["rows"] == doc["rows"]
+
+
+def test_the_backfill_never_requests_or_opens_a_zip(monkeypatch, tmp_path):
+    month = [_row("Z1", "20261109", "TN0099901-Individual-20261109-x.pdf", "application/x-zip-compressed"),
+             _row("Z2", "20261109", "Sewer OF-TN0099901-Individual-20261109-x", None),    # no type, no .pdf
+             _row("Z3", "20261109", "old title", "application/octet-stream"),
+             _row("Z4", "20261109", "big.pdf", PDF, size=9_000_000),
+             _row("Z5", "20261109", "looks.pdf", PDF)]                                   # answers a ZIP's bytes
+    canned = {"search:202611": month, "search:202612": [], "doc:Z5": "PK\u0003\u0004 a zip"}
+    S, args, out = _backfill(monkeypatch, tmp_path, canned, RECORDS, split_at=200)
+    opened = []
+    monkeypatch.setattr(T, "form_bytes", lambda *a, **k: opened.append(a) or (None, "x"))
+    assert S.main(args) == 0
+    docs = _state(tmp_path)["docs"]
+    assert docs["Z1"]["why"] == "a ZIP by its title or type (not read)"
+    assert docs["Z2"]["why"] == "no type given and no .pdf title (not read)"
+    assert docs["Z3"]["why"] == "type application/octet-stream (not read)"
+    assert docs["Z4"]["why"] == "larger than 1500000 bytes by its listed size (not read)"
+    assert docs["Z5"]["why"] == "a ZIP by the answer's type or first bytes (discarded)"
+    assert [x for x in _log(tmp_path) if x.startswith("doc:")] == ["doc:Z5"] and opened == []
+
+
+def test_a_form_is_matched_under_its_own_permit_never_the_indexs(monkeypatch, tmp_path):
+    # TDEC's index lists the document under TN0000001; the form itself says TN0099901
+    month = [_row("AAAAAAAA-0000-0000-0000-000000000002", "20261109", permit="TN0000001")]
+    canned = {"search:202611": month, "search:202612": [], "doc:AAAAAAAA-0000-0000-0000-000000000002": FORM}
+    other = [rec("TN0000001", "2026-11-04", " 105 Drakewood Dr", "SSO, Wet Weather", 1200, sid="r-index-permit")]
+    S, args, out = _backfill(monkeypatch, tmp_path, canned, RECORDS[:1] + other)
+    assert S.main(args) == 0
+    d = _state(tmp_path)["docs"]["AAAAAAAA-0000-0000-0000-000000000002"]
+    assert d["permit"] == "TN0099901" and d["permit_in_index"] == "TN0000001"
+    rows = json.loads(out.read_text())["rows"]
+    assert set(rows) == {T.record_key("r-drakewood")}         # never the index permit's row
+
+
+def test_the_run_byte_budget_is_hard(monkeypatch, tmp_path):
+    canned = {"search:202611": [_row("A", "20261109")], "search:202612": [], "doc:A": FORM}
+    # 100 bytes: not even one request fits; the run stops before going over and still writes the table
+    S, args, out = _backfill(monkeypatch, tmp_path, canned, RECORDS, "--max-bytes", "100")
+    assert S.main(args) == 0
+    assert _log(tmp_path) == [] and _state(tmp_path)["bytes"]["total"] == 0 and out.exists()
+    # room for the first search only: the next request (here December's) is not made, and the total stays under
+    tmp2 = tmp_path / "b"
+    tmp2.mkdir()
+    S, args, out = _backfill(monkeypatch, tmp2, canned, RECORDS, "--max-bytes", "3500")
+    assert S.main(args) == 0
+    assert _log(tmp2) == ["search:202612"] and 0 < _state(tmp2)["bytes"]["total"] <= 3500
+    # an answer's cap is the smaller of the per-answer cap and what is left
+    f = S.Fetcher("x", "isp", S.State(tmp_path / "c"), 1_500_000, 10_000)
+    assert f.answer_cap(1_500_000) == 10_000 - S.OVERHEAD - 1
+    f.run_bytes = 10_000 - S.OVERHEAD - 500
+    with pytest.raises(S.BudgetSpent):
+        f.answer_cap(1_500_000)
