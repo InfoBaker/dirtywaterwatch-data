@@ -1,0 +1,43 @@
+{
+ "about": "Receiving-water names of Indiana's registered outfalls that no water record held, for which the ties follow-ups of 2026-12-07 found a public line and a public name: for python -m ingest.waters_from_nhd --names <this file> --state IN --hand-only, which builds only the hand records that name this file (ingest/waters_from_nhd.py HAND, names_file). Points are the outfalls' own, from IDEM's CSO outfall layer.",
+ "state": "IN",
+ "waters": 0,
+ "reports": 0,
+ "resolved_names": 1,
+ "resolved_reports": 0,
+ "build": {
+  "date": "2026-12-07",
+  "command": "python -m ingest.waters_from_nhd --names research/in/receiving-waters-followup-2026-12-07.json --state IN --hand-only",
+  "records_built": 1,
+  "names_resolved": 1,
+  "network_requests": 4
+ },
+ "rows": [],
+ "resolved": [
+  {
+   "name": "Durkees Run",
+   "reports": 0,
+   "slugs": [
+    "durkees-run-in"
+   ],
+   "how": "the same water as a record on file",
+   "points": [
+    [
+     40.401811234617924,
+     -86.91057036112528
+    ],
+    [
+     40.39888900000005,
+     -86.88166699999994
+    ],
+    [
+     40.39872000000002,
+     -86.879556
+    ]
+   ],
+   "towns": [
+    "Lafayette"
+   ]
+  }
+ ]
+}

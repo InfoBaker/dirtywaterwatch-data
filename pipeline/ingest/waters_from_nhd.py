@@ -3526,6 +3526,38 @@ HAND: list[dict] = [
          names_file="research/ga/receiving-waters-missing-dekalb-history.json",
          why="USGS GNIS lists two Corn Creeks in Georgia: feature 325907 in DeKalb and Henry counties and feature 327528 "
              "in Towns County. This record is Towns County's; DeKalb County's has its own."),
+    # Ties follow-ups of 2026-12-07: IDEM's CSO layer names Durkees Run for three of Lafayette's outfalls, which had no
+    # record of that name. The stream is the one NHDPlus V2.1 carries unnamed as COMID 10204849 (the automatic record
+    # unnamed-stream-near-fairfield-in, kept under its slug); this record carries the name, from the NHD
+    # high-resolution line. Built by a --names run on research/in/receiving-waters-followup-2026-12-07.json and by
+    # every other Indiana run. The spelling with an apostrophe is a hand alias (data/water-aliases.json).
+    dict(name="Durkees Run", state="IN", kind="stream", source="nhd", service="hr",
+         names_file="research/in/receiving-waters-followup-2026-12-07.json",
+         pids=["155283322", "{f8f0ac34-61f0-499a-af27-ce9b8942903d}", "{e8f58bbb-f596-4c4e-9e2f-d329c0263f51}",
+               "{d3ad4dd8-d56f-4f6d-827e-29151cb3f99a}", "{f6e4691a-43ec-4a54-a337-aa7cc7faa1fb}",
+               "{5b064ba9-e7a0-47c3-9a80-07e098c819fc}", "{93473e3d-727c-486f-931d-3fad115b0ff7}",
+               "{e770ceab-b9cd-49b3-9f6d-40d64de09688}", "{91085f92-af20-4c2b-a808-82e50b9d9088}",
+               "{09d9d9a2-55eb-4604-b798-d55a96c4784c}", "{c521be3f-9166-4235-8bba-a36816851e20}",
+               "{383e76a4-6752-45cc-9b16-a0d1a5408756}", "{9ea65d4d-e8c9-4f0f-b13b-cb11fc007577}",
+               "{8fd61a6b-445d-4c3a-930c-f24ac675241a}", "{7cb15a32-db6b-4897-b8e8-1a261629712b}", "155283321",
+               "{ebb509dc-6276-43ba-84a5-d2e2cdeaa455}", "{c79fc9a4-d483-4146-9fdb-031df0651351}", "155283320",
+               "{311b7097-ce0e-43c8-acc3-2a6b7003a169}", "{7f62447f-95e2-4c08-8955-4aad6c2c895d}",
+               "{a0e12458-c34c-4459-a82f-09b50c60abba}", "{ef62c8c2-d3f9-4556-8c00-025fae73350e}",
+               "{ebb4bf7e-6964-49ca-813f-c1ff2757752a}", "{6bbba6e6-bf05-449d-ae06-0928d24f8ead}",
+               "{3e4c41ae-e5df-4976-a141-9fce43a3a4ed}", "155285629"],
+         box=(-86.915, 40.395, -86.874, 40.406), near=(-86.879556, 40.39872),
+         why="IDEM's CSO outfall layer (https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/"
+             "CSO_Locations_Map_WFL1/FeatureServer/0) gives 'Durkees Run to Wabash River' as the receiving stream of "
+             "Lafayette's CSO outfalls 009, 011 and 012 (IN0032468), at points 9, 30 and 9 m from this line. Neither "
+             "NHDPlus V2.1 nor the NHD high-resolution flowlines carry the name, USGS GNIS lists no Durkees Run, and "
+             "IDEM's assessment unit for the stream is 'Wabash River - Unnamed Tributary' (INB0823_T1002). This record "
+             "is the unnamed NHD high-resolution line (27 flowlines, reaches 05120108022223 to 05120108022244, 3.8 km) "
+             "from the outlet of the City of Lafayette's Durkees Run Stormwater Park, north of Jefferson High School "
+             "(https://lafayette.in.gov/2084/Durkees-Run-Stormwater-Park), west to the Wabash River south of Shamrock "
+             "Park: the course the Tippecanoe County Historical Association gives for Durkee's Run, from near Earl "
+             "Avenue and South Street to the Wabash south of Shamrock Park "
+             "(https://tippecanoehistory.org/finding-aids/enchanting-mysterious-durkees-run/). NHDPlus V2.1 carries "
+             "the same stream as the unnamed flowline 10204849."),
 ]
 
 
