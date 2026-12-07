@@ -66,8 +66,8 @@ exits 1 on any problem, so the state build's ties step fails there.
 
 Ties from the operator's or the permit's own source (2026-11-28; ties follow-ups 2026-12-07): a row whose water, or
 stated lack of one, a state's registry builder took from a city's own feed, notice or form or from the permit, citing
-its address (source_url or water_source_url; Ohio's Euclid, Defiance, Sandusky and Lima rows in
-data/outfalls-oh.json), is kept as it is by every pass (source_kept), as a hand correction is.
+its address (water_source_url, or source_url with source_receiving_water; Ohio's Euclid, Defiance, Sandusky and Lima
+rows in data/outfalls-oh.json), is kept as it is by every pass (source_kept, source_tie), as a hand correction is.
 
 A state build (`--state XX`, 2026-11-04; after `ingest.waters_from_nhd --state XX`): every row of that state in
 data/outfalls-us.json (CSO rows: the steps above), data/outfalls-plants-us.json (plant rows: the plant steps below) and
