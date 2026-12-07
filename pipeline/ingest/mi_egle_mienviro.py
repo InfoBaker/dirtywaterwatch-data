@@ -55,7 +55,9 @@ Record rules
     a later end -> ended at that end (the operator's own; raw._end_basis says the report is not yet completed). An end
     before the start is not used (raw._end_not_used).
   - Revisions: a report that moves from in process to completed keeps its event id; the fields it had before are kept
-    in raw._revisions (when they changed and what they were).
+    in raw._revisions (when they changed and what they were). A value saved before decision 57 with a removal marker
+    ("[house number removed]", "[name removed]") that EGLE's text read again fills is no revision, and the marked text
+    is replaced by EGLE's in the earlier versions kept (common.saved_with_markers).
   - Water: receivingWater as typed is waterbody_text. reached_water: true when a water is named; false when a
     completed report names no water but names the land it reached (landImpacted); else null (an open report often
     names neither yet). water_slugs stay empty (the status build places by permit and outfall, name and town).
@@ -122,7 +124,8 @@ import requests
 from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, NAME_REMOVED, OPERATOR_WORDS, ROOT,
                     event, now_iso,
-                    path_notes_to_meta, read_json, save_raw, scrub_text, strip_house_numbers, write_events, write_json)
+                    path_notes_to_meta, read_json, save_raw, saved_with_markers, scrub_text, strip_house_numbers,
+                    write_events, write_json)
 from common import error_detail, error_text
 
 SOURCE_ID = "mi-egle-mienviro-cso-sso-list"
@@ -429,9 +432,13 @@ def build_record(row: dict, fetched_at: str, prev: dict | None, permits: dict[st
     p_raw = (prev or {}).get("raw") or {}
     raw = dict(a)
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
-    revs = list(p_raw.get("_revisions") or [])
-    if p_raw and any(clean(p_raw.get(k)) != clean(a.get(k)) for k in TRACKED):
-        revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
+    # a value saved before decision 57 with a removal marker that EGLE's text read again fills is the same value: no
+    # revision, and the marked text is never kept as an earlier value (common.saved_with_markers)
+    old = {k: (a.get(k) if saved_with_markers(clean(p_raw.get(k)), clean(a.get(k))) else p_raw.get(k)) for k in TRACKED}
+    revs = [{k: (a.get(k) if k in TRACKED and saved_with_markers(clean(v), clean(a.get(k))) else v)
+             for k, v in rev.items()} if isinstance(rev, dict) else rev for rev in p_raw.get("_revisions") or []]
+    if p_raw and any(clean(old[k]) != clean(a.get(k)) for k in TRACKED):
+        revs.append({"seen_until": (prev or {}).get("fetched_at"), **old})
     if revs:
         raw["_revisions"] = revs[-10:]
     types, quality = parts(a.get("dischargeType")), parts(a.get("dischargeQuality"))

@@ -78,6 +78,60 @@ RESIDENCE_NUMBER_BEFORE_RE = re.compile(
     rf"(?<![\w.,/:-])({_HOUSE_NO})(?=[ ]{{1,2}}(?:[NSEW]\.?[ ]{{1,2}})?(?:[A-Za-z0-9][\w'.-]*[ ]{{1,2}}){{0,3}}[A-Za-z][\w'.-]*"
     rf"(?:[ ]{{1,2}}(?:N|S|E|W|NE|NW|SE|SW))?[ ]{{0,2}},[ ]{{0,2}}(?i:a|the|an)[ ]{{1,2}}(?i:home[ ]?owner|resident|tenant|occupant)s?\b)")
 HOUSE_NUMBER_REMOVED = "[house number removed]"
+# The markers builds before decision 57 (owner, 2026-11-25) wrote in place of what a source wrote: "[house number
+# removed]", "[name removed]", "[phone removed]", "[email removed]", "[address removed]" and a bare "[removed]".
+# Nothing writes them now; saved data written before then can still carry them.
+REMOVAL_MARKER = re.compile(r"\[(?:(?:house number|name|phone|e-?mail|address)\s)?removed\]", re.I)
+
+
+def has_removal_marker(v) -> bool:
+    """A string that carries one of REMOVAL_MARKER's markers."""
+    return isinstance(v, str) and REMOVAL_MARKER.search(v) is not None
+
+
+# What each marker can stand for: the shape of the text the old scrub cut (MARKER_SHAPES, by the marker's word).
+# A house number: digits with a letter or a range or list ("448", "1234B", "12-14", "5 & 7", the unit "B-2"); a
+# name: one to six capitalised words or initials, an honorific, a comma and joining words allowed ("Mrs. Frantz",
+# "Lorraine SW", "Doe, Jane", "Mary de la Cruz"); a phone number; an e-mail address; an address (a number and
+# words); a bare "[removed]": up to 120 characters of anything (its rule is not known).
+_HN_TOKEN = r"(?:[A-Za-z]{1,2}-?)?\d[\dA-Za-z]{0,7}(?:-[\dA-Za-z]{1,6})?"
+_NAME_WORD = r"(?:[A-Z][\w'’.-]*|[A-Z]\.)"
+_NAME_JOIN = r"(?:&|and|de|del|la|le|van|von|der|da|di|y)"
+MARKER_SHAPES = {
+    "house number": rf"#?{_HN_TOKEN}(?:\s*(?:[-/&,]|and)\s*#?{_HN_TOKEN})*",
+    "name": (rf"(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+)?{_NAME_WORD}(?:,?\s+(?:{_NAME_JOIN}\s+)?"
+             rf"(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+)?{_NAME_WORD}){{0,5}}"),
+    "phone": r"(?:\+?1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-]?)?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d{1,5})?",
+    "email": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "e-mail": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    "address": r"\d[\w#&,./' -]{2,118}",
+    "": r".{1,120}?",
+}
+_MARKER_KIND = re.compile(r"\[(?:((?:house number|name|phone|e-?mail|address))\s)?removed\]", re.I)
+
+
+def saved_with_markers(old, new) -> bool:
+    """True when old is new as a build before decision 57 saved it: old carries removal markers and new (the source's
+    own text, read again) is old with each marker filled by text of the shape that marker's scrub cut (MARKER_SHAPES),
+    spacing aside. A reader that compares a saved value with the one read again uses it so that the source's text
+    filling a marker is not taken for a revision and the marked text is not kept as an "old value" (decision 57).
+
+    What a marker hid cannot be compared: it was never saved. When the text read now fills a marker with text of the
+    right shape ("[house number removed] Munson" read as "448 Munson", or as "123 Munson" if the source changed the
+    number), it counts as the fill and the source's current text is kept; the claim covers only what can be checked,
+    every character outside the markers and the shape inside them. A change outside a marker, or a fill of the wrong
+    shape ("[house number removed]" read as "Main St"), is a revision."""
+    if not has_removal_marker(old) or not isinstance(new, str) or has_removal_marker(new):
+        return False
+    pieces = _MARKER_KIND.split(" ".join(old.split()))
+    pattern = ""
+    for i, piece in enumerate(pieces):
+        if i % 2 == 0:
+            pattern += r"\s*".join(map(re.escape, piece.split()))
+        else:
+            pattern += r"\s*(?:" + MARKER_SHAPES[(piece or "").lower()] + r")\s*"
+    return re.fullmatch(pattern, " ".join(new.split()), re.S) is not None
+
+
 # not a household: a building of a works or an institution ("Pump House 2", "the Gate House at 4650 ..."), a complex's
 # name ("Example Apartment Homes at 100 ...", "Example Place Condo located at 120 ..."), or a count ("customers 1500")
 _FACILITY_HOUSE = set("""pump well gate guard control meter valve screen chlorine blower generator power boat pool club court

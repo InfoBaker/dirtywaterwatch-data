@@ -106,8 +106,11 @@ Record rules
     The pairs are recomputed on every run (earlier marks on both sides are cleared first), so a report EPA receives
     later still finds its EPD row; the EPA module rewrites its file each run, and this module runs after it.
 
-Privacy: the list names facilities and street addresses, no people. common.strip_personal runs on raw; the export's
-  redactor (build/redact.py) runs over CAUSE and every other free text before the file is written.
+Public text: the list names facilities and street addresses, no people; every column is kept as EPD writes it
+  (decision 57; requested removals are applied at export only). A record settled before 2026-11-25 (aged out of the
+  list or gone from it) kept the redactor's "[name removed]" where EPD wrote a street name: an events file of an older
+  REBUILD_VERSION is rebuilt once from the saved postings by the next hourly run (as --rebuild does, after the day's
+  posting is read; meta.rebuilt), so the text is EPD's own; ids are unchanged (they were built from EPD's text).
 
 Archive: every posting read is saved in data/build/archive/ga-epd-spills/ (sewagespillsreportYYYYMMDD.xlsx and
   index.json with each file's Last-Modified and read time), so it travels with the pipeline state (R2 state/) and a
@@ -174,6 +177,10 @@ BACKFILL_BUDGET_S = 15 * 60     # a backfill stops requesting older days after t
 AUTHORITY = "Georgia Environmental Protection Division (Municipal Sewage Spills Reported to EPD)"
 CATCH_UP_DAYS = 14
 MOVED_DAYS = 7
+# an events file written by an older version is rebuilt once from the archive by the next hourly run (main; meta.
+# rebuild_version). 2: decision 57 (2026-11-25): records settled before then (aged out of the 30-day list, or gone from
+# it) kept the redactor's "[name removed]" where EPD wrote a street name, and no later posting rewrites them
+REBUILD_VERSION = 2
 BACKFILL_PAUSE_S = 1.0
 REAL_PERMIT = re.compile(r"^GA[0G]\d{6}$")      # an individual (GA0...) or general (GAG...) NPDES permit
 STATE_PERMIT = re.compile(r"^GA[A-Z]{1,2}\d{5,6}$")   # a state permit (GAJ, GAU, GAIS ...): paired with EPA only
@@ -1048,6 +1055,9 @@ def main(argv=None) -> int:
     prev = prev_doc.get("records", [])
     prev_meta = prev_doc.get("meta") or {}
     rebuild = bool(args.backfill or args.rebuild)
+    # an events file of an older REBUILD_VERSION: this hourly run rebuilds it once from the saved postings
+    auto_rebuild = (not rebuild and not args.file and bool(prev)
+                    and int(prev_meta.get("rebuild_version") or 1) < REBUILD_VERSION)
     errors = []
     fetch_counts: Counter = Counter()
     sess = requests.Session()
@@ -1088,6 +1098,11 @@ def main(argv=None) -> int:
             postings, linked = fetch_postings(sess, prev_meta.get("last_posting_read"), None, errors)
             for ymd, _, content, lm in postings:
                 keep_posting(ymd, content, lm, fetched_at)
+            if auto_rebuild:
+                saved, read_at = saved_postings()
+                saved = [p for p in saved if p[0] <= linked]
+                if saved:
+                    postings, rebuild = saved, True
         if not postings:
             raise ValueError("no posting read")
         if args.layer:
@@ -1116,14 +1131,21 @@ def main(argv=None) -> int:
             "caveat": ("Reported to EPD by the owner of the sewer system; the list gives the day a spill began, not its "
                        "time or end, and does not say whether the public was notified."),
             "registry_ids": ["ga-epd-sewage-spills-report", "ga-epd-spills-map-layer"]}
-    if rebuild:
+    if rebuild and not auto_rebuild:
         meta["backfill"] = backfill_summary(records, stats["postings"], "backfill" if args.backfill else "rebuild",
                                             start, fetched_at,
                                             fetch_counts, stats.get("kept_from_previous_file_not_rebuilt", 0))
-        meta["postings"] = [stats["postings"][0], stats["postings"][-1]] if stats["postings"] else []
-        meta["postings_note"] = f"{len(stats['postings'])} postings applied; first and last shown"
     elif prev_meta.get("backfill"):
         meta["backfill"] = prev_meta["backfill"]         # the backfill's range and counts stay in the feed's meta
+    if rebuild:
+        meta["postings"] = [stats["postings"][0], stats["postings"][-1]] if stats["postings"] else []
+        meta["postings_note"] = f"{len(stats['postings'])} postings applied; first and last shown"
+    if rebuild and auto_rebuild:
+        meta["rebuilt"] = {"at": fetched_at, "postings_applied": len(stats["postings"]),
+                           "kept_from_previous_file_not_rebuilt": stats.get("kept_from_previous_file_not_rebuilt", 0),
+                           "why": (f"rebuild version {REBUILD_VERSION}: the records are rebuilt once from the saved "
+                                   "postings, so text kept before 2026-11-25 is EPD's own")}
+    meta["rebuild_version"] = REBUILD_VERSION if (rebuild or not prev) else prev_meta.get("rebuild_version")
     path_notes_to_meta(records, meta)
     path = write_events(SOURCE_ID, records, ok=True, error=None, meta=meta)
     if epa:            # EPA's Georgia records paired here become duplicate_of the EPD record (in EPA's events file)
@@ -1132,8 +1154,11 @@ def main(argv=None) -> int:
     print(f"{SOURCE_ID}: {len(postings)} posting(s), {stats['in_latest_posting']} in the latest -> "
           f"{stats['records_written']} records; history {stats['history']}; EPA pairing {stats['epa_pairing']}; "
           f"{stats['with_coordinates']} with points -> {path}")
-    if rebuild:
+    if rebuild and not auto_rebuild:
         print(f"{SOURCE_ID}: {meta['backfill']['mode']} {json.dumps(meta['backfill'])}")
+    elif rebuild:
+        print(f"{SOURCE_ID}: rebuilt once from {len(stats['postings'])} saved postings "
+              f"(rebuild version {REBUILD_VERSION})")
     return 0
 
 

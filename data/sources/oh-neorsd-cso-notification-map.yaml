@@ -1,6 +1,9 @@
 # Public source fields are retained; requested removals are handled by the export removal service.
 raw_fields:
-  reporter_contact: [layer.CREATED_USER, layer.LAST_EDITED_USER]   # raw.layer holds the layer's row
+  # CREATED_USER and LAST_EDITED_USER are the map service's editor tracking (on 2026-12-07 every row of layer 5 gave
+  # one district GIS account or none, and one service account): NEORSD's own accounts, shown (decision 63 hides only
+  # a reporter's or caller's contact)
+  reporter_contact: []
   customer_identifier: []
   description:
   - source_text

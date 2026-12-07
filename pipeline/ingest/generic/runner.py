@@ -27,7 +27,7 @@ import yaml
 
 from build import redact
 from common import (BUILD_DIR, EVENTS_DIR, ROOT, SOURCES_DIR, event, now_iso, path_notes_to_meta, read_json, save_raw,
-                    write_events, write_json)
+                    saved_with_markers, write_events, write_json)
 from common import error_detail, error_text
 from ingest.generic import fieldmap as F
 from ingest.generic.base import session
@@ -395,6 +395,15 @@ def _reviewed_links(records: list[dict], prev: dict, now: set, h: dict) -> dict:
     return out
 
 
+def _filled_revision(rev, row: dict):
+    """An earlier revision's old values with a value saved before decision 57 under a removal marker replaced by the
+    source's text that fills it (the same value; common.saved_with_markers)."""
+    if not isinstance(rev, dict) or not isinstance(rev.get("old_values"), dict):
+        return rev
+    vals = {k: (row.get(k) if saved_with_markers(v, row.get(k)) else v) for k, v in rev["old_values"].items()}
+    return {**rev, "old_values": vals}
+
+
 def carry_history(records: list[dict], prev_records: list[dict], block: dict, fetched_at: str) -> Counter:
     """First sighting, revisions of the safe fields and tracked values across runs; records that left the source
     are kept with the missing mark (history.missing_key, raw._missing_from_source_since by default): the events
@@ -423,8 +432,12 @@ def carry_history(records: list[dict], prev_records: list[dict], block: dict, fe
             r["raw"]["_absences"] = praw["_absences"]
         if h.get("revisions") and p:
             old, new = praw.get("row") or {}, r["raw"].get("row") or {}
-            changed = {k: old.get(k) for k in set(old) | set(new) if k not in ign and F.clean(old.get(k)) != F.clean(new.get(k))}
-            revs = list(praw.get("_revisions") or [])
+            # a value saved before decision 57 with a removal marker that the source's text read again fills is the
+            # same value: no revision, and the marked text is never kept as an old value (common.saved_with_markers)
+            changed = {k: old.get(k) for k in set(old) | set(new) if k not in ign
+                       and F.clean(old.get(k)) != F.clean(new.get(k))
+                       and not saved_with_markers(old.get(k), new.get(k))}
+            revs = [_filled_revision(rev, new) for rev in praw.get("_revisions") or []]
             if changed:
                 revs.append({"replaced_at": fetched_at, "seen_until": p.get("fetched_at"),
                              "source_updated_at_before": p.get("source_updated_at"), "old_values": changed})
@@ -435,6 +448,8 @@ def carry_history(records: list[dict], prev_records: list[dict], block: dict, fe
             old = (praw.get(key) if own_key else (praw.get("_seen") or {}).get(f)) if p else None
             seen = list(old or [])
             v = r.get(src[1:]) if str(src).startswith("@") else (r["raw"].get("row") or {}).get(src)
+            if seen and isinstance(seen[-1], dict) and saved_with_markers(seen[-1].get(label), v):
+                seen[-1] = {**seen[-1], label: v}      # the same value, saved with a marker before decision 57
             if not (skip_null and v is None) and (not seen or seen[-1].get(label) != v):
                 seen.append({label: v, "first_seen_at": fetched_at})
             if own_key:

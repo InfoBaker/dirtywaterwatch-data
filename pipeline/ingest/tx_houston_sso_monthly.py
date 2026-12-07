@@ -87,14 +87,19 @@ One event, one record (link_tceq, the shape of tx_spill_notice_form.link_tceq an
 History enrichment (verified live 2026-11-22; one source, not a second event feed)
   RSSO_Package/FeatureServer/0 in the City of Houston GIS organization publishes 29,314 unique EXCURSIONID rows
   since 2018, including private systems. All 4,494 monthly records through October 2026 match that identity. Read
-  selected fields and WGS84 geometry in complete, ordered, count-checked pages (maxRecordCount 2000). The numeric
-  fields called LATITUDE/LONGITUDE are projected coordinates and must not be used as degrees. Source points and the
-  address are kept as the layer gives them (decision 57); narrative fields outside HISTORY_FIELDS are not read. BASIN, WWTP, NOTOBSERVED and GPM remain source evidence; BASIN and WWTP identify sewer infrastructure.
+  every field the layer gives (outFields *) and WGS84 geometry in complete, ordered, count-checked pages
+  (maxRecordCount 2000); a layer that lacks one of HISTORY_FIELDS (the fields the records are built from) is a failed
+  read. The numeric fields called LATITUDE/LONGITUDE are projected coordinates (the layer's NAD83 Texas South
+  Central, US feet): they are kept with the row and never used as degrees (raw.history.coordinate_note). Every field,
+  the address with its house number, the narrative fields (LOCATION, POTENTIALIMPACT, ACTION, RECURRENCEPREVENTION,
+  STOPPAGELOCATION) and the source point are kept as the layer gives them (decision 57); the layer names no caller or
+  reporter. HISTORY_VERSION 3 reads once more a cache saved before decision 57, whose addresses and flow locations
+  carried "[house number removed]" and whose points were cut to three decimals. BASIN, WWTP, NOTOBSERVED and GPM remain source evidence; BASIN and WWTP identify sewer infrastructure.
   GPM also supplies average_flow_gpm on history-only records, as the monthly table does on monthly records. The layer has no
   receiving-water-name field. Building backups follow the monthly reader: retain the report, including explicit
   containment, with reached_water false for contained flow; containment never colours a water.
   EXCURSIONID is the existing SSO ID. A monthly row keeps its event ID, reported values and PDF citation; missing
-  detail can come from the layer, recorded in raw.history_fields. The selected layer row, point, citation, fetch
+  detail can come from the layer, recorded in raw.history_fields. The layer row, point, citation, fetch
   time and layer edit time stay together in raw.history. Layer-only rows use the same source/identity scheme.
   Monthly voids exclude a row even if the layer still lists it. Private-system rows are marked, never attributed
   to the City as operator. An explicit Houston SSO ID in TCEQ's description can link a history-only row without
@@ -149,11 +154,19 @@ from common import BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, rea
 SOURCE_ID = "tx-houston-sso-monthly"
 INDEX = "https://www.houstonpublicworks.org/wastewater-cd"
 HISTORY_LAYER = "https://services.arcgis.com/NummVBqZSIJKUeVR/ArcGIS/rest/services/RSSO_Package/FeatureServer/0"
-# Neither LATITUDE/LONGITUDE (projected coordinates despite their names) nor narrative/contact fields are read.
+# The fields the records are built from: a layer without one of them is a failed read. Every field the layer gives is
+# requested (outFields *) and kept with the row (decision 57), LATITUDE/LONGITUDE included as data: they are projected
+# coordinates despite their names, never read as degrees (the point is the geometry asked for in WGS84).
 HISTORY_FIELDS = ("OBJECTID", "EXCURSIONID", "ADDRESS", "STARTDATE", "STARTTIME",
                   "ENDDATE", "ENDTIME", "TOTALVOLLOST", "DURATION", "STRUCTURETYPE", "FLOWLOCATION",
                   "SYSTEM", "CAUSE", "BASIN", "WWTP", "NOTOBSERVED", "GPM")
-HISTORY_VERSION = 2  # Reread caches whose earlier field selection discarded public source facts.
+HISTORY_OUT_FIELDS = "*"
+# A held cache of another version is read again in full once (read_history). 2: fields an earlier selection discarded;
+# 3: decision 57 (2026-11-25), every field as the layer gives it, so a cache saved before then (ADDRESS and FLOWLOCATION
+# with "[house number removed]", points cut to three decimals) is replaced by the layer's own text and points.
+HISTORY_VERSION = 3
+COORDINATE_NOTE = ("LATITUDE and LONGITUDE in the layer's row are projected coordinates (the layer's NAD83 Texas South "
+                   "Central, US feet), not degrees; the record's point is the layer's geometry asked for in WGS84.")
 STATE_PATH = BUILD_DIR / "tx-houston-sso-monthly-state.json"
 TCEQ_SOURCE = "tx-tceq-sso-opendata"
 TCEQ_EVENTS = EVENTS_DIR / f"{TCEQ_SOURCE}.json"
@@ -994,13 +1007,10 @@ def history_id(a: dict) -> str:
 
 
 def safe_history_feature(f: dict) -> dict:
-    """The selected fields (HISTORY_FIELDS) and the source geometry, as the layer gives them (decision 57)."""
-    from ingest.generic.fieldmap import scrub_strict_names
-    a = {k: v for k, v in (f.get("attributes") or {}).items() if k in HISTORY_FIELDS}
+    """Every field of the row and the source geometry, as the layer gives them (decision 57); the address only with its
+    spacing made single (street_of: house and unit numbers kept)."""
+    a = dict(f.get("attributes") or {})
     history_id(a)
-    for k, v in a.items():
-        if isinstance(v, str):
-            a[k] = scrub_strict_names(v)
     if a.get("ADDRESS"):
         a["ADDRESS"] = street_of(a["ADDRESS"])
     g = f.get("geometry") or {}
@@ -1014,8 +1024,9 @@ def safe_history_feature(f: dict) -> dict:
 def read_history(held: dict, at: str, get) -> dict:
     """Atomic, count-checked offset paging. An unchanged version needs only metadata and count requests.
 
-    A changed layer is read completely before replacing state. Previously observed rows that disappear are
-    retained with their original observation time; monthly void notices still exclude them at merge time.
+    A changed layer, or a held cache of another HISTORY_VERSION (one saved before decision 57), is read completely
+    before replacing state. Previously observed rows that disappear are retained with their original observation time
+    and the row as last read; monthly void notices still exclude them at merge time.
     """
     def request(path, **params):
         response = get(path + "?" + urlencode({"f": "json", **params}))
@@ -1041,13 +1052,11 @@ def read_history(held: dict, at: str, get) -> dict:
     edit = (meta.get("editingInfo") or {}).get("lastEditDate")
     if edit is not None and held.get("last_edit") == edit and held.get("current_count") == count \
             and held.get("parser_version") == HISTORY_VERSION and held.get("features"):
-        return {**held, "checked_at": at, "features": [
-            {**f, "attributes": {k: v for k, v in f["attributes"].items() if k in HISTORY_FIELDS}}
-            for f in held["features"]]}
+        return {**held, "checked_at": at}
     features, ids, oids = [], set(), set()
     last_oid = -1
     while len(features) < count:
-        d = request(query, where="1=1", outFields=",".join(HISTORY_FIELDS), returnGeometry="true", outSR=4326,
+        d = request(query, where="1=1", outFields=HISTORY_OUT_FIELDS, returnGeometry="true", outSR=4326,
                     orderByFields="OBJECTID ASC", resultOffset=len(features), resultRecordCount=size)
         page = d.get("features")
         if not isinstance(page, list) or not page:
@@ -1072,8 +1081,7 @@ def read_history(held: dict, at: str, get) -> dict:
         raise ReadError("history changed during paging")
     for f in held.get("features") or []:
         if history_id(f["attributes"]) not in ids:
-            features.append({**f, "attributes": {k: v for k, v in f["attributes"].items() if k in HISTORY_FIELDS},
-                             "missing_since": f.get("missing_since") or at})
+            features.append({**f, "missing_since": f.get("missing_since") or at})
     return {"features": features, "current_count": count, "last_edit": edit, "read_at": at,
             "checked_at": at, "parser_version": HISTORY_VERSION}
 
@@ -1106,7 +1114,7 @@ def history_when(a: dict, which: str) -> tuple[str | None, str | None]:
 
 
 def history_record(f: dict, hist: dict) -> dict:
-    a = {k: v for k, v in f["attributes"].items() if k in HISTORY_FIELDS}
+    a = dict(f["attributes"])
     sid = history_id(a)
     started, precision = history_when(a, "START")
     ended, end_precision = history_when(a, "END")
@@ -1142,6 +1150,8 @@ def history_record(f: dict, hist: dict) -> dict:
     raw["history"] = {"attributes": a, "geometry": f.get("geometry"),
                       "fetched_at": f.get("fetched_at") or hist.get("read_at"),
                       "layer_updated_at": f.get("layer_updated_at") or (updated.isoformat() if updated else None)}
+    if "LATITUDE" in a or "LONGITUDE" in a:
+        raw["history"]["coordinate_note"] = COORDINATE_NOTE
     if f.get("missing_since"):
         raw["history"]["missing_since"] = f["missing_since"]
     g = f.get("geometry") or {}
@@ -1400,7 +1410,7 @@ def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, get=_g
             "history": {"url": HISTORY_LAYER,
                         "query_template": HISTORY_LAYER + "/query?" + urlencode({
                             "f": "json", "where": "EXCURSIONID={source_record_id}",
-                            "outFields": ",".join(HISTORY_FIELDS), "returnGeometry": "true", "outSR": 4326}, safe="{}"),
+                            "outFields": HISTORY_OUT_FIELDS, "returnGeometry": "true", "outSR": 4326}, safe="{}*"),
                         "count": (state.get("history") or {}).get("current_count"),
                         "read_at": (state.get("history") or {}).get("read_at"),
                         "checked_at": (state.get("history") or {}).get("checked_at"), "error": history_error},

@@ -32,7 +32,7 @@ def state_with_details():
              "2026-2844": "derns_detail_textwater.html"}
     for key, f in pages.items():
         d = D.safe_detail(D.parse_detail((FIX / f).read_text()))
-        st["rows"][key].update(detail=d, detail_hash="h0", detail_read_at=T0)
+        st["rows"][key].update(detail=d, detail_hash="h0", detail_read_at=T0, detail_format=D.DETAIL_FORMAT)
     return st
 
 
@@ -134,7 +134,7 @@ def test_a_release_at_a_private_home_keeps_its_county_only():
     assert r["discharger_id"] is None
 
 
-def test_no_personal_field_or_string_reaches_a_record_or_the_saved_state():
+def test_every_detail_field_is_kept_as_dnrec_gives_it_and_the_contact_is_declared():
     st = state_with_details()
     recs, _ = records(st)
     blob = json.dumps(list(recs.values())) + json.dumps(st)
@@ -142,7 +142,13 @@ def test_no_personal_field_or_string_reaches_a_record_or_the_saved_state():
         assert s in blob
     assert "[house number removed]" not in blob and "[phone removed]" not in blob and "Call [name removed]" not in blob
     assert D.scrub("Spoke with Ms. Sample about the spill; called New Castle County.") == 'Spoke with Ms. Sample about the spill; called New Castle County.'
-    assert "lblContact" not in json.dumps(D.DETAIL_SPANS) and "lblFacAddress" not in json.dumps(D.DETAIL_SPANS)
+    # decision 57: every field of the page is read; the release's contact is declared for Record details (decision 63)
+    r = recs["2026-2850"]
+    assert r["raw"]["facility_address"] == "9876 Example Street" and r["raw"]["contact_name"] == "Pat Example"
+    assert r["raw"]["contact_phone"] == "3025550142" and r["raw"]["contact_email"] == "pat.example@example.org"
+    import yaml
+    row = yaml.safe_load((ROOT / "data" / "sources" / "de-dnrec-derns-recent-releases.yaml").read_text())
+    assert row["raw_fields"]["reporter_contact"] == list(D.CONTACT_FIELDS)
 
 
 def test_a_changed_detail_is_kept_with_its_revision_and_the_key_is_stable():

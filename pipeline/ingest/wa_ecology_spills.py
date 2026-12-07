@@ -24,8 +24,10 @@ Source
   requirements", combined sewers included. Permitted facilities only: no private backups or illegal dumping.
 
 Published fields
-  All attributes are requested and retained, including the cleanup narrative and editor fields. The source YAML
-  declares contact keys for Record details. Geometry remains unrequested because the layer points are all 0,0.
+  All attributes are requested and retained, including the cleanup narrative and editor fields. The editor fields
+  (created_user, last_edited_user) are Ecology's own accounts, not a reporter's, and are shown in Record details
+  (decision 63; the public layer stopped listing them by 2026-12-07). Geometry remains unrequested because the layer
+  points are all 0,0.
 
 Record rules
   - Key: globalid (lower case, braces dropped); source_url is the layer query for that globalid with the safe fields.

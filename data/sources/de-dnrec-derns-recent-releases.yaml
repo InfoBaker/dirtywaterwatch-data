@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [contact_name, contact_phone, contact_email], customer_identifier: [], description: []}
 id: "de-dnrec-derns-recent-releases"
 name: "Delaware DNREC Environmental Release Notification System (DERNS): Recent Releases, sewage and sanitary wastewater"
 url: "https://derns.dnrec.delaware.gov/Pub/RecentReleases.aspx"
@@ -19,8 +19,11 @@ level: "state"
 #   (10 of them while the form says ground only: placed by the text with the site's caution only).
 # Quantity: 916 in gallons (median 250; 73 of 10,000 or more), 36 other text. County from ZIP or town for all but 153;
 #   930 releases name no operator ("spill location", "roadway"); 16 at private homes keep their county and town only.
-# Fields: Contact Name, Phone, Email and Facility Address are not read. The text read is kept as DNREC gives it
-#   (decision 57).
+# Fields: every field of the detail page is read and kept as DNREC gives it (decision 57), the Facility Address, Health
+#   Risks and Medical Attention included. The release's Contact Name, Phone and Email (the reporting party's) are kept
+#   in raw.contact_name, raw.contact_phone and raw.contact_email and the downloads, and declared above under
+#   raw_fields.reporter_contact (decision 63). 2026-12-07: a detail saved before then (house numbers and names cut,
+#   "[house number removed] FRONT ST") is read once more, within the 40 detail pages a run (DETAIL_FORMAT 2).
 cadence: "Posted within one business day of the report (7 Del. C. 6028(a)); the first three pages read hourly, at most 40 detail pages a run."
 license: "none stated"
 attribution: "Delaware Department of Natural Resources and Environmental Control"
