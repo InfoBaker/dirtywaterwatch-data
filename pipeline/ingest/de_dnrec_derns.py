@@ -83,8 +83,10 @@ downloads and declared under raw_fields.reporter_contact in the source record, s
 them out (decision 63). A release at a private home names no operator and no outfall (raw.private_source). A detail
 saved by a reader before DETAIL_FORMAT 2 (before 2026-11-25 it lost house numbers and names: "[house number removed]
 FRONT ST") is read once more, within DETAILS_PER_RUN after the releases due anyway, the ones carrying a removal marker
-first; that re-read is no revision, and one that fails keeps the saved detail, is asked again after RETRY_HOURS and does
-not make the run unhealthy. Requested removals are applied at export only.
+first. That re-read compares the page with the saved detail field by field: a field DNREC changed is a revision
+(raw._revisions with the fields), a field that fills a removal marker with text of the shape it hid is not. One that
+fails keeps the saved detail, is asked again after RETRY_HOURS (on the 14-day recheck too) and does not make the run
+unhealthy. Requested removals are applied at export only.
 
 Cadence: hourly (the list is posted within a business day). Run from pipeline/:
   python -m ingest.de_dnrec_derns [--backfill] [--file saved.json] [--pages N]
@@ -697,6 +699,9 @@ def due_for_detail(state: dict, now_dt: datetime, limit: int) -> list[str]:
         except (TypeError, ValueError):
             continue
         if now_dt - d < timedelta(days=RECHECK_DAYS) and (e.get("detail_read_at") or "") < (now_dt - timedelta(hours=20)).isoformat():
+            # an older reader's detail whose re-read failed keeps its old detail_read_at: its back-off holds here too
+            if stale_detail(e) and not retry_due(e, now_dt):
+                continue
             out.append(e["key"])
     out = out[:limit]
     stale = [e for e in sorted(state["rows"].values(), key=started, reverse=True)
@@ -704,6 +709,22 @@ def due_for_detail(state: dict, now_dt: datetime, limit: int) -> list[str]:
              and classify(e["list"], e.get("detail"))[0] not in ("not_candidate", "industrial", "treated_effluent")]
     stale.sort(key=lambda e: not common.has_removal_marker(json.dumps([e.get("detail"), e.get("list")])))
     return out + [e["key"] for e in stale[:max(0, limit - len(out))]]
+
+
+def changed_fields(saved: dict, fresh: dict) -> list[str]:
+    """The fields of a detail an older reader saved that DNREC's page now gives otherwise: a field the old reader did
+    not read is no change, nor is one whose saved text carries a removal marker that the page's text fills with text of
+    the shape that marker's scrub cut (common.saved_with_markers; what the marker hid cannot be compared)."""
+    out = []
+    for k, old in saved.items():
+        new = fresh.get(k)
+        if k not in fresh or old == new:
+            continue
+        if isinstance(old, str) and isinstance(new, str) and (" ".join(old.split()) == " ".join(new.split())
+                                                              or common.saved_with_markers(old, new)):
+            continue
+        out.append(k)
+    return sorted(out)
 
 
 def read_details(client: Client, state: dict, keys: list[str], now: str) -> dict:
@@ -731,7 +752,14 @@ def read_details(client: Client, state: dict, keys: list[str], now: str) -> dict
         h = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
         e = state["rows"][k]
         if stale_detail(e):
-            n["details_read_again"] = n.get("details_read_again", 0) + 1   # an older reader's copy: no revision
+            # an older reader's copy: a field DNREC changed since is a revision; a field that now fills a removal
+            # marker the old reader wrote (common.saved_with_markers), or one the old reader did not read, is not
+            n["details_read_again"] = n.get("details_read_again", 0) + 1
+            changed = changed_fields(e.get("detail") or {}, d)
+            if changed:
+                e.setdefault("revisions", []).append({"seen_at": now, "previous_hash": e.get("detail_hash"),
+                                                      "fields_changed": changed})
+                n["details_changed"] += 1
         elif e.get("detail_hash") and e["detail_hash"] != h:
             e.setdefault("revisions", []).append({"seen_at": now, "previous_hash": e["detail_hash"]})
             n["details_changed"] += 1

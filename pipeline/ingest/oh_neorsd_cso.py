@@ -7,8 +7,9 @@ Epoch milliseconds are UTC instants, with America/New_York recorded as the sourc
 Midnight bounds retain day precision. See oh_cso_history for annual PDF discovery, source
 fields, weekly correction checks and links to existing map events. Failures retain history.
 Public text is preserved; requested removals are handled by the export removal service. An earlier overflow's
-attributes are frozen at its last sighting: text saved there before decision 57 with a removal marker takes the
-outfall's text as the layer gives it today, where that text fills the marker (restore_text).
+attributes are frozen at its last sighting: text saved there before decision 57 with a removal marker takes the same
+feature's text (same OBJECTID, same layer) as the layer gives it today, where that text fills the marker
+(restore_text).
 """
 from __future__ import annotations
 
@@ -169,15 +170,17 @@ def poll(state: dict, rows: list[dict], now: str) -> dict:
 
 def restore_text(evs: dict, num: str, a: dict) -> int:
     """The outfall's own text (its LOCATION and the other text the layer gives for the outfall) in earlier overflows of
-    the same outfall, where a build before decision 57 (2026-11-25) saved it with a removal marker ("Behind [house
-    number removed] W. 114th.St.") and the layer's text today fills it (common.saved_with_markers): an earlier
-    overflow's attributes are frozen at its last sighting, so its marker would otherwise stay. Returns how many values
-    were restored."""
+    the same feature, where a build before decision 57 (2026-11-25) saved it with a removal marker ("Behind [house
+    number removed] W. 114th.St.") and the feature's text today fills it (common.saved_with_markers): an earlier
+    overflow's attributes are frozen at its last sighting, so its marker would otherwise stay. Only the same feature
+    gives its text, the same OBJECTID of the same layer (and the same outfall number), never another feature whose
+    text happens to fit. Returns how many values were restored."""
     n = 0
     for ev in evs.values():
-        if ev.get("cso") != num:
-            continue
         old = ev.get("attributes") or {}
+        if ev.get("cso") != num or old.get("OBJECTID") is None or old.get("OBJECTID") != a.get("OBJECTID") \
+                or old.get("_measurement") != a.get("_measurement"):
+            continue
         for k, v in old.items():
             if isinstance(v, str) and saved_with_markers(v, a.get(k)):
                 old[k] = a[k]

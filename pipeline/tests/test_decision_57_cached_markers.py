@@ -256,7 +256,7 @@ def test_maryland_history_a_file_of_an_older_parser_version_reads_the_frozen_tab
     doc["meta"].pop("parser_version")
     cum = next(r for r in doc["records"] if r["raw"]["row"]["municipality_facility"] == "Cumberland, City of")
     cum["raw"]["row"]["location"] = cum["outfall_name"] = "Outfall 004 [name removed] Creek"
-    cum["raw"]["row"]["municipality_facility"] = cum["discharger_name"] = "[name removed]"
+    cum["raw"]["row"]["municipality_facility"] = cum["discharger_name"] = "[name removed], City of"
     out.write_text(json.dumps(doc))
     assert runner.keep_unchanged(MH.SID, block, out, "2026-12-07T16:00:00Z") is None   # the table must be read
     assert runner.run(MH.SID, file=str(rows_csv), meta_file=str(meta), out=str(out), sources_dir=src) == 0
@@ -526,3 +526,122 @@ def test_delaware_a_stale_detail_that_cannot_be_read_again_keeps_the_saved_one_a
     assert D.main([]) == 0 and asked == ["2026-2850"]
     clock["t"] = "2027-01-21T02:00:00Z"
     assert D.main([]) == 0 and asked == ["2026-2850", "2026-2850"]
+
+
+# ---------------------------------------------------------------- review of 2026-12-07: what a marker may stand for
+
+def test_a_marker_is_filled_only_by_text_of_the_shape_its_scrub_cut():
+    saved = f"Curb in front of {HN} Munson"
+    # the hidden value cannot be compared: a fill of the right shape counts as the fill, the source's text is kept
+    assert common.saved_with_markers(saved, "Curb in front of 448 Munson")
+    assert common.saved_with_markers(saved, "Curb in front of 123 Munson")
+    assert not common.saved_with_markers(saved, "Curb behind 448 Munson")              # a change outside the marker
+    assert not common.saved_with_markers(saved, "Curb in front of Main St Munson")     # the wrong shape
+    assert not common.saved_with_markers(HN, "Main St")
+    assert common.saved_with_markers("Unit [house number removed]", "Unit 12-14")
+    assert common.saved_with_markers("c/o [name removed] COO", "c/o Pat Example COO")
+    assert not common.saved_with_markers("c/o [name removed] COO", "c/o 448 Example COO")
+    assert common.saved_with_markers("call [phone removed]", "call (302) 555-0142")
+    assert not common.saved_with_markers("call [phone removed]", "call Pat")
+    assert common.saved_with_markers("write [email removed]", "write pat.example@example.org")
+    assert not common.saved_with_markers("write [email removed]", "write Pat")
+    assert common.saved_with_markers("Cause: [removed] Pipe Material: DIP", "Cause: Broken pipe Pipe Material: DIP")
+    assert not common.saved_with_markers("[removed]", "x" * 121)
+
+
+def test_generic_revisions_a_change_outside_the_marker_or_of_the_wrong_shape_is_a_revision():
+    from ingest.generic import runner
+    block = {"history": {"revisions": True}}
+    for new, revised in (("Curb in front of 123 Munson", False), ("Curb behind 448 Munson", True),
+                         ("Curb in front of Main St Munson", True)):
+        prev = [{"event_id": "x:1", "fetched_at": "2026-11-20T00:00:00Z",
+                 "raw": {"row": {"place": f"Curb in front of {HN} Munson"}}}]
+        rec = {"event_id": "x:1", "fetched_at": AT, "raw": {"row": {"place": new}}}
+        runner.carry_history([rec], prev, block, AT)
+        assert bool(rec["raw"].get("_revisions")) is revised, new
+
+
+def test_michigan_a_change_outside_the_marker_is_a_revision():
+    from ingest import mi_egle_mienviro as M
+    from tests import test_ingest_mi_backfill as MB
+    row = {**MB.year_rows(2005, 1)[0], "featureNumber": "Curb behind 448 Munson"}
+    prev = {"event_id": f"{M.SOURCE_ID}:{M.row_key(row)}", "fetched_at": "2026-11-04T00:00:00Z",
+            "raw": {**row, "featureNumber": f"Curb in front of {HN} Munson"}}
+    r = M.build_record(row, AT, prev, {})
+    assert r["raw"]["_revisions"][-1]["featureNumber"] == f"Curb in front of {HN} Munson"
+
+
+def test_ohio_text_is_restored_only_from_the_same_feature(tmp_path):
+    from ingest import oh_neorsd_cso as NE
+    from tests import test_ingest_oh as OH
+    loc = "W. 114th St. & Peony Ave., Behind 11406 W. 114th.St."
+    docs = OH._neorsd_docs()
+    OH._cso057(docs)["LOCATION"] = loc
+    st = tmp_path / "s.json"
+    NE.run(docs, OH.NOW, st)
+    state = json.loads(st.read_text())
+    marked = f"W. 114th St. & Peony Ave., Behind {HN} W. 114th.St."
+    base = next(e for e in state["events"].values() if e["cso"] == "057")
+    others = {"057:wet:2026-10-01T12:00:00Z": {"OBJECTID": 999999},              # another feature, same outfall
+              "057:wet:2026-10-02T12:00:00Z": {"_measurement": "another layer"}}  # the same OBJECTID, another layer
+    for key, change in others.items():
+        state["events"][key] = {**copy.deepcopy(base), "start": key.split(":", 2)[2],
+                                "attributes": {**base["attributes"], "LOCATION": marked, **change}}
+    state["events"]["057:wet:2026-10-03T12:00:00Z"] = {**copy.deepcopy(base), "start": "2026-10-03T12:00:00Z",
+                                                       "attributes": {**base["attributes"], "LOCATION": marked}}
+    st.write_text(json.dumps(state))
+    recs, meta = NE.run(docs, OH.LATER, st)
+    by = {r["source_record_id"]: r for r in recs}
+    assert by["057:wet:2026-10-03T12:00:00Z"]["raw"]["layer"]["LOCATION"] == loc        # the same feature: filled
+    for key in others:                                                                     # text fits, feature differs
+        assert by[key]["raw"]["layer"]["LOCATION"] == marked
+    assert meta["poll"]["text_restored"] == 1
+
+
+def _derns_stale(detail_changes: dict):
+    from ingest import de_dnrec_derns as D
+    from tests import test_ingest_de as DT
+    st = DT.state_with_details()
+    old = st["rows"]["2026-2850"]
+    old["detail"] = {**old["detail"], **detail_changes}
+    for k in D.DETAIL_RAW:
+        old["detail"].pop(k, None)
+    old.pop("detail_format")
+
+    class Fake:
+        def detail(self, key):
+            return D.parse_detail((DT.FIX / "derns_detail_water.html").read_text())
+    return D, DT, st, old, Fake()
+
+
+def test_delaware_a_field_dnrec_changed_before_the_re_read_is_a_revision_and_a_filled_marker_is_not():
+    D, DT, st, old, client = _derns_stale({
+        "quantity": "100 gallons",                                              # DNREC later wrote 12,000 gallons
+        "location": f"Manhole in front of {HN} Example Road, Newark, DE 19711"})
+    n = D.read_details(client, st, ["2026-2850"], "2027-01-20T00:00:00Z")
+    assert n["details_read_again"] == 1 and n["details_changed"] == 1
+    assert old["revisions"] == [{"seen_at": "2027-01-20T00:00:00Z", "previous_hash": "h0",
+                                 "fields_changed": ["quantity"]}]
+    r = DT.records(st)[0]["2026-2850"]
+    assert r["volume_gal"] == 12000 and r["raw"]["_revisions"][0]["fields_changed"] == ["quantity"]
+    assert "removed" not in json.dumps(r)
+    # a location changed outside the marker is a change too
+    D, DT, st, old, client = _derns_stale({"location": f"Pump station at {HN} Example Road, Newark, DE 19711"})
+    D.read_details(client, st, ["2026-2850"], "2027-01-20T00:00:00Z")
+    assert old["revisions"][0]["fields_changed"] == ["location"]
+
+
+def test_delaware_a_recent_release_whose_re_read_failed_waits_for_its_back_off():
+    from datetime import datetime, timezone
+    D, DT, st, old, _ = _derns_stale({"location": f"Manhole in front of {HN} Example Road, Newark, DE 19711"})
+    for k, e in st["rows"].items():
+        if e.get("detail") is None or k != "2026-2850":
+            e.update(detail=e.get("detail") or {}, detail_format=D.DETAIL_FORMAT, detail_read_at="2026-11-20T00:00:00Z")
+    now = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)              # within RECHECK_DAYS of the 11/12 release
+    old.update(detail_read_at="2026-11-12T10:00:00Z", detail_failed_at="2026-11-20T06:00:00Z", detail_failures=1)
+    assert "2026-2850" not in D.due_for_detail(st, now, 40)            # failed six hours ago: not asked again
+    later = datetime(2026, 11, 21, 7, tzinfo=timezone.utc)
+    assert "2026-2850" in D.due_for_detail(st, later, 40)              # past RETRY_HOURS
+    old.pop("detail_failed_at")
+    old.pop("detail_failures")
+    assert "2026-2850" in D.due_for_detail(st, now, 40)                # never failed: the 14-day recheck as before
