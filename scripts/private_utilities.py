@@ -32,13 +32,10 @@ Rule (a permit is a candidate when all hold)
     school district), and any permit whose permittee reads as both a public body and a company, is listed apart in
     public_by_name, for the builder to check against the permit: a public body filed as private is the error to avoid.
 
-Privacy: these files are public. No address, ZIP or coordinate is copied (a small system's point is often a home).
-A single-residence system keeps its permit and state only: no name, city, county or receiving water.
-A name (facility or permittee) is kept only when it reads as a body: it has an organisation word (common.OPERATOR_WORDS
-or ORG_WORDS) and is not a person's name by common.scrub_discharger; any other becomes "[name removed]" with the permit
-kept. A single-residence system (SRSTP, SFTF, a street address as its name ...) has both names removed. A receiving
-water that reads as a person's name is dropped. The builder takes the permittee from the state's permit documents
-(as North Carolina did), never an individual's name.
+Names: the facility and permittee names, city, county and receiving waters are kept as EPA's records give them
+(decision 57, 2026-11-25: public records as the source wrote them; public_name keeps the name); a single-residence
+system (SRSTP, SFTF, a street address as its name ...) is marked as one in system_kind. No address, ZIP or coordinate
+is copied. Files built before 2026-11-25 may still hold "[name removed]" until this script runs again.
 
 Writes research/<st>/private-utilities-candidates.json for every state with a candidate or a public_by_name permit
 (research/nh-vt/private-utilities-candidates-<st>.json for the two states researched together), and
@@ -653,10 +650,8 @@ RULE = ("An active (EFF, ADC, EXP) individual (NPD, SIN) NPDES permit that is a 
         "among its codes, or the POTW permit component; not stormwater-only) and whose permittee is not a public body: "
         "EPA's facility type Privately Owned Facility, Corporation or Non-Government with names that do not read as a "
         "public body, or a mixed, blank or unknown type with names that read as a private body.")
-PRIVACY = ("No address, ZIP or coordinate is copied. A facility or permittee name is kept only when it reads as a body; "
-           "any other is \"[name removed]\" with the permit kept. A single-residence system keeps its permit and "
-           "state only: no name, city, county or receiving water. The permittee of record is taken from the state's "
-           "permit documents, never an individual's name.")
+PRIVACY = ("No address, ZIP or coordinate is copied. Facility and permittee names, city, county and receiving waters "
+           "are kept as EPA's records give them.")
 FOR_BUILDER = ("Candidates for operator rows (data/dischargers.json), one per permittee: confirm the permittee and its "
                "legal form from the state's permit documents (legal_form_proposed is a hint from the names), group "
                "permits of one permittee, and file the register rows the state's law gives private operators. A permit "

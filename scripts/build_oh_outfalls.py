@@ -12,7 +12,7 @@ open outfalls its own point and receiving water; the CSO number is EPA's outfall
 registry row here citing the layer; a regional file outranks the national one (common.outfall_file_rank), so these
 rows replace EPA's for the same permit and outfall, and EPA's row stays in data/outfalls-us.json untouched, named in
 `supersedes`. EPA's 21 other NEORSD outfalls (not on NEORSD's map) keep EPA's rows.
-  - outfall_name: the CSO number and NEORSD's location text, a house number in it cut (oh_neorsd_cso.scrub_location).
+  - outfall_name: the CSO number and NEORSD's location text, as NEORSD writes it, house numbers included (decision 57).
   - receiving_water_echo: NEORSD's receiving water ("Big Creek"); the water record is tied by the cloud batch
     (python -m ingest.outfall_waters --state OH), not here.
   - monitored: true for layer 4 (NEORSD meters it), false for layer 5 (NEORSD's model gives its overflows).

@@ -37922,8 +37922,8 @@
    "water_kind": null,
    "distance_m": null,
    "match": "none",
-   "water_match": "none: no point in EPA's inventory; NHD builder: EPA's reaches for it are named Scotts Run, not 'MONONGHELA'; no NHD flowline or waterbody of that name in the state; no NHD flowline or waterbody of that name within 2 km (nearby: [name removed] Run, Monongahela River, Popenoe Run, Scotts Run, Wades Run)",
-   "no_water_reason": "no point in EPA's inventory; NHD builder: EPA's reaches for it are named Scotts Run, not 'MONONGHELA'; no NHD flowline or waterbody of that name in the state; no NHD flowline or waterbody of that name within 2 km (nearby: [name removed] Run, Monongahela River, Popenoe Run, Scotts Run, Wades Run)",
+   "water_match": "none: no point in EPA's inventory; NHD builder: EPA's reaches for it are named Scotts Run, not 'MONONGHELA'; no NHD flowline or waterbody of that name in the state; no NHD flowline or waterbody of that name within 2 km (nearby: Courtney Run, Monongahela River, Popenoe Run, Scotts Run, Wades Run)",
+   "no_water_reason": "no point in EPA's inventory; NHD builder: EPA's reaches for it are named Scotts Run, not 'MONONGHELA'; no NHD flowline or waterbody of that name in the state; no NHD flowline or waterbody of that name within 2 km (nearby: Courtney Run, Monongahela River, Popenoe Run, Scotts Run, Wades Run)",
    "water_matched_by": "ingest.outfall_waters (2026-11-15)"
   },
   {

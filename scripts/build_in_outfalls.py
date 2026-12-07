@@ -25,8 +25,7 @@ and outfall, and EPA's row stays in data/outfalls-us.json untouched, named in `s
     outfalls) stays as written.
   - A point with no geometry (136 on 2026-11-14, 131 of them Inactive) is no row: listed under no_point, and EPA's row
     for it, if any, stays.
-  - outfall_name: IDEM's text after "--", a house number in it cut (scrub_name: "1234 S Example St" -> "[house number
-    removed] S State St"; route and structure numbers stay).
+  - outfall_name: IDEM's text after "--", as IDEM writes it, house numbers included (decision 57, 2026-11-25).
   - outfall_status: IDEM's Status. "Inactive" is written "CLS (inactive in IDEM's layer)" so the registry reads it as
     closed (common._closed) and no rain caution is drawn there; "Active" is "active (IDEM layer)"; "Active, Discharge
     Prohibited" is "active, discharge prohibited (IDEM layer)", kept open: the structure is still there and an
@@ -62,13 +61,6 @@ SAFE_FIELDS = ("OBJECTID", "Agency_Interest_ID", "City", "NPDES_Number", "CSO_Nu
 STATUS = {"active": "active (IDEM layer)",
           "active, discharge prohibited": "active, discharge prohibited (IDEM layer)",
           "inactive": "CLS (inactive in IDEM's layer)"}
-HOUSE_NUMBER_REMOVED = "[house number removed]"
-# a house number: 2 to 6 digits, not zero-led (an outfall or structure id: "009 Basin", "CS 009"), not after a route
-# or structure word ("Highway 99", "Co Rd 99", "Alley 9-10"), before a street name (a direction, a capitalised word or
-# a numbered street); distances ("900' North of") are not followed by a street word and stay
-_HOUSE = re.compile(r"(?<![\w./&'#-])([1-9]\d{1,5}[A-Za-z]?)(?=\s+(?:[NSEW]\.?\s+)?(?:\d+(?:st|nd|rd|th)\b|[A-Z][a-z]))")
-_ROUTE_BEFORE = re.compile(r"(?:\b(?:Highway|Hwy|Route|Rte|SR|US|U\.S\.|State Road|CR|Co\.? Rd\.?|County Road|Road|Rd|"
-                           r"I|Interstate|Alley|Outfall|CSO|CS|Station|Manhole|MH|Lift Station|LS)\.?)\s*$", re.I)
 
 
 def scrub_name(v: str | None) -> str | None:

@@ -25,7 +25,7 @@
   "in_plant_outfall_registry": 11,
   "single_residence": 0,
   "industrial_with_sewage_code": 1,
-  "permittee_name_removed": 2,
+  "permittee_name_removed": 1,
   "by_legal_form_proposed": {
    "business or industrial": 7,
    "campground or resort": 1,
@@ -229,8 +229,8 @@
   {
    "npdes_permit": "OK0034835",
    "state": "OK",
-   "facility": "[name removed]",
-   "permittee_as_recorded": "[name removed]",
+   "facility": "POINT VIEW AT GRAND POINT",
+   "permittee_as_recorded": "Point View at Grand Point",
    "county": "MAYES",
    "city": "CITY OF VINITA WATER INTAKE",
    "system_kind": null,
