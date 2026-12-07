@@ -202,3 +202,16 @@ def test_neorsd_editor_accounts_leave_record_details(tmp_path):
     recs, _ = NE.run(TO._neorsd_docs(), TO.NOW, tmp_path / "s.json")
     page = check("oh-neorsd-cso-notification-map", recs, [])
     assert "CREATED_USER" not in page and "LAST_EDITED_USER" not in page and "CSONUMBER" in page
+
+
+def test_a_responsible_party_is_shown_and_only_reporters_are_declared():
+    # decision 63 covers reporters' contact fields and customer identifiers; the party responsible for an overflow
+    # (a utility, a permittee, a property owner) is shown in Record details like any other field
+    import yaml
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[2] / "data" / "sources"
+    for sid in ("mi-egle-mienviro-cso-sso-list", "sc-des-overflow-list"):
+        declared = yaml.safe_load((src / f"{sid}.yaml").read_text())["raw_fields"]["reporter_contact"]
+        assert "responsiblePartyName" not in declared, sid
+    mi = yaml.safe_load((src / "mi-egle-mienviro-cso-sso-list.yaml").read_text())["raw_fields"]["reporter_contact"]
+    assert mi == ["contactName", "contactPhone"]
