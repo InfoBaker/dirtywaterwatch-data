@@ -91,15 +91,16 @@ def getter(pages, count=3):
 def test_complete_paging_safe_geometry_and_cache():
     fs=copy.deepcopy(FEATURES[:3])
     for i,f in enumerate(fs):f['attributes']['OBJECTID']=i+1
-    fs[0]['attributes']['ACTION']='unrequested private text'
+    fs[0]['attributes']['ACTION']='Cleared main line; crew spoke with the resident at 1234 Example St'
     fs[0]['geometry']={'x':-95.394789,'y':29.736999}
     get,calls=getter([{'features':fs[:2],'exceededTransferLimit':True},{'features':fs[2:]}])
     h=H.read_history({},AT,get)
     assert len(h['features'])==3
-    assert 'ACTION' not in h['features'][0]['attributes']
+    # decision 57: every field the layer gives is asked for and kept as written
+    assert h['features'][0]['attributes']['ACTION'] == fs[0]['attributes']['ACTION']
     assert h['features'][0]['geometry'] == {'x': -95.394789, 'y': 29.736999}
     assert [q['resultOffset'][0] for q in calls if 'resultOffset' in q]==['0','2']
-    assert all(q['outSR']==['4326'] and '*' not in q['outFields'][0] for q in calls if 'outFields' in q)
+    assert all(q['outSR']==['4326'] and q['outFields']==['*'] for q in calls if 'outFields' in q)
     calls.clear()
     assert H.read_history(h,AT,get)['features']==h['features']
     assert len(calls)==2

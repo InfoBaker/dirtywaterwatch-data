@@ -78,6 +78,29 @@ RESIDENCE_NUMBER_BEFORE_RE = re.compile(
     rf"(?<![\w.,/:-])({_HOUSE_NO})(?=[ ]{{1,2}}(?:[NSEW]\.?[ ]{{1,2}})?(?:[A-Za-z0-9][\w'.-]*[ ]{{1,2}}){{0,3}}[A-Za-z][\w'.-]*"
     rf"(?:[ ]{{1,2}}(?:N|S|E|W|NE|NW|SE|SW))?[ ]{{0,2}},[ ]{{0,2}}(?i:a|the|an)[ ]{{1,2}}(?i:home[ ]?owner|resident|tenant|occupant)s?\b)")
 HOUSE_NUMBER_REMOVED = "[house number removed]"
+# The markers builds before decision 57 (owner, 2026-11-25) wrote in place of what a source wrote: "[house number
+# removed]", "[name removed]", "[phone removed]", "[email removed]", "[address removed]" and a bare "[removed]".
+# Nothing writes them now; saved data written before then can still carry them.
+REMOVAL_MARKER = re.compile(r"\[(?:(?:house number|name|phone|e-?mail|address)\s)?removed\]", re.I)
+
+
+def has_removal_marker(v) -> bool:
+    """A string that carries one of REMOVAL_MARKER's markers."""
+    return isinstance(v, str) and REMOVAL_MARKER.search(v) is not None
+
+
+def saved_with_markers(old, new) -> bool:
+    """True when old is new as a build before decision 57 saved it: old carries removal markers and new (the source's
+    own text, read again) fits it with each marker standing for some text, spacing aside. A reader that compares a
+    saved value with the one read again uses it so that the source's text replacing a marker is never taken for a
+    revision of the source, and the marked text is never kept as an "old value" (decision 57)."""
+    if not has_removal_marker(old) or not isinstance(new, str) or has_removal_marker(new):
+        return False
+    parts = REMOVAL_MARKER.split(" ".join(old.split()))
+    pattern = r"\s*.+?\s*".join(r"\s*".join(map(re.escape, p.split())) for p in parts)
+    return re.fullmatch(pattern, " ".join(new.split()), re.S) is not None
+
+
 # not a household: a building of a works or an institution ("Pump House 2", "the Gate House at 4650 ..."), a complex's
 # name ("Example Apartment Homes at 100 ...", "Example Place Condo located at 120 ..."), or a count ("customers 1500")
 _FACILITY_HOUSE = set("""pump well gate guard control meter valve screen chlorine blower generator power boat pool club court
