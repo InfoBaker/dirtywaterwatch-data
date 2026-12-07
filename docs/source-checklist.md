@@ -13,7 +13,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | science | 137 | 29 | 7 | 20 | 11 | 204 |
 | federal | 32 | 22 | 25 | 21 | 1 | 101 |
 | ma | 22 | 34 | 20 | 6 | 3 | 85 |
-| ct | 19 | 17 | 14 | 16 | 2 | 68 |
+| ct | 21 | 15 | 14 | 16 | 2 | 68 |
 | ri | 27 | 12 | 11 | 14 | 3 | 67 |
 | nh-vt | 44 | 24 | 28 | 13 | 11 | 120 |
 | me | 16 | 10 | 20 | 25 | 4 | 75 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **698** | **238** | **554** | **236** | **79** | **1805** |
+| **all** | **700** | **236** | **554** | **236** | **79** | **1805** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -480,7 +480,9 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ct-cga-cgs-22a-450` | CGS 22a-450 spill reporting (DEEP Emergency Response) | used | fetched | law | Parallel duty to report releases immediately to DEEP; DEEP applies it to sewage releases >100 gal or reaching water/catch basin (call within 1 hour per DEEP page). |
 | `ct-ctpublic-ctmirror-news` | CT Public / CT Mirror / Hartford Courant / NBC CT coverage | used | fetched | news | Event and policy context (alert pilot, East Windsor spill, MDC volumes). |
 | `ct-data-ct-gov-catalog` | data.ct.gov (Socrata) catalog search | used | fetched | events | Only the DEEP spill-incident datasets and shellfish layers are relevant; no CSO/beach datasets. |
+| `ct-deep-agol-bypass-reporting-archive` | CT DEEP Bypass_Reporting_Archive_deepgis (SSO/bypass events 2016-07 to 2021-11) | used | fetched | events | Clean historical archive with point geometry; frozen 2021-12-02; useful for backfill and outfall/location priors, not live. Built: read in full by pipeline/ingest/ct_deep_archive.py (feed ct-deep-archive; records bypass-<OBJECTID>), named by its feed row data/sources/ct-deep-archive.yaml since 2026-12-07. |
 | `ct-deep-agol-cso-and-cso-groups` | CT DEEP CSO_and_CSO_Groups (CSO or CSO group locations used for event reporting) | used | fetched | outfalls | Small authoritative point layer of the regulators/groups operators pick in QAlert; key to placing dashboard rows. |
+| `ct-deep-agol-cso-reporting-archive` | CT DEEP CSO_Reporting_Archive_deepgis (CSO events 2016-07 to 2021-11) | used | fetched | events | Historical CSO archive by regulator group with geometry; frozen; backfill only. Built: read in full by pipeline/ingest/ct_deep_archive.py (feed ct-deep-archive; records cso-<OBJECTID>), named by its feed row data/sources/ct-deep-archive.yaml since 2026-12-07. |
 | `ct-deep-agol-npdes-outfalls` | CT DEEP NPDES_Outfalls / NPDES_PermiteeSite (ICIS data pull 2026-01-14) | used | fetched | outfalls | Outfall-numbered CSO points per permit with receiving water; best key for linking outfall numbers in reports to coordinates. |
 | `ct-deep-agol-org-catalog` | CT DEEP ArcGIS Online org FjPcSmEFuDYlIdKC (service catalog) | used | fetched | outfalls | 499 services listed; relevant ones recorded individually. |
 | `ct-deep-agol-sewage-treatment-plants` | CT DEEP Sewage_Treatment_Plant_Locations | used | fetched | permits | 99 permitted plants with NPDES numbers and design flow; the list of every facility that can report a plant bypass. |
@@ -497,9 +499,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `epa-r1-cso-outfalls-2022-ct` | EPA Region 1 CSO Outfall Locations 2022 (CT subset) | used | fetched | outfalls | Cross-check of active CT CSO outfalls: 90 outfalls in 5 permits (Bridgeport East 6, West 24, GNH 11, MDC 38, Norwich 11). |
 | `ct-aspetuck-hd` | Aspetuck Health District (formerly Westport Weston HD) beach results (Compo, Burying Hill) | candidate | search_only | advisories | Weekly Monday sampling, DPH lab; closures >104 enterococci; results posted on district site (not fetched). |
 | `ct-crc-is-it-clean` | Is It Clean? (Connecticut River Conservancy) - E. coli results and 'likely condition' map | candidate | fetched | monitoring | 63+ CT sites seen (Farmington, Scantic, Still/Mad rivers, CT River docks at East Hartford, Glastonbury, Haddam, Windsor Meadows); site data embedded in Webflow HTML as data-* attributes; recommended by DEEP's 2026 rainfall release. |
-| `ct-deep-agol-bypass-reporting-archive` | CT DEEP Bypass_Reporting_Archive_deepgis (SSO/bypass events 2016-07 to 2021-11) | candidate | fetched | events | Clean historical archive with point geometry; frozen 2021-12-02; useful for backfill and outfall/location priors, not live. |
 | `ct-deep-agol-connected-sewer-service-areas` | CT DEEP Connected_Sewer_Service_Areas | candidate | inferred | hydrography | Could map which towns drain to which plant (for downstream inference). Not queried in detail. |
-| `ct-deep-agol-cso-reporting-archive` | CT DEEP CSO_Reporting_Archive_deepgis (CSO events 2016-07 to 2021-11) | candidate | fetched | events | Historical CSO archive by regulator group with geometry; frozen; backfill only. |
 | `ct-deep-agol-ct-cso-20160209` | CT DEEP CT_CSO_20160209 (2016 CSO locations; feeds the DEEP CSO Right-to-Know instant app) | candidate | fetched | outfalls | 151 regulator points with receiving water; 2016 vintage; superseded in part by ICIS/EPA layers but has finer Hartford receiving-water text. |
 | `ct-deep-agol-shellfish-classification` | CT DEEP Shellfish_Area_Classification_Set (also data.ct.gov tsn4-zyub) | candidate | fetched | hydrography | Classification lines/polygons for context. |
 | `ct-deep-spill-incidents-socrata` | CT DEEP Emergency Response 'Spill Incidents from July 1, 2022 to Recent for Download' (data.ct.gov ffju-s5c5) | candidate | fetched | events | Independent second channel: dispatch-call log including 'Sewage Incident' type (1,866 sewage rows since 2022-07); public domain; monthly refresh; no volumes in most rows. |

@@ -1,0 +1,34 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The layer rows in registry_ids carry their own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "ct-deep-archive"
+name: "CT DEEP reporting archive 2016-2021 (the Bypass and CSO Reporting Archive layers, July 2016 to November 2021)"
+url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services"
+homepage: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services"
+kind: "arcgis"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/ct_deep_archive.py
+#   (data/build/events/ct-deep-archive.json). It describes the same source as the research row(s) in
+#   registry_ids, whose files hold the research notes, access detail and fill lists: one row per layer, each
+#   record from the layer of its source_record_id prefix and its source_url (bypass-<OBJECTID>: the
+#   Bypass_Reporting_Archive_deepgis layer, ct-deep-agol-bypass-reporting-archive; cso-<OBJECTID>: the
+#   CSO_Reporting_Archive_deepgis layer, ct-deep-agol-cso-reporting-archive).
+# The name before the parenthesis is the one the records' authority field gives ("... (CT DEEP reporting archive
+#   2016-2021)"), so the site's source line and the CSV's source name read as before this row existed; the
+#   parenthesis is longer than four words and is left out of the public label (sourceLabel, export/csv.source_labels).
+# Cadence (pipeline/ingest/ct_deep_archive.py docstring): none needed, a frozen archive of DEEP's reporting system
+#   before the Performance Dashboard took over on 2021-12-01. The module is read with every refresh; the cadence
+#   text below gives no hours, so the feed keeps the default expected cadence it had without this row.
+cadence: "frozen; no reports after November 2021"
+license: "none stated on the page or item (checked)"
+attribution: "CT DEEP"
+enabled: true
+role: "events"
+event_types: ["sso", "bypass", "cso"]
+states: ["CT"]
+registry_ids: ["ct-deep-agol-bypass-reporting-archive", "ct-deep-agol-cso-reporting-archive"]
+access: ["arcgis", "api"]
+access_detail: "Two hosted feature layers of CT DEEP's ArcGIS Online organisation, read with plain ArcGIS REST queries, no login: Bypass_Reporting_Archive_deepgis/FeatureServer/0 (SSOs and bypasses, START_DATETIME 2016-07-05 to 2021-11-30) and CSO_Reporting_Archive_deepgis/FeatureServer/0 (CSO reports by regulator group, 2016-07 to 2021-11-26); where=1=1, every field, outSR=4326, pages of 1,000 ordered by OBJECTID."
+machine_readable: true
+legal_basis: "CGS 22a-424a (P.A. 12-11, 18-97, 21-42)"
+checked: "2026-12-07"
