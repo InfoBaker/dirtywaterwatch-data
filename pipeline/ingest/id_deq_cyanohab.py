@@ -23,8 +23,9 @@ Source
   marker on the water, so the advisory draws there and a named arm (C. J. Strike's Bruneau and Snake River arms,
   Hayden Lake's north end) keeps its own place. The points of the last good read are kept in the state file, so a
   layer outage moves nothing; a row DHW does not map is placed by its name and county only. An episode keeps the
-  point it was first placed at; one saved to 0.001 degree before decision 57 takes DHW's exact point for the same
-  marker (the layer's point rounds to it: sharpened), never a moved one.
+  point it was first placed at; one saved to 0.001 degree before decision 57 takes DHW's exact point only for the same
+  marker (the same objectid, the row not edited since the episode began, the layer's point rounding to it:
+  sharpened), never a replaced or edited one, which may have moved.
 
 Records (a list read as a snapshot; never an invented date)
   - Health Advisory: the authority's advisory (DHW issues it on DEQ's toxin results), event_type hab_advisory, status
@@ -247,11 +248,28 @@ def is_bloom_issue(issue) -> bool:
     return not k or k == BLOOM_ISSUE
 
 
-def sharpened(frozen: dict | None, current: dict | None) -> dict | None:
-    """Decision 57: an episode's frozen point saved to 0.001 degree before 2026-11-25, with DHW's exact point for the same
-    marker (the layer's point rounds to it); None when there is nothing to sharpen or the marker moved (a moved marker
-    never rewrites an earlier record's place, lessons 3)."""
+def _epoch_ms(iso: str | None) -> float | None:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000
+    except (TypeError, ValueError):
+        return None
+
+
+def sharpened(frozen: dict | None, current: dict | None, marker=None, since: str | None = None) -> dict | None:
+    """Decision 57: an episode's frozen point saved to 0.001 degree before 2026-11-25, with DHW's exact point when it is
+    the same marker, unedited: the layer's objectid equal to the one the episode stores (the frozen point's own, else
+    marker, the listing's key), the row's EditDate no later than since (the episode's first read), and the layer's
+    point rounding to the frozen one. None when there is nothing to sharpen, the identity is unknown or differs (a
+    marker DHW replaced), or DHW edited the row after the episode began (its marker may have moved within the 0.001
+    degree cell): a moved marker never rewrites an earlier record's place (lessons 3; review 2026-12-07 P2)."""
     if not (_placed(frozen) and _placed(current)):
+        return None
+    oid = frozen.get("objectid") if frozen.get("objectid") is not None else marker
+    if oid is None or current.get("objectid") is None or str(oid) != str(current["objectid"]):
+        return None
+    edited, began = (current.get("row") or {}).get("EditDate"), _epoch_ms(since)
+    if began is None or isinstance(edited, bool) or not isinstance(edited, (int, float)) or edited > began:
         return None
     exact = (float(current["lat"]), float(current["lon"]))
     if exact != (frozen["lat"], frozen["lon"]) and (round(exact[0], 3), round(exact[1], 3)) == (frozen["lat"], frozen["lon"]):
@@ -316,7 +334,7 @@ def update_issues(state: dict, issues: list[dict] | None, at: str, layer_partial
         ep.pop("pending", None)
         if not ep.get("point") and it.get("lat") is not None and it.get("lon") is not None:
             ep["point"] = {"name": it["name"], "lat": it["lat"], "lon": it["lon"]}
-        elif (sharp := sharpened(ep.get("point"), it)) is not None:
+        elif (sharp := sharpened(ep.get("point"), it, _listing_oid(ep["key"]), ep.get("first_seen"))) is not None:
             ep["point"] = sharp
     for sid, ep in eps.items():
         if ep.get("ended_at") or ep["key"] in shown:
@@ -326,6 +344,12 @@ def update_issues(state: dict, issues: list[dict] | None, at: str, layer_partial
             continue
         ep.pop("pending", None)
         ep.update(ended_at=at, end_basis=DHW_END_BASIS)
+
+
+def _listing_oid(listing_key: str) -> str | None:
+    """The objectid a DHW listing is keyed by ("oid<objectid>:<issue>"), else None (a row keyed by its name)."""
+    m = re.match(r"oid([^:]+):", listing_key or "")
+    return m.group(1) if m and m.group(1) != "None" else None
 
 
 def _placed(pt: dict | None) -> dict | None:
@@ -517,8 +541,8 @@ def update(state: dict, rows: list[dict], at: str, layer: dict | None, layer_par
             pt = _placed((state.get("points") or {}).get(key(r["water"])))
             if pt:
                 ep["point"] = dict(pt)
-        elif (sharp := sharpened(ep.get("point"), current)) is not None:
-            ep["point"] = sharp
+        elif (sharp := sharpened(ep.get("point"), current, None, ep.get("first_seen"))) is not None:
+            ep["point"] = sharp     # the frozen point's own objectid (saved since 2026-11-22) is the identity
         d = read_date(r["collection_date"])
         if d and d not in ep["collection_dates"]:
             ep["collection_dates"].append(d)

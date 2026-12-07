@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
     ("fl-miami-dade-sso", "reporter_contact", {"RPTNAME", "RPTPHONE"}),
     ("mi-egle-mienviro-cso-sso-list", "reporter_contact", {"contactName", "contactPhone"}),
     ("tn-tdec-events-report", "reporter_contact", {"contact_email"}),
-    ("tx-tceq-sso-opendata", "customer_identifier", {"customer_number"}),
+    ("tx-tceq-sso-opendata", "customer_identifier", {"row.customer_number"}),   # the generic reader keeps raw.row
     ("nc-dwr-sso-2026", "reporter_contact", {"submitter_name", "reporter"}),
 ])
 def test_retained_contact_and_customer_keys_are_declared(source, kind, keys):

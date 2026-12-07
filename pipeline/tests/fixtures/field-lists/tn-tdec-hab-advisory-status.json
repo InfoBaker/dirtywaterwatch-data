@@ -1,0 +1,144 @@
+{
+ "source_id": "tn-tdec-hab-advisory-status",
+ "layer": "https://services5.arcgis.com/bPacKTm9cauMXVfn/arcgis/rest/services/survey123_ecdde0d22aef4bc897dd90831ea05618/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "creationDateField": "CreationDate",
+  "creatorField": "Creator",
+  "editDateField": "EditDate",
+  "editorField": "Editor"
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "alias": "ObjectID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "globalid",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "please_enter_the_date_the_algal",
+   "alias": "Please enter the date the HAB was observed",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "name_of_the_waterbody",
+   "alias": "Name of the waterbody?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "where_on_the_waterbody_is_the_b",
+   "alias": "Where on the waterbody is the HAB located?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "how_large_is_the_bloom",
+   "alias": "How large is the HAB?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "is_the_bloom_located_near_a_swi",
+   "alias": "Is the HAB located near a swimming area?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "is_the_waterbody_used_for_drink",
+   "alias": "Is the waterbody used for drinking water?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "is_the_waterbody_accessible_to",
+   "alias": "Is the waterbody accessible to the public?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "comments",
+   "alias": "Comments",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "is_any_person_or_animal_sick",
+   "alias": "Is any person or animal sick?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "first_name",
+   "alias": "First name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "last_name",
+   "alias": "Last name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "phone_number",
+   "alias": "Phone Number",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "e_mail_address",
+   "alias": "E-mail address",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "HAB",
+   "alias": "HAB",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "HAB_Status_date",
+   "alias": "HAB Status Date",
+   "type": "esriFieldTypeDateOnly"
+  },
+  {
+   "name": "HAB_end_date",
+   "alias": "HAB ended date",
+   "type": "esriFieldTypeDateOnly"
+  },
+  {
+   "name": "hab_confirmed",
+   "alias": "HAB Confirmed?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "hab_confirmed_other",
+   "alias": "Other - HAB Confirmed?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "private_property",
+   "alias": "Dataviewer",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "advisory_issued",
+   "alias": "Advisory issued?",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

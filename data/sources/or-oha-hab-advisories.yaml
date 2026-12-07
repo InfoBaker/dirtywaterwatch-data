@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [row.Creator, row.Editor], customer_identifier: [], description: []}
 id: "or-oha-hab-advisories"
 name: "Oregon Health Authority cyanobacteria (harmful algae bloom) recreational use advisories (ArcGIS FeatureServer)"
 url: "https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/HABs_Advisories_(Points)/FeatureServer/0"
@@ -10,8 +10,9 @@ level: "state"
 #   sewage (hab_advisory, shown in plum).
 # Read 2026-11-07: 64 rows (Precaution 34, Below Human RUV 13, Advisory/Precaution Lifted 12, Advisory 5); 39 records
 #   (Advisory and Precaution); the layer last edited 2026-11-06. The South Umpqua and mainstream Umpqua rows carry OHA's
-#   "PERMANENT RECREATIONAL USE ADVISORY" (issued 2024-01-01). Creator and Editor (staff user names) and GlobalID are
-#   never requested. Issue_Date is a date stored as Pacific midnight (midnight: date).
+#   "PERMANENT RECREATIONAL USE ADVISORY" (issued 2024-01-01). Every field is requested and kept in raw.row (decision
+#   57); Creator and Editor (staff account names) are declared in raw_fields, so the report page's Record details
+#   leaves them out and the downloads keep them (decision 63). Issue_Date is a date stored as Pacific midnight (midnight: date).
 cadence: "edited as advisories are issued and lifted (OHA: 'updated regularly')"
 license: "none stated"
 attribution: "Oregon Health Authority, Harmful Algae Bloom program"

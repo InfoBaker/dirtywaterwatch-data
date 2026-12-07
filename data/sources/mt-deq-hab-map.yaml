@@ -21,7 +21,9 @@ level: "state"
 #   the issue with "no new info". With no lift date: confirmed at each read while the map shows Caution or Closure, then
 #   aged by the 14-day rule from the last read that showed it (from the issue date if none did).
 # Fields: every field is requested and kept as DEQ gives it (raw.row and the raw save), the reporter's description,
-#   photo link and illness answers included, and the point at DEQ's precision (decision 57).
+#   photo link and illness answers included, and the point at DEQ's precision (decision 57). The public layer gives no
+#   reporter's name, phone or e-mail (its editor-tracking fields are not served; field list read 2026-12-07), so
+#   raw_fields declares no contact key; agency names the agencies told, not a reporter.
 # Terms (the item's licence): "Data intended for reference and planning purposes only ... DEQ cannot verify accuracy or
 #   contents of publicly editable data."
 cadence: "edited by DEQ through the season; read every run"

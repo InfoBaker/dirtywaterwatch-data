@@ -1,0 +1,114 @@
+{
+ "source_id": "or-oha-hab-advisories",
+ "layer": "https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/HABs_Advisories_(Points)/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "creationDateField": "CreationDate",
+  "creatorField": "Creator",
+  "editDateField": "EditDate",
+  "editorField": "Editor"
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "WaterbodyName",
+   "alias": "Waterbody",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "AdvisoryStatus",
+   "alias": "Advisory Status",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Toxin",
+   "alias": "Toxin Type",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "GlobalID",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ToxinLevel_ppb",
+   "alias": "Toxin Level (ppb)",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "Details",
+   "alias": "Details",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "AdvisoryLink",
+   "alias": "Link",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Issue_Date",
+   "alias": "Date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "County_1",
+   "alias": "County",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "County_2",
+   "alias": "County",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "StatusSort",
+   "alias": "Status Sort",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "StatusSpanish",
+   "alias": "Status (Spanish)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "County_Select",
+   "alias": "County_Select",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Above_PetRUV",
+   "alias": "Above Pet RUV",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ToxinLevel",
+   "alias": "Toxin Level",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

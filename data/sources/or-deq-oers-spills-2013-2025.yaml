@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [Situation]}
 id: "or-deq-oers-spills-2013-2025"
 name: "Oregon DEQ: all spills reported to OERS and verified by DEQ, 2013 to March 27, 2025 (ArcGIS FeatureServer), sewage rows"
 url: "https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/all_spills_Aug1_2013_Mar27_2025_pts/FeatureServer/1"
@@ -16,8 +16,12 @@ level: "state"
 #   (Affected_Waterway; NULL, None or Unknown on the rest); 1,064 list only soil, pavement, a building or the sanitary sewer as the media affected
 #   (kept, placed on no water). 17 in Malheur County north of township 35 South (Mountain time).
 # Times: Date2 and Time are the date and time of the report to OERS; the layer gives no separate start and no end.
-# Never requested: Situation (the call narrative names callers, residents and contractors), Name (the incident
-#   title, often an address or a name), Address, and the text copies of the coordinates.
+# Fields: every field is requested and kept in raw as DEQ gives it (decision 57): Situation (the call narrative, which
+#   can name callers, residents and contractors: a description, shown), Name (DEQ's title for the incident, "Sewage -
+#   Portland", at times an address or a name: no caller or reporter field, shown), Address, the text copies of the
+#   coordinates, and Lat_DD and Lon_DD as DEQ gives them. The layer has no caller or reporter field, so no contact key
+#   is declared (decision 63). The records built before 2026-11-25 lacked these and carried a point rounded to three
+#   decimals; READ_VERSION 2 of the ingester reads the rows once more, ids unchanged, and the archive is frozen again.
 cadence: "frozen: the layer was last edited 2025-04-01 and holds spills to 2025-03-27; no successor found"
 license: "none stated on the layer"
 attribution: "Oregon Department of Environmental Quality (Oregon Emergency Response System spill reports verified by DEQ)"

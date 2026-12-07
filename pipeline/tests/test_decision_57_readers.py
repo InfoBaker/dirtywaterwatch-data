@@ -150,13 +150,60 @@ def test_idaho_keeps_the_layer_row_and_dhws_point():
     assert digest(recs.values()) == (7, "9ddc53275e07b9fe")
 
 
+BEGAN = "2026-11-23T12:00:00Z"                     # the episode's first read
+BEFORE, AFTER = 1795305600000, 1795478400000        # EditDate (epoch ms): 2026-11-22, 2026-11-24 (UTC)
+
+
 def test_idaho_a_frozen_point_saved_at_three_decimals_takes_dhws_exact_point_for_the_same_marker():
     from ingest import id_deq_cyanohab as H
-    exact = {"name": "Mann Lake", "lat": 46.371833293320734, "lon": -116.89123456}
-    old = {"name": "Mann Lake", "lat": 46.372, "lon": -116.891}
-    assert H.sharpened(old, exact) == {"name": "Mann Lake", "lat": 46.371833293320734, "lon": -116.89123456}
-    assert H.sharpened({**old, "lat": 46.38}, exact) is None               # a moved marker never rewrites a place
-    assert H.sharpened(exact, exact) is None and H.sharpened(old, None) is None
+    exact = {"name": "Mann Lake", "lat": 46.371833293320734, "lon": -116.89123456, "objectid": 7,
+             "row": {"objectid": 7, "EditDate": BEFORE}}
+    old = {"name": "Mann Lake", "lat": 46.372, "lon": -116.891, "objectid": 7}
+    assert H.sharpened(old, exact, None, BEGAN) == {**old, "lat": 46.371833293320734, "lon": -116.89123456}
+    assert H.sharpened({**old, "lat": 46.38}, exact, None, BEGAN) is None   # a moved marker never rewrites a place
+    assert H.sharpened(exact, exact, None, BEGAN) is None and H.sharpened(old, None, None, BEGAN) is None
+    # a DHW listing's point has no objectid of its own: the listing's key carries it
+    bare = {k: v for k, v in old.items() if k != "objectid"}
+    assert H.sharpened(bare, exact, H._listing_oid("oid7:beach-closure"), BEGAN)["lat"] == 46.371833293320734
+
+
+def test_idaho_another_or_an_edited_marker_in_the_same_cell_keeps_the_frozen_point():
+    from ingest import id_deq_cyanohab as H
+    old = {"name": "Mann Lake", "lat": 46.372, "lon": -116.891, "objectid": 7}
+    near = {"name": "Mann Lake", "lat": 46.3721, "lon": -116.8909, "objectid": 9, "row": {"EditDate": BEFORE}}
+    assert H.sharpened(old, near, None, BEGAN) is None                      # DHW replaced the marker (objectid 9)
+    edited = {**near, "objectid": 7, "row": {"EditDate": AFTER}}
+    assert H.sharpened(old, edited, None, BEGAN) is None                    # edited after the episode began: may have moved
+    unknown = {k: v for k, v in old.items() if k != "objectid"}
+    assert H.sharpened(unknown, {**near, "objectid": 7}, None, BEGAN) is None   # frozen before 2026-11-22: no identity
+    assert H.sharpened(unknown, {**near, "objectid": 7}, H._listing_oid("mann-lake:other"), BEGAN) is None
+    assert H.sharpened(old, {**near, "objectid": 7, "row": {}}, None, BEGAN) is None    # no edit date: not known
+
+
+def test_idaho_update_sharpens_only_the_same_unedited_marker():
+    import test_ingest_id as TI
+    from ingest import id_deq_cyanohab as H
+    doc = json.loads((TI.FIX / "dhw-layer.json").read_text())
+    rows = H.parse_table(TI.page())
+    for i, f in enumerate(doc["features"]):
+        f["attributes"].update(objectid=i + 1, EditDate=BEFORE)
+    state, _ = TI.run({}, rows, BEGAN, H.parse_layer(doc))
+    eps = {sid: ep for sid, ep in state["episodes"].items() if ep.get("point")}
+    assert eps
+    exact = {sid: (ep["point"]["lat"], ep["point"]["lon"]) for sid, ep in eps.items()}
+    for ep in eps.values():                                  # as saved before decision 57: three decimals
+        ep["point"].update(lat=round(ep["point"]["lat"], 3), lon=round(ep["point"]["lon"], 3))
+    frozen = json.loads(json.dumps(state))
+    same, _ = TI.run(json.loads(json.dumps(frozen)), rows, TI.T2, H.parse_layer(doc))
+    assert {sid: (same["episodes"][sid]["point"]["lat"], same["episodes"][sid]["point"]["lon"]) for sid in eps} == exact
+    for f in doc["features"]:                                # every marker replaced (new objectid) or edited since
+        f["attributes"]["objectid"] += 1000
+    other, _ = TI.run(json.loads(json.dumps(frozen)), rows, TI.T2, H.parse_layer(doc))
+    for f in doc["features"]:
+        f["attributes"].update(objectid=f["attributes"]["objectid"] - 1000, EditDate=AFTER)
+    edited, _ = TI.run(json.loads(json.dumps(frozen)), rows, TI.T2, H.parse_layer(doc))
+    for st in (other, edited):
+        assert {sid: st["episodes"][sid]["point"] for sid in eps} == {sid: frozen["episodes"][sid]["point"] for sid in eps}
 
 
 # ---------------------------------------------------------------- South Carolina swim advisories
@@ -193,11 +240,37 @@ def test_wyoming_a_record_saved_with_the_substance_label_is_no_revision():
     now = W.build_record(r, "k", "x", TW.READ, None, TW.OPS)
     prev = json.loads(json.dumps(now))
     prev["raw"]["SubstanceOther"] = W.substance_label("Raw sewage, call Jane Doe")     # as saved before 2026-11-25
+    del prev["raw"][W.AS_FILED_MARK]                                                   # by a reader before this one
     assert "not reproduced" in prev["raw"]["SubstanceOther"]
     again = W.build_record(r, "k", "x", TW.READ, prev, TW.OPS)
-    assert "_revisions" not in again["raw"]
+    assert "_revisions" not in again["raw"] and again["raw"]["SubstanceOther"] == "Raw sewage, call Jane Doe"
+    # the same label from other words, read against the label: still no revision (the label is all that was saved)
+    other = W.build_record({**r, "SubstanceOther": "Raw sewage, call John Roe"}, "k", "x", TW.READ, prev, TW.OPS)
+    assert "_revisions" not in other["raw"]
     changed = W.build_record({**r, "SubstanceOther": "Septage"}, "k", "x", TW.READ, prev, TW.OPS)
     assert changed["raw"]["_revisions"]
+    # a record saved before 2026-11-25 whose label was None (no sewage word in the filer's words) is no revision either
+    blank = json.loads(json.dumps(prev))
+    blank["raw"]["SubstanceOther"] = W.substance_label("Leak from the holding pond liner")
+    assert blank["raw"]["SubstanceOther"] is None
+    pond = W.build_record({**r, "SubstanceOther": "Leak from the holding pond liner"}, "k", "x", TW.READ, blank, TW.OPS)
+    assert "_revisions" not in pond["raw"]
+
+
+def test_wyoming_two_records_saved_as_filed_compare_the_full_text():
+    import test_ingest_wy_deq_spills as TW
+    from ingest import wy_deq_spills as W
+    r = {**TW.by_code("101108-1051"), "SubstanceOther": "Raw sewage, call Jane Doe"}
+    prev = W.build_record(r, "k", "x", TW.READ, None, TW.OPS)
+    assert prev["raw"][W.AS_FILED_MARK] is True
+    again = W.build_record(r, "k", "x", TW.READ, json.loads(json.dumps(prev)), TW.OPS)
+    assert "_revisions" not in again["raw"]
+    changed = W.build_record({**r, "SubstanceOther": "Raw sewage, call John Roe"}, "k", "x", TW.READ,
+                             json.loads(json.dumps(prev)), TW.OPS)
+    assert W.substance_label("Raw sewage, call John Roe") == W.substance_label("Raw sewage, call Jane Doe")
+    revs = changed["raw"]["_revisions"]
+    assert len(revs) == 1 and revs[0]["SubstanceOther"] == "Raw sewage, call Jane Doe"
+    assert changed["raw"]["SubstanceOther"] == "Raw sewage, call John Roe" and changed["event_id"] == prev["event_id"]
 
 
 # ---------------------------------------------------------------- North Carolina: the owner and every field
@@ -267,3 +340,78 @@ def test_montana_asks_for_every_field_and_keeps_the_row_and_the_point():
     assert rec["raw"]["row"]["reporter_email"] == "jdoe@example.com"
     kept = M.sanitized(rec)
     assert kept["raw"]["row"]["desc_bloom"] == "seen by Jane Doe, 555-123-4567" and kept["lat"] == 46.712345
+
+
+# ---------------------------------------------------------------- Oregon OERS: the frozen archive read once more
+
+def test_oregon_oers_ids_are_the_parents():
+    import test_ingest_or as TO
+    assert digest(TO.oers()[0].values()) == (10, "9c3b1b6d585f6f81")   # 5ca3d99c and the reader before 56d54dd5 alike
+
+
+def oers_env(tmp_path, monkeypatch):
+    """An events file as the reader before decision 57 left it (rows cut, points at three decimals, no read_version),
+    DEQ's layer unchanged since (FROZEN_EDIT_MS), and the layer's rows as the fixture holds them."""
+    import common
+    import test_ingest_or as TO
+    from ingest import or_deq_oers_spills as O
+    monkeypatch.setattr(O, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    rows, _ = O.load_file(str(TO.FIX / "or_oers" / "rows.json"))
+    recs, stats = O.build(rows, TO.FETCHED)
+    for r in recs:
+        r["raw"] = {k: v for k, v in r["raw"].items() if k not in ("Situation", "Name", "Address", *rows[0])}
+        r["raw"]["_withheld"] = ["Situation", "Name", "Address"]
+        if r["lat"] is not None:
+            r["lat"], r["lon"] = round(r["lat"], 3), round(r["lon"], 3)
+    meta = {**stats, "frozen": True, "layer_last_edit_ms": O.FROZEN_EDIT_MS}
+    (tmp_path / f"{O.SOURCE_ID}.json").write_text(json.dumps({"source_id": O.SOURCE_ID, "ok": True, "meta": meta,
+                                                                  "count": len(recs), "records": recs}))
+    calls, saved = [], []
+    monkeypatch.setattr(O, "metadata", lambda sess: {"name": "x", "hasStaticData": True,
+                                                       "lastEditDate": O.FROZEN_EDIT_MS})
+    # the layer answers every field for every row (the fixture's cut rows lack them but one)
+    full = [{"Situation": "Caller reported sewage in the street", "Name": "Sewage - Example", "Address": "100 Example St",
+             **r} for r in rows]
+    monkeypatch.setattr(O, "query", lambda sess: calls.append(1) or [dict(r) for r in full])
+    monkeypatch.setattr(O, "save_raw", lambda sid, body, ext: saved.append(json.loads(body)))
+    return O, recs, calls, saved, tmp_path / f"{O.SOURCE_ID}.json"
+
+
+def test_oregon_oers_archive_built_before_decision_57_is_read_once_and_frozen_again(tmp_path, monkeypatch):
+    O, old, calls, saved, path = oers_env(tmp_path, monkeypatch)
+    assert O.main([]) == 0 and calls == [1]
+    d = json.loads(path.read_text())
+    assert d["ok"] and d["meta"]["read_version"] == O.READ_VERSION and d["meta"]["frozen"] is True
+    assert sorted(r["event_id"] for r in d["records"]) == sorted(r["event_id"] for r in old)
+    by = {r["source_record_id"]: r for r in d["records"]}
+    assert all({"Situation", "Name", "Address", "Lat_DD", "Lon_DD"} <= set(r["raw"]) for r in by.values())
+    assert "_withheld" not in json.dumps(d["records"])
+    assert (by["2099-0002"]["lat"], by["2099-0002"]["lon"]) == (44.123456, -123.654321)      # DEQ's point
+    # the raw save says what it keeps: every field the layer answered
+    assert saved[0]["out_fields"] == "*" and {"Situation", "Name", "Address"} <= set(saved[0]["fields"])
+    assert saved[0]["fields"] == sorted({k for r in saved[0]["rows"] for k in r})
+    assert not hasattr(O, "SAFE_FIELDS") and not hasattr(O, "NEVER_READ") and not hasattr(O, "POINT_DECIMALS")
+    # frozen again: the next run reads the layer's metadata only
+    assert O.main([]) == 0 and calls == [1]
+
+
+def test_oregon_oers_a_failed_re_read_keeps_the_archive_and_tries_again(tmp_path, monkeypatch):
+    O, old, calls, saved, path = oers_env(tmp_path, monkeypatch)
+    good = O.query
+    monkeypatch.setattr(O, "query", lambda sess: (_ for _ in ()).throw(RuntimeError("timeout")))
+    assert O.main([]) == 1
+    d = json.loads(path.read_text())
+    assert d["ok"] is False and d["count"] == len(old) and "read_version" not in d["meta"]
+    monkeypatch.setattr(O, "query", good)
+    assert O.main([]) == 0 and calls == [1]
+    assert json.loads(path.read_text())["meta"]["read_version"] == O.READ_VERSION
+
+
+def test_oregon_oers_name_is_deqs_incident_title_and_stays_shown():
+    import test_ingest_or as TO
+    import yaml
+    doc = yaml.safe_load((common.ROOT / "data/sources/or-deq-oers-spills-2013-2025.yaml").read_text())
+    assert doc["raw_fields"] == {"reporter_contact": [], "customer_identifier": [], "description": ["Situation"]}
+    r = TO.oers()[0]["2099-0001"]
+    assert {"Name", "Situation", "Address"} <= set(r["raw"])

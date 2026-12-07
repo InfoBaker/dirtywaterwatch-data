@@ -213,8 +213,9 @@ CAP_RUN = re.compile(r"\b[A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*)+")
 
 def substance_label(v) -> str | None:
     """KEY ONLY (decision 57): the substance as filed when every word is a substance word, else its sewage words as a
-    label, the form raw.SubstanceOther took before 2026-11-25. Revisions compare SubstanceOther through it (tracked), so
-    a record saved with the label and read again with the filer's words is no revision; never a published field."""
+    label, the form raw.SubstanceOther took before 2026-11-25. Revisions compare SubstanceOther through it (tracked) only
+    against a record saved with the label, so that record read again with the filer's words is no revision; never a
+    published field."""
     s = clean(v)
     if not s:
         return None
@@ -437,9 +438,16 @@ TRACKED = ("IncidentDate", "Substance", "SubstanceOther", "SubstanceQuantity", "
 READ_AS = ("WaterAffected", "IncidentCity", "Latitude", "Longitude", "UnitOther")
 
 
-def tracked(k: str, v):
-    """KEY ONLY: a tracked column as revisions compare it (SubstanceOther by its pre-decision-57 label)."""
-    return substance_label(v) if k == "SubstanceOther" else (v or None)
+def tracked(k: str, v, labelled: bool = False):
+    """KEY ONLY: a tracked column as revisions compare it. SubstanceOther is compared by its pre-decision-57 label only
+    when the earlier record was saved with the label (labelled), so such a record read again with the filer's words is
+    no revision; between two records saved as filed the full texts are compared (review 2026-12-07 P2)."""
+    return substance_label(v) if k == "SubstanceOther" and labelled else (v or None)
+
+
+# raw._substance_as_filed marks a record whose SubstanceOther was saved as filed (decision 57); a record without it was
+# saved by a reader before this one, which always saved substance_label (the label, the substance words, or None)
+AS_FILED_MARK = "_substance_as_filed"
 
 
 def kept_row(row: dict) -> dict:
@@ -467,7 +475,9 @@ def build_record(row: dict, key: str, basis: str, fetched_at: str, prev: dict | 
         raw["_as_filed"] = as_filed
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
     revs = list(p_raw.get("_revisions") or [])
-    if p_raw and any(tracked(k, p_raw.get(k)) != tracked(k, a.get(k)) for k in TRACKED):
+    raw[AS_FILED_MARK] = True
+    labelled = not p_raw.get(AS_FILED_MARK)
+    if p_raw and any(tracked(k, p_raw.get(k), labelled) != tracked(k, a.get(k), labelled) for k in TRACKED):
         revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
     if revs:
         raw["_revisions"] = revs[-10:]
