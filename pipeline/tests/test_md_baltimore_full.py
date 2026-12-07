@@ -234,9 +234,12 @@ def test_city_date_correction_preserves_mde_dedup_on_unchanged_history(tmp_path,
     from ingest.generic import runner, socrata
     city, current, history = overlapping_mde_copies()
     assert current['duplicate_of'] == history['duplicate_of'] == city['event_id']
+    # the files as the current readers write them (the frozen table's block meta.parser_version included)
+    version = runner.load_source(history['source_id'])[1]['meta'].get('parser_version')
     for r in (current, history):
         (tmp_path / (r['source_id'] + '.json')).write_text(json.dumps(
-            {'records': [r], 'ok': True, 'fetched_at': r['fetched_at'], 'meta': {'table_version': '123'}}))
+            {'records': [r], 'ok': True, 'fetched_at': r['fetched_at'],
+             'meta': {'table_version': '123', 'parser_version': version}}))
     M.relink_baltimore_files([city], tmp_path)
     corrected = {**city, 'started_at': '2023-01-05T12:00:00-05:00'}
     M.relink_baltimore_files([corrected], tmp_path)

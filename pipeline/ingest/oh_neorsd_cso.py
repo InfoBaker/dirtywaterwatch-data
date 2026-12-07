@@ -6,7 +6,9 @@ All ArcGIS attributes are retained. LAST_EDITED_DATE is not a reliable publicati
 Epoch milliseconds are UTC instants, with America/New_York recorded as the source zone.
 Midnight bounds retain day precision. See oh_cso_history for annual PDF discovery, source
 fields, weekly correction checks and links to existing map events. Failures retain history.
-Public text is preserved; requested removals are handled by the export removal service.
+Public text is preserved; requested removals are handled by the export removal service. An earlier overflow's
+attributes are frozen at its last sighting: text saved there before decision 57 with a removal marker takes the
+outfall's text as the layer gives it today, where that text fills the marker (restore_text).
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import http_get
-from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
+from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, saved_with_markers, write_events, write_json
 from common import error_detail, error_text
 
 SOURCE_ID = "oh-neorsd-cso-notification-map"
@@ -126,7 +128,7 @@ def poll(state: dict, rows: list[dict], now: str) -> dict:
     the same outfall and kind, an earlier record still without an end is closed at that start: the earlier overflow
     ended at or before it (ended_at_precision bound; a missed poll can no longer leave it running)."""
     evs = state.setdefault("events", {})
-    counts = {"opened": 0, "updated": 0, "seen": 0, "bounded": 0}
+    counts = {"opened": 0, "updated": 0, "seen": 0, "bounded": 0, "text_restored": 0}
     for a in rows:
         num = cso_number(a)
         if not num:
@@ -161,7 +163,26 @@ def poll(state: dict, rows: list[dict], now: str) -> dict:
                         and ev2["start"] < iso(st):
                     ev2.update(end=iso(st), end_basis="bound", running=False, end_bound_seen_at=now)
                     counts["bounded"] += 1
+        counts["text_restored"] += restore_text(evs, num, a)
     return counts
+
+
+def restore_text(evs: dict, num: str, a: dict) -> int:
+    """The outfall's own text (its LOCATION and the other text the layer gives for the outfall) in earlier overflows of
+    the same outfall, where a build before decision 57 (2026-11-25) saved it with a removal marker ("Behind [house
+    number removed] W. 114th.St.") and the layer's text today fills it (common.saved_with_markers): an earlier
+    overflow's attributes are frozen at its last sighting, so its marker would otherwise stay. Returns how many values
+    were restored."""
+    n = 0
+    for ev in evs.values():
+        if ev.get("cso") != num:
+            continue
+        old = ev.get("attributes") or {}
+        for k, v in old.items():
+            if isinstance(v, str) and saved_with_markers(v, a.get(k)):
+                old[k] = a[k]
+                n += 1
+    return n
 
 
 def to_record(key: str, ev: dict) -> dict:

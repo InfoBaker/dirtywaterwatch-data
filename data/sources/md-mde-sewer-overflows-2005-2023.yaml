@@ -8,9 +8,11 @@ level: "state"
 # Feed row (2026-11-21): the fetch block below reads the whole table once; each hourly run then asks only its
 #   metadata (if_changed) and keeps the records while rowsUpdatedAt stays 1677163934 (2023-02-23). Rows are read
 #   under the 2023 table's column names (ingest/generic/transforms.md_history_row), so md_mde_overflows.py's
-#   coordinate repairs, operator match and duplicate rules apply to both tables. Notes and Penalty Comments are not
-#   read. Checked 2026-11-21: 27,479 rows, 2005-01-01 to 2023-02-10; 25,123 name a receiving water, 18,191 give a
-#   point; the 2023 table (stgj-u72u) starts 2023-01-04, so 29 rows fall in both tables' span.
+#   coordinate repairs, operator match and duplicate rules apply to both tables. Every column the CSV gives is kept
+#   in raw.row (decision 57). Checked 2026-11-21: 27,479 rows, 2005-01-01 to 2023-02-10; 25,123 name a receiving
+#   water, 18,191 give a point; the 2023 table (stgj-u72u) starts 2023-01-04, so 29 rows fall in both tables' span.
+# 2026-12-07: meta.parser_version 2 reads the frozen table once more (decision 57: records built before 2026-11-25
+#   carried "[name removed]" where MDE wrote a street or an operator's name).
 # Notes (research/md, status used, verified fetched, checked 2026-11-02): Archive and per-operator
 #   history (counts per outfall, typical volumes); one-time load.
 # Access detail (research, quoted): SODA: https://opendata.maryland.gov/resource/3rgd-zjxx.json ;
@@ -83,6 +85,11 @@ fetch:
     keep_missing: true
     revisions: true
   meta:
+    # if_changed keeps the records while the table's version is unchanged, and the table is frozen: a new
+    # parser_version reads it once more. 2: decision 57 (2026-11-25), the records built before then carried
+    # "[name removed]" in locations and operators ("1905 [name removed] Rd."); the re-read gives MDE's own text, ids
+    # unchanged (they were built from the table's text)
+    parser_version: 2
     credit: "Maryland Department of the Environment, Reported Sewer Overflows (2005 to January 2023), opendata.maryland.gov"
     license: "Public Domain (Socrata metadata)"
     caveat: "Reported to MDE by the owner or operator. MDE stopped updating this table in February 2023; later reports are in its 2023 table."

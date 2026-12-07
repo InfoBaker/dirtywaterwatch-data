@@ -46,8 +46,8 @@ Quirks (research/ny/report.md 2.4, and what this module found)
     by name within New York (ingest/ny_waters.py), gated by the notice's geocode.
   - advice_text is the notice's own text (additional instructions / impacted area); New York sets
     no post-discharge window, so advice_window_hours stays null.
-  - Personal fields: none by column, but free text carries phone numbers and emails (scrubbed by
-    common.strip_personal before anything is written; the cached workbook stays in data/raw).
+  - Public text: every column as DEC writes it, the free text's addresses, names, phone numbers and
+    emails included (decision 57; requested removals are applied at export only).
 
 Cadence
   The workbook is a batch export with 1-2 month lag and gaps (December 2025 is missing). Daily is
@@ -55,6 +55,9 @@ Cadence
   copy younger than --max-age hours (default 20) is reused. The default run writes the chains with
   a notice aired in the last --since days (default 365; older tabs are read only to complete
   those chains) and keeps every record of earlier runs; --backfill writes every chain in every tab.
+  A chain whose saved records carry a removal marker (text kept before decision 57, 2026-11-25:
+  "Homeowner of [house number removed] Tara Dr") is written again from the workbook whatever its
+  age, so the text becomes DEC's own; ids are the notices' own and do not change.
   The near-live notices come from ingest/ny_sprtk_web.py (the DEC page), which dedupes against
   this file.
 
@@ -79,7 +82,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import http_get
-from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, parse_volume_gal,
+from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, has_removal_marker, now_iso, parse_volume_gal,
                     path_notes_to_meta, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
 from ingest import ny_waters
@@ -1145,6 +1148,11 @@ def main(argv=None) -> int:
         website_by_id.setdefault(f"{SOURCE_ID}:{n['id']}", n)
     repair_ids.update(n["copy_of"] for r in prev.get("records", [])
                       if (n := website_by_id.get(r["event_id"])) and n.get("copy_of"))
+    # a saved record that carries a removal marker (kept before decision 57): its chain is written again whatever its
+    # age, so the text is DEC's own (module docstring, Cadence)
+    prefix = f"{SOURCE_ID}:"
+    marked = {r["event_id"][len(prefix):] for r in prev.get("records", [])
+              if r.get("event_id", "").startswith(prefix) and has_removal_marker(json.dumps(r, ensure_ascii=False))}
 
     now = datetime.now(UTC)
     cutoff = now - timedelta(days=args.since)
@@ -1156,7 +1164,8 @@ def main(argv=None) -> int:
     for cid, chain in chains.items():
         latest = max((as_utc(x["p"]["air"]) or as_utc(x["p"]["start"]) for x in chain if (x["p"]["air"] or x["p"]["start"])),
                      default=None)
-        if not args.backfill and (latest is None or latest < cutoff) and not any(n["id"] in repair_ids for n in chain):
+        if not args.backfill and (latest is None or latest < cutoff) \
+                and not any(n["id"] in repair_ids or n["id"] in marked for n in chain):
             continue
         parent = None
         for i, n in enumerate(chain):

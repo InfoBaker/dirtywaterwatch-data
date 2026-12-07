@@ -60,7 +60,8 @@ Lifecycle
     state is kept or with --backfill, every page of each substance search (SEARCH_TERMS). Candidate rows are kept in
     data/build/de-dnrec-derns-state.json (safe fields only) and carried, so a release that leaves the first pages is
     never dropped. Details are read for at most DETAILS_PER_RUN releases a run, newest first, and read again while a
-    release is under RECHECK_DAYS old; a changed detail is kept with its earlier version's hash (raw._revisions).
+    release is under RECHECK_DAYS old; a changed detail is kept with its earlier version's hash (raw._revisions). A
+    detail an older reader saved is read once more (DETAIL_FORMAT, below).
   - A Recent Releases page that cannot be read is ok=False: the previous records stay and nothing is dropped. Every
     requested page of the list must carry rows: an error or consent page in its place fails the run. A substance
     search whose result page is not DERNS's search page (an error or refusal page) is a failed read, never "no
@@ -75,12 +76,14 @@ Lifecycle
   - raw._placement "named_water_only": a release is never geolocated from its street, plant or pump station
     (build/provisional_outfalls.py); only a water its notes name places it.
 
-Privacy: the detail page's Contact Name, Contact Phone, Contact Email and Facility Address are never read; the
-Location and the release's text lose every house number (common.strip_house_numbers) and go through common.scrub_text
-(emails, telephone numbers, names after a title) before anything is saved; a facility that reads as a person's name
-becomes "[name removed]" (common.scrub_discharger); a release at a private home keeps its county and town only.
-data/raw keeps only the safe rows of the candidate releases. tests/test_ingest_de.py proves a contact name, an e-mail,
-a telephone number and a house number never reach a record.
+Public text (decision 57): every field of the detail page is read and kept as DNREC gives it, the Location, the
+Facility, the Facility Address and the release's text with their house numbers and names, Health Risks and Medical
+Attention. The release's Contact Name, Contact Phone and Contact Email (the reporting party's) are kept in raw and the
+downloads and declared under raw_fields.reporter_contact in the source record, so the report page's Record details leave
+them out (decision 63). A release at a private home names no operator and no outfall (raw.private_source). A detail
+saved by a reader before DETAIL_FORMAT 2 (before 2026-11-25 it lost house numbers and names: "[house number removed]
+FRONT ST") is read once more, within DETAILS_PER_RUN after the releases due anyway, the ones carrying a removal marker
+first; that re-read is no revision. Requested removals are applied at export only.
 
 Cadence: hourly (the list is posted within a business day). Run from pipeline/:
   python -m ingest.de_dnrec_derns [--backfill] [--file saved.json] [--pages N]
@@ -109,7 +112,12 @@ LIST_URL = "https://derns.dnrec.delaware.gov/Pub/RecentReleases.aspx"
 DETAIL_URL = "https://derns.dnrec.delaware.gov/Pub/ReleaseDetail.aspx?ReleaseID={}"
 TZ = ZoneInfo("America/New_York")
 STATE_PATH = BUILD_DIR / "de-dnrec-derns-state.json"
-SAFE_FORMAT = "dww-de-derns-safe/1"
+SAFE_FORMAT = "dww-de-derns-safe/2"
+# the reader of a release's saved detail (state rows[key].detail_format): a detail read by an older one is read once
+# more (due_for_detail, after the releases due anyway, within DETAILS_PER_RUN). 2: decision 57 (2026-11-25), every field
+# of the page as DNREC gives it; a detail saved before then lost house numbers ("[house number removed] FRONT ST") and
+# names, and lacked the facility address, contact, health risks and medical attention
+DETAIL_FORMAT = 2
 AUTHORITY = "Delaware DNREC, Environmental Release Notification System"
 TIMEOUT = (60, 300)
 PAUSE_S = 1.5
@@ -226,7 +234,7 @@ def hidden_fields(page: str) -> dict:
 
 def list_rows(page: str) -> list[dict]:
     """The grid's rows: {key, notify, release_number, location, substance, extremely_hazardous, release_time,
-    facility, status} as the page shows them (unscrubbed: the caller keeps only candidates, scrubbed)."""
+    facility, status} as the page shows them (the caller keeps only the candidates, as DNREC gives them)."""
     out = []
     for r in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
         link = re.search(r"ReleaseDetail\.aspx\?ReleaseID=([0-9A-Za-z-]+)", r)
@@ -257,8 +265,14 @@ DETAIL_SPANS = {"release_time": "lblReleaseDateTime", "report_time": "lblReportD
                 "location": "lblReleaseLocation", "facility": "lblFacIDName", "substance": "lblSubstanceReleased",
                 "duration": "lblReleaseDuration", "quantity": "lblEstQuantity", "text": "lblComments",
                 "precautions": "lblPrecautions", "notify_public": "lblNotifyPublic", "status": "lblStatusDesc",
-                "extremely_hazardous": "lblExtremelyHazardous"}
-# never read: lblFacAddress, lblContactName, lblContactPhone, lblContactEmail, lblHealthRisks, lblMedicalAttention
+                "extremely_hazardous": "lblExtremelyHazardous", "facility_address": "lblFacAddress",
+                "health_risks": "lblHealthRisks", "medical_attention": "lblMedicalAttention",
+                "contact_name": "lblContactName", "contact_phone": "lblContactPhone",
+                "contact_email": "lblContactEmail"}
+# the release's contact (the reporting party's): kept in raw and the downloads, and declared in the source record's
+# raw_fields.reporter_contact, so the report page's Record details leave it out (decision 63)
+CONTACT_FIELDS = ("contact_name", "contact_phone", "contact_email")
+DETAIL_RAW = ("facility_address", "health_risks", "medical_attention", *CONTACT_FIELDS)
 
 
 def parse_detail(page: str) -> dict | None:
@@ -595,6 +609,9 @@ def build_record(entry: dict, fetched_at: str) -> dict | None:
     raw["facility_text"] = facility
     if text:
         raw["release_text"] = text
+    for k in DETAIL_RAW:
+        if d.get(k):
+            raw[k] = d[k]
     if released is not None and released and "Water" not in released and not names:
         raw["reached_water"] = False
         raw["_no_water_reason"] = NO_WATER_FORM.format(" and ".join(x.lower() for x in released))
@@ -652,7 +669,14 @@ def unresolved_details(state: dict) -> list[str]:
                   if e.get("detail") is None and e.get("detail_failures", 0) > 0)
 
 
+def stale_detail(e: dict) -> bool:
+    """A detail saved by a reader older than DETAIL_FORMAT (decision 57): read once more."""
+    return e.get("detail") is not None and int(e.get("detail_format") or 1) < DETAIL_FORMAT
+
+
 def due_for_detail(state: dict, now_dt: datetime, limit: int) -> list[str]:
+    """New and failed releases and those under RECHECK_DAYS old, newest first; then, while the limit allows, those
+    whose detail an older reader saved (stale_detail), the ones carrying a removal marker first."""
     def started(e):
         t, _ = parse_time(e["list"].get("release_time"))
         return t or ""
@@ -673,7 +697,12 @@ def due_for_detail(state: dict, now_dt: datetime, limit: int) -> list[str]:
             continue
         if now_dt - d < timedelta(days=RECHECK_DAYS) and (e.get("detail_read_at") or "") < (now_dt - timedelta(hours=20)).isoformat():
             out.append(e["key"])
-    return out[:limit]
+    out = out[:limit]
+    stale = [e for e in sorted(state["rows"].values(), key=started, reverse=True)
+             if e["key"] not in out and stale_detail(e)
+             and classify(e["list"], e.get("detail"))[0] not in ("not_candidate", "industrial", "treated_effluent")]
+    stale.sort(key=lambda e: not common.has_removal_marker(json.dumps([e.get("detail"), e.get("list")])))
+    return out + [e["key"] for e in stale[:max(0, limit - len(out))]]
 
 
 def read_details(client: Client, state: dict, keys: list[str], now: str) -> dict:
@@ -700,10 +729,12 @@ def read_details(client: Client, state: dict, keys: list[str], now: str) -> dict
         d = safe_detail(d)
         h = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
         e = state["rows"][k]
-        if e.get("detail_hash") and e["detail_hash"] != h:
+        if stale_detail(e):
+            n["details_read_again"] = n.get("details_read_again", 0) + 1   # an older reader's copy: no revision
+        elif e.get("detail_hash") and e["detail_hash"] != h:
             e.setdefault("revisions", []).append({"seen_at": now, "previous_hash": e["detail_hash"]})
             n["details_changed"] += 1
-        e.update(detail=d, detail_hash=h, detail_read_at=now)
+        e.update(detail=d, detail_hash=h, detail_read_at=now, detail_format=DETAIL_FORMAT)
         e.pop("detail_failed_at", None)
         e.pop("detail_error", None)
         e.pop("detail_failures", None)
@@ -712,7 +743,8 @@ def read_details(client: Client, state: dict, keys: list[str], now: str) -> dict
 
 
 def rescrub(state: dict) -> dict:
-    """The saved rows through today's scrub again (a rule added since they were saved applies to them too)."""
+    """The saved rows through today's safe_list_row and safe_detail (both keep DNREC's text as given since decision
+    57): a detail saved with a removal marker before then keeps it until it is read again (stale_detail)."""
     for e in state.get("rows", {}).values():
         if e.get("list"):
             e["list"] = {**e["list"], "location": scrub(e["list"].get("location")),
