@@ -1,9 +1,10 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
 # Decision 63: nothing here is a reporter's contact. USER_NAME ("Submitted By"), EMAIL and PHONE_NUMBER name the
 #   utility's own submitter: DEEP says the reports "are inputted by the reporters for each municipality" (research/ct),
-#   and on 2026-12-07 (value shapes read, none copied) 2,708 of 2,956 rows were filed from a utility's named account,
-#   243 more by a submitter who also files from that utility's account and 5 from government or organisation addresses;
-#   no submitter reads as a resident (a resident who called is noted in BYPASS_DISCOVERY, without contact details).
+#   and on 2026-12-07 (value shapes read, none copied) 2,708 of 2,956 rows were filed from a named account (a utility's;
+#   DEEP's on 16), 243 more by a submitter who also files from that utility's account, 5 from government or
+#   organisation addresses; no submitter reads as a resident (a resident who called is noted in BYPASS_DISCOVERY,
+#   without contact details).
 #   Creator and Editor are those named utility accounts and DEEP's own. All shown in Record details.
 id: "ct-deep-agol-bypass-reporting-archive"
 name: "CT DEEP Bypass_Reporting_Archive_deepgis (SSO/bypass events 2016-07 to 2021-11)"

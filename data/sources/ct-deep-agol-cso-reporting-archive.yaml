@@ -1,9 +1,9 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
 # Decision 63: nothing here is a reporter's contact. USER_NAME ("Submitted By"), EMAIL and PHONE_NUMBER name the CSO
 #   utility's own submitter: on 2026-12-07 (value shapes read, none copied) 1,578 of 3,986 rows were filed from a
-#   utility's named account, 2,286 more by a submitter who also files from that utility's account and 122 from
-#   organisation or government addresses. Creator and Editor are those named utility accounts and DEEP's own. All shown
-#   in Record details.
+#   named account (a utility's; DEEP's on 5), 2,286 more by a submitter who also files from that utility's account
+#   and 122 from organisation or government addresses. Creator and Editor are those named utility accounts and DEEP's
+#   own. All shown in Record details.
 id: "ct-deep-agol-cso-reporting-archive"
 name: "CT DEEP CSO_Reporting_Archive_deepgis (CSO events 2016-07 to 2021-11)"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_Reporting_Archive_deepgis/FeatureServer/0"
