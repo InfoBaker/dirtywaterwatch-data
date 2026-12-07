@@ -281,33 +281,67 @@ def _crosswalk_row(**kw):
     return o
 
 
-def _no_match(calls):
+# the records the synthetic source rows name (names and hand aliases, as Matcher.waters carries them)
+SOURCE_WATERS = {"sandusky-bay-oh": {"name": "Sandusky Bay", "state": "OH", "aliases": []},
+                 "lake-erie-oh": {"name": "Lake Erie", "state": "OH", "aliases": []},
+                 "pike-run-oh": {"name": "Pike Run", "state": "OH", "aliases": ["Pike Run Ditch"]}}
+
+
+def _no_match(calls, waters=None):
     """A matcher that records the rows it is asked to match and finds nothing."""
     return SimpleNamespace(diagnose=lambda o, shared: calls.append(o["outfall"]) or {},
                            match=lambda o, flags=None: {"reason": "no record"}, source_of=lambda s: None,
-                           canon=lambda s: s, waters={})
+                           canon=lambda s: s, waters=SOURCE_WATERS if waters is None else waters)
+
+
+def _lima_row(**kw):
+    o = {"npdes_permit": "OH0000098", "outfall": "016", "state": "OH", "receiving_water_echo": "Ottawa River",
+         "lat": 40.75, "lon": -84.11, "water_slug": "pike-run-oh", "water_name": "Pike Run Ditch", "match": "source",
+         "water_matched_by": "City of Lima CSO form, read 2026-11-28", "source_receiving_water": "Pike Run Ditch",
+         "water_source_url": "https://example.org/supplemental-cso-form.pdf"}
+    o.update(kw)
+    return o
 
 
 def test_a_tie_from_the_operators_own_source_is_kept_as_it_is():
     import copy
     from collections import defaultdict
     rows = [_crosswalk_row(),
+            # a row the source left without a water: its reason names the water the source gives, which has no record
             _crosswalk_row(outfall="023", water_slug=None, water_name=None, water_kind=None, match="none",
-                           water_match="none: the permit names a ravine with no water record yet",
-                           no_water_reason="the permit names a ravine with no water record yet"),
-            # Lima's form: water_source_url, match 'source', the earlier tie in previous_water
-            {"npdes_permit": "OH0000098", "outfall": "016", "state": "OH", "receiving_water_echo": "Ottawa River",
-             "lat": 40.75, "lon": -84.11, "water_slug": "pike-run-oh", "water_name": "Pike Run Ditch", "match": "source",
-             "water_matched_by": "City of Lima CSO form, read 2026-11-28",
-             "water_source_url": "https://example.org/supplemental-cso-form.pdf"}]
+                           source_receiving_water="Ravine between E 230 St & 232 St",
+                           water_match="none: the permit names the Ravine between E 230 St & 232 St, which has no record",
+                           no_water_reason="the permit names the Ravine between E 230 St & 232 St, which has no record"),
+            _lima_row()]                    # Lima's form: water_source_url, the record's alias 'Pike Run Ditch'
     keep = copy.deepcopy(rows)
     counts, diag, calls = defaultdict(Counter), [], []
     for o in rows:
-        assert OW.source_tie(o)
+        assert OW.source_tie(o, SOURCE_WATERS)
         OW.match_cso_row(_no_match(calls), "outfalls-oh.json", o, Counter(), diag, counts, state_build=True)
         OW.match_plant_row(_no_match(calls), o, counts, diag, state_build=True)
     assert rows == keep and calls == [] and diag == []
     assert counts["OH"]["kept: the operator's or the permit's own source"] == 6
+
+
+def test_a_source_that_does_not_support_the_row_is_not_kept():
+    """Ties follow-ups review 2026-12-07, P2: the cited source must name the row's water (by the record's name or
+    alias), or, for a row with no water, a water with no record that the row's reason names. Euclid 023 and 024 cited
+    the City's 'Lake Erie' while the row had no water and named a ravine: not kept, matched again."""
+    from collections import defaultdict
+    euclid = _crosswalk_row(outfall="023", water_slug=None, water_name=None, water_kind=None, match="none",
+                            source_receiving_water="Lake Erie",
+                            water_match="none: the permit names a ravine with no water record yet",
+                            no_water_reason="the permit names a ravine with no water record yet")
+    assert not OW.source_tie(euclid, SOURCE_WATERS)
+    # the reason names the source's water, but a record carries that name: the source does not support "no water"
+    assert not OW.source_tie(dict(euclid, no_water_reason="no record named Lake Erie here"), SOURCE_WATERS)
+    assert not OW.source_tie(_crosswalk_row(source_receiving_water="Lake Erie"), SOURCE_WATERS)    # another water
+    assert not OW.source_tie(_lima_row(source_receiving_water=None), SOURCE_WATERS)       # the source names none
+    assert not OW.source_tie(_lima_row(), {**SOURCE_WATERS, "pike-run-oh": {"name": "Pike Run", "aliases": []}})
+    assert not OW.source_tie(_crosswalk_row(), None)                                      # nothing to compare with
+    counts, diag, calls = defaultdict(Counter), [], []
+    OW.match_cso_row(_no_match(calls), "outfalls-oh.json", euclid, Counter(), diag, counts, state_build=True)
+    assert calls == ["023"] and counts["OH"]["kept: the operator's or the permit's own source"] == 0
 
 
 def test_a_builders_own_address_or_a_pipeline_tie_is_not_a_source_tie():
@@ -315,13 +349,13 @@ def test_a_builders_own_address_or_a_pipeline_tie_is_not_a_source_tie():
     matcher, a gate script or the hand corrections file is matched as before."""
     neorsd = {"npdes_permit": "OH0000097", "outfall": "211", "state": "OH", "receiving_water_echo": "Nine Mile Creek",
               "source_url": "https://example.org/MapServer/5"}
-    assert not OW.source_tie(neorsd)
-    assert not OW.source_tie(dict(neorsd, water_matched_by="ingest.outfall_waters (2026-12-07)"))
+    assert not OW.source_tie(neorsd, SOURCE_WATERS)
+    assert not OW.source_tie(dict(neorsd, water_matched_by="ingest.outfall_waters (2026-12-07)"), SOURCE_WATERS)
     for by in ("ingest.outfall_waters (2026-11-17)", "scripts/match_outfalls.py (2026-11-01)",
                "scripts/wa_gate_ties.py (WA go-live gates)", "data/outfall-water-corrections.json (hand correction, 2026-11-28)"):
-        assert not OW.source_tie(_crosswalk_row(water_matched_by=by)), by
-    assert not OW.source_tie(_crosswalk_row(source_receiving_water=None))     # the source names no water
-    assert not OW.source_tie(_crosswalk_row(source_url="example.org/notice.pdf"))
+        assert not OW.source_tie(_crosswalk_row(water_matched_by=by), SOURCE_WATERS), by
+    assert not OW.source_tie(_crosswalk_row(source_receiving_water=None), SOURCE_WATERS)     # the source names no water
+    assert not OW.source_tie(_crosswalk_row(source_url="example.org/notice.pdf"), SOURCE_WATERS)
 
 
 def test_a_replaced_match_this_pass_did_not_write_does_not_stop_it():
@@ -338,23 +372,25 @@ def test_a_replaced_match_this_pass_did_not_write_does_not_stop_it():
 
 
 def test_the_committed_source_ties_are_ohios_city_rows_and_nothing_else_lacks_a_why():
-    """The rows a pass keeps as the operator's own source are Ohio's 20 crosswalk rows (Euclid, Defiance, Sandusky; 18
-    tied, 2 with a stated reason) and Lima's 2; every other row's replaced_match says why (this pass and the hand
-    corrections write one)."""
+    """Under the stricter rule (the cited source supports the row) the rows a pass keeps as the operator's own source
+    are Ohio's 18 tied crosswalk rows (Euclid 007, 013, 020; Defiance; Sandusky) and Lima's 2 (the form's 'Pike Run
+    Ditch', a hand alias of Pike Run). Euclid 023 and 024, which the City's 'Lake Erie' did not support as rows with
+    no water, are hand corrections now; every row's replaced_match says why, but the crosswalk's own."""
+    waters = S.load_waters()
     kept, no_why = Counter(), []
     for path in sorted(DATA_DIR.glob("outfalls-*.json")):
         d = json.loads(path.read_text())
         for o in d["outfalls"] if isinstance(d, dict) else d:
-            if OW.source_tie(o):
-                kept[(path.name, o["npdes_permit"], o["water_matched_by"], bool(o.get("water_slug")))] += 1
+            if OW.source_tie(o, waters):
+                kept[(path.name, o["npdes_permit"], o["water_matched_by"], o["water_slug"])] += 1
             elif o.get("replaced_match") and not o["replaced_match"].get("why"):
                 no_why.append((path.name, o["npdes_permit"], o.get("outfall")))
     assert no_why == []
-    assert kept == {("outfalls-oh.json", "OH0031062", "City source crosswalk, 2026-11-28", True): 3,
-                    ("outfalls-oh.json", "OH0031062", "City source crosswalk, 2026-11-28", False): 2,
-                    ("outfalls-oh.json", "OH0024899", "City source crosswalk, 2026-11-28", True): 2,
-                    ("outfalls-oh.json", "OH0027332", "City source crosswalk, 2026-11-28", True): 13,
-                    ("outfalls-oh.json", "OH0026069", "City of Lima CSO form, read 2026-11-28", True): 2}
+    cw = "City source crosswalk, 2026-11-28"
+    assert kept == {("outfalls-oh.json", "OH0031062", cw, "lake-erie-oh"): 3,
+                    ("outfalls-oh.json", "OH0024899", cw, "preston-run-oh"): 2,
+                    ("outfalls-oh.json", "OH0027332", cw, "sandusky-bay-oh"): 13,
+                    ("outfalls-oh.json", "OH0026069", "City of Lima CSO form, read 2026-11-28", "pike-run-oh"): 2}
 
 
 def test_a_state_pass_keeps_the_final_newline_of_a_state_builders_file(tmp_path, monkeypatch):

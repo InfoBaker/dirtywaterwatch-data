@@ -10,7 +10,7 @@
   "command": "python -m ingest.waters_from_nhd --names research/in/receiving-waters-followup-2026-12-07.json --state IN --hand-only",
   "records_built": 1,
   "names_resolved": 1,
-  "network_requests": 4
+  "network_requests": 0
  },
  "rows": [],
  "resolved": [

@@ -2718,6 +2718,75 @@
    "date": "2026-11-28",
    "source": "research/registry/waters-followup-2026-11-28.md",
    "url": "https://services1.arcgis.com/7iJyYTjCtKsZS1LR/arcgis/rest/services/MassDEP_CSOs_2/FeatureServer/0/query?where=NPDES_ID%3D%27MA0100382%27&outFields=*&f=json"
+  },
+  {
+   "file": "outfalls-in.json",
+   "npdes_permit": "IN0032468",
+   "outfall": "015",
+   "state": "IN",
+   "stated": "Unnamed Tributary",
+   "was": null,
+   "water_slug": "durkees-run-in",
+   "water_name": "Durkees Run",
+   "water_kind": "stream",
+   "distance_m": 1,
+   "distance_from": [
+    40.39861100000007,
+    -86.87944399999998
+   ],
+   "rule": "permit_states",
+   "permit_text": "Unnamed Ditch to Durkee's Run to Wabash River",
+   "basis": "the permit's receiving water for outfall 015 in IDEM's CSO outfall layer (IN0032468, read 2026-12-07) is 'Unnamed Tributary', at a point 1 m from Durkees Run beside outfall 012; the City of Lafayette's CSO Long Term Control Plan (September 2009), table 1.2-1, places 015 at 6th and Oaklawn (40.397211 N 86.889902 W, EPA's point for the outfall, 900 m west of IDEM's and 146 m from the run) with the receiving stream 'Unnamed Ditch to Durkee's Run to Wabash River', and its chapter 3 (evaluation of alternatives) says CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record; Durkees Run (durkees-run-in) is the first modeled water downstream, and the tie is to it",
+   "date": "2026-12-07",
+   "source": "research/registry/ties-followups-2026-12-07.csv",
+   "url": "https://www.lafayette.in.gov/DocumentCenter/View/4455; https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/CSO_Locations_Map_WFL1/FeatureServer/0",
+   "copies_left": {
+    "outfalls-us.json": "EPA's row for the outfall (text 'OHIO RIVER VIA WABASH RIVER'), which IDEM's row supersedes; it keeps EPA's text and tie"
+   }
+  },
+  {
+   "file": "outfalls-us.json",
+   "npdes_permit": "OH0031062",
+   "outfall": "023",
+   "state": "OH",
+   "stated": "City of Euclid-Frontal Lake Erie",
+   "was": null,
+   "water_slug": "lake-erie-oh",
+   "water_name": "Lake Erie",
+   "water_kind": "lake",
+   "distance_m": 4636,
+   "distance_from": [
+    41.568889,
+    -81.521389
+   ],
+   "rule": "permit_states",
+   "permit_text": "Lake Erie",
+   "basis": "the permit's receiving water for outfall 023 ('E. 230 Street') in Ohio EPA permit 3PE00003 (City of Euclid, effective 2024-09-01), CSO table, is 'Ravine between E 230 St & 232 St', a ravine with no record; the same permit lists Sims Park, the public lakefront park at 23131 Lakeshore Boulevard, among the public access areas outfall 023's discharges reach, and the City of Euclid's CSO station data for station CSO_023 ('23 - E 230') gives the receiving water 'Lake Erie' and the discharge location behind the Euclid treatment plant off Lakeshore Boulevard; USGS NLDI puts the permit's point in the NHDPlus V2.1 catchment of the Lake Erie shore (COMID 28123880). Lake Erie (lake-erie-oh) is the first named water downstream; the row's point is the permit's point for the outfall, the City's station, 4636 m from the lake, so the tie rests on these statements, not on the distance; EPA's text 'City of Euclid-Frontal Lake Erie' is a USGS watershed label, not a water",
+   "date": "2026-12-07",
+   "source": "research/registry/ties-followups-2026-12-07.csv",
+   "url": "https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/3PE00003.pdf; https://www.euclidgis.com:8088/csostationdata"
+  },
+  {
+   "file": "outfalls-us.json",
+   "npdes_permit": "OH0031062",
+   "outfall": "024",
+   "state": "OH",
+   "stated": "City of Euclid-Frontal Lake Erie",
+   "was": null,
+   "water_slug": "lake-erie-oh",
+   "water_name": "Lake Erie",
+   "water_kind": "lake",
+   "distance_m": 4425,
+   "distance_from": [
+    41.571389,
+    -81.521389
+   ],
+   "rule": "permit_states",
+   "permit_text": "Lake Erie",
+   "basis": "the permit's receiving water for outfall 024 ('Dawn Avenue') in Ohio EPA permit 3PE00003 (City of Euclid, effective 2024-09-01), CSO table, is 'Ravine between E 230 St & Effingham', a ravine with no record; the same permit lists Sims Park, the public lakefront park at 23131 Lakeshore Boulevard, among the public access areas outfall 024's discharges reach, and the City of Euclid's CSO station data for station CSO_024 ('24 - Dawn') gives the receiving water 'Lake Erie' and the discharge location behind the Euclid treatment plant off Lakeshore Boulevard; USGS NLDI puts the permit's point in the NHDPlus V2.1 catchment of the Lake Erie shore (COMID 28123880). Lake Erie (lake-erie-oh) is the first named water downstream; the row's point is the permit's point for the outfall, the City's station, 4425 m from the lake, so the tie rests on these statements, not on the distance; EPA's text 'City of Euclid-Frontal Lake Erie' is a USGS watershed label, not a water",
+   "date": "2026-12-07",
+   "source": "research/registry/ties-followups-2026-12-07.csv",
+   "url": "https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/3PE00003.pdf; https://www.euclidgis.com:8088/csostationdata"
   }
  ]
 }

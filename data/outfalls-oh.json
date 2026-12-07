@@ -1250,6 +1250,7 @@
    },
    "water_source_url": "https://www.limaohio.gov/DocumentCenter/View/12551/City-of-Lima-7-Day-Supplemental-CSO-Notification-9_12_26",
    "water_source": "City of Lima, 7-day supplemental CSO form, receiving-water column",
+   "source_receiving_water": "Pike Run Ditch",
    "water_note": "The city form names Pike Run Ditch; this replaces the EPA inventory receiving-water name. The EPA point and its coordinate basis are unchanged.",
    "match": "source",
    "receiving_water_source": "City of Lima CSO form",
@@ -1292,6 +1293,7 @@
    },
    "water_source_url": "https://www.limaohio.gov/DocumentCenter/View/12551/City-of-Lima-7-Day-Supplemental-CSO-Notification-9_12_26",
    "water_source": "City of Lima, 7-day supplemental CSO form, receiving-water column",
+   "source_receiving_water": "Pike Run Ditch",
    "water_note": "The city form names Pike Run Ditch; this replaces the EPA inventory receiving-water name. The EPA point and its coordinate basis are unchanged.",
    "match": "source",
    "receiving_water_source": "City of Lima CSO form",
@@ -2747,27 +2749,29 @@
    "echo_url": "https://echo.epa.gov/detailed-facility-report?fid=110009489561",
    "lat": 41.568889,
    "lon": -81.521389,
-   "water_slug": null,
-   "water_name": null,
-   "water_kind": null,
-   "distance_m": null,
+   "water_slug": "lake-erie-oh",
+   "water_name": "Lake Erie",
+   "water_kind": "lake",
+   "distance_m": 4636,
    "alternatives": [],
-   "match": "none",
+   "match": "permit_stated",
    "outfall_kind": "cso",
    "country": "US",
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
-   "water_match": "none: Ohio EPA permit 3PE00003 names a ravine for this outfall, which has no water record yet (the City's station data names Lake Erie; the permit is followed, as for Euclid's other outfalls)",
-   "water_matched_by": "City source crosswalk, 2026-11-28",
+   "water_match": "hand correction: the permit's receiving water for outfall 023 ('E. 230 Street') in Ohio EPA permit 3PE00003 (City of Euclid, effective 2024-09-01), CSO table, is 'Ravine between E 230 St & 232 St', a ravine with no record; the same permit lists Sims Park, the public lakefront park at 23131 Lakeshore Boulevard, among the public access areas outfall 023's discharges reach, and the City of Euclid's CSO station data for station CSO_023 ('23 - E 230') gives the receiving water 'Lake Erie' and the discharge location behind the Euclid treatment plant off Lakeshore Boulevard; USGS NLDI puts the permit's point in the NHDPlus V2.1 catchment of the Lake Erie shore (COMID 28123880). Lake Erie (lake-erie-oh) is the first named water downstream; the row's point is the permit's point for the outfall, the City's station, 4636 m from the lake, so the tie rests on these statements, not on the distance; EPA's text 'City of Euclid-Frontal Lake Erie' is a USGS watershed label, not a water",
+   "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-12-07)",
    "public_access_area": "Noble Beach Club and Sims Park",
    "discharge_location": "Behind Euclid WWTP - Off Lakeshore Blvd (Private)",
    "source_record_id": "19693",
    "replaced_match": {
     "water_slug": null,
     "water_name": null,
-    "water_match": "none: 'City of Euclid-Frontal Lake Erie' is a USGS HUC-12 watershed name, not a water; no water record within 150 m of the point; the permit's listed receiving waters (City of Euclid-Frontal Lake Erie, Doan Brook-Frontal Lake Erie, Euclid Creek) cannot be told apart for this outfall",
-    "water_matched_by": "ingest.outfall_waters (2026-11-17)",
-    "no_water_reason": "'City of Euclid-Frontal Lake Erie' is a USGS HUC-12 watershed name, not a water; no water record within 150 m of the point; the permit's listed receiving waters (City of Euclid-Frontal Lake Erie, Doan Brook-Frontal Lake Erie, Euclid Creek) cannot be told apart for this outfall"
+    "match": "none",
+    "by": "City source crosswalk, 2026-11-28",
+    "why": "the row had no water record; the receiving water the permit names has one",
+    "water_match": "none: Ohio EPA permit 3PE00003 names a ravine for this outfall, which has no water record yet (the City's station data names Lake Erie; the permit is followed, as for Euclid's other outfalls)",
+    "no_water_reason": "the permit names a ravine with no water record yet"
    },
    "source_url": "https://www.euclidgis.com:8088/csostationdata",
    "source_receiving_water": "Lake Erie",
@@ -2779,8 +2783,11 @@
     "outfall": "023",
     "note": "City feed or permit identifies receiving water; EPA original retained."
    },
-   "no_water_reason": "the permit names a ravine with no water record yet",
-   "city_statement": "City of Euclid station CSO_023 names Lake Erie as its receiving water. The station point may be an inland regulator; no downstream path is inferred from it."
+   "city_statement": "City of Euclid station CSO_023 names Lake Erie as its receiving water. The station point may be an inland regulator; no downstream path is inferred from it.",
+   "distance_from": [
+    41.568889,
+    -81.521389
+   ]
   },
   {
    "npdes_permit": "OH0031062",
@@ -2798,27 +2805,29 @@
    "echo_url": "https://echo.epa.gov/detailed-facility-report?fid=110009489561",
    "lat": 41.571389,
    "lon": -81.521389,
-   "water_slug": null,
-   "water_name": null,
-   "water_kind": null,
-   "distance_m": null,
+   "water_slug": "lake-erie-oh",
+   "water_name": "Lake Erie",
+   "water_kind": "lake",
+   "distance_m": 4425,
    "alternatives": [],
-   "match": "none",
+   "match": "permit_stated",
    "outfall_kind": "cso",
    "country": "US",
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
-   "water_match": "none: Ohio EPA permit 3PE00003 names a ravine for this outfall, which has no water record yet (the City's station data names Lake Erie; the permit is followed, as for Euclid's other outfalls)",
-   "water_matched_by": "City source crosswalk, 2026-11-28",
+   "water_match": "hand correction: the permit's receiving water for outfall 024 ('Dawn Avenue') in Ohio EPA permit 3PE00003 (City of Euclid, effective 2024-09-01), CSO table, is 'Ravine between E 230 St & Effingham', a ravine with no record; the same permit lists Sims Park, the public lakefront park at 23131 Lakeshore Boulevard, among the public access areas outfall 024's discharges reach, and the City of Euclid's CSO station data for station CSO_024 ('24 - Dawn') gives the receiving water 'Lake Erie' and the discharge location behind the Euclid treatment plant off Lakeshore Boulevard; USGS NLDI puts the permit's point in the NHDPlus V2.1 catchment of the Lake Erie shore (COMID 28123880). Lake Erie (lake-erie-oh) is the first named water downstream; the row's point is the permit's point for the outfall, the City's station, 4425 m from the lake, so the tie rests on these statements, not on the distance; EPA's text 'City of Euclid-Frontal Lake Erie' is a USGS watershed label, not a water",
+   "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-12-07)",
    "public_access_area": "Noble Beach Club and Sims Park",
    "discharge_location": "Behind Euclid WWTP - Off Lakeshore Blvd (Private)",
    "source_record_id": "19706",
    "replaced_match": {
     "water_slug": null,
     "water_name": null,
-    "water_match": "none: 'City of Euclid-Frontal Lake Erie' is a USGS HUC-12 watershed name, not a water; no water record within 150 m of the point; the permit's listed receiving waters (City of Euclid-Frontal Lake Erie, Doan Brook-Frontal Lake Erie, Euclid Creek) cannot be told apart for this outfall",
-    "water_matched_by": "ingest.outfall_waters (2026-11-17)",
-    "no_water_reason": "'City of Euclid-Frontal Lake Erie' is a USGS HUC-12 watershed name, not a water; no water record within 150 m of the point; the permit's listed receiving waters (City of Euclid-Frontal Lake Erie, Doan Brook-Frontal Lake Erie, Euclid Creek) cannot be told apart for this outfall"
+    "match": "none",
+    "by": "City source crosswalk, 2026-11-28",
+    "why": "the row had no water record; the receiving water the permit names has one",
+    "water_match": "none: Ohio EPA permit 3PE00003 names a ravine for this outfall, which has no water record yet (the City's station data names Lake Erie; the permit is followed, as for Euclid's other outfalls)",
+    "no_water_reason": "the permit names a ravine with no water record yet"
    },
    "source_url": "https://www.euclidgis.com:8088/csostationdata",
    "source_receiving_water": "Lake Erie",
@@ -2830,8 +2839,11 @@
     "outfall": "024",
     "note": "City feed or permit identifies receiving water; EPA original retained."
    },
-   "no_water_reason": "the permit names a ravine with no water record yet",
-   "city_statement": "City of Euclid station CSO_024 names Lake Erie as its receiving water. The station point may be an inland regulator; no downstream path is inferred from it."
+   "city_statement": "City of Euclid station CSO_024 names Lake Erie as its receiving water. The station point may be an inland regulator; no downstream path is inferred from it.",
+   "distance_from": [
+    41.571389,
+    -81.521389
+   ]
   },
   {
    "npdes_permit": "OH0043991",

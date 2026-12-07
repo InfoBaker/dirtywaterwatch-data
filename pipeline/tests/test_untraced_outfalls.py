@@ -200,8 +200,17 @@ def test_euclids_outfalls_take_lake_erie_on_the_permits_statement_and_keep_their
 
 
 @pytest.mark.parametrize("oid", ["023", "024"])
-def test_euclids_ravine_outfalls_stay_untied(resolver, oid):
-    assert resolver.resolve(_oh("OH0031062", oid))["water_slugs"] == []
+def test_euclids_ravine_outfalls_take_lake_erie_downstream_of_the_ravine(resolver, oid):
+    """Ties follow-ups review 2026-12-07, P2: the permit names a ravine with no record and lists Sims Park on the lake for
+    these outfalls, and the City's station data names Lake Erie; they are tied to the lake, the first named water
+    downstream (data/outfall-water-corrections.json), with no stretch from the inland station point (until then they
+    stayed untied)."""
+    import json
+    row = next(o for o in json.loads((Path(__file__).resolve().parents[2] / "data" / "outfalls-oh.json").read_text())["outfalls"]
+               if (o.get("npdes_permit"), o.get("outfall")) == ("OH0031062", oid))
+    assert row["match"] == "permit_stated" and "a ravine with no record" in row["water_match"]
+    pl = resolver.resolve(_oh("OH0031062", oid, row["lat"], row["lon"]))
+    assert pl["water_slugs"] == ["lake-erie-oh"], pl
 
 
 # ------------------------------------------------------------------ 4. the Narragansett Bay Commission's outfall numbers

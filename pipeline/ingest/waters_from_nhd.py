@@ -135,6 +135,9 @@ rebuilt in every run and marked hand: true. The medium-resolution NHDPlus V2.1 n
 streams and culverted stretches (2026-11-03: Scajaquada Creek has 4.9 km of its 24 km there; Penhorn Creek and
 Webster Brook none), which the high-resolution flowlines carry. A spec with supersede: true replaces the
 record the automatic pass built for the same name (its targets go to the hand record, which takes the plain slug).
+A spec with comids holds those NHDPlus V2.1 flowlines (held_comids: the same stream, which NHDPlus carries unnamed):
+the automatic record of them is replaced the same way whatever its name, and the file's record of them is merged into
+the hand record, its slug kept in slug_aliases (merge_waters; 2026-12-07, Durkees Run and NHDPlus's COMID 10204849).
 
 Slugs follow openboatlaunch: <name>-<st>; <name>-<town>-<st> when the name is already a record in
 that state or another NHD record of the state has it (the record with the most targets keeps the
@@ -3526,11 +3529,12 @@ HAND: list[dict] = [
          names_file="research/ga/receiving-waters-missing-dekalb-history.json",
          why="USGS GNIS lists two Corn Creeks in Georgia: feature 325907 in DeKalb and Henry counties and feature 327528 "
              "in Towns County. This record is Towns County's; DeKalb County's has its own."),
-    # Ties follow-ups of 2026-12-07: IDEM's CSO layer names Durkees Run for three of Lafayette's outfalls, which had no
-    # record of that name. The stream is the one NHDPlus V2.1 carries unnamed as COMID 10204849 (the automatic record
-    # unnamed-stream-near-fairfield-in, kept under its slug); this record carries the name, from the NHD
-    # high-resolution line. Built by a --names run on research/in/receiving-waters-followup-2026-12-07.json and by
-    # every other Indiana run. The spelling with an apostrophe is a hand alias (data/water-aliases.json).
+    # Ties follow-ups of 2026-12-07: IDEM's CSO layer and the City of Lafayette's CSO plan name Durkees Run for three of
+    # Lafayette's outfalls, which had no record of that name. NHDPlus V2.1 carries the stream unnamed as COMID 10204849
+    # (comids: this record holds it, so the automatic record unnamed-stream-near-fairfield-in is merged into this one,
+    # its slug kept in slug_aliases); the line and the name are the NHD high-resolution line's. Built by a --names run
+    # on research/in/receiving-waters-followup-2026-12-07.json and by every other Indiana run. The spelling with an
+    # apostrophe is a hand alias (data/water-aliases.json).
     dict(name="Durkees Run", state="IN", kind="stream", source="nhd", service="hr",
          names_file="research/in/receiving-waters-followup-2026-12-07.json",
          pids=["155283322", "{f8f0ac34-61f0-499a-af27-ce9b8942903d}", "{e8f58bbb-f596-4c4e-9e2f-d329c0263f51}",
@@ -3546,18 +3550,22 @@ HAND: list[dict] = [
                "{ebb4bf7e-6964-49ca-813f-c1ff2757752a}", "{6bbba6e6-bf05-449d-ae06-0928d24f8ead}",
                "{3e4c41ae-e5df-4976-a141-9fce43a3a4ed}", "155285629"],
          box=(-86.915, 40.395, -86.874, 40.406), near=(-86.879556, 40.39872),
+         comids=[10204849],
          why="IDEM's CSO outfall layer (https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/"
              "CSO_Locations_Map_WFL1/FeatureServer/0) gives 'Durkees Run to Wabash River' as the receiving stream of "
-             "Lafayette's CSO outfalls 009, 011 and 012 (IN0032468), at points 9, 30 and 9 m from this line. Neither "
-             "NHDPlus V2.1 nor the NHD high-resolution flowlines carry the name, USGS GNIS lists no Durkees Run, and "
-             "IDEM's assessment unit for the stream is 'Wabash River - Unnamed Tributary' (INB0823_T1002). This record "
-             "is the unnamed NHD high-resolution line (27 flowlines, reaches 05120108022223 to 05120108022244, 3.8 km) "
-             "from the outlet of the City of Lafayette's Durkees Run Stormwater Park, north of Jefferson High School "
+             "Lafayette's CSO outfalls 009, 011 and 012 (IN0032468), at points 9, 30 and 9 m from this line, and the "
+             "City of Lafayette's CSO Long Term Control Plan (September 2009, "
+             "https://www.lafayette.in.gov/DocumentCenter/View/4455), table 1.2-1, gives 'Durkee's Run to Wabash "
+             "River' for the same three outfalls at the same places; the plan surveyed Durkee's Run from where it "
+             "originates at CSO 012 to its confluence with the Wabash River near the treatment plant. Neither NHDPlus "
+             "V2.1 nor the NHD high-resolution flowlines carry the name, USGS GNIS lists no Durkees Run, and IDEM's "
+             "assessment unit for the stream is 'Wabash River - Unnamed Tributary' (INB0823_T1002). This record is the "
+             "unnamed NHD high-resolution line (27 flowlines, reaches 05120108022223 to 05120108022244, 3.8 km) from "
+             "the outlet of the City's Durkees Run Stormwater Park, north of Jefferson High School "
              "(https://lafayette.in.gov/2084/Durkees-Run-Stormwater-Park), west to the Wabash River south of Shamrock "
-             "Park: the course the Tippecanoe County Historical Association gives for Durkee's Run, from near Earl "
-             "Avenue and South Street to the Wabash south of Shamrock Park "
-             "(https://tippecanoehistory.org/finding-aids/enchanting-mysterious-durkees-run/). NHDPlus V2.1 carries "
-             "the same stream as the unnamed flowline 10204849."),
+             "Park, the course the Tippecanoe County Historical Association gives for Durkee's Run "
+             "(https://tippecanoehistory.org/finding-aids/enchanting-mysterious-durkees-run/). It holds NHDPlus V2.1's "
+             "unnamed flowline 10204849, the same stream."),
 ]
 
 
@@ -3587,6 +3595,15 @@ def overpass_ways(http: Http, ways) -> list[dict]:
     return (d or {}).get("elements") or []
 
 
+def held_comids(spec: dict) -> list[int]:
+    """The NHDPlus V2.1 flowlines a hand record holds (spec "comids"): the same stream as the high-resolution line, which
+    NHDPlus carries unnamed (2026-12-07: Durkees Run is NHDPlus's COMID 10204849). The record is then that feature
+    (water_identity), so the automatic record of those flowlines is this one: a run's is absorbed (Builder.hand_pass:
+    its targets go to the hand record), and the file's is merged into it with its slug kept in slug_aliases
+    (merge_waters), which build/status.py follows for events, outfall rows and pages."""
+    return sorted({int(c) for c in spec.get("comids") or []})
+
+
 def build_hr(spec: dict, nhd: Nhd) -> tuple[dict | None, str]:
     """(record without slug, problem): a hand record from the USGS NHD high-resolution flowlines (layer 6 of
     hydro.nationalmap.gov's NHD MapServer) with the spec's GNIS id, or with its permanent identifiers."""
@@ -3611,7 +3628,7 @@ def build_hr(spec: dict, nhd: Nhd) -> tuple[dict | None, str]:
            "bbox": [round(b[0], 5), round(b[1], 5), round(b[2], 5), round(b[3], 5)], "wikidata": None, "charted": None,
            "length_km": round(WX.length_km(geom), 2), "area_km2": None, "launches": [], "advisories": [],
            "aliases": [], "source": "nhd", "gnis_id": str(int(spec["gnis_id"])) if spec.get("gnis_id") else None,
-           "comids": [], "nhd_fcodes": fcodes, "reachcodes": reach, "fetched_at": now_iso(),
+           "comids": held_comids(spec), "nhd_fcodes": fcodes, "reachcodes": reach, "fetched_at": now_iso(),
            "towns_from": TOWNS_FROM(state),
            "note": (f"USGS National Hydrography Dataset, high resolution (The National Map NHD MapServer, layer 6 "
                     f"'Flowline - Large Scale'): {len(fs)} flowlines {what} in {state}, cut to the state, merged and "
@@ -4187,6 +4204,12 @@ class Run:
                 continue                # a names file some hand records name builds those only (hand_scope)
             auto = [(k, r) for k, r in self.feats.items() if not r.get("_existing") and
                     k[0] != "hand" and r["state"] == spec["state"] and S.norm_name(r["name"]) == S.norm_name(spec["name"])]
+            # this run's automatic record of the NHDPlus flowlines the hand record holds (held_comids), whatever its
+            # name ('Unnamed stream near Fairfield' for Durkees Run): the same water, replaced as a superseded one is
+            held = set(held_comids(spec))
+            same_feature = [(k, r) for k, r in self.feats.items() if held and not r.get("_existing") and
+                            k[0] != "hand" and r["state"] == spec["state"] and r.get("comids") and
+                            {int(c) for c in r["comids"]} <= held and (k, r) not in auto]
             same = same_named_existing(self.existing, spec["state"], spec["name"])
             if not spec.get("supersede"):      # a record of the same name in this run holds the name
                 same += [f"this run's {r['name']}" for _, r in auto]
@@ -4216,18 +4239,20 @@ class Run:
             claimed = {compact(n) for h in HAND if h is not spec and h["state"] == spec["state"]
                        for n in [h["name"]] + list(h.get("aliases") or [])}
             t_names = {id(row): [t["name"] or ""] + list(t["names"]) for t, row in targets}
-            if spec.get("supersede"):
+            if spec.get("supersede") or same_feature:
                 # the record this run built by the automatic pass for the same water is replaced: its targets
                 # go to the hand record (by name below, and the rest by their row), its aliases are kept, and the
                 # hand record takes the plain slug
-                for k, r in auto:
+                for k, r in (auto if spec.get("supersede") else []) + same_feature:
+                    ident = (f"GNIS {r.get('gnis_id')}" if r.get("gnis_id") else
+                             f"COMID {', '.join(str(c) for c in r.get('comids') or [])}")
                     for row in r["_targets"]:
                         row["_recs"] = [x for x in row["_recs"] if x is not r]
                         if any(compact(n) in claimed for n in t_names.get(id(row), [])):
-                            row["how"].append(f"NHDPlus V2.1 record (GNIS {r.get('gnis_id')}) left to the hand "
+                            row["how"].append(f"NHDPlus V2.1 record ({ident}) left to the hand "
                                               f"record that carries this name")
                             continue
-                        row["how"].append(f"hand record replaces the NHDPlus V2.1 record (GNIS {r.get('gnis_id')}, "
+                        row["how"].append(f"hand record replaces the NHDPlus V2.1 record ({ident}, "
                                           f"{r.get('length_km')} km)")
                         inherited.append(row)
                     rec["aliases"] = list(dict.fromkeys(rec["aliases"] + r["aliases"]))

@@ -41874,9 +41874,23 @@
    "water_name": "Durkees Run",
    "water_kind": "stream",
    "distance_m": 1,
-   "match": "geometry",
-   "water_match": "point: 'Unnamed Tributary': not a water name; the water record at the outfall's point (1 m; snapped within 150 m); Durkees Run (durkees-run-in, hand record, NHD high resolution), 1 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-12-07)"
+   "match": "permit_stated",
+   "water_match": "hand correction: the permit's receiving water for outfall 015 in IDEM's CSO outfall layer (IN0032468, read 2026-12-07) is 'Unnamed Tributary', at a point 1 m from Durkees Run beside outfall 012; the City of Lafayette's CSO Long Term Control Plan (September 2009), table 1.2-1, places 015 at 6th and Oaklawn (40.397211 N 86.889902 W, EPA's point for the outfall, 900 m west of IDEM's and 146 m from the run) with the receiving stream 'Unnamed Ditch to Durkee's Run to Wabash River', and its chapter 3 (evaluation of alternatives) says CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record; Durkees Run (durkees-run-in) is the first modeled water downstream, and the tie is to it",
+   "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-12-07)",
+   "replaced_match": {
+    "water_slug": "durkees-run-in",
+    "water_name": "Durkees Run",
+    "match": "geometry",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 1,
+    "water_match": "point: 'Unnamed Tributary': not a water name; the water record at the outfall's point (1 m; snapped within 150 m); Durkees Run (durkees-run-in, hand record, NHD high resolution), 1 m from the point"
+   },
+   "distance_from": [
+    40.39861100000007,
+    -86.87944399999998
+   ]
   },
   {
    "npdes_permit": "IN0032468",
@@ -41988,12 +42002,12 @@
     "note": "the same row without the plant's point"
    },
    "no_point_reason": "EPA's national CSO inventory gives only the treatment plant's point for this outfall, and no source found places it (read 2026-11-15): IDEM's CSO outfall layer (https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/CSO_Locations_Map_WFL1/FeatureServer/0) lists thirteen Lafayette points, none 022; EPA's map of active combined sewer outfalls (https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Combined_Sewer_Overflows/FeatureServer/0) lists ten outfalls for this permit, not 022; ECHO's NPDES outfall layer (https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/oeca__echo__npdes_facilities_outfalls/FeatureServer/0) lists seventeen features, not 022 (ECHO's effluent service lists feature 022's monitoring, without a location). No point is used.",
-   "water_slug": "unnamed-stream-near-fairfield-in",
-   "water_name": "Unnamed stream near Fairfield",
+   "water_slug": "durkees-run-in",
+   "water_name": "Durkees Run",
    "water_kind": "stream",
    "distance_m": null,
    "match": "name_only",
-   "water_match": "NHD builder: no receiving-water text; no receiving-water name; the NHD builder's water for this outfall (NLDI position COMID 10204849 (80 m): an unnamed NHDPlus flowline with no named water within 50 km downstream); Unnamed stream near Fairfield (unnamed-stream-near-fairfield-in, NHDPlus V2.1 record), no point",
+   "water_match": "NHD builder: no receiving-water text; no receiving-water name; the NHD builder's water for this outfall (NLDI position COMID 10204849 (80 m): an unnamed NHDPlus flowline with no named water within 50 km downstream); Durkees Run (durkees-run-in, hand record, NHD high resolution), no point",
    "water_matched_by": "ingest.outfall_waters (2026-12-07)"
   },
   {
