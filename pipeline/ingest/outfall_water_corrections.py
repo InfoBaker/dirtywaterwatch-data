@@ -47,6 +47,9 @@ BY = "data/outfall-water-corrections.json (hand correction"
 BEFORE_FIELDS = ("water_kind", "distance_m", "water_match", "no_water_reason")
 WHY_RETIED = "the permit names another water, which has its own record at the point"
 WHY_NO_WATER = "the row had no water record; the receiving water the permit names has one"
+# the row's tie was already the entry's water (a rebuilt row the registry pass tied to it again before the file was
+# applied: NEORSD's seven rows, 2026-12-07): the correction keeps the water and gives the permit's statement as the basis
+WHY_AGREES = "the tie was already the water the permit names; the correction gives the permit's statement as its basis"
 _LOADED: dict = {}
 TIE_M = 400                 # a tie by distance: the record lies within this of the row's point
 # rule "permit_states" (untraced-outfall fixes 2026-11-28, Euclid's 'Lake Erie via storm sewer'): the permit itself
@@ -247,11 +250,17 @@ def entry_problems(c: dict) -> list[str]:
 
 
 def written(o: dict, c: dict) -> dict:
-    """The fields an entry writes onto its row."""
+    """The fields an entry writes onto its row. replaced_match, the tie the correction replaced, says why (`why`):
+    the row had no water (WHY_NO_WATER), its tie was another water (WHY_RETIED), or its tie was the entry's own water
+    already (WHY_AGREES: a rebuilt row the registry pass tied to the permit's water before the file was applied; the
+    correction keeps the water and its citation)."""
     before = o.get("replaced_match")
     if not is_hand(o) or not before:
-        before = {"water_slug": o.get("water_slug"), "water_name": o.get("water_name"), "match": o.get("match"),
-                  "by": o.get("water_matched_by"), "why": WHY_RETIED if o.get("water_slug") else WHY_NO_WATER,
+        slug = o.get("water_slug")
+        why = (WHY_NO_WATER if not slug else
+               WHY_AGREES if not is_hand(o) and slug == c["water_slug"] else WHY_RETIED)
+        before = {"water_slug": slug, "water_name": o.get("water_name"), "match": o.get("match"),
+                  "by": o.get("water_matched_by"), "why": why,
                   **{f: o[f] for f in BEFORE_FIELDS if o.get(f) is not None}}
     out = {"water_slug": c["water_slug"], "water_name": c["water_name"], "water_kind": c["water_kind"],
            "distance_m": c["distance_m"], "match": PERMIT_MATCH if c.get("rule") == PERMIT_STATES else "geometry+name",

@@ -425,3 +425,55 @@ def test_a_qualified_name_in_the_permits_phrase_is_another_water():
     assert H.entry_problems(_euclid(**rouge, permit_text=text, basis=f"is '{text}'")) == []      # the same words reordered
     assert H.entry_problems(_euclid(**rouge, permit_text="Lower Rouge River", basis="is 'Lower Rouge River'"))
     assert H.entry_problems(_euclid(**rouge, permit_text="Rouge Park drain", basis="is 'Rouge Park drain'"))
+
+
+# ---------------------------------------------------------------- a correction that agrees with the matcher
+# (ties follow-ups 2026-12-07: a rebuilt NEORSD row the registry pass tied to the entry's own water was recorded as
+# "the permit names another water")
+
+def test_a_correction_of_a_row_already_on_its_water_is_recorded_as_agreeing():
+    tied = _no_water_row(npdes_permit="OH0043991", outfall="211", receiving_water_echo="Nine Mile Creek",
+                         water_slug="ninemile-creek-cleveland-oh", water_name="Ninemile Creek", water_kind="stream",
+                         distance_m=9, match="geometry", water_matched_by="ingest.outfall_waters (2026-12-07)",
+                         water_match="name: its receiving water 'Nine Mile Creek' by name; Ninemile Creek, 9 m")
+    tied.pop("no_water_reason")
+    rows = [tied]
+    assert H.apply_rows("outfalls-oh.json", rows, [_ninemile()]) == []
+    o = rows[0]
+    rm = o["replaced_match"]
+    assert rm["why"] == H.WHY_AGREES and "another water" not in rm["why"]
+    assert rm["water_slug"] == o["water_slug"] == "ninemile-creek-cleveland-oh"
+    assert rm["by"] == "ingest.outfall_waters (2026-12-07)" and rm["match"] == "geometry" and rm["distance_m"] == 9
+    # the tie and the citation are the entry's, as for any correction
+    assert o["water_match"] == "hand correction: " + _ninemile()["basis"] and H.is_hand(o) and o["distance_m"] == 10
+    assert H.check("outfalls-oh.json", rows, [_ninemile()]) == []
+    # a row on another water, and one with none, keep their wording
+    rows = [_matchers_row()]
+    H.apply_rows("outfalls-new-england.json", rows, [_entry()])
+    assert rows[0]["replaced_match"]["why"] == H.WHY_RETIED
+    rows = [_no_water_row(npdes_permit="OH0043991", outfall="211", receiving_water_echo="Nine Mile Creek")]
+    H.apply_rows("outfalls-oh.json", rows, [_ninemile()])
+    assert rows[0]["replaced_match"]["why"] == H.WHY_NO_WATER
+
+
+def test_a_corrected_rows_replaced_match_says_agreeing_exactly_when_it_was_the_same_water():
+    """Every committed hand row: replaced_match on the row's own water says the tie agreed, on another water that the
+    permit names another, with none that the row had none. NEORSD's seven rows (data/outfalls-oh.json's entries) agree:
+    the rebuild of 2026-12-07 tied them to the entries' waters before the file was applied."""
+    agreeing = set()
+    for path in sorted(DATA.glob("outfalls-*.json")):
+        d = json.loads(path.read_text())
+        for o in d["outfalls"] if isinstance(d, dict) else d:
+            rm = o.get("replaced_match")
+            if not H.is_hand(o) or not rm:
+                continue
+            k = (path.name, o["npdes_permit"], o["outfall"])
+            if not rm.get("water_slug"):
+                assert rm["why"] == H.WHY_NO_WATER, k
+            elif rm["water_slug"] == o["water_slug"]:
+                assert rm["why"] == H.WHY_AGREES, k
+                agreeing.add(k)
+            else:
+                assert rm["why"] == H.WHY_RETIED, k
+    seven = {("outfalls-oh.json", c["npdes_permit"], c["outfall"]) for c in H.load() if c["file"] == "outfalls-oh.json"}
+    assert len(seven) == 7 and agreeing == seven

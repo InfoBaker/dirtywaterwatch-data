@@ -251,7 +251,7 @@
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
    "water_match": "name: its receiving water 'Eagle Creek-Auglaize River' by name; Auglaize River (auglaize-river-oh, openboatlaunch), 615 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-11-17)",
+   "water_matched_by": "ingest.outfall_waters (2026-12-07)",
    "source_url": "https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
    "source_receiving_water": "Auglaize River",
    "source_basis": "Ohio EPA permit 2PD00013*VD, Part II E, pages 26-27, identifies the permitted discharge station and receiving stream; this outfall is assigned to Auglaize River.",
@@ -1000,7 +1000,7 @@
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
    "water_match": "name: its receiving water 'Auglaize River' by name; Auglaize River (auglaize-river-oh, openboatlaunch), 461 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-11-17)",
+   "water_matched_by": "ingest.outfall_waters (2026-12-07)",
    "source_url": "https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
    "source_receiving_water": "Auglaize River",
    "source_basis": "Ohio EPA permit 2PD00013*VD, Part II E, pages 26-27, identifies the permitted discharge station and receiving stream; this outfall is assigned to Auglaize River.",
@@ -1165,7 +1165,7 @@
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
    "water_match": "name: its receiving water 'Maumee River' by name; Maumee River (maumee-river-oh, openboatlaunch), 440 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-11-17)",
+   "water_matched_by": "ingest.outfall_waters (2026-12-07)",
    "source_url": "https://dam.assets.ohio.gov/image/upload/epa.ohio.gov/Portals/35/permits/doc/2PD00013.pdf",
    "source_receiving_water": "Maumee River",
    "source_basis": "Ohio EPA permit 2PD00013*VD, Part II E, pages 26-27, identifies the permitted discharge station and receiving stream; this outfall is assigned to Maumee River.",
@@ -1877,7 +1877,7 @@
    "coords_from": "permitted_feature",
    "receiving_water_source": null,
    "water_match": "NHD builder: no receiving-water text; no receiving-water name; the NHD builder's water for this outfall (NLDI position COMID 15609886 (53 m): GNIS 'Pipe Creek' (1044494)); Pipe Creek (pipe-creek-oh, NHDPlus V2.1 record), 69 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-11-17)",
+   "water_matched_by": "ingest.outfall_waters (2026-12-07)",
    "source_url": "https://www.cityofsandusky.com/Documents/Public%20Works/CSO%20Events/2026/2026%20Annual%20Notice%20for%20Combined%20Sewer%20Overflows.pdf?t=202601270959430",
    "source_receiving_water": "Pipe Creek",
    "source_basis": "City of Sandusky 2026 annual notice, CSO discharge points table, page 4, names Pipe Creek / Sandusky Bay for this outfall.",
@@ -2447,7 +2447,7 @@
    "coords_from": "permitted_feature",
    "receiving_water_source": "auto",
    "water_match": "name: its receiving water 'Euclid Creek' by name; Euclid Creek (euclid-creek-oh, NHDPlus V2.1 record), 596 m from the point",
-   "water_matched_by": "ingest.outfall_waters (2026-11-17)",
+   "water_matched_by": "ingest.outfall_waters (2026-12-07)",
    "public_access_area": "None",
    "discharge_location": "Under Euclid Avenue Bridge (Private)",
    "source_record_id": "46300",
@@ -4417,13 +4417,14 @@
    "water_match": "hand correction: the permit's receiving water in NEORSD's CSO alerts map (https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/), the operator's list for permit OH0043991 is 'Spring Creek'; Spring Creek (spring-creek-oh), the record built for it from the USGS NHD high-resolution line at the outfall (waters follow-up 2026-11-28), lies 0 m from the row's point; the row had no water record",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: no record named 'Spring Creek' in OH",
-    "no_water_reason": "no record named 'Spring Creek' in OH"
+    "water_slug": "spring-creek-oh",
+    "water_name": "Spring Creek",
+    "match": "geometry+name",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 0,
+    "water_match": "name: its receiving water 'Spring Creek' by name; Spring Creek (spring-creek-oh, hand record, NHD high resolution), 0 m from the point"
    }
   },
   {
@@ -6274,13 +6275,14 @@
    "water_match": "hand correction: the permit's receiving water for outfall 211 on NEORSD's CSO notification map is 'Nine Mile Creek'; Ninemile Creek (ninemile-creek-cleveland-oh, USGS NHD high-resolution GNIS 1066864, built 2026-11-28) lies 9 m from the map's point; the row had no water (the only Ninemile Creek record then was near Loramie, Shelby County); EPA's copy of the outfall in data/outfalls-us.json gives no receiving water and is corrected with it",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: the NHD builder's records for 'Nine Mile Creek' (ninemile-creek-oh) lie elsewhere in the state",
-    "no_water_reason": "the NHD builder's records for 'Nine Mile Creek' (ninemile-creek-oh) lie elsewhere in the state"
+    "water_slug": "ninemile-creek-cleveland-oh",
+    "water_name": "Ninemile Creek",
+    "match": "geometry",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 9,
+    "water_match": "name: its receiving water 'Nine Mile Creek' by name; Ninemile Creek (ninemile-creek-cleveland-oh, NHDPlus V2.1 record), 9 m from the point"
    }
   },
   {
@@ -6327,13 +6329,14 @@
    "water_match": "hand correction: the permit's receiving water for outfall 212 on NEORSD's CSO notification map is 'Nine Mile Creek'; Ninemile Creek (ninemile-creek-cleveland-oh, USGS NHD high-resolution GNIS 1066864, built 2026-11-28) lies 2 m from the map's point; the row had no water (the only Ninemile Creek record then was near Loramie, Shelby County); EPA's copy of the outfall in data/outfalls-us.json gives no receiving water and is corrected with it",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: the NHD builder's records for 'Nine Mile Creek' (ninemile-creek-oh) lie elsewhere in the state",
-    "no_water_reason": "the NHD builder's records for 'Nine Mile Creek' (ninemile-creek-oh) lie elsewhere in the state"
+    "water_slug": "ninemile-creek-cleveland-oh",
+    "water_name": "Ninemile Creek",
+    "match": "geometry",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 2,
+    "water_match": "name: its receiving water 'Nine Mile Creek' by name; Ninemile Creek (ninemile-creek-cleveland-oh, NHDPlus V2.1 record), 2 m from the point"
    }
   },
   {
@@ -6998,13 +7001,14 @@
    "water_match": "hand correction: the permit's receiving water in NEORSD's CSO alerts map (https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/), the operator's list for permit OH0043991 is 'Shaw Brook'; Shaw Brook (shaw-brook-oh), the record built for it from the USGS NHD high-resolution line at the outfall (waters follow-up 2026-11-28), lies 49 m from the row's point; the row had no water record",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: no record named 'Shaw Brook' in OH",
-    "no_water_reason": "no record named 'Shaw Brook' in OH"
+    "water_slug": "shaw-brook-oh",
+    "water_name": "Shaw Brook",
+    "match": "geometry+name",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 49,
+    "water_match": "name: its receiving water 'Shaw Brook' by name; Shaw Brook (shaw-brook-oh, hand record, NHD high resolution), 49 m from the point"
    }
   },
   {
@@ -7491,13 +7495,14 @@
    "water_match": "hand correction: the permit's receiving water in NEORSD's CSO alerts map (https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/), the operator's list for permit OH0043991 is 'Wolf Creek'; Wolf Creek (wolf-creek-garfield-heights-oh), the record built for it from the USGS NHD high-resolution line at the outfall (waters follow-up 2026-11-28), lies 6 m from the row's point; the row had no water record",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: the NHD builder's records for 'Wolf Creek' (wolf-creek-oh, wolf-creek-perry-oh, wolf-creek-norton-oh) lie elsewhere in the state",
-    "no_water_reason": "the NHD builder's records for 'Wolf Creek' (wolf-creek-oh, wolf-creek-perry-oh, wolf-creek-norton-oh) lie elsewhere in the state"
+    "water_slug": "wolf-creek-garfield-heights-oh",
+    "water_name": "Wolf Creek",
+    "match": "geometry+name",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 6,
+    "water_match": "name: its receiving water 'Wolf Creek' by name; Wolf Creek (wolf-creek-garfield-heights-oh, hand record, NHD high resolution), 6 m from the point"
    }
   },
   {
@@ -7721,13 +7726,14 @@
    "water_match": "hand correction: the permit's receiving water in NEORSD's CSO alerts map (https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/), the operator's list for permit OH0043991 is 'Green Creek'; Green Creek (green-creek-oh), the record built for it from the USGS NHD high-resolution line at the outfall (waters follow-up 2026-11-28), lies 15 m from the row's point; the row had no water record",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: no record named 'Green Creek' in OH",
-    "no_water_reason": "no record named 'Green Creek' in OH"
+    "water_slug": "green-creek-oh",
+    "water_name": "Green Creek",
+    "match": "geometry+name",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 15,
+    "water_match": "name: its receiving water 'Green Creek' by name; Green Creek (green-creek-oh, hand record, NHD high resolution), 15 m from the point"
    }
   },
   {
@@ -7774,13 +7780,14 @@
    "water_match": "hand correction: the permit's receiving water in NEORSD's CSO alerts map (https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/), the operator's list for permit OH0043991 is 'Spring Creek'; Spring Creek (spring-creek-oh), the record built for it from the USGS NHD high-resolution line at the outfall (waters follow-up 2026-11-28), lies 3 m from the row's point; the row had no water record",
    "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-11-28)",
    "replaced_match": {
-    "water_slug": null,
-    "water_name": null,
-    "match": "none",
-    "by": "ingest.outfall_waters (2026-11-17)",
-    "why": "the row had no water record; the receiving water the permit names has one",
-    "water_match": "none: no record named 'Spring Creek' in OH",
-    "no_water_reason": "no record named 'Spring Creek' in OH"
+    "water_slug": "spring-creek-oh",
+    "water_name": "Spring Creek",
+    "match": "geometry+name",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the tie was already the water the permit names; the correction gives the permit's statement as its basis",
+    "water_kind": "stream",
+    "distance_m": 3,
+    "water_match": "name: its receiving water 'Spring Creek' by name; Spring Creek (spring-creek-oh, hand record, NHD high resolution), 3 m from the point"
    }
   },
   {

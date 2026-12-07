@@ -260,3 +260,124 @@ def test_a_point_counts_each_outfall_once_for_the_collapsed_flag():
     assert both[("IN0000011", 40.1235, -86.6543)] == 2 and ("IN0000011", 40.2, -86.7) not in both
     assert OW.shared_points([moved], echo=True)[("IN0000011", 40.2, -86.7)] == 1
     assert OW.Matcher.diagnose(SimpleNamespace(in_state=lambda o: (True, 0)), idem, both)["collapsed"]
+
+
+# ---------------------------------------------------------------- ties from the operator's or the permit's own source
+# (ties follow-ups 2026-12-07: the Ohio ties step stopped on the city source crosswalk's rows, KeyError 'why')
+
+def _crosswalk_row(**kw):
+    """A row as Ohio's city source crosswalk (2026-11-28) left it: the city's water, the source's address and words, and
+    the matcher's earlier tie in replaced_match with no 'why' (synthetic permit and address)."""
+    o = {"npdes_permit": "OH0000099", "outfall": "004", "state": "OH", "receiving_water_echo": None,
+         "lat": 41.45, "lon": -82.69, "water_slug": "sandusky-bay-oh", "water_name": "Sandusky Bay", "water_kind": "bay",
+         "distance_m": None, "match": "permit_stated", "water_match": "The city's annual notice names Sandusky Bay.",
+         "water_matched_by": "City source crosswalk, 2026-11-28",
+         "replaced_match": {"water_slug": "lake-erie-oh", "water_name": "Lake Erie",
+                            "water_match": "EPA's point lies 134 m from Lake Erie", "no_water_reason": None,
+                            "water_matched_by": "scripts/match_outfalls.py (2026-11-01)"},
+         "source_url": "https://example.org/annual-cso-notice.pdf", "source_receiving_water": "Sandusky Bay",
+         "source_basis": "The city's annual notice names Sandusky Bay."}
+    o.update(kw)
+    return o
+
+
+def _no_match(calls):
+    """A matcher that records the rows it is asked to match and finds nothing."""
+    return SimpleNamespace(diagnose=lambda o, shared: calls.append(o["outfall"]) or {},
+                           match=lambda o, flags=None: {"reason": "no record"}, source_of=lambda s: None,
+                           canon=lambda s: s, waters={})
+
+
+def test_a_tie_from_the_operators_own_source_is_kept_as_it_is():
+    import copy
+    from collections import defaultdict
+    rows = [_crosswalk_row(),
+            _crosswalk_row(outfall="023", water_slug=None, water_name=None, water_kind=None, match="none",
+                           water_match="none: the permit names a ravine with no water record yet",
+                           no_water_reason="the permit names a ravine with no water record yet"),
+            # Lima's form: water_source_url, match 'source', the earlier tie in previous_water
+            {"npdes_permit": "OH0000098", "outfall": "016", "state": "OH", "receiving_water_echo": "Ottawa River",
+             "lat": 40.75, "lon": -84.11, "water_slug": "pike-run-oh", "water_name": "Pike Run Ditch", "match": "source",
+             "water_matched_by": "City of Lima CSO form, read 2026-11-28",
+             "water_source_url": "https://example.org/supplemental-cso-form.pdf"}]
+    keep = copy.deepcopy(rows)
+    counts, diag, calls = defaultdict(Counter), [], []
+    for o in rows:
+        assert OW.source_tie(o)
+        OW.match_cso_row(_no_match(calls), "outfalls-oh.json", o, Counter(), diag, counts, state_build=True)
+        OW.match_plant_row(_no_match(calls), o, counts, diag, state_build=True)
+    assert rows == keep and calls == [] and diag == []
+    assert counts["OH"]["kept: the operator's or the permit's own source"] == 6
+
+
+def test_a_builders_own_address_or_a_pipeline_tie_is_not_a_source_tie():
+    """A builder's source_url is the row's source (NEORSD's map layer), not its water's; a tie by this pass, the
+    matcher, a gate script or the hand corrections file is matched as before."""
+    neorsd = {"npdes_permit": "OH0000097", "outfall": "211", "state": "OH", "receiving_water_echo": "Nine Mile Creek",
+              "source_url": "https://example.org/MapServer/5"}
+    assert not OW.source_tie(neorsd)
+    assert not OW.source_tie(dict(neorsd, water_matched_by="ingest.outfall_waters (2026-12-07)"))
+    for by in ("ingest.outfall_waters (2026-11-17)", "scripts/match_outfalls.py (2026-11-01)",
+               "scripts/wa_gate_ties.py (WA go-live gates)", "data/outfall-water-corrections.json (hand correction, 2026-11-28)"):
+        assert not OW.source_tie(_crosswalk_row(water_matched_by=by)), by
+    assert not OW.source_tie(_crosswalk_row(source_receiving_water=None))     # the source names no water
+    assert not OW.source_tie(_crosswalk_row(source_url="example.org/notice.pdf"))
+
+
+def test_a_replaced_match_this_pass_did_not_write_does_not_stop_it():
+    """A row matched again whose replaced_match has no 'why' (another step's record, not a name-only match this pass
+    replaced) is matched without a KeyError, its record left as it stands and not described as match_outfalls'."""
+    from collections import defaultdict
+    o = _crosswalk_row(water_matched_by="ingest.outfall_waters (2026-11-17)", source_url=None)
+    before = dict(o["replaced_match"])
+    counts, diag, calls = defaultdict(Counter), [], []
+    OW.match_cso_row(_no_match(calls), "outfalls-oh.json", o, Counter(), diag, counts, state_build=True)
+    assert calls == ["004"] and o["water_slug"] is None and o["no_water_reason"] == "no record"
+    assert o["replaced_match"] == before and "replaces" not in o["water_match"]
+    assert counts["OH"]["without a water from match_outfalls.py"] == 1
+
+
+def test_the_committed_source_ties_are_ohios_city_rows_and_nothing_else_lacks_a_why():
+    """The rows a pass keeps as the operator's own source are Ohio's 20 crosswalk rows (Euclid, Defiance, Sandusky; 18
+    tied, 2 with a stated reason) and Lima's 2; every other row's replaced_match says why (this pass and the hand
+    corrections write one)."""
+    kept, no_why = Counter(), []
+    for path in sorted(DATA_DIR.glob("outfalls-*.json")):
+        d = json.loads(path.read_text())
+        for o in d["outfalls"] if isinstance(d, dict) else d:
+            if OW.source_tie(o):
+                kept[(path.name, o["npdes_permit"], o["water_matched_by"], bool(o.get("water_slug")))] += 1
+            elif o.get("replaced_match") and not o["replaced_match"].get("why"):
+                no_why.append((path.name, o["npdes_permit"], o.get("outfall")))
+    assert no_why == []
+    assert kept == {("outfalls-oh.json", "OH0031062", "City source crosswalk, 2026-11-28", True): 3,
+                    ("outfalls-oh.json", "OH0031062", "City source crosswalk, 2026-11-28", False): 2,
+                    ("outfalls-oh.json", "OH0024899", "City source crosswalk, 2026-11-28", True): 2,
+                    ("outfalls-oh.json", "OH0027332", "City source crosswalk, 2026-11-28", True): 13,
+                    ("outfalls-oh.json", "OH0026069", "City of Lima CSO form, read 2026-11-28", True): 2}
+
+
+def test_a_state_pass_keeps_the_final_newline_of_a_state_builders_file(tmp_path, monkeypatch):
+    """--state writes data/outfalls-<st>.json in its builder's format: indent 1 and, when the file had one, its final
+    newline (data/outfalls-oh.json; the pass dropped it). Kept source rows stay as they are."""
+    from ingest import outfall_water_corrections as HAND
+    oh = {"source": "synthetic", "outfalls": [_crosswalk_row(),
+                                              {"npdes_permit": "OH0000096", "outfall": "001", "state": "OH",
+                                               "receiving_water_echo": "Nowhere Creek", "lat": 41.0, "lon": -82.0}]}
+    (tmp_path / "outfalls-oh.json").write_text(json.dumps(oh, indent=1) + "\n")
+    (tmp_path / "outfalls-us.json").write_text(json.dumps({"outfalls": []}, indent=1))
+    (tmp_path / OW.PLANTS_FILE).write_text(OW.dumps_plants({"outfalls": []}))
+    calls = []
+    monkeypatch.setattr(OW, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(OW, "BUILD_DIR", tmp_path / "build")
+    monkeypatch.setattr(OW, "Matcher", lambda offline=False, states=None: _no_match(calls))
+    monkeypatch.setattr(HAND, "_default", lambda: [])
+    s = OW.run_state(["OH"])
+    text = (tmp_path / "outfalls-oh.json").read_text()
+    assert s["files_written"] == ["outfalls-oh.json"] and calls == ["001"]
+    assert text.endswith("}\n") and not text.endswith("\n\n")
+    rows = json.loads(text)["outfalls"]
+    assert rows[0] == _crosswalk_row() and rows[1]["no_water_reason"] == "no record"
+    (tmp_path / "outfalls-oh.json").write_text(json.dumps(oh, indent=1))     # a file with no final newline gets none
+    OW.run_state(["OH"])
+    assert (tmp_path / "outfalls-oh.json").read_text().endswith("}")
