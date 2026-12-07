@@ -20,15 +20,12 @@ Records (a map of what is in effect, read as a snapshot)
   - A row no longer on a map the module could read is lifted at that read (advisory_lifted, ended_at the read,
     raw.ended_at_precision 'poll'), an upper bound, not DEP's lift time. A layer that answers with an error makes the
     run ok=False: the records are kept and nothing is lifted; so does a layer that answers only part of its rows
-    (exceededTransferLimit). The Advisory text is cut before it is saved anywhere (scrub_advisory: common.scrub_text,
-    then every street house number, then every sentence naming who reported, sampled or can be called, or still
-    holding an address in any case or a label such as 'Reporter:', or a title before a name ('Lt.', 'Sgt.', 'Officer',
-    found before the text is split into sentences), or a name followed by what a person did ('... sampled the
-    bloom') (ingest.wv_la_privacy); text that cannot be cut to the advice alone is withheld).
+    (exceededTransferLimit). The Advisory text is kept as DEP writes it (decision 57; scrub_advisory leaves it as
+    written).
   - Placement by the agency's own geometry only: the marker is a point's position, the point half way along a
-    segment, or an interior point of an area (never a vertex mean, which can fall outside a concave area), rounded to
-    three decimals (coord_source 'agency_layer'); raw.geometry_kind and raw.marker_basis say which. DEP's segment or
-    area itself is kept in raw.agency_extent (GeoJSON, three decimals); the status build places the advisory on every
+    segment, or an interior point of an area (never a vertex mean, which can fall outside a concave area), at DEP's
+    precision (coord_source 'agency_layer'); raw.geometry_kind and raw.marker_basis say which. DEP's segment or
+    area itself is kept in raw.agency_extent (GeoJSON, DEP's coordinates); the status build places the advisory on every
     water that extent crosses (an area cut by each water's outline, holes kept; a line within about 130 m), each
     affected piece of a water by its own point, so one area over two lakes places both and two separate pieces of
     one river are two markers (build/status.py extent_hits); each water's colour follows the whole-water and river
@@ -100,7 +97,7 @@ def place(kind: str, g: dict) -> tuple[float | None, float | None, dict | None]:
     """(lat, lon, extent): the marker and DEP's own extent. A point is itself; a segment's marker lies on the line,
     half way along it; an area's marker is an interior point of the polygon (shapely representative_point: inside
     a concave shape, outside its holes, on one part of a multipart area), never the vertex mean, which can fall
-    outside. The extent is DEP's geometry as GeoJSON, every coordinate rounded to three decimals, kept for the
+    outside. The extent is DEP's geometry as GeoJSON, its coordinates as DEP gives them, kept for the
     placement of the advisory's whole stretch or area (raw.agency_extent)."""
     from shapely.geometry import mapping
     try:

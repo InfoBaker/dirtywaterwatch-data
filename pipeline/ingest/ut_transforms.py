@@ -6,7 +6,8 @@ layer 0): the log of the Division of Environmental Response and Remediation's sp
 officers since 1991, one row per incident with a point, edited daily. 8,980 rows on 2026-11-07, every kind of spill.
   - The sewage rows. The layer has no type field: its SITEDESC is the one value "Environmental Incidents" on every row,
     and the incident summary (the only field that says what was released, how much and where it went) carries staff
-    names, callers and private addresses and is never requested. A row is a sewage report when its title
+    names, callers and private addresses; it is requested and kept in raw.row with every other field (decision 57),
+    and the record is built from the title. A row is a sewage report when its title
     (Title_EventName) names sewage by the words of SEWAGE_WORDS and none of NOT_SEWAGE (the fetch block's filter,
     which keeps the same two lists, so only those rows reach data/raw/). The 2026-11-08 fetch: 8,980 rows; 435 titles
     name sewage words; 387 kept as sewage reports; 48 dropped (NOT_SEWAGE: 30 industrial, process or trade wastewater,
@@ -37,13 +38,10 @@ officers since 1991, one row per incident with a point, edited daily. 8,980 rows
     so the status build places a row from its point; a water named in the title (WATER_IN_TITLE: "Sewage Release to Bear
     Lake", "Sewage in Gordon Creek") is the row's waterbody_text, matched by name within the status build's distance
     guard. The layer gives no operator or permit; a row is never tied to a plant by its town.
-  - Privacy: only the safe fields are requested (Id, DERRID, Title_EventName, Nearest_City, County, Date_Discovered,
-    Date_Discovered_For_Filter, SITEDESC, ReportLink and the point, kept to 0.001 degree before anything is saved); a
-    row whose title names a private home, property or septic system (PRIVATE_PLACE) keeps its county only. Never requested: Responsible_Party
-    (businesses and private persons), Address_Location (private addresses), Incident_summary (staff, callers,
-    complainants, addresses), Salesforce_Id and Map_Label. The title gets the strict scrub (owners' and residents' names
-    and house numbers cut), and a title that is only a person's or a family business's name ("X and Y's Vacuum Truck")
-    is cut to the words after it (PERSON_TITLE).
+  - Published fields (decision 57, 2026-11-25): every field of the layer is requested and kept in raw.row as DEQ gives
+    it (Responsible_Party, Address_Location, Incident_summary, the UTM Northing and Easting included); the point and
+    the title are DEQ's, a row about a private home or septic system included. The block's round_coords and strict
+    scrub shape only the record id's key row (identity_compat.key_row).
   - ut_incidents_post links a row to EPA's eRule report of the same overflow (the echo-sewer-overflow feed's events
     file, run before the generic blocks): a Utah permit's report that began on the same Mountain-time day, or the day
     before, within ECHO_LINK_M (2 km) of the row's point, unless the row is the public's report (which never absorbs nor
@@ -65,7 +63,7 @@ layer 0), one row per monitored site with its current advisory as local health d
   - "Looks Good" and an empty advisory are not records (the block's filter): no current advisory, grey, never clean.
   Advisory_Date is the advisory's date, stored as midnight Mountain time: read as that date (precision day); a row
   without one is dated by its latest sample (Monitored_Date). DWQ's own note on a site is quoted as "DWQ's note".
-  Monitored_Date (the latest sample) is kept in raw._last_monitored. Advisory_Picture (photo links) is never requested.
+  Monitored_Date (the latest sample) is kept in raw._last_monitored. Advisory_Picture (photo links) is kept in raw.row.
 """
 from __future__ import annotations
 
@@ -123,15 +121,9 @@ WATER_IN_TITLE = re.compile(
     r"\b(Lake\s+Powell)\b")
 NOT_A_WATER = re.compile(r"^(?:(?:north|south|west|[nsw]\.?)\s+)?salt\s+lake$|^lake\s+point$", re.I)
 PLACE_WATERS = {"salt lake", "north salt lake", "south salt lake", "west salt lake"}
-# a title that is a person's or family business's name: "First and First's ..." (pre-2013 rows title the party)
-PERSON_TITLE = re.compile(r"^\s*[A-Z][a-z]+(?:\s+(?:and|&)\s+[A-Z][a-z]+)?'s\s+", re.U)
 FILTER_TIME_NOTE = ("the layer's filter time as stored (an epoch, UTC): midnight Eastern time on rows before 2024 (a date "
                     "only); since 2024 the discovery time rounded to the quarter hour, whose UTC date is the layer's "
                     "Date_Discovered")
-# a title naming a private home, property or septic system: the record keeps its county, never the point
-PRIVATE_PLACE = re.compile(r"\bresiden(?:ce|ces|tial)\b|\bprivate\s+property\b|\bon\s+(?:private\s+)?property\b|"
-                           r"\bseptic\s+(?:tank|system|leak|release|failure|malfunction|discharge)s?\b|\bhomes?\b|"
-                           r"\bhouses?\b|\bapartments?\b|\b(?:back)?yard\b", re.I)
 ECHO_FILE = EVENTS_DIR / "echo-sewer-overflow.json"
 ECHO_LINK_M = 2_000
 STARTED_BASIS = ("started_at is the Mountain-time day the incident was discovered: the earlier of the layer's "

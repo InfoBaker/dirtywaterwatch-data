@@ -36,7 +36,9 @@ Steps
 4. Match and write: every parsed event against every row of the permit the form gives (tn_sewerof.match_events, one
    each way; a form whose permit differs from TDEC's index is matched under the form's own permit, the index's kept
    as permit_in_index), and the table: {key: [lat, lon, water index, start time, end, reached, document id, k, n,
-   (point as written and why it was refused, only when it was)]} with the points at three decimals, plus counts.
+   (point as written and why it was refused, only when it was)]} with the points as the forms give them (decision
+   57; --table-only builds the table again from the state, so a table written with three decimals before 2026-12-07
+   takes the forms' precision without a new download), plus counts.
    Rows matched by an earlier run stay as long as their event is in the state.
 
 Bytes: each document is about 260 KB (2026 forms; 2021 to 2024 forms about 60 KB); a run's bytes are the answers'

@@ -34,8 +34,8 @@ Event Address, Event City. Dates only; no coordinates; no receiving water; no ro
     report to TDEC, the per-event Sewer Overflow form (the copy of record), has been read and tied to the row
     (data/reference/tn-tdec-sewerof.json, built by scripts/tn_tdec_sewerof.py; ingest/tn_sewerof.py), the post hook
     tn_tdec_sewerof adds the form's receiving water (the segment's own water as waterbody_text, TDEC's words and
-    segment id in raw), the operator's point (a source point, raw._place_from_operator_coords tier 1, three
-    decimals), the times of day and the answer "reached water": the status build places the row by the water it
+    segment id in raw), the operator's point (a source point, raw._place_from_operator_coords tier 1, as the form
+    gives it), the times of day and the answer "reached water": the status build places the row by the water it
     names, else by the point, and a form that answers No (or a release) is placed on no water. Rows without a form
     read stay on no water. A model never supplies a place or a colour.
   - Operator: npdes_permit is Permit No when it is a federal id (TN plus seven digits); state operating permits (SOP-,
@@ -64,9 +64,9 @@ Contact Advisory), and the advisory's dates (HAB_Status_date, HAB_end_date, date
     the bloom (please_enter_the_date_the_algal, a date stored as an epoch: read as the day in the point's zone), with
     raw._basis.started_at saying so.
   - Zone: the county the point lies in (zones.tennessee_zone), as for the overflow table.
-  - Fields: the layer also holds the reporting person's name, phone number and email and the reporter's own
-    description; out_fields does not request them. The point and the water text are kept as TDEC gives them
-    (decision 57); round_coords now shapes only the key row.
+  - Fields: every field of the layer is requested and kept in raw.row as TDEC gives it, the reporting person's name,
+    phone number and email and the reporter's own description included (decision 57). The point and the water text
+    are kept as TDEC gives them; round_coords shapes only the key row (identity_compat.key_row).
 """
 from __future__ import annotations
 

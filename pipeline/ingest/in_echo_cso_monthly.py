@@ -48,7 +48,7 @@ Revisions and history (Astra review 2026-11-14)
   filing a discharge, make a discharge month in dispute whatever order they arrive in (raw.conflicts, the figures
   in conflict unknown, no volume counted); latest_month_by_outfall is recomputed from the evidence of every run
   (reconcile_latest), so an outfall this run did not read keeps its observation. An outfall whose registry point is
-  the treatment plant's (coords_from facility) gets no point (raw.point_note); points are rounded to three decimals.
+  the treatment plant's (coords_from facility) gets no point (raw.point_note); points are the registry's, unrounded.
   raw.parameters gives the chart builder events and hours.
 
 Lag and cadence

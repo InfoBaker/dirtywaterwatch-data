@@ -117,17 +117,17 @@ def test_history_incidents_tells_an_empty_file_from_a_missing_one(monkeypatch, t
     assert S.history_incidents() == set()
 
 
-def test_the_layers_schema_decides_how_a_row_is_read_and_links_never_ask_for_every_field():
+def test_the_layers_schema_decides_how_a_row_is_read_and_links_ask_for_every_field():
     # review 2026-11-16 P1: a Survey123 row lacking a key is still read as a Survey123 row, not as the 2026 layer's
     a = dict(rows()[0][1])
     del a["permit_with_name"]
     recs, _ = S.build([(S.SURVEY_LAYER, a)], FETCHED, [], PERMITS, None, {S.SURVEY_LAYER: "survey123"})
     r = recs[0]
     assert r["started_at"] == "2026-11-12T12:15:00-05:00" and r["status"] == "ongoing" and r["lat"] == 36.095555
-    assert "outFields=*" not in r["source_url"]
+    assert "outFields=*" in r["source_url"]                  # decision 57: the record's link shows every field
     old_rows = S._load_file(str(FIX / "nc_dwr_sso_2026.json"))
     old, _ = S.build(old_rows, FETCHED, [], PERMITS)
-    assert all("outFields=*" not in o["source_url"] for o in old)
+    assert all("outFields=*" in o["source_url"] for o in old)
 
 
 def test_a_layer_whose_later_row_lacks_a_key_field_is_not_read_and_held_records_stay(monkeypatch, tmp_path):
@@ -198,14 +198,12 @@ def test_backfill_does_not_ignore_an_unresolved_retained_candidate():
     assert h[0]["duplicate_of"] is None
 
 
-def test_only_safe_fields_are_requested_kept_and_linked():
-    for f in ("owner", "submitter_name", "submitter", "submitter_id", "reporter", "reporter_id", "Creator", "Editor",
-              "latest_comments", "resolution", "em_43"):
-        assert f not in S.SURVEY_FIELDS
+def test_the_fixture_rows_are_kept_whole_and_linked_with_every_field():
+    # decision 57: SURVEY_FIELDS are the fields the record reads; the layer is asked for every field ("*")
     recs, _ = records()
     for r in recs.values():
         assert set(k for k in r["raw"] if not k.startswith("_")) <= set(S.SURVEY_FIELDS) | {"reached_water"}
-        assert "outFields=*" not in r["source_url"] and "submitter" not in r["source_url"]
+        assert "outFields=*" in r["source_url"]
 
 
 def test_the_layer_is_read_by_its_description_and_all_published_fields(monkeypatch, tmp_path):

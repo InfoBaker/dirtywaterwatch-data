@@ -133,6 +133,7 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
 
 
 def _r3(v):
+    """The registry's coordinate as a float (the name is from when it was rounded to three decimals)."""
     return None if v is None else float(v)
 
 
@@ -186,7 +187,7 @@ def build(cache: dict, outlets: dict[str, dict[str, dict]]) -> tuple[list[dict],
                     outfall_id=outlet, waterbody_text=(reg or {}).get("receiving_water_echo"),
                     water_slugs=[reg["water_slug"]] if reg and reg.get("water_slug") else [],
                     water_match="outfall_registry" if reg and reg.get("water_slug") else "none",
-                    # a report's point is rounded to three decimals before any write (the registry keeps its own)
+                    # the registry's point, as the registry gives it (decision 57)
                     lat=_r3((reg or {}).get("lat")), lon=_r3((reg or {}).get("lon")),
                     coord_source="outfall_layer" if reg and reg.get("lat") is not None else None,
                     started_at=first.isoformat(), ended_at=last.isoformat(), time_precision="month",

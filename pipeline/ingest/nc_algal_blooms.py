@@ -69,7 +69,6 @@ FIELDS = ["objectid", "globalid", "incident_id", "report_type", "fish_kill_numbe
           "lab_id"]
 ARCHIVE_FIELDS = ["OBJECTID", "probid", "category", "GlobalID", "CreationDate", "County", "Waterbody", "ApproxArea",
                   "AreaUnits", "Duration", "EventDate", "RO", "Confirmed", "fkCount", "SubmitDate"]
-ROUND = 3
 BASIS = ("A report to NC DEQ of an algal bloom, with DWR's investigation status and public comment; not an advisory. "
          "The point is as published by DWR.")
 ADVICE_RE = re.compile(r"[^.\n]*\b(avoid contact|stay out|keep (children|pets)|prevent children)[^.\n]*\.", re.I)

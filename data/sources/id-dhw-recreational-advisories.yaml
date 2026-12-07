@@ -5,8 +5,8 @@ url: "https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_
 homepage: "https://www.gethealthy.dhw.idaho.gov/recreational-water-health-advisories"
 kind: "arcgis"
 level: "state"
-# Read by ingest/id_deq_cyanohab.py: LocationDiscription, RiskTier, DisplayOnWebsite, Issue, Issue_other, WebNote and
-#   the geometry. The layer's Name, Email, ContactInfo, Creator, Editor and InternalNote fields are never requested.
+# Read by ingest/id_deq_cyanohab.py: every field and the geometry, each row kept as DHW gives it (raw.dhw_layer_row;
+#   decision 57: Name, Email, ContactInfo, Creator, Editor and InternalNote included), the point at DHW's precision.
 #   A Cyanobacterial Bloom row (or one with no Issue) gives a bloom's point; since 2026-11-21 a row with another
 #   Issue that the map shows is a record of its own: Beach Closure as a beach closure, Swimmer's Itch and Other as
 #   beach advisories (data/rules.json beach_reason reads its issue and note). All 16 rows were blooms on 2026-11-21.
@@ -19,7 +19,7 @@ role: "advisories"
 event_types: ["hab_advisory", "beach_closure", "beach_advisory"]
 states: ["ID"]
 access: ["arcgis"]
-access_detail: "Public ArcGIS layer (item 8f6fe24f43d044fc8a9e88aa721f101d); safe fields only."
+access_detail: "Public ArcGIS layer (item 8f6fe24f43d044fc8a9e88aa721f101d); every field requested."
 machine_readable: true
 legal_basis: null
 checked: "2026-11-14"

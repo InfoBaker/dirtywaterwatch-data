@@ -383,12 +383,13 @@ def test_tdecs_repeats_pair_by_volume_and_a_tie_is_left_ambiguous():
     assert m["records_unmatched"] == [] and m["events_unmatched"] == []
 
 
-def test_a_table_row_keeps_three_decimals_and_only_a_point_in_tennessee():
+def test_a_table_row_keeps_the_forms_point_and_only_a_point_in_tennessee():
     waters = []
     e = {"lat": 36.57616567766686, "lon": -86.47758313872636, "water_as_given": "Summers Branch (TN05130206024_0150)",
          "began_date": "2026-11-04", "began_time": "13:30", "ended_date": "2026-11-04", "ended_time": "15:30",
          "reached_water": True, "doc_id": "{326dfcae-e68e-4853-b3bd-c06c4071d717}", "k": 3, "n": 6}
-    assert T.table_entry(e, waters) == [36.576, -86.478, 0, "13:30", "15:30", 1,
+    # decision 57: the operator's point as the form gives it (the table held three decimals before 2026-12-07)
+    assert T.table_entry(e, waters) == [36.57616567766686, -86.47758313872636, 0, "13:30", "15:30", 1,
                                         "326DFCAE-E68E-4853-B3BD-C06C4071D717", 3, 6]
     assert waters == ["Summers Branch (TN05130206024_0150)"]
     e2 = {**e, "lat": 36.5, "lon": 86.4, "ended_date": "2026-11-05", "reached_water": None}
@@ -537,7 +538,7 @@ def test_the_committed_table_is_small_and_holds_no_address():
         lat, lon, widx, start, end, reached, doc_id, k, n = row[:9]
         if len(row) == 10:                                  # the Location as written and why no point was used
             assert lat is None and set(row[9]) == {"as_written", "why"}
-        assert lat is None or (round(lat, 3) == lat and T.point_problem(lat, lon) is None)
+        assert lat is None or T.point_problem(lat, lon) is None     # the form's precision (three decimals before a rebuild)
         assert widx is None or 0 <= widx < len(doc["waters"])
         assert start is None or re.fullmatch(r"\d{2}:\d{2}", start)
         assert end is None or re.fullmatch(r"(\d{4}-\d{2}-\d{2}T)?\d{2}:\d{2}", end)

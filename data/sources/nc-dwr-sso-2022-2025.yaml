@@ -18,7 +18,8 @@ level: "state"
 # History: Sept 2022 to Dec 2025
 # Research notes: end_date equals start_date on every row (not an end time); 240 rows have no start
 #   date; 76 incidents of 2026 are also in the 2026 layer. facility_owner names a few private owners
-#   who are individuals: never ingested by name.
+#   who are individuals: kept in raw as DWR gives it (decision 57); the --backfill saved copy kept a public
+#   body's name only until 2026-12-07.
 cadence: "frozen (read once with --backfill)"
 license: "none stated"
 attribution: "NC DEQ Division of Water Resources"

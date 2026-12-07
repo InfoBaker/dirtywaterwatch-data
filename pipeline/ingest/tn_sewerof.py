@@ -37,7 +37,8 @@ the later submission is kept. Rows and events that nothing tells apart (TDEC's r
 are left unmatched as ambiguous and counted: a wrong match is worse than none.
 
 The table (data/reference/tn-tdec-sewerof.json, written by scripts/tn_tdec_sewerof.py) holds per matched row: the
-point rounded to three decimals, the water text as given (an index into its list of waters), the times, the answer
+point as the form gives it (decision 57: a table built before 2026-12-07 holds it to three decimals until it is built
+again, scripts/tn_tdec_sewerof.py --table-only), the water text as given (an index into its list of waters), the times, the answer
 "reached water", the document id and k of n. The reader (tn_sewerof_join, a post hook of the events block) adds them
 to the record; see apply_entry for the fields.
 """
@@ -647,15 +648,15 @@ def record_key(source_record_id: str) -> str:
 def table_entry(ev: dict, waters: list[str]) -> list:
     """One table row: [lat, lon, water index or None, start "HH:MM" or None, end or None, reached 1/0/None,
     document id, k, n], and a tenth element {"as_written", "why"} only when the form's Location gave no point that is
-    used (read_point, point_problem). The point is rounded to three decimals; the end is "HH:MM" on the start day or
+    used (read_point, point_problem). The point is the form's, as read (decision 57); the end is "HH:MM" on the start day or
     "YYYY-MM-DDTHH:MM"; reached is None where the form did not ask."""
     problem = ev.get("point_problem") if "point_problem" in ev else (
         read_point(ev.get("location_as_written"))[1] if ev.get("lat") is None else None)
     if not problem and ev.get("lat") is not None:
         problem = point_problem(ev.get("lat"), ev.get("lon"))
     ok = not problem and ev.get("lat") is not None
-    lat = round(ev["lat"], 3) if ok else None
-    lon = round(ev["lon"], 3) if ok else None
+    lat = ev["lat"] if ok else None
+    lon = ev["lon"] if ok else None
     widx = None
     if ev.get("water_as_given"):
         if ev["water_as_given"] not in waters:
@@ -683,7 +684,7 @@ def load_table() -> dict:
 
 
 POINT_BASIS = ("Location: the operator's own coordinates on its Sewer Overflow event report to TDEC (the copy of "
-               "record), rounded to three decimals.")
+               "record).")
 FORM_NAME = "TDEC Sewer Overflow event report (MyTDEC Forms, copy of record)"
 
 
@@ -699,7 +700,7 @@ def _local(day: str, hhmm: str, tz: ZoneInfo) -> datetime | None:
 def apply_entry(rec: dict, row: list, waters: list[str]) -> None:
     """Add a table row's fields to a record of the events report, keeping TDEC's table words as they are (raw.row and
     the record's own fields from it stay; what the form adds is said in raw):
-      - the point: lat/lon (three decimals), coord_source "source", raw._place_from_operator_coords (place tier 1,
+      - the point: lat/lon as the table gives them, coord_source "source", raw._place_from_operator_coords (place tier 1,
         method operator_coordinates, its basis), so the status build may place it by the operator's point;
       - waterbody_text: the segment's own water (receiving_water), the words as given in raw._water_text_as_given,
         the segment id in raw.tdec_segment_id;

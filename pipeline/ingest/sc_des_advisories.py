@@ -611,7 +611,7 @@ def swim_records(features: list[dict], prev: dict, now: str) -> tuple[list[dict]
                "layer_title": SWIM_TITLE, "_last_seen_in_source": v.get("last_seen_at"), **_periods(v),
                "_point_extent_only": True, "extent_basis": SWIM_EXTENT,
                "start_basis": SWIM_START_BASIS}
-        raw["point_basis"] = ("DES's point for the site on its \"Swimming Advisory\" layer, rounded to three decimals"
+        raw["point_basis"] = ("DES's point for the site on its \"Swimming Advisory\" layer"
                               if has_pt else "DES's layer gives no usable point for this site: it is listed, not mapped")
         if v.get("ended_at"):
             raw.update(ended_at_precision="poll", end_basis=SWIM_END_BASIS)
