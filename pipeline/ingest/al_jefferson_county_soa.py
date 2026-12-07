@@ -32,10 +32,12 @@ Reading (one GET of the page for its hidden form fields, then form posts of the 
     export with no row for the year (the first days of January) is a read with nothing new.
 
 Records (one sso record per row; the table has no id)
-  - Rows are kept only as safe_row gives them: the street and Downstream Of with every house number removed, the
-    point rounded or withheld (review 2026-11-17 P1-1); the export itself is not saved.
+  - Rows are kept as safe_row gives them: the street and Downstream Of as written (decision 57), the point as the
+    county gives it, or none with the reason when it is not one point in Alabama; the export itself is not saved.
+    Rows saved before 2026-11-25 keep their scrubbed text until their year is read again.
   - source_record_id "<date>T<HHMM or 'day'>:<street key>": the row's date and time and its street, letters and
-    digits with street words in one form (street_key). Rows sharing that key get "~<6 hex>" from their water, reason,
+    digits with street words in one form and the house numbers cut (street_key, a key only, so the ids made before
+    decision 57 stay). Rows sharing that key get "~<6 hex>" from their water, reason,
     point, city and ZIP, matched to the rows held before, so an id does not depend on the export's order
     (assign_ids; review 2026-11-17 P2-5).
   - Every row read is kept in data/build/al-jefferson-county-soa-state.json (the archive); records are rebuilt from it
@@ -53,11 +55,9 @@ Records (one sso record per row; the table has no id)
     (review 2026-11-17 P1-3).
     "NONE" is the county's statement that no waterway was affected: raw.reached_water false with the words, so the
     record is kept and placed on no water. "Downstream Of" is kept as written (raw.downstream_of; "N/A" is dropped).
-  - Point: the MapLink latitude and longitude as the county gives them, rounded to three decimals (about 100 m;
-    coord_precision_m 100), since the point is a street address that may be a home. A point outside Alabama's box,
+  - Point: the MapLink latitude and longitude as the county gives them (decision 57). A point outside Alabama's box,
     or a link that is not one latitude and one longitude, is not used (raw._point_withheld says why).
-  - Location: the street with every house number removed (al_adem_sso.clean_text, then street_only for the numbers
-    it leaves); the city and ZIP as written.
+  - Location: the street, the city and ZIP as written (decision 57).
   - Operator: discharger_id al-jefferson-county (Jefferson County Commission, the federal registry's operator). The
     row does not name the treatment plant or permit, so npdes_permit stays null and raw.operator_permits lists the
     county's permits.
@@ -149,8 +149,11 @@ SUFFIXES = {"ROAD": "RD", "STREET": "ST", "AVENUE": "AVE", "AV": "AVE", "DRIVE":
 
 
 def street_key(v: str | None) -> str:
-    """A comparison key for a scrubbed street: letters and digits, street words in one form ("PINE GROVE ROAD" and
-    "Pine Grove Rd." give "PINEGROVERD"; review 2026-11-17 P2-6)."""
+    """KEY ONLY, never a published field. A comparison key for a street: the house numbers cut (identity_compat.al_street,
+    the scrub as it stood before decision 57), letters and digits, street words in one form ("PINE GROVE ROAD" and
+    "Pine Grove Rd." give "PINEGROVERD"; review 2026-11-17 P2-6). Decision 57 (2026-11-25) publishes the street as
+    written; the key keeps the cut so record ids (public /event/<id>/ addresses) made before it stay the same, for a
+    street saved scrubbed and for the same street read as written (Jefferson County, KUB, Memphis)."""
     from ingest.identity_compat import al_street
     s = (al_street(v) or "").replace(HOUSE_NUMBER_REMOVED, " ").upper()
     words = [SUFFIXES.get(w, w) for w in re.findall(r"[A-Z0-9]+", s)]
@@ -168,7 +171,7 @@ def clock(v: str) -> tuple[int, int] | None:
 
 
 def point(text: str) -> tuple[float | None, float | None, str | None]:
-    """(lat, lon, None) rounded to POINT_DECIMALS, or (None, None, why the point is not used)."""
+    """(lat, lon, None) as the county gives them, or (None, None, why the point is not used)."""
     t = " ".join((text or "").replace("\t", " ").split())
     if not t:
         return None, None, "the row gives no map point"
@@ -262,9 +265,8 @@ def row_hash(r: dict) -> str:
 
 
 def safe_row(r: dict) -> dict:
-    """The row as it is kept (state, ids, records): the street and Downstream Of with every house number removed, the
-    map point rounded to three decimals or withheld with the reason (review 2026-11-17 P1-1: nothing finer is
-    stored)."""
+    """The row as it is kept (state, ids, records): the street and Downstream Of as written, the map point as the county
+    gives it or none with the reason (decision 57)."""
     lat, lon, why = point(r.get("maplink") or "")
     ds = " ".join((r.get("downstream_of") or "").split())
     out = {**r, "location": street_only(r.get("location")) or "",

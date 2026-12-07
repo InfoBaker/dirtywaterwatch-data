@@ -15,8 +15,8 @@ level: "state"
 #   median 4.9 days. Times carry Eastern offsets. Permits: 1,407 rows SC0 or SCG (1,372 joined to an operator row),
 #   311 SSS satellite sewer systems and 55 ND no-discharge permits (state permits, kept apart from npdes_permit).
 #   Receiving water named on 1,283 rows (490 blank, and "STORM DRAIN", "Not Applicable" and the like on others).
-# Privacy: responsiblePartyName (often the filer's own name), locationDescription and the action and comment fields
-#   are never requested; the place, water and cause texts lose house numbers and personal names.
+# Fields: responsiblePartyName, locationDescription and the action and comment fields are not requested. The place,
+#   water and cause texts are kept as filed (decision 57).
 # EPA's overflow tables held no South Carolina row on 2026-11-16; an EPA record of an SC permit with the same start
 #   minute as exactly one report here becomes its duplicate.
 cadence: "1 hour"

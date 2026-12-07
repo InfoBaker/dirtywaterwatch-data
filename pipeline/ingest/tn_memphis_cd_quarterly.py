@@ -38,16 +38,17 @@ Records (one sso record per row)
     for no row that the sewage reached no water (its "*" says it is believed to have reached a storm inlet or pond and
     that it cannot determine whether it reached a water), so no row is flagged as having reached no water.
   - Source column: kept as written (raw.overflow_source: "M/L" manhole, "BASEMENT" a backup into a building, ...).
-  - Place: the Location - Address cell with house numbers removed (al_jefferson_county_soa.street_only), as the
-    outfall_name and raw.location; Shelby County.
+  - Place: the Location - Address cell as the City wrote it (decision 57), as the outfall_name and raw.location;
+    Shelby County. Locations saved before 2026-11-25 keep their scrubbed text until the report is read again.
   - source_record_id "<date>T<HHMM AM|PM|day>:<street key>", "~<k>" for a second row of the same date, time and
-    street in one report; no quarter in it, so a row repeated in a later report is one record (the newer copy).
+    street in one report; no quarter in it, so a row repeated in a later report is one record (the newer copy). The
+    street key (location_key) still cuts house, suite and unit numbers, so the ids made before decision 57 stay.
     A record dated to the day has started_at the date alone (no clock time).
   - One event, one record: Memphis's overflows are absent from TDEC's Events Report (the research, 2026-11-03), whose
     host has refused automated reading since 2026-11-07; a record of the same local day and street as a TDEC record of
     a Memphis permit is still marked its duplicate (link_tdec, the Knoxville reader's rule), and the count is in meta.
-  - Privacy: the report's certification page carries an official's name and signature: it is never stored; only the
-    parsed, scrubbed rows are kept in data/build/tn-memphis-cd-state.json, never the PDF.
+  - The report's certification page (an official's name and signature) is not read into a record; the parsed rows are
+    kept in data/build/tn-memphis-cd-state.json, never the PDF.
 
 Cadence: the index hourly with the refresh; a report not yet read is read when it is among the newest NEWEST listed,
   and every listed report from BACKFILL_FROM with --backfill. A report that cannot be fetched or read stays pending
@@ -76,7 +77,7 @@ import requests
 import common
 from common import http_get
 from common import BUILD_DIR, EVENTS_DIR, HEADERS, end_after, event, now_iso, read_json, write_events, write_json
-from ingest.al_jefferson_county_soa import street_key, street_only
+from ingest.al_jefferson_county_soa import street_key
 from ingest.la_baton_rouge_quarterly import receiving_water
 from ingest.tn_kub_sso_log import _tdec_street
 
@@ -93,7 +94,7 @@ AUTHORITY = "City of Memphis, consent-decree quarterly report (Section VIII.24),
 COUNTY = "Shelby"
 BACKFILL_FROM = "2023-01-01"
 NEWEST = 2
-PARSER_VERSION = 2       # 2: review 2026-11-17 (the water cell checked; day-bound ends; date-only starts)
+PARSER_VERSION = 3       # 2: review 2026-11-17 (the water cell checked; day-bound ends; date-only starts); 3: decision 57, suite and unit numbers kept (2026-12-07)
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 LINK = re.compile(r"""<a\s[^>]*href=["']([^"']+\.pdf)["'][^>]*>(.*?)</a>""", re.I | re.S)
 TITLE = re.compile(rf"City of Memphis Quarterly Report\W*({MONTHS})\s+(\d{{1,2}}),?\s*(\d{{4}})?.*?({MONTHS})\s+"
@@ -163,8 +164,16 @@ def _clean(s: str) -> str:
 
 
 def location(cell: str) -> str | None:
-    """The Location - Address cell with the house number and any suite or unit number removed."""
-    return street_only(SUITE.sub(" ", _clean(cell)))
+    """The Location - Address cell as the City wrote it, house, suite and unit numbers included (decision 57)."""
+    return _clean(cell) or None
+
+
+def location_key(loc: str | None) -> str:
+    """KEY ONLY, never a published field. The street key the record id and the TDEC link are built from: suite and unit
+    numbers cut (SUITE), then al_jefferson_county_soa.street_key (house numbers cut). Decision 57 (2026-11-25) publishes
+    the location as written; the key keeps the cut so the ids of records read before it (public /event/<id>/ addresses)
+    stay the same. Gives the same key for a location saved scrubbed and for the same location read as written."""
+    return street_key(SUITE.sub(" ", loc or ""))
 
 
 def signed_date(pages: list[str]) -> str | None:
@@ -326,7 +335,7 @@ def row_ids(rows: list[dict], quarter: str | None = None) -> list[str]:
     out = []
     for r in rows:
         hm = (r.get("time") or "").replace(":", "").zfill(4) + (r.get("ampm") or "") if r.get("time") else "day"
-        base = f"{r['date']}T{hm}:{street_key(r.get('location'))}"
+        base = f"{r['date']}T{hm}:{location_key(r.get('location'))}"
         seen[base] += 1
         out.append(base if seen[base] == 1 else f"{base}~{seen[base]}")
     return out
@@ -355,8 +364,8 @@ def to_records(quarter: str, rep: dict) -> list[dict]:
                "location": r.get("location"), "cause": r.get("cause"), "overflow_source": r.get("source"),
                "volume_as_written": r.get("volume"), "duration_hours_as_written": r.get("duration"),
                "operator_permits": PERMITS, "_placement": "named_water_only",
-               "place_note": "the City's table gives a street location in Memphis (Shelby County); house numbers "
-                             "are removed and no point is taken from the street",
+               "place_note": "the City's table gives a street location in Memphis (Shelby County); no point is "
+                             "taken from the street",
                "parser_version": rep.get("parser_version")}
         if rep.get("signed") and not published:
             raw["published_note"] = (f"the certification page is dated {rep['signed']}, before the quarter ended "
@@ -432,10 +441,10 @@ def link_tdec(records: list[dict], tdec: list[dict]) -> Counter:
         d, s = day(t.get("started_at")), _tdec_street(t)
         if d and s:
             idx.setdefault((d, s), []).append(t)
-    ours = Counter((day(r["started_at"]), street_key(r["raw"].get("location"))) for r in records)
+    ours = Counter((day(r["started_at"]), location_key(r["raw"].get("location"))) for r in records)
     counts = Counter()
     for r in records:
-        key = (day(r["started_at"]), street_key(r["raw"].get("location")))
+        key = (day(r["started_at"]), location_key(r["raw"].get("location")))
         cand = idx.get(key, [])
         if not cand:
             continue

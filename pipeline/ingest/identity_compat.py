@@ -1,7 +1,10 @@
-"""Reader normalization frozen at e70b9758 for ID comparisons only.
+"""Reader normalization frozen at e70b9758 for ID comparisons only: KEY ONLY.
 
-These pure transforms never write a published field. Kept separately so preserving
-source text cannot duplicate history or evade requests scoped to historical IDs.
+Decision 57 (owner, 2026-11-25) publishes public records as the source gives them. Record ids are keys and public
+addresses (/event/<id>/), and many were built from scrubbed text ("house-number-removed" in 9,728 Tennessee TDEC ids).
+These pure transforms reproduce that scrub so an id stays byte for byte the same for a record read before and after
+the decision. They never write a published field. Kept separately so preserving source text cannot duplicate history
+or evade requests scoped to historical IDs.
 """
 from __future__ import annotations
 from ingest import identity_text
@@ -194,6 +197,12 @@ def generic_row(row: dict, block: dict) -> tuple[dict, list[str]]:
             if identity_text.scrub_discharger({'discharger_name': out[f]})['discharger_name'] == M.NAME_REMOVED:
                 out[f] = M.NAME_REMOVED
     return (out, dropped)
+
+def key_row(row: dict, block: dict) -> dict:
+    """KEY ONLY: the generic readers' row as their id template and repeat order read it (generic_row's safe fields,
+    with the block's free_text_scrub and round_coords applied as before decision 57). Never a published field."""
+    return generic_row(row, block)[0]
+
 
 def generic_strict(text):
     """free_text_scrub: strict (a filer's free text that can carry residents' names and home addresses): scrub, then

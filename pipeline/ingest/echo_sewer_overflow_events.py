@@ -418,10 +418,7 @@ Kentucky (permits KY...; research/ky/report.md section 2.2; not live until data/
     permits (Frankfort's plant and a general permit, 2025-12-22) stays two reports, both dropped (ground, no water).
   - Free text: the descriptions name the people who called in, responded and were notified ('Collections operator
     <name> reported', '<name> responded', 'DO notified <name>', 'Duty Officer - <name>') and give phone numbers and
-    house numbers, so KY is in FREE_TEXT_STATES (the Illinois scrub) and its free text also goes through
-    ky_scrub_people (KY_PERSON_*: a capitalised name after a role word or before 'responded', 'reported' and the
-    like, or before a removed phone number, becomes [name removed]; firm words such as 'Brands', 'Park', 'Controls'
-    keep the phrase). The blocklist still runs on the export. Known problem: one Louisville MSD report gives an end
+    house numbers; they are kept as filed (decision 57: ky_scrub_people keeps the text). Known problem: one Louisville MSD report gives an end
     14 minutes before its start (2026-01-01, 'Cause/Duration of Incident: -14'); times are read as filed.
 Puerto Rico (permits PR...; research/pr/profile.json; not live until data/rules.json says so)
   EPA Region 2 writes Puerto Rico's permits, and the Puerto Rico Aqueduct and Sewer Authority (PRASA, the island's
@@ -473,14 +470,8 @@ Puerto Rico (permits PR...; research/pr/profile.json; not live until data/rules.
     (EXTRACT_DATE_NOT_PUBLICATION_STATES); program_report_received_date is the day EPA received the report.
   - Free text: the 796 distinct free-text values of the extract (descriptions, other structure, cause, action and
     impact texts) name structures, equipment and highways ('Carr. 306, Lajas'), no person and no street address;
-    PR is in FREE_TEXT_STATES (the Illinois scrub: house numbers, phones, e-mails) and EXTRA_PERSON_SCRUB removes a
-    name after a courtesy title ('Sr.', 'Sra.', 'Ing.', 'Lcdo.') should a future report carry one; both run on the PR
-    rows of the ZIP before it is saved (sanitize_zip, Astra PR review P1-5). Astra verify P1-4 adds, for PR only: the
-    receiving-water text through the same scrub (pr_scrub_water; kept byte for byte when only spacing would change),
-    house numbers with a letter or fraction, a name after 'contacto' or 'casa de' or before 'reportó', coordinates in the
-    text kept to 0.001 degree (pr_scrub_people), and a report whose description places it at a private home loses its
-    point (PRIVATE_HOME_STATES: removed in the saved ZIP, the record and raw, never rounded). None of these forms is on
-    the 2026-11-12 extract: its PR records and its saved ZIP are byte for byte as before.
+    the text and the points are kept as filed (decision 57: FREE_TEXT_STATES, EXTRA_PERSON_SCRUB and pr_scrub_water
+    now keep the text).
   - Combined sewer outfalls: the 12 Puerto Nuevo outfalls (PR0021555) are in data/outfalls-pr.json from PRASA's own
     layer; no report in this dataset is typed CSO, so none is matched to them.
 
@@ -964,31 +955,6 @@ def type_from_text(ev: dict, t_codes: list[str]) -> tuple[list[str], dict]:
     return ["SSO"], {"type_as_filed": "BYP", "type_note": KY_TYPE_NOTE.format(what=" ".join(m.group(0).split()))}
 
 
-# Kentucky's free text names people (module docstring): a capitalised two-word name after a role word, before a verb
-# of reporting, or before a removed phone number
-KY_NAME = r"[A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+(?:Mc|Mac|O')?[A-Z][a-z'-]+"
-KY_PERSON_BEFORE = re.compile(r"(\b(?i:operators?|notified|officer\s*-?|contacted|spoke\s+(?:with|to)|per|by|"
-                              r"superintendent|manager|director|supervisor|inspector|technician|foreman|mayor|"
-                              r"called|reported\s+by|caller)\s+)(" + KY_NAME + r")\b")
-KY_PERSON_VERB = re.compile(r"\b(" + KY_NAME + r")(?=\s+(?:responded|reported|stated|called|notified|advised|said|"
-                            r"observed|discovered|found)\b)")
-KY_PERSON_PHONE = re.compile(r"\b(" + KY_NAME + r")(?=\s*,[^.;]{0,80}\[phone removed\])")
-KY_FIRM_WORDS = {"brands", "park", "parks", "controls", "company", "co", "inc", "llc", "utilities", "utility", "water",
-                 "sewer", "district", "county", "city", "department", "dept", "station", "plant", "construction",
-                 "services", "service", "electric", "pump", "septic", "cleaners", "pipe", "contracting", "state",
-                 "msd", "wwtp", "wqtc", "stp", "authority", "commission", "road", "street", "creek", "river", "lake",
-                 "fork", "branch", "run", "lodge", "school", "church", "hospital", "center", "university", "college",
-                 "the", "a", "an", "and", "manhole", "lift", "force", "main", "ky", "kentucky", "dep", "ert", "dow"}
-
-
-def _ky_person(m: re.Match, g: int) -> str:
-    words = {w.lower().strip(".,") for w in m.group(g).split()}
-    nxt = m.string[m.end(g):m.end(g) + 30].split()
-    if words & KY_FIRM_WORDS or (nxt and nxt[0].lower().strip(".,") in KY_FIRM_WORDS):
-        return m.group(0)
-    return m.group(0)[:m.start(g) - m.start(0)] + "[name removed]" + m.group(0)[m.end(g) - m.start(0):]
-
-
 def ky_scrub_people(v: str) -> str:
     """Preserve the source public record (decision 57)."""
     return v
@@ -1211,12 +1177,6 @@ def pr_scrub_people(v: str) -> str:
     return v
 
 
-# a report whose description places it at a private home: its point is removed, not rounded (Astra verify P1-4; none on
-# the 2026-11-12 extract)
-PR_PRIVATE_HOME = re.compile(r"(?i:\b(?:residencias?|casas?|viviendas?|hogar(?:es)?|homes?|houses?|residences?|"
-                             r"private\s+property|propiedad\s+privada)\b)")
-PRIVATE_HOME_STATES = {"PR": PR_PRIVATE_HOME}
-# states whose receiving-water text goes through the same scrub as their free text before it is read or saved
 WATER_NAME_SCRUB_STATES = {"PR"}
 
 

@@ -18,8 +18,8 @@ level: "operator"
 # The City's window: a CSO advisory, and a sewage release to the Willamette, says "Avoid contact with the river in the
 #   affected area during the overflow and for 48 hours after it stops" (6 of 14 records): the authority's own red. A
 #   CSO advisory's stretch: "the Willamette River downstream of the Ross Island Bridge".
-# Privacy: the pages' contact block (the public information officer) and everything after the article are cut before
-#   anything is kept; house numbers and telephone numbers are removed.
+# Text: the page's sections after the article (prevention tips, the about text) are not kept; the article is kept as
+#   BES writes it (decision 57).
 # No coordinates; the Big Pipe Tracker gauge and the GovDelivery e-mail list are separate channels (the register).
 cadence: "Issued during the event: a CSO advisory within about half an hour to 14 hours of the overflow's start; updated when the overflow ends and the advisory expires (48 hours after)."
 license: "none stated"

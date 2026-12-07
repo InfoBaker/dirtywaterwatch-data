@@ -29,8 +29,8 @@ level: "operator"
 # Not read: the five-day letters (PDFs, often scanned images), the year-to-date counter on the rain and facility page
 #   (MMSD says its figures can be corrected), the Water Drop Alert texts (pre-storm requests). The member
 #   municipalities' own overflows named in a post are kept as text on MMSD's record, not as their records.
-# Privacy: only titles, stamps, letter links and the article lines (cut at MMSD's standing advice block) are kept;
-#   telephone numbers, e-mails and house numbers are removed.
+# Text: titles, stamps, letter links and the article lines (cut at MMSD's standing advice block) are kept as MMSD
+#   writes them (decision 57).
 cadence: "Posted with MMSD's five-day letter to the DNR, one to six days (median four, over the 11 posts that date the overflow itself) after each overflow of the regional system or spill; no RSS."
 license: "none stated; site copyright MMSD"
 attribution: "Milwaukee Metropolitan Sewerage District"

@@ -54,7 +54,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from common import DATA_DIR, NAME_REMOVED, scrub_discharger
+from common import DATA_DIR
 from ingest.generic import fieldmap as F
 from geo.stateplane import texas_south_central_to_wgs84
 
@@ -142,12 +142,6 @@ NOT_SEWAGE_MATERIAL = re.compile(r"^\s*(?:rock|water\s*\(h2o\)|water)\s*$", re.I
 EPA_ID = re.compile(r"WASTEWATER-EPA ID-(TX\d{7})")
 WQ_ID = re.compile(r"WASTEWATER-PERMIT-(WQ\d{10})")
 CROSSWALK = DATA_DIR / "reference" / "tx-tceq-permits.json"
-# words that make an entity name a facility's in TCEQ's spelling, beyond common.OPERATOR_WORDS ("BOB DERRINGTON WWP" is
-# Odessa's plant, not a person)
-FACILITY_WORDS = re.compile(r"\b(?:WWP|WRP|WWS|WCID|FWSD|SUD|PUD|WSC|MUD|PLANT|SYSTEM|STATION|LIFT|COLLECTION|"
-                            r"LAGOON|PONDS?|RV|PARK|MARINA)\b", re.I)
-
-
 def county_name(raw: str) -> str | None:
     c = F.clean(raw)
     if not c:
@@ -262,15 +256,6 @@ def tx_tceq_record(row: dict, rec: dict, notes: dict, ctx: F.Ctx) -> None:
                                       else "the operator row holding its federal permit")
         if look["names"].get(did):
             rec["discharger_name"] = look["names"][did]     # the operator; the entity stays in raw.row
-    # an entity name that is only a person's (a small private plant filed under its owner) leaves raw.row too, not
-    # only discharger_name (common.scrub_discharger clears that one)
-    ent = F.clean(row.get("regulated_entity_name"))
-    if ent and not FACILITY_WORDS.search(ent) \
-            and scrub_discharger({"discharger_name": ent})["discharger_name"] == NAME_REMOVED:
-        notes["row"] = {**notes["row"], "regulated_entity_name": NAME_REMOVED}
-        notes["_entity_name_removed"] = "the entity's name reads as a person's"
-        if rec.get("discharger_name") == ent:
-            rec["discharger_name"] = NAME_REMOVED
     # the kind of report
     mat = F.clean(row.get("material_type"))
     if mat and NOT_SEWAGE_MATERIAL.match(mat):

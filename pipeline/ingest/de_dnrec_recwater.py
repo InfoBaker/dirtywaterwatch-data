@@ -30,7 +30,7 @@ Records (rules only)
     in effect for its beach is a record of its own, started at the first poll that showed it (time_precision poll:
     DNREC's issue time is not on the layer) and ended at the first poll that no longer shows it
     (raw.ended_at_precision poll); 1, 3 and 4 are no record: grey, "no report", never clean.
-  - Place: the station's own point (the layer's Latitude and Longitude, rounded to three decimals: a public beach),
+  - Place: the station's own point (the layer's Latitude and Longitude as DNREC gives them: a public beach),
     joined by the beach's name (raw.unit_id); a beach of the history with no station keeps its name only
     (waterbody_text, placed by name). coord_source "station".
   - Keys: the history's advisoryid ("adv-731"); the poll records "station-<UnitID>-<first poll minute>", "-2", "-3" for
@@ -39,10 +39,9 @@ Records (rules only)
     beach whose history row carries it is moved onto that row (raw._last_seen_in_source, kept in the state's
     "confirmed"), so the row ages out only after the map stops showing it (verify P1-1).
 
-Privacy: the fields hold no person; DNREC's text goes through the Delaware scrubber (de_dnrec_derns.scrub), and advreason
-and advtype are kept only as one of DNREC's own values (REASONS, TYPES, NOT_READ). The beach names lose every street
-house number (scrub_unit_name; only DNREC's own "3 R's Road Beach" at the start of a name keeps its number) in the
-raw save, the state and the records, carried state included. data/raw keeps the safe rows only.
+Source text: DNREC's text, advreason, advtype and beach names are kept as DNREC wrote them (decision 57); an advtype
+outside TYPES and NOT_READ is counted as an unknown type and read as a label. data/raw keeps the fields read
+(SAFE_ROW_FIELDS, SAFE_STATION_FIELDS).
 Cadence: hourly with the refresh (the history is updated as DNREC posts; the map in season). Run from pipeline/:
   python -m ingest.de_dnrec_recwater [--file saved.json] [--at 2026-11-14T18:00:00Z]
 """
@@ -68,24 +67,6 @@ from ingest.de_sc_periods import extend as extend_periods
 
 def scrub_text(v: str) -> str:
     return _scrub(v) or ""
-
-
-# DNREC's own beach names that begin with a number before a street word: kept whole, and only at the start of the name
-# (verify3 P1-2). Any other number before a street word is a house number and is cut.
-OWN_NUMBERED_NAMES = re.compile(r"^3\s+R[\u2019']?s\s+Road\s+Beach\b", re.I)
-# house numbers the shared rule misses: a suffix or fraction ("12-A Sample St", "12 1/2 Sample St", "12½ Sample St")
-_SUFFIX_NUMBER = None
-
-
-def _strip_addresses(v: str) -> str:
-    global _SUFFIX_NUMBER
-    from common import HOUSE_NUMBER_REMOVED, _STREET_WORD, strip_house_numbers
-    if _SUFFIX_NUMBER is None:
-        _SUFFIX_NUMBER = re.compile(
-            rf"(?<![\w.,/:-])\d{{1,6}}(?:[ ]?-[ ]?[A-Za-z0-9]{{1,3}}\b|[ ]{{1,2}}\d/\d|\u00bd|[ ]?[A-Za-z]\b)?"
-            rf"(?=[ ]{{1,2}}(?:[NSEW]{{1,2}}\.?[ ]{{1,2}})?(?:[A-Za-z][\w'.-]*[ ]{{1,2}}){{1,3}}{_STREET_WORD}\b)")
-    v = strip_house_numbers(v)
-    return _SUFFIX_NUMBER.sub(HOUSE_NUMBER_REMOVED, v)
 
 
 def scrub_unit_name(v):
@@ -141,11 +122,9 @@ NOT_READ = {"recreational water quality advisory lift": "lift (the advisory row 
             "sampling to resume in spring": "end of the sampling season",
             "fish consumption advisory": "fish consumption, not water contact",
             "fish consumption closure": "fish consumption, not water contact"}
-# DNREC's advreason values (the dataset's own list, 2026-11-14); any other value is saved as UNLISTED_REASON
+# DNREC's advreason values (the dataset's own list, 2026-11-14); any other value is kept as DNREC wrote it
 REASONS = {"bacteria", "rainfall", "algae bloom", "chemical/oil spill", "enterococcus monitor",
            "end of sampling season", "end of sampling seas", "other"}   # the dataset cuts the field at 20 characters
-UNLISTED_REASON = "a reason not among DNREC's listed values (not kept)"
-UNLISTED_TYPE = "a notice type not among DNREC's listed values (not kept)"
 TEST_ROW = re.compile(r"\btest(?:ing|ed)?\b.*\b(?:email|change|developer)|developer\s+test|web\.config|BEING TESTED",
                       re.I)
 LIFT_TEXT = re.compile(r"^\s*the\s+(?:recreational\s+water\s+)?advisory\s+has\s+been\s+lifted", re.I)
@@ -490,7 +469,7 @@ SAFE_STATION_FIELDS = ("OBJECTID", "UnitName", "UnitDesc", "UnitID", "CurrentAdv
 
 
 def safe_rows(rows: list[dict]) -> list[dict]:
-    """The history's rows cut to the fields read, DNREC's text scrubbed, before anything is saved."""
+    """The history's rows cut to the fields read, DNREC's text as written, before anything is saved."""
     out = []
     for r in rows:
         x = {k: r.get(k) for k in SAFE_ROW_FIELDS if r.get(k) is not None}
@@ -499,18 +478,12 @@ def safe_rows(rows: list[dict]) -> list[dict]:
         for k in ("advdesc", "advcomment"):
             if x.get(k):
                 x[k] = scrub_text(x[k])
-        # the categorical fields are kept only as one of DNREC's own values; anything else is never saved as text
-        # (verify P1-6: a contact sentence in advreason survived the scrub)
-        if x.get("advreason") and x["advreason"].strip().lower() not in REASONS:
-            x["advreason"] = UNLISTED_REASON
-        if x.get("advtype") and x["advtype"].strip().lower() not in TYPES and x["advtype"].strip().lower() not in NOT_READ:
-            x["advtype"] = UNLISTED_TYPE
         out.append(x)
     return out
 
 
 def safe_stations(stations: list[dict]) -> list[dict]:
-    """The stations cut to the fields read, points rounded to three decimals, before anything is saved."""
+    """The stations cut to the fields read, points as DNREC gives them, before anything is saved."""
     out = []
     for s in stations:
         x = {k: s.get(k) for k in SAFE_STATION_FIELDS}

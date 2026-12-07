@@ -21,8 +21,8 @@ level: "municipal"
 #   names no water and is placed on none; the footnote's words are kept. No point is taken from the street.
 # One event, one record: Memphis's overflows are absent from TDEC's Events Report; a record of the same day and street
 #   as a TDEC record of a Memphis permit would be its duplicate (none on 2026-11-17).
-# Privacy: the location is a street address, often a home: house, suite and unit numbers are removed. The certification
-#   page's official's name and signature are never read into a record; the PDFs are not saved.
+# Location: the street address as the City writes it, house, suite and unit numbers included (decision 57). The
+#   certification page is not read into a record; the PDFs are not saved.
 cadence: "1 hour"
 license: "none stated"
 attribution: "City of Memphis"

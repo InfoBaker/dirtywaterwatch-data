@@ -13,8 +13,8 @@ level: "state"
 #   to 2026-11-05) at 76 facilities; 202 wet-weather, 155 non-wet-weather, 2 anticipated; location WWTP 79, collection
 #   system 125, not given 155; 351 with a start time, 8 with no start; a receiving stream named on 130 (4 more say
 #   None, Varies or unknown), gallons on 266; the field office received the report a median 0.3 days after the start.
-#   Basement backups make no record. The operator is the row holding the matched permit (349 of 359); details that
-#   may name a person are withheld (44 of the 359 reports' details).
+#   Basement backups make no record. The operator is the row holding the matched permit (349 of 359). Report details
+#   are kept as filed (decision 57); 44 saved before 2026-11-25 stay withheld until their reports are read again.
 cadence: "20 facility pages and 60 report pages a run, the oldest first (a full pass about every five hours)"
 license: "none stated (public records)"
 attribution: "Iowa Department of Natural Resources, field office records"

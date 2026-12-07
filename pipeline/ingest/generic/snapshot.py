@@ -152,8 +152,8 @@ def poll(state: dict, rows: list[dict], now: str, ctx: F.Ctx) -> dict:
     stats = Counter()
     seen = set()
     for a in rows:
-        from ingest.identity_compat import generic_row
-        identity = generic_row(a, ctx.block)[0]
+        from ingest.identity_compat import key_row     # KEY ONLY: the unit's key as before decision 57
+        identity = key_row(a, ctx.block)
         name = F.clean(F.get(identity, s["unit"])) or F.clean(F.get(a, s["unit"]))
         if not name:
             stats["unnamed"] += 1

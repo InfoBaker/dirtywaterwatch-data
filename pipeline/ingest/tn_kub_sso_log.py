@@ -22,11 +22,12 @@ Reading (the named client; nothing kept between runs but the state file)
     (start, count, total) says rows are missing is a failed read (ok false, the records kept, no row marked missing;
     review 2026-11-17 P2-9). A row with no readable date is not read: the others are kept and the read is partial
     (health false), the row counted, never quoted (P2-8). An answer with no row (a month with no overflow) is a read
-    with nothing new. The answers are not saved; rows are kept with the house number already removed (P1-1).
+    with nothing new. The answers are not saved; the rows are kept as the log gives them (decision 57).
 
 Records (one sso record per row)
-  - source_record_id "<date>T<HHMM or 'day'>:<street key>": the log's date and time and its street after the
-    house-number scrub (street_key: street words in one form, "ROAD" and "RD" alike). Rows sharing that key get
+  - source_record_id "<date>T<HHMM or 'day'>:<street key>": the log's date and time and its street with the house
+    number cut (street_key, a key only: street words in one form, "ROAD" and "RD" alike; the cut keeps the ids made
+    before decision 57, and the published location keeps its number). Rows sharing that key get
     "~<6 hex>" from their gallons, matched to the rows held before (al_jefferson_county_soa.assign_ids; P2-5).
   - Every row read is kept in data/build/tn-kub-sso-log-state.json (the archive); records are rebuilt from it each run.
     A row the log no longer lists when its month is read again keeps its record with raw._missing_from_source_since.
@@ -53,9 +54,9 @@ Records (one sso record per row)
     it is counted once; raw._duplicate_basis says so. Where two reports of one day and street stand on either side,
     none is linked (which is which is not known; P2-6). The Makefile runs this module before the generic TDEC block,
     so a TDEC row read in the same run is linked at the next hourly run.
-  - Privacy: the location is a street address, often a home: the house number is removed (common.strip_house_numbers
-    and the Alabama reader's leftover-number rule, ingest/al_jefferson_county_soa.street_only); the log carries no
-    name, phone or e-mail. The page's contact line is not kept.
+  - Location: the street address as the log gives it, house number included (decision 57). Rows saved before
+    2026-11-25 keep their scrubbed text until their month is read again (the previous and this month hourly, every
+    month from BACKFILL_FROM with --backfill). The page's contact line is not read.
 Failures: exit 1 for a failed read; --backfill exits 0 when at least one month was read and names the months not read
   in meta.months_not_read (health false), 1 when none was.
 Run from pipeline/: python -m ingest.tn_kub_sso_log [--backfill [--from 2023-01-01]] [--file saved.json --out events.json]

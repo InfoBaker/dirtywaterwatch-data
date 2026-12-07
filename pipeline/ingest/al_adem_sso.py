@@ -65,15 +65,10 @@ Record rules (one sso record per ADEM report id, source_record_id "SSO-00215084"
     permittee as filed.
   - event_type sso for every report: ADEM's layer is the SSO report system (some reports are at a plant's own lift
     station; the location words say so).
-Privacy: the layers carry no reporter, contact or certifier field (none is requested). A permittee that reads as a
-  person's name (common.scrub_discharger: one permit on 2026-11-07) is "[name removed]" in discharger_name and in raw;
-  the permit stays. LOCATION_OF_DISCHARGE,
-  rec_stream and cause_of_discharge are typed by the permittee and often give a street address, frequently a home's
-  ("2306 PEER CT", "Into Private Residence"): common.scrub_text runs on each (e-mails, phones, staff names) and then
-  common.strip_house_numbers removes every street address's house number (the street and ADEM's point stay), then
-  strip_al_house_numbers the forms it leaves (lettered avenues and courts, lists of numbers, titled names), as
-  California's and Washington's spill feeds do; build.redact runs over the records last. tests/test_ingest_al.py
-  proves a house number, an e-mail and a phone number never reach a record.
+Text: the layers carry no reporter, contact or certifier field (none is requested). The permittee,
+  LOCATION_OF_DISCHARGE, rec_stream and cause_of_discharge are kept as the permittee typed them, street addresses with
+  their house numbers included (decision 57; clean_text only folds spacing). Records saved before 2026-11-25 keep
+  their scrubbed text until their report is read again.
 A language-model pass could later read the long free-text receiving-water parts that the rules leave as "other
 words"; it would never supply a place or a colour.
 
@@ -97,7 +92,7 @@ import requests
 
 from build import redact
 from common import http_get
-from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, NAME_REMOVED, event, now_iso, path_notes_to_meta, read_json,
+from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, event, now_iso, path_notes_to_meta, read_json,
                     save_raw, scrub_text, strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
 
@@ -237,8 +232,7 @@ def strip_al_house_numbers(v: str) -> str:
 
 
 def clean_text(v) -> str | None:
-    """Free text as typed, scrubbed: e-mails, phones, staff names, then every street address's house number
-    (common.strip_house_numbers, then strip_al_house_numbers for the forms it leaves)."""
+    """Free text as typed, its spacing folded; nothing is cut (decision 57: the scrub calls below keep the text)."""
     if v is None:
         return None
     s = " ".join(str(v).split())
@@ -573,10 +567,6 @@ def build_record(a, live, base, raw, prev, ops, known_ids) -> dict:
         authority=AUTHORITY, advice_text=None, advice_window_hours=None, advice_window_basis=None,
         raw=raw, parse_error="; ".join(problems) or None, duplicate_of=dup_of,
     )
-    if rec["discharger_name"] == NAME_REMOVED:      # a permittee that reads as a person's name: out of raw too
-        for part in (rec["raw"].get("row") or {}, rec["raw"].get("live") or {}):
-            if part.get("permittee"):
-                part["permittee"] = NAME_REMOVED
     return rec
 
 

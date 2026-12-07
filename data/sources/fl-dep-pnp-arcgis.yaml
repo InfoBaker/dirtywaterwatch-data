@@ -10,7 +10,7 @@ level: "state"
 #   flag, facility, county and coordinates; wastewater notices use a structured text template
 #   (Wastewater Type, Cause, Spill Volume, Waterbodies Impacted). Ingested as fl-dep-pnp: layer 0
 #   every run, layer 1 once for the history; sewage and wastewater notices only, with the reporter
-#   and contact fields never requested and the notice text scrubbed of names, phones and e-mails.
+#   and contact fields not requested and the notice text kept as filed (decision 57).
 # Access detail (research, quoted):
 #   https://ags.dep.state.fl.us/arcgis/rest/services/External_Services/PNP/FeatureServer/0 "Public
 #   Notice of Pollution (Last 30 Days)" (208 rows on 2026-11-03) and

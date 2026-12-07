@@ -90,11 +90,13 @@ def test_24_hour_report_and_midnight():
     assert mid["time_precision"] == "day" and "0:00" in mid["raw"]["time_note"]
 
 
-def test_house_and_suite_numbers_never_kept():
+def test_house_and_suite_numbers_are_kept_and_the_key_still_cuts_them():
+    """Decision 57: the location as the City wrote it; the id's street key cuts the numbers, as it did before."""
     pages = ["x", "y", PAGES["q2_2026"][2].replace("100 PATE RD", "3287 AUSTIN PEAY HIGHWAY STE 101")]
     rows = M.parse_report(pages)["rows"]
     loc = [r["location"] for r in rows if "AUSTIN" in (r["location"] or "")][0]
-    assert "3287" in loc and "101" not in loc and "STE" not in loc
+    assert loc == "3287 AUSTIN PEAY HIGHWAY STE 101"
+    assert M.location_key(loc) == M.location_key("[house number removed] AUSTIN PEAY HIGHWAY") == "AUSTINPEAYHWY"
 
 
 def test_broken_time_line_and_unread_row_counted_never_quoted():
