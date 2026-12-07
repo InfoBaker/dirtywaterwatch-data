@@ -131,18 +131,25 @@ def test_the_automatic_record_of_the_same_stream_is_merged_into_it(waters):
 
 
 def test_a_run_absorbs_the_automatic_record_of_the_flowlines_a_hand_record_holds(monkeypatch):
-    """A state build's automatic pass makes a record of the NHDPlus flowline at outfall 022 ('Unnamed stream near
-    Fairfield'); the hand record that holds that flowline (comids) replaces it in the same run, as a superseded record is
-    replaced: its targets go to the hand record and it is not written (held_comids)."""
+    """A full Indiana build's automatic pass makes a record of the NHDPlus flowline at outfall 022 ('Unnamed stream near
+    Fairfield'), named by EPA's reach code and NHDPlus id for 022 (_epa); the hand record that holds that flowline
+    (comids) replaces it in the same run, as a superseded record is replaced: its targets and its EPA association go to
+    the hand record, which keeps its slug (assign_slugs, from the file's records: previous_slugs), and the finished
+    target row maps the reach and the COMID to durkees-run-in (finish_rows: reach_slugs, which ingest.outfall_waters'
+    reach step reads). Review of 2026-12-07, P2: the mapping was lost."""
     from shapely.geometry import LineString
-    auto = {"name": "Unnamed stream near Fairfield", "state": "IN", "comids": [10204849], "aliases": [],
-            "length_km": 3.89, "_targets": [], "_geom": LineString([(0, 0), (1, 1)])}
+    auto = {"name": "Unnamed stream near Fairfield", "state": "IN", "comids": [10204849], "aliases": [], "gnis_id": None,
+            "length_km": 3.89, "_targets": [], "_weight": 1, "_geom": LineString([(0, 0), (1, 1)])}
     other = {"name": "Unnamed stream near Elsewhere", "state": "IN", "comids": [10204849, 99], "aliases": [],
              "length_km": 1.0, "_targets": [], "_geom": LineString([(5, 5), (6, 6)])}
-    row = {"_recs": [auto], "how": [], "reason": None, "slugs": []}
+    row = {"_key": "IN-022", "state": "IN", "name": None, "texts": ["unnamed outfall IN0032468 022"], "outfalls": 1,
+           "events": 0, "points": 1, "towns": ["Lafayette"], "slugs": [], "how": ["NLDI position COMID 10204849"],
+           "reason": None, "define_by": "unnamed", "defined_by": "unnamed", "permits": ["IN0032468"],
+           "outfall_ref": ["IN0032468", "022"], "_recs": [auto], "_epa": [(["05120108001011", "10204849"], auto)]}
     auto["_targets"] = [row]
-    rec = {"name": "Durkees Run", "state": "IN", "aliases": [], "source": "nhd", "comids": [10204849],
-           "_key": ("hand", "IN", "durkees-run"), "_targets": [], "_geom": LineString([(0, 0), (1, 1.01)])}
+    rec = {"name": "Durkees Run", "state": "IN", "aliases": [], "source": "nhd", "comids": [10204849], "gnis_id": None,
+           "hand": True, "_key": ("hand", "IN", "durkees-run"), "_targets": [], "_weight": 0,
+           "_geom": LineString([(0, 0), (1, 1.01)])}
     spec = {"name": "Durkees Run", "state": "IN", "kind": "stream", "source": "nhd", "service": "hr",
             "comids": [10204849], "why": "x"}
     monkeypatch.setattr(W, "HAND", [spec])
@@ -158,6 +165,91 @@ def test_a_run_absorbs_the_automatic_record_of_the_flowlines_a_hand_record_holds
     assert ("line", "IN", "comid10204849") not in run.feats and run.feats[rec["_key"]] is rec
     assert ("line", "IN", "comid99") in run.feats          # a record of more flowlines than the hand record holds stays
     assert row["_recs"] == [rec] and any("COMID 10204849" in x for x in row["how"])
+    assert row["_epa"] == [(["05120108001011", "10204849"], rec)]
+    W.assign_slugs([rec], {}, W.previous_slugs())          # the committed file's records: the feature keeps its slug
+    assert rec["slug"] == SLUG
+    out = W.finish_rows([row], "2026-12-07")[0]
+    assert out["slugs"] == [SLUG]
+    assert out["reach_slugs"] == {"05120108001011": SLUG, "10204849": SLUG}
+    assert not any(k.startswith("_") for k in out)
+
+
+def test_the_committed_target_of_outfall_022_maps_its_reach_to_the_record_through_the_old_slug(waters):
+    """The file as committed still maps 022's reach and COMID to the old slug (the merge does not rewrite target rows);
+    the outfall registry's reach step reads them through the slug's alias, so 022 ties to Durkees Run (and a full
+    build writes the new slug: the test above)."""
+    from ingest import outfall_waters as OW
+    doc = json.loads((DATA_DIR / "waters-nhd.json").read_text())
+    t = [r for r in doc["targets"] if r.get("outfall_ref") == ["IN0032468", "022"]]
+    assert len(t) == 1 and set(t[0]["reach_slugs"]) == {"05120108001011", "10204849"}
+    _, reach_slugs, outfall_slugs = OW.index_targets(doc["targets"])
+    assert S.SLUG_ALIASES.get(t[0]["reach_slugs"]["10204849"], t[0]["reach_slugs"]["10204849"]) == SLUG
+    assert S.SLUG_ALIASES.get(outfall_slugs[("IN0032468", "022")][0], outfall_slugs[("IN0032468", "022")][0]) == SLUG
+
+
+# ------------------------------------------------------------------ a stretch is drawn from 010 and 015, on the run
+
+NLDI_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "lafayette_nldi.json"
+# NLDI's indexed points for the two outfalls (npdes features, read 2026-12-07)
+INDEXED = {"010": (-86.884711997, 40.399156126), "015": (-86.891135586, 40.398117532)}
+
+
+def _nldi_from_fixture(no_npdes: bool = False):
+    answers = json.loads(NLDI_FIXTURE.read_text())["answers"]
+
+    def get(url: str, timeout: int = 60):
+        from urllib.parse import unquote
+        path = url.split("/linked-data/", 1)[1]
+        if path.startswith("comid/position"):
+            key = "comid/position " + unquote(path.split("POINT(", 1)[1].rstrip(")"))
+        else:
+            key = path.split("?", 1)[0]
+        if no_npdes and key.startswith("npdes/"):
+            return None                                      # NLDI does not know the outfall: the point is snapped
+        assert key in answers, f"no cached NLDI answer for {url}"
+        return answers[key]
+    return get
+
+
+def _metres_between(a, b) -> float:
+    k = math.cos(math.radians(a[1]))
+    return math.hypot((a[0] - b[0]) * 111320 * k, (a[1] - b[1]) * 110540)
+
+
+@pytest.mark.parametrize("oid", ["010", "015"])
+@pytest.mark.parametrize("no_npdes", [False, True])
+def test_a_stretch_is_drawn_from_010_and_015_starting_on_durkees_run(monkeypatch, waters, oid, no_npdes):
+    """Both outfalls are reach candidates (their points lie within the 400 m tie distance of the run, so they are not
+    stated_off_water), and the trace starts on Durkees Run: at NLDI's indexed point for the outfall (npdes navigation,
+    trimmed by NLDI; 010's about 40.399156 N 86.884712 W) or, when NLDI does not know the outfall, on the flowline NLDI's
+    position gives for IDEM's point, trimmed at the place on it nearest the point. NLDI's answers come from a fixture
+    (tests/fixtures/lafayette_nldi.json); the network is never asked."""
+    from build import reaches as R
+    skipped = {}
+    cands = {c["key"]: c for c in R.candidate_outfalls(live={"IN"}, reported=set(), skipped=skipped)}
+    key = R.reach_key("IN0032468", oid)
+    assert key in cands and key not in skipped
+    o = cands[key]
+    assert o["water_slug"] == SLUG and o["file"] == "data/outfalls-in.json"
+    monkeypatch.setattr(R, "session", lambda: (_ for _ in ()).throw(AssertionError("network")))
+    monkeypatch.setattr(R, "nldi_get", _nldi_from_fixture(no_npdes))
+    monkeypatch.setattr(R, "fetch_attrs", lambda comids: {})
+    seen = {}
+
+    def river_trace(lines, attrs, cap, tidal_river=False):
+        seen["lines"] = lines
+        return {"segments": [], "cut_reason": "captured", "length_km": 0.0, "river": None}
+    monkeypatch.setattr(R, "river_trace", river_trace)
+    monkeypatch.setitem(R.MODE, "walk", False)
+    rec = R.trace(o, 2.0)
+    assert rec["error"] is None and rec["cut_reason"] == "captured", rec
+    assert rec["method"] == ("nldi_position" if no_npdes else "nldi_npdes")
+    first = seen["lines"][0]
+    assert first["comid"] == 10204849
+    start = tuple(first["coords"][0][:2])
+    assert _metres(S.water_geometry(SLUG, waters), start[1], start[0]) <= 15        # the start lies on Durkees Run
+    if not no_npdes:
+        assert rec["npdes_id"] == f"IN0032468{oid}" and _metres_between(start, INDEXED[oid]) <= 20
 
 
 def test_one_report_from_these_outfalls_colours_one_water(waters, resolver):

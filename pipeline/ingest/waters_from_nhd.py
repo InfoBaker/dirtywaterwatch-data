@@ -4248,6 +4248,11 @@ class Run:
                              f"COMID {', '.join(str(c) for c in r.get('comids') or [])}")
                     for row in r["_targets"]:
                         row["_recs"] = [x for x in row["_recs"] if x is not r]
+                        # the EPA reach codes and NHDPlus ids that named the replaced record name the hand record
+                        # now (finish_rows writes them as reach_slugs, ingest.outfall_waters ties outfalls by them;
+                        # review 2026-12-07: outfall 022's reach 05120108001011 and COMID 10204849, Durkees Run)
+                        if row.get("_epa"):
+                            row["_epa"] = [(ids, rec if x is r else x) for ids, x in row["_epa"]]
                         if any(compact(n) in claimed for n in t_names.get(id(row), [])):
                             row["how"].append(f"NHDPlus V2.1 record ({ident}) left to the hand "
                                               f"record that carries this name")
