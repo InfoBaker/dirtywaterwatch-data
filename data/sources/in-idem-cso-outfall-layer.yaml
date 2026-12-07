@@ -13,9 +13,11 @@ level: "state"
 #   open row; and 4 of EPA's open outfalls that EPA places only at the plant, written with no point); 966 paired with
 #   EPA's inventory rows; 294 carry EPA's water tie (IDEM's point within 500 m of EPA's and IDEM's receiving stream the
 #   very water EPA tied) until the water batch ties IDEM's points. EPA lists 10 open outfalls IDEM's layer lacks
-#   (kept as EPA's rows); IDEM lists 19 EPA's inventory lacks. Points rounded to three decimals. The layer gives each
-#   outfall's receiving stream and the chain of waters downstream (to the Wabash, the Ohio, Lake Michigan), its
-#   county, basin and watershed.
+#   (kept as EPA's rows); IDEM lists 19 EPA's inventory lacks. The layer gives each outfall's receiving stream and the
+#   chain of waters downstream (to the Wabash, the Ohio, Lake Michigan), its county, basin and watershed.
+# Fetch 2026-12-07 (the registry rebuilt with IDEM's points as the layer gives them, decision 57; rounded to three
+#   decimals, about 100 m, until then; ids unchanged): 982 points on 110 permits (one new: Lafayette IN0032468 021);
+#   Active 578, Inactive 319, 'Active, Discharge Prohibited' 85; 136 without geometry (131 Inactive); 986 rows.
 # Columns excluded: Photo_Credit and GlobalID are not requested. IDEM's location text is kept as written (decision
 #   57); the outfall names are kept as IDEM gives them.
 cadence: "edited by IDEM as permits change (data last edited 2026-10 per the layer's editing info)"
@@ -30,4 +32,4 @@ access: ["arcgis"]
 access_detail: "FeatureServer layer 0 'CSOLocations_XYTableToPoint1', maxRecordCount 2000, no token; fields OBJECTID, Agency_Interest_ID, City, NPDES_Number, CSO_Number, Receiving_Stream, waterbody_desc_2 to 4, Status, County, Basin, Sub_Basin, Watershed, Wastewater_Type, X_Coordinate, Y_Coordinate, Photo_Credit, GlobalID."
 machine_readable: true
 legal_basis: null
-checked: "2026-11-14"
+checked: "2026-12-07"

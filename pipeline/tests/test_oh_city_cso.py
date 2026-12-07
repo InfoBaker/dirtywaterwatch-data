@@ -196,6 +196,33 @@ def test_neorsd_registry_rebuild_preserves_other_ohio_cities():
  old={'outfalls':[{'npdes_permit':E.PERMIT,'outfall':'006'}]}
  result=module.keep_other_cities({'outfalls':[],'count':0},old)
  assert result['outfalls']==old['outfalls'] and result['count']==1
+ # the other cities' citations and the file's rule survive a refresh (rebuild 2026-12-07)
+ own='NEORSD CSO alerts map layers 4 and 5 (x), fetched NOW; EPA rows are kept and named in supersedes'
+ old=dict(old,source=own.replace('NOW','THEN')+'; Euclid station feed checked 2026-11-28',rule='One row per permit and outfall.')
+ result=module.keep_other_cities({'outfalls':[],'count':0,'source':own,'rule':'NEORSD only'},old)
+ assert result['source']==own+'; Euclid station feed checked 2026-11-28' and result['rule']=='One row per permit and outfall.'
+ alone=module.keep_other_cities({'outfalls':[],'count':0,'source':own,'rule':'NEORSD only'},dict(old,outfalls=[]))
+ assert alone['source']==own and alone['rule']=='NEORSD only'
+
+def test_neorsd_points_are_kept_as_the_map_gives_them_and_the_ids_do_not_depend_on_them():
+ # decision 57: NEORSD's point at the layer's precision (six decimals until 2026-12-07); ids are the permit and CSO number
+ import importlib.util
+ spec=importlib.util.spec_from_file_location('oh_builder',ROOT/'scripts/build_oh_outfalls.py')
+ module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+ def feat(oid,cso,x,y): return {'attributes':{'OBJECTID':oid,'CSONUMBER':cso,'LOCATION':'Example Rd','RECIEVINGWATER':'Example Creek'},'geometry':{'x':x,'y':y}}
+ def docs(r=None):
+  f=(lambda v:v) if r is None else (lambda v:round(v,r))
+  return {4:{'features':[feat(1,'CSO-045',f(-81.6869225727351),f(41.446149011843005))]},
+          5:{'features':[feat(2,'CSO-218',f(-81.61896333004164),f(41.520926869405486)),feat(3,'CSO-069',f(-81.74497627844137),f(41.487262178306835))]}}
+ full,six=module.build(docs(),'2026-12-07T00:00:00Z'),module.build(docs(6),'2026-12-07T00:00:00Z')
+ ids=[(r['npdes_permit'],r['outfall'],r['source_record_id']) for r in full['outfalls']]
+ assert ids==[(r['npdes_permit'],r['outfall'],r['source_record_id']) for r in six['outfalls']]
+ assert ids==[('OH0043991','045',1),('OH0043991','069',3),('OH0043991','218',2)]
+ by={r['outfall']:r for r in full['outfalls']}
+ assert (by['045']['lat'],by['045']['lon'])==(41.446149011843005,-81.6869225727351)
+ assert (by['069']['lat'],by['069']['lon'])==(41.487262178306835,-81.74497627844137)
+ strip=lambda d:[{k:v for k,v in r.items() if k not in ('lat','lon')} for r in d['outfalls']]
+ assert strip(full)==strip(six)
 
 def test_sources_channels_and_defiance_identity_are_registered():
  import yaml

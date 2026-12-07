@@ -243,3 +243,20 @@ def test_other_places_of_a_name_are_the_points_no_record_of_it_reaches():
     by_point = {(round(lon, 4), round(lat, 4)): (o, n) for lon, lat, o, n in places}
     assert by_point[homestead] == (4, 4) and by_point[events_only] == (0, 5)
     assert wetmore not in by_point
+
+
+def test_a_point_counts_each_outfall_once_for_the_collapsed_flag():
+    """Two registry copies of one outfall at one point (EPA's national row and the state layer's row that supersedes it:
+    IDEM's point at its own precision is often EPA's to four decimals, 2026-12-07) are one outfall there, not a point
+    the permit's outfalls share; two outfalls at one point are (synthetic permits and points)."""
+    epa = {"npdes_permit": "IN0000011", "outfall": "002", "lat": 40.123456, "lon": -86.654321}
+    idem = dict(epa, outfall="2", lat=40.12345612345, lon=-86.65432098765)        # the same outfall, the layer's digits
+    other = dict(epa, outfall="003", lat=40.12348, lon=-86.65429)                 # another outfall, the same 4-place point
+    moved = {"npdes_permit": "IN0000011", "outfall": "004", "lat": None, "lon": None, "echo_lat": 40.2, "echo_lon": -86.7}
+    alone = OW.shared_points([epa, idem])
+    assert alone[("IN0000011", 40.1235, -86.6543)] == 1
+    assert not OW.Matcher.diagnose(SimpleNamespace(in_state=lambda o: (True, 0)), idem, alone)["collapsed"]
+    both = OW.shared_points([epa, idem, other, moved])
+    assert both[("IN0000011", 40.1235, -86.6543)] == 2 and ("IN0000011", 40.2, -86.7) not in both
+    assert OW.shared_points([moved], echo=True)[("IN0000011", 40.2, -86.7)] == 1
+    assert OW.Matcher.diagnose(SimpleNamespace(in_state=lambda o: (True, 0)), idem, both)["collapsed"]
