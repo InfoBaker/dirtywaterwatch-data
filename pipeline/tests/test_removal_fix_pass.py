@@ -599,10 +599,12 @@ def test_dc_rereads_actual_precommit_records_without_carrying_a_duplicate():
 
 @pytest.mark.parametrize('source,kind,keys', [
     ('dc-water-sso', 'customer_identifier', ['PremiseNo']),
-    ('ct-deep-agol-cso-reporting-archive', 'reporter_contact', ['USER_NAME','EMAIL','PHONE_NUMBER','Creator','Editor']),
+    # the utility's submitter and the named accounts, and DES's regional contact: shown (decision 63; tests/
+    # test_decision_63_editor_fields.py)
+    ('ct-deep-agol-cso-reporting-archive', 'reporter_contact', []),
     ('fl-dep-pnp', 'reporter_contact', ['REPORTER_NAME','REPORTER_TITLE','REPORTER_EMAIL','REPORTER_PHONE','CONTACT_NAME','CONTACT_EMAIL','CONTACT_PHONE']),
     ('ca-swrcb-fhab', 'reporter_contact', ['Case_Lead','Response_Update_By','Reported_Management_Organizations']),
-    ('sc-des-freshwater-swim-advisories', 'reporter_contact', ['Phone','Contact','Creator','Editor']),
+    ('sc-des-freshwater-swim-advisories', 'reporter_contact', []),
     ('tx-tceq-sso-opendata', 'customer_identifier', ['row.customer_number']),
 ])
 def test_expanded_source_declarations(source, kind, keys):

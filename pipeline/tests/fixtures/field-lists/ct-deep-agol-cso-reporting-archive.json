@@ -1,0 +1,119 @@
+{
+ "source_id": "ct-deep-agol-cso-reporting-archive",
+ "layer": "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_Reporting_Archive_deepgis/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": null,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "UTILITY_NAME",
+   "alias": "Utility",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "CSO_TOWN",
+   "alias": "CSO Town",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "USER_NAME",
+   "alias": "Submitted By",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EMAIL",
+   "alias": "Email",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "REGULATOR",
+   "alias": "Regulator Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "START_FLOW_DATETIME",
+   "alias": "Regulator activated",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "STOP_FLOW_DATETIME",
+   "alias": "Regulator Stopped",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "CSO_DURATION",
+   "alias": "CSO Duration",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "CSO_VOLUME",
+   "alias": "Total Estimated Volume",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "RECEIVING_WATER_BODY",
+   "alias": "Receiving Water body",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "NOTES",
+   "alias": "Notes",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LATITUDE",
+   "alias": "Latitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LONGITUDE",
+   "alias": "Longitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "GlobalID_Str",
+   "alias": "GlobalID_Str",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "UTILITY_LABEL",
+   "alias": "Name of Utility",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STOP_TIME",
+   "alias": "Time since event ended",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PHONE_NUMBER",
+   "alias": "Phone Number",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

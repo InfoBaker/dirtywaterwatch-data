@@ -1,4 +1,7 @@
-raw_fields: {"reporter_contact": ["Creator", "Editor"], "customer_identifier": [], "description": []}
+raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
+# Decision 63: Creator and Editor are the hosted layer's editor tracking (its editFieldsInfo) in DES's own ArcGIS
+#   organisation; on 2026-12-07 the 899 delineations gave four creator and six editor accounts, the address-shaped ones
+#   all at des.sc.gov. DES staff: shown in Record details.
 id: "sc-des-hab"
 name: "South Carolina DES Harmful Algal Bloom Monitoring: bloom delineations and the watches and advisories table"
 url: "https://services5.arcgis.com/OMDIQXm11z4wcK26/arcgis/rest/services/algal_hydro_2_view/FeatureServer/0"
@@ -11,8 +14,9 @@ level: "state"
 #   DES's watch, dated by DES, its marker at the centre of the cove DES delineated (never the whole reservoir).
 # Found through the HAB Monitoring Map's web app (4344886507b04e32987fd8b44f8ed7ed) and web map
 #   (1795d065b91f4f659d131e31c2567b98). Fields read: OBJECTID, NAME, Algal_Bloom, Date (midnight Eastern: a date),
-#   Advisory_Tier, Recreational_Guidance, GlobalID, the polygon's centroid; Creator and Editor (staff accounts) never
-#   requested. A record ends at the first poll where neither the layer nor the table lists it.
+#   Advisory_Tier, Recreational_Guidance, GlobalID, the polygon's centroid, and every other field the layer serves
+#   (outFields=*, decision 57), Creator and Editor (DES staff accounts) among them. A record ends at the first poll where
+#   neither the layer nor the table lists it.
 cadence: "Updated as DES issues and ends watches and advisories, mostly late spring to early autumn."
 license: "none stated"
 attribution: "South Carolina Department of Environmental Services, Bureau of Water, Harmful Algal Bloom Monitoring"

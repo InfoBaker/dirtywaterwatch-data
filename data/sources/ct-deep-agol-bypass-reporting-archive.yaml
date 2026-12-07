@@ -1,4 +1,10 @@
-raw_fields: {"reporter_contact": ["USER_NAME", "EMAIL", "PHONE_NUMBER", "Creator", "Editor"], "customer_identifier": [], "description": []}
+raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
+# Decision 63: nothing here is a reporter's contact. USER_NAME ("Submitted By"), EMAIL and PHONE_NUMBER name the
+#   utility's own submitter: DEEP says the reports "are inputted by the reporters for each municipality" (research/ct),
+#   and on 2026-12-07 (value shapes read, none copied) 2,708 of 2,956 rows were filed from a utility's named account,
+#   243 more by a submitter who also files from that utility's account and 5 from government or organisation addresses;
+#   no submitter reads as a resident (a resident who called is noted in BYPASS_DISCOVERY, without contact details).
+#   Creator and Editor are those named utility accounts and DEEP's own. All shown in Record details.
 id: "ct-deep-agol-bypass-reporting-archive"
 name: "CT DEEP Bypass_Reporting_Archive_deepgis (SSO/bypass events 2016-07 to 2021-11)"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/Bypass_Reporting_Archive_deepgis/FeatureServer/0"
@@ -19,7 +25,8 @@ level: "state"
 # History: 2,956 records, START_DATETIME 2016-07-05 to 2021-11-30
 # Research notes: The LATITUDE/LONGITUDE attribute columns hold a constant default (41.12598367,
 #   -73.39137436) in many rows - use the feature geometry. Contains reporter USER_NAME, EMAIL,
-#   PHONE_NUMBER: strip before storing. The sibling project rejected it for boating (archive,
+#   PHONE_NUMBER (the research's "strip before storing" is superseded by decisions 57 and 63: kept
+#   and shown, the utility's submitter). The sibling project rejected it for boating (archive,
 #   personal data).
 cadence: "frozen; dataLastEditDate 2021-12-02"
 license: "none stated on the page or item (checked)"

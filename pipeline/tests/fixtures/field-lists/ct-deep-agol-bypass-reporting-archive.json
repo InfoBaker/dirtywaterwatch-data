@@ -1,0 +1,169 @@
+{
+ "source_id": "ct-deep-agol-bypass-reporting-archive",
+ "layer": "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/Bypass_Reporting_Archive_deepgis/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": null,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "UTILITY_NAME",
+   "alias": "Utility",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "REPORTING_TOWN",
+   "alias": "Town",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "USER_NAME",
+   "alias": "Submitted By",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EMAIL",
+   "alias": "Email",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "INCIDENT_TYPE1",
+   "alias": "Incident Type",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "INCIDENT_TYPE2",
+   "alias": "Additional Incident Type",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "WEATHER_CONDITION",
+   "alias": "Weather Conditions",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "START_DATETIME",
+   "alias": "Bypass Began or Discovered",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "STOP_DATETIME",
+   "alias": "Bypass Ended",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "BYPASS_LOCATION",
+   "alias": "Location",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "BYPASS_PRIV_PUB",
+   "alias": "Sewer Main Blockage",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "BYPASS_TYPE",
+   "alias": "Type of Bypass",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "BYPASS_CAUSE",
+   "alias": "Cause of Bypass",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "BYPASS_DISCOVERY",
+   "alias": "How was event discovered?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ESTIMATED_VOLUME",
+   "alias": "Estimate Quantity or Volume",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "BYPASS_VOLUME_EST",
+   "alias": "Quantity or Volume determined",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "REACH_WATER_BODY",
+   "alias": "Reach Waterbody?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "RECEIVING_WATER_BODY",
+   "alias": "Waterbody Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STREET_ADDRESS",
+   "alias": "Closest Street Address",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DURATION",
+   "alias": "Duration",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LATITUDE",
+   "alias": "Latitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LONGITUDE",
+   "alias": "Longitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "GlobalID_Str",
+   "alias": "GlobalID_Str",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STOP_TIME",
+   "alias": "Time since event stopped",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PHONE_NUMBER",
+   "alias": "Phone Number",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COMMENTS",
+   "alias": "Comments",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FINAL_VOLUME",
+   "alias": "Final Volume",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

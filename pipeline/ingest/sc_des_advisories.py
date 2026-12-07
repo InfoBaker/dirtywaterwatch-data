@@ -66,8 +66,10 @@ Records (rules only; a snapshot read as a sequence of polls)
   - Keys: beach "<STAT>-<first poll date>"; bloom "<GlobalID>-<date>" (the table-only row: "table-<water>-<date>");
     "Swimming Advisory" site "<Station>-<first read>".
 
-Public source fields: request and retain every published layer attribute. Source YAML declares reporter/contact
-and editor keys for the report-page detail policy; downloads retain them. Keep source text and point precision.
+Public source fields: request and retain every published layer attribute. No field is a reporter's contact
+(decision 63): the swim layer's Contact and Phone are DES's regional contact and office line, the bloom layer's Creator
+and Editor DES's staff accounts, so the source YAMLs declare none and Record details shows them. Keep source text and
+point precision.
 Cadence: hourly with the refresh. Run from pipeline/: python -m ingest.sc_des_advisories [--file saved.json] [--at ISO]
 """
 from __future__ import annotations
