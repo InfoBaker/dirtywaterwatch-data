@@ -94,7 +94,7 @@ AUTHORITY = "City of Memphis, consent-decree quarterly report (Section VIII.24),
 COUNTY = "Shelby"
 BACKFILL_FROM = "2023-01-01"
 NEWEST = 2
-PARSER_VERSION = 2       # 2: review 2026-11-17 (the water cell checked; day-bound ends; date-only starts)
+PARSER_VERSION = 3       # 2: review 2026-11-17 (the water cell checked; day-bound ends; date-only starts); 3: decision 57, suite and unit numbers kept (2026-12-07)
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
 LINK = re.compile(r"""<a\s[^>]*href=["']([^"']+\.pdf)["'][^>]*>(.*?)</a>""", re.I | re.S)
 TITLE = re.compile(rf"City of Memphis Quarterly Report\W*({MONTHS})\s+(\d{{1,2}}),?\s*(\d{{4}})?.*?({MONTHS})\s+"

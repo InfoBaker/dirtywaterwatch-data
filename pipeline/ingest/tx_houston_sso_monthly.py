@@ -167,7 +167,7 @@ DECREE = ("Consent decree, United States and State of Texas v. City of Houston, 
           "(S.D. Tex.), Paragraph 61")
 BACKFILL_FROM = "2024-01"
 NEWEST = 3
-PARSER_VERSION = 1       # a change re-reads every month held (due)
+PARSER_VERSION = 2       # a change re-reads every month held (due); 2: decision 57, the text as the City wrote it (2026-12-07)
 LINK_BASIS = "the City of Houston's monthly SSO report row"      # the start of raw._duplicate_basis on TCEQ's record
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
           "november", "december"]
