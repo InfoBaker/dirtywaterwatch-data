@@ -25,7 +25,7 @@ level: "municipal"
 #   SSO was observed but no active overflow was occurring. Consequently, flow rate and total volume loss could not be
 #   calculated": such a row has no volume figure and keeps the City's sentence.
 # Publication: the PDF's Last-Modified date on the City's server; the PDF's creation time and our fetch time kept apart.
-# Place: the history layer supplies source points, rounded to about 100 meters; receiving waters come from linked
+# Place: the history layer supplies source points, as the City gives them; receiving waters come from linked
 #   TCEQ records. No street geocoding or placement at a treatment plant. A row marked "No" is kept, with the
 #   City's flow location, and colours no water.
 # One event, one record: TCEQ's open data (tx-tceq-sso-opendata) carries many of the same overflows months later, with
@@ -35,9 +35,8 @@ level: "municipal"
 #   Measured 2026-11-17 on TCEQ's rows of Harris County from 2023: 3,017 of the 4,406 rows met a TCEQ record (40 of them
 #   took the water TCEQ's record names); 85 were kept apart because the City says the overflow reached no water and
 #   TCEQ's record names one; 37 had two unlike, equally good candidates; 1,389 have no TCEQ record.
-# Privacy: the address is a street address, often a home: its house number is removed (the leading number, and any
-#   number no route word precedes). The cover letter (officials' names and e-mail addresses) and the map page are never
-#   read into a record; the PDFs are not saved.
+# Address: the street address as the City writes it, house number included (decision 57). The cover letter and the
+#   map page are not read into a record; the PDFs are not saved.
 cadence: "1 hour"
 license: "City GIS history: public domain (https://mycity.houstontx.gov/about.html); monthly PDFs: none stated"
 attribution: "City of Houston, Houston Public Works"
@@ -69,7 +68,7 @@ checked: "2026-11-22"
 # before combining their local date and clock. Missing clocks keep day precision; missing ends remain absent.
 # Source TOTALVOLLOST is retained as published, even when unlike GPM * DURATION (source minutes); no calculation
 # of ours is made. Zero is unknown volume, not zero sewage. The fields LATITUDE/LONGITUDE are projected coordinates;
-# only geometry requested with outSR=4326 supplies points, rounded to three decimals before saving.
+# only geometry requested with outSR=4326 supplies points, kept as the layer gives them.
 # Cache by edit time and count; complete ordered resultOffset pages checked against the count (maxRecordCount 2000).
 # A failed page preserves prior evidence and marks the source unhealthy. Disappeared rows retain original times.
 history_layer: "https://services.arcgis.com/NummVBqZSIJKUeVR/ArcGIS/rest/services/RSSO_Package/FeatureServer/0"

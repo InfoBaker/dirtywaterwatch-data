@@ -190,18 +190,6 @@ def safe_row(r: dict) -> dict:
     return dict(r)
 
 
-# a person named in the operator's words (lessons from reviews, 6): "Mr. <surname>", "Dr. <given> <surname>", and
-# "<given> <surname> reported / called / stated ..." unless the words name a body ("Public Works reported")
-HONORIFIC = re.compile(r"\b(?:Mr|Mrs|Ms|Miss|Dr)\.?[ ]{1,2}[A-Z][A-Za-z'-]+(?:[ ]{1,2}[A-Z][A-Za-z'-]+)?")
-NAME_VERB = re.compile(r"\b([A-Z][a-z'-]+[ ]{1,2}[A-Z][a-z'-]+)(?=[ ]{1,2}(?:reported|called|stated|said|notified|"
-                       r"contacted|observed|noticed|discovered)\b)")
-
-
-def cut_person_cues(v: str) -> str:
-    v = HONORIFIC.sub(NAME_REMOVED, v)
-    return NAME_VERB.sub(lambda m: m.group(0) if mi._site_words(m.group(1)) else NAME_REMOVED, v)
-
-
 def scrubbed_row(r: dict) -> dict:
     """Preserve the source public record (decision 57)."""
     return safe_row(r)

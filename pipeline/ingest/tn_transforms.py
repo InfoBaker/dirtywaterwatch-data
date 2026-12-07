@@ -41,12 +41,12 @@ Event Address, Event City. Dates only; no coordinates; no receiving water; no ro
   - Operator: npdes_permit is Permit No when it is a federal id (TN plus seven digits); state operating permits (SOP-,
     TNG general permits) stay in raw.state_permit. discharger_id is the data/dischargers.json row holding the permit.
   - Key (the block's template): the table has no id; source_record_id is permit, start day, TDEC's event type and
-    the street of the event address after the house-number scrub; repeats are id~2, id~3 (dedupe). A row TDEC corrects (a new address or type)
+    the street of the event address, made from the key row (identity_compat.key_row, the block's strict scrub as it
+    stood before decision 57: house numbers, phones and names cut, so "house-number-removed" stays in the ids made
+    before it); repeats are id~2, id~3 (dedupe). The published fields keep the address as TDEC gives it. A row TDEC corrects (a new address or type)
     and that leaves the table is matched to its replacement by permit, day and type (history.supersede).
-  - Privacy: only the thirteen columns are read; the event address and city go through the strict free-text scrub
-    (free_text_scrub: strict: every house number, phone, email and person's name cut) before anything is saved, so the
-    street stays and the house number never does; a permittee or project name that is only a person's (a small private
-    system filed under its owner) becomes "[name removed]" (common.scrub_discharger), the permit staying its identity.
+  - Text: the event address, city, permittee and project name as TDEC gives them (decision 57); free_text_scrub
+    "strict" now shapes only the key row.
 
 tn_hab_record: TDEC's HAB advisory status layer (data/sources/tn-tdec-hab-advisory-status.yaml), the Survey123 layer
 behind the Tennessee HAB Dashboard. Each row is a bloom report (most from the public) with TDEC's follow-up: whether a
@@ -64,13 +64,9 @@ Contact Advisory), and the advisory's dates (HAB_Status_date, HAB_end_date, date
     the bloom (please_enter_the_date_the_algal, a date stored as an epoch: read as the day in the point's zone), with
     raw._basis.started_at saying so.
   - Zone: the county the point lies in (zones.tennessee_zone), as for the overflow table.
-  - Privacy: the layer also holds the reporting person's first and last name, phone number and email, and the
-    reporter's own free-text description: none of them is requested (out_fields are the safe fields). The point is
-    the reporter's: rounded to 0.001 degree (about 100 m; coord_precision_m 150) in the record and in raw.row and
-    data/raw (the block's round_coords). Where TDEC's private_property code says "No, private residence, or farm pond"
-    the record keeps only the county the point lies in: no point in the record or in raw.row (review 2026-11-08 P2-3),
-    and no water text either: the reporter's words may name the home's street (final audit 2026-11-08 P2-4); the
-    record says "a private pond" (raw._water_text_withheld) and is placed on no water.
+  - Fields: the layer also holds the reporting person's name, phone number and email and the reporter's own
+    description; out_fields does not request them. The point and the water text are kept as TDEC gives them
+    (decision 57); round_coords now shapes only the key row.
 """
 from __future__ import annotations
 
@@ -81,7 +77,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import zones
-from common import DATA_DIR, NAME_REMOVED, end_after, scrub_discharger
+from common import DATA_DIR, end_after
 from ingest.generic import fieldmap as F
 
 ZONE_NOTE = "{zone} time ({county}; 49 CFR 71.5(d)); dates only"
@@ -202,23 +198,14 @@ def tn_tdec_record(row: dict, rec: dict, notes: dict, ctx: F.Ctx) -> None:
     rec["discharger_id"] = did
     if did and look["names"].get(did):
         notes["_discharger_basis"] = "the operator row holding its permit"
-    # a permittee or project name that is only a person's leaves raw.row too
-    row_out = {k: v for k, v in row.items() if k not in ROW_IN_RECORD}
-    for k in ("permittee_name", "project_name"):
-        v = F.clean(row.get(k))
-        if v and scrub_discharger({"discharger_name": v})["discharger_name"] == NAME_REMOVED:
-            row_out[k] = NAME_REMOVED
-            notes["_name_removed"] = "a permittee or project name read as a person's"
-            if rec.get("discharger_name") == v:
-                rec["discharger_name"] = NAME_REMOVED
-    notes["row"] = row_out
+    notes["row"] = {k: v for k, v in row.items() if k not in ROW_IN_RECORD}
     notes["_placement"] = "named_water_only"
-    # where the event was: the street (house number scrubbed) and city, else the permitted facility (project name)
+    # where the event was: the event address and city as TDEC gives them, else the permitted facility (project name)
     street = F.clean(row.get("event_address"))
     loc = ", ".join(x for x in (street, city) if x)
     if street:
         rec["outfall_name"] = loc
-        notes["_outfall_name_basis"] = "Event Address and Event City (the house number removed)"
+        notes["_outfall_name_basis"] = "Event Address and Event City"
 
 
 @F.hook
@@ -237,8 +224,6 @@ WINDOW_BASIS = ("TDEC's harmful algal bloom advisory: in effect from the date TD
                 "TDEC sets no fixed period")
 
 
-PRIVATE_WATER_TEXT = "a private pond (TDEC: private residence or farm pond; its name is not published)"
-PRIVATE_RESIDENCE = re.compile(r"private\s+residence|farm\s+pond", re.I)
 
 
 @lru_cache(maxsize=1)

@@ -55,7 +55,7 @@ fetch:
   #   (ut_transforms.PRIVATE_PLACE; go-live audit 2026-11-08 P2-2)
   round_coords: 3
   reviewed_fields:
-    Title_EventName: "DEQ's incident title (a place and the material, \"Moab - Sanitary Sewer Overflow\"); scrubbed strictly, and a title opening with a person's or family business's name is cut (ut_transforms.PERSON_TITLE)"
+    Title_EventName: "DEQ's incident title (a place and the material, \"Moab - Sanitary Sewer Overflow\"), as DEQ writes it"
   free_text: [Title_EventName]
   free_text_scrub: strict
   filter:

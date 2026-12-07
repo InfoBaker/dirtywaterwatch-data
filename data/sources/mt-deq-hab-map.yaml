@@ -20,8 +20,8 @@ level: "state"
 #   (09-06-2023); all are read, and a malformed one (20203/07/17) is left unread, never guessed. Most lifts come 14 days after
 #   the issue with "no new info". With no lift date: confirmed at each read while the map shows Caution or Closure, then
 #   aged by the 14-day rule from the last read that showed it (from the issue date if none did).
-# Privacy: the reporter's description, photo link and illness answers are never requested; the advisory notes can name
-#   people, so only their dates and the words caution, closure and toxin are kept, in records and in the raw save.
+# Fields: the reporter's description, photo link and illness answers are not requested. The advisory notes are kept as
+#   DEQ writes them (decision 57).
 # Terms (the item's licence): "Data intended for reference and planning purposes only ... DEQ cannot verify accuracy or
 #   contents of publicly editable data."
 cadence: "edited by DEQ through the season; read every run"

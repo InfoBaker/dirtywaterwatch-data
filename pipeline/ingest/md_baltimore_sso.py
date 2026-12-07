@@ -38,7 +38,7 @@ import requests
 from build import redact
 from common import http_get
 from common import (BUILD_DIR, EVENTS_DIR, HEADERS, ROOT, event, now_iso, path_notes_to_meta, read_json, save_raw,
-                    write_events, write_json, scrub_names, scrub_text, strip_house_numbers)
+                    write_events, write_json)
 from common import error_detail, error_text
 from ingest import md_waters
 
@@ -75,8 +75,8 @@ RESPONSIBILITY = {
     "FAC": (None, "Facility (not named by the source)"),
     "UNK": (None, None),
 }
-# the safe fields (data/sources/md-baltimore-sso.yaml fetch.safe_fields): every field but the two free-text waiver and
-# relief comments (WAIVER_REASON, COMMENT_RELIEF_REQUEST_TYPE), which no record uses and which can carry names
+# the fields read (data/sources/md-baltimore-sso.yaml fetch.safe_fields): the legacy layer's, then the full layer's
+# SSOID, DURATION, reach, waiver and relief comments and cause flags (decision 57: kept as the City gives them)
 LEGACY_SAFE_FIELDS = ("OBJECTID", "SSO_DATE", "LOCATION", "EST_VOLUME", "EST_FLOW", "STATUS", "REC_WATERS", "WATERSHED",
                "START_DATETIME", "END_DATETIME", "RESPONSIBILITY", "Latitude", "Longitude", "SITE_TYPE",
                "SENSITIVE_AREA", "WAIVER_REQUESTED", "WAIVER_GRANTED", "PENALTY", "WAIVER_CLOSED", "WAIVER_DENIED",
@@ -137,7 +137,8 @@ def fnum(v):
 
 
 def safe_attributes(a: dict) -> dict:
-    """The safe fields of one row, its point rounded to three decimals (about 100 m) before anything is saved."""
+    """The fields read of one row, as the City gives them (decision 57), with the LOCATION's address digest for the
+    MDE match."""
     out = {k: a.get(k) for k in SAFE_FIELDS if k in a}
     for k in ("Latitude", "Longitude"):
         v = fnum(out.get(k))
@@ -146,14 +147,12 @@ def safe_attributes(a: dict) -> dict:
     if a.get("_address_match_sha256"):
         out["_address_match_sha256"] = a["_address_match_sha256"]
     if out.get("LOCATION"):
+        # a LOCATION saved scrubbed before decision 57 gives no address digest; one read as written does
         if "[house number removed]" not in str(out["LOCATION"]):
             from ingest.md_mde_overflows import norm_addr
             address = norm_addr(out["LOCATION"], for_match=True)
             if address:
                 out["_address_match_sha256"] = hashlib.sha256(address.encode()).hexdigest()
-        out["LOCATION"] = strip_house_numbers(scrub_names(scrub_text(str(out["LOCATION"]))))
-    if out.get("DURATION") is not None:
-        out["DURATION"] = scrub_names(scrub_text(str(out["DURATION"])))
     return out
 
 
@@ -530,6 +529,21 @@ def build(features: list[dict], fetched_at: str, prev_records: list[dict]) -> tu
     return records, stats
 
 
+def carried(prev: list[dict]) -> list[dict]:
+    """The previous run's records as build() reads them: points as numbers and the LOCATION's address digest added;
+    every field and text kept as saved (decision 57: the waiver and relief comments included)."""
+    for r in prev:
+        for k in ("lat", "lon"):
+            if fnum(r.get(k)) is not None:
+                r[k] = float(r[k])
+        rr = r.get("raw") or {}
+        rr.update(safe_attributes(rr))
+        for k in ("Latitude", "Longitude"):
+            if fnum(rr.get(k)) is not None:
+                rr[k] = float(rr[k])
+    return prev
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--file", help="read this saved query response instead of the layer")
@@ -550,20 +564,7 @@ def main(argv=None) -> int:
         write_events(SOURCE_ID, [], ok=False, error=f"{error_text(e)}")
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
-    prev = (read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", [])
-    for r in prev:      # records saved before the safe-field and three-decimal rules
-        for k in ("lat", "lon"):
-            if fnum(r.get(k)) is not None:
-                r[k] = float(r[k])
-        rr = r.get("raw") or {}
-        rr.update(safe_attributes(rr))
-        if r.get("outfall_name"):
-            r["outfall_name"] = strip_house_numbers(scrub_names(scrub_text(r["outfall_name"])))
-        for k in ("WAIVER_REASON", "COMMENT_RELIEF_REQUEST_TYPE"):     # not safe fields
-            rr.pop(k, None)
-        for k in ("Latitude", "Longitude"):
-            if fnum(rr.get(k)) is not None:
-                rr[k] = float(rr[k])
+    prev = carried((read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", []))
     try:
         records, stats = build(features, fetched_at, prev)
     except Exception as e:  # noqa: BLE001 - preserve previous records on identity conflicts

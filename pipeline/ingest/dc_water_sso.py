@@ -83,8 +83,9 @@ def safe_location(loc: str) -> tuple[str | None, str | None]:
 
 
 def identity_location(loc: str) -> tuple[str | None, str | None]:
-    """(the Location's street names with no house number, why it was withheld or None). Every part must be a street
-    name (words or an ordinal ending in a street word, a quadrant after it); anything else withholds the location."""
+    """KEY ONLY, never a published field: (the Location's street names with no house number, or None when it is not
+    only street names). row_id hashes it. Decision 57 (2026-11-25) publishes the Location as written (safe_location);
+    this keeps the scrub it had before so the ids (public /event/<id>/ addresses) stay the same."""
     t = " ".join((loc or "").replace("\\", " ").split())
     if not t:
         return None, "the file gives no location"

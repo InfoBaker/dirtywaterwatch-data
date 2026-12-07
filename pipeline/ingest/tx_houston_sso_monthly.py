@@ -53,9 +53,9 @@ Records (one sso record per row)
     raw.report_created keeps the PDF's creation time); fetched_at our read.
   - Place: the table names no water. Nothing is placed by the street (no geocoding) or by the TPDES permit (the
     treatment plant's permit; an overflow in the collection system is not at the plant's outfall): npdes_permit is
-    left empty and raw._placement is named_water_only. The street is the Address cell with its house number removed
-    (street_of: the leading number, and any other number no route word precedes), as outfall_name and
-    raw.location; the town is Houston for the City's own rows. A row is placed on a water only through the
+    left empty and raw._placement is named_water_only. The Address cell as the City wrote it (street_of, house number
+    included: decision 57) is the outfall_name and raw.location; rows read before 2026-11-25 keep their scrubbed
+    street until their month is read again (PARSER_VERSION). The town is Houston for the City's own rows. A row is placed on a water only through the
     Commission's record of the same overflow (below) when that record names a water.
 
 One event, one record (link_tceq, the shape of tx_spill_notice_form.link_tceq and al_jefferson_county_soa.link_adem)
@@ -88,9 +88,8 @@ History enrichment (verified live 2026-11-22; one source, not a second event fee
   RSSO_Package/FeatureServer/0 in the City of Houston GIS organization publishes 29,314 unique EXCURSIONID rows
   since 2018, including private systems. All 4,494 monthly records through October 2026 match that identity. Read
   selected fields and WGS84 geometry in complete, ordered, count-checked pages (maxRecordCount 2000). The numeric
-  fields called LATITUDE/LONGITUDE are projected coordinates and must not be used as degrees. Source points are
-  rounded to three decimals before persistence. Names, addresses with house numbers and narrative fields are not
-  saved. BASIN, WWTP, NOTOBSERVED and GPM remain source evidence; BASIN and WWTP identify sewer infrastructure.
+  fields called LATITUDE/LONGITUDE are projected coordinates and must not be used as degrees. Source points and the
+  address are kept as the layer gives them (decision 57); narrative fields outside HISTORY_FIELDS are not read. BASIN, WWTP, NOTOBSERVED and GPM remain source evidence; BASIN and WWTP identify sewer infrastructure.
   GPM also supplies average_flow_gpm on history-only records, as the monthly table does on monthly records. The layer has no
   receiving-water-name field. Building backups follow the monthly reader: retain the report, including explicit
   containment, with reached_water false for contained flow; containment never colours a water.
@@ -110,8 +109,8 @@ History enrichment (verified live 2026-11-22; one source, not a second event fee
   Each history citation queries its own EXCURSIONID. Monthly rows also retain their PDF citation.
   Void notices persist separately from monthly reports and are recovered from previous event metadata.
 
-Privacy: the cover letter is never read; no house number, name, telephone or e-mail is kept: the state file holds the
-  parsed rows with streets only, never the PDF or its text; errors name a report and a reason, never a row's text.
+Files: the cover letter is never read; the state file holds the parsed rows, never the PDF or its text; errors name a
+  report and a reason, never a row's text.
 
 Cadence: the index hourly with the refresh (Texas is live). A month never read is read when it is among the NEWEST
   months listed; with --backfill every listed month from BACKFILL_FROM. A month already read is asked again (a
@@ -472,7 +471,7 @@ def act_of_god(pages: list[str | None], after: int) -> dict[str, dict]:
 
 
 def parse_row(s: str) -> dict | None:
-    """One row's cells (house number removed), or None when the row does not read."""
+    """One row's cells as written, or None when the row does not read."""
     if len(DATES.findall(s)) != 2:
         return None          # two rows run together (a row start not seen): neither is read, never half of one
     m = ROW.match(s) or ROW_NO_FLAG.match(s)
@@ -624,8 +623,7 @@ def to_records(month: str, rep: dict) -> list[dict]:
                "start_as_written": r["start_as_written"], "end_as_written": r["end_as_written"],
                "average_flow_gpm": r.get("average_flow_gpm"), "corrective_action": r.get("corrective_action"),
                "legal_basis": DECREE, "_placement": "named_water_only",
-               "place_note": ("the City's table gives a street address; the house number is removed and no point is "
-                              "taken from the street"),
+               "place_note": "the City's table gives a street address; no point is taken from the street",
                "published_basis": "the report PDF's Last-Modified date on the City's server",
                "timezone_note": "the table writes local times with no zone; Houston is on Central time (America/Chicago)",
                "parser_version": rep.get("parser_version")}
@@ -996,7 +994,7 @@ def history_id(a: dict) -> str:
 
 
 def safe_history_feature(f: dict) -> dict:
-    """Only selected fields, streets without house numbers, and source geometry rounded to about 100 m."""
+    """The selected fields (HISTORY_FIELDS) and the source geometry, as the layer gives them (decision 57)."""
     from ingest.generic.fieldmap import scrub_strict_names
     a = {k: v for k, v in (f.get("attributes") or {}).items() if k in HISTORY_FIELDS}
     history_id(a)
@@ -1203,7 +1201,7 @@ def enrich_history(records: list[dict], hist: dict, voided: dict) -> list[dict]:
                 if k not in fields:
                     fields.append(k)
         if h.get("lat") is not None:
-            raw["place_note"] = "The City's history layer supplies this point; we round it to about 100 meters."
+            raw["place_note"] = "The City's history layer supplies this point."
         if not r.get("volume_gal") and h.get("volume_gal") is not None:
             raw["monthly_volume_note"] = raw.pop("volume_note", None)
             raw["monthly_volume_as_written"] = raw.get("volume_as_written")

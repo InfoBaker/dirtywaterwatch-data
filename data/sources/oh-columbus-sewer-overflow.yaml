@@ -12,8 +12,8 @@ level: "municipal"
 #   by Ohio EPA's station code (4PF00000 Jackson Pike OH0024732: 4,331 rows; 4PF00001006 Southerly OH0024741: 131);
 #   the site's point (6,989), else EPA's outfall point (848); the City of Columbus as operator on every row. The
 #   dashboard offers no download; read from the public service behind it. Updated monthly, usually after the 15th.
-# Columns excluded: table 1 (annual counts derived from table 2), POINT_X, POINT_Y, GLOBALID. A house number in the
-#   location texts is cut before the raw save.
+# Columns excluded: table 1 (annual counts derived from table 2), POINT_X, POINT_Y, GLOBALID. The location texts are
+#   kept as the City writes them (decision 57).
 # Notes (research/oh, status used, verified fetched, checked 2026-11-08): Read daily by
 #   pipeline/ingest/oh_columbus_overflows.py: 8,542 recorded overflows (4,462 CSO, 4,080 SSO; 291 in
 #   2026 to 2026-09-29), each dated by the day the city found it at inspection (day precision, no

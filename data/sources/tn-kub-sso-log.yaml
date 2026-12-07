@@ -22,7 +22,8 @@ level: "municipal"
 # One event, one record: KUB's overflows also reach TDEC's Events Report (tn-tdec-events-report, refused to automated
 #   reading since 2026-11-07); a KUB record of the same day and street as a TDEC record of a KUB permit is its duplicate
 #   (none linked where either side has two reports of that day and street).
-# Privacy: the location is a street address, often a home: the house number is removed. No name, phone or e-mail.
+# Location: the street address as the log gives it, house number included (decision 57). The log has no name, phone or
+#   e-mail field.
 cadence: "1 hour"
 license: "none stated"
 attribution: "Knoxville Utilities Board"

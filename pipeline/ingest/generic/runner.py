@@ -264,8 +264,11 @@ def to_record(row: dict, ctx: F.Ctx, dropped: list | None = None) -> dict:
     A transform or matcher that fails leaves the mapped fields and the record key as the field map made them, adds
     its error, and counts in raw._hook_errors (the run fails when too many rows have one)."""
     block = ctx.block
-    from ingest.identity_compat import generic_row
-    identity = generic_row(row, block)[0]
+    # KEY ONLY (decision 57, 2026-11-25): the record is built from the row as the source gives it; the id is built from
+    # key_row, the row as the block's scrub left it before decision 57 (free_text_scrub, round_coords: house numbers,
+    # phones and names cut), so the ids made before it (public /event/<id>/ addresses) stay the same.
+    from ingest.identity_compat import key_row
+    identity = key_row(row, block)
     raw = {"row": dict(row)}
     if dropped:
         raw["_dropped_objects"] = sorted(dropped)
@@ -345,8 +348,8 @@ def dedupe(records: list[dict], rows: list[dict], block: dict) -> tuple[list[dic
             out.append(grp[0][0])
             n["dropped_repeats"] += len(grp) - 1
             continue
-        from ingest.identity_compat import generic_row
-        grp.sort(key=lambda p: _order_key(p[0], generic_row(p[1], block)[0], order, ignore))
+        from ingest.identity_compat import key_row          # the repeats' order, as the ids were given (decision 57)
+        grp.sort(key=lambda p: _order_key(p[0], key_row(p[1], block), order, ignore))
         first = grp[0][0]
         out.append(first)
         for i, (rec, _) in enumerate(grp[1:], start=2):

@@ -33,7 +33,7 @@ level: "state"
 #   sometimes carry a street address. Times (read 2026-11-07): postedDate, closedDate, createdOn and
 #   updatedOn are UTC without a zone mark; signRemovalDate is closedDate in Hawaii time;
 #   postedDateHst is the UTC date, not the Hawaii date. Some sewage notices give a street address
-#   with a house number (removed by the ingester).
+#   with a house number, kept as the Department gives it (decision 57).
 cadence: "Posted by the Department as notices are issued (the newest, 2026-11-07 01:24 UTC, hours before the read). Median days from posting to cancellation in the newest 500: Sewage Spill 6.7 (n=50), Permit Exceedance 4.3 (n=14), Brown Water Advisory 7.9 (n=261), Beach Advisory 4.9 (n=50), Beach Notification 1.0 (n=104)."
 license: "none stated"
 attribution: "Hawaii Department of Health, Clean Water Branch"

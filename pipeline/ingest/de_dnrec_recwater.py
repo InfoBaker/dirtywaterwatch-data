@@ -70,24 +70,6 @@ def scrub_text(v: str) -> str:
     return _scrub(v) or ""
 
 
-# DNREC's own beach names that begin with a number before a street word: kept whole, and only at the start of the name
-# (verify3 P1-2). Any other number before a street word is a house number and is cut.
-OWN_NUMBERED_NAMES = re.compile(r"^3\s+R[\u2019']?s\s+Road\s+Beach\b", re.I)
-# house numbers the shared rule misses: a suffix or fraction ("12-A Sample St", "12 1/2 Sample St", "12½ Sample St")
-_SUFFIX_NUMBER = None
-
-
-def _strip_addresses(v: str) -> str:
-    global _SUFFIX_NUMBER
-    from common import HOUSE_NUMBER_REMOVED, _STREET_WORD, strip_house_numbers
-    if _SUFFIX_NUMBER is None:
-        _SUFFIX_NUMBER = re.compile(
-            rf"(?<![\w.,/:-])\d{{1,6}}(?:[ ]?-[ ]?[A-Za-z0-9]{{1,3}}\b|[ ]{{1,2}}\d/\d|\u00bd|[ ]?[A-Za-z]\b)?"
-            rf"(?=[ ]{{1,2}}(?:[NSEW]{{1,2}}\.?[ ]{{1,2}})?(?:[A-Za-z][\w'.-]*[ ]{{1,2}}){{1,3}}{_STREET_WORD}\b)")
-    v = strip_house_numbers(v)
-    return _SUFFIX_NUMBER.sub(HOUSE_NUMBER_REMOVED, v)
-
-
 def scrub_unit_name(v):
     """Keep DNREC public names and text as published."""
     return v

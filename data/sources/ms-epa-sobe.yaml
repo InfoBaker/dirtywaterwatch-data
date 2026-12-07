@@ -7,7 +7,7 @@ kind: "csv"
 level: "federal"
 # Read by the national module pipeline/ingest/echo_sewer_overflow_events.py (source id echo-sewer-overflow), Mississippi
 #   permits added 2026-11-07: times written with Central offsets (America/Chicago; Mississippi is wholly Central), free
-#   text scrubbed of house numbers, the City of Jackson's shorthand creek names ('EUBANKS', 'TOWN') read as the NHD creek
+#   text kept as filed (decision 57), the City of Jackson's shorthand creek names ('EUBANKS', 'TOWN') read as the NHD creek
 #   of that name when the report's point lies within 3.5 km of it (eight names, and three of Meridian's misspellings;
 #   Belhaven, Caney, Eastover and Three Mile kept as typed, and one EUBANKS report 15.4 km from the creek).
 # Notes (research/ms, status used, verified fetched, checked 2026-11-07): MDEQ requires the 24-hour report and, from

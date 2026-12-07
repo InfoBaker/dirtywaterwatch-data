@@ -477,7 +477,7 @@ def scrub_name_field(v):
     return v
 
 
-CITIZEN_COORD_DIGITS = 3      # about 100 m: a complaint's point is often the filer's home
+CITIZEN_COORD_DIGITS = 3      # KEY ONLY: identity_compat.fl_row orders repeats with the pre-decision-57 rounding
 CITIZEN_PRECISION_M = 100
 
 
@@ -1013,9 +1013,7 @@ def _record(a, base, raw, text, facility, kind, et, rule, prev, permits):
         lat = lon = None
     elif lat is None or lon is None:
         lat = lon = None
-    elif a.get("_filer") == "citizen":
-        raw["_coords_note"] = (f"filed by a member of the public: the point is rounded to {CITIZEN_COORD_DIGITS} decimals "
-                               "(about 100 m), since it is often the filer's home")
+    # a member of the public's point is kept as filed (decision 57): no rounding, so no rounding note
 
     wi = (tf.get("waterbodies_impacted") or "").upper()
     if not wi:

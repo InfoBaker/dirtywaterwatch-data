@@ -16,7 +16,7 @@ level: "utility"
 #   (an upper bound of the start), 22 by the start the post states, 2 by the time it was reported, 1 by an unlabelled
 #   time; 91 to the minute and 2 to the day; 74 give an end time; 49 a volume. Archive check: the news index (21 pages, 206 posts) links 49 overflow posts, all in
 #   the feed; the feed holds 50 older ones the index no longer links. None posted since August 2025.
-# Not in the posts: coordinates, an outfall or permit, an advisory lift. House numbers in titles and text are dropped.
+# Not in the posts: coordinates, an outfall or permit, an advisory lift. Titles and text are kept as KC Water writes them.
 cadence: "irregular; KC Water posts some overflows the day after"
 license: "none stated; City of Kansas City, Missouri website"
 attribution: "KC Water, City of Kansas City, Missouri"

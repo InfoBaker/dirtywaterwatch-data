@@ -19,8 +19,8 @@ level: "state"
 #   (10 of them while the form says ground only: placed by the text with the site's caution only).
 # Quantity: 916 in gallons (median 250; 73 of 10,000 or more), 36 other text. County from ZIP or town for all but 153;
 #   930 releases name no operator ("spill location", "roadway"); 16 at private homes keep their county and town only.
-# Privacy: Contact Name, Phone, Email and Facility Address never read; house numbers, telephone numbers, e-mails and a
-#   name after a contact verb or honorific removed before anything is saved.
+# Fields: Contact Name, Phone, Email and Facility Address are not read. The text read is kept as DNREC gives it
+#   (decision 57).
 cadence: "Posted within one business day of the report (7 Del. C. 6028(a)); the first three pages read hourly, at most 40 detail pages a run."
 license: "none stated"
 attribution: "Delaware Department of Natural Resources and Environmental Control"

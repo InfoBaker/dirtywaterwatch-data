@@ -172,7 +172,7 @@ def test_a_kub_record_is_the_duplicate_of_tdecs_record_of_the_same_overflow(tmp_
     tdec = [{"event_id": "tn-tdec-events-report:TN0021822:20261018:SSO:PINEGROVEROAD", "npdes_permit": "TN0021822",
              "discharger_id": "tn-kub", "started_at": "2026-10-18T00:00:00-04:00",
              "outfall_name": f"{HOUSE_NUMBER_REMOVED} PINE GROVE ROAD, KNOXVILLE",
-             "raw": {"_outfall_name_basis": "Event Address and Event City (the house number removed)"},
+             "raw": {"_outfall_name_basis": "Event Address and Event City"},
              "duplicate_of": None},
             {"event_id": "tn-tdec-events-report:other", "npdes_permit": "TN0099999", "discharger_id": "tn-other",
              "started_at": "2026-10-07T00:00:00-04:00", "outfall_name": "x PINE GROVE RD, KNOXVILLE",

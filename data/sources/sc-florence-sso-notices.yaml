@@ -15,8 +15,7 @@ level: "operator"
 # The day each notice gives is the day the City learned of or responded to the overflow, not its start; no notice gives
 #   an end. Released 0 to 9 days after that day (median 2).
 # A page address rewritten for a new overflow becomes a new record and never overwrites the earlier one.
-# Privacy: the media-contact block (a staff name, telephone and e-mail) and "please contact" sentences are cut before
-#   anything is kept; house numbers near manholes are removed.
+# Text: the notices are kept as the City writes them, addresses and contacts included (decision 57).
 cadence: "Posted by the City after each overflow of 5,000 gallons or more, within a few days."
 license: "none stated"
 attribution: "City of Florence, South Carolina"
