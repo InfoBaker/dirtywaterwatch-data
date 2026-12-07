@@ -117,8 +117,12 @@ SEGMENT_ID = re.compile(r"\(?\b(TN\d{11,12}T?_\d{4})\b\)?")
 # words that end a segment's own water in TDEC's segment names
 SEGMENT_BOUND = re.compile(r"(?:^|\s+)(?:from|on|along|near|Ecoregion|below|above|between|at)\s+|\s*\(", re.I)
 # a note TDEC's staff add to a form after it is filed ("NOTE (CREATED) The name of the receiving water ... Created on
-# 7/15/2026 10:14 AM by ..."): not the filer's answer, so it ends the answer it follows
-STAFF_NOTE = re.compile(r"^NOTE \((?:CREATED|EDITED|UPDATED)\)", re.I)
+# 7/15/2026 10:14 AM by ..."; "CORRECTION REQUEST (CORRECTED) Confirm Event Type ... Created on ... by ...", with the
+# filer's replies after it): not the filer's answer, so it ends the answer it follows
+STAFF_NOTE = re.compile(r"^(?:NOTE|CORRECTION REQUEST) \((?:CREATED|EDITED|UPDATED|CORRECTED|APPROVED)\)", re.I)
+# the same header run into an answer by a reader that did not know it (events the backfill kept before 2026-12-07)
+STAFF_NOTE_IN = re.compile(r"\s*\b(?:NOTE|CORRECTION REQUEST) \((?:CREATED|EDITED|UPDATED|CORRECTED|APPROVED)\).*\Z",
+                           re.S)
 NOTE_END = re.compile(r"\b(?:Created|Edited|Updated) on \d{1,2}/\d{1,2}/\d{4}\b", re.I)
 PORTION = re.compile(r"^(?:the\s+)?(?:Tennessee|TN)\s+portion\s+of\s+", re.I)
 TRIBS = re.compile(r"^(?:misc\.?|miscellaneous)\s+tribs?\.?\s+to\s+|^unnamed\s+tribs?\.?\s+(?:to|of)\s+", re.I)
@@ -265,6 +269,21 @@ def parse_lines(lines: list[str]) -> dict:
             current["answers"][key].append(line)
     doc["events"] = [_event(e) for e in doc["events"]]
     return doc
+
+
+def without_staff_notes(ev: dict) -> dict:
+    """An event as _event gives it, with a staff note that an earlier reader ran into the Type of Event or Location
+    answer cut off (STAFF_NOTE_IN), and a Location so cut read again; anything else as it was."""
+    out = dict(ev)
+    for key in ("type_as_written", "location_as_written"):
+        v = out.get(key)
+        if isinstance(v, str) and STAFF_NOTE_IN.search(v):
+            out[key] = STAFF_NOTE_IN.sub("", v).strip() or None
+            if key == "location_as_written":
+                pt, why = read_point(out[key])
+                out["lat"], out["lon"] = (pt[0], pt[1]) if pt else (None, None)
+                out["point_problem"] = why if not pt else point_problem(pt[0], pt[1])
+    return out
 
 
 def _one(answers: dict, key: str) -> str | None:

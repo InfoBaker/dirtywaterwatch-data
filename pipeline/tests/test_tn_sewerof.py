@@ -9,6 +9,7 @@ import io
 import json
 import re
 import zipfile
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -716,3 +717,80 @@ def test_the_run_byte_budget_is_hard(monkeypatch, tmp_path):
     f.run_bytes = 10_000 - S.OVERHEAD - 500
     with pytest.raises(S.BudgetSpent):
         f.answer_cap(1_500_000)
+
+
+def test_a_refused_month_search_is_left_for_the_next_run_and_the_rest_is_read(monkeypatch, tmp_path):
+    # TDEC answers some proxy exits with a 403; a month refused on every try no longer ends the run
+    month = [_row("AAAAAAAA-0000-0000-0000-000000000003", "20261109")]
+    canned = {"search:202611": month, "doc:AAAAAAAA-0000-0000-0000-000000000003": FORM}   # 202612: always 403
+    S, args, out = _backfill(monkeypatch, tmp_path, canned, RECORDS, split_at=200)
+    assert S.main(args) == 0
+    state = _state(tmp_path)
+    assert "202612" not in state["searches"] and state["searches"]["202611"]["n"] == 1
+    assert state["docs"]["AAAAAAAA-0000-0000-0000-000000000003"]["status"] == "parsed"
+    assert json.loads(out.read_text())["counts"]["rows_matched"] == 2
+    # the next run asks the refused month again
+    canned["search:202612"] = []
+    (tmp_path / "canned.json").write_text(json.dumps(canned))
+    assert S.main(args) == 0
+    assert _state(tmp_path)["searches"]["202612"]["n"] == 0
+    # a run that is refused month after month stops, as a refused tier
+    monkeypatch.setattr(S, "MAX_REFUSED_MONTHS", 1)
+    del canned["search:202612"]
+    (tmp_path / "canned.json").write_text(json.dumps(canned))
+    _st = tmp_path / "state" / "state.json"
+    s = json.loads(_st.read_text()); s["searches"].pop("202612"); _st.write_text(json.dumps(s))
+    assert S.main(args) == 2
+
+
+def test_a_document_date_is_read_as_yyyymmdd_or_as_mmddyyyy():
+    S = _script()
+    assert S.doc_date("20221202") == date(2022, 12, 2)
+    assert S.doc_date("12022022") == date(2022, 12, 2)        # a few 2022 forms are listed month first
+    assert S.doc_date("20221302") is None and S.doc_date("2022-12-02") is None and S.doc_date(None) is None
+
+
+CORRECTION = """Permit Number
+TN0099903
+Sewer Overflow Event (1 of 1)
+Street: Spring Street
+Type of Event
+SSO, Wet Weather
+CORRECTION REQUEST (CORRECTED)
+Please Confirm Dry v.s Wet Weather Event
+Please confirm this is a wet weather event.
+Created on 7/15/2026 10:14 AM by EXAMPLE STAFF
+1 COMMENT
+EXAMPLE FILER (filer@example.org) (7/15/2026 11:00 AM)
+It rained that morning.
+Date Event Began
+07/13/2026
+Location
+36.29193812565276,-82.46484756381018
+CORRECTION REQUEST (APPROVED)
+Duplicate Lat/long
+The points are the same for two structures.
+Created on 7/16/2026 9:00 AM by EXAMPLE STAFF
+Name of Receiving Water
+Browns Creek
+"""
+
+
+def test_a_correction_request_is_tdecs_note_and_never_the_filers_answer():
+    e = T.parse_lines(lines(CORRECTION))["events"][0]
+    assert e["type_as_written"] == "SSO, Wet Weather" and e["began_date"] == "2026-07-13"
+    assert (e["lat"], e["lon"]) == (36.29193812565276, -82.46484756381018) and e["water_name"] == "Browns Creek"
+    assert e["staff_note"].startswith("Please Confirm Dry v.s Wet Weather Event") and "@" not in json.dumps(e)
+
+
+def test_an_event_kept_with_a_note_in_its_answers_is_cut_and_its_point_read_again():
+    kept = {"type_as_written": "SSO, Dry Weather CORRECTION REQUEST (CORRECTED) SSO or release Created on 12/19/2025 "
+                               "9:33 AM by EXAMPLE STAFF",
+            "location_as_written": "35.14296893418594,-85.05570290793456 CORRECTION REQUEST (CORRECTED) Duplicate "
+                                   "Lat/long Thanks, EXAMPLE STAFF someone@example.org Created on 6/30/2025 1:09 PM",
+            "lat": None, "lon": None, "point_problem": "the Location is not a pair of coordinates", "k": 1}
+    e = T.without_staff_notes(kept)
+    assert e["type_as_written"] == "SSO, Dry Weather" and e["location_as_written"] == "35.14296893418594,-85.05570290793456"
+    assert (e["lat"], e["lon"]) == (35.14296893418594, -85.05570290793456) and e["k"] == 1
+    assert T.without_staff_notes({"type_as_written": "SSO, Wet Weather", "lat": 1.0}) == {"type_as_written": "SSO, Wet Weather", "lat": 1.0}
+    assert kept["lat"] is None                                 # the kept event is left as it was

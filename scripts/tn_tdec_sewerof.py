@@ -66,6 +66,9 @@ from ingest import tn_sewerof as T  # noqa: E402
 EVENTS = ROOT / "data" / "build" / "events" / "tn-tdec-events-report.json"
 STATE = ROOT / "data" / "build" / "tn-sewerof"
 SPLIT_AT = 200
+# a month search the host refuses (TDEC answers some exits with a 403) is left for the next run; this many refused
+# in one run means the tier itself is refused, so the run stops
+MAX_REFUSED_MONTHS = 12
 LOOKBACK_DAYS = 90
 RECHECK_DAYS = 45
 OVERHEAD = 1_500
@@ -252,8 +255,8 @@ def all_events(state: State) -> list[dict]:
     for gid, d in state.doc["docs"].items():
         if d.get("status") != "parsed":
             continue
-        for e in d.get("events") or []:
-            out.append({**e, "permit": d.get("permit"), "doc_id": gid, "submitted": d.get("submitted"),
+        for e in d.get("events") or []:        # a staff note kept in an answer by an earlier reader is cut here
+            out.append({**T.without_staff_notes(e), "permit": d.get("permit"), "doc_id": gid, "submitted": d.get("submitted"),
                         "doc_date": d.get("doc_date"), "submission_version": d.get("submission_version")})
     return out
 
@@ -341,6 +344,21 @@ def write_table(state: State, records: list[dict], out: Path) -> dict:
             "ambiguous_detail": m["ambiguous"][:50]}
 
 
+def doc_date(value) -> date | None:
+    """A document's DocDate: YYYYMMDD as the viewer writes it, or MMDDYYYY, which a few 2022 forms carry
+    (12022022 is 2 December 2022); None for anything else."""
+    dd = str(value or "")
+    if not re.fullmatch(r"\d{8}", dd):
+        return None
+    for y, m, d in ((dd[:4], dd[4:6], dd[6:]), (dd[4:], dd[:2], dd[2:4])):
+        if 2000 <= int(y) <= 2100:
+            try:
+                return date(int(y), int(m), int(d))
+            except ValueError:
+                pass
+    return None
+
+
 def choose(state: State, records: list[dict], matched_keys: set[str]) -> list[tuple[str, dict]]:
     """Documents worth reading: a permit with an unmatched row that began within LOOKBACK_DAYS before the
     document's date; newest first."""
@@ -356,10 +374,9 @@ def choose(state: State, records: list[dict], matched_keys: set[str]) -> list[tu
         if gid in state.doc["docs"]:
             continue
         permit = str(row.get("PermitNumber") or "").upper()
-        dd = str(row.get("DocDate") or "")
-        if not re.fullmatch(r"\d{8}", dd) or permit not in open_days:
+        doc_day = doc_date(row.get("DocDate"))
+        if doc_day is None or permit not in open_days:
             continue
-        doc_day = date(int(dd[:4]), int(dd[4:6]), int(dd[6:]))
         lo = (doc_day - timedelta(days=LOOKBACK_DAYS)).isoformat()
         if any(lo <= d <= doc_day.isoformat() for d in open_days[permit]):
             out.append((gid, row))
@@ -420,12 +437,16 @@ def main(argv=None) -> int:
     first = date.fromisoformat(days[0])
     read = failures = 0
     stopped = None
+    refused: list[str] = []
     try:
         for prefix in reversed(months(first, today)):
             if search(fetch, state, prefix, work, today) is None:
-                print(f"search {prefix}: no answer; stopping (the tier may refuse the host)")
+                refused.append(prefix)
+                print(f"search {prefix}: no answer; left for the next run")
                 state.save()
-                return 2
+                if len(refused) >= MAX_REFUSED_MONTHS:
+                    print(f"{len(refused)} month searches refused; stopping (the tier may refuse the host)")
+                    return 2
         table = T.load_table.__wrapped__() if out == T.TABLE else (json.loads(out.read_text()) if out.exists() else {})
         matched = set((table or {}).get("rows") or {})
         todo = choose(state, records, matched)
@@ -468,7 +489,7 @@ def main(argv=None) -> int:
         print(stopped)
         state.save()
     summary = write_table(state, all_records, out)
-    summary.update(documents_read_this_run=read, run_bytes=fetch.run_bytes, total_bytes=state.doc["bytes"]["total"],
+    summary.update(months_refused=refused, documents_read_this_run=read, run_bytes=fetch.run_bytes, total_bytes=state.doc["bytes"]["total"],
                    stopped=stopped)
     print(json.dumps(summary, indent=1))
     return 0
