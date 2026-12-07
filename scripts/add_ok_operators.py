@@ -191,7 +191,9 @@ OVERRIDES = {
     "OK0002461": ("Vicinity Energy Tulsa, LLC", None, "business or industrial",
                   "A district energy company's plant; EPA lists a sewerage code (NAICS 221320) among its codes."),
     "OK0034835": ("Permit OK0034835 (permittee not named)", None, "facility (permittee not named)",
-                  "EPA's permittee and facility names read as an individual's: not named here."),
+                  "EPA ICIS-NPDES gives only the facility's name as owner (\"Point View at Grand Point\") and facility "
+                  "(\"POINT VIEW AT GRAND POINT\"), not the body that holds the permit; the holder is not established "
+                  "here."),
     "OK0036081": ("Yale South Corporation (Keystone Manor plant)", "Yale South Corporation", "business or industrial",
                   None),
     "OK0037494": ("Trails End M.H. Parks, Inc.", "Trails End MHP", "mobile-home park", None),

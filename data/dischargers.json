@@ -625295,7 +625295,7 @@
   "towns": [
    "City OF Vinita Water Intake"
   ],
-  "notes": "EPA ICIS-NPDES: OK0034835 [Name Removed]. No report under these permits is in EPA's overflow tables (2026-11-12 extract). EPA's permittee and facility names read as an individual's: not named here.",
+  "notes": "EPA ICIS-NPDES: OK0034835 Point View AT Grand Point. No report under these permits is in EPA's overflow tables (2026-11-12 extract). EPA ICIS-NPDES gives only the facility's name as owner (\"Point View at Grand Point\") and facility (\"POINT VIEW AT GRAND POINT\"), not the body that holds the permit; the holder is not established here.",
   "verified": "fetched",
   "checked": "2026-11-14",
   "aliases": [
