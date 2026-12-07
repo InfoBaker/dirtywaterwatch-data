@@ -7,7 +7,7 @@ Source
   unauthenticated nCORE (Windsor Solutions) list service that Michigan's MiEnviro list uses,
   GET https://epermitting.des.sc.gov/ext/ncore/ss/ssolist?queryParams=<JSON {"filter":[{...}],"top":n}>
   &includeMetadataInResponse=false&responseFields=<comma list>, so the request, the cut-short check and the window
-  halving are ingest/mi_egle_mienviro.py's own (query, query_window) with this list's address and safe fields. No key,
+  halving are ingest/mi_egle_mienviro.py's own (query, query_window) with this list's address and fields. No key,
   no cookie, no licence statement. Credit "South Carolina DES, ePermitting wastewater overflow list".
   Law: S.C. Code 48-1-95(B): a utility must notify DES of a significant spill (5,000 gallons or more) within 24 hours
   and in writing within five days; DES's overflow page asks every regulated system to report overflows electronically
@@ -136,14 +136,12 @@ FIELDS = ["submissionId", "submissionReferenceNumber", "sectionNumber", "submiss
           "dischargeType", "dischargeQuality", "dischargeVolume", "dischargeVolumeNumeric", "eventStartDate",
           "eventEndDate", "featureNumber", "featureDescription", "receivingWater", "landImpacted",
           "dischargeDescription", "precipitationAmount", "precipitationType"]
-WITHHELD = ("id", "responsiblePartyName", "locationDescription", "actionTaken", "actionToBeTaken", "deqActions",
-            "agencyComments", "socRequirements")
+# the responsible party, location description, actions and comments: requested and kept as DES gives them since
+# decision 57 (2026-11-25)
+NARRATIVE_FIELDS = ("id", "responsiblePartyName", "locationDescription", "actionTaken", "actionToBeTaken", "deqActions",
+                    "agencyComments", "socRequirements")
 REQUIRED_FIELDS = tuple(FIELDS)  # older saved reads lack the newly requested optional fields
-FIELDS += [f for f in WITHHELD if f not in FIELDS]
-
-WITHHELD_NOTE = ("The list's responsible party (often the person who filed), its location description and the "
-                 "actions taken and comments are not reproduced here: they can name people and street addresses. "
-                 "The source record has them.")
+FIELDS += [f for f in NARRATIVE_FIELDS if f not in FIELDS]
 REQUIRED = ("submissionId", "sectionNumber", "eventStartDate", "eventEndDate", "submissionReceivedDate",
             "permitNumber", "reportStatusId")
 TOP = 5000

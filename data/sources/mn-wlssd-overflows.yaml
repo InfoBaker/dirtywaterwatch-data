@@ -41,7 +41,7 @@ fetch:
   bounds: [-97.3, 43.4, -89.4, 49.45]      # Minnesota; a point outside is not used (raw._coords_rejected)
   # Historical identity projection; all returned source fields are retained.
   safe_fields: [OBJECTID, OverflowDate, FacilityType, GlobalID, ReleaseAmount, StateWaters, _x, _y]
-  round_coords: 3
+  round_coords: 3       # KEY ONLY: shapes the record id's key row (identity_compat.key_row); the point is the source's
   free_text: [FacilityType, ReleaseAmount, StateWaters]
   free_text_scrub: strict_names     # shapes the record id only (identity_compat.key_row); the text is kept (decision 57)
   record:

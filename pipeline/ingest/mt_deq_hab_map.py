@@ -13,13 +13,11 @@ Source
   dates read), giving 314 advisories, 294 with DEQ's lift date; no row was at Caution or Closure (the season's
   advisories had all been lifted or lapsed).
 
-Safe fields (requested by name; nothing else is read or saved): globalid, name, county, agency, sample_date,
-  advisory_lvl, advisory_issued, advisory_lifted, date_observed, microcystin, anatoxin, cyano_density, public_accessible and the point
-  (0.001 degree, WGS84). Never requested: desc_bloom (the reporter's description), pic_url, the illness questions and
-  the survey's other answers. The advisory_issued and advisory_lifted texts can name people ("reported by ..."): only
-  the dates read from them and the words caution, closure and toxin are kept; the text itself is never stored or saved.
-  sample_date, microcystin and anatoxin are free text too: they are kept to their dates, numbers and the result
-  vocabulary (safe_result: any other word withheld, decimals of a typed point rounded) on every save path.
+Published fields (decision 57, 2026-11-25): every field of the layer is requested and kept as DEQ gives it, in
+  raw.row and the raw save, desc_bloom (the reporter's description), pic_url, the illness questions and the survey's
+  other answers included; the point at DEQ's precision (WGS84). The record reads globalid, name, county, agency,
+  sample_date, advisory_lvl, advisory_issued, advisory_lifted (both texts kept in raw as written), date_observed,
+  microcystin, anatoxin, cyano_density and public_accessible.
 
 cyano_density is retained as a typed sample_results item: analyte, text, value, units, qualifier and sample date,
   with its field/layer citation. The 2026-11-22 read gives qualitative text, no numeric cell counts with units;
@@ -36,13 +34,13 @@ Record rules
     (lift_dates). advisory_lvl Caution or Closure at the read: advisory_active, confirmed at that read
     (raw._last_seen_in_source). Otherwise (no lift date, the layer at "No Current Advisory"): advisory_active with no
     end and no confirmation, so the status build's 14-day rule ages it from its issue date; raw.end_basis says so.
-  - A row whose public_accessible answer is "No" (a private pond) keeps its county and no point.
+  - A row whose public_accessible answer is "No" (a private pond) keeps its point as DEQ gives it (decision 57).
   - Episodes are immutable: a row whose issue date or water is replaced at a later read gives a new record under its
     own id, and the earlier record is kept as it was. An earlier record a read does not reproduce (the row gone, its
     advisory fields unreadable) is kept, never ended; a read with fewer rows than the last good read, or missing or
     unreadable rows that made records, is incomplete: readable rows are updated, health is false, the exit non-zero.
-  - Every save is sanitized: the raw save is an allowlist of fields (SAVED_ATTRS) with a private water's point removed
-    and points rounded; records carried from earlier state and the failure path are sanitized again (sanitized()).
+  - The raw save keeps every field and the point as DEQ gives them (safe_rows); a record carried from earlier state
+    keeps the raw keys this module writes (RAW_KEPT; sanitized()).
   - Placed by its point (an observation point at the water), else by the water's name in its county; the location the
     name adds ("Canyon Ferry - Duck Creek Camp") is kept in raw.place.
 
@@ -67,6 +65,7 @@ from ingest.mountain_scrub import scrub
 SOURCE_ID = "mt-deq-hab-map"
 LAYER = ("https://gis.mtdeq.us/hosting/rest/services/Hosted/Harmful_Algal_Bloom_Survey_(Public_Web_Map)/FeatureServer/0")
 DASHBOARD = "https://gis.mtdeq.us/portal/apps/dashboards/10c34f5c7da24c4188b9ddc220d43970"
+# the fields the record reads (the query asks for every field: decision 57)
 FIELDS = ("globalid,name,county,agency,sample_date,advisory_lvl,advisory_issued,advisory_lifted,date_observed,"
           "microcystin,anatoxin,cyano_density,public_accessible")
 AUTHORITY = "Montana Department of Environmental Quality (harmful algal bloom map)"
@@ -114,7 +113,7 @@ COORD = re.compile(r"-?\d{1,3}\.\d{4,}")
 
 
 def query_url() -> str:
-    return (f"{LAYER}/query?where=1%3D1&outFields={FIELDS}&returnGeometry=true&outSR=4326"
+    return (f"{LAYER}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326"
             "&orderByFields=objectid&resultRecordCount=2000&f=json")
 
 
@@ -221,8 +220,8 @@ def safe_name(name: str, private: bool) -> str:
     return name
 
 
-# the words DEQ's sample_date, microcystin and anatoxin fields use (dates, results, units, test kinds); any other word
-# in them is withheld, so a name, a street or a note can never reach a save (Astra verification 2026-11-15 P1)
+# the words DEQ's sample_date, microcystin and anatoxin fields use (dates, results, units, test kinds); safe_result once
+# withheld any other word, and keeps the text as DEQ writes it since decision 57
 RESULT_WORDS = frozenset("""detect detects detected detection nondetect non not nd no none na n a absent present
     positive negative pos neg low high moderate below above less greater than limit reporting rl mdl ug mg ng l ml
     ppb ppm per test tests tested testing strip strips kit lab laboratory sample samples sampled sampling result
@@ -272,7 +271,7 @@ def slug(v: str) -> str:
 
 RAW_KEPT = ("advisory_issued", "advisory_lifted", "water", "place", "county", "time_zone", "advisory_level_at_read", "issued_dates", "lifted_dates", "words",
             "agency_field", "sample_date", "microcystin", "anatoxin", "cyano_density", "licence", "dashboard", "start_basis",
-            "text_note", "point_withheld", "ended_at_precision", "end_basis", "_last_seen_in_source")
+            "text_note", "point_withheld", "ended_at_precision", "end_basis", "_last_seen_in_source", "row")
 
 
 def retained(r: dict, why: str) -> dict:
@@ -283,8 +282,8 @@ def retained(r: dict, why: str) -> dict:
 
 
 def sanitized(r: dict) -> dict:
-    """An earlier record carried into a save: its raw fields cut to the allowlist and sanitized again (the name
-    scrubbed, a private water's point removed, a point rounded to 0.001 degree)."""
+    """An earlier record carried into a save: its raw keys cut to the ones this module writes (RAW_KEPT); the text and
+    the point as they were saved (decision 57)."""
     r = json.loads(json.dumps(r))
     raw = {k: v for k, v in (r.get("raw") or {}).items() if k in RAW_KEPT}
     private = False
@@ -361,7 +360,7 @@ def build(doc: dict, fetched: str, previous: list[dict] | None = None,
                "sample_date": safe_result(a.get("sample_date")), "microcystin": safe_result(a.get("microcystin")),
                "anatoxin": safe_result(a.get("anatoxin")), "cyano_density": safe_result(a.get("cyano_density")), "licence": LICENCE, "dashboard": DASHBOARD,
                "start_basis": "the earliest date in DEQ's advisory_issued field (its issue date)",
-               "advisory_issued": issued_text, "advisory_lifted": lift_text}
+               "advisory_issued": issued_text, "advisory_lifted": lift_text, "row": dict(a)}
         raw["sample_results"] = density_results(raw)
         if private:
             raw["point_withheld"] = "the report says the water is not publicly accessible: its county only"
@@ -445,19 +444,12 @@ def build(doc: dict, fetched: str, previous: list[dict] | None = None,
                   "cadence": "the layer is read every run; DEQ edits it through the season"}
 
 
-SAVED_ATTRS = ("globalid", "county", "sample_date", "advisory_lvl", "advisory_issued", "advisory_lifted",
-               "date_observed", "microcystin", "anatoxin", "cyano_density", "public_accessible", "name", "agency")
-
-
 def safe_rows(doc: dict) -> dict:
-    """The raw save: an explicit allowlist of the fields the records use (nothing else the layer answers is saved),
-    the free-text advisory fields reduced to the dates and words the records read (the lift note to its affirmative
-    lift dates, written "lifted M/D/YYYY", or the not-a-lift mark), the name and agency scrubbed, the point rounded to
-    0.001 degree and a private water's point removed (Astra review 2026-11-15 P1)."""
+    """The raw save: every field the layer answers and the point, as DEQ gives them (decision 57)."""
     out = []
     for f in doc.get("features") or []:
         src = f.get("attributes") or {}
-        a = {k: src[k] for k in SAVED_ATTRS if k in src}
+        a = dict(src)
         y = observed_year(a.get("date_observed"))
         private = False
         if "name" in a:

@@ -14,15 +14,18 @@ Source
   Points: the Idaho Department of Health and Welfare's map layer "Public Health Advisories for Recreational Waters in
   Idaho" (registry id-dhw-recreational-advisories; ArcGIS item 8f6fe24f43d044fc8a9e88aa721f101d,
   Public_Health_Advisories_for_Recreational_Waters_in_Idaho_V2_view/FeatureServer/0), the map DEQ's page points to,
-  lists the same waters with DHW's own point and RiskTier. Only LocationDiscription, RiskTier, DisplayOnWebsite, Issue,
-  Issue_other, WebNote and the point are requested: the layer's Name, Email, ContactInfo, Creator, Editor and
-  InternalNote fields (staff and internal notes) are never requested or saved. DHW's Issue (a coded value:
+  lists the same waters with DHW's own point and RiskTier. Every field of the layer is requested and each row is kept
+  as DHW gives it (raw.dhw_layer_row; decision 57: Name, Email, ContactInfo, Creator, Editor and InternalNote
+  included). DHW's Issue (a coded value:
   Cyanobacterial Bloom, Beach Closure, Swimmer's Itch, Other) decides what a row is: only a bloom row (or one with no
   Issue) is a bloom's point and tier; any other row is DHW's own listing (below), never a bloom. A DEQ row whose water DHW's layer names (case, apostrophes and dashes
-  ignored) takes DHW's point, rounded to 0.001 degree (coord_source "source", raw.point_basis): the authority's own
+  ignored) takes DHW's point as DHW gives it (coord_source "source", raw.point_basis): the authority's own
   marker on the water, so the advisory draws there and a named arm (C. J. Strike's Bruneau and Snake River arms,
   Hayden Lake's north end) keeps its own place. The points of the last good read are kept in the state file, so a
-  layer outage moves nothing; a row DHW does not map is placed by its name and county only.
+  layer outage moves nothing; a row DHW does not map is placed by its name and county only. An episode keeps the
+  point it was first placed at; one saved to 0.001 degree before decision 57 takes DHW's exact point only for the same
+  marker (the same objectid, the row not edited since the episode began, the layer's point rounding to it:
+  sharpened), never a replaced or edited one, which may have moved.
 
 Records (a list read as a snapshot; never an invented date)
   - Health Advisory: the authority's advisory (DHW issues it on DEQ's toxin results), event_type hab_advisory, status
@@ -69,8 +72,8 @@ Records (a list read as a snapshot; never an invented date)
   - Toxin (DHW's coded name, not a concentration) and LongInfoURL (the map's health-advisory link) are retained
     with the map objectid, layer URL and observation time. They are episode detail, separate from the frozen point;
     a failed map read preserves the previous observation, and a closed episode never acquires a later toxin.
-  Privacy: the table carries no personal data today; every row, DHW's names and the carried state go through
-  ingest/ia_id_privacy.scrub before any save (raw, state, records, error text), and errors never quote the page.
+  Published fields: DEQ's rows and DHW's layer rows as the agencies give them (decision 57); the private removal list
+  is applied at export. ingest/ia_id_privacy.scrub, still called on every save path, leaves text as written.
 
 Run from pipeline/: python -m ingest.id_deq_cyanohab [--file saved.html] [--layer-file layer.json] [--at ISO]
 Cadence: daily is enough (DEQ edits the table a few times a week in season); it runs with the refresh.
@@ -98,8 +101,7 @@ SOURCE_ID = "id-deq-cyanohab-risk-table"
 URL = "https://www.deq.idaho.gov/water-quality/surface-water/cyanobacteria-harmful-algal-blooms/"
 LAYER = ("https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/"
          "Public_Health_Advisories_for_Recreational_Waters_in_Idaho_V2_view/FeatureServer/0")
-LAYER_QUERY = (LAYER + "/query?where=1%3D1&outFields=objectid,LocationDiscription,RiskTier,DisplayOnWebsite,Issue,"
-               "Issue_other,WebNote,Toxin,LongInfoURL&returnGeometry=true&outSR=4326&f=json")
+LAYER_QUERY = LAYER + "/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&f=json"   # every field (decision 57)
 LAYER_ITEM = "https://www.arcgis.com/home/item.html?id=8f6fe24f43d044fc8a9e88aa721f101d"
 STATE_PATH = BUILD_DIR / "id-deq-cyanohab-state.json"
 AUTHORITY = ("Idaho Department of Health and Welfare and Idaho Department of Environmental Quality "
@@ -198,7 +200,8 @@ def layer_problem(doc: dict) -> str | None:
 
 
 def parse_layer(doc: dict) -> dict[str, dict]:
-    """{water key: {name, tier, lat, lon}} from DHW's layer answer (rounded to 0.001 degree); ValueError on an error.
+    """{water key: {name, tier, lat, lon, row}} from DHW's layer answer (the point and the row as DHW gives them);
+    ValueError on an error.
     The name is scrubbed before its key is made (lessons 6). A feature without a point keeps its water and tier with
     lat and lon None: it still shows the water on DHW's map, so its advisory is never lifted for a missing point
     (Astra verification 2026-11-15)."""
@@ -219,7 +222,7 @@ def parse_layer(doc: dict) -> dict[str, dict]:
         out[key(name)] = {"name": name, "tier": clean(a.get("RiskTier")) or None,
                           "shown": clean(a.get("DisplayOnWebsite")) or None, "lat": lat, "lon": lon,
                           "objectid": a.get("objectid"), "toxin": a.get("Toxin") if a.get("Toxin") in TOXINS else None,
-                          "release_url": release_url(a.get("LongInfoURL"))}
+                          "release_url": release_url(a.get("LongInfoURL")), "row": dict(a)}
     return out
 
 
@@ -243,6 +246,35 @@ def is_bloom_issue(issue) -> bool:
     """True for DHW's Issue "Cyanobacterial Bloom" or none given (the layer's rows before the field was filled)."""
     k = key(issue or "")
     return not k or k == BLOOM_ISSUE
+
+
+def _epoch_ms(iso: str | None) -> float | None:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp() * 1000
+    except (TypeError, ValueError):
+        return None
+
+
+def sharpened(frozen: dict | None, current: dict | None, marker=None, since: str | None = None) -> dict | None:
+    """Decision 57: an episode's frozen point saved to 0.001 degree before 2026-11-25, with DHW's exact point when it is
+    the same marker, unedited: the layer's objectid equal to the one the episode stores (the frozen point's own, else
+    marker, the listing's key), the row's EditDate no later than since (the episode's first read), and the layer's
+    point rounding to the frozen one. None when there is nothing to sharpen, the identity is unknown or differs (a
+    marker DHW replaced), or DHW edited the row after the episode began (its marker may have moved within the 0.001
+    degree cell): a moved marker never rewrites an earlier record's place (lessons 3; review 2026-12-07 P2)."""
+    if not (_placed(frozen) and _placed(current)):
+        return None
+    oid = frozen.get("objectid") if frozen.get("objectid") is not None else marker
+    if oid is None or current.get("objectid") is None or str(oid) != str(current["objectid"]):
+        return None
+    edited, began = (current.get("row") or {}).get("EditDate"), _epoch_ms(since)
+    if began is None or isinstance(edited, bool) or not isinstance(edited, (int, float)) or edited > began:
+        return None
+    exact = (float(current["lat"]), float(current["lon"]))
+    if exact != (frozen["lat"], frozen["lon"]) and (round(exact[0], 3), round(exact[1], 3)) == (frozen["lat"], frozen["lon"]):
+        return dict(frozen, lat=exact[0], lon=exact[1])
+    return None
 
 
 def _point(g: dict) -> tuple[float | None, float | None]:
@@ -270,7 +302,7 @@ def parse_issues(doc: dict) -> list[dict]:
                     "issue_other": scrub(clean(a.get("Issue_other"))) or None,
                     "web_note": scrub(clean(a.get("WebNote"))) or None,
                     "release_url": release_url(a.get("LongInfoURL")),
-                    "shown": clean(a.get("DisplayOnWebsite")) or None, "lat": lat, "lon": lon})
+                    "shown": clean(a.get("DisplayOnWebsite")) or None, "lat": lat, "lon": lon, "row": dict(a)})
     return out
 
 
@@ -302,6 +334,8 @@ def update_issues(state: dict, issues: list[dict] | None, at: str, layer_partial
         ep.pop("pending", None)
         if not ep.get("point") and it.get("lat") is not None and it.get("lon") is not None:
             ep["point"] = {"name": it["name"], "lat": it["lat"], "lon": it["lon"]}
+        elif (sharp := sharpened(ep.get("point"), it, _listing_oid(ep["key"]), ep.get("first_seen"))) is not None:
+            ep["point"] = sharp
     for sid, ep in eps.items():
         if ep.get("ended_at") or ep["key"] in shown:
             continue
@@ -310,6 +344,12 @@ def update_issues(state: dict, issues: list[dict] | None, at: str, layer_partial
             continue
         ep.pop("pending", None)
         ep.update(ended_at=at, end_basis=DHW_END_BASIS)
+
+
+def _listing_oid(listing_key: str) -> str | None:
+    """The objectid a DHW listing is keyed by ("oid<objectid>:<issue>"), else None (a row keyed by its name)."""
+    m = re.match(r"oid([^:]+):", listing_key or "")
+    return m.group(1) if m and m.group(1) != "None" else None
 
 
 def _placed(pt: dict | None) -> dict | None:
@@ -493,16 +533,26 @@ def update(state: dict, rows: list[dict], at: str, layer: dict | None, layer_par
         current = (layer or {}).get(key(r["water"]))
         if current is not None:
             ep["dhw_detail"] = {"objectid": current.get("objectid"), "toxin": current.get("toxin"),
-                                "release_url": release_url(current.get("release_url")), "observed_at": at}
+                                "release_url": release_url(current.get("release_url")), "observed_at": at,
+                                "row": current.get("row")}
         # the episode keeps the point it was first placed at: a later move of DHW's marker never rewrites an earlier
         # record's place (lessons 3); an episode with no point yet takes the first one the layer gives
         if not ep.get("point"):
             pt = _placed((state.get("points") or {}).get(key(r["water"])))
             if pt:
                 ep["point"] = dict(pt)
+        elif (sharp := sharpened(ep.get("point"), current, None, ep.get("first_seen"))) is not None:
+            ep["point"] = sharp     # the frozen point's own objectid (saved since 2026-11-22) is the identity
         d = read_date(r["collection_date"])
         if d and d not in ep["collection_dates"]:
             ep["collection_dates"].append(d)
+    # an ended episode's frozen point is sharpened the same way while DHW's same unedited marker is still on the map
+    # (review 2026-12-07, re-read P1): only the precision changes, never the place
+    for ep in eps.values():
+        water = (ep.get("row") or {}).get("water")
+        if ep.get("ended_at") and ep.get("point") and water:
+            if (sharp := sharpened(ep["point"], (layer or {}).get(key(water)), None, ep.get("first_seen"))) is not None:
+                ep["point"] = sharp
     update_issues(state, issues, at, layer_partial)
     state["last_poll"] = {"at": at, "rows": len(rows), "listed": sorted(seen), "unread_rows": unread,
                           "pending": sorted(pending),
@@ -543,12 +593,14 @@ def records(state: dict) -> list[dict]:
                        dhw_toxin=detail.get("toxin") if detail.get("toxin") in TOXINS else None,
                        dhw_release_url=release_url(detail.get("release_url")),
                        dhw_detail_observed_at=detail.get("observed_at"), dhw_detail_source_url=LAYER)
+            if detail.get("row"):
+                raw["dhw_layer_row"] = detail["row"]
         lat = lon = None
         if pt:
             lat, lon = pt["lat"], pt["lon"]
             raw.update(point_basis=(f"Idaho Department of Health and Welfare's map point for “{pt['name']}” "
-                                    "(Public Health Advisories for Recreational Waters in Idaho), rounded to 0.001 "
-                                    "degree: the authority's marker on the water, not a sampling station"),
+                                    "(Public Health Advisories for Recreational Waters in Idaho): the authority's "
+                                    "marker on the water, not a sampling station"),
                        point_url=LAYER_ITEM, dhw_risk_tier=pt.get("tier"))
         if ended:
             raw.update(ended_at_precision="poll", end_basis=ep.get("end_basis"))
@@ -646,13 +698,14 @@ def dhw_records(state: dict) -> list[dict]:
                "dhw_web_note": it.get("web_note"),
                "dhw_release_url": release_url(it.get("release_url")),
                "dhw_detail_observed_at": ep.get("last_seen"), "dhw_detail_source_url": LAYER,
+               **({"dhw_layer_row": it["row"]} if it.get("row") else {}),
                "location_as_listed": it["name"], "part": part, "state": "ID", "first_seen_at": ep["first_seen"],
                "_last_seen_in_source": ep.get("last_seen"), "time_zone": zone, "start_basis": DHW_START_BASIS,
                "category_basis": ("DHW's Issue field: a Beach Closure is a beach closure, Swimmer's Itch and Other "
                                   "are beach advisories; only Cyanobacterial Bloom is a bloom")}
         if pt:
-            raw.update(point_basis=(f"Idaho Department of Health and Welfare's map point for “{pt['name']}”, rounded "
-                                    "to 0.001 degree"), point_url=LAYER_ITEM)
+            raw.update(point_basis=f"Idaho Department of Health and Welfare's map point for “{pt['name']}”",
+                       point_url=LAYER_ITEM)
         if ended:
             raw.update(ended_at_precision="poll", end_basis=ep.get("end_basis"))
         if ep.get("pending"):

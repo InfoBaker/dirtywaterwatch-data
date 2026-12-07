@@ -8,8 +8,8 @@ level: "state"
 # Read through the generic ArcGIS reader (the fetch block below) with the hooks in ingest/ut_transforms.py
 #   (ut_incident_record, ut_incidents_post). The layer is the Division of Environmental Response and Remediation's log
 #   of calls to DEQ's spill hotline and after-hours duty officers since 1991, every material; it has no type field and
-#   its incident summary (what was released, how much, where it went) names staff, callers and private addresses, so
-#   it is never requested. A row is a sewage report when its title names sewage (the first filter) and does not name
+#   its incident summary (what was released, how much, where it went) names staff, callers and private addresses; every
+#   field is requested and kept in raw as DEQ gives it (decision 57). A row is a sewage report when its title names sewage (the first filter) and does not name
 #   another material or an indoor backup (the exclude filters). The keyword lists are ut_transforms.SEWAGE_WORDS and
 #   ut_transforms.NOT_SEWAGE (a test holds them equal to this block's filters).
 # Real fetch 2026-11-08 (layer last edited 2026-11-07): 8,980 rows, 435 whose title names sewage, 387 kept as sewage
@@ -22,8 +22,8 @@ level: "state"
 #   2026 to 11-07: 25); 14 of the 83 since 2024 were discovered in the evening and are dated a day earlier than the
 #   layer's Date_Discovered (the UTC date). One (American Fork, 2026-08-17) is also EPA's eRule report and is linked
 #   to it (duplicate_of).
-# Not in the layer: an end time, a receipt or report time, an operator or permit, a volume (only in the summary, not
-#   requested), a receiving water (only in the summary, and in a few titles). Class 1 sewer overflows that operators
+# Not in the layer: an end time, a receipt or report time, an operator or permit, a volume (only in the summary, kept in
+#   raw, not read into the record), a receiving water (only in the summary, and in a few titles). Class 1 sewer overflows that operators
 #   report to the Division of Water Quality under R317-801-4 reach this layer only when someone also calls the hotline.
 cadence: "edited daily; newest incident one to two days before the fetch"
 license: "No licence stated on the layer; DEQ says incident locations are approximate"
@@ -50,10 +50,8 @@ fetch:
   # Historical identity projection; all returned source fields are retained.
   safe_fields: [OBJECTID, Id, DERRID, Title_EventName, Nearest_City, County, Date_Discovered,
                 Date_Discovered_For_Filter, SITEDESC, ReportLink, _x, _y]
-  # every point kept to 0.001 degree (about 100 m) before anything is saved; the layer's UTM Northing and Easting (to
-  #   the metre) are never requested; a row whose title names a private home or septic system keeps its county only
-  #   (ut_transforms.PRIVATE_PLACE; go-live audit 2026-11-08 P2-2)
-  round_coords: 3
+  # the point as DEQ gives it, the UTM Northing and Easting kept in raw with every other field (decision 57)
+  round_coords: 3       # KEY ONLY: shapes the record id's key row (identity_compat.key_row); the point is the source's
   reviewed_fields:
     Title_EventName: "DEQ's incident title (a place and the material, \"Moab - Sanitary Sewer Overflow\"), as DEQ writes it"
   free_text: [Title_EventName]

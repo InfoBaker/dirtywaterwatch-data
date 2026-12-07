@@ -1,0 +1,219 @@
+{
+ "source_id": "nc-dwr-sso-2026",
+ "layer": "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/survey123_1766d0b5d5294b05a27751560c1f1f97_results/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "creationDateField": "CreationDate",
+  "creatorField": "Creator",
+  "editDateField": "EditDate",
+  "editorField": "Editor"
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "alias": "ObjectID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "globalid",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "storm",
+   "alias": "Storm Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "incident_number",
+   "alias": "BIMS Incident Number",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "permit_with_name",
+   "alias": "Permit Number and Facility Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "owner",
+   "alias": "Facility Owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "program",
+   "alias": "DWR Program Area",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "region",
+   "alias": "Regional Office",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "county",
+   "alias": "SSO County",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "address",
+   "alias": "SSO Address (Approximate)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "municipality",
+   "alias": "SSO Municipality",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "latitude",
+   "alias": "Latitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "longitude",
+   "alias": "Longitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "report_date",
+   "alias": "SSO Report Date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "start_date",
+   "alias": "SSO Start Date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "ongoing",
+   "alias": "Ongoing SSO",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "end_date",
+   "alias": "SSO End Date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "manhole",
+   "alias": "Manhole Number",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "volume",
+   "alias": "Estimated Total Incident Volume (Gallons)",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "waterbody_type",
+   "alias": "Impacted Waterbody Type",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "waterbody",
+   "alias": "Waterbody Impacted",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "waterbody_id",
+   "alias": "Waterbody BIMS ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "unnamed_waterbody",
+   "alias": "Unnamed Waterbody Details",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "volume_waterbody",
+   "alias": "Estimated Volume Reaching Surface Water (Gallons)",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "conveyance",
+   "alias": "Conveyance",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "fish_kill_number",
+   "alias": "Estimated Number of Fish Killed",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "cause",
+   "alias": "Incident Specific Cause",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "submitter_name",
+   "alias": "Report Submitter Name (ArcGIS)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "submitter",
+   "alias": "Report Submitter (DWR Staff)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "submitter_id",
+   "alias": "Report Submitter BIMS ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "reporter",
+   "alias": "Incident Reporter (Facility or EM)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "reporter_id",
+   "alias": "Incident Reporter BIMS ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "em_43",
+   "alias": "EM-43 Number",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "latest_comments",
+   "alias": "Latest Comments",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "five_day",
+   "alias": "5 Day Report Completed",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "weather",
+   "alias": "Weather Conditions (5 Day Report)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "resolution",
+   "alias": "Report Resolution (5 Day Report)",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Public source fields are retained; requested removals are handled by the export removal service.
 raw_fields:
-  reporter_contact: [CREATED_USER, LAST_EDITED_USER]
+  reporter_contact: [layer.CREATED_USER, layer.LAST_EDITED_USER]   # raw.layer holds the layer's row
   customer_identifier: []
   description:
   - source_text

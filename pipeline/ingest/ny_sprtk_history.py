@@ -14,7 +14,7 @@ Layouts (LAYOUTS: each tab's header row is matched to one; a tab whose header ma
   report   "PDFs through May 2015": the written reports of 2013 to May 2015 as DEC transcribed them: discovery time,
            facility, closest address or landmark, volume with "Estimate", "Actual" or "Unknown", ending time, expected
            ending time, duration, corrective actions, receiving water, reason. A title row comes before the header.
-  (Each layout's narrative columns are never read: "Privacy" below.)
+  (Every column of each layout is kept as DEC's file gives it: "Published fields" below.)
   alert15  "NYAlerts Through 5_10_16": NY-Alert notices of late 2015 to May 2016. The date and the time are separate
            columns (dates as Excel serials, MM/DD/YYYY or "April 6, 2016"); the duration carries the notifier's word
            ("2.0 hours ended.", "ongoing.", "unknown."); the treated state and the steps taken sit in two unnamed
@@ -98,20 +98,13 @@ Overlap with the newer workbook (link_copies; re-made on every run)
   ever dropped; a record of an earlier read that leaves the file keeps its record with
   raw._missing_from_workbook_since.
 
-Privacy
-  The operator's narrative columns (reason and discharge descriptions, additional instructions, location
-  descriptions, corrective actions, "Other Explained" and every unnamed column past the reasons) can name staff,
-  residents and private addresses in ways no scrub catches (an uncued name, a name in capitals, a phone number typed
-  as ten digits), so they are never read into a record or the saved raw page (KEEP lists the columns read, per
-  layout); raw._withheld names the columns left out of each row. The location note and the discharge description
-  are seen in memory only by ny_sprtk.classify, to decide event_type (a "CSO" there makes the record a CSO); when
-  they change the type, raw._type_basis says so, and their text is not kept. The record id still hashes the whole row, so two
-  notices that differ only in their narrative stay two records. What is read: facility, permit, start, headline,
-  duration and units, address, city, county, affected water, treated state, quantity with its units and estimate
-  word, and the reason categories. Every raw goes through common.strip_personal (in common.event), as in ny_sprtk,
-  and the records through build.redact before they are written; the saved raw page
-  (data/raw/ny-dec-sprtk-2013-2021/) holds the rows read, after common.strip_personal and the records' redactor,
-  never the workbook. tests/test_ny_sprtk_history.py proves that the planted texts reach neither.
+Published fields (decision 57, 2026-11-25: public records as the source gives them)
+  Every column of every row is kept as DEC's file gives it, the operator's narrative columns included (reason and
+  discharge descriptions, additional instructions, location descriptions, corrective actions, "Other Explained" and
+  the unnamed columns past the reasons), names, phone numbers and addresses as written. ny_sprtk.classify reads the
+  location note and the discharge description with the other fields to decide event_type (a "CSO" there makes the
+  record a CSO). The record id hashes the whole row, as it always has. The saved raw page
+  (data/raw/ny-dec-sprtk-2013-2021/) holds every row read; the private removal list is applied at export.
 
 Reading (each run)
   The workbook is history. A run asks for it at most once every REREAD_DAYS (7) days, with If-Modified-Since (state in
@@ -125,6 +118,9 @@ Reading (each run)
   redaction (the refresh caps each feed at 600 seconds). meta.frozen is true (the status build never calls the feed
   stale for its age, only for a failed read) and meta.statewide false (history covers no water now). `--backfill`
   reads now, without the weekly wait or If-Modified-Since, and otherwise behaves the same: every read takes every row.
+  READ_VERSION: a state written by an older reader (state.read_version below READ_VERSION) reads the workbook at the
+  next run as --backfill does, once. Version 2 (2026-12-07): the records read before decision 57 left the narrative
+  columns out (raw._withheld); the re-read brings them in, ids unchanged (the id hashes the whole row).
 
 Run from pipeline/:  python -m ingest.ny_sprtk_history [--file Sewage_Discharge_Reports.xlsx] [--backfill]
 """
@@ -159,6 +155,7 @@ PAGE_URL = S.PAGE_URL
 STATE_FILE = BUILD_DIR / "ny-sprtk-history-state.json"
 LIVE_EVENTS = EVENTS_DIR / f"{S.SOURCE_ID}.json"
 REREAD_DAYS = 7
+READ_VERSION = 2        # module docstring, "Reading": an older state reads the workbook again once (2: decision 57)
 CREDIT = "NYS DEC Sewage Pollution Right to Know (Sewage_Discharge_Reports.xlsx), 2013 to August 2021"
 CAVEAT = "Data quality is not checked by DEC (SPRTK page)."
 ID_NOTE = "the workbook has no notification ids; the record id is a hash of the row's own fields"
@@ -180,35 +177,7 @@ BASIS_TEXT = {
     "shifted_unsettled": ("a stored time at a clock change that the stored + 4 h (EDT) / + 5 h (EST) rule reads two ways "
                           "or not at all: the date only (raw._time_notes gives the readings)"),
 }
-# the columns read, per layout (header lowercased, non-alphanumerics removed). Every other column, the operator's
-# narrative (reason and discharge descriptions, additional instructions, location descriptions, corrective actions and
-# the unnamed columns), is never read into a record or the saved raw page; raw._withheld names them (Astra P1-1)
-KEEP = {
-    "report": {"discoverydateandtime", "facilityname", "closestaddressorlandmark", "towncity", "county",
-               "estimateoractual", "volume", "treatedstate", "endingdateandtime", "expectedendingdateandtime",
-               "durationhoursandminutes", "receivingwaterbody", "reasonfordischarge"},
-    "alert15": {"organizationfacility", "facilityid", "dateofdischarge", "timeofdischarge", "locationofdischarge",
-                "nameofwaterbodyaffected", "durationofdischarge", "reasonfordischarge", "volumeorrateofdischarge",
-                "units", "estimateactual", "col15"},
-    "alert16": {"facilityname", "sprtkid", "starttime", "duration", "address", "city", "zipcode", "affectdwaterbody",
-                "affectedwaterbody", "treatedstate", "quantity", "volumerateunits", "estimatedind",
-                "reasonfordischarge", "reasonfordischarge1", "reasonfordischarge2", "reasonfordischarge3"},
-    "alert18": {"facilityname", "sprtkid", "starttime", "headline", "duration", "units", "address", "col8", "city",
-                "county", "affectedwaterbody", "treatedstate", "quantity", "col15", "estimatedindicator",
-                "reasonsfordischarge", "col18", "col19"},
-}
 TIME_COLUMNS = {"discoverydateandtime", "dateofdischarge", "timeofdischarge", "starttime"}
-FACILITY_COLUMNS = {"facilityname", "organizationfacility", "sprtkid", "facilityid"}
-WITHHELD_WHY = ("the operator's narrative columns (descriptions, instructions, location notes, corrective actions and "
-                "unnamed columns) can name staff, residents and private addresses, so they are never read")
-FRAGMENT_WHY = "this row names no facility (a fragment of a notice): only its date and time are read"
-# the withheld columns ny_sprtk.classify reads (as its addressDescription and dischargeDescription): seen in memory only
-# to decide event_type; the record keeps the type and raw._type_basis, never the text
-CLASSIFY_ONLY = {"locationdescription": "addressDescription", "locationdesc": "addressDescription",
-                 "additionaladdressinfo": "addressDescription", "dischargedescription": "dischargeDescription",
-                 "dischargedesc": "dischargeDescription", "descriptionofdischarge": "dischargeDescription",
-                 "otherexplained": "dischargeDescription"}
-TYPE_BASIS = ("decided with the withheld {cols}, whose text is not kept: {basis}")
 BARE_VOLUME = re.compile(r"\s*[\d,.]+\s*(?:'s\s*)?(?:gallons?(?:\s+per\s+minute)?|gal|mgd|gpm|million gallons)\s*", re.I)
 CELL_FALL = 0.01        # a tab with more than 1 per cent fewer filled cells than at the last good read fails the read
 END_OF_DAY_NOTE = "the source gives the end's date only ({d}): ended_at is the end of that day (the latest it can be)"
@@ -407,11 +376,6 @@ def check_shape(tabs: list[dict], state: dict) -> None:
         raise ValueError("fewer filled cells than at the last read (cells cut short): " + "; ".join(cut[:5]))
 
 
-def withhold(row: dict, layout: str) -> tuple[dict, list[str]]:
-    """Preserve the source public record (decision 57)."""
-    return (dict(row), [])
-
-
 # ---------------------------------------------------------------- one row
 
 def typed_time(v, midnight_date: bool = False) -> str | None:
@@ -511,7 +475,7 @@ def fields_of(row: dict, layout: str) -> tuple[dict, dict]:
         m = HEADLINE_WORD.match(str(f.get("headline") or ""))
         word = m.group(1).upper() if m else None
         f["notificationStatus"] = KIND_OF_WORD.get(word, "New")
-        f["explanation"] = f.get("headline")        # for ny_sprtk.classify only: the narrative columns are never read
+        f["explanation"] = f.get("headline")        # for ny_sprtk.classify, with the narrative columns
         info["kind"] = {"word": word, "read_as": f["notificationStatus"],
                         "basis": (f"the headline opens with {word}:" if word else "the headline opens with no "
                                   "UPDATE or ENDED word") + "; the workbook has no status column"}
@@ -621,7 +585,7 @@ def stored_value(v) -> datetime | date | None:
 
 def notices_of(tabs: list[dict]) -> tuple[list[dict], Counter]:
     """One notice per distinct row (a row repeating another exactly, narrative columns included, is a copy:
-    n["copies"]). The id hashes the whole row; the notice keeps only the columns withhold() reads."""
+    n["copies"]). The id hashes the whole row; the notice keeps every column."""
     by_id: dict[str, dict] = {}
     stats = Counter()
     for t_i, tab in enumerate(tabs):
@@ -634,15 +598,11 @@ def notices_of(tabs: list[dict]) -> tuple[list[dict], Counter]:
                 by_id[nid]["copies"].append({"tab": tab["tab"], "row": rownum})
                 stats["identical_rows"] += 1
                 continue
-            kept, withheld = withhold(row, tab["layout"])
-            hidden = {CLASSIFY_ONLY[norm_header(k)]: v for k, v in row.items()
-                      if k in withheld and norm_header(k) in CLASSIFY_ONLY and clean(v)}
-            if withheld:
-                stats["rows_with_columns_withheld"] += 1
+            kept = dict(row)
             f, info = fields_of(kept, tab["layout"])
             by_id[nid] = {"id": nid, "synthetic_id": False, "tab": tab["tab"], "tab_index": t_i, "row": rownum,
-                          "f": f, "row_raw": kept, "withheld": withheld, "website": False, "layout": tab["layout"],
-                          "info": info, "copies": [], "period": tab["period"], "classify_only": hidden}
+                          "f": f, "row_raw": kept, "website": False, "layout": tab["layout"],
+                          "info": info, "copies": [], "period": tab["period"]}
     return list(by_id.values()), stats
 
 
@@ -667,9 +627,6 @@ def finish(rec: dict, n: dict) -> dict:
     raw, info, p = rec.setdefault("raw", {}), n["info"], n.get("p") or {}
     raw["_layout"] = n["layout"]
     raw["_id_note"] = ID_NOTE
-    if n.get("withheld"):
-        has_facility = any(norm_header(k) in FACILITY_COLUMNS for k in n["row_raw"])
-        raw["_withheld"] = {"columns": n["withheld"], "why": WITHHELD_WHY if has_facility else FRAGMENT_WHY}
     if n["layout"] != "alert18" and isinstance(raw.get("_chain"), dict):
         raw["_chain"].pop("head_missing", None)     # only alert18 rows say which notice is the first
     if n["copies"]:
@@ -722,22 +679,6 @@ def finish(rec: dict, n: dict) -> dict:
     return rec
 
 
-def retype(rec: dict, n: dict, ctx: dict) -> None:
-    """event_type decided again with the withheld columns ny_sprtk.classify reads (n["classify_only"], in memory only);
-    when they change it, the record takes the new type and basis, and raw._type_basis says the withheld columns
-    decided it. No withheld text reaches the record."""
-    hidden = n.get("classify_only") or {}
-    if not hidden:
-        return
-    etype, basis = S.classify({**n["f"], **hidden}, ctx["cso_permits"], rec.get("npdes_permit"))
-    raw = rec.setdefault("raw", {})
-    if etype == rec.get("event_type") and basis == raw.get("_event_type_basis"):
-        return
-    names = {"addressDescription": "location note", "dischargeDescription": "discharge description"}
-    rec["event_type"], raw["_event_type_basis"] = etype, basis
-    raw["_type_basis"] = TYPE_BASIS.format(cols=" and ".join(names[k] for k in sorted(hidden)), basis=basis)
-
-
 def build(tabs: list[dict], fetched_at: str, prev: list[dict], live: list[dict]) -> tuple[list[dict], dict]:
     notices, stats = notices_of(tabs)
     for n in notices:
@@ -763,7 +704,6 @@ def build(tabs: list[dict], fetched_at: str, prev: list[dict], live: list[dict])
         parent = None
         for i, n in enumerate(chain):
             rec = S.to_record(n, cid, chain, i, parent, ctx)
-            retype(rec, n, ctx)
             try:
                 finish(rec, n)
             except Exception as e:  # noqa: BLE001 - never drop a record
@@ -804,7 +744,6 @@ def build(tabs: list[dict], fetched_at: str, prev: list[dict], live: list[dict])
         "clock_change_starts": dict(Counter("two_readings" if (r["raw"].get("_time_notes") or {})["start"]["candidates"]
                                             else "no_reading" for r in records if r["raw"].get("_time_notes"))),
         "ends_known_to_the_day": sum(1 for r in records if r["raw"].get("_end_basis")),
-        "rows_with_columns_withheld": stats["rows_with_columns_withheld"],
         "records_by_status": dict(Counter(r["status"] for r in records)),
         "latest_notices_by_type": dict(Counter(r["event_type"] for r in latest)),
         "latest_notices_water_match": dict(Counter(r["water_match"] for r in latest)),
@@ -1087,17 +1026,15 @@ def keep(prev_doc: dict, prev: list[dict], fetched_at: str, state: dict, why: di
 
 
 def raw_page(tabs: list[dict], info: dict, fetched_at: str, text=None) -> dict:
-    """The saved raw page: every row with only the columns withhold() reads, after common.strip_personal and then
-    text (the records' redactor: a name it removes from the records goes from the page too); never the workbook
-    itself and never a narrative column."""
+    """The saved raw page: every row with every column, as DEC's file gives it, after text (the records' redactor,
+    which applies the private removal list); never the workbook itself."""
     def scrub(row: dict, layout: str) -> dict:
-        row = strip_personal(withhold(row, layout)[0])
+        row = strip_personal(dict(row))
         return {k: text(v) if text and isinstance(v, str) else v for k, v in row.items()}
     return {"file": info.get("url") or SOURCE_URL, "last_modified": info.get("last_modified"), "fetched_at": fetched_at,
-            "rows_note": ("every row of every tab: the columns read (never the operator's narrative columns), with "
-                          "personal data scrubbed (common.strip_personal, build.redact)"),
+            "rows_note": "every row of every tab, every column as DEC's file gives it (decision 57)",
             "tabs": [{"tab": t["tab"], "layout": t["layout"], "header_row": t["header_row"],
-                      "columns_read": [c for c in t["columns"] if norm_header(c) in KEEP.get(t["layout"], ())],
+                      "columns_read": list(t["columns"]),
                       "rows": [[n, scrub(r, t["layout"])] for n, r in t["rows"]]} for t in tabs]}
 
 
@@ -1114,7 +1051,8 @@ def main(argv=None) -> int:
     state = read_json(STATE_FILE, {}) or {}
     prev_doc = read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
     prev = prev_doc.get("records", [])
-    if not args.file and not args.backfill and prev and not due(state, now):
+    old_reader = int(state.get("read_version") or 1) < READ_VERSION     # read once more (module docstring)
+    if not args.file and not args.backfill and prev and not old_reader and not due(state, now):
         return keep(prev_doc, prev, fetched_at, state, {"last_read_at": state.get("read_at")},
                     f"read {state.get('read_at')}, next read {REREAD_DAYS} days after it")
     sess = requests.Session()
@@ -1123,7 +1061,7 @@ def main(argv=None) -> int:
         if args.file:
             content, info = Path(args.file).read_bytes(), {"via": "file", "file": Path(args.file).name}
         else:
-            content, info = fetch(sess, state, force=args.backfill or not prev)
+            content, info = fetch(sess, state, force=args.backfill or not prev or old_reader)
     except Exception as e:  # noqa: BLE001
         write_events(SOURCE_ID, [], ok=False, error=f"{error_text(e)}")
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
@@ -1154,6 +1092,7 @@ def main(argv=None) -> int:
     size = len(content)
     del page, content, red
     if not args.file:
+        state["read_version"] = READ_VERSION
         state.update(read_at=fetched_at, tabs=[{"tab": t["tab"], "rows": len(t["rows"]), "cells": t["cells"]} for t in tabs],
                      **{k: info.get(k) for k in ("via", "url", "capture", "last_modified_http", "last_modified")})
     if args.backfill:

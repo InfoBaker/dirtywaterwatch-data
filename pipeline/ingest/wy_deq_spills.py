@@ -49,8 +49,9 @@ Record rules
     stamp to the second ("<code>-<county>-<hash>"), the same whichever rows are read with it: two incidents of one code in two counties
     are two records. Two rows sharing a whole key in one read (none on 2026-11-16) are not told apart: the earlier
     record is kept as it was and the read is unhealthy (meta.unread) until DEQ's list tells them apart.
-    SubstanceOther is kept word for word only when every word is a substance word (SUBSTANCE_WORDS), else as a label
-    of its sewage words; WaterAffected only when each run of capitalised words is a water's name. source_url is the list's address (the list has no page per incident).
+    SubstanceOther is kept word for word (raw and material) and WaterAffected as filed (decision 57); a column the
+    record reads differently (the water text used for placement, the city's case, a point not used) keeps the list's
+    own value in raw._as_filed. source_url is the list's address (the list has no page per incident).
   - Times: IncidentDate (YYYY-MM-DD HH:MM:SS, no zone) is the incident's date and time as filed with DEQ, read in
     Mountain time (America/Denver; all of Wyoming keeps it). 00:00:00 is the list's form of a date entered without a
     time (914 of 6,065 rows): the start is that day (time_precision day). The list gives no report or receipt time and
@@ -66,13 +67,14 @@ Record rules
     No -> raw.reached_water false, no water text, placed on no water and listed. A No whose water text itself begins
     "Yes" keeps the text (raw.reached_water "text": the site's caution only, as on Florida's notices).
   - Place: the county (raw.county) and IncidentCity (raw.place). A point (Latitude, Longitude) is used only when it lies
-    in Wyoming and in the county the row gives, has three decimals or more. Any other point is not kept (raw._point_withheld says why).
-  - Operator: CompanyName (in memory) equal to exactly one Wyoming row of data/dischargers.json ("City of Casper",
+    in Wyoming and in the county the row gives, has three decimals or more (a plausibility check). Any other point is
+    not used for the record's place (raw._point_withheld says why); the list's own values stay in raw._as_filed.
+  - Operator: CompanyName (in raw as filed) equal to exactly one Wyoming row of data/dischargers.json ("City of Casper",
     after the list's suffixes such as "Wastewater collections"), on a report naming public sewer works and no home ->
     discharger_id and discharger_name; otherwise no operator is named (raw._discharger_basis).
   - Volume: SubstanceQuantity in gallons when SubstanceUnit is Gallons (0 is not a volume); volume_text the quantity
     and unit as given (UnitOther when the unit is Other).
-  - Copies: two rows identical in every column (compared in memory, the withheld ones included) but IncidentCode and
+  - Copies: two rows identical in every column but IncidentCode and
     ClosureDate, with an incident time to the minute and a quantity, closed by DEQ within five minutes of each other,
     are one report filed twice: the first code stands, the other is duplicate_of it (raw._duplicate_basis), recomputed
     at every read; a record kept from an earlier read keeps its mark.
@@ -210,7 +212,10 @@ CAP_RUN = re.compile(r"\b[A-Z][\w'.-]*(?:\s+[A-Z][\w'.-]*)+")
 
 
 def substance_label(v) -> str | None:
-    """The substance as filed when every word is a substance word, else its sewage words as a label."""
+    """KEY ONLY (decision 57): the substance as filed when every word is a substance word, else its sewage words as a
+    label, the form raw.SubstanceOther took before 2026-11-25. Revisions compare SubstanceOther through it (tracked) only
+    against a record saved with the label, so that record read again with the filer's words is no revision; never a
+    published field."""
     s = clean(v)
     if not s:
         return None
@@ -405,8 +410,8 @@ def tie(row: dict, operators: dict, public: bool, home: bool) -> tuple[tuple[str
     if hit:
         return None, ("the list's responsible party has the name of an operator on this site's list, but the report "
                       "does not describe that operator's sewer works, so no operator is named")
-    return None, ("no operator is named: the list's responsible party is not reproduced (the field can hold a private "
-                  "person or a company)")
+    return None, ("no operator is named: the list's responsible party (CompanyName, in raw as filed) is not a name on "
+                  "this site's operator list")
 
 
 def volume(row: dict) -> tuple[int | None, str | None, str | None]:
@@ -429,6 +434,20 @@ def volume(row: dict) -> tuple[int | None, str | None, str | None]:
 
 TRACKED = ("IncidentDate", "Substance", "SubstanceOther", "SubstanceQuantity", "SubstanceUnit", "SpillReachedWater",
            "WaterAffected", "County", "Latitude", "Longitude")
+# the columns the record reads differently from the list (build_record): the list's own value goes to raw._as_filed
+READ_AS = ("WaterAffected", "IncidentCity", "Latitude", "Longitude", "UnitOther")
+
+
+def tracked(k: str, v, labelled: bool = False):
+    """KEY ONLY: a tracked column as revisions compare it. SubstanceOther is compared by its pre-decision-57 label only
+    when the earlier record was saved with the label (labelled), so such a record read again with the filer's words is
+    no revision; between two records saved as filed the full texts are compared (review 2026-12-07 P2)."""
+    return substance_label(v) if k == "SubstanceOther" and labelled else (v or None)
+
+
+# raw._substance_as_filed marks a record whose SubstanceOther was saved as filed (decision 57); a record without it was
+# saved by a reader before this one, which always saved substance_label (the label, the substance words, or None)
+AS_FILED_MARK = "_substance_as_filed"
 
 
 def kept_row(row: dict) -> dict:
@@ -447,14 +466,18 @@ def build_record(row: dict, key: str, basis: str, fetched_at: str, prev: dict | 
     lat, lon, why_no_point = point_of(row, public or bool(tied), home)
     a["Latitude"], a["Longitude"] = (str(lat) if lat is not None else None), (str(lon) if lon is not None else None)
     a["WaterAffected"] = water
-    a["SubstanceOther"] = substance_label(scrub_free(row.get("SubstanceOther")))
     a["UnitOther"] = scrub_free(row.get("UnitOther")) if clean(row.get("UnitOther")) else None
     a["IncidentCity"] = clean(row.get("IncidentCity")).title() or None
     p_raw = (prev or {}).get("raw") or {}
     raw = dict(a)
+    as_filed = {k: clean(row.get(k)) for k in READ_AS if clean(row.get(k)) and a.get(k) != clean(row.get(k))}
+    if as_filed:
+        raw["_as_filed"] = as_filed
     raw["_first_seen_at"] = p_raw.get("_first_seen_at") or fetched_at
     revs = list(p_raw.get("_revisions") or [])
-    if p_raw and any((p_raw.get(k) or None) != (a.get(k) or None) for k in TRACKED):
+    raw[AS_FILED_MARK] = True
+    labelled = not p_raw.get(AS_FILED_MARK)
+    if p_raw and any(tracked(k, p_raw.get(k), labelled) != tracked(k, a.get(k), labelled) for k in TRACKED):
         revs.append({"seen_until": (prev or {}).get("fetched_at"), **{k: p_raw.get(k) for k in TRACKED}})
     if revs:
         raw["_revisions"] = revs[-10:]
@@ -520,7 +543,7 @@ def build_record(row: dict, key: str, basis: str, fetched_at: str, prev: dict | 
 
 def copy_links(rows: list[dict], keys: list[str | None]) -> dict[str, tuple[str, str]]:
     """{key of a copy: (key that stands, closure gap)}: rows identical in every column of the list (compared in memory,
-    the withheld columns included) but IncidentCode and ClosureDate, with a minute-precision incident time and a
+    every column read) but IncidentCode and ClosureDate, with a minute-precision incident time and a
     quantity, closed by DEQ within five minutes of each other. The first code stands."""
     groups = defaultdict(list)
     for row, key in zip(rows, keys):

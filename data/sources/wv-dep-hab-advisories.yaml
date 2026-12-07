@@ -13,7 +13,7 @@ level: "state"
 # Records: one per row while the map shows it, from the first read that showed it (time_precision poll; DEP gives the day
 #   the bloom was observed, kept as stored in raw.date_observed_utc, its precision unknown, not an issue date) to the first read that no longer does
 #   (raw.ended_at_precision poll); DEP's Advisory text as the advice; the point, the point half way along a segment or an
-#   interior point of an area, rounded to three decimals, with DEP's segment or area kept in raw.agency_extent.
+#   interior point of an area, at DEP's precision, with DEP's segment or area kept in raw.agency_extent.
 # Cannot fill: an issue or lift date given by DEP; the water's name.
 cadence: "with the refresh (the map lists only what is in effect)"
 license: "none stated"

@@ -52,7 +52,7 @@ Records (in_echo_cso_monthly.finish, the same as Indiana's)
   discharge counts. A month filed NODI C ('No Discharge') or zero for every figure the outfall carries is no record and
   clears an older monthly mark (meta.latest_month_by_outfall). Revisions: the higher VERSION_NMBR, then the later
   receipt, wins; a month the file no longer lists is kept and marked; the evidence store keeps every month read. The
-  point and the water come from the registry row (a plant's point is never used); points rounded to three decimals.
+  point and the water come from the registry row (a plant's point is never used), the point as the registry gives it.
   meta.outfalls_without_water lists the outfalls with records whose registry row has no water record.
 
 Cache, budget and cadence

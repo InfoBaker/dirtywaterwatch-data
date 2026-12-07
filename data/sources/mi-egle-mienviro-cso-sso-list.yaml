@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [responsiblePartyName, contactName, contactPhone], customer_identifier: [], description: [locationDescription, dischargeDescription, actionTaken, actionToBeTaken, deqActions, agencyComments, socRequirements]}
+raw_fields: {reporter_contact: [contactName, contactPhone], customer_identifier: [], description: [locationDescription, dischargeDescription, actionTaken, actionToBeTaken, deqActions, agencyComments, socRequirements]}
 id: "mi-egle-mienviro-cso-sso-list"
 name: "EGLE MiEnviro CSO/SSO List (sewage discharge reports: CSO, SSO, RTB and other discharges)"
 url: "https://mienviro.michigan.gov/ncore/external/overflow/list"
@@ -12,7 +12,8 @@ level: "state"
 #   `--backfill [--from YEAR]` reads completed reports a year at a time (default from 2001, the owner's
 #   call of 2026-11-04; the list also holds 1999 and 2000; 1,400 to 5,017 reports a year, 55,581 for
 #   2001-2024), each year saved to the archive as it arrives, within a 40-minute budget that a later
-#   --backfill resumes (refresh.yml's backfill input "mi_egle_mienviro"). Narrative fields are never requested. An open
+#   --backfill resumes (refresh.yml's backfill input "mi_egle_mienviro"). Every field is requested, the narrative
+#   ones included (decision 57); a year archived before that is read again by the next --backfill. An open
 #   report whose end repeats its start is read as having no end (the form's placeholder), and a
 #   completed one's end is then not confirmed (no end used).
 # Notes (research/mi, status used, verified fetched, checked 2026-11-04): Statewide, event-level,
@@ -53,7 +54,7 @@ role: "events"
 event_types: ["cso", "sso", "bypass", "plant_bypass", "blended", "unknown"]
 states: ["MI"]
 access: ["api"]
-access_detail: "GET https://mienviro.michigan.gov/ncore/ss/ssolist?queryParams={\"filter\":[{...}],\"top\":5000}&includeMetadataInResponse=false&responseFields=<the module's safe fields> (no key; the page's own CSV download sends the same parameters). Filters: reportStatusId (IN_PROCESS, COMPLETE), eventStartDateMin and eventStartDateMax (dates; the maximum is exclusive), submissionId. The id field is renumbered on every response; the key is submissionId and sectionNumber. Times carry offsets. No coordinates; outfall numbers in featureNumber."
+access_detail: "GET https://mienviro.michigan.gov/ncore/ss/ssolist?queryParams={\"filter\":[{...}],\"top\":5000}&includeMetadataInResponse=false&responseFields=<the module's FIELDS, every field the list serves> (no key; the page's own CSV download sends the same parameters). Filters: reportStatusId (IN_PROCESS, COMPLETE), eventStartDateMin and eventStartDateMax (dates; the maximum is exclusive), submissionId. The id field is renumbered on every response; the key is submissionId and sectionNumber. Times carry offsets. No coordinates; outfall numbers in featureNumber."
 machine_readable: true
 legal_basis: "MCL 324.3112a(1)-(2); 40 CFR 122.38 (GLWA and other CSO permittees designate this list as their 4-hour public notice)"
 checked: "2026-11-04"

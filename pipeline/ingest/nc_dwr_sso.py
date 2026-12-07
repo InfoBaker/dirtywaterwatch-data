@@ -32,8 +32,8 @@ Source
       "Water Quality - Sanitary Sewer Overflows Since 2023"; 3,335 rows, 2023 to 2026-11-12). Other field names
       (incident_number, permit_with_name, start_date ...) and one start, end and volume per report. A layer is now read
       only after its description (?f=json, no rows) shows every key field of a known schema (SCHEMAS: the 2026
-      layer's, or the Survey123 layer's), and then only that schema's named fields: the Survey123 layer also holds
-      reporters' and staff names, so every field ("*") is never asked for. A layer with neither schema fails with
+      layer's, or the Survey123 layer's), and then every field is asked for ("*"), reporters' and staff names included
+      (decision 57); the schema's named fields are the ones the record reads. A layer with neither schema fails with
       each schema's missing fields and the layer's fields that look like them. Survey123 rows are read under the 2026
       layer's names (SURVEY_MAP); raw keeps the layer's own names.
       Continuity: the old layer's records stay (raw._missing_from_layer_since) and, by the BIMS incident number both
@@ -155,19 +155,14 @@ FIELDS = ["objectid", "globalid", "deq_program", "dwr_incident_number", "dwr_per
 HIST_FIELDS = ["OBJECTID", "report_date", "start_date", "end_date", "permit_id", "facility_name", "facility_owner",
                "incident_number", "regional_office", "location", "city", "county", "volume", "volume_reach_water",
                "waterbody_impacted", "fish_kill", "incident_cause", "latitude", "longitude"]
-# Narrative fields never requested: the staff's and operators' running notes name the people they called, met or
-# reported to ("Reported to <name> at EM", "the ORC <name> arrived"), which neither strip_personal nor build.redact
-# catches reliably. The record keeps the coded fields (cause, weather, conveyance) and says what was left out.
-WITHHELD = {"deq_comments", "dwr_em_43_comments", "dwr_resolution_5d", "resolution", "volume_determined",
-            "latest_comments"}
-WITHHELD_NOTE = ("DWR's and the operator's free-text comments and resolution notes are not reproduced here (they name "
-                 "staff and residents); the source record has them.")
+# The staff's and operators' running notes (deq_comments, dwr_em_43_comments, dwr_resolution_5d, resolution,
+# volume_determined, latest_comments) are requested and kept in raw as DWR gives them (decision 57); the record's own
+# fields come from the coded fields (cause, weather, conveyance).
 DATE_FIELDS = ("dwr_report_date", "dwr_start_date", "dwr_end_date", "dwr_start_date_5d", "dwr_end_date_5d",
                "report_date", "start_date", "end_date", "CreationDate", "EditDate")
-# The Survey123 results layer (SURVEY_LAYER). Its description lists 42 fields; only these are ever requested. Never
-# requested: owner (a few private systems are an individual's name), submitter_name, submitter, submitter_id,
-# reporter, reporter_id, em_43, Creator, Editor (staff and reporter names and ids), latest_comments and resolution
-# (narrative; see WITHHELD).
+# The Survey123 results layer (SURVEY_LAYER). Its description lists 42 fields, every one requested and kept in raw
+# (decision 57: owner, submitter_name, submitter, submitter_id, reporter, reporter_id, em_43, Creator, Editor,
+# latest_comments and resolution included); these are the ones the record reads.
 SURVEY_KEY = ("globalid", "incident_number", "permit_with_name", "start_date")
 SURVEY_FIELDS = ["objectid", "globalid", "storm", "incident_number", "permit_with_name", "program", "region", "county",
                  "address", "municipality", "latitude", "longitude", "report_date", "start_date", "ongoing", "end_date",
@@ -192,7 +187,8 @@ SURVEY_MAP = {"incident_number": "dwr_incident_number", "permit_with_name": "dwr
 # rows of the Survey123 layer that start before this are the history layer's (all 2,811 were, by incident number,
 # on 2026-11-16); one the history events file does not hold is kept
 SURVEY_FROM = datetime(2026, 1, 1, tzinfo=TZ)
-# a public body as owner: kept by name; anything else (a company, an association, a person) is never named
+# a public body as owner: raw._owner_public names it; any other owner (a company, an association, a person) is in raw
+# as facility_owner, as DWR gives it, and is never taken for the operator
 PUBLIC_OWNER = re.compile(
     r"^(city|town|village|county)\s+of\b|\b(county|city|town|village)$|\bcounty\b|\bauthority\b|\bdistrict\b|"
     r"\bcommission\b|\bcharlotte water\b|^onwasa$|\bpublic utilities\b|\bpublic works\b|\buniversity\b|"
@@ -243,8 +239,8 @@ def yes_no(v) -> bool | None:
 
 
 def owner_kind(name) -> tuple[str, str | None]:
-    """(kind, public name): ("public", "City of Hickory") or ("private or not stated", None). A company, an
-    association or a person is never named."""
+    """(kind, public name): ("public", "City of Hickory") or ("private or not stated", None): a classification of
+    facility_owner (kept in raw as written), never the operator."""
     s = clean(name)
     if not s:
         return "not stated", None
@@ -429,7 +425,6 @@ def query_layer(sess: requests.Session, url: str, fields: list[str], oid: str) -
         if "error" in d:
             if unavailable(d["error"]):
                 raise LayerUnavailable(f"{url_host(url)}: {answer_error(d['error'])}")   # a code, never its message
-            # never ask for every field: the Survey123 layers hold reporters' and staff names
             raise RuntimeError(f"ArcGIS error: {d['error']}")
         pages.append(d)
         got = d.get("features") or []
@@ -486,7 +481,7 @@ def layer_schema(fields: list[str] | set[str]) -> tuple[str | None, str | None]:
 
 
 def safe(a: dict, fields: list[str]) -> dict:
-    """Only the fields this module asks for (a layer that answered every field keeps no others)."""
+    """Every field the layer answered, as DWR gives it (decision 57)."""
     return dict(a)
 
 
@@ -527,9 +522,8 @@ def build_record(a: dict, layer: str, fetched_at: str, prev: dict | None, permit
     """survey: the layer's schema is the Survey123 layer's (from its description); None decides by the row's keys."""
     gid = clean(a.get("globalid")).strip("{}").lower()
     survey = is_survey(a) if survey is None else survey
-    out = ",".join(SURVEY_FIELDS if survey else FIELDS)  # a public link never asks for every field
     base = dict(source_id=SOURCE_ID, source_record_id=gid, fetched_at=fetched_at,
-                source_url=f"{layer}/query?where=globalid%3D%27{gid}%27&outFields={out}&f=json")
+                source_url=f"{layer}/query?where=globalid%3D%27{gid}%27&outFields=*&f=json")
     raw = safe(a, SURVEY_FIELDS if survey else FIELDS)
     raw["_layer"] = layer
     try:
@@ -1043,11 +1037,6 @@ def main(argv=None) -> int:
                 hist, doc = query_layer(sess, HIST_LAYER, HIST_FIELDS, "OBJECTID")
                 hist = [dict(a) for a in hist]
                 doc = json.loads(json.dumps(doc))
-                # facility_owner names a few individuals: the saved copy keeps a public body's name only
-                for p in doc["pages"]:
-                    for f in p.get("features") or []:
-                        at = f.get("attributes") or {}
-                        at["facility_owner"] = owner_kind(at.get("facility_owner"))[1]
                 save_raw(HIST_ID, json.dumps(doc, ensure_ascii=False), "json")
         except Exception as e:  # noqa: BLE001
             write_events(HIST_ID, [], ok=False, error=f"{error_text(e)}")

@@ -161,13 +161,9 @@ def test_points_are_dhws_own_rounded_and_named_arms_keep_their_place():
     assert find(recs, "henrys-lake:fremont:")["lat"] == 44.64306041477552          # "Henrys Lake" is DHW's "Henry's Lake"
 
 
-def test_layer_query_never_asks_for_staff_fields():
-    fields = H.LAYER_QUERY.split("outFields=")[1].split("&")[0].split(",")
-    assert fields == ["objectid", "LocationDiscription", "RiskTier", "DisplayOnWebsite", "Issue", "Issue_other",
-                      "WebNote", "Toxin", "LongInfoURL"]
-    raw = (FIX / "dhw-layer.json").read_text()
-    for k in ("Email", "Creator", "Editor", "InternalNote", "ContactInfo", '"Name"'):
-        assert k not in raw
+def test_layer_query_asks_for_every_field():
+    # decision 57 (2026-11-25): the layer's Name, Email, ContactInfo, Creator, Editor and InternalNote are public fields
+    assert H.LAYER_QUERY.split("outFields=")[1].split("&")[0] == "*"
 
 
 def test_a_layer_outage_keeps_the_last_points():

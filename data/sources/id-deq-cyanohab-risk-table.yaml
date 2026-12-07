@@ -10,7 +10,9 @@ level: "state"
 #   was read and DHW's map agrees); a Watch or an Alert is DEQ's risk level, the site's caution only, held while
 #   listed; a row whose words close the water ("closed to recreational use") is the authority's closure, red while
 #   listed. The Collection Date is the sample's (sampled_at), never an issue date. Points from DHW's map
-#   layer (id-dhw-recreational-advisories).
+#   layer (id-dhw-recreational-advisories), whose row is kept whole in raw.dhw_layer_row (decision 57). Its Name and
+#   Email (the DEQ staff member who entered the row), Creator and Editor (staff account names) and ContactInfo (the
+#   agency mailbox) are not a reporter's, so none is declared in raw_fields: all are shown (field list read 2026-12-07).
 # Real read 2026-11-14: 19 rows: 13 Health Advisory, 1 Alert (Hordemann Pond, closed to recreational use), 5 Watch
 #   (four after a Health Alert expired); collection dates 2026-06-29 to 2026-11-10; every row matched a DHW point.
 cadence: "with the refresh"

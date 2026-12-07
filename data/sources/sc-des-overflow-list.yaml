@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [responsiblePartyName], customer_identifier: [], description: [locationDescription, actionTaken, actionToBeTaken, deqActions, agencyComments, socRequirements]}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [locationDescription, actionTaken, actionToBeTaken, deqActions, agencyComments, socRequirements]}
 id: "sc-des-overflow-list"
 name: "SC DES ePermitting wastewater overflow list (sanitary sewer overflow reports)"
 url: "https://epermitting.des.sc.gov/ext/ncore/external/overflow/list"
@@ -15,8 +15,8 @@ level: "state"
 #   median 4.9 days. Times carry Eastern offsets. Permits: 1,407 rows SC0 or SCG (1,372 joined to an operator row),
 #   311 SSS satellite sewer systems and 55 ND no-discharge permits (state permits, kept apart from npdes_permit).
 #   Receiving water named on 1,283 rows (490 blank, and "STORM DRAIN", "Not Applicable" and the like on others).
-# Fields: responsiblePartyName, locationDescription and the action and comment fields are not requested. The place,
-#   water and cause texts are kept as filed (decision 57).
+# Fields: every field of the list is requested and kept as filed, responsiblePartyName, locationDescription and the
+#   action and comment fields included (decision 57).
 # EPA's overflow tables held no South Carolina row on 2026-11-16; an EPA record of an SC permit with the same start
 #   minute as exactly one report here becomes its duplicate.
 cadence: "1 hour"
@@ -28,7 +28,7 @@ event_types: ["sso"]
 states: ["SC"]
 registry_ids: ["sc-des-sso-database"]
 access: ["api"]
-access_detail: "GET https://epermitting.des.sc.gov/ext/ncore/ss/ssolist?queryParams={\"filter\":[{}],\"top\":5000}&includeMetadataInResponse=false&responseFields=<the module's safe fields> (no key; the nCORE list service Michigan's MiEnviro list also uses). Filters: eventStartDateMin and eventStartDateMax (dates, the maximum exclusive), submissionId, reportStatusId. No total count is given and hasResultsRemaining stays false at the cap. Key: submissionId and sectionNumber. No coordinates."
+access_detail: "GET https://epermitting.des.sc.gov/ext/ncore/ss/ssolist?queryParams={\"filter\":[{}],\"top\":5000}&includeMetadataInResponse=false&responseFields=<the module's FIELDS, every field the list serves> (no key; the nCORE list service Michigan's MiEnviro list also uses). Filters: eventStartDateMin and eventStartDateMax (dates, the maximum exclusive), submissionId, reportStatusId. No total count is given and hasResultsRemaining stays false at the cap. Key: submissionId and sectionNumber. No coordinates."
 machine_readable: true
 legal_basis: "S.C. Code 48-1-95(B): utilities report significant spills (5,000 gallons or more) to DES within 24 hours and in writing within five days; DES asks every regulated system to report overflows electronically through ePermitting"
 checked: "2026-11-16"

@@ -10,8 +10,9 @@ level: "state"
 #   sewage (hab_advisory, shown in plum).
 # Read 2026-11-07: 64 rows (Precaution 34, Below Human RUV 13, Advisory/Precaution Lifted 12, Advisory 5); 39 records
 #   (Advisory and Precaution); the layer last edited 2026-11-06. The South Umpqua and mainstream Umpqua rows carry OHA's
-#   "PERMANENT RECREATIONAL USE ADVISORY" (issued 2024-01-01). Creator and Editor (staff user names) and GlobalID are
-#   never requested. Issue_Date is a date stored as Pacific midnight (midnight: date).
+#   "PERMANENT RECREATIONAL USE ADVISORY" (issued 2024-01-01). Every field is requested and kept in raw.row (decision
+#   57); Creator and Editor are staff account names, not a reporter's, so they are shown (none is declared in
+#   raw_fields). Issue_Date is a date stored as Pacific midnight (midnight: date).
 cadence: "edited as advisories are issued and lifted (OHA: 'updated regularly')"
 license: "none stated"
 attribution: "Oregon Health Authority, Harmful Algae Bloom program"

@@ -19,8 +19,8 @@ level: "state"
 # Waters: statewide; the waterbody as reported
 # History: 2026-01 to date (earlier reports in nc-fish-kill-algal-bloom)
 # Research notes: incident_details is the reporter's own description and nearby_landmarks is often a
-#   home address: neither is ingested; points are rounded to about 100 m. Blooms are a separate
-#   category (plum).
+#   home address: both are kept in raw as DWR gives them, the point at DWR's precision (decision 57).
+#   Blooms are a separate category (plum).
 cadence: "daily"
 license: "none stated"
 attribution: "NC DEQ Division of Water Resources"

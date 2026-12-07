@@ -276,7 +276,7 @@ def personal_row():
 
 
 def test_withheld_fields_are_never_requested_or_kept():
-    assert set(SC.WITHHELD) <= set(SC.FIELDS)
+    assert set(SC.NARRATIVE_FIELDS) <= set(SC.FIELDS)
     kept = SC.safe_row(personal_row())
     assert kept == personal_row()
 

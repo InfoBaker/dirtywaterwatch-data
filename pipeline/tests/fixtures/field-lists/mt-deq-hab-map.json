@@ -1,0 +1,124 @@
+{
+ "source_id": "mt-deq-hab-map",
+ "layer": "https://gis.mtdeq.us/hosting/rest/services/Hosted/Harmful_Algal_Bloom_Survey_(Public_Web_Map)/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "editDateField": "last_edited_date",
+  "editorField": "last_edited_user",
+  "creationDateField": "created_date",
+  "creatorField": "created_user"
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "alias": "ObjectID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "globalid",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "desc_bloom",
+   "alias": "Description of Bloom",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "blooms",
+   "alias": "Have you seen a bloom on this lake before?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "public_accessible",
+   "alias": "Is this a publicly accessible lake?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "swimming",
+   "alias": "Is this lake used for swimming?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "name",
+   "alias": "Name of Waterbody",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "county",
+   "alias": "County",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "human_illness",
+   "alias": "Are there any human illnesses associated with this report?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "animal_illness",
+   "alias": "Are there any animal illnesses associated with this report?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "note_field_17",
+   "alias": "In the event of an illness, contact poison control for further medical advice. 1-800-222-1222",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "agency",
+   "alias": "agency",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "sample_date",
+   "alias": "sample_date",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "advisory_lvl",
+   "alias": "advisory_lvl",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "advisory_issued",
+   "alias": "advisory_issued",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "advisory_lifted",
+   "alias": "advisory_lifted",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "cyano_density",
+   "alias": "cyano_density",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "microcystin",
+   "alias": "microcystin",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "anatoxin",
+   "alias": "anatoxin",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "pic_url",
+   "alias": "pic_url",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "date_observed",
+   "alias": "Date Observed",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "former_advisory",
+   "alias": "Former Advisory",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

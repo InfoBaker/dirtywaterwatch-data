@@ -1,4 +1,4 @@
-raw_fields: {"reporter_contact": [], "customer_identifier": ["customer_number"], "description": ["incident_action", "incident_comment"]}
+raw_fields: {"reporter_contact": [], "customer_identifier": ["row.customer_number"], "description": ["row.incident_action", "row.incident_comment"]}
 id: "tx-tceq-sso-opendata"
 name: "TCEQ Sanitary Sewer Overflows (SSO), Texas Open Data Portal (Socrata 8kc5-95uk)"
 url: "https://data.texas.gov/dataset/8kc5-95uk"

@@ -249,10 +249,13 @@ def test_no_private_value_reaches_a_record():
         assert set(W.WITHHELD) & set(r["raw"])
 
 
-def test_a_water_or_substance_text_that_is_a_person_or_holds_contacts_is_scrubbed():
+def test_a_water_or_substance_text_that_is_a_person_or_holds_contacts_is_kept_as_filed():
+    # decision 57 (2026-11-25): the filer's words, a name and a phone included, are the public record
     r = {**by_code("101108-1051"), "WaterAffected": "Pat Example", "SubstanceOther": "Raw sewage, call 307-555-0100"}
     rec = W.build_record(r, "k", "x", READ, None, OPS)
-    assert rec["waterbody_text"] == 'Pat Example' and "555" not in json.dumps(rec)
+    assert rec["waterbody_text"] == 'Pat Example'
+    assert rec["raw"]["SubstanceOther"] == rec["material"] == "Raw sewage, call 307-555-0100"
+    assert "not reproduced" not in json.dumps(rec)
 
 
 # ---------------------------------------------------------------- reading
@@ -480,14 +483,14 @@ def test_every_record_counts_in_wyoming():
 
 # ---------------------------------------------------------------- Astra review 2026-11-16 (one fix pass)
 
-def test_r1_a_person_named_in_the_substance_or_water_text_is_never_kept():
+def test_r1_a_person_named_in_the_substance_or_water_text_is_kept():
+    # decision 57: kept as filed (this test once proved the opposite)
     for k, v in (("SubstanceOther", "sewage; Pat Example was present"),
                  ("WaterAffected", "Deer Creek near Pat Example"),
                  ("SubstanceOther", "Raw sewage, Jordan Sample says")):
         r = {**by_code("101108-1051"), k: v}
         rec = W.build_record(r, "k", "x", READ, None, OPS)
-        text = json.dumps(rec)
-        assert "Pat Example" in text and "Jordan Sample" not in text, (k, v)
+        assert v in json.dumps(rec) and "not reproduced" not in json.dumps(rec), (k, v)
     rec = W.build_record({**by_code("101108-1051"), "SubstanceOther": "sewage; Pat Example was present"},
                          "k", "x", READ, None, OPS)
     assert rec["material"] and "sewage" in rec["material"].lower()

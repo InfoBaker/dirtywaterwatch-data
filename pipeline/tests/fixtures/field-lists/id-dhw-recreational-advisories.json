@@ -1,0 +1,119 @@
+{
+ "source_id": "id-dhw-recreational-advisories",
+ "layer": "https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_Health_Advisories_for_Recreational_Waters_in_Idaho_V2_view/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "creationDateField": "CreationDate",
+  "creatorField": "Creator",
+  "editDateField": "EditDate",
+  "editorField": "Editor"
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "alias": "ObjectID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "globalid",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "Name",
+   "alias": "Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Email",
+   "alias": "Email",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PHD",
+   "alias": "Health District",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Issue",
+   "alias": "Issue",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Issue_other",
+   "alias": "If Other, please describe",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Toxin",
+   "alias": "If Cyanobacterial Bloom, which toxin?",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "OtherToxin",
+   "alias": "If Other toxin, please describe",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LocationDiscription",
+   "alias": "Location Description",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "InfoURL",
+   "alias": "Cyanobacterial Bloom FAQ URL",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ContactInfo",
+   "alias": "Contact Information for the Public",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "WebNote",
+   "alias": "Additional Note for Web Mapping Application",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "InternalNote",
+   "alias": "Internal Note",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DisplayOnWebsite",
+   "alias": "Display on Website",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LongInfoURL",
+   "alias": "Health Advisory URL",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "RiskTier",
+   "alias": "Risk Tier",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

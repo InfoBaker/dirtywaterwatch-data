@@ -603,7 +603,7 @@ def test_dc_rereads_actual_precommit_records_without_carrying_a_duplicate():
     ('fl-dep-pnp', 'reporter_contact', ['REPORTER_NAME','REPORTER_TITLE','REPORTER_EMAIL','REPORTER_PHONE','CONTACT_NAME','CONTACT_EMAIL','CONTACT_PHONE']),
     ('ca-swrcb-fhab', 'reporter_contact', ['Case_Lead','Response_Update_By','Reported_Management_Organizations']),
     ('sc-des-freshwater-swim-advisories', 'reporter_contact', ['Phone','Contact','Creator','Editor']),
-    ('tx-tceq-sso-opendata', 'customer_identifier', ['customer_number']),
+    ('tx-tceq-sso-opendata', 'customer_identifier', ['row.customer_number']),
 ])
 def test_expanded_source_declarations(source, kind, keys):
     import yaml

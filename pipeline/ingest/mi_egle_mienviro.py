@@ -87,9 +87,11 @@ History (`--backfill [--from YEAR] [--refetch]`; never in the scheduled hourly r
   report a year at a time from YEAR (default 2001, the owner's call; the list also holds 1999 and 2000, --from 1999),
   plus the starts typed after next year (and, from 1999, before 1999: typing errors, kept as reports), about one
   request every 35 to 40 seconds (the service's own pace; 1.5 to 2.6 MB a year uncompressed). Each year's rows are
-  saved as they arrive (scrubbed as the raw page is) to data/build/archive/mi-egle-mienviro-cso-sso-list/<year>.json,
+  saved as they arrive, as the list gives them, to data/build/archive/mi-egle-mienviro-cso-sso-list/<year>.json,
   so a run cut short keeps what it read. A year already in the archive is not asked for again, except this year and
-  the last (reports are completed months after they start), unless --refetch. After BACKFILL_BUDGET_S the remaining
+  the last (reports are completed months after they start), unless --refetch, or unless its archive was written
+  without the narrative fields (NARRATIVE_FIELDS, requested since decision 57: archive_lacks_narrative), which is read
+  again once and used as it is until then. After BACKFILL_BUDGET_S the remaining
   years are not requested and are named in meta.lookup_errors ("run --backfill again"). An HTTP 4xx answer (other
   than 429) means the service no longer answers this query: the backfill stops and says so. A timeout, a dropped
   connection, a 5xx or 429, or an answer that is not the list's JSON is transient: that year is named, not saved,
@@ -135,13 +137,10 @@ FIELDS = ["submissionId", "submissionReferenceNumber", "sectionNumber", "submiss
           "dischargeType", "dischargeQuality", "dischargeVolume", "dischargeVolumeNumeric", "eventStartDate",
           "eventEndDate", "featureNumber", "featureDescription", "receivingWater", "landImpacted",
           "precipitationAmount", "precipitationType"]
-WITHHELD = ("id", "locationDescription", "dischargeDescription", "actionTaken", "actionToBeTaken", "deqActions",
-            "agencyComments", "socRequirements")
-FIELDS += [f for f in WITHHELD if f not in FIELDS]
-
-WITHHELD_NOTE = ("The list's narrative fields (location description, discharge description, actions taken and to be "
-                 "taken, EGLE's actions and comments) are not reproduced here: they can name the people involved and "
-                 "residents' addresses. The source record has them.")
+# the narrative and identifier fields, requested and kept as EGLE gives them since decision 57 (2026-11-25)
+NARRATIVE_FIELDS = ("id", "locationDescription", "dischargeDescription", "actionTaken", "actionToBeTaken", "deqActions",
+                    "agencyComments", "socRequirements")
+FIELDS += [f for f in NARRATIVE_FIELDS if f not in FIELDS]
 COMPLETE_DAYS = 60
 LOOKUP_MAX = 40
 LOOKUP_BUDGET_S = 180          # the lookups of one hourly run stop after this; a timeout stops them at once
@@ -705,6 +704,14 @@ def archive_path(name: str) -> Path:
     return ARCHIVE_DIR / f"{name}.json"
 
 
+def archive_lacks_narrative(name: str) -> bool:
+    """A year archived before the narrative fields were requested (its saved field list lacks one): read again by the
+    next --backfill, its old copy used until then."""
+    d = read_json(archive_path(name))
+    return isinstance(d, dict) and isinstance(d.get("rows"), list) and \
+        not set(NARRATIVE_FIELDS) <= set(d.get("fields") or [])
+
+
 def read_archive(name: str) -> list[dict] | None:
     d = read_json(archive_path(name))
     if not isinstance(d, dict) or not isinstance(d.get("rows"), list):
@@ -744,7 +751,7 @@ def fetch_backfill(sess, today: date, first_year: int, refetch: bool = False, st
     years = state.setdefault("backfill_years", {})
     t0, fails, stopped = clock(), 0, None
     for name, start, stop in spans:
-        have = None if refetch or name in reread else read_archive(name)
+        have = None if refetch or name in reread or archive_lacks_narrative(name) else read_archive(name)
         if have is not None:
             rows += have
             archived.append(name)

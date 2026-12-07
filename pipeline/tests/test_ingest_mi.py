@@ -189,7 +189,7 @@ def test_only_the_safe_fields_are_requested():
 
     got = M.query(Sess(), {"reportStatusId": "IN_PROCESS"})
     asked = seen["responseFields"].split(",")
-    assert set(asked) == set(M.FIELDS) and set(M.WITHHELD) <= set(asked)
+    assert set(asked) == set(M.FIELDS) and set(M.NARRATIVE_FIELDS) <= set(asked)
     assert all("id" in r for r in got)            # a service that ignored the list keeps none
 
 

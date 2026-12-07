@@ -11,9 +11,11 @@ Source
   public list of newer reports was found: Oregon's newer sewage reports are in DEQ's files (OERS takes them by telephone,
   1-800-452-0311; OAR 340-142-0040; permit Schedule F).
 
-Published fields
-  All attributes are requested and retained, including Situation, Name and Address. Source coordinates are kept
-  with the existing geographic validity checks. Source YAML declares descriptions and dedicated contact fields.
+Published fields (decision 57, 2026-11-25)
+  Every field is requested (outFields *) and each row is kept in raw as DEQ gives it, Situation (DEQ's narrative), Name
+  (DEQ's title for the incident, "Sewage - Portland", "Sewage - Astoria Pump Station #4": not a reporter) and Address
+  included; the point is Lat_DD and Lon_DD as DEQ gives them, with the geographic checks below. The layer names no
+  caller or reporter, so the source YAML declares no contact key (decision 63). The raw save lists the fields kept.
 
 Record rules (rules only; no model, no geocoding)
   - Rows: Material "Sewage" (2,371). The category's other materials (Wastewater (Non-Sewage) 266, Biological Material
@@ -55,6 +57,10 @@ Cadence
   Each run reads the layer's metadata only (one small request). The rows are read again only when the events file is
   missing, or the layer's last edit has changed (DEQ refreshed it: the records are rebuilt and meta.frozen says
   whether it is still the 2025 archive), or with --backfill. A failed read keeps the previous records (ok false).
+  READ_VERSION: an events file written by an older reader (meta.read_version below READ_VERSION) reads the rows once
+  more at the next run, as --backfill does, and is frozen again after it. Version 2 (2026-12-07): the records built
+  before decision 57 kept a cut row (no Situation, Name or Address) and a point rounded to three decimals; the re-read
+  keeps every field and DEQ's point, ids unchanged (OERS_No, Release_Num, OBJECTID).
 
 Run from pipeline/:  python -m ingest.or_deq_oers_spills [--backfill] [--file saved.json]
 """
@@ -82,15 +88,11 @@ LAYER = ("https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/all_
 ITEM_URL = LAYER
 AUTHORITY = "Oregon Department of Environmental Quality (OERS spill reports verified by DEQ)"
 FROZEN_EDIT_MS = 1743526797067          # editingInfo.lastEditDate read 2026-11-07 (2025-04-01)
-SAFE_FIELDS = ("OBJECTID", "OERS_No", "Quantity_Unknown", "Quantity_Released", "UOM", "Q_released_gal", "Date", "Date2",
-               "Time", "Affected_Waterway", "Report_Required", "City", "County", "Region", "State", "Release_Num",
-               "Source", "SourceCategory", "Material", "MaterialCategory", "MediaAffected", "Cause", "Activity",
-               "Lat_DD", "Lon_DD")
-NEVER_READ = ("Situation", "Name", "Address", "Latitude", "Longitude")
+READ_VERSION = 2        # module docstring, "Cadence": an older events file reads the rows again once (2: decision 57)
 WHERE = "MaterialCategory LIKE 'Sewage%'"
 PAGE = 2000
 TIMEOUT = (60, 900)
-SAFE_FORMAT = "dww-safe-rows/1"
+ROWS_FORMAT = "dww-safe-rows/1"         # the saved document's format id (the name kept so earlier saves still load)
 BOUNDS = (-124.8, 41.9, -116.4, 46.35)   # Oregon (west, south, east, north)
 PLACEHOLDER = re.compile(r"^\s*(?:null|none|unknown|n/?a|na|-+|\?|not known|unk)\s*(?:,.*)?$", re.I)
 WATER_WORD = re.compile(r"\b(?:river|creek|slough|lake|bay|ocean|reservoir|pond|channel|estuary|harbor|harbour|"
@@ -98,13 +100,10 @@ WATER_WORD = re.compile(r"\b(?:river|creek|slough|lake|bay|ocean|reservoir|pond|
 DRY_MEDIA = {"soil", "pavement", "building or facility", "sanitary sewer", "air", "groundwater"}
 TYPES = {"sewer": "sso", "storm drain or outfall": "sso", "pipeline": "sso", "wastewater treatment plant": "bypass"}
 
-
-PRIVATE_SOURCES = {"private residence", "septic tank"}
 # DEQ points that contradict the row's own city (Oregon go-live audit 2026-11-08 P3-3): the point lies on the
 # Willamette, the city on the coast or in Mount Angel; the point is not used (raw._coords_rejected), the county kept
 BAD_POINTS = {"2017-2304": "DEQ's point lies on the Willamette River, far from the row's city (Seaside)",
               "2020-3148": "DEQ's point lies on the Willamette River, not at the row's city (Mount Angel)"}
-POINT_DECIMALS = 3
 
 
 def safe_row(attrs: dict) -> dict:
@@ -299,16 +298,21 @@ def metadata(sess: requests.Session) -> dict:
             "lastEditDate": (d.get("editingInfo") or {}).get("lastEditDate")}
 
 
+def kept_fields(rows: list[dict]) -> list[str]:
+    """The fields the saved rows hold: every field the layer answered (outFields *), kept as DEQ gives them."""
+    return sorted({k for r in rows for k in r})
+
+
 def load_file(path: str) -> tuple[list[dict], dict]:
     d = json.loads(Path(path).read_text())
-    if d.get("format") != SAFE_FORMAT:
-        raise ValueError(f"not a {SAFE_FORMAT} document")
+    if d.get("format") != ROWS_FORMAT:
+        raise ValueError(f"not a {ROWS_FORMAT} document")
     return [safe_row(r) for r in d.get("rows") or []], d.get("meta") or {}
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--file", help="a saved safe document (data/raw/or-deq-oers-spills-2013-2025/*.json)")
+    ap.add_argument("--file", help="a saved rows document (data/raw/or-deq-oers-spills-2013-2025/*.json)")
     ap.add_argument("--backfill", action="store_true", help="read the rows even when the layer has not changed")
     args = ap.parse_args(argv)
     fetched_at = now_iso()
@@ -320,7 +324,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             sess = requests.Session()
             lmeta = metadata(sess)
-            same = (prev.get("records") and (prev.get("meta") or {}).get("layer_last_edit_ms") == lmeta["lastEditDate"])
+            pmeta = prev.get("meta") or {}
+            current = int(pmeta.get("read_version") or 1) >= READ_VERSION      # else read once more (READ_VERSION)
+            same = prev.get("records") and current and pmeta.get("layer_last_edit_ms") == lmeta["lastEditDate"]
             if same and not args.backfill:
                 if not prev.get("ok"):
                     # a failed read since the last good one: the layer answers again and is unchanged, so the archive's
@@ -329,8 +335,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{SOURCE_ID}: layer unchanged since {lmeta['lastEditDate']}; {len(prev['records'])} records kept")
                 return 0
             rows = query(sess)
-            save_raw(SOURCE_ID, json.dumps({"format": SAFE_FORMAT, "layer": LAYER, "fields": list(SAFE_FIELDS),
-                                            "meta": lmeta, "rows": rows}, ensure_ascii=False), "json")
+            save_raw(SOURCE_ID, json.dumps({"format": ROWS_FORMAT, "layer": LAYER, "out_fields": "*",
+                                            "fields": kept_fields(rows), "meta": lmeta, "rows": rows},
+                                           ensure_ascii=False), "json")
     except Exception as e:  # noqa: BLE001
         write_events(SOURCE_ID, [], ok=False, error=f"{error_text(e)}")
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
@@ -338,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     recs, stats = build(rows, fetched_at)
     edit = lmeta.get("lastEditDate")
     meta = {**stats, "layer": LAYER, "registry_ids": [SOURCE_ID], "frozen": edit in (None, FROZEN_EDIT_MS),
+            "read_version": READ_VERSION,
             "layer_last_edit_ms": edit,
             "layer_last_edit": datetime.utcfromtimestamp(edit / 1000).strftime("%Y-%m-%dT%H:%M:%SZ") if edit else None,
             "credit": "Oregon Department of Environmental Quality, spills reported to OERS and verified by DEQ, "
