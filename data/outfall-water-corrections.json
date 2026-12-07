@@ -2722,6 +2722,31 @@
   {
    "file": "outfalls-in.json",
    "npdes_permit": "IN0032468",
+   "outfall": "010",
+   "state": "IN",
+   "stated": "Unnamed Tributary",
+   "was": null,
+   "water_slug": "durkees-run-in",
+   "water_name": "Durkees Run",
+   "water_kind": "stream",
+   "distance_m": 258,
+   "distance_from": [
+    40.401389000000044,
+    -86.88333299999994
+   ],
+   "rule": "permit_states",
+   "permit_text": "Unnamed Ditch to Durkee's Run to Wabash River",
+   "basis": "the permit's receiving water for outfall 010 ('CSO - 11th St Regulator') in IDEM's CSO outfall layer (IN0032468, read 2026-12-07) is 'Unnamed Tributary'; the City of Lafayette's CSO Long Term Control Plan (September 2009), table 1.2-1, places 010 at 11th Street (40.401059 N 86.884468 W, EPA's point for the outfall, 103 m from IDEM's) with the receiving stream 'Unnamed Ditch to Durkee's Run to Wabash River', and its chapter 3 (evaluation of alternatives) says CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record; Durkees Run (durkees-run-in) is the first modeled water downstream, 258 m from IDEM's point (215 m from the plan's), and the tie is to it",
+   "date": "2026-12-07",
+   "source": "research/registry/ties-followups-2026-12-07.csv",
+   "url": "https://www.lafayette.in.gov/DocumentCenter/View/4455; https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/CSO_Locations_Map_WFL1/FeatureServer/0",
+   "copies_left": {
+    "outfalls-us.json": "EPA's row for the outfall (text 'OHIO RIVER VIA WABASH RIVER'), which IDEM's row supersedes; it keeps EPA's text and tie"
+   }
+  },
+  {
+   "file": "outfalls-in.json",
+   "npdes_permit": "IN0032468",
    "outfall": "015",
    "state": "IN",
    "stated": "Unnamed Tributary",

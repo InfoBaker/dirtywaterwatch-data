@@ -41721,14 +41721,26 @@
     "coords_from": "permitted_feature",
     "note": "EPA's national CSO inventory row; IDEM's layer gives the outfall's own point, receiving stream, downstream waters and IDEM's status"
    },
-   "water_slug": null,
-   "water_name": null,
-   "water_kind": null,
-   "distance_m": null,
-   "match": "none",
-   "water_match": "none: 'Unnamed Tributary': not a water name; no water record within 150 m of the point (nearest: durkees-run-in, 258 m); the permit's listed receiving waters (Unnamed Tributary, Fly Creek, Wabash River) cannot be told apart for this outfall",
-   "no_water_reason": "'Unnamed Tributary': not a water name; no water record within 150 m of the point (nearest: durkees-run-in, 258 m); the permit's listed receiving waters (Unnamed Tributary, Fly Creek, Wabash River) cannot be told apart for this outfall",
-   "water_matched_by": "ingest.outfall_waters (2026-12-07)"
+   "water_slug": "durkees-run-in",
+   "water_name": "Durkees Run",
+   "water_kind": "stream",
+   "distance_m": 258,
+   "match": "permit_stated",
+   "water_match": "hand correction: the permit's receiving water for outfall 010 ('CSO - 11th St Regulator') in IDEM's CSO outfall layer (IN0032468, read 2026-12-07) is 'Unnamed Tributary'; the City of Lafayette's CSO Long Term Control Plan (September 2009), table 1.2-1, places 010 at 11th Street (40.401059 N 86.884468 W, EPA's point for the outfall, 103 m from IDEM's) with the receiving stream 'Unnamed Ditch to Durkee's Run to Wabash River', and its chapter 3 (evaluation of alternatives) says CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record; Durkees Run (durkees-run-in) is the first modeled water downstream, 258 m from IDEM's point (215 m from the plan's), and the tie is to it",
+   "water_matched_by": "data/outfall-water-corrections.json (hand correction, 2026-12-07)",
+   "replaced_match": {
+    "water_slug": null,
+    "water_name": null,
+    "match": "none",
+    "by": "ingest.outfall_waters (2026-12-07)",
+    "why": "the row had no water record; the receiving water the permit names has one",
+    "water_match": "none: 'Unnamed Tributary': not a water name; no water record within 150 m of the point (nearest: durkees-run-in, 258 m); the permit's listed receiving waters (Unnamed Tributary, Fly Creek, Wabash River) cannot be told apart for this outfall",
+    "no_water_reason": "'Unnamed Tributary': not a water name; no water record within 150 m of the point (nearest: durkees-run-in, 258 m); the permit's listed receiving waters (Unnamed Tributary, Fly Creek, Wabash River) cannot be told apart for this outfall"
+   },
+   "distance_from": [
+    40.401389000000044,
+    -86.88333299999994
+   ]
   },
   {
    "npdes_permit": "IN0032468",

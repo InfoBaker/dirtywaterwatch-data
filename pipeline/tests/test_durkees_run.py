@@ -163,7 +163,7 @@ def test_a_run_absorbs_the_automatic_record_of_the_flowlines_a_hand_record_holds
 def test_one_report_from_these_outfalls_colours_one_water(waters, resolver):
     """A report of 009, 011 or 012 is placed on Durkees Run alone, and the stretch modeled down the stream (unnamed
     NHDPlus flowlines, which status.reach_waters matches to every river record within 500 m) runs along one record."""
-    for oid in ("009", "011", "012", "015", "022"):
+    for oid in ("009", "010", "011", "012", "015", "022"):
         ev = event(source_id="test-registry", source_record_id=f"IN0032468-{oid}", event_type="cso", status="ended",
                    npdes_permit="IN0032468", outfall_id=oid, raw={"state": "IN"})
         pl = resolver.resolve(ev)

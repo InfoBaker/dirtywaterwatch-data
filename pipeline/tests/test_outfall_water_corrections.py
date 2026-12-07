@@ -46,7 +46,7 @@ def test_every_entry_names_a_record_of_its_state_with_its_name_and_kind():
     from build import status as S
     waters = S.load_waters()
     cs = H.load()
-    assert len(cs) == 176
+    assert len(cs) == 177
     for c in cs:
         w = waters.get(c["water_slug"])
         assert w, c["water_slug"]
@@ -526,28 +526,37 @@ def test_an_entry_leaves_the_copies_it_names_as_they_are():
     assert H.entry_problems(_lafayette()) == []
 
 
-def test_lafayettes_015_names_the_ditch_and_ties_to_the_first_modeled_water_downstream():
-    """The tie may stand by the nearest water, but its basis says what the sources say: IDEM's 'Unnamed Tributary',
-    the City's plan's unnamed ditch to Durkee's Run with the plan's address and place, and that Durkees Run is the first
-    modeled water downstream (the ditch has no record)."""
+@pytest.mark.parametrize("oid,place,distance,before", [
+    ("015", "6th and Oaklawn", 1, "durkees-run-in"),     # the point step had tied it to the run (1 m)
+    ("010", "11th Street", 258, None),                   # untied until then: no record within 150 m of IDEM's point
+])
+def test_lafayettes_ditch_outfalls_tie_to_the_first_modeled_water_downstream(oid, place, distance, before):
+    """IDEM names an 'Unnamed Tributary'; the City's plan gives 'Unnamed Ditch to Durkee's Run to Wabash River' and says
+    CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record,
+    so the tie is to Durkees Run, the first modeled water downstream, and its basis says all of this, with the distance
+    from IDEM's point to the run. Both points lie within the 400 m tie distance of the run (TIE_M), so a stretch is
+    modeled from them (build.reaches.candidate_outfalls skips only stated_off_water rows)."""
     from common import load_outfall_registry
-    c = [x for x in H.load() if (x["npdes_permit"], x["outfall"]) == ("IN0032468", "015")]
+    c = [x for x in H.load() if (x["npdes_permit"], x["outfall"]) == ("IN0032468", oid)]
     assert len(c) == 1 and H.entry_problems(c[0]) == []
     c = c[0]
-    assert (c["file"], c["water_slug"], c["rule"], c["stated"]) == ("outfalls-in.json", "durkees-run-in",
-                                                                     "permit_states", "Unnamed Tributary")
+    assert (c["file"], c["water_slug"], c["rule"], c["stated"], c["distance_m"]) == \
+        ("outfalls-in.json", "durkees-run-in", "permit_states", "Unnamed Tributary", distance)
     assert "https://www.lafayette.in.gov/DocumentCenter/View/4455" in c["url"]
-    for part in ("'Unnamed Tributary'", "CSO Long Term Control Plan (September 2009), table 1.2-1",
-                 "6th and Oaklawn", "'Unnamed Ditch to Durkee's Run to Wabash River'",
+    for part in ("'Unnamed Tributary'", "CSO Long Term Control Plan (September 2009), table 1.2-1", place,
+                 "'Unnamed Ditch to Durkee's Run to Wabash River'",
                  "discharge into an unnamed ditch which then discharges into Durkee's Run", "The ditch has no record",
                  "first modeled water downstream"):
         assert part in c["basis"], part
+    if distance > 1:
+        assert f"{distance} m from IDEM's point" in c["basis"]
     assert list(c["copies_left"]) == ["outfalls-us.json"]
-    o = {(r["npdes_permit"], r["outfall"]): r for r in load_outfall_registry(provisional=False)}[("IN0032468", "015")]
+    o = {(r["npdes_permit"], r["outfall"]): r for r in load_outfall_registry(provisional=False)}[("IN0032468", oid)]
     assert o["water_slug"] == "durkees-run-in" and o["match"] == "permit_stated" and H.is_hand(o)
-    assert o["water_match"] == "hand correction: " + c["basis"]
-    assert H.point_off_water(o, o["lat"], o["lon"]) is False        # 1 m at IDEM's point: a stretch is modeled from it
-    assert o["replaced_match"]["why"] == H.WHY_AGREES                # the point step had tied it to Durkees Run
+    assert o["water_match"] == "hand correction: " + c["basis"] and o["distance_m"] == distance
+    assert H.point_off_water(o, o["lat"], o["lon"]) is False and not H.stated_off_water(o)     # a stretch is modeled
+    assert o["replaced_match"]["water_slug"] == before
+    assert o["replaced_match"]["why"] == (H.WHY_AGREES if before else H.WHY_NO_WATER)
 
 
 @pytest.mark.parametrize("oid,ravine", [("023", "Ravine between E 230 St & 232 St"),
