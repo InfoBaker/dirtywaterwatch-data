@@ -546,6 +546,13 @@ def update(state: dict, rows: list[dict], at: str, layer: dict | None, layer_par
         d = read_date(r["collection_date"])
         if d and d not in ep["collection_dates"]:
             ep["collection_dates"].append(d)
+    # an ended episode's frozen point is sharpened the same way while DHW's same unedited marker is still on the map
+    # (review 2026-12-07, re-read P1): only the precision changes, never the place
+    for ep in eps.values():
+        water = (ep.get("row") or {}).get("water")
+        if ep.get("ended_at") and ep.get("point") and water:
+            if (sharp := sharpened(ep["point"], (layer or {}).get(key(water)), None, ep.get("first_seen"))) is not None:
+                ep["point"] = sharp
     update_issues(state, issues, at, layer_partial)
     state["last_poll"] = {"at": at, "rows": len(rows), "listed": sorted(seen), "unread_rows": unread,
                           "pending": sorted(pending),

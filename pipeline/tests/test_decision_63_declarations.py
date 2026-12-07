@@ -26,9 +26,10 @@ NAME, PHONE, EMAIL, ACCOUNT = "Jane Doe", "555-123-4567", "jdoe@example.com", "j
 DECLARED = {
     "tn-tdec-hab-advisory-status": (["row.first_name", "row.last_name", "row.phone_number", "row.e_mail_address",
                                      "row.Creator", "row.Editor"], []),
-    "id-deq-cyanohab-risk-table": (["dhw_layer_row.Name", "dhw_layer_row.Email", "dhw_layer_row.Creator",
-                                    "dhw_layer_row.Editor"], []),
-    "or-oha-hab-advisories": (["row.Creator", "row.Editor"], []),
+    # staff fields (the DEQ staff member who entered a row, the layers' Creator and Editor accounts) are not a
+    # reporter's: shown in Record details (review 2026-12-07, re-read P1)
+    "id-deq-cyanohab-risk-table": ([], []),
+    "or-oha-hab-advisories": ([], []),
     "nc-dwr-sso-2026": (["submitter_name", "submitter", "submitter_id", "reporter", "reporter_id", "Creator", "Editor"],
                         []),
     "tx-tceq-sso-opendata": ([], ["row.customer_number"]),
@@ -133,7 +134,7 @@ def test_tennessee_bloom_reports_reporter_fields_reach_raw_row_and_leave_record_
     assert "Example Lake" in page and "a green scum by the dock" in page
 
 
-def test_idaho_dhw_staff_fields_reach_dhw_layer_row_and_the_public_contact_stays():
+def test_idaho_dhw_staff_fields_reach_dhw_layer_row_and_are_shown():
     import test_ingest_id as TI
     from ingest import id_deq_cyanohab as H
     doc = json.loads((TI.FIX / "dhw-layer.json").read_text())
@@ -141,8 +142,9 @@ def test_idaho_dhw_staff_fields_reach_dhw_layer_row_and_the_public_contact_stays
         f["attributes"].update(Name=NAME, Email=EMAIL, Creator=ACCOUNT, Editor=ACCOUNT, ContactInfo="habs@example.gov")
     _, recs = TI.run({}, H.parse_table(TI.page()), TI.T0, H.parse_layer(doc))
     placed = [r for r in recs.values() if "dhw_layer_row" in r["raw"]]
-    page = check("id-deq-cyanohab-risk-table", placed, [NAME, EMAIL, ACCOUNT])
-    assert "habs@example.gov" in page
+    page = check("id-deq-cyanohab-risk-table", placed, [])
+    for v in (NAME, EMAIL, ACCOUNT, "habs@example.gov"):     # DEQ's staff and the agency mailbox: shown
+        assert v in page
 
 
 def test_idaho_dhw_listings_carry_the_same_row():
@@ -155,17 +157,18 @@ def test_idaho_dhw_listings_carry_the_same_row():
     listings = H.dhw_records(state)
     if not listings:
         pytest.skip("the fixture holds no DHW listing shown on the map")
-    check("id-deq-cyanohab-risk-table", listings, [NAME, EMAIL, ACCOUNT])
+    page = check("id-deq-cyanohab-risk-table", listings, [])
+    assert NAME in page and EMAIL in page and ACCOUNT in page
 
 
-def test_oregon_bloom_advisories_staff_accounts_leave_record_details():
+def test_oregon_bloom_advisories_staff_accounts_are_shown():
     import test_ingest_or as TO
     _, block = R.load_source("or-oha-hab-advisories")
     rows = R.platform("arcgis").parse(block, (TO.FIX / "or_oha" / "hab.json").read_bytes())
     for r in rows:
         r.update(Creator=ACCOUNT, Editor=ACCOUNT)
     recs = R.build("or-oha-hab-advisories", block, rows, FETCHED, (), None)[0]
-    check("or-oha-hab-advisories", recs, [ACCOUNT])
+    assert ACCOUNT in check("or-oha-hab-advisories", recs, [])
 
 
 def test_north_carolina_survey_accounts_and_submitters_leave_record_details(tmp_path):

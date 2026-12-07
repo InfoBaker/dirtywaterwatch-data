@@ -206,6 +206,32 @@ def test_idaho_update_sharpens_only_the_same_unedited_marker():
         assert {sid: st["episodes"][sid]["point"] for sid in eps} == {sid: frozen["episodes"][sid]["point"] for sid in eps}
 
 
+def test_idaho_an_ended_episode_saved_at_three_decimals_is_sharpened_for_the_same_unedited_marker():
+    # review 2026-12-07, re-read P1: an episode that ended before decision 57 keeps its place; its point takes DHW's
+    # exact value only while the same unedited marker is on the map, as an open episode's does
+    import test_ingest_id as TI
+    from ingest import id_deq_cyanohab as H
+    doc = json.loads((TI.FIX / "dhw-layer.json").read_text())
+    rows = H.parse_table(TI.page())
+    for i, f in enumerate(doc["features"]):
+        f["attributes"].update(objectid=i + 1, EditDate=BEFORE)
+    state, _ = TI.run({}, rows, BEGAN, H.parse_layer(doc))
+    eps = {sid: ep for sid, ep in state["episodes"].items() if ep.get("point")}
+    assert eps
+    exact = {sid: (ep["point"]["lat"], ep["point"]["lon"]) for sid, ep in eps.items()}
+    for ep in eps.values():                                  # saved before decision 57, and ended since
+        ep["point"].update(lat=round(ep["point"]["lat"], 3), lon=round(ep["point"]["lon"], 3))
+        ep.update(ended_at=TI.T0, end_basis="ended in an earlier read")
+    frozen = json.loads(json.dumps(state))
+    same, _ = TI.run(json.loads(json.dumps(frozen)), [], TI.T2, H.parse_layer(doc))
+    assert {sid: (same["episodes"][sid]["point"]["lat"], same["episodes"][sid]["point"]["lon"]) for sid in eps} == exact
+    assert all(same["episodes"][sid]["ended_at"] == TI.T0 for sid in eps)
+    for f in doc["features"]:                                # edited since the episode began: may have moved
+        f["attributes"]["EditDate"] = AFTER
+    edited, _ = TI.run(json.loads(json.dumps(frozen)), [], TI.T2, H.parse_layer(doc))
+    assert {sid: edited["episodes"][sid]["point"] for sid in eps} == {sid: frozen["episodes"][sid]["point"] for sid in eps}
+
+
 # ---------------------------------------------------------------- South Carolina swim advisories
 
 def test_sc_swim_point_basis_and_point():

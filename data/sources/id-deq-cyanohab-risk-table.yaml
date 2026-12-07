@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [dhw_layer_row.Name, dhw_layer_row.Email, dhw_layer_row.Creator, dhw_layer_row.Editor], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "id-deq-cyanohab-risk-table"
 name: "Idaho DEQ CyanoHAB Risk Data Table"
 url: "https://www.deq.idaho.gov/water-quality/surface-water/cyanobacteria-harmful-algal-blooms/"
@@ -11,9 +11,8 @@ level: "state"
 #   listed; a row whose words close the water ("closed to recreational use") is the authority's closure, red while
 #   listed. The Collection Date is the sample's (sampled_at), never an issue date. Points from DHW's map
 #   layer (id-dhw-recreational-advisories), whose row is kept whole in raw.dhw_layer_row (decision 57). Its Name and
-#   Email (the DEQ staff member who entered the row) and Creator and Editor (account names) are declared in raw_fields:
-#   the report page's Record details leaves them out, the downloads keep them (decision 63). ContactInfo, the agency
-#   mailbox the layer gives the public, stays shown (field list read 2026-12-07).
+#   Email (the DEQ staff member who entered the row), Creator and Editor (staff account names) and ContactInfo (the
+#   agency mailbox) are not a reporter's, so none is declared in raw_fields: all are shown (field list read 2026-12-07).
 # Real read 2026-11-14: 19 rows: 13 Health Advisory, 1 Alert (Hordemann Pond, closed to recreational use), 5 Watch
 #   (four after a Health Alert expired); collection dates 2026-06-29 to 2026-11-10; every row matched a DHW point.
 cadence: "with the refresh"
