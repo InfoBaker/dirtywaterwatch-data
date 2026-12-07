@@ -24,17 +24,19 @@ NAME, PHONE, EMAIL, ACCOUNT = "Jane Doe", "555-123-4567", "jdoe@example.com", "j
 
 # source id -> (reporter_contact, customer_identifier), exactly as declared
 DECLARED = {
-    "tn-tdec-hab-advisory-status": (["row.first_name", "row.last_name", "row.phone_number", "row.e_mail_address",
-                                     "row.Creator", "row.Editor"], []),
-    # staff fields (the DEQ staff member who entered a row, the layers' Creator and Editor accounts) are not a
-    # reporter's: shown in Record details (review 2026-12-07, re-read P1)
+    # staff fields (the DEQ staff member who entered a row, the layers' Creator and Editor accounts, ArcGIS editor
+    # tracking) are not a reporter's: shown in Record details (review 2026-12-07, re-read P1; review of
+    # fix/d57-cached-markers: Tennessee's Creator is empty for a public report or a TDEC staff account, North
+    # Carolina's one DWR team account, Washington's an Ecology staff account, NEORSD's district accounts)
+    "tn-tdec-hab-advisory-status": (["row.first_name", "row.last_name", "row.phone_number", "row.e_mail_address"], []),
     "id-deq-cyanohab-risk-table": ([], []),
     "or-oha-hab-advisories": ([], []),
-    "nc-dwr-sso-2026": (["submitter_name", "submitter", "submitter_id", "reporter", "reporter_id", "Creator", "Editor"],
-                        []),
+    "nc-dwr-sso-2026": (["submitter_name", "submitter", "submitter_id", "reporter", "reporter_id"], []),
     "tx-tceq-sso-opendata": ([], ["row.customer_number"]),
-    "wa-ecology-sewage-spills": (["row.created_user", "row.last_edited_user"], []),
-    "oh-neorsd-cso-notification-map": (["layer.CREATED_USER", "layer.LAST_EDITED_USER"], []),
+    "wa-ecology-sewage-spills": ([], []),
+    "oh-neorsd-cso-notification-map": ([], []),
+    # the account that sent a public report (research/nc); DWR's Editor is shown
+    "nc-fish-kill-algal-bloom": (["Creator"], []),
     "mt-deq-hab-map": ([], []),     # the public layer serves no reporter's name, phone or e-mail
 }
 # the saved field list a source's declared keys are read from (fixtures/field-lists/<name>.json)
@@ -97,7 +99,7 @@ def test_the_montana_layer_serves_no_contact_field_and_the_others_carry_theirs()
     assert {"Name", "Email", "ContactInfo"} <= field_names("id-dhw-recreational-advisories")
 
 
-def test_fixture_rows_carry_the_declared_keys_of_tx_wa_and_neorsd():
+def test_fixture_rows_carry_tx_declared_key_and_the_wa_and_neorsd_editor_fields():
     tx = [r for page in json.loads((FIX / "tx_tceq_sso.json").read_text())["pages"] for r in page]
     assert tx and all("customer_number" in r for r in tx)
     wa = json.loads((FIX / "wa_ecology_spills.json").read_text())
@@ -130,8 +132,9 @@ def test_tennessee_bloom_reports_reporter_fields_reach_raw_row_and_leave_record_
              "Creator": ACCOUNT, "Editor": ACCOUNT, "comments": "a green scum by the dock", "_x": -86.781234,
              "_y": 36.161234}]
     recs = R.build("tn-tdec-hab-advisory-status", block, rows, FETCHED, (), None)[0]
-    page = check("tn-tdec-hab-advisory-status", recs, [PHONE, EMAIL, ACCOUNT])
+    page = check("tn-tdec-hab-advisory-status", recs, [PHONE, EMAIL])
     assert "Example Lake" in page and "a green scum by the dock" in page
+    assert ACCOUNT in page                                     # TDEC's Survey123 account fields: shown
 
 
 def test_idaho_dhw_staff_fields_reach_dhw_layer_row_and_are_shown():
@@ -183,7 +186,7 @@ def test_north_carolina_survey_accounts_and_submitters_leave_record_details(tmp_
     path.write_text(json.dumps(doc))
     rows = S._load_file(str(path))
     recs, _ = S.build(rows, TN.FETCHED, [], TN.PERMITS, None)
-    check("nc-dwr-sso-2026", recs, [NAME, ACCOUNT])
+    assert ACCOUNT in check("nc-dwr-sso-2026", recs, [NAME])     # DWR's team account: shown
 
 
 def test_texas_customer_number_leaves_record_details():
@@ -193,18 +196,18 @@ def test_texas_customer_number_leaves_record_details():
     check("tx-tceq-sso-opendata", list(recs.values()), sorted({r["customer_number"] for r in rows}))
 
 
-def test_washington_editor_accounts_leave_record_details():
+def test_washington_editor_accounts_are_shown():
     import test_ingest_wa as TW
     recs, _ = TW.eco()
-    check("wa-ecology-sewage-spills", list(recs.values()), ["staff.member@ECY.WA.GOV"])
+    assert "staff.member@ECY.WA.GOV" in check("wa-ecology-sewage-spills", list(recs.values()), [])
 
 
-def test_neorsd_editor_accounts_leave_record_details(tmp_path):
+def test_neorsd_editor_accounts_are_shown(tmp_path):
     import test_ingest_oh as TO
     from ingest import oh_neorsd_cso as NE
     recs, _ = NE.run(TO._neorsd_docs(), TO.NOW, tmp_path / "s.json")
     page = check("oh-neorsd-cso-notification-map", recs, [])
-    assert "CREATED_USER" not in page and "LAST_EDITED_USER" not in page and "CSONUMBER" in page
+    assert "CREATED_USER" in page and "LAST_EDITED_USER" in page and "CSONUMBER" in page
 
 
 def test_a_responsible_party_is_shown_and_only_reporters_are_declared():

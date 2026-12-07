@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [row.first_name, row.last_name, row.phone_number, row.e_mail_address, row.Creator, row.Editor], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [row.first_name, row.last_name, row.phone_number, row.e_mail_address], customer_identifier: [], description: []}
 id: "tn-tdec-hab-advisory-status"
 name: "TDEC HAB Advisory Status (Survey123 layer behind the Tennessee HAB Dashboard)"
 url: "https://services5.arcgis.com/bPacKTm9cauMXVfn/arcgis/rest/services/survey123_ecdde0d22aef4bc897dd90831ea05618/FeatureServer/0"
@@ -17,8 +17,11 @@ level: "state"
 #   their point as TDEC gives it (decision 57). Layer last edited 2026-10-28.
 # The layer also holds each reporter's first and last name, phone number and email, and the reporter's own description
 #   and answers: every field is requested and kept in raw as TDEC gives it (decision 57). The reporter's name, phone
-#   and e-mail and the Survey123 account fields (Creator, Editor) are declared in raw_fields: the report page's Record
-#   details leaves them out, the downloads keep them (decision 63; field list read 2026-12-07). The HAB field (codes 3 and 5, no domain) is kept as TDEC's code, not interpreted.
+#   and e-mail are declared in raw_fields: the report page's Record details leaves them out, the downloads keep them
+#   (decision 63; field list read 2026-12-07). The Survey123 account fields are TDEC's: on 2026-12-07 Creator was
+#   empty on 38 of 71 rows (a public report sent without an account) and one TDEC staff account on the rest, Editor
+#   that staff account on 68; they are shown. The HAB field (codes 3 and 5, no domain) is kept as TDEC's code, not
+#   interpreted.
 cadence: "edited as reports arrive and TDEC follows up (in season, weekly)"
 license: "No licence statement on the service"
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"

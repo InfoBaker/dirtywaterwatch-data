@@ -1,4 +1,7 @@
-raw_fields: {"reporter_contact": ["Creator", "Editor"], "customer_identifier": [], "description": ["details", "locdesc"]}
+raw_fields: {"reporter_contact": ["Creator"], "customer_identifier": [], "description": ["details", "locdesc"]}
+# Decision 63: Creator is the account that sent the public report (research/nc: "Creator, details, locdesc and Landmark
+#   (reporter text and home addresses)"); declared. Editor is DWR's follow-up and is shown. The layer has asked for a
+#   token since (checked 2026-12-07), so the values were not read again.
 id: "nc-fish-kill-algal-bloom"
 name: "NC DEQ Fish Kills and Algal Blooms public reports (Fish_Kill_Algal_Bloom_Public_View)"
 url: "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/Fish_Kill_Algal_Bloom_Public_View/FeatureServer/0"
