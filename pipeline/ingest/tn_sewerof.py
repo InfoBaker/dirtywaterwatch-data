@@ -121,8 +121,9 @@ SEGMENT_BOUND = re.compile(r"(?:^|\s+)(?:from|on|along|near|Ecoregion|below|abov
 # filer's replies after it): not the filer's answer, so it ends the answer it follows
 STAFF_NOTE = re.compile(r"^(?:NOTE|CORRECTION REQUEST) \((?:CREATED|EDITED|UPDATED|CORRECTED|APPROVED)\)", re.I)
 # the same header run into an answer by a reader that did not know it (events the backfill kept before 2026-12-07)
-STAFF_NOTE_IN = re.compile(r"\s*\b(?:NOTE|CORRECTION REQUEST) \((?:CREATED|EDITED|UPDATED|CORRECTED|APPROVED)\).*\Z",
-                           re.S)
+# (only with its "Created on <date>" line after it, so a filer's own words are never cut)
+STAFF_NOTE_IN = re.compile(r"\s*\b(?:NOTE|CORRECTION REQUEST) \((?:CREATED|EDITED|UPDATED|CORRECTED|APPROVED)\)"
+                           r"(?=.*?\b(?:Created|Edited|Updated) on \d{1,2}/\d{1,2}/\d{4}\b).*\Z", re.S)
 NOTE_END = re.compile(r"\b(?:Created|Edited|Updated) on \d{1,2}/\d{1,2}/\d{4}\b", re.I)
 PORTION = re.compile(r"^(?:the\s+)?(?:Tennessee|TN)\s+portion\s+of\s+", re.I)
 TRIBS = re.compile(r"^(?:misc\.?|miscellaneous)\s+tribs?\.?\s+to\s+|^unnamed\s+tribs?\.?\s+(?:to|of)\s+", re.I)
@@ -229,7 +230,7 @@ def parse_lines(lines: list[str]) -> dict:
             if nxt not in DOC_LABELS and nxt not in LABELS and not EVENT.match(nxt):
                 doc[DOC_LABELS[line]] = nxt
         i += 1
-    current, key, in_note = None, None, False
+    current, key, in_note, note_head = None, None, False, False
     for line in lines[i:]:
         m = EVENT.match(line)
         if m:
@@ -249,11 +250,12 @@ def parse_lines(lines: list[str]) -> dict:
             # TDEC's note on a field: "NOTE (CREATED)", the field's label, the note, "Created on ... by ..."
             key = "staff_note"
             current["answers"].setdefault(key, [])
-            in_note = True
+            in_note = note_head = True
             continue
         if in_note:
-            if line in LABELS and not current["answers"]["staff_note"]:
-                current["answers"]["staff_note"].append(f"[{line}]")        # the field the note is about
+            head, note_head = note_head, False
+            if line in LABELS and head:     # each note's first line may be the field it is about, a second note's too
+                current["answers"]["staff_note"].append(f"[{line}]")
                 continue
             if line not in LABELS:
                 current["answers"]["staff_note"].append(line)

@@ -719,7 +719,7 @@ def test_the_run_byte_budget_is_hard(monkeypatch, tmp_path):
         f.answer_cap(1_500_000)
 
 
-def test_a_refused_month_search_is_left_for_the_next_run_and_the_rest_is_read(monkeypatch, tmp_path):
+def test_a_refused_month_search_is_left_for_the_next_run_and_the_rest_is_read(monkeypatch, tmp_path, capsys):
     # TDEC answers some proxy exits with a 403; a month refused on every try no longer ends the run
     month = [_row("AAAAAAAA-0000-0000-0000-000000000003", "20261109")]
     canned = {"search:202611": month, "doc:AAAAAAAA-0000-0000-0000-000000000003": FORM}   # 202612: always 403
@@ -740,7 +740,9 @@ def test_a_refused_month_search_is_left_for_the_next_run_and_the_rest_is_read(mo
     (tmp_path / "canned.json").write_text(json.dumps(canned))
     _st = tmp_path / "state" / "state.json"
     s = json.loads(_st.read_text()); s["searches"].pop("202612"); _st.write_text(json.dumps(s))
+    capsys.readouterr()
     assert S.main(args) == 2
+    assert '"months_refused": [\n  "202612"\n ]' in capsys.readouterr().out   # the stop names the months it left
 
 
 def test_a_document_date_is_read_as_yyyymmdd_or_as_mmddyyyy():
@@ -794,3 +796,36 @@ def test_an_event_kept_with_a_note_in_its_answers_is_cut_and_its_point_read_agai
     assert (e["lat"], e["lon"]) == (35.14296893418594, -85.05570290793456) and e["k"] == 1
     assert T.without_staff_notes({"type_as_written": "SSO, Wet Weather", "lat": 1.0}) == {"type_as_written": "SSO, Wet Weather", "lat": 1.0}
     assert kept["lat"] is None                                 # the kept event is left as it was
+
+
+TWO_NOTES = """Permit Number
+TN0099903
+Sewer Overflow Event (1 of 1)
+Street: Spring Street
+Name of Receiving Water
+Browns Creek
+NOTE (CREATED)
+Name of Receiving Water
+The name is Browns Creek.
+Created on 7/15/2026 10:14 AM by EXAMPLE STAFF
+CORRECTION REQUEST (CORRECTED)
+Name of Receiving Water
+Please confirm the receiving water.
+Created on 7/16/2026 9:00 AM by EXAMPLE STAFF
+1 COMMENT
+EXAMPLE FILER (filer@example.org) (7/16/2026 11:00 AM)
+Confirmed, Browns Creek.
+Est. Volume (Gallons)
+4,600
+"""
+
+
+def test_a_second_note_on_a_field_is_the_staffs_too_and_its_replies_go_nowhere():
+    e = T.parse_lines(lines(TWO_NOTES))["events"][0]
+    assert e["water_as_given"] == "Browns Creek" and e["water_name"] == "Browns Creek" and e["volume_gal"] == 4600
+    assert e["staff_note"].count("[Name of Receiving Water]") == 2 and "@" not in json.dumps(e)
+
+
+def test_a_filers_own_words_like_a_note_header_are_never_cut():
+    kept = {"type_as_written": "SSO, Wet Weather NOTE (CREATED) by the crew on site", "lat": None}
+    assert T.without_staff_notes(kept) == kept

@@ -446,6 +446,7 @@ def main(argv=None) -> int:
                 state.save()
                 if len(refused) >= MAX_REFUSED_MONTHS:
                     print(f"{len(refused)} month searches refused; stopping (the tier may refuse the host)")
+                    print(json.dumps({"months_refused": refused, "stopped": "month searches refused"}, indent=1))
                     return 2
         table = T.load_table.__wrapped__() if out == T.TABLE else (json.loads(out.read_text()) if out.exists() else {})
         matched = set((table or {}).get("rows") or {})
