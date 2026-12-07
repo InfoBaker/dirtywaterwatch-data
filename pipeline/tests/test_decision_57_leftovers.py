@@ -146,3 +146,53 @@ def test_houston_street_and_notes():
     assert H.street_of(SOURCE_TEXT) == SOURCE_TEXT
     for r in H.to_records("2026-09", HT.rep("2026-09")):
         assert "removed" not in r["raw"]["place_note"] and r["source_record_id"] == r["raw"]["sso_id"]
+
+
+# ---------------------------------------------------------------- review 2026-12-07 (Luna): order, versions, Delaware
+
+def _tdec_row(address, day="10/01/2026"):
+    return ('"Knoxville","Knox","Individual","TN0099909","Example Utilities Board","Example Utilities Board - Plant",'
+            '"SSO, Wet Weather","25","' + day + '","","","' + address + '","Knoxville",""\r\n')
+
+
+def test_tdec_repeats_keep_their_suffix_by_the_order_tdec_lists_them():
+    # three spills on one street, permit, day and type, at three house numbers: the key collapses the numbers, so the
+    # ids are the key, ~2 and ~3 in TDEC's order; each id stays with its own row (a swap would move a public URL)
+    _, block = R.load_source("tn-tdec-events-report")
+    head = (FIX / "tn_tdec_events.csv").read_bytes().splitlines(keepends=True)[0]
+    addresses = ["100 Sample Ln", "250 Sample Ln", "7 Sample Ln"]
+    rows = csv_json.parse(block, head + "".join(_tdec_row(a) for a in addresses).encode())
+    got = {r["raw"]["row"]["event_address"]: r["source_record_id"]
+           for r in R.build("tn-tdec-events-report", block, rows, FETCHED, (), None)[0]}
+    key = "tn0099909-20261001-sso-wet-weather-house-number-removed-sample-ln"
+    assert got == {"100 Sample Ln": key, "250 Sample Ln": key + "~2", "7 Sample Ln": key + "~3"}
+
+
+def test_houston_months_read_by_an_older_parser_are_read_again():
+    from ingest import tx_houston_sso_monthly as H
+    links = H.report_links((FIX / "tx_houston_sso_index.html").read_text())
+    old = sorted(links)[0]
+    state = {"reports": {m: {"url": v["url"], "parser_version": H.PARSER_VERSION} for m, v in links.items()}}
+    newest = set(sorted(m for m in links if m >= H.BACKFILL_FROM)[-H.NEWEST:])
+    assert H.PARSER_VERSION >= 2
+    assert old not in H.due(state, links, backfill=False) or old in newest
+    state["reports"][old]["parser_version"] = 1                 # read before decision 57's text change
+    assert old in H.due(state, links, backfill=False) or old < H.BACKFILL_FROM
+
+
+def test_memphis_quarters_read_by_an_older_parser_are_read_again():
+    from ingest import tn_memphis_cd_quarterly as M
+    links = M.report_links((FIX / "tn_memphis_cd_index.html").read_text())
+    state = {"reports": {q: {"url": v["url"], "parser_version": M.PARSER_VERSION} for q, v in links.items()}}
+    assert M.PARSER_VERSION >= 3 and M.due(state, links, backfill=False) == []
+    state["reports"]["2023Q1"]["parser_version"] = 2            # read while suite numbers were cut
+    assert M.due(state, links, backfill=False) == ["2023Q1"]
+
+
+def test_delaware_keeps_an_advisory_reason_and_type_as_dnrec_wrote_them():
+    from ingest import de_dnrec_recwater as W
+    rows = W.safe_rows([{"advisoryid": "9", "advreason": "Contact Jane Doe 302-555-0142", "advtype": "Odd notice",
+                         "advcomment": SOURCE_TEXT}])
+    assert rows[0]["advreason"] == "Contact Jane Doe 302-555-0142" and rows[0]["advtype"] == "Odd notice"
+    assert rows[0]["advcomment"] == SOURCE_TEXT
+    assert not hasattr(W, "UNLISTED_REASON") and not hasattr(W, "UNLISTED_TYPE")

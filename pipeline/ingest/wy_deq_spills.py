@@ -137,11 +137,10 @@ HEADER = ["IncidentCode", "CompanyName", "StreetAddress1", "City", "IncidentAddr
 KEPT = ("IncidentCode", "IncidentCity", "IncidentDate", "SpillSource", "CauseDescription", "Substance",
         "SubstanceOther", "SubstanceQuantity", "SubstanceUnit", "UnitOther", "Media", "SpillReachedWater",
         "WaterAffected", "AcceptedDivisions", "CurrentStatus", "ClosureDate", "County", "Latitude", "Longitude")
+# the columns withheld before decision 57 (2026-11-25); every one is now kept in raw as DEQ gives it
 WITHHELD = ("CompanyName", "StreetAddress1", "City", "IncidentAddress", "CauseOther", "AdditionalInfo",
             "LocationDescription", "Meridian", "Township", "Range", "Section", "Quarter", "QuarterQuarter")
 assert set(KEPT) | set(WITHHELD) | {"SpillCouldReachWater"} == set(HEADER)
-WITHHELD_NOTE = ("The list's responsible party, addresses, description, cause in the filer's words and survey "
-                 "location are not reproduced here: they can name people and homes. The source record has them.")
 WY_BOX = (-111.06, 40.99, -104.05, 45.01)      # west, south, east, north
 POINT_DECIMALS = 3
 
