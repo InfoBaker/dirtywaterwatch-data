@@ -482,3 +482,47 @@ def test_florida_a_notice_read_again_from_the_full_layer_takes_deps_text_and_kee
     assert again[0]["outfall_name"] == "Lift station 12 at 5502 Example Dr"
     assert again[0]["discharger_name"] == "City of Example (Example Waste Water Plant)"
     assert "removed" not in json.dumps(again)
+
+
+def test_delaware_a_stale_detail_that_cannot_be_read_again_keeps_the_saved_one_and_the_feed_healthy(monkeypatch,
+                                                                                                    tmp_path):
+    from ingest import de_dnrec_derns as D
+    from tests import test_ingest_de as DT
+    st = DT.state_with_details()
+    for e in st["rows"].values():
+        if e.get("detail") is None:                  # every candidate read before, by the current reader
+            e.update(detail=D.safe_detail(D.parse_detail((DT.FIX / "derns_detail_ground.html").read_text())),
+                     detail_hash="h0", detail_read_at=DT.T0, detail_format=D.DETAIL_FORMAT)
+    marked = st["rows"]["2026-2850"]
+    marked["detail"]["location"] = f"Manhole in front of {HN} Example Road, Newark, DE 19711"
+    marked.pop("detail_format")
+    st["backfilled_at"] = DT.T0
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(D, "STATE_PATH", tmp_path / "state.json")
+    monkeypatch.setattr(D, "save_raw", lambda *a, **k: None)
+    (tmp_path / "state.json").write_text(json.dumps(st))
+    asked = []
+
+    class Refused(D.Client):
+        def __init__(self):
+            super().__init__(pause=0)
+
+        def recent(self, pages):
+            return DT.listing()
+
+        def detail(self, key):
+            asked.append(key)
+            return None                              # a refusal page in place of the detail
+    monkeypatch.setattr(D, "Client", Refused)
+    clock = {"t": "2027-01-20T00:00:00Z"}
+    monkeypatch.setattr(D, "now_iso", lambda: clock["t"])
+    assert D.main([]) == 0
+    out = json.loads((tmp_path / f"{D.SOURCE_ID}.json").read_text())
+    assert asked == ["2026-2850"] and out["ok"] is True
+    assert out["meta"]["counts"]["details_not_read_again"] == 1
+    r = next(x for x in out["records"] if x["source_record_id"] == "2026-2850")
+    assert HN in r["raw"]["location_text"]                         # the saved detail stays until it is read
+    clock["t"] = "2027-01-20T01:00:00Z"                            # within RETRY_HOURS: not asked again
+    assert D.main([]) == 0 and asked == ["2026-2850"]
+    clock["t"] = "2027-01-21T02:00:00Z"
+    assert D.main([]) == 0 and asked == ["2026-2850", "2026-2850"]

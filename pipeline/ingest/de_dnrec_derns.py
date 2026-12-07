@@ -83,7 +83,8 @@ downloads and declared under raw_fields.reporter_contact in the source record, s
 them out (decision 63). A release at a private home names no operator and no outfall (raw.private_source). A detail
 saved by a reader before DETAIL_FORMAT 2 (before 2026-11-25 it lost house numbers and names: "[house number removed]
 FRONT ST") is read once more, within DETAILS_PER_RUN after the releases due anyway, the ones carrying a removal marker
-first; that re-read is no revision. Requested removals are applied at export only.
+first; that re-read is no revision, and one that fails keeps the saved detail, is asked again after RETRY_HOURS and does
+not make the run unhealthy. Requested removals are applied at export only.
 
 Cadence: hourly (the list is posted within a business day). Run from pipeline/:
   python -m ingest.de_dnrec_derns [--backfill] [--file saved.json] [--pages N]
@@ -699,7 +700,7 @@ def due_for_detail(state: dict, now_dt: datetime, limit: int) -> list[str]:
             out.append(e["key"])
     out = out[:limit]
     stale = [e for e in sorted(state["rows"].values(), key=started, reverse=True)
-             if e["key"] not in out and stale_detail(e)
+             if e["key"] not in out and stale_detail(e) and retry_due(e, now_dt)
              and classify(e["list"], e.get("detail"))[0] not in ("not_candidate", "industrial", "treated_effluent")]
     stale.sort(key=lambda e: not common.has_removal_marker(json.dumps([e.get("detail"), e.get("list")])))
     return out + [e["key"] for e in stale[:max(0, limit - len(out))]]
@@ -811,8 +812,14 @@ def run(args) -> int:
         else:
             state["backfill_terms_done"] = sorted(done)
     counts.update(merge(state, rows, now))
-    counts.update(read_details(client, state, due_for_detail(state, now_dt, args.details), now))
+    keys = due_for_detail(state, now_dt, args.details)
+    stale = {k for k in keys if stale_detail(state["rows"][k])}
+    counts.update(read_details(client, state, keys, now))
     failed_keys = counts.pop("failed_keys", [])
+    # an older reader's detail that could not be read again is kept and asked again after RETRY_HOURS: the feed's
+    # health does not rest on it (the release's detail is on file)
+    counts["details_not_read_again"] = len([k for k in failed_keys if k in stale])
+    failed_keys = [k for k in failed_keys if k not in stale]
     state["format"], state["updated_at"] = SAFE_FORMAT, now
     write_json(STATE_PATH, state)
     save_raw(SOURCE_ID, json.dumps(state, indent=1, sort_keys=True), "json")
