@@ -11,7 +11,10 @@ writes, under out_dir (the export passes out/csv):
   operator/<id>.csv          one file per discharger in out/dischargers.json with at least one report
   state/<st>.csv             one file per covered state, lowercase two-letter code
   all-reports-<year>.csv     every report, one file per calendar year of started_at, else sampled_at
-                             (reports with neither date are in the latest year's file)
+                             (reports with neither date are in the latest year's file); a year that would pass
+                             SPLIT_BYTES is written by quarter instead, all-reports-<year>-q1.csv to -q4.csv (the
+                             quarters with reports), and a quarter that would still pass it by month,
+                             all-reports-<year>-<mm>.csv (all_report_parts)
 
 A water, operator or state file that would pass SPLIT_BYTES (24 MiB; the host takes none over 25 MiB) is
 written as <name>-<year>.csv files instead, split the same way, and the split is logged.
@@ -84,6 +87,7 @@ LIST_SEP = ";"
 # children of out_dir this module owns (and replaces on every run); everything else in out_dir is left alone
 MANAGED_DIRS = ("water", "operator", "state")
 ALL_REPORTS = "all-reports"                 # all-reports-<year>.csv, calendar year of started_at else sampled_at
+# a large year's parts (all_report_parts): all-reports-<year>-q<n>.csv by quarter, all-reports-<year>-<mm>.csv by month
 # keys of an event's `raw` that hold the link to an official notice or memo (a link only; the value must be http or https)
 RAW_NOTICE_KEYS = ("notice_url", "memo_pdf", "MoreInfo")
 # Event pages (site/src/lib/data.ts eventGetsPage, pageContext): a record that is not a history row gets one when it
@@ -99,7 +103,8 @@ NY = ZoneInfo("America/New_York")
 # The static host takes no file over 25 MiB and the site build (site/scripts/count-files.mjs) fails on one;
 # scripts/mirror-csv.sh leaves such a file out of site/public/csv. write_csvs reports them as "oversize".
 MAX_FILE_BYTES = 25 * 1024 * 1024
-# a water, operator or state file over this is split by year (<name>-<year>.csv); the margin keeps it under the limit
+# a water, operator or state file over this is split by year (<name>-<year>.csv), and an all-reports year by quarter,
+# then month (all_report_parts); the margin keeps it under the limit
 SPLIT_BYTES = 24 * 1024 * 1024
 STARTED = COLUMNS.index("started_at")
 SAMPLED = COLUMNS.index("sampled_at")
@@ -531,6 +536,46 @@ def year_of(row: list[str]) -> str | None:
     return m.group(1) if m else None
 
 
+def month_of(row: list[str]) -> int | None:
+    """Calendar month (1 to 12) of the start, else sample date as written, read from the same field as year_of; None
+    when that field gives no month."""
+    m = re.match(r"\s*\d{4}-(\d{2})(?!\d)", row[STARTED] or row[SAMPLED])
+    return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 12 else None
+
+
+def all_report_parts(year: str, idx, months, sizes, header_size: int) -> list[tuple[str, list[int]]]:
+    """One year's all-reports files as [(name, positions)], newest part first. The year whole (all-reports-<year>.csv)
+    when it would not pass SPLIT_BYTES; else one file per quarter with reports (all-reports-<year>-q1.csv to -q4.csv),
+    and a quarter that would still pass it one file per month (all-reports-<year>-01.csv to -12.csv). A split that would
+    leave one file is not made, so a year or quarter whose reports are all in one month keeps its name (and is
+    reported as oversize if it passes the host's limit). A row with no month (no start or sample date, or one written
+    without a month) goes in the year's latest part, as an undated report goes in the latest year. months[i] is
+    month_of(row i), sizes[i] its encoded bytes; positions keep their order."""
+    idx = sorted(set(idx))
+    whole = [(f"{ALL_REPORTS}-{year}.csv", idx)]
+    if header_size + sum(sizes[i] for i in idx) <= SPLIT_BYTES:
+        return whole
+    by_month: dict[int, list[int]] = defaultdict(list)
+    loose = []
+    for i in idx:
+        (by_month[months[i]] if months[i] else loose).append(i)
+    if not by_month:
+        return whole
+    quarters: dict[int, dict[int, list[int]]] = defaultdict(dict)
+    for mo in sorted(by_month):
+        quarters[(mo - 1) // 3 + 1][mo] = by_month[mo]
+    parts: list[tuple[str, list[int]]] = []            # oldest first while building
+    last = max(by_month)
+    for q, ms in sorted(quarters.items()):
+        rows = sorted(i for p in ms.values() for i in p) + (loose if last in ms else [])
+        if len(ms) > 1 and header_size + sum(sizes[i] for i in rows) > SPLIT_BYTES:
+            parts += [(f"{ALL_REPORTS}-{year}-{mo:02d}.csv", sorted(p + (loose if mo == last else [])))
+                      for mo, p in sorted(ms.items())]
+        else:
+            parts.append((f"{ALL_REPORTS}-{year}-q{q}.csv", sorted(rows)))
+    return whole if len(parts) == 1 else parts[::-1]
+
+
 def by_year(rows: list[list[str]], idx, latest: str) -> dict[str, list[int]]:
     """{year: row positions}, newest year first; rows with no start or sample date go in the latest year's file (the
     latest year among these rows, else `latest`). Positions keep the newest-first order of `rows`."""
@@ -555,8 +600,8 @@ def write_csvs(events: list[dict], waters, dischargers: list[dict], out_dir, *, 
     """Write the CSV files under out_dir (see the module docstring) and return the counts {"files", "water",
     "operator", "state", "events", "all_reports", "split", "oversize"}: files is the number of files written; water,
     operator and state the number of waters, operators and states (a split one still counts once); all_reports the
-    year files, newest year first; split the water, operator or state files written by year; oversize the relative
-    paths of files still above MAX_FILE_BYTES.
+    all-reports files, newest year first and a split year's parts newest first (all_report_parts); split the water,
+    operator or state files written by year; oversize the relative paths of files still above MAX_FILE_BYTES.
 
     events       the public event objects the export writes (full records, not the slim list)
     waters       the tracked waters: rows with slug, name and optionally events (ids, as the water page
@@ -586,13 +631,14 @@ def write_csvs(events: list[dict], waters, dischargers: list[dict], out_dir, *, 
                    source_names if source_names is not None else source_labels(uniq),
                    SiteLinks(uniq, wrows, dischargers, pages, as_of, source_states), seen)
 
-    rows, row_years, by_id, by_state, by_operator = [], [], {}, defaultdict(list), defaultdict(list)
+    rows, row_years, row_months, by_id, by_state, by_operator = [], [], [], {}, defaultdict(list), defaultdict(list)
     encoder = _CsvEncoder()
     header_size = len(encoder.row(COLUMNS))
     for i, e in enumerate(uniq):
         row, ops = event_row(e, ctx)
         rows.append(encoder.row(row))
         row_years.append(year_of(row))
+        row_months.append(month_of(row))
         by_id[e["event_id"]] = i
         if row[3]:
             by_state[row[3]].append(i)
@@ -634,9 +680,17 @@ def write_csvs(events: list[dict], waters, dischargers: list[dict], out_dir, *, 
                 counts["oversize"].append(f"{stem}.csv")
 
     try:
+        sizes = [len(r) for r in rows]
         for y, ids in _by_year(row_years, range(len(rows)), latest).items():
-            emit(f"{ALL_REPORTS}-{y}.csv", ids)
-            counts["all_reports"].append(f"{ALL_REPORTS}-{y}.csv")
+            parts = all_report_parts(y, ids, row_months, sizes, header_size)
+            if len(parts) > 1:
+                size = header_size + sum(sizes[i] for i in ids)
+                print(f"export: csv {ALL_REPORTS}-{y}.csv would be {size / 1048576:.1f} MiB (over 24 MiB); written as "
+                      f"{ALL_REPORTS}-{y}-<part>.csv for "
+                      f"{', '.join(n.removeprefix(f'{ALL_REPORTS}-{y}-').removesuffix('.csv') for n, _ in parts[::-1])}")
+            for name, part in parts:
+                emit(name, part)
+                counts["all_reports"].append(name)
         placed = defaultdict(list)
         for i, e in enumerate(uniq):
             for s in e.get("water_slugs") or []:
@@ -656,7 +710,7 @@ def write_csvs(events: list[dict], waters, dischargers: list[dict], out_dir, *, 
         for name in MANAGED_DIRS:                                      # swap in: only what this module owns
             if (out_dir / name).is_dir():
                 shutil.rmtree(out_dir / name)
-        for old in out_dir.glob(f"{ALL_REPORTS}*.csv"):                # last run's year files (and an old all-reports.csv)
+        for old in out_dir.glob(f"{ALL_REPORTS}*.csv"):                # last run's year files and parts (and an old all-reports.csv)
             old.unlink()
         for name in MANAGED_DIRS:
             if (tmp / name).exists():

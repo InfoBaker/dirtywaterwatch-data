@@ -308,10 +308,88 @@ def test_a_file_over_24_mib_is_split_by_year_and_logged(tmp_path, monkeypatch, c
     assert not (out / "water/mill-river-ma.csv").exists()                       # no reports, no file
     assert counts["split"] == ["water/connecticut-river-ma.csv", "operator/ma-springfield-wsc.csv", "state/ma.csv"]
     assert counts["water"] == 1 and counts["operator"] == 2 and counts["state"] == 1
-    # all-reports 2 (2026, 2025) + water 2 split + mill 1 + operator 2 split + empty operator 1 + state 2 split
-    assert counts["files"] == len(list(out.rglob("*.csv"))) == 9                # mill-river-ma has no reports: no file
+    # all-reports: 2026 holds one month (October, and the undated report), so it stays whole; 2025's one quarter
+    # (May and June) is split by month
+    assert counts["all_reports"] == ["all-reports-2026.csv", "all-reports-2025-06.csv", "all-reports-2025-05.csv"]
+    assert ids("all-reports-2026.csv") == ["new", "none"] and ids("all-reports-2025-06.csv") == ["only25"]
+    # all-reports 3 (2026, 2025-06, 2025-05) + water 2 split + mill 1 + operator 2 split + empty operator 1 + state 2 split
+    assert counts["files"] == len(list(out.rglob("*.csv"))) == 10               # mill-river-ma has no reports: no file
     logged = capsys.readouterr().out
     assert "water/connecticut-river-ma.csv" in logged and "written as" in logged
+
+
+BIG = "x" * 4000          # an outlet name that makes one row about 4.7 KB; the other rows are under 1 KB
+
+
+def all_reports_bodies(out: Path, names) -> bytes:
+    """The rows of the named all-reports files joined in the order given, each file's header checked and dropped."""
+    body = b""
+    for n in names:
+        header, rest = (out / n).read_bytes().split(b"\r\n", 1)
+        assert header.decode() == ",".join(HEADER)
+        body += rest
+    return body
+
+
+def test_a_large_year_is_split_by_quarter_and_a_large_quarter_by_month(tmp_path, monkeypatch, capsys):
+    events = [ev("feb25", "2025-02-10T08:00:00-05:00"), ev("jul25", "2025-07-04T08:00:00-04:00", outfall_name=BIG),
+              ev("aug25", "2025-08-01T08:00:00-04:00", outfall_name=BIG), ev("aug25b", "2025-08-20T08:00:00-04:00"),
+              ev("nov25", "2025-11-30T08:00:00-05:00"), ev("mar26", "2026-03-01T08:00:00-05:00")]
+    whole, _ = write(tmp_path / "whole", events)                    # the default limit: one file per year
+    header = len(",".join(HEADER)) + 2
+    monkeypatch.setattr(csv_export, "SPLIT_BYTES", header + 6000)   # 2025 and its third quarter pass it, a month does not
+    out, counts = write(tmp_path / "split", events)
+    parts25 = ["all-reports-2025-q4.csv", "all-reports-2025-08.csv", "all-reports-2025-07.csv", "all-reports-2025-q1.csv"]
+    assert counts["all_reports"] == ["all-reports-2026.csv", *parts25]       # newest year first, then newest part first
+    assert sorted(p.name for p in out.glob("all-reports*.csv")) == sorted(["all-reports-2026.csv", *parts25])
+    assert not (out / "all-reports-2025.csv").exists() and not (out / "all-reports-2025-q3.csv").exists()
+    ids = lambda n: [r["record_id"] for r in read(out / n)]                  # noqa: E731
+    assert ids("all-reports-2025-q1.csv") == ["feb25"] and ids("all-reports-2025-07.csv") == ["jul25"]
+    assert ids("all-reports-2025-08.csv") == ["aug25b", "aug25"] and ids("all-reports-2025-q4.csv") == ["nov25"]
+    assert ids("all-reports-2026.csv") == ["mar26"]                         # a small year stays whole
+    assert all(len((out / n).read_bytes()) <= csv_export.SPLIT_BYTES for n in counts["all_reports"])
+    # the parts, newest first, hold the year's rows byte for byte: same header, nothing lost, nothing twice
+    assert all_reports_bodies(out, parts25) == all_reports_bodies(whole, ["all-reports-2025.csv"])
+    assert (out / "all-reports-2026.csv").read_bytes() == (whole / "all-reports-2026.csv").read_bytes()
+    logged = capsys.readouterr().out
+    assert "all-reports-2025.csv would be" in logged and "for q1, 07, 08, q4" in logged
+
+
+def test_the_latest_years_parts_take_the_undated_reports_and_a_rebuild_never_leaves_both(tmp_path, monkeypatch):
+    events = [ev("feb", "2026-02-10T08:00:00-05:00"), ev("apr", "2026-04-02T08:00:00-04:00", outfall_name=BIG),
+              ev("may", "2026-05-02T08:00:00-04:00", outfall_name=BIG),
+              ev("none", None, ended_at=None, status="unknown", published_at=None)]
+    whole, _ = write(tmp_path, events)
+    assert [p.name for p in whole.glob("all-reports*.csv")] == ["all-reports-2026.csv"]
+    monkeypatch.setattr(csv_export, "SPLIT_BYTES", len(",".join(HEADER)) + 2 + 6000)
+    out, counts = write(tmp_path, events)                           # the same folder, now split
+    assert counts["all_reports"] == ["all-reports-2026-05.csv", "all-reports-2026-04.csv", "all-reports-2026-q1.csv"]
+    assert sorted(p.name for p in out.glob("all-reports*.csv")) == sorted(counts["all_reports"])     # the year file is gone
+    assert [r["record_id"] for r in read(out / "all-reports-2026-05.csv")] == ["may", "none"]       # the latest part
+    rows = [r["record_id"] for n in counts["all_reports"] for r in read(out / n)]
+    assert sorted(rows) == sorted(e["source_record_id"] for e in events) and len(rows) == len(set(rows))
+    monkeypatch.setattr(csv_export, "SPLIT_BYTES", 24 * 1024 * 1024)
+    write(tmp_path, events)                                         # and back: the parts are gone
+    assert [p.name for p in out.glob("all-reports*.csv")] == ["all-reports-2026.csv"]
+
+
+def test_a_year_or_quarter_with_one_month_of_reports_is_not_renamed(tmp_path, monkeypatch):
+    monkeypatch.setattr(csv_export, "SPLIT_BYTES", 1)               # every file passes the limit
+    out, counts = write(tmp_path, [ev("a", "2026-10-02T00:00:00-04:00"), ev("b", "2026-10-20T00:00:00-04:00"),
+                                   ev("c", "2025-01-05T00:00:00-05:00"), ev("d", "2025-03-05T00:00:00-05:00"),
+                                   ev("e", "2025-12-05T00:00:00-05:00")])
+    # 2026: all in October, nothing to split; 2025: Q4 is one month and stays a quarter, Q1 splits by month
+    assert counts["all_reports"] == ["all-reports-2026.csv", "all-reports-2025-q4.csv", "all-reports-2025-03.csv",
+                                     "all-reports-2025-01.csv"]
+
+
+def test_month_of_reads_the_start_else_the_sample_date():
+    row = lambda started="", sampled="": [started if i == csv_export.STARTED else sampled if i == csv_export.SAMPLED else ""  # noqa: E731
+                                          for i in range(len(csv_export.COLUMNS))]
+    assert csv_export.month_of(row("2026-10-20T10:00:00-04:00")) == 10
+    assert csv_export.month_of(row("", "2025-07-01")) == 7 and csv_export.month_of(row("2025-02", "2025-07-01")) == 2
+    assert csv_export.month_of(row("2026-13-01")) is None and csv_export.month_of(row("2026")) is None
+    assert csv_export.month_of(row()) is None and csv_export.month_of(row("2026-1-05")) is None
 
 
 def test_a_failed_run_keeps_the_previous_files(tmp_path, monkeypatch):
