@@ -48,7 +48,8 @@ is then ECHO's receiving-water name, since the notices name none. Authority = th
 publication as the permittee titles it ("City of Nashua Wastewater Department (History of CSO Occurrences)"): our
 label, never how it is read (until 2026-12-08 the asides said "PDF", "page" and "monthly summary table"). Every
 record in the file, kept ones included, takes its permittee's current label (assemble), so no re-read is needed;
-the label is in no id (source_record_id is "<permittee>:<the record's own key>").
+the label is in no id or dedupe key (source_record_id is "<permittee>:<the record's own key>"); status.record_hash,
+the placement cache's key, covers the whole record, so a relabel is one cache miss per record (rules only).
 Advice: NH permits set no public advice window, so advice_text/advice_window_* stay null (RSA
 485-A:8 III applies CSO partial-use criteria for 3 days after a discharge, which is a water
 quality rule, not public advice).

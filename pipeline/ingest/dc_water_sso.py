@@ -25,8 +25,9 @@ Rows that leave the file, failures
   A record of the previous events file whose row is no longer in the file stays as a past report
   (raw.not_listed_since), with today's authority. The authority is our label for who publishes the report and in
   what: "DC Water (Sanitary Sewer Dashboard)", the utility and the dashboard as DC Water titles it (until 2026-12-08
-  "DC Water, Sanitary Sewer dashboard data file"). It is in no id, key or hash: row_id hashes the street names and
-  gallons only. A file that cannot be fetched, has no rows, or whose header differs from COLUMNS fails the
+  "DC Water, Sanitary Sewer dashboard data file"). It is in no id or dedupe key (row_id hashes the street names and
+  gallons only); status.record_hash, the placement cache's key, covers the whole record, so a relabel is one cache
+  miss per record, placed again by rules alone. A file that cannot be fetched, has no rows, or whose header differs from COLUMNS fails the
   run (ok=False) and keeps every earlier record; a row whose date cannot be read is skipped, listed by count only, and
   the run is ok=False (partial).
 

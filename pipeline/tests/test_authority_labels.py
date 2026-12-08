@@ -4,11 +4,13 @@ A record's authority is our label for who publishes it and in what; the site pri
 ("Source: <authority> via <feed name>, record ..."). Two ingesters wrote how they read the source into it:
 dc_water_sso "DC Water, Sanitary Sewer dashboard data file" (36 records) and ri_dem_cyano "RIDEM and RIDOH
 cyanobacteria advisories (RIDEM advisories layer)" (25). They now read "DC Water (Sanitary Sewer Dashboard)" and
-"Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)".
+"Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)".
 
 The label is in no id: event_id is source_id + source_record_id (common.event), dc_water_sso.row_id hashes the street
-names and gallons, ri_dem_cyano's record id is the OBJECTID; no dedupe key or model cache reads it (the placement
-cache's record_hash covers the whole record, so the change is one cache miss, placed the same). Both modules keep
+names and gallons, ri_dem_cyano's record id is the OBJECTID; no dedupe key or model cache reads it. It is in one cache
+key: status.record_hash, the placement cache's, covers the whole record, so a relabel is one miss for each record the
+cache holds (those that began more than PLACEMENT_CACHE_DAYS ago), placed again by the rules-only resolver: on the
+runner's files of 2026-12-08, 1,012 misses (DC 36, RI 16, New Hampshire 960) and no model call. Both modules keep
 records the source no longer lists; those take the current label when the module next runs, so stored history needs no
 re-read and no edit of the saved state.
 """
@@ -33,7 +35,8 @@ from tests.test_source_public_names import technical  # noqa: E402
 OLD = {DC: "DC Water, Sanitary Sewer dashboard data file",
        RI: "RIDEM and RIDOH cyanobacteria advisories (RIDEM advisories layer)"}
 NEW = {DC: "DC Water (Sanitary Sewer Dashboard)",
-       RI: "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"}
+       RI: "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories "
+           "dashboard)"}
 ACCESS_WORDS = re.compile(r"\b(?:layers?|PDFs?|data files?|feeds?|APIs?|pages?|tables?|sheets?|views?|downloads?|"
                           r"ArcGIS|REST|CSV)\b", re.I)
 
@@ -54,15 +57,27 @@ def test_the_labels_name_the_agency_and_its_product(mod):
     assert technical(OLD[mod])                     # the old labels failed the registry names' own rule
 
 
-@pytest.mark.parametrize("mod", [DC, RI], ids=["dc", "ri"])
-def test_the_aside_names_the_product_the_feed_is_named_for(mod):
-    """The label's aside names the same product as the feed's registered name, word for word but for plurals, so the
-    site's citation prints no "via <feed name>" after it (site/src/lib/citation-who.ts)."""
-    aside = re.search(r"\(([^()]+)\)$", mod.AUTHORITY).group(1)
-    name = CSV.source_labels([], [{"source_id": mod.SOURCE_ID, "registry_ids": [mod.SOURCE_ID]}],
+def feed_name(mod) -> str:
+    return CSV.source_labels([], [{"source_id": mod.SOURCE_ID, "registry_ids": [mod.SOURCE_ID]}],
                              list(S.load_registry().values()))[mod.SOURCE_ID]
-    words = lambda s: {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z]+", s)}   # noqa: E731
-    assert words(aside) <= words(name), (aside, name)
+
+
+def words(s: str) -> set[str]:
+    return {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z0-9]+", s)} - {"and", "of", "the"}
+
+
+def test_ri_the_label_says_every_word_of_the_feeds_name():
+    """The site drops "via <feed name>" only when the authority says every word of the name (site/src/lib/
+    citation-who.ts): RIDEM's label names the dashboard as the feed's row does, so its citation is the label alone."""
+    assert words(feed_name(RI)) <= words(RI.AUTHORITY), (feed_name(RI), RI.AUTHORITY)
+
+
+def test_dc_the_aside_is_said_by_the_feeds_name():
+    """DC Water's feed name says more than the label ("sanitary sewer overflows"), so the citation keeps "via <feed
+    name>" and leaves out the label's aside, which the name repeats: "DC Water via DC Water Sanitary Sewer Dashboard:
+    sanitary sewer overflows"."""
+    aside = re.search(r"\(([^()]+)\)$", DC.AUTHORITY).group(1)
+    assert words(aside) <= words(feed_name(DC)) and not words(feed_name(DC)) <= words(DC.AUTHORITY)
 
 
 def test_dc_ids_do_not_move_and_do_not_read_the_label(monkeypatch):
