@@ -11,6 +11,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ingest import outfall_water_corrections as H  # noqa: E402
@@ -44,7 +46,7 @@ def test_every_entry_names_a_record_of_its_state_with_its_name_and_kind():
     from build import status as S
     waters = S.load_waters()
     cs = H.load()
-    assert len(cs) == 173
+    assert len(cs) == 177
     for c in cs:
         w = waters.get(c["water_slug"])
         assert w, c["water_slug"]
@@ -425,3 +427,153 @@ def test_a_qualified_name_in_the_permits_phrase_is_another_water():
     assert H.entry_problems(_euclid(**rouge, permit_text=text, basis=f"is '{text}'")) == []      # the same words reordered
     assert H.entry_problems(_euclid(**rouge, permit_text="Lower Rouge River", basis="is 'Lower Rouge River'"))
     assert H.entry_problems(_euclid(**rouge, permit_text="Rouge Park drain", basis="is 'Rouge Park drain'"))
+
+
+# ---------------------------------------------------------------- a correction that agrees with the matcher
+# (ties follow-ups 2026-12-07: a rebuilt NEORSD row the registry pass tied to the entry's own water was recorded as
+# "the permit names another water")
+
+def test_a_correction_of_a_row_already_on_its_water_is_recorded_as_agreeing():
+    tied = _no_water_row(npdes_permit="OH0043991", outfall="211", receiving_water_echo="Nine Mile Creek",
+                         water_slug="ninemile-creek-cleveland-oh", water_name="Ninemile Creek", water_kind="stream",
+                         distance_m=9, match="geometry", water_matched_by="ingest.outfall_waters (2026-12-07)",
+                         water_match="name: its receiving water 'Nine Mile Creek' by name; Ninemile Creek, 9 m")
+    tied.pop("no_water_reason")
+    rows = [tied]
+    assert H.apply_rows("outfalls-oh.json", rows, [_ninemile()]) == []
+    o = rows[0]
+    rm = o["replaced_match"]
+    assert rm["why"] == H.WHY_AGREES and "another water" not in rm["why"]
+    assert rm["water_slug"] == o["water_slug"] == "ninemile-creek-cleveland-oh"
+    assert rm["by"] == "ingest.outfall_waters (2026-12-07)" and rm["match"] == "geometry" and rm["distance_m"] == 9
+    # the tie and the citation are the entry's, as for any correction
+    assert o["water_match"] == "hand correction: " + _ninemile()["basis"] and H.is_hand(o) and o["distance_m"] == 10
+    assert H.check("outfalls-oh.json", rows, [_ninemile()]) == []
+    # a row on another water, and one with none, keep their wording
+    rows = [_matchers_row()]
+    H.apply_rows("outfalls-new-england.json", rows, [_entry()])
+    assert rows[0]["replaced_match"]["why"] == H.WHY_RETIED
+    rows = [_no_water_row(npdes_permit="OH0043991", outfall="211", receiving_water_echo="Nine Mile Creek")]
+    H.apply_rows("outfalls-oh.json", rows, [_ninemile()])
+    assert rows[0]["replaced_match"]["why"] == H.WHY_NO_WATER
+
+
+def test_a_corrected_rows_replaced_match_says_agreeing_exactly_when_it_was_the_same_water():
+    """Every committed hand row: replaced_match on the row's own water says the tie agreed, on another water that the
+    permit names another, with none that the row had none. NEORSD's seven rows (data/outfalls-oh.json's entries) agree:
+    the rebuild of 2026-12-07 tied them to the entries' waters before the file was applied, as the ties step had tied
+    Lafayette's 015 to Durkees Run before its entry."""
+    agreeing = set()
+    for path in sorted(DATA.glob("outfalls-*.json")):
+        d = json.loads(path.read_text())
+        for o in d["outfalls"] if isinstance(d, dict) else d:
+            rm = o.get("replaced_match")
+            if not H.is_hand(o) or not rm:
+                continue
+            k = (path.name, o["npdes_permit"], o["outfall"])
+            if not rm.get("water_slug"):
+                assert rm["why"] == H.WHY_NO_WATER, k
+            elif rm["water_slug"] == o["water_slug"]:
+                assert rm["why"] == H.WHY_AGREES, k
+                agreeing.add(k)
+            else:
+                assert rm["why"] == H.WHY_RETIED, k
+    seven = {("outfalls-oh.json", c["npdes_permit"], c["outfall"]) for c in H.load() if c["file"] == "outfalls-oh.json"}
+    assert len(seven) == 7
+    # and Lafayette's 015 (ties follow-ups review 2026-12-07): the point step had tied it to Durkees Run already
+    assert agreeing == seven | {("outfalls-in.json", "IN0032468", "015")}
+
+
+# ---------------------------------------------------------------- ties follow-ups review 2026-12-07: copies left, the
+# tie to the first modeled or named water downstream of a ditch or ravine with no record
+
+def _lafayette(**kw):
+    e = {"file": "outfalls-in.json", "npdes_permit": "IN0032468", "outfall": "015", "state": "IN",
+         "stated": "Unnamed Tributary", "was": None, "water_slug": "durkees-run-in", "water_name": "Durkees Run",
+         "water_kind": "stream", "distance_m": 1, "distance_from": [40.398611, -86.879444], "date": "2026-12-07",
+         "rule": "permit_states", "permit_text": "Unnamed Ditch to Durkee's Run to Wabash River",
+         "basis": "the permit's receiving water for outfall 015 is 'Unnamed Tributary'; the plan gives 'Unnamed Ditch to "
+                  "Durkee's Run to Wabash River'",
+         "url": "https://example.org/ltcp.pdf",
+         "copies_left": {"outfalls-us.json": "EPA's row, which the state layer's row supersedes"}}
+    e.update(kw)
+    return e
+
+
+def _idem_row(**kw):
+    o = _no_water_row(npdes_permit="IN0032468", outfall="015", state="IN", receiving_water_echo="Unnamed Tributary",
+                      lat=40.398611, lon=-86.879444)
+    o.update(kw)
+    return o
+
+
+def test_an_entry_leaves_the_copies_it_names_as_they_are():
+    """IDEM's row of Lafayette's 015 is corrected; EPA's row of the outfall, which IDEM's supersedes and which carries
+    EPA's own text, is neither corrected nor flagged for review (copies_left); a copy in a file not named still is."""
+    import copy
+    idem = [_idem_row()]
+    assert H.apply_rows("outfalls-in.json", idem, [_lafayette()]) == []
+    assert idem[0]["water_slug"] == "durkees-run-in" and idem[0]["match"] == "permit_stated" and H.is_hand(idem[0])
+    epa = [_idem_row(receiving_water_echo="OHIO RIVER VIA WABASH RIVER", lat=40.397194, lon=-86.889889)]
+    keep = copy.deepcopy(epa)
+    assert H.apply_rows("outfalls-us.json", epa, [_lafayette()]) == [] and epa == keep
+    assert H.check("outfalls-us.json", epa, [_lafayette()]) == []
+    p = H.apply_rows("outfalls-us.json", epa, [_lafayette(copies_left=None)])
+    assert p and "needs review" in p[0] and epa == keep
+    assert H.entry_problems(_lafayette(copies_left={"outfalls-in.json": "its own file"}))
+    assert H.entry_problems(_lafayette(copies_left={"outfalls-us.json": ""}))
+    assert H.entry_problems(_lafayette(copies_left=["outfalls-us.json"]))
+    assert H.entry_problems(_lafayette()) == []
+
+
+@pytest.mark.parametrize("oid,place,distance,before", [
+    ("015", "6th and Oaklawn", 1, "durkees-run-in"),     # the point step had tied it to the run (1 m)
+    ("010", "11th Street", 258, None),                   # untied until then: no record within 150 m of IDEM's point
+])
+def test_lafayettes_ditch_outfalls_tie_to_the_first_modeled_water_downstream(oid, place, distance, before):
+    """IDEM names an 'Unnamed Tributary'; the City's plan gives 'Unnamed Ditch to Durkee's Run to Wabash River' and says
+    CSOs 010 and 015 discharge into an unnamed ditch which then discharges into Durkee's Run. The ditch has no record,
+    so the tie is to Durkees Run, the first modeled water downstream, and its basis says all of this, with the distance
+    from IDEM's point to the run. Both points lie within the 400 m tie distance of the run (TIE_M), so a stretch is
+    modeled from them (build.reaches.candidate_outfalls skips only stated_off_water rows)."""
+    from common import load_outfall_registry
+    c = [x for x in H.load() if (x["npdes_permit"], x["outfall"]) == ("IN0032468", oid)]
+    assert len(c) == 1 and H.entry_problems(c[0]) == []
+    c = c[0]
+    assert (c["file"], c["water_slug"], c["rule"], c["stated"], c["distance_m"]) == \
+        ("outfalls-in.json", "durkees-run-in", "permit_states", "Unnamed Tributary", distance)
+    assert "https://www.lafayette.in.gov/DocumentCenter/View/4455" in c["url"]
+    for part in ("'Unnamed Tributary'", "CSO Long Term Control Plan (September 2009), table 1.2-1", place,
+                 "'Unnamed Ditch to Durkee's Run to Wabash River'",
+                 "discharge into an unnamed ditch which then discharges into Durkee's Run", "The ditch has no record",
+                 "first modeled water downstream"):
+        assert part in c["basis"], part
+    if distance > 1:
+        assert f"{distance} m from IDEM's point" in c["basis"]
+    assert list(c["copies_left"]) == ["outfalls-us.json"]
+    o = {(r["npdes_permit"], r["outfall"]): r for r in load_outfall_registry(provisional=False)}[("IN0032468", oid)]
+    assert o["water_slug"] == "durkees-run-in" and o["match"] == "permit_stated" and H.is_hand(o)
+    assert o["water_match"] == "hand correction: " + c["basis"] and o["distance_m"] == distance
+    assert H.point_off_water(o, o["lat"], o["lon"]) is False and not H.stated_off_water(o)     # a stretch is modeled
+    assert o["replaced_match"]["water_slug"] == before
+    assert o["replaced_match"]["why"] == (H.WHY_AGREES if before else H.WHY_NO_WATER)
+
+
+@pytest.mark.parametrize("oid,ravine", [("023", "Ravine between E 230 St & 232 St"),
+                                        ("024", "Ravine between E 230 St & Effingham")])
+def test_euclids_ravine_outfalls_go_to_lake_erie_on_the_permit_and_the_citys_source(oid, ravine):
+    """Euclid 023 and 024: the permit names a ravine with no record and lists Sims Park on the lake for them; the City's
+    station data names Lake Erie. Tied to Lake Erie on both, with no stretch from the inland point."""
+    from common import load_outfall_registry
+    c = [x for x in H.load() if (x["npdes_permit"], x["outfall"]) == ("OH0031062", oid)]
+    assert len(c) == 1 and H.entry_problems(c[0]) == []
+    c = c[0]
+    assert (c["water_slug"], c["rule"], c["permit_text"]) == ("lake-erie-oh", "permit_states", "Lake Erie")
+    assert "permits/doc/3PE00003.pdf" in c["url"] and "https://www.euclidgis.com:8088/csostationdata" in c["url"]
+    for part in (f"'{ravine}'", "Sims Park", "City of Euclid's CSO station data", "'Lake Erie'",
+                 "first named water downstream"):
+        assert part in c["basis"], part
+    o = {(r["npdes_permit"], r["outfall"]): r for r in load_outfall_registry(provisional=False)}[("OH0031062", oid)]
+    assert o["_file"].endswith("outfalls-oh.json") and o["water_slug"] == "lake-erie-oh" and H.is_hand(o)
+    assert H.stated_off_water(o)                                     # the point is the inland station: no stretch
+    assert o["replaced_match"]["by"] == "City source crosswalk, 2026-11-28" and o["replaced_match"]["water_slug"] is None

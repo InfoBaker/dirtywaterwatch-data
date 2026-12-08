@@ -64,6 +64,13 @@ entry is listed in the summary (hand_corrections_not_applied). After a pass that
 registry (outfall_water_corrections.check_registry: every copy of each entry's row, and the row the loader reads) and
 exits 1 on any problem, so the state build's ties step fails there.
 
+Ties from the operator's or the permit's own source (2026-11-28; ties follow-ups 2026-12-07): a row whose water, or
+stated lack of one, a state's registry builder took from a city's own feed, notice or form or from the permit, citing
+its address and the water as it names it (source_url or water_source_url, source_receiving_water; Ohio's Euclid,
+Defiance, Sandusky and Lima rows in data/outfalls-oh.json), is kept as it is by every pass (source_kept, source_tie),
+as a hand correction is, while the source supports the row: the record carries the source's water by name or alias,
+or a row with no water states why in a reason that names it (source_agrees).
+
 A state build (`--state XX`, 2026-11-04; after `ingest.waters_from_nhd --state XX`): every row of that state in
 data/outfalls-us.json (CSO rows: the steps above), data/outfalls-plants-us.json (plant rows: the plant steps below) and
 any data/outfalls-<st>.json, live or not, in place. Two steps are added for these rows: "reach", the record the NHD
@@ -1202,12 +1209,71 @@ def hand_kept(o: dict, counts) -> bool:
     return False
 
 
+# A tie a state's registry builder took from the operator's or the permit's own words, not from EPA's text or point
+# (source_kept): its water_matched_by names none of the pipeline's own steps (this pass, the scripts/ matchers and
+# gate scripts, which leave a receiving_water_override this pass finds again, and the hand corrections file), the row
+# gives the water as that source names it (source_receiving_water) and the source's address (water_source_url, else
+# source_url), and the source supports the row (source_agrees). A builder's source_url alone is the row's source, not
+# the water's. Ohio's city source crosswalk of 2026-11-28 (Euclid, Defiance, Sandusky) and Lima's CSO form.
+PIPELINE_BY = (BY_HERE, "scripts/", HAND.BY)
+
+
+def source_agrees(o: dict, stated: str, waters: dict | None) -> bool:
+    """Whether the cited source supports the row (ties follow-ups review 2026-12-07, P2): a tied row's record carries the
+    source's water by name or alias; a row with no water states a reason that names the source's water, and no record
+    of the state carries that name (the source names a water with no record: Euclid's 'ravine'). A source that names a
+    water with a record while the row has none (Euclid 023 and 024 cited the City's 'Lake Erie') does not support it."""
+    if not waters:
+        return False
+    want = S.norm_name(stated)
+    if not want:
+        return False
+    slug = o.get("water_slug")
+    if slug:
+        w = waters.get(slug) or waters.get(S.SLUG_ALIASES.get(slug, slug)) or {}     # an older slug: its record
+        return any(S.norm_name(n) == want for n in [w.get("name"), *(w.get("aliases") or [])] if n)
+    st = str(o.get("state") or "").upper()
+    if want not in S.norm_name(o.get("no_water_reason") or ""):
+        return False
+    return not any(str(w.get("state") or "").upper() == st and
+                   any(S.norm_name(n) == want for n in [w.get("name"), *(w.get("aliases") or [])] if n)
+                   for w in waters.values())
+
+
+def source_tie(o: dict, waters: dict | None = None) -> bool:
+    """Whether the row's water (or its stated lack of one) is the state builder's, from a source it cites that
+    supports it (above). waters: the records by slug (Matcher.waters), names and aliases merged."""
+    by = str(o.get("water_matched_by") or "")
+    if not by or by.startswith(PIPELINE_BY):
+        return False
+    stated = str(o.get("source_receiving_water") or "").strip()
+    url = o.get("water_source_url") or o.get("source_url")
+    return bool(stated) and str(url or "").startswith("https://") and source_agrees(o, stated, waters)
+
+
+def source_kept(o: dict, counts, waters: dict | None = None) -> bool:
+    """A row whose water the state's builder took from the operator's or the permit's own words (source_tie) is kept
+    as it is, as a hand correction is: this pass reads EPA's receiving-water text and point, which that source
+    replaced, so matching again would put back the tie the source corrected (Sandusky's outfalls on Sandusky Bay back
+    to Lake Erie, Lima's on Pike Run Ditch back to the Ottawa River), and the row's replaced_match is the matcher's tie
+    before the source, not a name-only match this pass replaced (it has no 'why'; ties follow-ups 2026-12-07: the Ohio
+    ties step stopped on Euclid's, Defiance's and Sandusky's rows). A row the source left without a water keeps its
+    stated reason the same way, when the source supports it (source_agrees). A row whose source does not support it
+    is matched as any other row."""
+    if not source_tie(o, waters):
+        return False
+    counts[o.get("state")]["kept: the operator's or the permit's own source"] += 1
+    return True
+
+
 def match_cso_row(mt: Matcher, name: str, o: dict, shared: Counter, diag: list, counts, state_build: bool = False) -> None:
     """One CSO registry row (run(), run_state()): match_outfalls' match kept or re-matched, the result written in place.
     state_build: match_outfalls' match is kept only when its slug is an openboatlaunch record (its note says so); a slug
     no water file held when it matched, now an NHD record of the same slug, is matched again here."""
     st = o.get("state")
     if hand_kept(o, counts):    # a hand correction (data/outfall-water-corrections.json) is kept as it is
+        return
+    if source_kept(o, counts, mt.waters):   # so is a tie from the operator's or the permit's own source (source_tie)
         return
     if is_matchers(o) and mt.canon(o["water_slug"]) in mt.waters and \
             (not state_build or mt.source_of(mt.canon(o["water_slug"])) == "openboatlaunch"):
@@ -1238,6 +1304,8 @@ def match_cso_row(mt: Matcher, name: str, o: dict, shared: Counter, diag: list, 
     flags = mt.diagnose(o, shared)
     res = match_and_apply(o, flags, mt)
     rm = o.get("replaced_match")
+    if rm and not rm.get("why"):    # not a match this pass replaced (it writes 'why'): another step's record, kept as
+        rm = None                   # it stands and not described as match_outfalls' (ties follow-ups 2026-12-07)
     if rm:
         o["water_match"] += (f"; replaces scripts/match_outfalls.py's match by name alone to {rm.get('water_name')} "
                              f"({rm['water_slug']}): {rm['why']}")
@@ -1313,7 +1381,7 @@ def match_plant_row(mt: Matcher, o: dict, counts, diag: list, state_build: bool 
     """One plant row (run_plants(), run_state()): the match fields written in place. state_build: as match_cso_row."""
     st = o.get("state")
     counts[st]["plant rows"] += 1
-    if hand_kept(o, counts):    # a hand correction (data/outfall-water-corrections.json) is kept as it is
+    if hand_kept(o, counts) or source_kept(o, counts, mt.waters):  # a hand correction, a tie from the operator's source
         return
     slug0 = mt.canon(o["water_slug"]) if o.get("water_slug") else None
     mine = bool(slug0 and slug0 in mt.waters and str(o.get("water_matched_by") or "").startswith("scripts/match_outfalls")
@@ -1457,7 +1525,8 @@ def _run_state(states, dry_run: bool, offline: bool) -> dict:
             if n == PLANTS_FILE:
                 write_plants(path, docs[n])
             else:
-                new = json.dumps(docs[n], indent=1)
+                # a state builder's file keeps the final newline its builder writes (data/outfalls-oh.json)
+                new = json.dumps(docs[n], indent=1) + ("\n" if old.endswith("\n") else "")
                 if new != old:
                     tmp = path.with_suffix(path.suffix + ".tmp")
                     tmp.write_text(new)

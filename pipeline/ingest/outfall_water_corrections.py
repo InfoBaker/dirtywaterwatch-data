@@ -7,7 +7,7 @@ Bay; Portland's Back Cove outfalls tied to Casco Bay), the correction is written
 the permit's stated water and a one-line basis.
 
 An entry is applied only while the row still says what it said when the correction was made: the same receiving-water
-text from EPA (`stated`). A row whose text changed is not corrected, and a row corrected before its text changed goes
+text from EPA, or from the state layer whose row it is (`stated`). A row whose text changed is not corrected, and a row corrected before its text changed goes
 back to the tie the correction replaced (revert(); ingest.outfall_waters then matches it as any other row); check()
 reports the entry as needing review, so changed evidence is looked at rather than overwritten (registry water review
 2026-11-28, P3). A copy of the outfall in another registry file that has no receiving-water text at all is corrected
@@ -17,7 +17,10 @@ keeps its no_water_reason in replaced_match, and revert() gives it back (untrace
 Rows are found by the registry loader's key (common.outfall_key: permit upper case, outfall number without leading
 zeros), so '002' and '2' are one outfall, and every copy of the row is corrected, in the entry's file and in any other
 registry file (registry water review 2026-11-28, P2-2: EPA's '2' beside the old '002' was the copy the loader read).
-check_registry() checks the row the loader actually reads for each entry.
+check_registry() checks the row the loader actually reads for each entry. An entry may leave another file's copy as it
+is (copies_left, {file: why}; ties follow-ups 2026-12-07): EPA's national row that a state layer's row supersedes keeps
+EPA's own text and tie (the state builders' rule), so a correction made on the state layer's row neither changes it nor
+flags it for review; the loader reads the state layer's row, which check_registry() still checks.
 
 The corrections survive a rebuild:
   - scripts/match_outfalls.py applies them to the rows it writes (it rewrites rows from EPA's file);
@@ -47,6 +50,9 @@ BY = "data/outfall-water-corrections.json (hand correction"
 BEFORE_FIELDS = ("water_kind", "distance_m", "water_match", "no_water_reason")
 WHY_RETIED = "the permit names another water, which has its own record at the point"
 WHY_NO_WATER = "the row had no water record; the receiving water the permit names has one"
+# the row's tie was already the entry's water (a rebuilt row the registry pass tied to it again before the file was
+# applied: NEORSD's seven rows, 2026-12-07): the correction keeps the water and gives the permit's statement as the basis
+WHY_AGREES = "the tie was already the water the permit names; the correction gives the permit's statement as its basis"
 _LOADED: dict = {}
 TIE_M = 400                 # a tie by distance: the record lies within this of the row's point
 # rule "permit_states" (untraced-outfall fixes 2026-11-28, Euclid's 'Lake Erie via storm sewer'): the permit itself
@@ -227,6 +233,10 @@ def entry_problems(c: dict) -> list[str]:
     """What an entry lacks: a tie by distance (no rule) within TIE_M of the point; a PERMIT_STATES entry the permit's
     own phrase (permit_text, naming the record's water), quoted in its basis, and the permit's address (url)."""
     k = f"{c.get('file')} {c.get('npdes_permit')}:{c.get('outfall')}"
+    left = c.get("copies_left")
+    if left is not None and (not isinstance(left, dict) or c.get("file") in left
+                             or not all(isinstance(v, str) and v.strip() for v in left.values())):
+        return [f"{k}: copies_left must name other registry files, each with the reason its copy is left"]
     rule = c.get("rule")
     if rule is None:
         d = c.get("distance_m")
@@ -247,11 +257,17 @@ def entry_problems(c: dict) -> list[str]:
 
 
 def written(o: dict, c: dict) -> dict:
-    """The fields an entry writes onto its row."""
+    """The fields an entry writes onto its row. replaced_match, the tie the correction replaced, says why (`why`):
+    the row had no water (WHY_NO_WATER), its tie was another water (WHY_RETIED), or its tie was the entry's own water
+    already (WHY_AGREES: a rebuilt row the registry pass tied to the permit's water before the file was applied; the
+    correction keeps the water and its citation)."""
     before = o.get("replaced_match")
     if not is_hand(o) or not before:
-        before = {"water_slug": o.get("water_slug"), "water_name": o.get("water_name"), "match": o.get("match"),
-                  "by": o.get("water_matched_by"), "why": WHY_RETIED if o.get("water_slug") else WHY_NO_WATER,
+        slug = o.get("water_slug")
+        why = (WHY_NO_WATER if not slug else
+               WHY_AGREES if not is_hand(o) and slug == c["water_slug"] else WHY_RETIED)
+        before = {"water_slug": slug, "water_name": o.get("water_name"), "match": o.get("match"),
+                  "by": o.get("water_matched_by"), "why": why,
                   **{f: o[f] for f in BEFORE_FIELDS if o.get(f) is not None}}
     out = {"water_slug": c["water_slug"], "water_name": c["water_name"], "water_kind": c["water_kind"],
            "distance_m": c["distance_m"], "match": PERMIT_MATCH if c.get("rule") == PERMIT_STATES else "geometry+name",
@@ -263,14 +279,14 @@ def written(o: dict, c: dict) -> dict:
 
 
 def _for_file(name: str, rows: list[dict], corrections: list[dict] | None) -> tuple[list[dict], dict]:
-    """(the entries that touch file `name`: its own and any other file's entry whose outfall has a copy here,
-    {key: [rows]} of the file by the loader's key)."""
+    """(the entries that touch file `name`: its own and any other file's entry whose outfall has a copy here, unless the
+    entry leaves that file's copy as it is (copies_left), {key: [rows]} of the file by the loader's key)."""
     cs = _default() if corrections is None else corrections
     idx: dict = {}
     for o in rows:
         if isinstance(o, dict) and o.get("npdes_permit"):
             idx.setdefault(key_of(o), []).append(o)
-    return [c for c in cs if c["file"] == name or key_of(c) in idx], idx
+    return [c for c in cs if c["file"] == name or (key_of(c) in idx and name not in (c.get("copies_left") or {}))], idx
 
 
 def _review(name: str, c: dict, o: dict) -> str:
