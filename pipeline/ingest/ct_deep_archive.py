@@ -14,9 +14,11 @@ and carry no licence text.
 
 Request mechanics: plain ArcGIS REST queries, no login: where=1=1, outSR=4326,
 returnGeometry=true, orderByFields=OBJECTID, resultOffset/resultRecordCount pages of 1,000 (the
-layers' maxRecordCount). outFields lists every field, including reporter contacts. Every response page is saved
-with save_raw(), and raw event attributes retain the source text. The source YAML declares reporter contact keys
-for the site to omit from Record details while retaining them in downloads.
+layers' maxRecordCount). outFields lists every field, the submitter's USER_NAME ("Submitted By"), EMAIL and
+PHONE_NUMBER and the Creator and Editor accounts included. Every response page is saved with save_raw(), and raw event
+attributes retain the source text. The submitter is the reporting utility's own (DEEP: the reports "are inputted by
+the reporters for each municipality"), and Creator and Editor are the utilities' and DEEP's named accounts: none is a
+reporter's contact under decision 63, so the source YAMLs declare nothing and Record details shows them.
 
 Normalisation (docs/plan.md section 3)
 - event_type by layer: the CSO layer -> cso; the bypass layer -> sso, or plant_bypass when the
@@ -62,7 +64,7 @@ LAYERS = {
     "bypass": f"{BASE}/Bypass_Reporting_Archive_deepgis/FeatureServer/0",
     "cso": f"{BASE}/CSO_Reporting_Archive_deepgis/FeatureServer/0",
 }
-# Reporter contact declarations live in the source YAML; no publication field exclusion.
+# Decision 63 declarations live in the source YAMLs (none: the submitter and the accounts are the utility's or DEEP's).
 DEFAULT_POINT = (41.12598, -73.39137)   # the reporting form's default pin (5 dp)
 PAGE = 1000
 

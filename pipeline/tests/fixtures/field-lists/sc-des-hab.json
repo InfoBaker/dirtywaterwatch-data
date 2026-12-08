@@ -1,0 +1,84 @@
+{
+ "source_id": "sc-des-hab",
+ "layer": "https://services5.arcgis.com/OMDIQXm11z4wcK26/arcgis/rest/services/algal_hydro_2_view/FeatureServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": {
+  "creationDateField": "CreationDate",
+  "creatorField": "Creator",
+  "editDateField": "EditDate",
+  "editorField": "Editor"
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "NAME",
+   "alias": "NAME",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Algal_Bloom",
+   "alias": "Algal_Bloom",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Date",
+   "alias": "Date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Advisory_Tier",
+   "alias": "Advisory_Tier",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Stat_Type",
+   "alias": "Stat_Type",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Shape__Area",
+   "alias": "Shape__Area",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "Shape__Length",
+   "alias": "Shape__Length",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "CreationDate",
+   "alias": "CreationDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Creator",
+   "alias": "Creator",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EditDate",
+   "alias": "EditDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "Editor",
+   "alias": "Editor",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "GlobalID",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "Recreational_Guidance",
+   "alias": "Recreational Guidance",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

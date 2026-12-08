@@ -1,0 +1,44 @@
+{
+ "source_id": "sc-des-beach-monitoring",
+ "layer": "https://gis.des.sc.gov/gisserver/rest/services/water/BW_Monitoring_Stations/MapServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": null,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "STAT",
+   "alias": "STATION",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "HUC_12",
+   "alias": "HUC_12",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COUNTY",
+   "alias": "COUNTY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ADVISORY",
+   "alias": "ADVISORY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "GlobalID",
+   "alias": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "Shape",
+   "alias": "Shape",
+   "type": "esriFieldTypeGeometry"
+  }
+ ]
+}

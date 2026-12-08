@@ -1,4 +1,9 @@
-raw_fields: {"reporter_contact": ["USER_NAME", "EMAIL", "PHONE_NUMBER", "Creator", "Editor"], "customer_identifier": [], "description": []}
+raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
+# Decision 63: nothing here is a reporter's contact. USER_NAME ("Submitted By"), EMAIL and PHONE_NUMBER name the CSO
+#   utility's own submitter: on 2026-12-07 (value shapes read, none copied) 1,578 of 3,986 rows were filed from a
+#   named account (a utility's; DEEP's on 5), 2,286 more by a submitter who also files from that utility's account
+#   and 122 from organisation or government addresses. Creator and Editor are those named utility accounts and DEEP's
+#   own. All shown in Record details.
 id: "ct-deep-agol-cso-reporting-archive"
 name: "CT DEEP CSO_Reporting_Archive_deepgis (CSO events 2016-07 to 2021-11)"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_Reporting_Archive_deepgis/FeatureServer/0"
@@ -14,7 +19,8 @@ level: "state"
 # Cannot fill: reported_at (CreationDate null); advice_text
 # History: 3,986 records; min START_FLOW_DATETIME is a bad value (year ~175x); real range 2016-07 to
 #   2021-11-26
-# Research notes: Personal fields present (strip). Constant default lat/long attribute; use
+# Research notes: Personal fields present (the research's "strip" is superseded by decisions 57
+#   and 63: kept and shown, the utility's submitter). Constant default lat/long attribute; use
 #   geometry.
 cadence: "frozen"
 license: "none stated on the page or item (checked)"

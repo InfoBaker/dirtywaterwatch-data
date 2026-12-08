@@ -1,4 +1,9 @@
-raw_fields: {"reporter_contact": ["Phone", "Contact", "Creator", "Editor"], "customer_identifier": [], "description": []}
+raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": []}
+# Decision 63: Contact and Phone are DES's regional contact for each site, not a reporter: on 2026-12-07 (value shapes
+#   read, none copied) the 23 sites gave six contacts, each one phone and each one DES region's stations, and five of
+#   the six phones are the DES Environmental Affairs office numbers DES lists (Columbia, Beaufort, Charleston,
+#   Greenwood, Greenville Spartanburg), the sixth a Spartanburg number for the Upstate stations. Shown in Record details.
+#   The layer serves no Creator or Editor field.
 id: "sc-des-freshwater-swim-advisories"
 name: "South Carolina DES: the map layer titled \"Swimming Advisory\" (SCDES Water Advisories, river and lake sites)"
 url: "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Advisories/MapServer/0"

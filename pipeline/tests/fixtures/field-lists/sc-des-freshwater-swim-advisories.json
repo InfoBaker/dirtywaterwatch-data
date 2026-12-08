@@ -1,0 +1,49 @@
+{
+ "source_id": "sc-des-freshwater-swim-advisories",
+ "layer": "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Advisories/MapServer/0",
+ "read": "2026-12-07",
+ "how": "the layer's ?f=json metadata: field names, aliases and types only",
+ "editFieldsInfo": null,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "alias": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "Name",
+   "alias": "Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Phone",
+   "alias": "Phone",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Station",
+   "alias": "Station",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Contact",
+   "alias": "Contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Shape",
+   "alias": "Shape",
+   "type": "esriFieldTypeGeometry"
+  },
+  {
+   "name": "PicURL",
+   "alias": "PicURL",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PicNAME",
+   "alias": "PicNAME",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

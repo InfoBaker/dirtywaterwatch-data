@@ -11,7 +11,11 @@ states: ["CA"]
 event_types: ["beach_advisory", "beach_closure"]
 registry_ids: ["ca-sdcounty-beachinfo"]
 raw_fields:
-  reporter_contact: ["row.Event.CreatedBy", "row.Event.UpdatedBy", "row.Site.CreatedBy", "row.Site.UpdatedBy", "row.Event_Affected_Sites.CreatedBy", "row.Event_Affected_Sites.UpdatedBy"]
+  # Decision 63: CreatedBy and UpdatedBy on Event, Site and Event_Affected_Sites are the county app's audit columns,
+  # the app account that created or last updated the row as an integer (OS.Types.Integer, default 0, in the app's
+  # public model CoSD_Beach_Water_CS.model.js); on 2026-12-07 all 27 current rows gave 0 on all six. The county posts
+  # these actions itself: not a reporter's contact, shown in Record details.
+  reporter_contact: []
   customer_identifier: []
   description: ["row.Event.DescriptionIssue", "row.Event.DescriptionLifted", "row.Event.Reason", "row.Site.Description"]
 access: ["api"]
