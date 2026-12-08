@@ -257,8 +257,8 @@ def all_events(state: State) -> list[dict]:
     for gid, d in state.doc["docs"].items():
         if d.get("status") != "parsed":
             continue
-        for e in d.get("events") or []:        # a staff note kept in an answer by an earlier reader is cut here
-            out.append({**T.without_staff_notes(e), "permit": d.get("permit"), "doc_id": gid, "submitted": d.get("submitted"),
+        for e in d.get("events") or []:        # a staff note kept by an earlier reader is cut, a refused point read again
+            out.append({**T.with_point_read_again(T.without_staff_notes(e)), "permit": d.get("permit"), "doc_id": gid, "submitted": d.get("submitted"),
                         "doc_date": d.get("doc_date"), "submission_version": d.get("submission_version")})
     return out
 

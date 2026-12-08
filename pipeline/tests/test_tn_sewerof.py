@@ -262,6 +262,15 @@ def test_points_are_read_as_written_and_never_repaired():
     lat, lon, form = T.parse_point("36°34'12\" N, 86°28'30\" W")
     assert form == "dms" and round(lat, 4) == 36.57 and round(lon, 4) == -86.475
     assert T.parse_point("Portland, TN") is None and T.parse_point("") is None
+    # the map pin then the address the form shows: the pair as written, the text left in location_as_written
+    assert T.parse_point("36.27795335426688,-86.62392119388629 101 Wilmington Ct.") == (36.27795335426688,
+                                                                                         -86.62392119388629, "decimal")
+    assert T.parse_point("35.4535883,-86.78065500000001 401 Woodside Ave, Lewisburg, TN 37091, USA") == (
+        35.4535883, -86.78065500000001, "decimal")
+    assert T.parse_point("36.2259489,-83.3119401 0, 1831 Walters Dr, Morristown, TN 37814, USA")[:2] == (36.2259489,
+                                                                                                       -83.3119401)
+    assert T.parse_point("35.1,-85.3 12") is None          # a third number with no words is not an address
+    assert T.parse_point("35.1 -85.3 Main St") is None     # with no comma the pair is not taken from a longer text
     # out of range: no point, and the reason (never 35°60' read as 36°)
     assert T.read_point("35°60'00\" N, 86°00'00\" W") == (None, "the Location's minutes or seconds are 60 or more")
     assert T.read_point("35°30'60\" N, 86°00'00\" W") == (None, "the Location's minutes or seconds are 60 or more")
@@ -830,3 +839,16 @@ def test_a_second_note_on_a_field_is_the_staffs_too_and_its_replies_go_nowhere()
 def test_a_filers_own_words_like_a_note_header_are_never_cut():
     kept = {"type_as_written": "SSO, Wet Weather NOTE (CREATED) by the crew on site", "lat": None}
     assert T.without_staff_notes(kept) == kept
+
+
+def test_a_saved_event_refused_by_an_earlier_reader_gets_its_point_from_the_same_location():
+    saved = {"k": 1, "location_as_written": "35.4535883,-86.78065500000001 401 Woodside Ave, Lewisburg, TN 37091, USA",
+             "lat": None, "lon": None, "point_problem": "the Location is not a pair of coordinates"}
+    ev = T.with_point_read_again(saved)
+    assert (ev["lat"], ev["lon"], ev["point_form"], ev["point_problem"]) == (35.4535883, -86.78065500000001, "decimal",
+                                                                            None)
+    assert ev["location_as_written"] == saved["location_as_written"]       # the text as the form gives it
+    kept = {"k": 2, "location_as_written": "Portland, TN", "lat": None, "lon": None, "point_problem": "x"}
+    assert T.with_point_read_again(kept) is kept
+    had = {"k": 3, "location_as_written": "36.1,-86.7 Main St", "lat": 36.0, "lon": -86.0}
+    assert T.with_point_read_again(had) is had                            # a saved point is never replaced
