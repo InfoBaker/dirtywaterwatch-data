@@ -174,9 +174,21 @@ def public_source_names(feeds: dict[str, list], registry: dict, events=()) -> di
     shown = {sid: n for sid, n in shown.items() if publishable_name(sid, n)}
     need = {sid for sid in feeds if not (SOURCE_LABEL.get(sid) or shown.get(sid))}
     if need:                    # the authority aside, from the records of these sources only
-        asides = csv_mod.source_labels([e for e in events if e.get("source_id") in need])
+        # a record whose authority text, before public_text cleans it, carries working-note words gives no name:
+        # public_text drops a leading "Owner ...:" and path asides, so a guard after it cannot see them (Luna re-read)
+        asides = csv_mod.source_labels([e for e in events if e.get("source_id") in need and not _noted_authority(e)])
         shown.update({sid: asides[sid] for sid in need if publishable_name(sid, asides.get(sid), aside=True)})
     return {sid: SOURCE_LABEL.get(sid) or shown.get(sid) or "" for sid in feeds}
+
+
+def _noted_authority(e: dict) -> bool:
+    """The record's authority aside as written (or the whole field when it has none), the text source_labels names
+    the source from, carries working-note words (export/csv._INTERNAL)."""
+    a = e.get("authority")
+    if not isinstance(a, str):
+        return False
+    m = re.search(r"\(([^()]+)\)\s*$", a)
+    return bool(csv_mod._INTERNAL.search(m.group(1) if m else a))
 
 
 # an id's shape (lower-case words joined by hyphens, underscores or dots, no space): never a public name

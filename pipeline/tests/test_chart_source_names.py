@@ -81,6 +81,8 @@ def test_an_unnamed_source_is_never_its_id():
     "Example Utility (zz-quiet)",                 # the source id itself as the aside
     "zz-quiet",                                   # the source id as the whole authority
     "Example Utility (other-feed-id)",            # another id-shaped token
+    "Example Utility (Owner: Example Person)",    # public_text drops "Owner:" before any later guard could see it
+    "Example Utility (Example notes in docs/x.md)",
 ])
 def test_an_authority_aside_with_internal_text_or_an_id_leaves_the_source_unnamed(authority):
     names = C.public_source_names({"zz-quiet": []}, {}, [{"source_id": "zz-quiet", "authority": authority}])
