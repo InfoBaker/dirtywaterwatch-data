@@ -12,6 +12,19 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+# requests' transport verifies a host listed in data/tls/intermediates.json, whose server leaves its intermediate
+# certificate out, against certifi's roots plus that intermediate, hop by hop; nothing else changes (tls_intermediates;
+# a no-op in an interpreter without requests, such as the system Python that runs scripts/removal_list.py). This file
+# stays loadable on its own, standard library only: scripts/state_paths.py loads it by path, without its folder on the
+# import path, for error_text; then there is no sibling to import and no request to verify.
+try:
+    import tls_intermediates
+except ModuleNotFoundError as e:
+    if e.name != "tls_intermediates":
+        raise
+else:
+    tls_intermediates.install()
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
@@ -162,13 +175,9 @@ _REPO_PATH = re.compile(r"(?<![\w./:-])(?:docs|data|research|pipeline|site|out)/
 
 
 def http_get(url, *, get=None, source_id=None, **kwargs):
-    """Shared GET transport; preserve the caller's session and status handling (no key: old call). A host listed in
-    data/tls/intermediates.json, whose server leaves its intermediate certificate out, is verified against certifi's
-    roots plus that intermediate, redirects to other hosts without it (tls_intermediates.read), unless the caller or
-    the environment decides the CA file."""
+    """Shared GET transport; preserve the caller's session and status handling (no key: old call)."""
     from http_fallback import get as fetch
-    from tls_intermediates import read
-    return read(fetch, url, get, source_id, kwargs)
+    return fetch(url, get=get, source_id=source_id, **kwargs)
 
 
 def now_iso() -> str:
