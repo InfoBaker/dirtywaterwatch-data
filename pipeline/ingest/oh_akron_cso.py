@@ -6,6 +6,8 @@ start/stop where available. History and source revisions survive failed reads.
 The linked PDF helper joins daily aggregates without counting them again as events.
 All published layer attributes are retained; the source's icon is not a site color.
 A saved site the map leaves out for LEFT_AFTER_HOURS has left the map: its details and records stay published.
+More than LEAVING_AT_ONCE_MAX sites gone at once is held as a broken publish until a person confirms each removal
+(CONFIRMED_PATH) or the site is back; until then the poll stays incomplete.
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import http_get
-from common import BUILD_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
+from common import BUILD_DIR, HEADERS, ROOT, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
 
 SOURCE_ID = "oh-akron-cso-notifications"
@@ -42,6 +44,13 @@ QUIET = "0"
 # saved details and records stay, and its absence no longer marks the poll incomplete. A shorter absence may be one
 # bad answer, so it still does.
 LEFT_AFTER_HOURS = 24
+# The one genuine removal on record took 4 sites off the map at once (CSO32 to CSO35, 2026-12-07, one document group
+# on the Cuyahoga River), so more than 4 absent at once is held as a broken or partial publish until a person checks.
+LEAVING_AT_ONCE_MAX = 4
+# A person's check of a held removal: each entry names a site key and the absence it confirms (the absent-since time the
+# log printed), so a confirmation never covers a later absence of the same site.
+CONFIRMED_FILE = "data/reference/oh-akron-left-map-confirmed.json"
+CONFIRMED_PATH = ROOT / CONFIRMED_FILE
 
 
 def site_key(a: dict) -> str:
@@ -136,23 +145,81 @@ def hours_between(earlier: str | None, later: str) -> float | None:
         return None
 
 
-def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bool) -> tuple[list, list]:
-    """Saved sites this answer leaves out, as (missing, left): missing for less than LEFT_AFTER_HOURS since the first
-    poll that found them absent (state['missing_since']), or left the map (the saved site's _left_map_at is that first
-    absent poll). A site present again loses both marks (the row merge drops _left_map_at). A truncated or empty
-    answer is no evidence that a site is absent: it starts no clock and moves no site to left."""
+def instant(v) -> datetime | None:
+    """An ISO time with its offset, else None."""
+    try:
+        dt = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else None
+
+
+def confirmed_departures(path: Path | None = None) -> dict[str, set]:
+    """{site key: every confirmed absent-since instant} from the committed list of removals a person confirmed
+    (CONFIRMED_PATH), in any order; {} when there is no list. A list this reader cannot read raises ValueError: run()
+    then confirms nothing and says so."""
+    path = path or CONFIRMED_PATH
+    if not path.exists():
+        return {}
+    doc = json.loads(path.read_text())
+    entries = doc.get("confirmed") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("The list of confirmed removals has no confirmed list.")
+    out = {}
+    for e in entries:
+        e = e if isinstance(e, dict) else {}
+        key, since = e.get("site"), e.get("absent_since")
+        if (not isinstance(key, str) or not key or instant(since) is None
+                or not str(e.get("checked") or "").strip() or not str(e.get("basis") or "").strip()):
+            raise ValueError("A confirmed removal needs a site key, the absent-since time the log printed, the date "
+                             "checked and what was checked.")
+        out.setdefault(key, set()).add(instant(since))
+    return out
+
+
+def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bool,
+                  confirmed: dict | None = None) -> tuple[list, list, list]:
+    """Saved sites this answer leaves out, as (missing, left, held): missing for less than LEFT_AFTER_HOURS since the
+    first poll that found them absent (state['missing_since']), or left the map (the saved site's _left_map_at is that
+    first absent poll). A site present again loses its marks (the row merge drops _left_map_at). A truncated or empty
+    answer is no evidence that a site is absent: it starts no clock and moves no site to left.
+
+    When more than LEAVING_AT_ONCE_MAX absent sites have neither left nor a person's confirmation (`confirmed`, from
+    confirmed_departures: each site key with every absence confirmed for it), each of them is held
+    (state['held_for_check']): it stays missing, however long, until it is back on the map or its absence is confirmed.
+    `held` lists those still unconfirmed. Their absence clocks keep running, so a confirmed site's _left_map_at is still
+    its first absent poll."""
     since = state.setdefault("missing_since", {})
+    hold = state.setdefault("held_for_check", {})
+    confirmed = confirmed or {}
     for key in present:
         since.pop(key, None)
-    missing, left = [], []
-    for key in sorted(saved.keys() - present):
-        if evidence:
+        hold.pop(key, None)
+    absent = sorted(saved.keys() - present)
+
+    def checked(key):
+        current = instant(since.get(key))
+        return current is not None and current in confirmed.get(key, ())
+
+    if evidence:
+        for key in absent:
             since.setdefault(key, now)
+        unchecked = [k for k in absent if not saved[k].get("_left_map_at") and not checked(k)]
+        if len(unchecked) > LEAVING_AT_ONCE_MAX:
+            for key in unchecked:
+                hold.setdefault(key, now)
+    missing, left = [], []
+    for key in absent:
+        if evidence and (key not in hold or checked(key)):
             hours = hours_between(since[key], now)
             if hours is not None and hours >= LEFT_AFTER_HOURS:
                 saved[key].setdefault("_left_map_at", since[key])
-        (left if saved[key].get("_left_map_at") else missing).append(key)
-    return missing, left
+        if saved[key].get("_left_map_at"):
+            hold.pop(key, None)
+            left.append(key)
+        else:
+            missing.append(key)
+    return missing, left, [k for k in sorted(hold) if not checked(k)]
 
 
 def to_record(key: str, ev: dict) -> dict:
@@ -204,7 +271,12 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
         # A row without geometry still lists its site, so such an answer is evidence of absence; a truncated or
         # empty one is not.
         evidence = bool(rows) and not truncated
-        missing, left = track_absence(state, saved, {site_key(r) for r in rows}, now, evidence=evidence)
+        try:
+            confirmed, unreadable = confirmed_departures(), None
+        except (OSError, ValueError) as e:
+            confirmed, unreadable = {}, error_text(e)
+        missing, left, held = track_absence(state, saved, {site_key(r) for r in rows}, now, evidence=evidence,
+                                            confirmed=confirmed)
         degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
         for row in rows:
             key = site_key(row)
@@ -221,12 +293,21 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
             print(f"{SOURCE_ID}: {len(left)} site(s) left the map (absent {LEFT_AFTER_HOURS} hours or more), "
                   "saved details and records kept: "
                   + "; ".join(f"{k} ({saved[k].get('name')}, absent since {saved[k]['_left_map_at']})" for k in left))
+        if held:
+            print(f"{SOURCE_ID}: {len(missing)} saved site(s) absent from the map; {len(held)} held for a check "
+                  f"(more than {LEAVING_AT_ONCE_MAX} went at once), none recorded as having left until it is back on "
+                  f"the map or its absence is confirmed in {CONFIRMED_FILE}: "
+                  + "; ".join(f"{k} ({saved[k].get('name')}, absent since {state['missing_since'][k]})"
+                              for k in held))
         state["last_poll"] = {"at": now, "sites": len(rows),
                               "incomplete": bool(missing or degraded_geometry or truncated),
                               "retained_missing_sites": missing,
                               "left_map": left,
+                              "held_for_check": held,
                               "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
                               **counts}
+        if unreadable:
+            state["last_poll"]["confirmations_unreadable"] = unreadable
     rows = state.get('last_sites', [])
     recs = [to_record(k, ev) for k, ev in state.get("events", {}).items()]
     recs = history.combine(recs, reports, rows, published)
@@ -279,9 +360,20 @@ def main(argv=None) -> int:
     except (requests.RequestException, ValueError) as e:
         errors['history_index'] = error_text(e)
         history_meta = {'errors': errors}
+    for url, why in (history_meta.get('gone') or {}).items():
+        print(f"{SOURCE_ID}: a document only sites that left the map list no longer answers ({why}); "
+              f"its stored records kept: {url}")
     recs, meta = run(None, now, STATE_PATH)
     if meta['poll'].get('incomplete'):
         errors['layer_partial'] = error_text(ValueError('The map answer is incomplete; we retained saved site details.'))
+    if meta['poll'].get('held_for_check'):
+        errors['layer_held'] = error_text(ValueError(
+            f"{len(meta['poll']['held_for_check'])} saved sites the map leaves out are held for a check (more than "
+            f"{LEAVING_AT_ONCE_MAX} went at once); none is recorded as having left the map until it is back or its "
+            "removal is confirmed."))
+    if meta['poll'].get('confirmations_unreadable'):
+        errors['confirmations'] = error_text(ValueError(
+            'The list of confirmed removals is unreadable, so no removal was confirmed.'))
     meta['history'] = history_meta
     ok = not errors
     path = write_events(SOURCE_ID, recs, ok=ok, partial=not ok and bool(recs),
