@@ -1,0 +1,35 @@
+{
+  "about": "Public intermediate CA certificates that a source's server leaves out of its TLS handshake (it sends only its own certificate). Browsers and macOS fetch the missing one from the address in the certificate's Authority Information Access field; Python does not, so the read fails with \"unable to get local issuer certificate\". For the hosts listed here only, pipeline/tls_intermediates.py gives requests a CA file of certifi's roots plus these certificates; verification stays fully on (chain to a certifi root, hostname, dates). Every certificate is checked at load: its SHA-256 fingerprint must equal the one recorded here, it must be a CA certificate within its dates, and its signature must verify against the certifi root recorded here, still in the installed certifi; any failure refuses the bundle of the hosts that need that certificate, whose reads then fail with that reason. Every other host keeps certifi alone (on Python 3.13 and later, urllib3 makes every certificate in a CA file a trust anchor). Add one only from the issuing CA's own AIA address, after checking that it signs the host's certificate.",
+  "fields": {
+    "file": "the certificate under data/tls/intermediates/, PEM text with a .crt name (the repository ignores *.pem, its rule for private keys)",
+    "subject": "the certificate's subject (RFC 4514, as cryptography writes it)",
+    "issuer": "its issuer, the root in certifi (RFC 4514)",
+    "sha256": "the SHA-256 fingerprint of the certificate (DER), lower-case hex; the file is refused if it differs",
+    "issuer_root_sha256": "the SHA-256 fingerprint of the issuing root in certifi's bundle; the file is refused if that root is gone",
+    "serial": "the certificate's serial number (hex)",
+    "not_before": "its first valid moment (UTC)",
+    "not_after": "its last valid moment (UTC); after it the certificate is refused and the entry must be replaced",
+    "aia_url": "the CA Issuers address in the host's own certificate, where the file was fetched (DER, converted to PEM)",
+    "fetched": "the date it was fetched from aia_url (UTC)",
+    "hosts": "the hosts whose reads use the bundle",
+    "reason": "what the host sends and since when",
+    "sources": "the feeds that read the hosts"
+  },
+  "intermediates": [
+    {
+      "file": "ssl2buy-emea-rsa-dv-secure-server-ca.crt",
+      "subject": "CN=SSL2BUY EMEA RSA Domain Validation Secure Server CA,O=SSL2BUY EMEA LLC,C=AE",
+      "issuer": "CN=Sectigo Public Server Authentication Root R46,O=Sectigo Limited,C=GB",
+      "sha256": "58f0f756758e93fb0b6b17a36a3850475d68bc0d6c99cbe22a1b18351c89ff1f",
+      "issuer_root_sha256": "7bb647a62aeeac88bf257aa522d01ffea395e0ab45c73f93f65654ec38f25a06",
+      "serial": "9bd440751e4623e9eb60fc2c6a9534c7",
+      "not_before": "2024-07-31T00:00:00Z",
+      "not_after": "2034-07-30T23:59:59Z",
+      "aia_url": "http://crt.sectigo.com/SSL2BUYEMEARSADomainValidationSecureServerCA.crt",
+      "fetched": "2026-12-08",
+      "hosts": ["maps.burlingtonvt.gov"],
+      "reason": "maps.burlingtonvt.gov (the City of Burlington's ArcGIS server) sends only its leaf certificate, CN=*.burlingtonvt.gov (valid 2026-11-02 to 2027-05-19, SHA-256 83d5412bb4d98fad65ba9c0020b80ef5e53bd4688cbf074138eee17c101ba04f), whose issuer is this CA; every refresh since 2026-12-07 about 19:00Z failed the read with \"tls at maps.burlingtonvt.gov\" (openssl s_client: verify return code 21, unable to verify the first certificate). The leaf's Authority Key Identifier equals this certificate's Subject Key Identifier (81:59:48:c9:ba:e5:00:6f:df:b7:ff:50:c5:ab:ef:dd:e6:e4:ae:90) and its signature verifies with this certificate's key.",
+      "sources": ["vt-advisories (the City of Burlington's BTV_Beach_Status layer)"]
+    }
+  ]
+}
