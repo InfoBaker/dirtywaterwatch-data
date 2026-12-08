@@ -183,6 +183,46 @@ def test_truncated_or_empty_answer_is_no_evidence_a_site_left(tmp_path, answer):
     assert '_left_map_at' not in site and state['missing_since'] == {}
 
 
+def overflowing_at_t0(path):
+    first = full()
+    site_attrs(first, 'CSO32').update(status='1', updatetime='2026-12-07 12:40:00')
+    AK.run(first, T0, path)
+
+
+@pytest.mark.parametrize('answer', ['truncated', 'empty'])
+def test_degraded_answer_omitting_an_active_site_stamps_no_left_layer_at(tmp_path, answer):
+    """Review P2 (2026-12-08): a truncated or empty answer is no evidence the overflowing site left the layer, so its
+    ongoing record gets no left_layer_at from it; the next complete answer without the site stamps that poll's time."""
+    path = tmp_path / 'akron.json'
+    overflowing_at_t0(path)
+    doc = without(full(), 'CSO32')
+    if answer == 'empty':
+        doc['features'] = []
+    else:
+        doc['exceededTransferLimit'] = True
+    (r,), meta = AK.run(doc, T1, path)
+    assert meta['poll']['incomplete'] is True
+    assert r['status'] == 'ongoing' and r['ended_at'] is None and 'left_layer_at' not in r['raw']
+    assert 'left_layer_at' not in json.loads(path.read_text())['events'][r['source_record_id']]
+    (r,), meta = AK.run(without(full(), 'CSO32'), T1_1H, path)
+    assert r['raw']['left_layer_at'] == T1_1H and r['status'] == 'ongoing' and r['ended_at'] is None
+    assert json.loads(path.read_text())['missing_since'] == {'cso32': T1_1H}
+
+
+def test_missing_geometry_answer_still_stamps_an_absent_active_site(tmp_path):
+    """An answer whose rows lack geometry still lists every site it has, so a site it omits is absent: the poll is
+    incomplete for the geometry, and the absence clock and left_layer_at start at that poll."""
+    path = tmp_path / 'akron.json'
+    overflowing_at_t0(path)
+    doc = without(full(), 'CSO32')
+    for feature in doc['features']:
+        feature.pop('geometry')
+    (r,), meta = AK.run(doc, T1, path)
+    assert meta['poll']['incomplete'] is True and meta['poll']['retained_missing_sites'] == ['cso32']
+    assert r['raw']['left_layer_at'] == T1 and r['status'] == 'ongoing' and r['ended_at'] is None
+    assert json.loads(path.read_text())['missing_since'] == {'cso32': T1}
+
+
 def test_degraded_geometry_still_fails_while_a_site_has_left(tmp_path):
     path = tmp_path / 'akron.json'
     AK.run(full(), T0, path)

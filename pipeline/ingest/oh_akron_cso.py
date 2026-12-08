@@ -86,7 +86,10 @@ def rows_of(doc: dict) -> list[dict]:
     return out
 
 
-def poll(state: dict, rows: list[dict], now: str) -> dict:
+def poll(state: dict, rows: list[dict], now: str, evidence: bool = True) -> dict:
+    """Open, continue and end map events from one answer. An open event whose site the answer leaves out gets
+    left_layer_at, and only from an answer that is evidence of absence (not truncated, not empty; see track_absence):
+    a degraded answer changes no event because of a site it omits."""
     evs, open_ = state.setdefault("events", {}), state.setdefault("open", {})
     counts = {"opened": 0, "continued": 0, "ended": 0}
     seen = set()
@@ -119,7 +122,7 @@ def poll(state: dict, rows: list[dict], now: str) -> dict:
         if st not in ev["statuses"]:
             ev["statuses"].append(st)
     for u in list(open_):
-        if u not in seen:
+        if evidence and u not in seen:
             evs[open_[u]].setdefault("left_layer_at", now)
     return counts
 
@@ -198,8 +201,10 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
         rows = rows_of(doc)
         saved = {site_key(r): r for r in state.get('last_sites', [])}
         truncated = bool(doc.get('exceededTransferLimit'))
-        missing, left = track_absence(state, saved, {site_key(r) for r in rows}, now,
-                                      evidence=bool(rows) and not truncated)
+        # A row without geometry still lists its site, so such an answer is evidence of absence; a truncated or
+        # empty one is not.
+        evidence = bool(rows) and not truncated
+        missing, left = track_absence(state, saved, {site_key(r) for r in rows}, now, evidence=evidence)
         degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
         for row in rows:
             key = site_key(row)
@@ -210,7 +215,7 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
                     merged[field] = saved.get(key, {}).get(field)
                     row[field] = merged[field]
             saved[key] = merged
-        counts = poll(state, rows, now)
+        counts = poll(state, rows, now, evidence=evidence)
         state['last_sites'] = list(saved.values())
         if left:
             print(f"{SOURCE_ID}: {len(left)} site(s) left the map (absent {LEFT_AFTER_HOURS} hours or more), "
