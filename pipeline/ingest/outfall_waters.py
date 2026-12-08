@@ -107,7 +107,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 from build import status as S
-from common import BUILD_DIR, DATA_DIR, dumps_plants, now_iso, read_json
+from common import BUILD_DIR, DATA_DIR, dumps_plants, now_iso, outfall_key, read_json
 from ingest import outfall_water_corrections as HAND
 from ingest import waters_from_nhd as N
 
@@ -1261,17 +1261,31 @@ def match_cso_row(mt: Matcher, name: str, o: dict, shared: Counter, diag: list, 
                  "water_match": o["water_match"], "coords_problem": o.get("coords_problem")})
 
 
+def shared_points(rows, echo: bool = False) -> Counter:
+    """How many outfalls of a permit share each point: (permit, latitude, longitude to four decimals) -> the number of
+    distinct outfalls there (common.outfall_key), which diagnose()'s `collapsed` flag reads. A copy of the same outfall
+    in another registry file at the same point is one outfall, not two: EPA's national row beside the state layer's row
+    that supersedes it (since the Indiana and Ohio builders keep the layers' own points, 2026-12-07, IDEM's point is
+    often EPA's to four decimals). echo: a point moved aside by an earlier run (echo_lat/echo_lon, lat null) counts as
+    the point ECHO gave."""
+    at: dict[tuple, set] = defaultdict(set)
+    for o in rows:
+        lat, lon = o.get("lat"), o.get("lon")
+        if lat is None and echo and o.get("echo_lat") is not None:
+            lat, lon = o["echo_lat"], o.get("echo_lon")
+        if lat is None or lon is None:
+            continue
+        at[(o["npdes_permit"], round(lat, 4), round(lon, 4))].add(outfall_key(o["npdes_permit"], o.get("outfall")))
+    return Counter({k: len(v) for k, v in at.items()})
+
+
 def run(dry_run: bool = False, offline: bool = False) -> dict:
     mt = Matcher(offline=offline)
     docs = {}
     for name in FILES:
         docs[name] = json.loads((DATA_DIR / name).read_text())
     rows = [(name, o) for name in FILES for o in docs[name]["outfalls"]]
-    shared = Counter((o["npdes_permit"], round(o["lat"], 4), round(o["lon"], 4)) for _, o in rows
-                     if o.get("lat") is not None and o.get("lon") is not None)
-    for _, o in rows:      # a point moved aside by an earlier run counts as the point ECHO gave
-        if o.get("echo_lat") is not None and o.get("lat") is None:
-            shared[(o["npdes_permit"], round(o["echo_lat"], 4), round(o["echo_lon"], 4))] += 1
+    shared = shared_points((o for _, o in rows), echo=True)
     diag, counts = [], defaultdict(Counter)
     for name, o in rows:
         match_cso_row(mt, name, o, shared, diag, counts)
@@ -1424,8 +1438,7 @@ def _run_state(states, dry_run: bool, offline: bool) -> dict:
     docs = {n: json.loads((DATA_DIR / n).read_text()) for n in names}
     counts, diag = defaultdict(Counter), []
     cso = [(n, o) for n in names if n != PLANTS_FILE for o in docs[n]["outfalls"] if (o.get("state") or "").upper() in states]
-    shared = Counter((o["npdes_permit"], round(o["lat"], 4), round(o["lon"], 4)) for _, o in cso
-                     if o.get("lat") is not None and o.get("lon") is not None)
+    shared = shared_points(o for _, o in cso)
     for n, o in cso:
         counts[o["state"]][f"rows in {n}"] += 1
         match_cso_row(mt, n, o, shared, diag, counts, state_build=True)

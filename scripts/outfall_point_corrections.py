@@ -13,7 +13,7 @@ files on disk, re-ties a moved row's water (ingest.outfall_waters.match_cso_row,
 and --check verifies every promised field. pipeline/tests/test_outfall_point_corrections.py runs the check on the files
 as committed. The pattern is scripts/cso_coord_corrections.py's: EPA's own value stays on the row (epa_lat/epa_lon,
 epa_reach_id), the row cites its source (coords_note, coords_source), and the source's precision is kept (registry
-outfalls are not rounded; the Indiana file's own three-decimal rule aside, 2 below).
+outfalls are not rounded; data/outfalls-in.json was rounded to three decimals until 2026-12-07, 2 below).
 
 1. SIGN: EPA gives the longitude with its sign flipped (a point in Asia for an outfall in Ohio or Kentucky). The
    corrected point is EPA's with the sign of the longitude reversed. A rebuild meets EPA's row in one of two shapes:
@@ -21,9 +21,9 @@ outfalls are not rounded; the Indiana file's own three-decimal rule aside, 2 bel
    null with EPA's point set aside in echo_lat/echo_lon and coords_problem saying why; both are corrected, when EPA's
    reach for the point is the one recorded (kept in epa_reach_id, which --check requires).
 2. FEATURE: an Indiana outfall IDEM's CSO outfall layer lists without a point, and EPA's ICIS gives a point for the same
-   permit feature (EPA's discharge-point file, data/outfalls-plants-us.json): that point, cited, at three decimals
-   (scripts/build_in_outfalls.py rounds every point of data/outfalls-in.json so, EPA's included: Indiana review
-   2026-11-14 P1-5; coords_source gives EPA's full value). The point is used only while EPA's row still holds it: one
+   permit feature (EPA's discharge-point file, data/outfalls-plants-us.json): that point, cited, at EPA's precision
+   (decision 57; three decimals until 2026-12-07, when scripts/build_in_outfalls.py rounded every point of
+   data/outfalls-in.json: Indiana review 2026-11-14 P1-5). The point is used only while EPA's row still holds it: one
    row for the permit and feature in data/outfalls-plants-us.json, at the recorded full-precision point, coords_from
    permitted_feature; otherwise a builder stops and --check fails (review 2026-11-15).
 3. NO_POINT: an Indiana outfall no source places: no point, and no_point_reason says what was searched.
@@ -104,19 +104,19 @@ EVIDENCE = DATA / "outfalls-plants-us.json"
 # EVIDENCE must still hold them (checked before the point is used, by the builders and --check alike)
 FEATURE = {
     ("outfalls-in.json", "IN0023183", "005"): (
-        (39.726, -86.19), "EPA permitted feature (IDEM's layer gives no point)",
+        (39.726167, -86.190389), "EPA permitted feature (IDEM's layer gives no point)",
         "IDEM's layer lists outfall 005 ('CSO', Active, Treated CSO) without a point, and EPA's CSO inventory does not "
         "list it; EPA's ICIS gives the permit's feature 005 its own point (EPA's discharge-point file, the Belmont "
-        "plant's outfall to the West Fork White River), used here at three decimals, as every point of this file is",
+        "plant's outfall to the West Fork White River), used here as EPA gives it",
         {"name": IDEM_LAYER + ", OBJECTID 383; " + DISCHARGE_POINTS + ": 39.726167, -86.190389",
          "url": "https://echo.epa.gov/detailed-facility-report?fid=110011829129", "read_at": READ},
         ((39.726167, -86.190389), "permitted_feature")),
     ("outfalls-in.json", "IN0032191", "001"): (
-        (41.078, -85.098), "EPA permitted feature (IDEM's layer gives no point)",
+        (41.0775, -85.097778), "EPA permitted feature (IDEM's layer gives no point)",
         "IDEM's layer lists outfall 001 ('CSO - EPA requested 5/2005', Active, Untreated CSO) without a point, and EPA's "
         "CSO inventory does not list it; EPA's ICIS gives the permit's feature 001 its own point, and that feature "
         "carries the limit set 'CSO - EPA requested 05/2005' beside the plant's main outfall (EPA's discharge-point "
-        "file; " + OUTFALL_LAYER + ": the same point), used here at three decimals, as every point of this file is",
+        "file; " + OUTFALL_LAYER + ": the same point), used here as EPA gives it",
         {"name": IDEM_LAYER + ", OBJECTID 238; " + DISCHARGE_POINTS + ": 41.0775, -85.097778; " + OUTFALL_LAYER,
          "url": "https://echo.epa.gov/detailed-facility-report?fid=110009390756", "read_at": READ},
         ((41.0775, -85.097778), "permitted_feature")),
@@ -552,8 +552,7 @@ def retie(name: str, doc: dict, rows: list[dict], offline: bool = False) -> None
     for st in sorted({o["state"] for o in rows}):
         mt = ow.Matcher(offline=offline, states=[st])
         mine = [o for o in doc["outfalls"] if o.get("state") == st]
-        shared = Counter((o["npdes_permit"], round(o["lat"], 4), round(o["lon"], 4)) for o in mine
-                         if o.get("lat") is not None and o.get("lon") is not None)
+        shared = ow.shared_points(mine)
         for o in rows:
             if o["state"] == st:
                 ow.match_cso_row(mt, name, o, shared, [], defaultdict(Counter), state_build=True)

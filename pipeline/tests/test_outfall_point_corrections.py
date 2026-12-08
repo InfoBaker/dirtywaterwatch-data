@@ -27,7 +27,8 @@ NO_POINT = [("IN0020001", "102"), ("IN0020133", "002"), ("IN0020133", "005"), ("
 FILE = {OH: "outfalls-us.json", KY: "outfalls-ky.json", BELMONT: "outfalls-in.json", FORT_WAYNE: "outfalls-in.json",
         **{k: "outfalls-in.json" for k in NO_POINT}}
 EPA = {OH: (41.574444, 83.994722), KY: (38.644, 83.834)}
-FIXED = {OH: (41.574444, -83.994722), KY: (38.644, -83.834), BELMONT: (39.726, -86.19), FORT_WAYNE: (41.078, -85.098)}
+FIXED = {OH: (41.574444, -83.994722), KY: (38.644, -83.834), BELMONT: (39.726167, -86.190389),
+         FORT_WAYNE: (41.0775, -85.097778)}
 # EPA's discharge-point file's own values for the two Indiana features (data/outfalls-plants-us.json)
 ICIS = {BELMONT: (39.726167, -86.190389), FORT_WAYNE: (41.0775, -85.097778)}
 
@@ -103,9 +104,9 @@ def test_delta_014_lies_among_the_permits_other_outfalls_and_epas_wrong_reach_is
 @pytest.mark.parametrize("key", [BELMONT, FORT_WAYNE])
 def test_an_indiana_outfall_idem_lists_without_a_point_has_epas_point_for_the_same_feature(committed, key):
     o = _row(committed, key)
-    # EPA's point for the same permit feature, at three decimals as every point of data/outfalls-in.json is
-    # (scripts/build_in_outfalls.py, Indiana review 2026-11-14 P1-5); the citation gives EPA's full value
-    assert (o["lat"], o["lon"]) == FIXED[key] == (round(ICIS[key][0], 3), round(ICIS[key][1], 3))
+    # EPA's point for the same permit feature, as EPA gives it (decision 57; three decimals, as every point of
+    # data/outfalls-in.json was, until 2026-12-07); the citation gives the same value
+    assert (o["lat"], o["lon"]) == FIXED[key] == ICIS[key]
     plant = next(r for r in json.loads((DATA / "outfalls-plants-us.json").read_text())["outfalls"]
                  if (r.get("npdes_permit"), r.get("outfall")) == key)
     assert (plant["lat"], plant["lon"]) == ICIS[key] and plant["coords_from"] == "permitted_feature"

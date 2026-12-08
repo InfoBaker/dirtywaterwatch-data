@@ -1,8 +1,8 @@
 """Ohio outfall rows that improve on EPA's (data/outfalls-oh.json): NEORSD's CSO alerts map layers.
 
 Usage: pipeline/.venv/bin/python -I scripts/build_oh_outfalls.py [LAYER4.json LAYER5.json]
-  The saved answers of NEORSD's layers 4 (metered outfalls) and 5 (the others), asked for the safe fields of
-  pipeline/ingest/oh_neorsd_cso.py (default: data/raw/oh-neorsd/q4.json and q5.json); the service is
+  The saved answers of NEORSD's layers 4 (metered outfalls) and 5 (the others), as pipeline/ingest/oh_neorsd_cso.py's
+  fetch() asks for them (every field; default: data/raw/oh-neorsd/q4.json and q5.json); the service is
   https://utility.arcgis.com/usrsvcs/servers/d1477ea79422426b90560e015ce2bad9/rest/services/Public/
   CSONotificationApp_PROD/MapServer.
 
@@ -15,6 +15,8 @@ rows replace EPA's for the same permit and outfall, and EPA's row stays in data/
   - outfall_name: the CSO number and NEORSD's location text, as NEORSD writes it, house numbers included (decision 57).
   - receiving_water_echo: NEORSD's receiving water ("Big Creek"); the water record is tied by the cloud batch
     (python -m ingest.outfall_waters --state OH), not here.
+  - lat/lon: NEORSD's point as the layer answers it (WGS84, every digit kept: decision 57, 2026-11-25; six decimals
+    until 2026-12-07). The row's id is the permit and the CSO number; nothing here is keyed on the point.
   - monitored: true for layer 4 (NEORSD meters it), false for layer 5 (NEORSD's model gives its overflows).
   - outfall_status "active (operator map)": the outfall is on NEORSD's map; not a statement that it overflows.
 Akron's layer is not used here: its site names ("CSO BASIN 12", "Rack 03") do not map to the permit's outfall
@@ -53,7 +55,7 @@ def build(docs: dict[int, dict], fetched_at: str) -> dict:
                    "monitored": LAYERS[lid] == "metered", "treatment_plant_area": a.get("WWTP"),
                    "control_measure": a.get("CONTROLMEASURE"), "public_access_area": a.get("PUBLICACCESSAREA"),
                    "ohio_epa_station": a.get("PERMITNUMBER"),
-                   "lat": round(a["_lat"], 6), "lon": round(a["_lon"], 6), "coords_from": "operator map layer",
+                   "lat": a["_lat"], "lon": a["_lon"], "coords_from": "operator map layer",
                    "outfall_kind": "cso", "country": "US", "source": "oh-neorsd-cso-notification-map",
                    "source_url": f"{SERVICE}/{lid}", "page_url": PAGE_URL, "source_record_id": a.get("OBJECTID"),
                    "fetched_at": fetched_at}
@@ -81,14 +83,26 @@ def build(docs: dict[int, dict], fetched_at: str) -> dict:
             "outfalls": rows}
 
 
+SOURCE_END = "named in supersedes"     # the end of build()'s own source sentence; the other cities' citations follow it
+
+
 def keep_other_cities(out: dict, previous: dict) -> dict:
-    """A NEORSD layer refresh must retain the other city registries in this file."""
-    out['outfalls'].extend(r for r in previous.get('outfalls', []) if r.get('npdes_permit') != PERMIT)
+    """A NEORSD layer refresh must retain the other city registries in this file: their rows, their notes, their
+    citations in `source` (the text after this builder's own sentence) and the file's `rule`, which covers every city
+    once other cities' rows are here (rebuild 2026-12-07: a refresh had dropped both)."""
+    others = [r for r in previous.get('outfalls', []) if r.get('npdes_permit') != PERMIT]
+    out['outfalls'].extend(others)
     out['outfalls'].sort(key=lambda r: (r['npdes_permit'], r['outfall']))
     out['count'] = len(out['outfalls'])
     out['paired_with_epa'] = sum(bool(r.get('supersedes')) for r in out['outfalls'])
     if previous.get('city_source_notes'):
         out['city_source_notes'] = previous['city_source_notes']
+    if others:
+        tail = str(previous.get('source') or '').split(SOURCE_END, 1)
+        if len(tail) == 2 and tail[1].strip() and out.get('source', '').endswith(SOURCE_END):
+            out['source'] += tail[1]
+        if previous.get('rule'):
+            out['rule'] = previous['rule']
     return out
 
 

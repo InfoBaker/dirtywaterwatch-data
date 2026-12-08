@@ -23,6 +23,9 @@ and outfall, and EPA's row stays in data/outfalls-us.json untouched, named in `s
   - outfall: the leading number of IDEM's CSO_Number ("002C -- CSO - Town Lake" is 002; the C marks a CSO and CP a
     treated or partly treated one, both dropped; another letter stays: "004Z", "11A"); "A38" (Indianapolis's lettered
     outfalls) stays as written.
+  - lat/lon: IDEM's map point as the layer answers it (WGS84, every digit kept: decision 57, 2026-11-25; the builder
+    rounded to three decimals, about 100 m, until 2026-12-07). Where IDEM gives no point, EPA's own feature point at
+    EPA's precision. The row's id is its permit and outfall number; nothing here is keyed on the point.
   - A point with no geometry (136 on 2026-11-14, 131 of them Inactive) is no row: listed under no_point, and EPA's row
     for it, if any, stays.
   - outfall_name: IDEM's text after "--", as IDEM writes it, house numbers included (decision 57, 2026-11-25).
@@ -35,7 +38,9 @@ and outfall, and EPA's row stays in data/outfalls-us.json untouched, named in `s
   - receiving_water_echo: IDEM's Receiving_Stream; downstream_waters: the chain IDEM gives. The water record is tied by
     the cloud batch (python -m ingest.outfall_waters --state IN), not here; until it runs, EPA's tie for the same
     outfall (water_slug, water_name, water_kind) is carried when IDEM's point lies within CARRY_TIE_M (500 m) of EPA's,
-    so no outfall loses the water EPA's row gave it (match "carried from EPA's row").
+    so no outfall loses the water EPA's row gave it (match "carried from EPA's row"). Only scripts/match_outfalls.py's
+    tie is carried (epas_own_tie): the water batch keeps a carried tie as that script's, and a tie the batch itself
+    gave EPA's row is not one (it ties IDEM's row on its own).
   - County names are kept as IDEM writes them; the clock of a record at the outfall is its county's
     (zones.indiana_zone).
 EPA's open rows that IDEM's layer lacks keep EPA's rows (listed under epa_not_in_state_layer).
@@ -92,6 +97,14 @@ def names_agree(row: dict, e: dict) -> bool:
     EPA's tie carried (review 2026-11-14 P1-3: IDEM's Little River is not EPA's tie, the Wabash River)."""
     idem = _name_key(row.get("receiving_water_echo"))
     return bool(idem) and idem == _name_key(e.get("water_name"))
+
+
+def epas_own_tie(e: dict) -> bool:
+    """EPA's row holds scripts/match_outfalls.py's tie (water_matched_by absent or naming that script). A tie
+    ingest.outfall_waters gave EPA's row (the water batch of 2026-11-15 on) is not carried: the batch keeps every carried
+    tie as match_outfalls.py's, which would credit that script with it (rebuild 2026-12-07: four rows, at Portland,
+    Ligonier and Kokomo, carried a name-only tie of the batch's), and the batch ties IDEM's own row instead."""
+    return str(e.get("water_matched_by") or "scripts/match_outfalls").startswith("scripts/match_outfalls")
 
 
 def sanitize(doc: dict) -> dict:
@@ -179,8 +192,8 @@ def build(doc: dict, epa_rows: list[dict], fetched_at: str) -> dict:
                "county": _clean(a.get("County")), "basin": _clean(a.get("Basin")),
                "sub_basin": _clean(a.get("Sub_Basin")), "watershed": _clean(a.get("Watershed")),
                "wastewater_type": _clean(a.get("Wastewater_Type")),
-               "lat": round(float(g["y"]), 3) if has_point else None,
-               "lon": round(float(g["x"]), 3) if has_point else None,
+               "lat": float(g["y"]) if has_point else None,
+               "lon": float(g["x"]) if has_point else None,
                "coords_from": "state outfall layer" if has_point else None, "outfall_kind": kind(a), "country": "US",
                "source": SOURCE_ID, "source_url": LAYER, "page_url": PAGE_URL,
                "source_record_id": a.get("OBJECTID"), "idem_agency_interest_id": a.get("Agency_Interest_ID"),
@@ -199,12 +212,12 @@ def build(doc: dict, epa_rows: list[dict], fetched_at: str) -> dict:
                 # IDEM's status still decides (an Inactive row closes EPA's open one: review 2026-11-14 P1-4); the
                 # point is EPA's only where EPA gives the outfall's own feature point, never the plant's
                 if e.get("coords_from") == "permitted_feature" and e.get("lat") is not None:
-                    row.update(lat=round(float(e["lat"]), 3), lon=round(float(e["lon"]), 3),
+                    row.update(lat=float(e["lat"]), lon=float(e["lon"]),
                                coords_from="EPA permitted feature (IDEM's layer gives no point)")
                 else:
                     row["point_note"] = "neither IDEM's layer nor EPA's inventory gives this outfall's own point"
             d = _metres(row["lat"], row["lon"], e.get("lat"), e.get("lon"))
-            if e.get("water_slug") and d is not None and d <= CARRY_TIE_M and names_agree(row, e):
+            if e.get("water_slug") and d is not None and d <= CARRY_TIE_M and names_agree(row, e) and epas_own_tie(e):
                 row.update(water_slug=e["water_slug"], water_name=e.get("water_name"), water_kind=e.get("water_kind"),
                            match="carried from EPA's row",
                            water_match=(f"EPA's tie for this outfall (data/outfalls-us.json, {e.get('match')}), carried: "

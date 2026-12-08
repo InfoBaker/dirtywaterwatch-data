@@ -218,7 +218,9 @@ def test_the_committed_outfall_file_is_the_registrys_indiana_layer():
     row = next(r for r in doc["outfalls"] if r.get("supersedes"))
     assert reg[C.outfall_key(row["npdes_permit"], row["outfall"])]["_file"] == "data/outfalls-in.json"
     assert all(abs(r["lat"] - 39.8) < 2.2 and -88.2 < r["lon"] < -84.7 for r in doc["outfalls"] if r["lat"] is not None)
-    assert all(r["lat"] == round(r["lat"], 3) and r["lon"] == round(r["lon"], 3) for r in doc["outfalls"] if r["lat"])
+    # IDEM's points as the layer gives them (decision 57; three decimals until 2026-12-07): nearly every point has more
+    placed = [r for r in doc["outfalls"] if r["lat"] is not None and r.get("coords_from") == "state outfall layer"]
+    assert sum(r["lat"] != round(r["lat"], 3) or r["lon"] != round(r["lon"], 3) for r in placed) > 0.95 * len(placed)
     assert not [r for r in doc["outfalls"] if r.get("coords_from") == "facility"]
 
 
@@ -655,9 +657,48 @@ def test_epas_tie_is_carried_only_onto_the_same_named_water_and_epas_plant_point
     by = {r["outfall"]: r for r in B.build(doc, epa, "2026-11-14T00:00:00Z")["outfalls"]}
     assert "water_slug" not in by["002"]                       # Little Example River is not the Example River
     assert by["003"]["water_slug"] == "example-river-in"
-    assert by["004"]["outfall_status"].startswith("CLS") and by["004"]["lat"] == 40.001  # EPA's own feature point
+    # a tie the water batch gave EPA's row is not carried (the batch would keep it as match_outfalls.py's): only that
+    # script's own (rebuild 2026-12-07)
+    for by_whom, carried in ((None, True), ("scripts/match_outfalls.py (2026-11-01)", True),
+                             ("ingest.outfall_waters (2026-11-15)", False)):
+        e = [dict(tie, outfall="003", **({"water_matched_by": by_whom} if by_whom else {}))]
+        row = next(r for r in B.build(doc, e, "2026-11-14T00:00:00Z")["outfalls"] if r["outfall"] == "003")
+        assert (row.get("water_slug") == "example-river-in") is carried and B.epas_own_tie(e[0]) is carried
+    assert by["004"]["outfall_status"].startswith("CLS") and by["004"]["lat"] == 40.0005  # EPA's own feature point
     assert by["006"]["lat"] is None and "own point" in by["006"]["point_note"]           # EPA's plant point withheld
     assert by["005"]["lat"] is None and by["005"]["source"] == "fed-echo-national-cso-inventory"
+
+
+def test_idems_points_are_kept_as_the_layer_gives_them_and_the_ids_do_not_depend_on_them():
+    """Decision 57: the point at IDEM's (and EPA's) precision; the ids (permit and outfall number) and the rows are the
+    ones the three-decimal builder wrote from the same answer (synthetic permits and points)."""
+    B = _script("build_in_outfalls")
+
+    def layer(r=None):
+        f = (lambda v: v) if r is None else (lambda v: round(v, r))
+        return {"features": [_idem(1, "IN0000009", "002C -- CSO - Example Ave", "Active", f(40.1234567), f(-86.6543219)),
+                             _idem(2, "IN0000009", "003C -- CSO", "Active", f(40.12349999999998), f(-86.65450000000001)),
+                             _idem(3, "IN0000009", "003C -- CSO - second point", "Inactive", f(40.1239), f(-86.6551)),
+                             _idem(4, "IN0000009", "004C -- CSO", "Active, Discharge Prohibited", lat=None),
+                             _idem(5, "IN0000010", "A38 -- CSO", "Active", f(39.7684123), f(-86.1581321))]}
+    epa = [{"npdes_permit": "IN0000009", "state": "IN", "outfall": "004", "outfall_status": "CSO", "lat": 40.126789,
+            "lon": -86.659876, "coords_from": "permitted_feature"},
+           {"npdes_permit": "IN0000009", "state": "IN", "outfall": "007", "outfall_status": "CSO", "coords_from": "facility",
+            "lat": 40.2, "lon": -86.7}]
+    full, rounded = B.build(layer(), epa, "2026-12-07T00:00:00Z"), B.build(layer(3), epa, "2026-12-07T00:00:00Z")
+    ids = [(r["npdes_permit"], r["outfall"], r.get("source_record_id")) for r in full["outfalls"]]
+    assert ids == [(r["npdes_permit"], r["outfall"], r.get("source_record_id")) for r in rounded["outfalls"]]
+    assert ids == [("IN0000009", "002", 1), ("IN0000009", "003", 2), ("IN0000009", "003", 3), ("IN0000009", "004", 4),
+                   ("IN0000009", "007", None), ("IN0000010", "A38", 5)]
+    by = {(r["outfall"], r.get("source_record_id")): r for r in full["outfalls"]}
+    assert (by[("002", 1)]["lat"], by[("002", 1)]["lon"]) == (40.1234567, -86.6543219)
+    assert (by[("003", 2)]["lat"], by[("003", 2)]["lon"]) == (40.12349999999998, -86.65450000000001)
+    assert (by[("A38", 5)]["lat"], by[("A38", 5)]["lon"]) == (39.7684123, -86.1581321)
+    assert (by[("004", 4)]["lat"], by[("004", 4)]["lon"]) == (40.126789, -86.659876)      # EPA's feature point, as EPA gives it
+    assert by[("007", None)]["lat"] is None                                                # never EPA's plant point
+    # everything but the points is what the three-decimal builder wrote from the same answer
+    strip = [{k: v for k, v in r.items() if k not in ("lat", "lon")} for r in full["outfalls"]]
+    assert strip == [{k: v for k, v in r.items() if k not in ("lat", "lon")} for r in rounded["outfalls"]]
 
 
 def test_the_saved_layer_answer_is_sanitized_before_it_is_written():
