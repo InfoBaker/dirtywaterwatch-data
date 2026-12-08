@@ -27,7 +27,7 @@ from export import csv as CSV  # noqa: E402
 
 # The classes of technical wording a public source name must not carry.
 TECHNICAL = [
-    ("file name", re.compile(r"\.(?:xlsx|xls|txt|csv|json|geojson|zip|kml|kmz|xml|shp|mdb|accdb)\b", re.I)),
+    ("file name", re.compile(r"\.(?:xlsx|xls|txt|csv|json|geojson|zip|kml|kmz|xml|shp|mdb|accdb|pdf|docx?|pptx?)\b", re.I)),
     ("underscore-joined token", re.compile(r"\b\w*[A-Za-z0-9]_[A-Za-z0-9]\w*\b")),
     # a Socrata dataset id is two four-character groups of lower-case letters and digits ("stgj-u72u"); a year range
     # ("2016-2021") or a word pair ("real-time") is not one
@@ -36,7 +36,9 @@ TECHNICAL = [
         r"\b(?:API|APIs|RSS|JSON|GeoJSON|XLSX|CSV|XML|FeatureServer|MapServer|ImageServer|ArcGIS|Socrata|WordPress|"
         r"feature services?|map services?|feature layers?|layers?|flat files?|data files?|endpoints?|web services?|"
         r"Google Sheets?|rows?|nodes?|exports?)\b", re.I)),
-    ("access-method word", re.compile(r"\bREST\b")),            # upper case only: "the rest" is a word
+    ("access-method word", re.compile(r"\bREST\b")),
+    # an item or layer id ("b571208f08fc4e5a992073275f3b2ba0") or a GUID
+    ("item id", re.compile(r"\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)),            # upper case only: "the rest" is a word
     ("web address", re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:gov|com|org|us|net|edu)\b", re.I)),
     # a code name such as a service's method ("getBeaches"): lower case, then a capital
     ("code identifier", re.compile(r"\b[a-z]+[A-Z]\w*\b")),
@@ -55,14 +57,6 @@ ALLOWED = {
     "ePermitting": "the South Carolina Department of Environmental Services' own name for the ePermitting system that "
                    "lists wastewater overflows",
 }
-
-# A row renamed on another branch, so the two branches do not conflict: checked by its new name once that branch is
-# merged (fix/chart-source-names renames it "District of Columbia Potomac Interceptor response site"). Only this exact
-# old text is passed over.
-RENAMED_ELSEWHERE = {
-    "dc-potomacinterceptor-dc-gov": "potomacinterceptor.dc.gov (DC Government Hub site for the PI response)",
-}
-
 
 def technical(name: str | None) -> list[str]:
     """The technical words a source name shows a reader, as (class, text) strings; [] for a public name."""
@@ -136,8 +130,6 @@ def test_every_registry_name_is_a_public_name(registry):
     bad = {}
     for rid, row in sorted(registry.items()):
         name = row.get("name")
-        if RENAMED_ELSEWHERE.get(rid) == name:
-            continue
         if technical(name):
             bad[rid] = (name, technical(name))
     assert not bad, f"{len(bad)} source name(s) a reader would see carry technical words: {bad}"
@@ -157,7 +149,7 @@ def test_every_feed_label_is_a_public_name(registry):
     feeds = [f for f in feeds if f["registry_ids"]]
     labels = CSV.source_labels([], feeds, list(registry.values()))
     bad = {sid: (lab, technical(lab)) for sid, lab in labels.items()
-           if technical(lab) and RENAMED_ELSEWHERE.get(sid) != (registry.get(sid) or {}).get("name")}
+           if technical(lab)}
     assert not bad
     assert all(labels.get(f["source_id"]) for f in feeds)
 
