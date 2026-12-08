@@ -75,6 +75,32 @@ def test_an_unnamed_source_is_never_its_id():
     assert C.source_name("zz-nameless") != "zz-nameless"
 
 
+@pytest.mark.parametrize("authority", [
+    "Example Utility (sub-agent notes)",          # working-note words, cut out of their parentheses first
+    "Example Utility (see docs/notes.md)",
+    "Example Utility (zz-quiet)",                 # the source id itself as the aside
+    "zz-quiet",                                   # the source id as the whole authority
+    "Example Utility (other-feed-id)",            # another id-shaped token
+])
+def test_an_authority_aside_with_internal_text_or_an_id_leaves_the_source_unnamed(authority):
+    names = C.public_source_names({"zz-quiet": []}, {}, [{"source_id": "zz-quiet", "authority": authority}])
+    assert names == {"zz-quiet": ""}
+    assert C.source_name("zz-quiet", names) == C.UNNAMED_SOURCE
+
+
+def test_a_registry_name_shaped_like_an_id_leaves_the_source_unnamed():
+    reg = {"zz-a": _row("zz-a", "zz-a-feed"), "zz-b": _row("zz-b", "overflow notices"),
+           "zz-c": _row("zz-c", "Example County overflow notices")}
+    names = C.public_source_names({"zz-a": ["zz-a"], "zz-b": ["zz-b"], "zz-c": ["zz-c"]}, reg)
+    assert names == {"zz-a": "", "zz-b": "", "zz-c": "Example County overflow notices"}
+
+
+def test_a_registry_name_without_an_id_is_not_dropped_for_the_aside_rule():
+    # the working-note check is for the authority aside only; a registry name keeps the site's rule (public_text)
+    reg = {"zz-d": _row("zz-d", "Example Open Data portal (data.example.gov)")}
+    assert C.public_source_names({"zz-d": ["zz-d"]}, reg) == {"zz-d": "Example Open Data portal"}
+
+
 def test_a_state_chart_is_named_by_the_state_name():
     """The site prints a chart file's name in every chart's description (ChartSet.astro aria); "TX" was the name of
     45 state files."""

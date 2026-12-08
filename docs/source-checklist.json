@@ -47605,7 +47605,7 @@
  },
  {
   "id": "dc-potomacinterceptor-dc-gov",
-  "name": "potomacinterceptor.dc.gov (DC Government Hub site for the PI response)",
+  "name": "District of Columbia Potomac Interceptor response site",
   "jurisdiction": "DC",
   "operator": "DC Government (DCGIS/DOEE)",
   "operator_type": "state",

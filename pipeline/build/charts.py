@@ -171,11 +171,29 @@ def public_source_names(feeds: dict[str, list], registry: dict, events=()) -> di
     feed (export/csv.source_labels); "" where there is neither."""
     shown = csv_mod.source_labels([], [{"source_id": sid, "registry_ids": list(ids or [])} for sid, ids in feeds.items()],
                                   [r for r in registry.values() if isinstance(r, dict)])
+    shown = {sid: n for sid, n in shown.items() if publishable_name(sid, n)}
     need = {sid for sid in feeds if not (SOURCE_LABEL.get(sid) or shown.get(sid))}
     if need:                    # the authority aside, from the records of these sources only
         asides = csv_mod.source_labels([e for e in events if e.get("source_id") in need])
-        shown.update({sid: asides[sid] for sid in need if asides.get(sid)})
+        shown.update({sid: asides[sid] for sid in need if publishable_name(sid, asides.get(sid), aside=True)})
     return {sid: SOURCE_LABEL.get(sid) or shown.get(sid) or "" for sid in feeds}
+
+
+# an id's shape (lower-case words joined by hyphens, underscores or dots, no space): never a public name
+_ID_SHAPED = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)+")
+
+
+def publishable_name(sid: str, name: str | None, aside: bool = False) -> bool:
+    """A name taken from the registry or the records' authority aside may be printed: not blank, not the source id or
+    any id-shaped token, and carrying a capital letter (a proper name; what is left of an aside public_text emptied,
+    such as "see", is not one). An authority aside must also carry no working-note words (export/csv._INTERNAL): it is
+    cut out of its parentheses before public_text sees it, so its internal-aside filter cannot catch it there (Luna
+    2026-12-08 P2). Registry names keep the site's own rule (public_text) and are renamed in data/sources, not here.
+    Otherwise the source counts as unnamed: "a public source", the build's warning and charts/index.json."""
+    n = (name or "").strip()
+    if not n or n.lower() == sid.lower() or _ID_SHAPED.fullmatch(n) or n == n.lower():
+        return False
+    return not (aside and csv_mod._INTERNAL.search(n))
 
 
 def source_name(sid: str, names: dict | None = None) -> str:
