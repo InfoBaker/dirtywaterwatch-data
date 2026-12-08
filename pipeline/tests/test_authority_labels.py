@@ -135,3 +135,55 @@ def test_the_status_build_reads_the_label_for_words_only():
     rec = common.event(source_id=RI.SOURCE_ID, source_record_id="53", event_type="hab_advisory", authority=OLD[RI])
     assert S.record_hash(rec) != S.record_hash({**rec, "authority": NEW[RI]})
     assert rec["event_id"] == {**rec, "authority": NEW[RI]}["event_id"] == "ri-dem-cyano:53"
+
+
+# ---------------------------------------------------------------- New Hampshire's permittees (ingest/nh_permittees.py)
+# The four permittees' labels named the medium ("History of CSO Occurrences PDF", "CSO Discharge Notification page",
+# "CSO page, monthly summary table", "... Overflows page"); they now name each publication as its permittee titles it.
+
+from ingest import nh_permittees as NH  # noqa: E402
+
+NH_OLD = {"nashua": "City of Nashua Wastewater Department (History of CSO Occurrences PDF)",
+          "manchester": "City of Manchester EPD (CSO Discharge Notification page)",
+          "portsmouth": "City of Portsmouth DPW (CSO page, monthly summary table)",
+          "exeter": "Town of Exeter DPW (Combined Sewer & Sanitary Sewer Overflows page)"}
+NH_NEW = {"nashua": "City of Nashua Wastewater Department (History of CSO Occurrences)",
+          "manchester": "City of Manchester EPD (CSO Discharge Notification)",
+          "portsmouth": "City of Portsmouth DPW (Summary of Combined Sewer Overflow Events)",
+          "exeter": "Town of Exeter DPW (Combined Sewer & Sanitary Sewer Overflows)"}
+T = "2026-12-08T12:00:00Z"
+
+
+def test_nh_labels_name_each_permittees_publication():
+    assert {k: p["authority"] for k, p in NH.PERMITTEES.items()} == NH_NEW
+    for label in NH_NEW.values():
+        assert technical(label) == [] and ACCESS_WORDS.findall(label) == []
+    assert all(ACCESS_WORDS.findall(label) for label in NH_OLD.values())
+
+
+def test_nh_every_record_kept_or_read_takes_its_permittees_label_and_keeps_its_id():
+    """A permittee read today, one whose read failed (all its records kept) and Nashua's rows the PDF no longer lists:
+    every record carries its permittee's current label; the ids and the rest of each record are as saved."""
+    def rec(key, rid, label):
+        return {**NH._ev(key, rid, event_type="cso", status="ended", started_at="2026-08-03T00:00:00-04:00",
+                         raw={"row": rid}), "authority": label}
+    prev = [rec("nashua", "2014-06-01:006", NH_OLD["nashua"]), rec("portsmouth", "2026-07:010A", NH_OLD["portsmouth"]),
+            rec("exeter", "cso:2026-05-01", NH_OLD["exeter"])]
+    new = {"nashua": [NH._ev("nashua", "2026-08-03:004", event_type="cso", status="ended",
+                             started_at="2026-08-03T00:00:00-04:00", raw={"row": "x"})],
+           "exeter": [NH._ev("exeter", "cso:2026-05-01", event_type="cso", status="ended",
+                             started_at="2026-05-01T00:00:00-04:00", raw={"row": "y"})]}
+    saved = json.loads(json.dumps(prev))
+    records, meta = NH.assemble({"ok": True, "records": prev, "meta": {}}, new, {"portsmouth": "HTTP 503"}, T)
+    by = {r["event_id"]: r for r in records}
+    assert sorted(by) == ["nh-permittees:exeter:cso:2026-05-01", "nh-permittees:nashua:2014-06-01:006",
+                          "nh-permittees:nashua:2026-08-03:004", "nh-permittees:portsmouth:2026-07:010A"]
+    assert {r["event_id"]: r["authority"] for r in records} == {
+        e: NH_NEW[e.split(":")[1]] for e in by}
+    for old in saved:
+        if old["event_id"] == "nh-permittees:exeter:cso:2026-05-01":
+            continue                                   # read again today: the new record replaces it
+        got = by[old["event_id"]]
+        assert {k: v for k, v in got.items() if k not in ("authority", "raw")} == \
+            {k: v for k, v in old.items() if k not in ("authority", "raw")}
+    assert meta["partial_failures"]["portsmouth"]["event_id_prefix"] == "nh-permittees:portsmouth:"
