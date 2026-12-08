@@ -134,6 +134,9 @@ CLOCK = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\.?$|^(\d{1,2}):(\d{
 DATE = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 NUMBER = re.compile(r"^-?\d[\d,]*(?:\.\d+)?$")
 DECIMAL_PAIR = re.compile(r"^\s*\(?\s*(-?\d{1,3}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)\s*\)?\s*$")
+# the form's map pin then the address it shows ("36.2779,-86.6239 101 Wilmington Ct." or "35.45,-86.78 401 Woodside Ave,
+# Lewisburg, TN 37091, USA"): the pair is read as written and the address is left in location_as_written
+DECIMAL_PAIR_THEN_TEXT = re.compile(r"^\s*\(?\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*\)?[\s,]+(?=.*[A-Za-z])\S")
 DMS = re.compile(r"(\d{1,3})\s*[°d]\s*(\d{1,2})\s*['m]\s*(\d{1,2}(?:\.\d+)?)?\s*(?:\"|''|s)?\s*([NSEW])?", re.I)
 # Tennessee's extent with a margin of about 5 km: a quick first test before the county outlines (point_problem)
 TN_BOX = (34.93, -90.36, 36.73, -81.60)
@@ -289,6 +292,17 @@ def without_staff_notes(ev: dict) -> dict:
     return out
 
 
+def with_point_read_again(ev: dict) -> dict:
+    """An event saved with no point whose Location read_point now reads (a reader before 2026-12-08 refused the map pin
+    followed by its address): the point as read_point gives it; any other event as it was."""
+    if ev.get("lat") is not None or not isinstance(ev.get("location_as_written"), str):
+        return ev
+    pt, why = read_point(ev["location_as_written"])
+    if not pt:
+        return ev
+    return {**ev, "lat": pt[0], "lon": pt[1], "point_form": pt[2], "point_problem": point_problem(pt[0], pt[1])}
+
+
 def _one(answers: dict, key: str) -> str | None:
     v = answers.get(key) or []
     v = [x for x in v if x != "NONE PROVIDED"]
@@ -357,14 +371,15 @@ def clock(text: str | None) -> str | None:
 
 def read_point(text: str | None) -> tuple[tuple[float, float, str] | None, str | None]:
     """((lat, lon, form), None) for the form's Location as decimal degrees, or (None, why): a decimal pair "lat,lon"
-    ("decimal"), or degrees, minutes and seconds with N/S and E/W ("dms"; west and south negative). The pair is taken in
+    ("decimal"; also a comma pair followed by the address the form's map shows, "decimal" too, the text kept as written),
+    or degrees, minutes and seconds with N/S and E/W ("dms"; west and south negative). The pair is taken in
     the form's own order (latitude first) and never repaired: no sign added, no axes swapped, no minutes of 60 or more
     carried into the degree; a value out of range gives no point (and a point outside Tennessee is refused by
     point_problem)."""
     t = _norm(text)
     if not t:
         return None, "no Location given"
-    m = DECIMAL_PAIR.match(t)
+    m = DECIMAL_PAIR.match(t) or DECIMAL_PAIR_THEN_TEXT.match(t)
     if m:
         lat, lon = float(m.group(1)), float(m.group(2))
         if abs(lat) > 90 or abs(lon) > 180:
