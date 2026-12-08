@@ -154,9 +154,10 @@ def instant(v) -> datetime | None:
     return dt if dt.tzinfo else None
 
 
-def confirmed_departures(path: Path | None = None) -> dict[str, str]:
-    """{site key: absent since} from the committed list of removals a person confirmed (CONFIRMED_PATH); {} when there
-    is no list. A list this reader cannot read raises ValueError: run() then confirms nothing and says so."""
+def confirmed_departures(path: Path | None = None) -> dict[str, set]:
+    """{site key: every confirmed absent-since instant} from the committed list of removals a person confirmed
+    (CONFIRMED_PATH), in any order; {} when there is no list. A list this reader cannot read raises ValueError: run()
+    then confirms nothing and says so."""
     path = path or CONFIRMED_PATH
     if not path.exists():
         return {}
@@ -172,7 +173,7 @@ def confirmed_departures(path: Path | None = None) -> dict[str, str]:
                 or not str(e.get("checked") or "").strip() or not str(e.get("basis") or "").strip()):
             raise ValueError("A confirmed removal needs a site key, the absent-since time the log printed, the date "
                              "checked and what was checked.")
-        out[key] = since
+        out.setdefault(key, set()).add(instant(since))
     return out
 
 
@@ -184,9 +185,10 @@ def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bo
     answer is no evidence that a site is absent: it starts no clock and moves no site to left.
 
     When more than LEAVING_AT_ONCE_MAX absent sites have neither left nor a person's confirmation (`confirmed`, from
-    confirmed_departures: the site key and the absence it covers), each of them is held (state['held_for_check']): it
-    stays missing, however long, until it is back on the map or its absence is confirmed. `held` lists those still
-    unconfirmed. Their absence clocks keep running, so a confirmed site's _left_map_at is still its first absent poll."""
+    confirmed_departures: each site key with every absence confirmed for it), each of them is held
+    (state['held_for_check']): it stays missing, however long, until it is back on the map or its absence is confirmed.
+    `held` lists those still unconfirmed. Their absence clocks keep running, so a confirmed site's _left_map_at is still
+    its first absent poll."""
     since = state.setdefault("missing_since", {})
     hold = state.setdefault("held_for_check", {})
     confirmed = confirmed or {}
@@ -196,8 +198,8 @@ def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bo
     absent = sorted(saved.keys() - present)
 
     def checked(key):
-        a, b = instant(confirmed.get(key)), instant(since.get(key))
-        return a is not None and a == b
+        current = instant(since.get(key))
+        return current is not None and current in confirmed.get(key, ())
 
     if evidence:
         for key in absent:

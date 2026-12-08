@@ -211,6 +211,45 @@ def test_a_held_site_back_on_the_map_is_released_and_the_rest_stay_held(tmp_path
     assert json.loads(path.read_text())['held_for_check'] == {}
 
 
+@pytest.mark.parametrize('order', ['older first', 'newer first'])
+def test_every_confirmed_absence_of_a_site_counts_in_any_order(tmp_path, confirm, order):
+    """Review P2 (2026-12-08): a site confirmed for an earlier absence and again for the current one is released by
+    the current confirmation whichever entry the list gives first."""
+    path = tmp_path / 'akron.json'
+    AK.run(full(), T0, path)
+    AK.run(without(full(), *FIVE), T1, path)
+    pairs = [(k, since) for k in FIVE_KEYS for since in ('2026-11-30T09:00:00Z', T1)]
+    if order == 'newer first':
+        pairs = [(k, since) for k in FIVE_KEYS for since in (T1, '2026-11-30T09:00:00Z')]
+    confirm({}, raw={'confirmed': [{'site': k, 'absent_since': since, 'checked': '2026-12-08',
+                                    'basis': 'The map and the city page read.'} for k, since in pairs]})
+    assert AK.confirmed_departures()['cso32'] == {AK.instant(T1), AK.instant('2026-11-30T09:00:00Z')}
+    _, meta = AK.run(without(full(), *FIVE), T1_25H, path)
+    poll = meta['poll']
+    assert poll['left_map'] == FIVE_KEYS and poll['held_for_check'] == [] and poll['incomplete'] is False
+
+
+@pytest.mark.parametrize('answer', ['truncated', 'empty'])
+def test_a_degraded_first_absence_starts_no_hold_and_no_clock(tmp_path, confirm, answer):
+    """Review P2 (2026-12-08): from a full saved map, a truncated or empty answer that omits more than four sites is no
+    evidence they are absent, so it creates neither a hold nor an absence clock for them, however long it lasts."""
+    path = tmp_path / 'akron.json'
+    AK.run(full(), T0, path)
+    doc = without(full(), *FIVE)
+    if answer == 'empty':
+        doc['features'] = []
+    else:
+        doc['exceededTransferLimit'] = True
+    for now in (T1, T1_25H):
+        _, meta = AK.run(doc, now, path)
+        poll = meta['poll']
+        assert poll['incomplete'] is True and poll['held_for_check'] == [] and poll['left_map'] == []
+        assert set(FIVE_KEYS) <= set(poll['retained_missing_sites'])
+        sites, state = saved_sites(path)
+        assert state['held_for_check'] == {} and state['missing_since'] == {}
+        assert not any('_left_map_at' in site for site in sites.values())
+
+
 def test_a_truncated_answer_changes_no_hold(tmp_path, confirm):
     path = tmp_path / 'akron.json'
     AK.run(full(), T0, path)
