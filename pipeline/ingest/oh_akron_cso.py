@@ -5,6 +5,7 @@ bounds in raw.observed_end, never reported ends. A log supplies the actual minut
 start/stop where available. History and source revisions survive failed reads.
 The linked PDF helper joins daily aggregates without counting them again as events.
 All published layer attributes are retained; the source's icon is not a site color.
+A saved site the map leaves out for LEFT_AFTER_HOURS has left the map: its details and records stay published.
 """
 from __future__ import annotations
 
@@ -37,6 +38,10 @@ CAVEAT = "Akron: the real-time data \"has not yet been reviewed for accuracy\"."
 MATERIAL = "combined sewage and stormwater"
 ACTIVE = "1"
 QUIET = "0"
+# A saved site the map leaves out for this long (from the first poll that found it absent) has left the map: its
+# saved details and records stay, and its absence no longer marks the poll incomplete. A shorter absence may be one
+# bad answer, so it still does.
+LEFT_AFTER_HOURS = 24
 
 
 def site_key(a: dict) -> str:
@@ -119,6 +124,34 @@ def poll(state: dict, rows: list[dict], now: str) -> dict:
     return counts
 
 
+def hours_between(earlier: str | None, later: str) -> float | None:
+    try:
+        a = datetime.fromisoformat(str(earlier).replace("Z", "+00:00"))
+        b = datetime.fromisoformat(str(later).replace("Z", "+00:00"))
+        return (b - a).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return None
+
+
+def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bool) -> tuple[list, list]:
+    """Saved sites this answer leaves out, as (missing, left): missing for less than LEFT_AFTER_HOURS since the first
+    poll that found them absent (state['missing_since']), or left the map (the saved site's _left_map_at is that first
+    absent poll). A site present again loses both marks (the row merge drops _left_map_at). A truncated or empty
+    answer is no evidence that a site is absent: it starts no clock and moves no site to left."""
+    since = state.setdefault("missing_since", {})
+    for key in present:
+        since.pop(key, None)
+    missing, left = [], []
+    for key in sorted(saved.keys() - present):
+        if evidence:
+            since.setdefault(key, now)
+            hours = hours_between(since[key], now)
+            if hours is not None and hours >= LEFT_AFTER_HOURS:
+                saved[key].setdefault("_left_map_at", since[key])
+        (left if saved[key].get("_left_map_at") else missing).append(key)
+    return missing, left
+
+
 def to_record(key: str, ev: dict) -> dict:
     a = ev["attributes"]
     ended = ev.get("end")
@@ -164,11 +197,14 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
     if doc is not None:
         rows = rows_of(doc)
         saved = {site_key(r): r for r in state.get('last_sites', [])}
-        missing = sorted(saved.keys() - {site_key(r) for r in rows})
+        truncated = bool(doc.get('exceededTransferLimit'))
+        missing, left = track_absence(state, saved, {site_key(r) for r in rows}, now,
+                                      evidence=bool(rows) and not truncated)
         degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
         for row in rows:
             key = site_key(row)
             merged = {**saved.get(key, {}), **{k: v for k, v in row.items() if v is not None}}
+            merged.pop('_left_map_at', None)
             if row.get('_lat') is None or row.get('_lon') is None:
                 for field in ('_lat', '_lon'):
                     merged[field] = saved.get(key, {}).get(field)
@@ -176,9 +212,14 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
             saved[key] = merged
         counts = poll(state, rows, now)
         state['last_sites'] = list(saved.values())
+        if left:
+            print(f"{SOURCE_ID}: {len(left)} site(s) left the map (absent {LEFT_AFTER_HOURS} hours or more), "
+                  "saved details and records kept: "
+                  + "; ".join(f"{k} ({saved[k].get('name')}, absent since {saved[k]['_left_map_at']})" for k in left))
         state["last_poll"] = {"at": now, "sites": len(rows),
-                              "incomplete": bool(missing or degraded_geometry or doc.get('exceededTransferLimit')),
+                              "incomplete": bool(missing or degraded_geometry or truncated),
                               "retained_missing_sites": missing,
+                              "left_map": left,
                               "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
                               **counts}
     rows = state.get('last_sites', [])
