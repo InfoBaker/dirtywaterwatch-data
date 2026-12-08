@@ -164,10 +164,11 @@ _REPO_PATH = re.compile(r"(?<![\w./:-])(?:docs|data|research|pipeline|site|out)/
 def http_get(url, *, get=None, source_id=None, **kwargs):
     """Shared GET transport; preserve the caller's session and status handling (no key: old call). A host listed in
     data/tls/intermediates.json, whose server leaves its intermediate certificate out, is verified against certifi's
-    roots plus that intermediate (tls_intermediates.with_bundle) unless the caller set its own verify."""
+    roots plus that intermediate, redirects to other hosts without it (tls_intermediates.read), unless the caller or
+    the environment decides the CA file."""
     from http_fallback import get as fetch
-    from tls_intermediates import with_bundle
-    return fetch(url, get=get, source_id=source_id, **with_bundle(url, get, kwargs))
+    from tls_intermediates import read
+    return read(fetch, url, get, source_id, kwargs)
 
 
 def now_iso() -> str:

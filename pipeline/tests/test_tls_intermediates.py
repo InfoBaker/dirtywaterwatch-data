@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import socket
 import ssl
 import threading
+import time
 import warnings
 from datetime import UTC, datetime, timedelta
-from ipaddress import IPv4Address
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import certifi
@@ -40,6 +42,13 @@ NAME = "ssl2buy-emea-rsa-dv-secure-server-ca.crt"
 SSL2BUY = "CN=SSL2BUY EMEA RSA Domain Validation Secure Server CA,O=SSL2BUY EMEA LLC,C=AE"
 R46 = "CN=Sectigo Public Server Authentication Root R46,O=Sectigo Limited,C=GB"
 WHEN = datetime(2026, 12, 8, tzinfo=UTC)          # within the saved leaf's dates (2026-11-02 to 2027-05-19)
+
+
+@pytest.fixture(autouse=True)
+def _no_ca_file_from_the_environment(monkeypatch):
+    """requests would take REQUESTS_CA_BUNDLE or CURL_CA_BUNDLE over the bundle (tls_intermediates.with_bundle)."""
+    monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
+    monkeypatch.delenv("CURL_CA_BUNDLE", raising=False)
 
 
 def load(path: Path) -> x509.Certificate:
@@ -251,7 +260,7 @@ def test_common_http_get_hands_the_bundle_to_a_listed_hosts_read_and_certifi_to_
     assert seen == [(BTV_QUERY, T.bundle_for(BTV_QUERY)), ("https://services.arcgis.com/x/query", None)]
 
 
-# ------------------------------------------------------------------ the bundle in a real handshake (OpenSSL)
+# ------------------------------------------------------------------ the bundle in real handshakes (OpenSSL, 127.0.0.1)
 
 
 def _cert(subject, issuer, key, signer, *, ca, path_length=None, san=None, issuer_key=None):
@@ -275,72 +284,271 @@ def _cert(subject, issuer, key, signer, *, ca, path_length=None, san=None, issue
     return b.sign(signer, hashes.SHA256())
 
 
-def _serve(context, sock, rounds):
-    for _ in range(rounds):
-        try:
-            conn, _ = sock.accept()
-        except OSError:
-            return
-        conn.settimeout(10)
-        try:
-            with context.wrap_socket(conn, server_side=True) as tls:
-                data = b""
-                while b"\r\n\r\n" not in data:
-                    chunk = tls.recv(4096)
-                    if not chunk:
-                        break
-                    data += chunk
-                tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
-        except (ssl.SSLError, OSError):
-            conn.close()
+def _der(cert) -> bytes:
+    return cert.public_bytes(serialization.Encoding.DER)
 
 
-def test_a_server_that_sends_only_its_leaf_is_verified_with_the_stores_bundle_and_refused_without(tmp_path):
-    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(3)]
+class LeafOnlyServer:
+    """A TLS server on 127.0.0.1 that sends only its leaf certificate, as maps.burlingtonvt.gov does, and answers each
+    request by its path: routes(path) -> (status, headers, body). It records the paths it was asked for and the
+    handshakes the client refused."""
+
+    def __init__(self, tmp_path: Path, name: str, leaf, key, routes):
+        chain, key_file = tmp_path / f"{name}.crt", tmp_path / f"{name}.key"
+        chain.write_text(T._pem(_der(leaf)))
+        key_file.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                               serialization.NoEncryption()))
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context.load_cert_chain(chain, key_file)
+        self.routes, self.paths, self._refused, self.accepted, self.handled = routes, [], 0, 0, 0
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(16)
+        self.sock.settimeout(0.2)
+        self.port = self.sock.getsockname()[1]
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+        self.thread.start()
+
+    def _loop(self):
+        while not self.stop.is_set():
+            try:
+                conn, _ = self.sock.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            self.accepted += 1
+            conn.settimeout(10)
+            asked = False
+            try:
+                with self.context.wrap_socket(conn, server_side=True) as tls:
+                    data = b""
+                    while b"\r\n\r\n" not in data:
+                        chunk = tls.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
+                    if not data:
+                        continue
+                    asked = True
+                    path = data.split(b" ", 2)[1].decode()
+                    self.paths.append(path)
+                    status, headers, body = self.routes(path)
+                    head = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
+                    tls.sendall(f"HTTP/1.1 {status} Answer\r\nContent-Length: {len(body)}\r\nConnection: close\r\n"
+                                f"{head}\r\n".encode() + body)
+            except OSError:              # ssl.SSLError included: the client refused the handshake
+                pass
+            finally:
+                if not asked:            # a connection that never carried a request: the client did not trust us
+                    self._refused += 1
+                conn.close()
+                self.handled += 1
+
+    @property
+    def refused(self) -> int:
+        """Handshakes the client refused, once every accepted connection is handled (the client's error can come
+        before this thread sees the end of the handshake)."""
+        deadline = time.monotonic() + 10
+        while self.handled < self.accepted and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return self._refused
+
+    def close(self):
+        self.stop.set()
+        self.thread.join(timeout=10)
+        self.sock.close()
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """A private PKI on 127.0.0.1: a root standing for certifi (requests' default CA file and the store's certifi), one
+    intermediate in a store listing listed.example, and leaves it signed for listed.example, other.example and
+    wrong-name's server; every *.example name resolves to 127.0.0.1. The proxy fallback and every CA or proxy variable
+    of the environment are off."""
+    for name in ("WEBSHARE_API", "WEBSHARE_SOCKET", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "HTTPS_PROXY", "https_proxy",
+                 "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("NO_PROXY", "*")
+    keys = {n: ec.generate_private_key(ec.SECP256R1()) for n in ("root", "inter", "listed", "other")}
     root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "DWW Test Root")])
     inter_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "DWW Test Intermediate")])
-    root = _cert(root_name, root_name, keys[0], keys[0], ca=True)
-    inter = _cert(inter_name, root_name, keys[1], keys[0], ca=True, path_length=0, issuer_key=keys[0])
-    leaf = _cert(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "dww-test.example")]), inter_name, keys[2],
-                 keys[1], ca=False, issuer_key=keys[1],
-                 san=[x509.DNSName("dww-test.example"), x509.IPAddress(IPv4Address("127.0.0.1"))])
-    der = {c: c.public_bytes(serialization.Encoding.DER) for c in (root, inter, leaf)}
-    roots = tmp_path / "roots.pem"                    # stands for certifi: the root only
-    roots.write_text(T._pem(der[root]))
+    root = _cert(root_name, root_name, keys["root"], keys["root"], ca=True)
+    inter = _cert(inter_name, root_name, keys["inter"], keys["root"], ca=True, path_length=0, issuer_key=keys["root"])
+    leaves = {n: _cert(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"{n}.example")]), inter_name, keys[n],
+                       keys["inter"], ca=False, issuer_key=keys["inter"], san=[x509.DNSName(f"{n}.example")])
+              for n in ("listed", "other")}
+    roots = tmp_path / "roots.pem"                     # certifi in this world: the root only
+    roots.write_text(T._pem(_der(root)))
+    both = tmp_path / "root-and-intermediate.pem"
+    both.write_text(T._pem(_der(root)) + T._pem(_der(inter)))
     pem = tmp_path / "intermediates"
     pem.mkdir()
-    (pem / "test-intermediate.crt").write_text(T._pem(der[inter]))
+    (pem / "test-intermediate.crt").write_text(T._pem(_der(inter)))
     store = tmp_path / "intermediates.json"
-    store.write_text(json.dumps({"intermediates": [{
-        "file": "test-intermediate.crt", "subject": inter.subject.rfc4514_string(),
-        "issuer": inter.issuer.rfc4514_string(), "sha256": hashlib.sha256(der[inter]).hexdigest(),
-        "issuer_root_sha256": hashlib.sha256(der[root]).hexdigest(), "hosts": ["dww-test.example"]}]}))
-    bundle = T.bundle_for("https://dww-test.example/x", store=store, pem_dir=pem, where=str(roots))
-    assert bundle and Path(bundle).read_text().count("BEGIN CERTIFICATE") == 2
+    entry = {"file": "test-intermediate.crt", "subject": inter.subject.rfc4514_string(),
+             "issuer": inter.issuer.rfc4514_string(), "sha256": hashlib.sha256(_der(inter)).hexdigest(),
+             "issuer_root_sha256": hashlib.sha256(_der(root)).hexdigest(), "hosts": ["listed.example"]}
 
-    chain_file, key_file = tmp_path / "server.crt", tmp_path / "server.key"
-    chain_file.write_text(T._pem(der[leaf]))         # the server sends its leaf only, as maps.burlingtonvt.gov does
-    key_file.write_bytes(keys[2].private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                               serialization.NoEncryption()))
-    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    server.load_cert_chain(chain_file, key_file)
-    sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
-    sock.listen(2)
-    sock.settimeout(20)
-    worker = threading.Thread(target=_serve, args=(server, sock, 2), daemon=True)
-    worker.start()
-    url = f"https://127.0.0.1:{sock.getsockname()[1]}/"
-    try:
-        with requests.Session() as s:
-            s.trust_env = False
-            assert s.get(url, verify=bundle, timeout=10).text == "ok"
+    def list_hosts(*names):
+        store.write_text(json.dumps({"intermediates": [{**entry, "hosts": list(names)}]}))
+
+    list_hosts("listed.example")
+    monkeypatch.setattr(T, "STORE", store)
+    monkeypatch.setattr(T, "PEM_DIR", pem)
+    monkeypatch.setattr(certifi, "where", lambda: str(roots))
+    monkeypatch.setattr(requests.adapters, "DEFAULT_CA_BUNDLE_PATH", str(roots))
+    real = socket.getaddrinfo
+
+    def resolve(host, port, *a, **kw):
+        return real("127.0.0.1" if isinstance(host, str) and host.endswith(".example") else host, port, *a, **kw)
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    servers = []
+
+    def serve(name, routes):
+        servers.append(LeafOnlyServer(tmp_path, name, leaves[name], keys[name], routes))
+        return servers[-1]
+
+    yield SimpleNamespace(roots=roots, both=both, serve=serve, list_hosts=list_hosts)
+    for s in servers:
+        s.close()
+
+
+def ok(body=b"ok"):
+    return lambda path: (200, {}, body)
+
+
+def test_a_server_that_sends_only_its_leaf_is_verified_with_the_stores_bundle_and_refused_without(world):
+    a = world.serve("listed", ok(b"listed"))
+    url = f"https://listed.example:{a.port}/data"
+    bundle = T.bundle_for(url)
+    assert bundle and Path(bundle).read_text().count("BEGIN CERTIFICATE") == 2
+    with requests.Session() as s:
+        assert common.http_get(url, get=s.get, timeout=10).text == "listed"
+        assert s.get(url, verify=bundle, timeout=10).text == "listed"
+        with pytest.raises(requests.exceptions.SSLError) as refused:
+            s.get(url, timeout=10)                         # certifi alone: no intermediate
+    assert common.error_category(refused.value) == "tls"
+
+
+def test_through_requests_the_bundle_still_refuses_a_certificate_for_another_name(world):
+    world.list_hosts("listed.example", "wrong-name.example")
+    a = world.serve("listed", ok())
+    url = f"https://wrong-name.example:{a.port}/"          # the server's certificate names listed.example only
+    bundle = T.bundle_for(url)
+    assert bundle
+    with requests.Session() as s:
+        for read in (lambda: s.get(url, verify=bundle, timeout=10), lambda: common.http_get(url, get=s.get, timeout=10)):
             with pytest.raises(requests.exceptions.SSLError) as refused:
-                s.get(url, verify=str(roots), timeout=10)
-        assert common.error_category(refused.value) == "tls"
-    finally:
-        sock.close()
-        worker.join(timeout=10)
+                read()
+            causes = [e for e in _chain(refused.value) if isinstance(e, ssl.SSLCertVerificationError)]
+            assert causes and causes[0].verify_code == 62    # X509_V_ERR_HOSTNAME_MISMATCH, not a chain error
+    assert a.paths == [] and a.refused == 2
+
+
+def _chain(error):
+    seen, todo = [], [error]
+    while todo:
+        e = todo.pop()
+        if isinstance(e, BaseException) and e not in seen:
+            seen.append(e)
+            todo.extend([e.__cause__, e.__context__, *e.args, getattr(e, "reason", None)])
+    return seen
+
+
+def test_a_redirect_from_a_listed_host_to_another_host_is_verified_without_the_stored_intermediate(world):
+    b = world.serve("other", ok(b"other"))
+    other = f"https://other.example:{b.port}/final"
+
+    def routes(path):
+        if path.startswith("/same"):
+            return 302, {"Location": "/final"}, b""
+        if path.startswith("/other"):
+            return 302, {"Location": other}, b""
+        if path.startswith("/loop"):
+            return 302, {"Location": "/loop"}, b""
+        return 200, {}, b"listed"
+
+    a = world.serve("listed", routes)
+    base = f"https://listed.example:{a.port}"
+    with requests.Session() as s:
+        # the hazard: requests keeps one verify through its own redirects, so the bundle would verify other.example
+        assert s.get(f"{base}/other", verify=T.bundle_for(base), timeout=10).text == "other"
+        assert b.refused == 0
+        # through the pipeline the hop to other.example gets certifi alone, which lacks the intermediate it omits
+        with pytest.raises(requests.exceptions.SSLError):
+            common.http_get(f"{base}/other", get=s.get, timeout=10)
+        assert b.refused == 1 and b.paths == ["/final"]
+        # a same-host redirect keeps the bundle; the query is not sent again (the Location is the whole address)
+        a.paths.clear()
+        got = common.http_get(f"{base}/same", get=s.get, params={"q": "1"}, timeout=10)
+        assert got.text == "listed" and got.url == f"{base}/final"
+        assert [h.status_code for h in got.history] == [302] and a.paths == ["/same?q=1", "/final"]
+        # allow_redirects=False gives the redirect itself
+        assert common.http_get(f"{base}/same", get=s.get, allow_redirects=False, timeout=10).status_code == 302
+        # requests' limit, counted as requests counts it
+        s.max_redirects = 3
+        a.paths.clear()
+        with pytest.raises(requests.TooManyRedirects):
+            s.get(f"{base}/loop", verify=T.bundle_for(base), timeout=10)
+        theirs, a.paths[:] = len(a.paths), []
+        with pytest.raises(requests.TooManyRedirects):
+            common.http_get(f"{base}/loop", get=s.get, timeout=10)
+        assert len(a.paths) == theirs == 4
+        # a host the store lists for the intermediate is verified with it on a hop as well
+        world.list_hosts("listed.example", "other.example")
+        assert common.http_get(f"{base}/other", get=s.get, timeout=10).text == "other"
+
+
+def test_a_ca_file_from_the_environment_is_left_to_requests(world, monkeypatch):
+    a = world.serve("listed", ok(b"listed"))
+    url = f"https://listed.example:{a.port}/"
+    with requests.Session() as s:
+        for name in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+            monkeypatch.setenv(name, str(world.roots))      # a CA file without the intermediate: requests uses it
+            assert T.with_bundle(url, s.get, {}) == {} and T.with_bundle(url, None, {}) == {}
+            with pytest.raises(requests.exceptions.SSLError):
+                common.http_get(url, get=s.get, timeout=10)
+            monkeypatch.setenv(name, str(world.both))       # one that holds it: requests reads with it
+            assert common.http_get(url, get=s.get, timeout=10).text == "listed"
+            monkeypatch.setenv(name, str(world.roots))
+            s.trust_env = False                             # a session that ignores the environment gets the bundle
+            assert common.http_get(url, get=s.get, timeout=10).text == "listed"
+            s.trust_env = True
+            monkeypatch.delenv(name)
+        monkeypatch.setenv("REQUESTS_CA_BUNDLE", "")        # empty: requests ignores it, so the bundle applies
+        assert common.http_get(url, get=s.get, timeout=10).text == "listed"
+
+
+def test_a_same_size_replacement_that_keeps_the_file_times_is_checked_again(store_copy):
+    store, pem = store_copy
+    crt = pem / NAME
+    assert T.bundle_for(BTV_QUERY, store=store, pem_dir=pem)
+
+    def replace(path: Path, data: bytes):
+        st = path.stat()
+        assert len(data) == st.st_size
+        path.write_bytes(data)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+    original = crt.read_bytes()
+    lines = original.split(b"\n")
+    lines[5] = lines[5][:10] + (b"B" if lines[5][10:11] != b"B" else b"C") + lines[5][11:]
+    replace(crt, b"\n".join(lines))                          # one base64 letter: same size, same time, another DER
+    with pytest.raises(T.TLSStoreError, match="fingerprint on record; refused"):
+        T.bundle_for(BTV_QUERY, store=store, pem_dir=pem)
+    replace(crt, original)
+    assert T.bundle_for(BTV_QUERY, store=store, pem_dir=pem)
+    text = store.read_bytes()
+    fp = entries()[0]["sha256"].encode()
+    replace(store, text.replace(fp, fp[:-1] + (b"0" if fp[-1:] != b"0" else b"1")))
+    with pytest.raises(T.TLSStoreError, match="fingerprint on record; refused"):
+        T.bundle_for(BTV_QUERY, store=store, pem_dir=pem)
+    replace(store, text.replace(b'"maps.burlingtonvt.gov"', b'"mapz.burlingtonvt.gov"'))
+    assert T.bundle_for(BTV_QUERY, store=store, pem_dir=pem) is None
+    assert T.hosts(store) == {"mapz.burlingtonvt.gov"}
 
 
 # ------------------------------------------------------------------ the proxy fallback is unchanged
