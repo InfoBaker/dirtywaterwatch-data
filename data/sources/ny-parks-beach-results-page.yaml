@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ny-parks-beach-results-page"
-name: "NYS Parks 'Water Quality - Beach Results' page and live Beach Status layer (2025_Beach_Status_view)"
+name: "New York State Office of Parks, Recreation and Historic Preservation live beach status map"
 url: "https://services.arcgis.com/1xFZPtKn1wKC6POA/arcgis/rest/services/2025_Beach_Status_view/FeatureServer/0"
 homepage: "https://parks.ny.gov/activities/swimming/water-quality-beach-results"
 kind: "arcgis"

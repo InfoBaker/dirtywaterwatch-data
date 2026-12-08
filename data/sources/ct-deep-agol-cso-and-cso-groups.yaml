@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ct-deep-agol-cso-and-cso-groups"
-name: "CT DEEP CSO_and_CSO_Groups (CSO or CSO group locations used for event reporting)"
+name: "Connecticut Department of Energy and Environmental Protection combined sewer overflow and overflow group locations"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_and_CSO_Groups/FeatureServer/0"
 homepage: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_and_CSO_Groups/FeatureServer/0"
 kind: "arcgis"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-vdh-news-advisory-feed"
-name: "VDH news releases: recreational water and swimming advisories (WordPress search RSS)"
+name: "Virginia Department of Health news releases: recreational water and swimming advisories"
 url: "https://www.vdh.virginia.gov/news/?s=recreational+water+advisory&feed=rss2"
 homepage: "https://www.vdh.virginia.gov/news/"
 kind: "rss"

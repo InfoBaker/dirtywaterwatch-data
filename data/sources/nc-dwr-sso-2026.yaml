@@ -2,7 +2,7 @@ raw_fields: {reporter_contact: [submitter_name, submitter, submitter_id, reporte
 # Decision 63: Creator and Editor are the Survey123 layer's editor tracking, one DWR team account on all 1,000 rows read
 #   on 2026-12-07: DWR's own, shown in Record details; the submitter and reporter fields stay declared.
 id: "nc-dwr-sso-2026"
-name: "NC DEQ DWR Sanitary Sewer Overflow Tracking Map (ArcGIS layer)"
+name: "North Carolina Division of Water Resources Sanitary Sewer Overflow Tracking Map"
 url: "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/survey123_1766d0b5d5294b05a27751560c1f1f97_results/FeatureServer/0"
 homepage: "https://experience.arcgis.com/experience/4a50b5dc87844bab9930a5906522a779"
 kind: "arcgis"

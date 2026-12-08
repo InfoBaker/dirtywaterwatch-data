@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ny-oprhp-beach-water-testing-wwwd-za77"
-name: "Open Data NY 'Beach Water Testing: Beginning 2015' (wwwd-za77), NYS Parks beaches"
+name: "New York State Office of Parks, Recreation and Historic Preservation \"Beach Water Testing: Beginning 2015\" (Open Data NY)"
 url: "https://data.ny.gov/d/wwwd-za77"
 homepage: "https://data.ny.gov/d/wwwd-za77"
 kind: "api"

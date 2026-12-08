@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ga-dnr-beaches"
-name: "Georgia DNR Coastal Resources Division Healthy Beaches advisory map (beach.geojson)"
+name: "Georgia Department of Natural Resources Coastal Resources Division Healthy Beaches advisory map"
 url: "https://webapp.gadnr.org/beach/working/beach.geojson"
 homepage: "https://coastalgadnr.org/HealthyBeaches"
 kind: "api"

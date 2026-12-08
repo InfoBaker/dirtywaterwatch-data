@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "tx-glo-beach-watch"
-name: "Texas Beach Watch (Texas General Land Office): coastal station layer (ArcGIS BW2025_Summary)"
+name: "Texas General Land Office Texas Beach Watch: coastal sampling stations"
 url: "https://gisweb.glo.texas.gov/arcgis/rest/services/BW/BW2025_Summary/MapServer/0"
 homepage: "https://www.texasbeachwatch.com/"
 kind: "api"

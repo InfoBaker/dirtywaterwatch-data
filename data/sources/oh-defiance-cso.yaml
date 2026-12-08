@@ -4,7 +4,7 @@ raw_fields:
   customer_identifier: []
   description: ["source", "public_access_areas"]
 id: "oh-defiance-cso"
-name: "Defiance public CSO export"
+name: "City of Defiance combined sewer overflow reports"
 url: "https://apps.emnet.net/defiance-pub-map/"
 homepage: "https://cityofdefiance.com/296/Combined-Sewer-Overflows-CSO"
 kind: "json"

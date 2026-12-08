@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ca-sfpuc-beach-map"
-name: "SFPUC San Francisco Beach Water Quality map (combined sewer discharge flags) and getBeaches service"
+name: "San Francisco Public Utilities Commission Beach Water Quality map, with combined sewer discharge flags"
 url: "https://webapps.sfpuc.org/sapps/beachesandbay.html"
 homepage: "https://webapps.sfpuc.org/sapps/beachesandbay.html"
 kind: "map_only"

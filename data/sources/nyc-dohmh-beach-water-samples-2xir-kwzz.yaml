@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nyc-dohmh-beach-water-samples-2xir-kwzz"
-name: "NYC Open Data 'Beach Water Samples' (2xir-kwzz), DOHMH"
+name: "New York City Department of Health and Mental Hygiene \"Beach Water Samples\" (NYC Open Data)"
 url: "https://data.cityofnewyork.us/d/2xir-kwzz"
 homepage: "https://data.cityofnewyork.us/d/2xir-kwzz"
 kind: "api"

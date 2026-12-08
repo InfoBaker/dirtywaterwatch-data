@@ -1,6 +1,6 @@
 raw_fields: {"reporter_contact": ["Contact"], "customer_identifier": [], "description": []}
 id: "wa-kc-cso-status-csv"
-name: "King County / Seattle CSO overflow status CSV (behind the King County CSO status map)"
+name: "King County and Seattle Public Utilities combined sewer overflow status"
 url: "https://your.kingcounty.gov/dnrp/library/wastewater/cso/img/CSO_metadata.CSV"
 homepage: "https://kingcounty.gov/en/dept/dnrp/waste-services/wastewater-treatment/sewer-system-services/cso-status"
 kind: "csv"

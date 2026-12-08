@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ga-epa-sobe"
-name: "EPA SOBE (eRule Phase 2) extract, GA rows"
+name: "U.S. Environmental Protection Agency sewer overflow and bypass event reports, Georgia permits"
 url: "https://echo.epa.gov/tools/data-downloads"
 homepage: "https://echo.epa.gov/tools/data-downloads"
 kind: "csv"

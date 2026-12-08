@@ -5,7 +5,7 @@ raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": [
 #   and 122 from organisation or government addresses. Creator and Editor are those named utility accounts and DEEP's
 #   own. All shown in Record details.
 id: "ct-deep-agol-cso-reporting-archive"
-name: "CT DEEP CSO_Reporting_Archive_deepgis (CSO events 2016-07 to 2021-11)"
+name: "Connecticut Department of Energy and Environmental Protection combined sewer overflow reporting archive, July 2016 to November 2021"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_Reporting_Archive_deepgis/FeatureServer/0"
 homepage: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CSO_Reporting_Archive_deepgis/FeatureServer/0"
 kind: "arcgis"

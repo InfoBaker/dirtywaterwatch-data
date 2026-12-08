@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-echo-cso-inventory-nj"
-name: "EPA ECHO National CSO Inventory - New Jersey rows"
+name: "U.S. Environmental Protection Agency National Combined Sewer Overflow Inventory, New Jersey outfalls"
 url: "https://echo.epa.gov/tools/data-downloads/cso-inventory-summary"
 homepage: "https://echo.epa.gov/tools/data-downloads/cso-inventory-summary"
 kind: "csv"

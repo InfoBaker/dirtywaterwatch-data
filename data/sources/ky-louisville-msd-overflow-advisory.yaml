@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ky-louisville-msd-overflow-advisory"
-name: "Louisville MSD Overflow Advisory Level banner and notice nodes"
+name: "Louisville and Jefferson County Metropolitan Sewer District Overflow Alert: advisory level and notices"
 url: "https://louisvillemsd.org/overflowalert"
 homepage: "https://louisvillemsd.org/overflowalert"
 kind: "html"

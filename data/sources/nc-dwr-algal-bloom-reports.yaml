@@ -1,6 +1,6 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": ["incident_details", "nearby_landmarks"]}
 id: "nc-dwr-algal-bloom-reports"
-name: "NC DEQ DWR Fish Kill and Algal Bloom Incidents (North_Carolina_Fish_Kills_and_Algal_Blooms_Public_Reports)"
+name: "North Carolina Division of Water Resources fish kill and algal bloom incidents"
 url: "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/North_Carolina_Fish_Kills_and_Algal_Blooms_Public_Reports/FeatureServer/0"
 homepage: "https://www.deq.nc.gov/about/divisions/water-resources/water-sciences-section/algal-blooms"
 kind: "arcgis"

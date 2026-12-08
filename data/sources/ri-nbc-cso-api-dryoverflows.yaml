@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-nbc-cso-api-dryoverflows"
-name: "NBC 'Verified Overflow Events in the last 30 Days' (JSON)"
+name: "Narragansett Bay Commission Verified Overflow Events in the last 30 Days"
 url: "https://cso-api.narrabay.com/dryoverflows"
 homepage: "https://cso-api.narrabay.com/dryoverflows"
 kind: "api"

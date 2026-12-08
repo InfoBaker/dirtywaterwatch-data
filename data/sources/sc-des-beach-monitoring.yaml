@@ -2,7 +2,7 @@ raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": [
 # Decision 63: the station layer serves no Creator, Editor or contact field (field list read 2026-12-07: OBJECTID,
 #   STAT, HUC_12, COUNTY, ADVISORY, GlobalID, Shape); nothing to declare.
 id: "sc-des-beach-monitoring"
-name: "South Carolina DES Beach Monitoring: the S.C. Beach Access Guide's station layer"
+name: "South Carolina Department of Environmental Services Beach Monitoring: Beach Access Guide stations"
 url: "https://gis.des.sc.gov/gisserver/rest/services/water/BW_Monitoring_Stations/MapServer/0"
 homepage: "https://des.sc.gov/programs/bureau-water/aquatic-science/beach-monitoring"
 kind: "arcgis"

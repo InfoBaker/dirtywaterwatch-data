@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-echo-effluent-dmr-cso"
-name: "EPA ECHO Effluent Charts REST (NJ CSO outfall DMRs: 'Duration of discharge' days per month, precipitation, solids/floatables)"
+name: "U.S. Environmental Protection Agency discharge monitoring reports for New Jersey combined sewer outfalls"
 url: "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart?p_id=NJ0108723&start_date=01/01/2025&end_date=10/31/2026&parameter_code=81381&output=JSON"
 homepage: "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart?p_id=NJ0108723&start_date=01/01/2025&end_date=10/31/2026&parameter_code=81381&output=JSON"
 kind: "api"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "in-echo-sobe"
-name: "EPA SOBE extract, Indiana rows (sewer overflow and bypass event reports)"
+name: "U.S. Environmental Protection Agency sewer overflow and bypass event reports, Indiana permits"
 url: "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
 kind: "csv"

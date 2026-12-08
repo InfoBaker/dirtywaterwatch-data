@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "al-adem-sso-map-live"
-name: "ADEM Sanitary Sewer Overflow Map (SSO_Service MapServer layer 0, current SSOs)"
+name: "Alabama Department of Environmental Management Sanitary Sewer Overflow Map, current overflows"
 url: "https://gis.adem.alabama.gov/sso/index.html"
 homepage: "https://gis.adem.alabama.gov/sso/index.html"
 kind: "arcgis"

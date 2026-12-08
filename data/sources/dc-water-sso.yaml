@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [PremiseNo], description: [Description]}
 id: "dc-water-sso"
-name: "DC Water: Sanitary Sewer dashboard data file (sanitary sewer overflows)"
+name: "DC Water Sanitary Sewer Dashboard: sanitary sewer overflows"
 url: "https://serviceinfo.dcwater.com/dashboard/sso.csv"
 homepage: "https://www.dcwater.com/resources/open-data-portal/sanitary-sewer-dashboard"
 kind: "csv"

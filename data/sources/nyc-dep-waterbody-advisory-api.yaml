@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nyc-dep-waterbody-advisory-api"
-name: "NYC DEP Waterbody Advisory System (dashboard JSON API)"
+name: "New York City Department of Environmental Protection Waterbody Advisory System"
 url: "https://nycwaterbodyadvisory.azurewebsites.net/"
 homepage: "https://nycwaterbodyadvisory.azurewebsites.net/"
 kind: "api"

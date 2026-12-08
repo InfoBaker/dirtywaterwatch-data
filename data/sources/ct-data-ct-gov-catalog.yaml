@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ct-data-ct-gov-catalog"
-name: "data.ct.gov (Socrata) catalog search"
+name: "Connecticut Open Data catalog"
 url: "https://data.ct.gov/"
 homepage: "https://data.ct.gov/"
 kind: "api"

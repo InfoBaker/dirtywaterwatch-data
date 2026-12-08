@@ -12,7 +12,7 @@ raw_fields:
   - appendix_a
   - public_access_notes
 id: oh-neorsd-cso-notification-map
-name: 'NEORSD CSO Alerts: map and status of outfalls (ArcGIS)'
+name: "Northeast Ohio Regional Sewer District CSO Alerts: map and status of outfalls"
 url: https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/
 homepage: https://www.neorsd.org/cso-alerts-map-and-status-of-outfalls/
 kind: arcgis

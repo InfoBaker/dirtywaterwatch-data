@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-richmond-monthly-cso-xlsx"
-name: "Richmond monthly CSO Outfall Reports (XLSX, per-outfall events)"
+name: "City of Richmond Department of Public Utilities monthly combined sewer overflow outfall reports"
 url: "https://www.rva.gov/public-utilities/csooutfalls"
 homepage: "https://www.rva.gov/public-utilities/csooutfalls"
 kind: "csv"

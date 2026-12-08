@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-crwa-flagging-api"
-name: "Charles River Watershed Association Flagging Program and Public Flagging API"
+name: "Charles River Watershed Association Flagging Program: Live Water Quality Alerts"
 url: "https://crwa-flagging.herokuapp.com/api/v1/model"
 homepage: "https://crwa-flagging.herokuapp.com/api/v1/model"
 kind: "api"
