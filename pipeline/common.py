@@ -12,6 +12,19 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+# requests' transport verifies a host listed in data/tls/intermediates.json, whose server leaves its intermediate
+# certificate out, against certifi's roots plus that intermediate, hop by hop; nothing else changes (tls_intermediates;
+# a no-op in an interpreter without requests, such as the system Python that runs scripts/removal_list.py). This file
+# stays loadable on its own, standard library only: scripts/state_paths.py loads it by path, without its folder on the
+# import path, for error_text; then there is no sibling to import and no request to verify.
+try:
+    import tls_intermediates
+except ModuleNotFoundError as e:
+    if e.name != "tls_intermediates":
+        raise
+else:
+    tls_intermediates.install()
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
