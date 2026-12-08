@@ -1,0 +1,32 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The rows in registry_ids carry their own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "nh-permittees"
+name: "New Hampshire sewer overflow reports from Nashua, Manchester, Portsmouth and Exeter"
+url: null
+homepage: null
+kind: "mixed"
+level: "municipal"
+# Feed row: the source id written by the ingester pipeline/ingest/nh_permittees.py
+#   (data/build/events/nh-permittees.json). It reads four permittees' own publications, each with a research row in
+#   registry_ids: Nashua's History of CSO Occurrences, Manchester's CSO Discharge Notification page, Portsmouth's
+#   Summary of Combined Sewer Overflow Events and Exeter's Combined Sewer & Sanitary Sewer Overflows page. No one
+#   product covers the four, so the name says what they are and whose; there is no single page to link (url and
+#   homepage null), and each record cites its own permittee's page (source_url). Until 2026-12-08 the feed had no row
+#   and was named from the authority aside its records give most often ("History of CSO Occurrences PDF", Nashua's).
+# Cadence (module docstring): Manchester's notices per event, Nashua's and Portsmouth's tables monthly, Exeter's as
+#   needed. The text below gives no hours, so the feed keeps the default expected cadence it had without this row
+#   (status.DEFAULT_CADENCE, 6 h).
+cadence: "Manchester per event; Nashua and Portsmouth monthly; Exeter as needed"
+license: "none stated"
+attribution: "Cities of Nashua, Manchester and Portsmouth and Town of Exeter"
+enabled: true
+role: "events"
+event_types: ["cso", "sso", "plant_bypass"]
+states: ["NH"]
+registry_ids: ["nh-nashua-cso-history-pdf", "nh-manchester-cso-notification-page", "nh-portsmouth-cso-page", "nh-exeter-cso-sso-page"]
+access: ["html", "pdf"]
+access_detail: "Each permittee is read separately: Nashua's text PDF (one table per year), Manchester's announcements page (about the 10 latest posts, kept by item id), Portsmouth's monthly summary table and Exeter's CSO, SSO and non-disinfected discharge sections. A permittee that fails keeps its earlier records (meta.partial_failures)."
+machine_readable: false
+legal_basis: "EPA Region 1 NPDES permits NH0100170, NH0100447, NH0100234 and NH0100871, Part I.H.3.g (initial notice within 2 hours, supplemental notice within 24 hours)"
+checked: "2026-12-08"

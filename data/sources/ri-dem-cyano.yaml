@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The row in registry_ids carries its own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "ri-dem-cyano"
+name: "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard"
+url: "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Cyanobacteria_Advisories_WFL1/FeatureServer/0"
+homepage: "https://dem.ri.gov/environmental-protection-bureau/water-resources/research-monitoring/cyanobacteria-blue-green-algae"
+kind: "arcgis"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/ri_dem_cyano.py
+#   (data/build/events/ri-dem-cyano.json). It describes the same source as the research row in registry_ids
+#   (ri-ridem-cyano-advisories), whose file holds the research notes, access detail and fill lists, and carries its
+#   name. Until 2026-12-08 the feed had no row and was named from its records' authority aside ("RIDEM advisories
+#   layer"); the records' authority now reads "Rhode Island Department of Environmental Management and Department of
+#   Health (cyanobacteria advisories)", which names the same advisories, so the site's citation needs no "via" clause.
+#   The homepage is DEM's cyanobacteria page (ri_dem_cyano.PAGE_URL), which carries the dashboard.
+# Cadence (module docstring): daily; advisories are posted and lifted on weekdays. The text below gives no hours, so
+#   the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 24 h).
+cadence: "updated when advisories are posted or lifted"
+license: "none stated on item; DEM site disclaimer applies"
+attribution: "Rhode Island Department of Environmental Management with the Rhode Island Department of Health"
+enabled: true
+role: "advisories"
+event_types: ["hab_advisory"]
+states: ["RI"]
+registry_ids: ["ri-ridem-cyano-advisories"]
+access: ["arcgis"]
+access_detail: "The public layer behind the dashboard (Cyanobacteria_Advisories_WFL1, layer 0), read whole with a plain ArcGIS REST query, no key: one feature per advisory, coded current, previous or none, with posted and lifted dates and a point."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-08"

@@ -1,0 +1,30 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The row in registry_ids carries its own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "ct-deep-annual"
+name: "Connecticut Department of Energy and Environmental Protection Sewage Right-to-Know annual reports"
+url: "https://portal.ct.gov/deep/water/municipal-wastewater/ct-sewage-right-to-know"
+homepage: "https://portal.ct.gov/deep/water/municipal-wastewater/ct-sewage-right-to-know"
+kind: "csv"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/ct_deep_annual.py
+#   (data/build/events/ct-deep-annual.json). It describes the same source as the research row in registry_ids
+#   (ct-deep-srtk-annual-reports), whose file holds the research notes, access detail and fill lists, and carries its
+#   name. Until 2026-12-08 the feed had no row: the site and the CSV named it from its records' authority aside
+#   ("CT DEEP Sewage Right-to-Know annual report <report year>"), so its name changed with the year its records
+#   cited most. The aside names the same reports, so the site's citation needs no "via" clause.
+# Cadence (pipeline/ingest/ct_deep_annual.py docstring): annual, the report is due February 1. The text below gives no
+#   hours, so the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 400 days).
+cadence: "annual; each report is due February 1"
+license: "none stated on the page or item (checked)"
+attribution: "Connecticut Department of Energy and Environmental Protection"
+enabled: true
+role: "events"
+event_types: ["cso", "sso", "plant_bypass"]
+states: ["CT"]
+registry_ids: ["ct-deep-srtk-annual-reports"]
+access: ["csv"]
+access_detail: "Plain GETs, no login, of the workbooks DEEP's Sewage Right-to-Know page links for each annual report (portal.ct.gov/-/media/deep/water/municipal_wastewater/srtk-annual-report/): the CSO workbook (one tab per utility), the SSO and bypass workbook (one tab per town) and the summary workbook, for the reports of 2022 to 2026 (2021 to 2025 data). Each row's Request ID, when given, is its record id."
+machine_readable: true
+legal_basis: "CGS 22a-424a(c)(5)"
+checked: "2026-12-08"

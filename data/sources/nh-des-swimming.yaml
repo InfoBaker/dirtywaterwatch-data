@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The rows in registry_ids carry their own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "nh-des-swimming"
+name: "New Hampshire Department of Environmental Services Healthy Swimming Mapper"
+url: "https://services1.arcgis.com/MAcUimSes4gPY4sM/arcgis/rest/services/2024_Healthy_Swimming_Mapper_V2_WFL1/FeatureServer"
+homepage: "https://nhdes.maps.arcgis.com/apps/dashboards/8d84a6b03acb4efaab571b222c78447b"
+kind: "arcgis"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/nh_des_swimming.py
+#   (data/build/events/nh-des-swimming.json). It describes the same source as the research rows in registry_ids, whose
+#   files hold the research notes, access detail and fill lists: one row per layer the module reads (layer 0, the
+#   beaches; layer 9, the cyanobacteria polygons). The name is the mapper's, as NHDES titles the item ("2026 NHDES
+#   Healthy Swimming Mapper"); the two rows add the layer after a colon. Until 2026-12-08 the feed had no row and was
+#   named from its records' authority aside ("Healthy Swimming Mapper"); the aside names the same mapper, so the
+#   site's citation needs no "via" clause. The homepage is the mapper the records cite (nh_des_swimming.MAPPER).
+# Cadence (module docstring): advisories are posted and updated on the map daily in season. The text below gives no
+#   hours, so the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 6 h).
+cadence: "updated daily in season, as the item says"
+license: "New Hampshire Department of Environmental Services terms: \"These data are to be used for screening purposes only. Distribution is discouraged.\""
+attribution: "New Hampshire Department of Environmental Services"
+enabled: true
+role: "advisories"
+event_types: ["beach_advisory", "hab_advisory"]
+states: ["NH"]
+registry_ids: ["nhdes-healthy-swimming-mapper-beaches", "nhdes-healthy-swimming-mapper-cyanobacteria"]
+access: ["arcgis"]
+access_detail: "Two layers of the public feature service behind the mapper, read with plain ArcGIS REST queries, no token: layer 0 (Beach Mapper Points, the designated beaches) and layer 9 (the cyanobacteria waterbody polygons; only those with a report become records)."
+machine_readable: true
+legal_basis: "RSA 485-A:8; Env-Wq 1108.14"
+checked: "2026-12-08"
