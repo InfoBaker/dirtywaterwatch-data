@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-beaches"
-name: "NJ beach monitoring public API behind njbeaches.org (CCMP ocean/bay, ECM, Freshwater Beach Monitoring Program) - beachapi.njdep.rutgers.edu"
+name: "New Jersey Department of Environmental Protection beach monitoring: Cooperative Coastal Monitoring Program and freshwater beaches"
 url: "https://njbeaches.org/"
 homepage: "https://njbeaches.org/"
 kind: "api"

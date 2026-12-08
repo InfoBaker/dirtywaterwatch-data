@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nd-deq-eir-legacy-general"
-name: "ND DEQ General Environmental Incidents - Historical (1975-2020), the sewage rows"
+name: "North Dakota Department of Environmental Quality historical environmental incident reports, 1975 to 2020: sewage incidents"
 url: "https://deq.nd.gov/FOIA/Spills/defaultarc.aspx/"
 homepage: "https://deq.nd.gov/WQ/4_Spill_Investigations/Reports.aspx"
 kind: "html"

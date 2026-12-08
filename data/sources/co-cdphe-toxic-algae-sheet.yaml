@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "co-cdphe-toxic-algae-sheet"
-name: "CDPHE \"Recent blooms for select water bodies\" Google Sheet (toxic algae status)"
+name: "Colorado Department of Public Health and Environment toxic algae status: \"Recent blooms for select water bodies\""
 url: "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv"
 homepage: "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv"
 kind: "csv"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ut-dwq-recreational-advisories"
-name: "Utah DWQ Recreational Waters Map (HAB and E. coli advisories) AutoMap_Source_Data feature service"
+name: "Utah Division of Water Quality Recreational Waters Map: harmful algal bloom and E. coli advisories"
 url: "https://services2.arcgis.com/NnxP4LZ3zX8wWmP9/arcgis/rest/services/AutoMap_Source_Data/FeatureServer/0"
 homepage: "https://deq.utah.gov/dwq/recreational-water-quality"
 kind: "arcgis"

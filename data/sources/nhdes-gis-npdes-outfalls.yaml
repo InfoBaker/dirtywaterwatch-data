@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nhdes-gis-npdes-outfalls"
-name: "NHDES GIS 'NPDES Outfalls' (Core_GIS_Datasets/DES_Data_Public MapServer layer 9)"
+name: "New Hampshire Department of Environmental Services wastewater permit outfalls"
 url: "https://gis.des.nh.gov/server/rest/services/Core_GIS_Datasets/DES_Data_Public/MapServer/9"
 homepage: "https://gis.des.nh.gov/server/rest/services/Core_GIS_Datasets/DES_Data_Public/MapServer/9"
 kind: "arcgis"

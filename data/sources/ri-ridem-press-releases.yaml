@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridem-press-releases"
-name: "RIDEM press releases (and RSS)"
+name: "Rhode Island Department of Environmental Management press releases"
 url: "https://dem.ri.gov/press-releases"
 homepage: "https://dem.ri.gov/press-releases"
 kind: "rss"

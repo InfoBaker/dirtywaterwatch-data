@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pa-crwa-flagging-program"
-name: "Charles River Watershed Association Flagging Program (boathouse flags, website, Public Flagging API)"
+name: "Charles River Watershed Association Flagging Program: boathouse flags and website"
 url: "https://crwa-flagging.herokuapp.com/"
 homepage: "https://crwa-flagging.herokuapp.com/"
 kind: "api"

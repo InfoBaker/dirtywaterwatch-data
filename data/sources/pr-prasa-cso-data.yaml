@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pr-prasa-cso-data"
-name: "PRASA combined sewer overflow outfalls (ArcGIS feature service CSO_Data)"
+name: "Puerto Rico Aqueduct and Sewer Authority combined sewer overflow outfalls"
 url: "https://gis.acueductospr.com/arcgis_local/rest/services/Hosted/CSO_Data/FeatureServer/0"
 homepage: "https://www.acueductos.pr.gov/en-us/combinado/mapa-de-ubicacion-csos"
 kind: "arcgis"

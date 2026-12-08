@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ne-dwee-beachwatch"
-name: "Nebraska DWEE Beach Watch: MonitoredBeachAlert (ArcGIS)"
+name: "Nebraska Department of Water, Energy, and Environment Beach Watch: beach alerts"
 url: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0"
 homepage: "https://dwee.nebraska.gov/node/4996"
 kind: "api"

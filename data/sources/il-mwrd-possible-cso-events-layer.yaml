@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "il-mwrd-possible-cso-events-layer"
-name: "MWRD \"Possible CSO Events\" live map layer"
+name: "Metropolitan Water Reclamation District of Greater Chicago \"Possible CSO Events\" map"
 url: "https://utility.arcgis.com/usrsvcs/servers/addf95280b254c1e8fe64dc8e35dfedc/rest/services/CSO/CSO_PossibleEvents/MapServer/0"
 homepage: "https://mwrd.org/community-action/you-can-help-prevent-flooding-and-protect-water-quality/combined-sewer-overflow-notification"
 kind: "arcgis"

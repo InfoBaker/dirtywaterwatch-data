@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ut-deq-environmental-incidents"
-name: "Utah DEQ Environmental Incidents (DERR spill hotline reports) ArcGIS feature service"
+name: "Utah Department of Environmental Quality Environmental Incidents: spill hotline reports"
 url: "https://services2.arcgis.com/NnxP4LZ3zX8wWmP9/arcgis/rest/services/EnvironmentalIncidents/FeatureServer/0"
 homepage: "https://deq.utah.gov/environmental-response-and-remediation/environmental-incidents"
 kind: "arcgis"

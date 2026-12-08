@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nm-nmed-hab-mapper"
-name: "NMED Surface Water Quality Bureau HABs Mapper (current HAB advisories) feature service"
+name: "New Mexico Environment Department Surface Water Quality Bureau HABs Mapper: current harmful algal bloom advisories"
 url: "https://services8.arcgis.com/sqciGhV7WvGQn4ky/arcgis/rest/services/Upload_Data_May2026/FeatureServer/0"
 homepage: "https://www.env.nm.gov/surface-water-quality/hab/"
 kind: "arcgis"

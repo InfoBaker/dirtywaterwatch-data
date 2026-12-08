@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-nbc-cso-api-pins"
-name: "NBC CSO Alarm Map live outfall status (JSON)"
+name: "Narragansett Bay Commission CSO Alarm Map: live outfall status"
 url: "https://cso-api.narrabay.com/pins"
 homepage: "https://www.narrabay.com/programs-and-initiatives/combined-sewer-overflow-cso/cso-alarm-map/"
 kind: "api"

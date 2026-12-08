@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-dep-mepdes-cso-outfalls"
-name: "Maine DEP MEPDES CSO outfall layer (Maine GeoLibrary / gis.maine.gov)"
+name: "Maine Department of Environmental Protection combined sewer overflow outfalls map"
 url: "https://gis.maine.gov/mapservices/rest/services/dep/MainePollutantDischargeEliminationSystem/MapServer/2"
 homepage: "https://gis.maine.gov/mapservices/rest/services/dep/MainePollutantDischargeEliminationSystem/MapServer/2"
 kind: "arcgis"

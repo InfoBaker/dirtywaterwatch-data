@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "al-adem-sso-history"
-name: "ADEM SSO reports, all dates (SSOs_ALL_OB_ID MapServer layer 0)"
+name: "Alabama Department of Environmental Management sanitary sewer overflow reports, all dates"
 url: "https://gis.adem.alabama.gov/arcgis/rest/services/SSOs_ALL_OB_ID/MapServer/0"
 homepage: "https://gis.adem.alabama.gov/sso/index.html"
 kind: "arcgis"

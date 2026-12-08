@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ct-deep-agol-ct-cso-20160209"
-name: "CT DEEP CT_CSO_20160209 (2016 CSO locations; feeds the DEEP CSO Right-to-Know instant app)"
+name: "Connecticut Department of Energy and Environmental Protection combined sewer overflow locations, 2016"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/CT_CSO_20160209/FeatureServer/1"
 homepage: "https://ctdeep.maps.arcgis.com/apps/instant/basic/index.html?appid=b756e9b986074347854e78352f125826"
 kind: "arcgis"

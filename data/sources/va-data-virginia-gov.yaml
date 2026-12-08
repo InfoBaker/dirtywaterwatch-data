@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-data-virginia-gov"
-name: "data.virginia.gov (Virginia Open Data Portal) DEQ listings"
+name: "Virginia Open Data Portal: Department of Environmental Quality datasets"
 url: "https://data.virginia.gov/dataset/prep-report-export-all"
 homepage: "https://data.virginia.gov/dataset/prep-report-export-all"
 kind: "api"

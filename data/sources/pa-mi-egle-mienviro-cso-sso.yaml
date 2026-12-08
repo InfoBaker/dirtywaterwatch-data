@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pa-mi-egle-mienviro-cso-sso"
-name: "Michigan EGLE MiEnviro Portal public CSO/SSO/RTB discharge list (JSON behind the search page)"
+name: "Michigan Department of Environment, Great Lakes, and Energy MiEnviro Portal sewage discharge list"
 url: "https://mienviro.michigan.gov/ncore/external/overflow/list"
 homepage: "https://mienviro.michigan.gov/ncore/external/overflow/list"
 kind: "api"

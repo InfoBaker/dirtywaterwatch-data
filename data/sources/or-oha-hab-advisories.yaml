@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "or-oha-hab-advisories"
-name: "Oregon Health Authority cyanobacteria (harmful algae bloom) recreational use advisories (ArcGIS FeatureServer)"
+name: "Oregon Health Authority Current Cyanobacteria Advisories"
 url: "https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/HABs_Advisories_(Points)/FeatureServer/0"
 homepage: "https://www.oregon.gov/oha/ph/healthyenvironments/recreation/harmfulalgaeblooms/pages/blue-greenalgaeadvisories.aspx"
 kind: "arcgis"

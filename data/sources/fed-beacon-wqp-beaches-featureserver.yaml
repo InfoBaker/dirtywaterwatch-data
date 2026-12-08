@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "fed-beacon-wqp-beaches-featureserver"
-name: "BEACON map layers 'WQP_Beaches' (beach lines, monitoring stations, states, counties, tribal areas)"
+name: "U.S. Environmental Protection Agency Beach Advisory and Closing On-line Notification (BEACON) beach map"
 url: "https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/WQP_Beaches/FeatureServer/1"
 homepage: "https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/WQP_Beaches/FeatureServer/1"
 kind: "arcgis"

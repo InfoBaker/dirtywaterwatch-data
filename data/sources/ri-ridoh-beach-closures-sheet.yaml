@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridoh-beach-closures-sheet"
-name: "RIDOH 2026 beach advisories (closures) - Google Sheet behind health.ri.gov/beaches"
+name: "Rhode Island Department of Health 2026 beach advisories and closures list"
 url: "https://docs.google.com/spreadsheets/d/1KXdH37xHUPrjJSEkryquPQ2GaP-R_9Gl5NkZrUnAjjU/gviz/tq?tqx=out:csv&gid=828265472"
 homepage: "https://docs.google.com/spreadsheets/d/1KXdH37xHUPrjJSEkryquPQ2GaP-R_9Gl5NkZrUnAjjU/gviz/tq?tqx=out:csv&gid=828265472"
 kind: "csv"

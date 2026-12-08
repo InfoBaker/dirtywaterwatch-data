@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-nbc-cso-api-geopins"
-name: "NBC service-area polygon (GeoJSON)"
+name: "Narragansett Bay Commission service area"
 url: "https://cso-api.narrabay.com/geopins"
 homepage: "https://cso-api.narrabay.com/geopins"
 kind: "api"

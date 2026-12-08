@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-deq-prep-export-mapserver"
-name: "DEQ PReP Report Export All (ArcGIS table; GeoHub / data.virginia.gov dataset)"
+name: "Virginia Department of Environmental Quality Pollution Response Program reports, full list"
 url: "https://gisdata.deq.virginia.gov/arcgis/rest/services/public/PREP_REPORT_EXPORTALL/MapServer/0"
 homepage: "https://data.virginia.gov/dataset/prep-report-export-all"
 kind: "arcgis"

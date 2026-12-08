@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridoh-press-releases-rss"
-name: "RIDOH press releases RSS"
+name: "Rhode Island Department of Health press releases"
 url: "https://health.ri.gov/press-releases.xml"
 homepage: "https://health.ri.gov/press-releases.xml"
 kind: "rss"

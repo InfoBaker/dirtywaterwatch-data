@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "in-idem-cso-outfall-layer"
-name: "IDEM Indiana CSO Outfall Map (ArcGIS hosted layer)"
+name: "Indiana Department of Environmental Management Indiana CSO Outfall Map"
 url: "https://services5.arcgis.com/w1CjlfkUGYWS5MJd/arcgis/rest/services/CSO_Locations_Map_WFL1/FeatureServer/0"
 homepage: "https://www.in.gov/idem/cleanwater/information-about/combined-sewer-overflow-cso-program/indiana-cso-outfall-map"
 kind: "arcgis"

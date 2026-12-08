@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [row.first_name, row.last_name, row.phone_number, row.e_mail_address], customer_identifier: [], description: []}
 id: "tn-tdec-hab-advisory-status"
-name: "TDEC HAB Advisory Status (Survey123 layer behind the Tennessee HAB Dashboard)"
+name: "Tennessee Department of Environment and Conservation HAB Advisory Status (Tennessee HAB Dashboard)"
 url: "https://services5.arcgis.com/bPacKTm9cauMXVfn/arcgis/rest/services/survey123_ecdde0d22aef4bc897dd90831ea05618/FeatureServer/0"
 homepage: "https://services5.arcgis.com/bPacKTm9cauMXVfn/arcgis/rest/services/survey123_ecdde0d22aef4bc897dd90831ea05618/FeatureServer/0"
 kind: "arcgis"

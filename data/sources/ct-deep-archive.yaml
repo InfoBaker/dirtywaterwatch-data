@@ -2,7 +2,7 @@ raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 # The layer rows in registry_ids carry their own declarations; the export applies them to this feed's records
 #   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
 id: "ct-deep-archive"
-name: "CT DEEP reporting archive 2016-2021 (the Bypass and CSO Reporting Archive layers, July 2016 to November 2021)"
+name: "CT DEEP reporting archive 2016-2021"
 url: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services"
 homepage: "https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services"
 kind: "arcgis"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-massdep-csoapi"
-name: "MassDEP CSO API behind the portal (eeaonline.eea.state.ma.us/dep/CSOAPI/api/)"
+name: "Massachusetts Department of Environmental Protection sewage notification portal"
 url: "https://eeaonline.eea.state.ma.us/dep/CSOAPI/api/"
 homepage: "https://eeaonline.eea.state.ma.us/portal/dep/cso-data-portal/"
 kind: "api"

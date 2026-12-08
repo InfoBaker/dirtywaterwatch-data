@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "wv-dep-npdes-outlets"
-name: "WV DEP NPDES Outlets layer (CSO outlets, iut_code CSO)"
+name: "West Virginia Department of Environmental Protection wastewater permit outlets: combined sewer overflow outlets"
 url: "https://tagis.dep.wv.gov/arcgis/rest/services/WVDEP_enterprise/water_resources/MapServer/24"
 homepage: "https://dep.wv.gov/Data/Pages/default.aspx"
 kind: "arcgis"

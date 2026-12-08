@@ -1,6 +1,6 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": ["Comments"]}
 id: "fl-dep-habs"
-name: "Florida DEP Algal Bloom Sampling, blooms and toxins by site (Algal Bloom Site Visits layer)"
+name: "Florida Department of Environmental Protection Algal Bloom Sampling: blooms and toxins by site"
 url: "https://services1.arcgis.com/nRHtyn3uE1kyzoYc/arcgis/rest/services/AlgalBloom_Final_View/FeatureServer/0"
 homepage: "https://floridadep.gov/AlgalBloom"
 kind: "arcgis"

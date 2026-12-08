@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "noaa-mrms-qpe-imageserver"
-name: "NOAA MRMS radar-only rainfall estimate (QPE), 1 to 72 hours, ImageServer"
+name: "National Oceanic and Atmospheric Administration Multi-Radar/Multi-Sensor System radar-only rainfall estimates, 1 to 72 hours"
 url: "https://mapservices.weather.noaa.gov/raster/rest/services/obs/mrms_qpe/ImageServer"
 homepage: "https://www.nssl.noaa.gov/projects/mrms/"
 kind: "api"

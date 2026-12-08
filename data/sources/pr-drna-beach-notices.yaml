@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pr-drna-beach-notices"
-name: "DRNA Programa de Monitoría de Playas y Notificación Pública: weekly 'Notificación Monitoria de Playas' (WordPress category 1424)"
+name: "Puerto Rico Department of Natural and Environmental Resources beach monitoring program: weekly beach notices"
 url: "https://www.drna.pr.gov/wp-json/wp/v2/posts?categories=1424"
 homepage: "https://www.drna.pr.gov/cat/programas-y-proyectos/monitoria-de-playas/notificaciones-ambientales/"
 kind: "api"

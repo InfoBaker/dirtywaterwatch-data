@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ga-epd-spills"
-name: "Georgia EPD Municipal Sewage Spills Reported to EPD (daily 30-day workbook, with the Spills in Georgia map layer's points)"
+name: "Georgia Environmental Protection Division: Municipal Sewage Spills Reported to EPD"
 url: "https://epd.georgia.gov/sewage-spills-report"
 homepage: "https://epd.georgia.gov/sewage-spills-report"
 kind: "csv"

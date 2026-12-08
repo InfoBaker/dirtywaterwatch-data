@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: [resolution, volume_determined, latest_comments]}
 id: "nc-dwr-sso-2022-2025"
-name: "NC DWR Sanitary Sewer Overflows September 2022 through December 2025 (ArcGIS)"
+name: "North Carolina Division of Water Resources sanitary sewer overflows, September 2022 through December 2025"
 url: "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/Sanitary_Sewer_Overflows_September_2022_through_December_2025/FeatureServer/0"
 homepage: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/information-sewer-system-overflows"
 kind: "arcgis"

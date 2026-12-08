@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "sd-danr-hab-advisories"
-name: "SD DANR HABs Advisories layers (yearly) and HAB web page"
+name: "South Dakota Department of Agriculture and Natural Resources harmful algal bloom advisories"
 url: "https://danr.sd.gov/Conservation/WatershedProtection/HAB.aspx"
 homepage: "https://danr.sd.gov/Conservation/WatershedProtection/HAB.aspx"
 kind: "html"

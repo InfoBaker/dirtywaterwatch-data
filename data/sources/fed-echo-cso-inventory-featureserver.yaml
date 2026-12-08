@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "fed-echo-cso-inventory-featureserver"
-name: "EPA National CSO Inventory Service (ArcGIS FeatureServer 'Combined Sewer Overflows')"
+name: "U.S. Environmental Protection Agency National Combined Sewer Overflow Inventory map"
 url: "https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Combined_Sewer_Overflows/FeatureServer/0"
 homepage: "https://epa.maps.arcgis.com/home/item.html?id=fdd9d472a64e4628a2fbc95f27eca8a2"
 kind: "arcgis"

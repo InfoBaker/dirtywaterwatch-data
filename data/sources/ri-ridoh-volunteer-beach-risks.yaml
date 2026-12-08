@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridoh-volunteer-beach-risks"
-name: "RIDOH 'Beach Risks Observed by Volunteer Groups' (Google Sheet)"
+name: "Rhode Island Department of Health Beach Risks Observed by Volunteer Groups"
 url: "https://docs.google.com/spreadsheets/d/1TnS_fnhEGhXE17G3M2zB9DjajJPW57ij7JaL4YoGKLU/gviz/tq?tqx=out:csv&gid=406560422"
 homepage: "https://docs.google.com/spreadsheets/d/1TnS_fnhEGhXE17G3M2zB9DjajJPW57ij7JaL4YoGKLU/gviz/tq?tqx=out:csv&gid=406560422"
 kind: "csv"

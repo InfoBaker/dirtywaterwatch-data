@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "md-epa-echo-cso-inventory"
-name: "EPA ECHO CSO inventory (ALL_CSO_DOWNLOADS), Maryland rows"
+name: "U.S. Environmental Protection Agency National Combined Sewer Overflow Inventory, Maryland outfalls"
 url: "https://echo.epa.gov/tools/data-downloads/cso-inventory-summary"
 homepage: "https://echo.epa.gov/tools/data-downloads/cso-inventory-summary"
 kind: "csv"

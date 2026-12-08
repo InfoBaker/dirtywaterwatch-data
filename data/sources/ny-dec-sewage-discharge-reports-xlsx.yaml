@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ny-dec-sewage-discharge-reports-xlsx"
-name: "DEC SPRTK workbook 'SPRTK_Data.xlsx' (NY-Alert export, Jan 2021-Aug 2026) and older 'Sewage_Discharge_Reports.xlsx' (2013-2020)"
+name: "New York State Department of Environmental Conservation Sewage Pollution Right to Know reports"
 url: "https://www.dec.ny.gov/fs/data/Sewage_Discharge_Reports.xlsx"
 homepage: "https://www.dec.ny.gov/fs/data/Sewage_Discharge_Reports.xlsx"
 kind: "csv"

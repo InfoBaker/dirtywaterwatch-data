@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "vt-doh-cyanobacteria-tracker-current"
-name: "VT Dept of Health Cyanobacteria Tracker - Current Approved Reports (ArcGIS view)"
+name: "Vermont Department of Health Cyanobacteria Tracker: current approved reports"
 url: "https://services.arcgis.com/YKJ5JtnaPQ2jDbX8/arcgis/rest/services/Cyanobacteria_Current_Approved_Reports_View/FeatureServer/0"
 homepage: "https://services.arcgis.com/YKJ5JtnaPQ2jDbX8/arcgis/rest/services/Cyanobacteria_Current_Approved_Reports_View/FeatureServer/0"
 kind: "arcgis"

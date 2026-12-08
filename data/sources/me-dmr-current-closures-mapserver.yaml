@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-dmr-current-closures-mapserver"
-name: "DMR Public Health Current Shellfish Closures MapServer (bacterial closures layer 7, emergency layer 0)"
+name: "Maine Department of Marine Resources current shellfish closures: bacterial and emergency closures"
 url: "https://gis.maine.gov/mapservices/rest/services/dmr/DMR_Public_Health_Current_Shellfish_Closures/MapServer/7"
 homepage: "https://experience.arcgis.com/experience/9a77c51d546247739a7cfc5ed11bd0bf"
 kind: "arcgis"

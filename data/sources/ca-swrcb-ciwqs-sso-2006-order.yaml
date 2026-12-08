@@ -1,7 +1,7 @@
 # Feed row: pipeline/ingest/ca_swrcb_ciwqs_sso_2006.py
 raw_fields: {"reporter_contact": ["CERT PERSON NAME", "CERT PERSON TITLE", "CERT LOCATION", "CERT ID", "SSO OPERATOR NAME", "SSO OPERATOR PHONE"], "customer_identifier": [], "description": ["SPILL LOC DESC", "APPEAR PT EXPLAIN", "FINAL SPILL DEST EXPL", "SPILL CAUSE EXPLAIN", "WHERE FAIL OCCUR EXP", "RESPONSE ACTIVITIES EXPL", "SSO CRCTIVE ACTION TAKEN EXPL", "BEACH IMPACT", "SURFACE WATER IMPACT"]}
 id: "ca-swrcb-ciwqs-sso-2006-order"
-name: "State Water Board CIWQS Sanitary Sewer System spill data under Order 2006-0003-DWQ, 2007 to June 5, 2023: SSO.txt (flat file)"
+name: "California State Water Resources Control Board sanitary sewer spill reports under the 2006 order, 2007 to June 5, 2023"
 url: "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/data_files/SSO.txt"
 homepage: "https://www.waterboards.ca.gov/water_issues/programs/sso/docs/index.php"
 kind: "csv"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mo-msd-stl-project-clear"
-name: "MSD Project Clear overflow alerts and news releases (WordPress REST API)"
+name: "Metropolitan St. Louis Sewer District Project Clear overflow alerts and news releases"
 url: "https://msdprojectclear.org/wp-json/wp/v2/posts"
 homepage: "https://msdprojectclear.org/newsroom/alerts/"
 kind: "api"

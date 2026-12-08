@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "md-mde-overflows"
-name: "MDE Reported Sewer Overflows (New for 2023), Maryland Open Data Portal (Socrata stgj-u72u)"
+name: "Maryland Department of the Environment Reported Sewer Overflows (New for 2023)"
 url: "https://opendata.maryland.gov/dataset/Reported-Sewer-Overflows-New-for-2023-/stgj-u72u"
 homepage: "https://mde.maryland.gov/programs/water/Compliance/Pages/ReportedSewerOverflow.aspx"
 kind: "api"

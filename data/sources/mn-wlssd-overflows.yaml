@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mn-wlssd-overflows"
-name: "Resource Renew (Western Lake Superior Sanitary District) overflow points ArcGIS layer"
+name: "Resource Renew (Western Lake Superior Sanitary District) sanitary sewer overflows"
 url: "https://services3.arcgis.com/3RQJoZkAUQLOEu2Y/arcgis/rest/services/Overflows_view/FeatureServer/0"
 homepage: "https://wlssd.com/services/wastewater/overflows/"
 kind: "arcgis"
