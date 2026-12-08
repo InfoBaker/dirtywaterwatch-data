@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote, urljoin
 from html import unescape
 import requests
-from common import HEADERS, event, error_text, read_json, save_raw
+from common import HEADERS, event, error_text, read_json, save_raw, url_host
 from ingest import oh_cso_history as H
 
 SOURCE_ID='oh-akron-cso-notifications'
@@ -209,19 +209,36 @@ def parse_annual(content,url,now,*,include_zero=False):
     return rows
 
 
+def gone(error,response=None):
+    """How a document's answer says it is no longer there, else None: HTTP 404 or 410, or an answer that is not a PDF
+    in its place (a page served for a removed file). Timeouts, refusals and server errors say nothing of the kind."""
+    status=getattr(getattr(error,'response',None),'status_code',None)
+    if status in (404,410):return error_text(error)
+    content=getattr(response,'content',None) if getattr(response,'status_code',None)==200 else None
+    if isinstance(content,bytes) and b'%PDF-' not in content[:1024]:
+        host=url_host(getattr(response,'url',None) or '')
+        return 'an answer that is not a PDF in its place'+(f' at {host}' if host else '')
+    return None
+
+
 def refresh_documents(documents,path,now,session=None,*,force=False,parsers=None):
-    """Reuse the Ohio versioned retention store, including omitted rows and partial failures."""
+    """Reuse the Ohio versioned retention store, including omitted rows and partial failures.
+
+    A document listed only by sites that left the map (option left_map, from discover) may disappear with them: when
+    it is gone its stored records stay as they are and meta['gone'] notes it, not meta['errors']. Any other failure,
+    and any failure of a document a site still on the map lists, is an error."""
     from pypdf.errors import PdfReadError
     session=session or requests.Session()
     if hasattr(session,'headers'):session.headers.update(HEADERS)
     parsers=parsers or {'log':lambda b,u,n:parse_log(H.pdf_text(b),u,n),
         'daily_total':lambda b,u,n:parse_daily_totals(H.pdf_text(b),u,n),'annual':lambda b,u,n:parse_annual(b,u,n,include_zero=True)}
     old=(read_json(path,{}) or {}).get('annual_reports',{})
-    meta={'listed':[d[0] for d in documents],'fetched':[],'errors':{}}
+    meta={'listed':[d[0] for d in documents],'fetched':[],'errors':{},'gone':{}}
     for url,kind,options in documents:
         prev=old.get(url);hours=options.get('hours',24 if kind in ('log','daily_total') else 168)
         if prev and (kind in ('log','daily_total') or not prev.get('retained_missing_ids')) and not force and (
             datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(prev['fetched_at'].replace('Z','+00:00'))).total_seconds()<hours*3600:continue
+        response=None
         try:
             response=session.get(url,timeout=(20,90));response.raise_for_status()
             rows=parsers[kind](response.content,url,now)
@@ -229,17 +246,26 @@ def refresh_documents(documents,path,now,session=None,*,force=False,parsers=None
             if kind not in ('log','daily_total'):meta['errors'].update(omissions)
             save_raw(options.get('source_id',SOURCE_ID),response.content,hashlib.sha256(url.encode()).hexdigest()[:12]+'.pdf')
             meta['fetched'].append(url)
-        except (requests.RequestException,ValueError,OSError,PdfReadError) as e:meta['errors'][url]=error_text(e)
+        except (requests.RequestException,ValueError,OSError,PdfReadError) as e:
+            note=gone(e,response) if options.get('left_map') else None
+            if note:meta['gone'][url]=note
+            else:meta['errors'][url]=error_text(e)
         # One request at a time, even on the refresh runner.
         if options.get('pause',True):time.sleep(2)
     return H.held(path),meta
 
 
 def discover(page,base,layer_rows):
-    docs={}
+    docs={};still={}
     for row in layer_rows:
         for key,kind in [('URL1','log'),('URL2','daily_total')]:
-            if row.get(key):docs[row[key]]=(row[key],kind,{})
+            if row.get(key):
+                docs[row[key]]=(row[key],kind,{})
+                still[row[key]]=still.get(row[key],False) or not row.get('_left_map_at')
+    # A document only sites that left the map list (the reader's _left_map_at) may disappear with them; one a site
+    # still on the map lists may not (RacksDailyTotalsSCADASites.pdf serves CSO6 as well as CSO32 to CSO35).
+    for url,on_map in still.items():
+        if not on_map:docs[url][2]['left_map']=True
     # The requested baseline and later annual reports; do not silently backfill unrelated formats.
     for href in re.findall(r'''href=["']([^"']+)["']''',page,re.I):
         url=urljoin(base,unescape(href));name=unquote(url).lower()
