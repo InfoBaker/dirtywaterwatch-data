@@ -18,7 +18,7 @@ level: "state"
 #   so the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 24 h).
 cadence: "updated when closures are issued or lifted, Memorial Day to Labor Day"
 license: "none stated (the list is published for the beaches page); RI.gov policies apply to health.ri.gov"
-attribution: "Rhode Island Department of Health Beach Monitoring Program"
+attribution: "Rhode Island Department of Health"
 enabled: true
 role: "advisories"
 event_types: ["beach_closure", "hab_advisory"]

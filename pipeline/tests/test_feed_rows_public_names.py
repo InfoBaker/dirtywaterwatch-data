@@ -271,3 +271,18 @@ def test_burlingtons_tracker_gives_the_types_its_records_are_published_in(regist
     types = set(S.merged_registry("vt-advisories", {}, registry).get("event_types") or [])
     assert not types & COV.SEWAGE
 
+
+@pytest.mark.parametrize("feed", sorted(FEEDS))
+def test_charts_name_the_feed_as_the_site_does_and_credit_every_agency(registry, feed):
+    """build/charts.py named these seven by hand (SOURCE_LABEL) while they had no row; ri-dem-cyano's credited RIDEM
+    alone. They now take the feed row's name, as the site does, and that name credits every agency the row's attribution
+    names (the parts between ";" and "with the"; "City of" and "Town of" are designators)."""
+    from build import charts as C
+    assert feed not in C.SOURCE_LABEL
+    name = C.public_source_names({feed: linked_ids(registry, feed)}, registry)[feed]
+    assert name == FEEDS[feed][1] == C.source_name(feed, {feed: name})
+    said = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z0-9]+", name.replace("U.S.", "US"))}
+    designators = {"city", "citie", "town", "of", "the", "and", "data", "reported", "by", "permittee"}
+    for agency in re.split(r";| with the ", re.sub(r"\([^()]*\)", " ", registry[feed]["attribution"])):
+        words = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z0-9]+", agency.replace("U.S.", "US"))} - designators
+        assert words and words <= said, (feed, agency, name)

@@ -124,16 +124,16 @@ GROUP_OF = {t: g for g, _, ts in GROUPS for t in ts}
 STATUS_LABEL = "Discharge or advisory reported"
 
 # Public names, spelled out (the chart footers and caveats are public copy: public-copy review 2026-11-02).
+# Seven feeds named here until 2026-12-08 (ct-deep-annual, nh-des-swimming, nh-permittees, ri-dem-cyano, ri-echo-dfr,
+# ri-ridoh-beaches, vt-advisories) now have registry feed rows and take those names, as the site does: one name, and the
+# agencies the rows' attribution credits (tests/test_feed_rows_public_names.py).
 SOURCE_LABEL = {
     "ca-swrcb-esmr": "California State Water Resources Control Board eSMR monitoring results",
     "ma-massdep": "Massachusetts Department of Environmental Protection sewage notification portal",
     "vt-dec": "Vermont Department of Environmental Conservation sewage overflow page",
     "ct-deep": "Connecticut Department of Energy and Environmental Protection sewage overflow dashboard",
     "ct-deep-archive": "Connecticut Department of Energy and Environmental Protection reporting archive, 2016 to 2021",
-    "ct-deep-annual": "Connecticut Sewage Right-to-Know annual reports",
-    "nh-permittees": "New Hampshire sewer operator notices (Nashua, Manchester, Portsmouth, Exeter)",
     "ri-nbc": "Narragansett Bay Commission combined sewer overflow feed",
-    "ri-echo-dfr": "U.S. Environmental Protection Agency facility reports for Rhode Island",
     "echo-sewer-overflow": "U.S. Environmental Protection Agency sewer overflow records",
     "echo-cso-dmr-monthly": "U.S. Environmental Protection Agency discharge monitoring reports",
     "me-dep-cso-annual": "Maine Department of Environmental Protection combined sewer overflow reports",
@@ -144,10 +144,6 @@ SOURCE_LABEL = {
     "ma-springfield-archive": "Springfield Water and Sewer Commission monthly combined sewer overflow reports, 2019 to 2023",
     "tx-houston-sso-monthly": "City of Houston monthly sanitary sewer overflow reports",
     "me-healthy-beaches": "Maine Healthy Beaches",
-    "nh-des-swimming": "New Hampshire Department of Environmental Services Healthy Swimming",
-    "ri-dem-cyano": "Rhode Island Department of Environmental Management cyanobacteria advisories",
-    "ri-ridoh-beaches": "Rhode Island Department of Health beach closures",
-    "vt-advisories": "Vermont advisories (cyanobacteria, Burlington beaches)",
     "in-echo-dmr-cso": "U.S. Environmental Protection Agency discharge monitoring reports for Indiana",
     "wv-echo-dmr-cso": "U.S. Environmental Protection Agency discharge monitoring reports for West Virginia",
     "oh-echo-dmr-cso": "U.S. Environmental Protection Agency discharge monitoring reports for Ohio",
