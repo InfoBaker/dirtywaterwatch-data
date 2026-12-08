@@ -14,7 +14,11 @@ Record rules:
   code's status and says so in parse_error.
 - event_id = ri-dem-cyano:<OBJECTID>; a water with several advisories in a season has several
   features (e.g. Wenscott Reservoir 40, 53, 57). Features that disappear from the layer are kept
-  from the previous run.
+  from the previous run, with today's authority (below).
+- authority is our label for who issues the advisories and in what: the two agencies, then the
+  product (AUTHORITY), never how it is read. Until 2026-12-08 it read "RIDEM and RIDOH cyanobacteria
+  advisories (RIDEM advisories layer)"; a record kept from an earlier file takes the current label, so
+  no re-read is needed. The label is in no id, key or hash (event_id is the OBJECTID).
 - Times are the layer's timestamps (to the second, entered by RIDEM; close to but not necessarily
   the press release time), converted to America/New_York, time_precision "minute".
 - advice_text is null: the advice is in the linked press release, which sits behind Cloudflare on
@@ -48,7 +52,7 @@ from ingest import ri_waters
 SOURCE_ID = "ri-dem-cyano"
 LAYER = "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Cyanobacteria_Advisories_WFL1/FeatureServer/0"
 PAGE_URL = "https://dem.ri.gov/environmental-protection-bureau/water-resources/research-monitoring/cyanobacteria-blue-green-algae"
-AUTHORITY = "RIDEM and RIDOH cyanobacteria advisories (RIDEM advisories layer)"
+AUTHORITY = "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"
 TZ = ZoneInfo("America/New_York")
 TOWNS = ["Barrington", "Bristol", "Central Falls", "Charlestown", "Coventry", "Cranston", "Cumberland",
          "East Greenwich", "East Providence", "Exeter", "Foster", "Hopkinton", "Jamestown", "Johnston",
@@ -180,6 +184,7 @@ def main() -> int:
     for p in prev:
         if p["event_id"] not in records:
             p["raw"] = {**p.get("raw", {}), "gone_from_layer_since": p["raw"].get("gone_from_layer_since") or fetched}
+            p["authority"] = AUTHORITY          # our label, as on the records read today (module docstring)
             records[p["event_id"]] = p
             kept += 1
     out = sorted(records.values(), key=lambda r: r["started_at"] or "", reverse=True)
