@@ -15,7 +15,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | ma | 22 | 34 | 20 | 6 | 3 | 85 |
 | ct | 21 | 15 | 14 | 16 | 2 | 68 |
 | ri | 28 | 11 | 11 | 14 | 3 | 67 |
-| nh-vt | 47 | 21 | 28 | 13 | 11 | 120 |
+| nh-vt | 48 | 20 | 28 | 13 | 11 | 120 |
 | me | 16 | 10 | 20 | 25 | 4 | 75 |
 | community | 0 | 8 | 70 | 4 | 2 | 84 |
 | hydrography | 17 | 21 | 10 | 6 | 1 | 55 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **704** | **232** | **554** | **236** | **79** | **1805** |
+| **all** | **705** | **231** | **554** | **236** | **79** | **1805** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -651,6 +651,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `vt-anr-active-npdes-permits` | ANR active NPDES permits report (has CSO/SSO column) | used | fetched | permits | Defines the current permittee list (13 'Yes') |
 | `vt-anr-docbrowser-permits` | ANR DocBrowser wastewater permit folders | used | fetched | outfalls | Outfall IDs, coordinates (Newport, Hartford, St. Albans), annual totals |
 | `vt-burlington-1272-order-2023` | Burlington Main/North/East CSO 1272 Order (2023-05-19) | used | fetched | outfalls | S/N IDs |
+| `vt-burlington-beach-status-arcgis` | BTV Beach Status (Beach Closure Tracker) | used | fetched | advisories | Best machine-readable municipal source in VT; poll and snapshot Built: read in full by pipeline/ingest/vt_advisories.py (feed vt-advisories; one record per report, kept and chained per site), named by its feed row data/sources/vt-advisories.yaml since 2026-12-08. Its records are beach closures, beach advisories and algae alerts; a closure for a combined sewer outflow is a beach closure with the reason kept (types corrected from cso and cyanobacteria on 2026-12-08). |
 | `vt-burlington-cso-control` | Burlington CSO Control in BTV page, LTCP and annual reports | used | fetched | permits | Outfall list and notification practice |
 | `vt-cso-rule-ch34` | VT Combined Sewer Overflow Rule (Env. Prot. Rule ch.34, 2016) | used | fetched | law | Legal basis |
 | `vt-dec-notice-untreated-discharges-page` | VT DEC 'Notice of Untreated or Unpermitted Discharges' program page | used | fetched | law | Source of DEC's public advice line and the operator procedure. |
@@ -681,7 +682,6 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `vt-anr-waste-water-facilities` | VT ANR Waste Water Facilities (direct-discharge WWTF points) | candidate | fetched | outfalls | Join key between overflow reports and locations. |
 | `vt-anr-wastewater-infrastructure-cso-outfalls` | VT ANR Wastewater Infrastructure (Point features), Type 23 'Combined sewer outfall' | candidate | fetched | outfalls | Only VT outfall point layer found; join by municipality + S/N or CSO number to DEC incident 'Location' text. |
 | `vt-anr-wwinventory-facility-pages` | VT DEC Wastewater Inventory facility pages (updateFacility.aspx) | candidate | fetched | permits | Plant coordinates and facility metadata. |
-| `vt-burlington-beach-status-arcgis` | BTV Beach Status (Beach Closure Tracker) | candidate | fetched | advisories | Best machine-readable municipal source in VT; poll and snapshot |
 | `vt-burlington-newsflash-publicworks` | Burlington News Flash, Public Works category | candidate | fetched | events | Narrative supplement; routine CSOs are not posted here |
 | `vt-dec-overflow-alert-subscriptions` | WSMD Notification Subscription System (email/text alerts for public alerts, incident reports, unpermitted discharges) | candidate | fetched | events | Owner should subscribe statewide to get push notice as a scrape trigger and as a check on latency. |
 | `vt-dec-sewage-overflow-incident-reports` | VT DEC sewer overflow and release Incident Reports (New/pending, Reviewed, and Wet Weather CSO tables) on the Sewage Overflows report page | candidate | fetched | events | Gives start, end, volume, outfall and waterbody for every reported VT overflow since 2016, back to 2007 for other incidents; best structured source in either state. |

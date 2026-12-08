@@ -22,7 +22,12 @@ license: "none stated"
 attribution: "City of Burlington Parks, Recreation & Waterfront / DPW"
 enabled: true
 role: "advisories"
-event_types: ["beach_closure", "cso", "cyanobacteria"]
+# Types (2026-12-08): the categories ingest/vt_advisories.btv_records publishes this layer's records in: Closed ->
+#   beach_closure, Alert -> hab_advisory (beach_advisory when the reason is not cyanobacteria), Open -> the
+#   closure lifted. A closure for "Combined Sewer Outflow" is a beach closure with its reason kept (raw
+#   StatusReason; material "sewage (combined sewer overflow)"); the layer gives no overflow record of its own, so
+#   "cso" (the research's word for that reason) is not a type of its records.
+event_types: ["beach_closure", "beach_advisory", "hab_advisory"]
 states: ["VT"]
 access: ["arcgis", "api", "html"]
 access_detail: "Public MapServer layer 0, no token; GeoJSON output. Page: https://www.burlingtonvt.gov/1219/Beach-Closure-Tracker. Latest status per site only, no history table."

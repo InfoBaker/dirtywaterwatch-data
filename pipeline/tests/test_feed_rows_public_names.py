@@ -15,9 +15,9 @@ The link is a registry change only:
 - the public name changes: the before and after of each are pinned below (FEEDS);
 - the tally counts the linked rows as collected, and coverage lists the sewage feeds under their new names with every
   figure as before.
-Burlington's Beach Closure Tracker (research row vt-burlington-beach-status-arcgis), which vt-advisories also reads, is
-left out of its registry_ids: the row's research event types include "cso" (a closure reason), which would list the
-feed among Vermont's sewage feeds with no sewage record.
+Burlington's Beach Closure Tracker (research row vt-burlington-beach-status-arcgis), which vt-advisories also reads,
+gave "cso" among its event types, a closure reason: its types are now the categories ingest/vt_advisories publishes its
+records in (a closure for a combined sewer outflow is a beach closure with its reason kept), and it is linked.
 """
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ FEEDS = {
         "Rhode Island Department of Health (RIDOH) Beach Monitoring Program",
         "Rhode Island Department of Health (RIDOH) Beach Monitoring Program", ["beach_closure", "hab_advisory"]),
     "vt-advisories": (
-        ["vt-doh-cyanobacteria-tracker-current"],
+        ["vt-doh-cyanobacteria-tracker-current", "vt-burlington-beach-status-arcgis"],
         "Vermont Department of Health Cyanobacteria Tracker and Burlington Beach Closure Tracker",
         "Cyanobacteria Tracker; volunteer and staff observations",
         "Vermont Department of Health (Cyanobacteria Tracker; volunteer and staff observations)",
@@ -250,10 +250,24 @@ def test_coverage_names_the_sewage_feeds_and_changes_no_figure(registry, feed, m
         [{k: v for k, v in f.items() if k != "name"} for f in after["feeds"]]
 
 
-def test_burlingtons_tracker_is_left_out_of_vermonts_sewage_feeds(registry):
-    """vt-advisories reads Burlington's Beach Closure Tracker too; the tracker's row gives "cso" (a closure reason) among
-    its event types, so linking it would list a feed of beach closures and algae alerts among Vermont's sewage feeds."""
-    assert "cso" in registry["vt-burlington-beach-status-arcgis"]["event_types"]
-    assert "vt-burlington-beach-status-arcgis" not in linked_ids(registry, "vt-advisories")
+def test_burlingtons_tracker_gives_the_types_its_records_are_published_in(registry, monkeypatch):
+    """vt-advisories reads Burlington's Beach Closure Tracker too. Its row gave "cso" (a closure reason) among its types,
+    which would have listed a feed of beach closures and algae alerts among Vermont's sewage feeds. The row now gives the
+    types ingest/vt_advisories.btv_records writes: a closure for a combined sewer outflow is a beach closure, its reason
+    kept in raw and in material; no sewage category is dropped, since the layer gives no overflow record."""
+    from ingest import vt_advisories as V
+    monkeypatch.setattr(V, "match_waters", lambda *a, **k: (["lake-champlain-vt"], []))
+    feats = [{"attributes": {"LocationId": i, "ResultId": i, "ResultDateTime": "07/01/2026 10:00 AM",
+                             "CyanobacteriaDescription": status, "StatusReason": reason}, "geometry": {"x": -73.2, "y": 44.5}}
+             for i, (status, reason) in enumerate([("Closed", "Combined Sewer Outflow"), ("Closed", "E. coli"),
+                                                   ("Alert", "Cyanobacteria"), ("Alert", "E. coli"), ("Open", "Safe")])]
+    recs = V.btv_records(feats, FETCHED)
+    cso = recs[0]
+    assert cso["event_type"] == "beach_closure" and cso["raw"]["StatusReason"] == "Combined Sewer Outflow"
+    assert cso["material"] == "sewage (combined sewer overflow)"
+    row = registry["vt-burlington-beach-status-arcgis"]
+    assert set(row["event_types"]) == {r["event_type"] for r in recs} == {"beach_closure", "hab_advisory", "beach_advisory"}
+    assert "vt-burlington-beach-status-arcgis" in linked_ids(registry, "vt-advisories")
     types = set(S.merged_registry("vt-advisories", {}, registry).get("event_types") or [])
     assert not types & COV.SEWAGE
+

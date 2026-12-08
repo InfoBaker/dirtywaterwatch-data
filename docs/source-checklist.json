@@ -21232,8 +21232,8 @@
   "role": "advisories",
   "event_types": [
    "beach_closure",
-   "cso",
-   "cyanobacteria"
+   "beach_advisory",
+   "hab_advisory"
   ],
   "waters_covered": "Lake Champlain beaches in Burlington (12 points)",
   "water_slugs": [
@@ -21294,8 +21294,8 @@
   "history": "none (current state only)",
   "license": null,
   "legal_basis": "10 V.S.A. 1295 (posting recreation areas within 1 mile)",
-  "status": "candidate",
-  "status_reason": "Best machine-readable municipal source in VT; poll and snapshot",
+  "status": "used",
+  "status_reason": "Best machine-readable municipal source in VT; poll and snapshot Built: read in full by pipeline/ingest/vt_advisories.py (feed vt-advisories; one record per report, kept and chained per site), named by its feed row data/sources/vt-advisories.yaml since 2026-12-08. Its records are beach closures, beach advisories and algae alerts; a closure for a combined sewer outflow is a beach closure with the reason kept (types corrected from cso and cyanobacteria on 2026-12-08).",
   "verified": "fetched",
   "checked": "2026-11-01",
   "notes": "RED = 'Combined Sewer Outflow' among closure reasons. No CSO-outfall layer is public on maps.burlingtonvt.gov; the OpenGov folder requires a token.",
