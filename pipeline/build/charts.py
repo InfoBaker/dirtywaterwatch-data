@@ -62,10 +62,12 @@ from datetime import UTC, datetime, timedelta
 from build.status import annotate_beach_reasons
 from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, COARSE_PRECISION, DISCHARGE_TYPES, LOCAL, POINT_ADVISORY_TYPES,
                           colours_whole_water, point_extent_only, end_not_credible, event_intervals, event_state, find_duplicates,
-                          future_start, load_events, live_waters, load_rules, load_waters, make_resolver, no_release, parse_time, resolve_revisions)
+                          future_start, load_events, live_waters, load_registry, load_rules, load_waters, make_resolver, no_release, parse_time,
+                          registry_rows, resolve_revisions)
 from common import (BUILD_DIR, DATA_DIR, OUT_DIR, discharger_alias_map, now_iso, read_json, rules_live_states,
                     system_wide_advisory, monitoring_only, write_json)
 from common import error_detail
+from export import csv as csv_mod
 
 CHARTS_DIR = OUT_DIR / "charts"
 WINDOW_YEARS = 5                 # monthly charts: January of (this year - 4) to this month
@@ -156,6 +158,59 @@ SOURCE_LABEL = {
     "ga-echo-dmr-cso": "U.S. Environmental Protection Agency discharge monitoring reports for Georgia",
     "ma-echo-dmr-cso-files": "U.S. Environmental Protection Agency discharge monitoring reports for Massachusetts",
 }
+# Every other source is named as the site names it on its other pages (site/src/lib/data.ts sourceLabel, mirrored by
+# export/csv.source_labels): the first registered name among the feed's registry rows (status.registry_rows, the rows
+# the export lists as the feed's registry_ids), long asides dropped; else the aside its records' authority field gives
+# most often. A source with neither takes the site's own words for an unnamed source, never its id: the build warns,
+# and tests/test_chart_source_names.py fails on it.
+UNNAMED_SOURCE = "a public source"
+
+
+def public_source_names(feeds: dict[str, list], registry: dict, events=()) -> dict[str, str]:
+    """{source_id: its registry ids} -> {source_id: public name}: SOURCE_LABEL, else the name the site shows for the
+    feed (export/csv.source_labels); "" where there is neither."""
+    shown = csv_mod.source_labels([], [{"source_id": sid, "registry_ids": list(ids or [])} for sid, ids in feeds.items()],
+                                  [r for r in registry.values() if isinstance(r, dict)])
+    shown = {sid: n for sid, n in shown.items() if publishable_name(sid, n)}
+    need = {sid for sid in feeds if not (SOURCE_LABEL.get(sid) or shown.get(sid))}
+    if need:                    # the authority aside, from the records of these sources only
+        # a record whose authority text, before public_text cleans it, carries working-note words gives no name:
+        # public_text drops a leading "Owner ...:" and path asides, so a guard after it cannot see them (Luna re-read)
+        asides = csv_mod.source_labels([e for e in events if e.get("source_id") in need and not _noted_authority(e)])
+        shown.update({sid: asides[sid] for sid in need if publishable_name(sid, asides.get(sid), aside=True)})
+    return {sid: SOURCE_LABEL.get(sid) or shown.get(sid) or "" for sid in feeds}
+
+
+def _noted_authority(e: dict) -> bool:
+    """The record's authority aside as written (or the whole field when it has none), the text source_labels names
+    the source from, carries working-note words (export/csv._INTERNAL)."""
+    a = e.get("authority")
+    if not isinstance(a, str):
+        return False
+    m = re.search(r"\(([^()]+)\)\s*$", a)
+    return bool(csv_mod._INTERNAL.search(m.group(1) if m else a))
+
+
+# an id's shape (lower-case words joined by hyphens, underscores or dots, no space): never a public name
+_ID_SHAPED = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)+")
+
+
+def publishable_name(sid: str, name: str | None, aside: bool = False) -> bool:
+    """A name taken from the registry or the records' authority aside may be printed: not blank, not the source id or
+    any id-shaped token, and carrying a capital letter (a proper name; what is left of an aside public_text emptied,
+    such as "see", is not one). An authority aside must also carry no working-note words (export/csv._INTERNAL): it is
+    cut out of its parentheses before public_text sees it, so its internal-aside filter cannot catch it there (Luna
+    2026-12-08 P2). Registry names keep the site's own rule (public_text) and are renamed in data/sources, not here.
+    Otherwise the source counts as unnamed: "a public source", the build's warning and charts/index.json."""
+    n = (name or "").strip()
+    if not n or n.lower() == sid.lower() or _ID_SHAPED.fullmatch(n) or n == n.lower():
+        return False
+    return not (aside and csv_mod._INTERNAL.search(n))
+
+
+def source_name(sid: str, names: dict | None = None) -> str:
+    """The public name a chart gives a source: never its id."""
+    return SOURCE_LABEL.get(sid) or (names or {}).get(sid) or UNNAMED_SOURCE
 
 # Per-source caveats, by chart; {first} and {last} are the source's coverage dates, written out.
 SOURCE_NOTES = {
@@ -402,6 +457,13 @@ class Data:
         for d in read_json(DATA_DIR / "dischargers.json", []) or []:
             if isinstance(d, dict) and d.get("id"):
                 self.dischargers[d["id"]] = d
+        # each source's public name, from the registry rows the status build ties to it (status.merged_registry)
+        registry = load_registry()
+        named = {e.get("source_id") for e in self.events if e.get("source_id")}
+        self.source_names = public_source_names(
+            {sid: [r.get("id") for r in registry_rows(sid, (files.get(sid) or {}).get("meta") or {}, registry)]
+             for sid in sorted(named | set(files))}, registry, self.events)
+        self.unnamed_sources = sorted(sid for sid in named if not self.source_names.get(sid))
 
     def slugs(self, ev: dict) -> list[str]:
         """The waters the event is placed on itself (status.py's placement)."""
@@ -1151,6 +1213,7 @@ def build_entity(bucket: Bucket, data: Data, spans: dict, per: dict, name: str |
         }
 
     # (h) reported totals (month and year precision), by source
+    names_of = getattr(data, "source_names", None)        # each source's public name (Data.source_names)
     tot = []
     groups = defaultdict(list)
     for ev in bucket.totals:
@@ -1204,8 +1267,8 @@ def build_entity(bucket: Bucket, data: Data, spans: dict, per: dict, name: str |
                 if se["key"] == "event_days":
                     se["label"], se["unit"] = "Community event-days, summed", "community event-days"
         tot.append({
-            "title": f"Reported {'yearly' if period == 'year' else 'monthly'} totals: {SOURCE_LABEL.get(sid, sid)}",
-            "source_name": SOURCE_LABEL.get(sid, sid), "period": period, "form": "small-multiples",
+            "title": f"Reported {'yearly' if period == 'year' else 'monthly'} totals: {source_name(sid, names_of)}",
+            "source_name": source_name(sid, names_of), "period": period, "form": "small-multiples",
             "x": x, "series": series, "rows": rows,
             **series_meta({sid}, lo, hi, cav),
         })
@@ -1215,10 +1278,10 @@ def build_entity(bucket: Bucket, data: Data, spans: dict, per: dict, name: str |
     # sources behind this entity
     srcs = []
     for s, e, sparse, sid in sorted(cov_list, key=lambda c: (c[3], c[0])):
-        srcs.append({"source_id": sid, "name": SOURCE_LABEL.get(sid, sid), "first": day(s), "last": day(e),
+        srcs.append({"source_id": sid, "name": source_name(sid, names_of), "first": day(s), "last": day(e),
                      "to_now": e >= now, "sparse": sparse})
     used = {c[3] for c in cov_list} | {e.get("source_id") for e in bucket.totals} | ev_sources | adv_sources
-    names = {sid: SOURCE_LABEL.get(sid, sid) for sid in sorted(x for x in used if x)}
+    names = {sid: source_name(sid, names_of) for sid in sorted(x for x in used if x)}
     doc = {
         "kind": bucket.kind, "id": bucket.key, "name": name, "state": bucket.state,
         "state_name": STATE_NAMES.get(bucket.state or "", bucket.state),
@@ -1518,8 +1581,7 @@ def entity_name(kind: str, key: str, bucket: Bucket, data: Data) -> str | None:
             return d["name"]
         c = Counter(e.get("discharger_name") for e in bucket.events + bucket.totals if e.get("discharger_name"))
         return c.most_common(1)[0][0] if c else None
-    return {"MA": "Massachusetts", "CT": "Connecticut", "RI": "Rhode Island", "NH": "New Hampshire", "VT": "Vermont",
-            "ME": "Maine", "NY": "New York"}.get(key, key)
+    return STATE_NAMES.get(key, key)      # every live state's name (DC stays DC, as in the charts' wording)
 
 
 def safe_name(s: str) -> str:
@@ -1530,10 +1592,13 @@ def safe_name(s: str) -> str:
 def build(now: datetime | None = None, only: set | None = None, write: bool = True):
     now = (now or datetime.now(UTC)).astimezone(UTC)
     data = Data(now)
+    if data.unnamed_sources:    # never printed as an id: the charts say "a public source" until the registry names it
+        print(f"charts: WARNING {len(data.unnamed_sources)} source(s) with no public name (no registry row names them), "
+              f"shown as \"{UNNAMED_SOURCE}\": {', '.join(data.unnamed_sources)}", file=sys.stderr)
     spans, per = source_spans(data)
     buckets, stats, two_class = gather(data)
     index = {"generated_at": now_iso(), "now": now.isoformat().replace("+00:00", "Z"), "rules": RULES_TEXT,
-             "two_class_sources": sorted(two_class), "selection": dict(stats),
+             "two_class_sources": sorted(two_class), "selection": dict(stats), "unnamed_sources": data.unnamed_sources,
              "water": {}, "discharger": {}, "state": {}}
     written = Counter()
     interval_cache = {}
