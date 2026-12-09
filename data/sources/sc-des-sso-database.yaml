@@ -1,0 +1,33 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "sc-des-sso-database"
+name: "SC DES ePermitting wastewater overflow list (sanitary sewer overflow reports)"
+url: "https://epermitting.des.sc.gov/ext/ncore/external/overflow/list"
+homepage: "https://epermitting.des.sc.gov/ext/ncore/external/overflow/list"
+kind: "api"
+level: "state"
+# Notes (research/sc, status used, verified fetched, checked 2026-11-16): Read by
+#   pipeline/ingest/sc_des_overflows.py (feed sc-des-overflow-list): the whole list hourly, 1,773
+#   completed reports from 2022-09-26 to 2026-11-10 on 2026-11-16, with start, end, receipt, permit,
+#   site, manhole or pump station, receiving water, volume and cause; the responsible party (often
+#   the filer's own name), the location description and the action fields are never requested. Found
+#   by the 2026-11-16 research; the 2026-11-03 search had found no public list.
+# Access detail (research, quoted): JSON list service behind the page: GET
+#   https://epermitting.des.sc.gov/ext/ncore/ss/ssolist?queryParams={"filter":[{}],"top":5000}&responseFields=<fields>
+#   (the nCORE service Michigan's MiEnviro list uses); linked as 'View Wastewater Overflows' from
+#   https://des.sc.gov/programs/bureau-water/wastewater/wastewater-sewer-overflows
+# Can fill: source_record_id, event_type, started_at, ended_at, reported_at, waterbody_text,
+#   volume_gal, volume_text, npdes_permit, discharger_name, outfall_name
+# Cannot fill: lat; lon; published_at; source_updated_at; advice_text
+# History: from 2022-09-26 (1,773 reports on 2026-11-16)
+cadence: "every report listed is marked completed; DES received a report a median of 4.9 days after its start (2026-11-16)"
+license: "none stated"
+attribution: "SC DES Bureau of Water"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["SC"]
+access: ["api"]
+access_detail: "JSON list service behind the page: GET https://epermitting.des.sc.gov/ext/ncore/ss/ssolist?queryParams={\"filter\":[{}],\"top\":5000}&responseFields=<fields> (the nCORE service Michigan's MiEnviro list uses); linked as 'View Wastewater Overflows' from https://des.sc.gov/programs/bureau-water/wastewater/wastewater-sewer-overflows"
+machine_readable: true
+legal_basis: "S.C. Code 48-1-95(B); DES asks every regulated system to report overflows electronically through ePermitting"
+checked: "2026-11-16"
