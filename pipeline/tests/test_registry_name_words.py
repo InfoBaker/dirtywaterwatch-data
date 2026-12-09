@@ -8,19 +8,24 @@
 2. New York's "Recent NY-Alert Notifications" feed (ny-dec-sprtk-web) printed "via DEC Sewage Pollution Right to Know
    page, 'Recent NY-Alert Notifications' view" in every citation.
 3. The site cites a record as "<authority> via <feed name>" and leaves the via clause out only when the authority says
-   every word of the name (site/src/lib/citation-who.ts, ported below as cited_who). Where the name added only a few
-   words, the citation printed the programme twice: "Narragansett Bay Commission CSO Alarm Map via Narragansett Bay
-   Commission CSO Alarm Map: live outfall status", "EPA ECHO discharge monitoring reports (the operator's own monthly
-   combined sewer overflow figures, filed with Ohio EPA; ...) via EPA ECHO discharge monitoring reports: Ohio combined
-   sewer outfalls' monthly figures (EPA's state DMR file)". These feeds' names are now words their records' authority
-   says, so a citation reads "Agency (product)" once. CITED pins each feed's citation before and after, built from the
-   authority its ingester writes.
+   every word of the name (citedWho in the site's src/lib/citation-who.ts, ported below as cited_who). Where the name
+   added only a few words, the citation printed the programme twice: "Narragansett Bay Commission CSO Alarm Map via
+   Narragansett Bay Commission CSO Alarm Map: live outfall status", "EPA ECHO discharge monitoring reports (the
+   operator's own monthly combined sewer overflow figures, filed with Ohio EPA; ...) via EPA ECHO discharge monitoring
+   reports: Ohio combined sewer outfalls' monthly figures (EPA's state DMR file)". These feeds' names are now words
+   their records' authority says, so a citation reads "Agency (product)" once. CITED pins each feed's citation before
+   and after, built from the authority its ingester writes.
+   What this proves is the names under the site's rule as of site commit e3ba776c: the port is tested against the
+   golden cases of tests/fixtures/citation-who-golden.json (what that rule gave), and every citation CITED pins is one
+   of them. A later change to the site's rule is not seen here until the fixture is brought up to it; the site can run
+   the same file against its own rule.
 
 Only names change here (and the chart label and note that called the Narragansett Bay Commission's map a "feed"): no
 record, event id, dedupe key, record hash or placement key reads a registry row's name.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,8 +46,15 @@ from tests.test_source_public_names import technical  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 
 # ---------------------------------------------------------------- the site's citation rule, in Python
-# site/src/lib/citation-who.ts (site repository, e3ba776c): checked equal to it on all 3,663 (authority, feed name)
-# pairs of the export of 2026-12-09 08:57Z, with the names before and after this change.
+# A port of citedWho in site/src/lib/citation-who.ts (site repository) as of site commit e3ba776c; the data repository
+# cannot run the TypeScript, so what these tests prove is that the port gives the golden citations of
+# tests/fixtures/citation-who-golden.json, each what the site's rule gave at that commit. (When written, the port was
+# also equal to the rule on all 3,663 (authority, feed name) pairs of the export of 2026-12-09 08:57Z, with the names
+# before and after this change; a one-off check, not repeated here.) The site can run the same fixture against its
+# rule; a change there that alters a golden case needs the fixture and this port changed with it.
+
+GOLDEN_FILE = Path(__file__).resolve().parent / "fixtures" / "citation-who-golden.json"
+GOLDEN = json.loads(GOLDEN_FILE.read_text())
 
 IGNORED = {"a", "an", "the", "of"}
 INITIALS_SKIP = {"a", "an", "the", "of", "and", "for"}
@@ -168,41 +180,16 @@ def cited_who(who: str | None, src: str | None) -> str:
     return f"{kept or w} via {s}"
 
 
-@pytest.mark.parametrize("who, src, out", [
-    # the site's own cases (site/scripts/test-citation-who.mjs)
-    ("Kenmore (V) POSS (NY DEC Sewage Pollution Right to Know)",
-     "New York State Department of Environmental Conservation Sewage Pollution Right to Know reports",
-     "Kenmore (V) POSS via New York State Department of Environmental Conservation Sewage Pollution Right to Know "
-     "reports"),
-    ("Rhode Island Department of Health (RIDOH) Beach Monitoring Program",
-     "Rhode Island Department of Health Beach Monitoring Program",
-     "Rhode Island Department of Health (RIDOH) Beach Monitoring Program"),
-    ("Michigan EGLE (MiEnviro CSO/SSO List)", "EGLE MiEnviro CSO/SSO List", "Michigan EGLE (MiEnviro CSO/SSO List)"),
-    ("CITY OF NEW BEDFORD (MassDEP sewage notification portal)",
-     "Massachusetts Department of Environmental Protection sewage notification portal",
-     "CITY OF NEW BEDFORD via Massachusetts Department of Environmental Protection sewage notification portal"),
-    ("Norwich Public Utilities (CT DEEP annual report 2025)", "CT DEEP annual report 2024",
-     "Norwich Public Utilities (CT DEEP annual report 2025) via CT DEEP annual report 2024"),
-    ("Utah Department of Environmental Quality (Environmental Incidents)",
-     "Utah Department of Environmental Quality Environmental Incidents layer 4",
-     "Utah Department of Environmental Quality via Utah Department of Environmental Quality Environmental Incidents "
-     "layer 4"),
-    ("County Health via Beach Watch (Beach Advisories)",
-     "Beach Watch: Beach Advisories (Postings and Closures) and Beach Water Quality Monitoring",
-     "County Health via Beach Watch: Beach Advisories (Postings and Closures) and Beach Water Quality Monitoring"),
-    ("Town of X (Example Agency) Plant (spill reports) (filed late)", "Example Agency spill reports, all dates",
-     "Town of X Plant (filed late) via Example Agency spill reports, all dates"),
-    ("Erie County Health District (Ohio BeachGuard): Bacteria Contamination Advisory",
-     "Ohio Department of Health BeachGuard public",
-     "Erie County Health District: Bacteria Contamination Advisory via Ohio Department of Health BeachGuard public"),
-    ("Town Health (reports with E. coli)", "State reports without E. coli",
-     "Town Health (reports with E. coli) via State reports without E. coli"),
-    ("State water quality", "State water quality not confirmed",
-     "State water quality via State water quality not confirmed"),
-    ("Some Utility", "", "Some Utility"),
-])
-def test_the_port_gives_the_sites_citations(who, src, out):
-    assert cited_who(who, src) == out
+def test_the_golden_cases_are_the_sites_rule_at_one_commit():
+    assert GOLDEN["site_commit"] == "e3ba776c" and GOLDEN["rule"].startswith("citedWho(authority, name)")
+    keys = [(c["authority"], c["name"]) for c in GOLDEN["cases"]]
+    assert len(keys) == len(set(keys)) >= 50
+    assert sum(c["case"] == "the site's own test cases" for c in GOLDEN["cases"]) == 12
+
+
+@pytest.mark.parametrize("case", GOLDEN["cases"], ids=lambda c: f'{c["case"]}: {c["name"][:40]}')
+def test_the_port_gives_the_sites_citations(case):
+    assert cited_who(case["authority"], case["name"]) == case["cited"]
 
 
 # ---------------------------------------------------------------- 1 and 2: the names
@@ -322,9 +309,13 @@ RENAMED = {
         "gallons)",
         "EPA ECHO discharge monitoring reports: monthly combined sewer overflow totals filed with the Indiana "
         "Department of Environmental Management", "repeat"),
+    # the subject (flow at combined sewer outlets) is a word its records' authority lacks, so naming it keeps the via
+    # clause and prints "EPA ECHO discharge monitoring reports" twice (WV_SUBJECT below); the authority is a
+    # record_hash input and stays, so the name says what the authority says, the department spelled out
     "wv-echo-dmr-cso": (
         "EPA ECHO discharge monitoring reports: monthly flow at West Virginia combined sewer outlets",
-        "EPA ECHO discharge monitoring reports: monthly reports to West Virginia DEP", "repeat"),
+        "EPA ECHO discharge monitoring reports: monthly reports to the West Virginia Department of Environmental "
+        "Protection", "repeat"),
     "ri-nbc-cso-api-pins": (
         "Narragansett Bay Commission CSO Alarm Map: live outfall status", "Narragansett Bay Commission CSO Alarm Map",
         "repeat"),
@@ -477,6 +468,33 @@ def test_each_citation_names_the_source_once(registry, feed):
     assert cited_who(who, label(registry, feed, meta)) == after
     if " via " not in after:
         assert says_every_word(label(registry, feed, meta), who)   # the authority says the whole name
+    # each pinned citation is a golden case: what the site's rule gave for it, and what the site can run again
+    golden = {(c["authority"], c["name"]): c["cited"] for c in GOLDEN["cases"]}
+    assert golden.get((who, old_label(feed))) == before
+    assert golden.get((who, label(registry, feed, meta))) == after
+
+
+# West Virginia: names with its subject, flow at combined sewer outlets, as the other state DMR names carry theirs
+WV_SUBJECT = [
+    "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the West Virginia "
+    "Department of Environmental Protection",
+    "EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia "
+    "Department of Environmental Protection",
+]
+
+
+@pytest.mark.parametrize("name", WV_SUBJECT)
+def test_west_virginias_subject_would_name_the_reports_twice(registry, name):
+    """Its records' authority ("... monthly report to West Virginia DEP; ...") lacks the subject's words, so a name
+    with them keeps the via clause and prints "EPA ECHO discharge monitoring reports" twice. The authority is a
+    record_hash input and is not changed here; the name says what the authority says, the department spelled out."""
+    who = CSV.public_text(wv_echo_cso_monthly.AUTHORITY)
+    cited = cited_who(who, name)
+    assert cited == f"{who} via {name}" and cited.count("EPA ECHO discharge monitoring reports") == 2
+    assert {"authority": who, "name": name, "cited": cited} in [
+        {k: c[k] for k in ("authority", "name", "cited")} for c in GOLDEN["cases"]]
+    named = label(registry, "wv-echo-dmr-cso")
+    assert named == RENAMED["wv-echo-dmr-cso"][1] and cited_who(who, named) == who
 
 
 def test_the_charts_name_the_alarm_map_as_the_site_does(registry):
