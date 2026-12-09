@@ -1,0 +1,30 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The row in registry_ids carries its own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "ri-echo-dfr"
+name: "U.S. Environmental Protection Agency ECHO Detailed Facility Reports: Rhode Island sewer overflow and bypass violations"
+url: "https://echodata.epa.gov/echo/dfr_rest_services.get_dfr"
+homepage: "https://echo.epa.gov/facilities/facility-search"
+kind: "api"
+level: "federal"
+# Feed row: the source id written by the ingester pipeline/ingest/ri_echo_dfr.py
+#   (data/build/events/ri-echo-dfr.json). It describes the same source as the research row in registry_ids
+#   (ri-echo-dfr-sewer-events), whose file holds the research notes, access detail and fill lists. The feed reads the
+#   single-event violations only (the yearly totals go to meta), so its name says so; EPA calls the product the
+#   Detailed Facility Report. Until 2026-12-08 the feed had no row and was named from its records' authority aside
+#   ("reported to regulators"). The research row's url is one permit's call; each record cites its permit's report.
+# Cadence (module docstring): weekly, the ICIS-NPDES extract. The text below gives no hours, so the feed keeps the
+#   default expected cadence it had without this row (status.DEFAULT_CADENCE "echo", 168 h).
+cadence: "about weekly, with EPA's ICIS-NPDES extract; an event appears days to weeks after it"
+license: "U.S. federal government data (public domain); ECHO asks users to cite it."
+attribution: "U.S. Environmental Protection Agency (data reported by Rhode Island permittees)"
+enabled: true
+role: "events"
+event_types: ["sso", "bypass", "cso"]
+states: ["RI"]
+registry_ids: ["ri-echo-dfr-sewer-events"]
+access: ["api"]
+access_detail: "One GET per Rhode Island NPDES permit of ECHO's detailed facility report service (output JSON, no key, 2 s apart); the single-event violations that are sewer overflows or bypasses become records."
+machine_readable: true
+legal_basis: "250-RICR-150-10-4 § 4.5(A)(8) (electronic SSO report within 5 calendar days); 250-RICR-150-10-1 § 1.14(R),(T)."
+checked: "2026-12-08"

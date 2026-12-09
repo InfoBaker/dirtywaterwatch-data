@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The rows in registry_ids carry their own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "ri-ridoh-beaches"
+name: "Rhode Island Department of Health Beach Monitoring Program"
+url: "https://docs.google.com/spreadsheets/d/1KXdH37xHUPrjJSEkryquPQ2GaP-R_9Gl5NkZrUnAjjU/gviz/tq?tqx=out:csv&gid=828265472"
+homepage: "https://health.ri.gov/beaches"
+kind: "csv"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/ri_ridoh_beaches.py
+#   (data/build/events/ri-ridoh-beaches.json). It describes the same source as the research rows in registry_ids,
+#   whose files hold the research notes, access detail and fill lists: the closures list RIDOH's beaches page draws
+#   (current tab and history tab) and RIDOH's beach layer, read for the beaches' points. The name is the programme the
+#   records' authority names ("Rhode Island Department of Health (RIDOH) Beach Monitoring Program"), as the feed was
+#   named before this row existed, so the site's citation needs no "via" clause; the closures list row's name carries
+#   a season ("2026"), and the feed holds every season from 2000.
+# Cadence (module docstring): daily from Memorial Day to Labor Day, weekly otherwise. The text below gives no hours,
+#   so the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 24 h).
+cadence: "updated when closures are issued or lifted, Memorial Day to Labor Day"
+license: "none stated (the list is published for the beaches page); RI.gov policies apply to health.ri.gov"
+attribution: "Rhode Island Department of Health"
+enabled: true
+role: "advisories"
+event_types: ["beach_closure", "hab_advisory"]
+states: ["RI"]
+registry_ids: ["ri-ridoh-beach-closures-sheet", "ri-ridoh-beaches-view"]
+access: ["csv", "arcgis"]
+access_detail: "The closures list read as CSV through the public Google Visualization endpoint, no key (the current season's tab every refresh; the history tab, 2000 to the last finished season, with --backfill); beach points from RIDOH's RIDOHGIS_Beaches_View layer 0, joined to its MasterList table by beach name and town, cached for 30 days."
+machine_readable: true
+legal_basis: "216-RICR-50-10-3 § 3.4.11(B)"
+checked: "2026-12-08"

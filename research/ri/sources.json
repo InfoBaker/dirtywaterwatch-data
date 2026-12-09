@@ -1824,8 +1824,8 @@
     "history": "lab results 2001-2018",
     "license": "none stated on items ('OPEN' on the 2017 web map)",
     "legal_basis": null,
-    "status": "candidate",
-    "status_reason": "Use for beach locations and IDs; Status semantics conflict (renderer: 3 = 'Closed for Swimming'; Beach Viewer filter: 3 = 'Not Monitored') and DateMod stops in 2017.",
+    "status": "used",
+    "status_reason": "Use for beach locations and IDs; Status semantics conflict (renderer: 3 = 'Closed for Swimming'; Beach Viewer filter: 3 = 'Not Monitored') and DateMod stops in 2017. Built: layer 0 and table 5 are read by pipeline/ingest/ri_ridoh_beaches.py for the beaches' points (feed ri-ridoh-beaches), named by its feed row data/sources/ri-ridoh-beaches.yaml since 2026-12-08.",
     "verified": "fetched",
     "checked": "2026-11-01",
     "notes": ""

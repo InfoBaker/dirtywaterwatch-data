@@ -1,0 +1,32 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+# The row in registry_ids carries its own declarations; the export applies them to this feed's records
+#   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
+id: "vt-advisories"
+name: "Vermont Department of Health Cyanobacteria Tracker and Burlington Beach Closure Tracker"
+url: "https://services.arcgis.com/YKJ5JtnaPQ2jDbX8/arcgis/rest/services/Cyanobacteria_Current_Approved_Reports_View/FeatureServer/0"
+homepage: "https://www.healthvermont.gov/environment/tracking/cyanobacteria-blue-green-algae-tracker"
+kind: "arcgis"
+level: "state"
+# Feed row: the source id written by the ingester pipeline/ingest/vt_advisories.py
+#   (data/build/events/vt-advisories.json). It reads two trackers, each with a research row in registry_ids and each
+#   named as its publisher titles it: the Vermont Department of Health's Cyanobacteria Tracker
+#   (vt-doh-cyanobacteria-tracker-current) and the City of Burlington's Beach Closure Tracker
+#   (vt-burlington-beach-status-arcgis, whose types were corrected on 2026-12-08 to the categories its records are
+#   published in: a closure for a combined sewer outflow is a beach closure with its reason kept). Until 2026-12-08
+#   the feed had no row and was named from its records' authority aside ("Cyanobacteria Tracker; volunteer and
+#   staff observations"), which named Burlington's closures after the Health Department's tracker.
+# Cadence (module docstring): both layers change at most daily in season, nothing off season. The text below gives no
+#   hours, so the feed keeps the default expected cadence it had without this row (status.DEFAULT_CADENCE, 6 h).
+cadence: "weekly observations in season (early June to early October); Burlington's beaches Memorial Day to Labor Day"
+license: "none stated (neither tracker page states terms)"
+attribution: "Vermont Department of Health; City of Burlington"
+enabled: true
+role: "advisories"
+event_types: ["hab_advisory", "beach_closure", "beach_advisory"]
+states: ["VT"]
+registry_ids: ["vt-doh-cyanobacteria-tracker-current", "vt-burlington-beach-status-arcgis"]
+access: ["arcgis"]
+access_detail: "Two open ArcGIS layers, snapshotted (each holds the latest report per site), no token: the Health Department's Cyanobacteria_Current_Approved_Reports_View (layer 0) and Burlington's BTV_Beach_Status MapServer (layer 0). Earlier reports are kept and chained per site."
+machine_readable: true
+legal_basis: "10 V.S.A. 1295 (Burlington's beach postings)"
+checked: "2026-12-08"

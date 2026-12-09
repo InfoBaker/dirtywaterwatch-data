@@ -23,7 +23,11 @@ Records
 
 Rows that leave the file, failures
   A record of the previous events file whose row is no longer in the file stays as a past report
-  (raw.not_listed_since). A file that cannot be fetched, has no rows, or whose header differs from COLUMNS fails the
+  (raw.not_listed_since), with today's authority. The authority is our label for who publishes the report and in
+  what: "DC Water (Sanitary Sewer Dashboard)", the utility and the dashboard as DC Water titles it (until 2026-12-08
+  "DC Water, Sanitary Sewer dashboard data file"). It is in no id or dedupe key (row_id hashes the street names and
+  gallons only); status.record_hash, the placement cache's key, covers the whole record, so a relabel is one cache
+  miss per record, placed again by rules alone. A file that cannot be fetched, has no rows, or whose header differs from COLUMNS fails the
   run (ok=False) and keeps every earlier record; a row whose date cannot be read is skipped, listed by count only, and
   the run is ok=False (partial).
 
@@ -60,7 +64,7 @@ DROPPED = []
 PERMIT = "DC0021199"
 DISCHARGER_ID = "dc-dc0021199"
 DISCHARGER_NAME = "District of Columbia Water and Sewer Authority (DC Water)"
-AUTHORITY = "DC Water, Sanitary Sewer dashboard data file"
+AUTHORITY = "DC Water (Sanitary Sewer Dashboard)"
 HOUSE_NUMBER_REMOVED = "[house number removed]"
 MATCH_PAD_DAYS = 1
 ORDINAL = re.compile(r"^\d{1,3}(?:ST|ND|RD|TH)$", re.I)
@@ -217,14 +221,15 @@ def to_records(rows: list[dict], fetched_at: str) -> list[dict]:
 
 
 def carry_forward(prev: dict, current: list[dict], at: str) -> list[dict]:
-    """Earlier records whose rows the file no longer lists: kept as past reports (raw.not_listed_since)."""
+    """Earlier records whose rows the file no longer lists: kept as past reports (raw.not_listed_since), with the
+    current authority label (our words, not the file's)."""
     have = {r["event_id"] for r in current}
     out = []
     for r in prev.get("records") or []:
         if isinstance(r, dict) and r.get("event_id") and r["event_id"] not in have:
             raw = dict(r.get("raw") or {})
             raw.setdefault("not_listed_since", at)
-            out.append({**r, "raw": raw})
+            out.append({**r, "raw": raw, "authority": AUTHORITY})
     return out
 
 

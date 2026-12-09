@@ -14,8 +14,8 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | federal | 32 | 22 | 25 | 21 | 1 | 101 |
 | ma | 22 | 34 | 20 | 6 | 3 | 85 |
 | ct | 21 | 15 | 14 | 16 | 2 | 68 |
-| ri | 27 | 12 | 11 | 14 | 3 | 67 |
-| nh-vt | 44 | 24 | 28 | 13 | 11 | 120 |
+| ri | 28 | 11 | 11 | 14 | 3 | 67 |
+| nh-vt | 48 | 20 | 28 | 13 | 11 | 120 |
 | me | 16 | 10 | 20 | 25 | 4 | 75 |
 | community | 0 | 8 | 70 | 4 | 2 | 84 |
 | hydrography | 17 | 21 | 10 | 6 | 1 | 55 |
@@ -65,7 +65,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | wy | 3 | 0 | 5 | 1 | 1 | 10 |
 | ia | 6 | 1 | 5 | 1 | 0 | 13 |
 | id | 3 | 0 | 8 | 0 | 0 | 11 |
-| **all** | **700** | **236** | **554** | **236** | **79** | **1805** |
+| **all** | **705** | **231** | **554** | **236** | **79** | **1805** |
 
 ## science: Science (criteria, studies, advisory wording) (204)
 
@@ -574,6 +574,7 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ri-ridoh-beach-advisory-feed` | RIDOH Beach Advisories feed page (ridoh-feed-beaches) | used | fetched | advisories | Read by the ri-ridoh-beach-advisory-feed ingester (ingest.ri_ridoh_beach_feed): one record per beach per closing item, from the minute RIDOH published the recommendation to close to the minute it published the re-opening, with RIDOH's reason. The same closures as the Google Sheet (ri-ridoh-beach-closures-sheet): every 2026 closure in the feed is a sheet row of the same day, so each is shown once, as the sheet's record. Not complete: no camp or cyanobacteria closures, and King Park Beach's re-opening (8/18 in the sheet) was never posted. 2026 season: 9 closing and 13 re-opening items, 21 closures; none in effect on 2026-11-16. |
 | `ri-ridoh-beach-closures-sheet` | RIDOH 2026 beach advisories (closures) - Google Sheet behind health.ri.gov/beaches | used | fetched | advisories | The actual source of RIDOH's closure list, reachable without Cloudflare; best beach feed. |
 | `ri-ridoh-beach-pages` | RIDOH Beaches, Beach Monitoring Program and Beach Closure Data pages | used | fetched | advisories | Program facts: sampling Memorial Day to Labor Day, risk-based schedule; 'closures remain in effect until the next sampling event'; closures 'based on exceedances of more than 60 cfu/100 ml in saltwater and in freshwater'; sample data 'from 2000 to present'; season reports 2017-2021 only. |
+| `ri-ridoh-beaches-view` | RIDOHGIS_Beaches_View feature service (Beach Viewer 2026) | used | fetched | advisories | Use for beach locations and IDs; Status semantics conflict (renderer: 3 = 'Closed for Swimming'; Beach Viewer filter: 3 = 'Not Monitored') and DateMod stops in 2017. Built: layer 0 and table 5 are read by pipeline/ingest/ri_ridoh_beaches.py for the beaches' points (feed ri-ridoh-beaches), named by its feed row data/sources/ri-ridoh-beaches.yaml since 2026-12-08. |
 | `ri-rigis-nbc-sewer-overflows` | RIGIS UTILITY_NBC_Sewer_Overflows_spf (NBC CSO and discharge points) | used | fetched | outfalls | Second, independent outfall location set to cross-check the NBC API. |
 | `ri-rigis-terms` | RIGIS data licence (as-is, acknowledge RIGIS and producer) | used | fetched | law | Licence text quoted from the item; rigis.org terms page returned no text to WebFetch. |
 | `ri-nbc-cso-api-geopins` | NBC service-area polygon (GeoJSON) | candidate | fetched | outfalls | Context layer for the map; 'count' 217 meaning unknown. |
@@ -582,7 +583,6 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `ri-ridem-press-releases` | RIDEM press releases (and RSS) | candidate | fetched | advisories | Carries the big SSO notices (East Providence 2026, Warwick 2022) and no-contact advisories (Seekonk 2018, Blackstone 2023); not collected yet. |
 | `ri-ridem-shellfish-email-alerts` | RIDEM shellfish closure email alerts (Constant Contact) | candidate | fetched | advisories | Owner should subscribe; the only push channel that names sewage-release closures (e.g., Bristol April 2026, not press-released). |
 | `ri-ridem-shellfish-restrictions-risegis` | RIDEM Shellfish Harvest Restrictions feature service (June 2026) | candidate | fetched | advisories | Polygons for conditional areas let a closure notice be drawn; status itself is not in the layer. |
-| `ri-ridoh-beaches-view` | RIDOHGIS_Beaches_View feature service (Beach Viewer 2026) | candidate | fetched | advisories | Use for beach locations and IDs; Status semantics conflict (renderer: 3 = 'Closed for Swimming'; Beach Viewer filter: 3 = 'Not Monitored') and DateMod stops in 2017. |
 | `ri-ridoh-press-releases-rss` | RIDOH press releases RSS | candidate | fetched | advisories | Joint RIDOH/DEM cyano and some beach releases; not collected yet. |
 | `ri-ridoh-volunteer-beach-risks` | RIDOH 'Beach Risks Observed by Volunteer Groups' (Google Sheet) | candidate | fetched | monitoring | Only public signal for urban Upper Bay spots near CSOs (Gaspee Point, Stillhouse Cove, Bold Point, Sabin Point). |
 | `ri-rigis-ripdes-sanitary-wwtf` | RIGIS ENV_RIPDES_Sanitary_Waste_Sites_2024 (RIPDES sanitary WWTFs) | candidate | fetched | permits | Plant locations; RISE layer 24 has 27 and is newer. |
@@ -643,15 +643,19 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `nhdes-advisories-page` | NHDES Advisories page | used | fetched | advisories | Latency statement. |
 | `nhdes-data-and-mapping-page` | NHDES Data and Mapping page (Geodata Portal, OneStop Data Mapper, EMD) | used | fetched | monitoring | Index of NHDES data tools; no overflow tool listed. |
 | `nhdes-hab-program-page` | NHDES Cyanobacteria Harmful Algal Blooms page | used | fetched | advisories | Programme description. |
+| `nhdes-healthy-swimming-mapper-beaches` | NHDES Healthy Swimming Mapper - Beach Mapper Points (layer 0 of '2026 NHDES Healthy Swimming Mapper' feature service) | used | fetched | advisories | Best NH swim-advisory feed; machine-readable; licence says 'Distribution is discouraged' so the owner must decide on republishing. Built: read in full by pipeline/ingest/nh_des_swimming.py (feed nh-des-swimming; one record per beach state and per advisory range), named by its feed row data/sources/nh-des-swimming.yaml since 2026-12-08. |
+| `nhdes-healthy-swimming-mapper-cyanobacteria` | NHDES Healthy Swimming Mapper - CyanobacteriaMapperLayer2 (layer 9) | used | fetched | advisories | Machine-readable HAB warnings; status fields disagree, so read Bloom_status and LatestAdvisory together. Built: read by pipeline/ingest/nh_des_swimming.py (feed nh-des-swimming; the polygons with a report), named by its feed row data/sources/nh-des-swimming.yaml since 2026-12-08. |
 | `nhdes-lebanon-cso-elimination-2024` | NHDES blog 'City of Lebanon Meets EPA Consent Decree Requirements by Eliminating CSO Outfalls' (2024-01-05) | used | fetched | permits | Confirms Lebanon no longer has CSOs (consent decree dissolved fall 2021; work completed 2022). |
 | `nhdes-public-beaches-page` | NHDES Public Beaches (Beach Inspection Program) page | used | fetched | advisories | Programme description, standards, data paths. |
 | `nhdes-statement-haverhill-spill-2026-06` | NHDES Statement on Haverhill, MA Sewage Spill (2026-06-30) | used | fetched | news | Cross-border event: MA raw sewage in the Merrimack prompted extra NH coastal beach testing; no NH advisories issued. |
 | `vt-anr-active-npdes-permits` | ANR active NPDES permits report (has CSO/SSO column) | used | fetched | permits | Defines the current permittee list (13 'Yes') |
 | `vt-anr-docbrowser-permits` | ANR DocBrowser wastewater permit folders | used | fetched | outfalls | Outfall IDs, coordinates (Newport, Hartford, St. Albans), annual totals |
 | `vt-burlington-1272-order-2023` | Burlington Main/North/East CSO 1272 Order (2023-05-19) | used | fetched | outfalls | S/N IDs |
+| `vt-burlington-beach-status-arcgis` | BTV Beach Status (Beach Closure Tracker) | used | fetched | advisories | Best machine-readable municipal source in VT; poll and snapshot Built: read in full by pipeline/ingest/vt_advisories.py (feed vt-advisories; one record per report, kept and chained per site), named by its feed row data/sources/vt-advisories.yaml since 2026-12-08. Its records are beach closures, beach advisories and algae alerts; a closure for a combined sewer outflow is a beach closure with the reason kept (types corrected from cso and cyanobacteria on 2026-12-08). |
 | `vt-burlington-cso-control` | Burlington CSO Control in BTV page, LTCP and annual reports | used | fetched | permits | Outfall list and notification practice |
 | `vt-cso-rule-ch34` | VT Combined Sewer Overflow Rule (Env. Prot. Rule ch.34, 2016) | used | fetched | law | Legal basis |
 | `vt-dec-notice-untreated-discharges-page` | VT DEC 'Notice of Untreated or Unpermitted Discharges' program page | used | fetched | law | Source of DEC's public advice line and the operator procedure. |
+| `vt-doh-cyanobacteria-tracker-current` | VT Dept of Health Cyanobacteria Tracker - Current Approved Reports (ArcGIS view) | used | fetched | advisories | Clean, public, machine-readable HAB status per site. Built: read in full by pipeline/ingest/vt_advisories.py (feed vt-advisories; one record per report, kept and chained per site), named by its feed row data/sources/vt-advisories.yaml since 2026-12-08. |
 | `vt-doh-healthy-recreational-waters-faq` | VT Dept of Health 'Healthy Recreational Waters' FAQ (PDF) | used | fetched | science | Vermont's own rain/E. coli advice wording. |
 | `vt-doh-swimming-water-safety-page` | VT Dept of Health Swimming & Water Safety page | used | fetched | advisories | Points to State Parks beach look-up and tracker; says town swim-area testing is a town health officer matter (no statewide beach E. coli feed). |
 | `vt-epa-echo-cwa` | EPA ECHO CWA facility search (VT) | used | fetched | permits | NPDES IDs only; CSO flags stale |
@@ -674,19 +678,15 @@ One id appears in two areas: `crwa-flagging` (hydrography: candidate; science: u
 | `nh-portsmouth-cso-email` | Portsmouth CSO email list (Mailchimp) | candidate | fetched | events | Requires subscribing |
 | `nhdes-gis-npdes-outfalls` | NHDES GIS 'NPDES Outfalls' (Core_GIS_Datasets/DES_Data_Public MapServer layer 9) | candidate | fetched | outfalls | State outfall points with permit and outfall numbers; includes retired outfalls, so cross-check with EPA R1 2022 layer and current permits. |
 | `nhdes-healthy-swimming-email-alerts` | NHDES Healthy Swimming waterbody-specific email notifications (Constant Contact) | candidate | fetched | advisories | Owner should subscribe as a trigger/check. |
-| `nhdes-healthy-swimming-mapper-beaches` | NHDES Healthy Swimming Mapper - Beach Mapper Points (layer 0 of '2026 NHDES Healthy Swimming Mapper' feature service) | candidate | fetched | advisories | Best NH swim-advisory feed; machine-readable; licence says 'Distribution is discouraged' so the owner must decide on republishing. |
-| `nhdes-healthy-swimming-mapper-cyanobacteria` | NHDES Healthy Swimming Mapper - CyanobacteriaMapperLayer2 (layer 9) | candidate | fetched | advisories | Machine-readable HAB warnings; status fields disagree, so read Bloom_status and LatestAdvisory together. |
 | `nhvt-crc-is-it-clean` | Connecticut River Conservancy 'Is It Clean?' E. coli map (connecticutriver.us) | candidate | fetched | monitoring | Covers VT/NH Connecticut tributaries (Black, White, Ottauquechee, Ashuelot) where no state beach data exist; swim/boat categories map to boating vs swimming exposure. |
 | `vt-anr-waste-water-facilities` | VT ANR Waste Water Facilities (direct-discharge WWTF points) | candidate | fetched | outfalls | Join key between overflow reports and locations. |
 | `vt-anr-wastewater-infrastructure-cso-outfalls` | VT ANR Wastewater Infrastructure (Point features), Type 23 'Combined sewer outfall' | candidate | fetched | outfalls | Only VT outfall point layer found; join by municipality + S/N or CSO number to DEC incident 'Location' text. |
 | `vt-anr-wwinventory-facility-pages` | VT DEC Wastewater Inventory facility pages (updateFacility.aspx) | candidate | fetched | permits | Plant coordinates and facility metadata. |
-| `vt-burlington-beach-status-arcgis` | BTV Beach Status (Beach Closure Tracker) | candidate | fetched | advisories | Best machine-readable municipal source in VT; poll and snapshot |
 | `vt-burlington-newsflash-publicworks` | Burlington News Flash, Public Works category | candidate | fetched | events | Narrative supplement; routine CSOs are not posted here |
 | `vt-dec-overflow-alert-subscriptions` | WSMD Notification Subscription System (email/text alerts for public alerts, incident reports, unpermitted discharges) | candidate | fetched | events | Owner should subscribe statewide to get push notice as a scrape trigger and as a check on latency. |
 | `vt-dec-sewage-overflow-incident-reports` | VT DEC sewer overflow and release Incident Reports (New/pending, Reviewed, and Wet Weather CSO tables) on the Sewage Overflows report page | candidate | fetched | events | Gives start, end, volume, outfall and waterbody for every reported VT overflow since 2016, back to 2007 for other incidents; best structured source in either state. |
 | `vt-dec-sewage-overflow-public-alerts` | VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page | candidate | fetched | events | The only near-real-time statewide sewage alert feed in NH/VT; carries outfall names and receiving water; no API so it must be scraped by POST. |
 | `vt-doh-cyanobacteria-all-reports` | VT Dept of Health Cyanobacteria Tracker - All Reports (current season, ArcGIS view) | candidate | fetched | advisories | History within season; drop Affiliation/RequestToBecomeAMonitor/Details (volunteer free text). |
-| `vt-doh-cyanobacteria-tracker-current` | VT Dept of Health Cyanobacteria Tracker - Current Approved Reports (ArcGIS view) | candidate | fetched | advisories | Clean, public, machine-readable HAB status per site. |
 | `vt-fpr-state-parks-swim-water-status` | Vermont State Parks swim water results (Current Status of Vermont State Parks Recreational Water) | candidate | fetched | advisories | Only state-run E. coli beach status in VT; PDF parse needed; no dates in output. |
 | `vt-stalbans-cso-page` | St. Albans 'Addressing the Combined Sewer Overflow' and Houghton Park pages | candidate | fetched | permits | Context only |
 | `epa-echo-sewer-overflow-bypass-events` | EPA ECHO NPDES Sewer Overflow and Bypass Event data (eRule Phase 2) | watch | fetched | events | Because EPA is the NPDES authority in NH, NH permittees' overflow reports should land here first; coverage of NH/VT not yet tested. Left to the federal agent; flagged as the likely NH statewide substitute. |

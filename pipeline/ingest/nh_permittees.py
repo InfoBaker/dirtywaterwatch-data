@@ -44,7 +44,12 @@ supplemental one within 24 hours. Four permittees publish something parseable:
 
 Outfall coordinates and water slugs come from data/outfalls-new-england.json (EPA ECHO CSO inventory) by
 permit + outfall number (water_match outfall_registry, coord_source outfall_layer); waterbody_text
-is then ECHO's receiving-water name, since the notices name none. Authority = the permittee.
+is then ECHO's receiving-water name, since the notices name none. Authority = the permittee, then its
+publication as the permittee titles it ("City of Nashua Wastewater Department (History of CSO Occurrences)"): our
+label, never how it is read (until 2026-12-08 the asides said "PDF", "page" and "monthly summary table"). Every
+record in the file, kept ones included, takes its permittee's current label (assemble), so no re-read is needed;
+the label is in no id or dedupe key (source_record_id is "<permittee>:<the record's own key>"); status.record_hash,
+the placement cache's key, covers the whole record, so a relabel is one cache miss per record (rules only).
 Advice: NH permits set no public advice window, so advice_text/advice_window_* stay null (RSA
 485-A:8 III applies CSO partial-use criteria for 3 days after a discharge, which is a water
 quality rule, not public advice).
@@ -89,16 +94,16 @@ URLS = {
 PERMITTEES = {
     "nashua": {"discharger_id": "nh-nashua-wastewater", "npdes_permit": "NH0100170",
                "discharger_name": "City of Nashua Wastewater Department",
-               "authority": "City of Nashua Wastewater Department (History of CSO Occurrences PDF)"},
+               "authority": "City of Nashua Wastewater Department (History of CSO Occurrences)"},
     "manchester": {"discharger_id": "nh-manchester-epd", "npdes_permit": "NH0100447",
                    "discharger_name": "City of Manchester DPW Environmental Protection Division",
-                   "authority": "City of Manchester EPD (CSO Discharge Notification page)"},
+                   "authority": "City of Manchester EPD (CSO Discharge Notification)"},
     "portsmouth": {"discharger_id": "nh-portsmouth-peirce-island", "npdes_permit": "NH0100234",
                    "discharger_name": "City of Portsmouth DPW Wastewater Division",
-                   "authority": "City of Portsmouth DPW (CSO page, monthly summary table)"},
+                   "authority": "City of Portsmouth DPW (Summary of Combined Sewer Overflow Events)"},
     "exeter": {"discharger_id": "nh-exeter-wwtp", "npdes_permit": "NH0100871",
                "discharger_name": "Town of Exeter DPW",
-               "authority": "Town of Exeter DPW (Combined Sewer & Sanitary Sewer Overflows page)"},
+               "authority": "Town of Exeter DPW (Combined Sewer & Sanitary Sewer Overflows)"},
 }
 CSO_MATERIAL = "combined sewage and stormwater (CSO)"
 ADVICE_NOTE = ("NH permits set no public advice window: advice_text and advice_window_* are null. "
@@ -690,6 +695,10 @@ def assemble(prev_file: dict, new: dict[str, list[dict]], errors: dict[str, str]
             records += new[key]
         else:
             records += new[key]                       # full history on the page / in the PDF
+    for r in records:          # our label, as on the records read today (module docstring)
+        p = PERMITTEES.get(str(r.get("source_record_id") or "").split(":", 1)[0])
+        if p:
+            r["authority"] = p["authority"]
     pair_manchester(records)
     records.sort(key=lambda r: r.get("started_at") or r.get("reported_at") or "", reverse=True)
     return records, health_meta(prev_file, new, errors, fetched_at)
