@@ -40,6 +40,11 @@ The request budget (Requests)
   counted pairs, so 120 could mean 360 requests): the reader takes one request to start a pair and fetch one for each
   retry. When the budget is spent before a retry, the retry is not made and the pair is failed: it keeps its earlier
   answer and the run is not ok. A pair the budget leaves unasked reads its earlier answer; one with none is failed.
+  The shared transport counts the rest (its re-read, P2): fetch hands the budget to http_get (request_budget), which
+  takes one request for each further request it sends for a try (a proxy tier's after a plain 403 or no connection,
+  each redirect hop) and sends none the budget cannot pay for; the 403 proxy retry itself stays (decision 66). A
+  failed try is not waited on when the budget leaves no request after it (its re-read, P3): no retry and no next pair
+  can follow.
 """
 from __future__ import annotations
 
@@ -192,8 +197,9 @@ class Throttle:
 # ------------------------------------------------------------------------------------------------- the request budget
 
 class Requests:
-    """One run's budget of HTTP tries (module docstring): every try counts, a retry included. A reader keeps one per
-    run and calls reset(limit) when a run starts; limit None is no budget."""
+    """One run's budget of HTTP requests (module docstring): every try counts, a retry included, and every request the
+    shared transport sends for a try (http_fallback reads take() and spent). A reader keeps one per run and calls
+    reset(limit) when a run starts; limit None is no budget."""
 
     def __init__(self, limit: int | None = None):
         self.reset(limit)

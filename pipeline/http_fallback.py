@@ -42,6 +42,15 @@ its requests and redirects; apidocs.webshare.io/proxy-connection), five sessions
 check through the tier is a barrier as on any tier. Every residential engagement prints its own line, with the bytes it
 counted and the day's total.
 
+A caller's request budget (get(request_budget=...): an object with take() and spent; the ECHO readers'
+echo_pacing.Requests, 2026-12-09): the caller takes a request for the read it asks for, and the transport takes one
+for every further request it sends to the source for that read: each proxy tier's request (every tier, every redirect
+hop) and each redirect hop Requests follows on the direct read (a session host's pinned read has no direct request,
+so its first request is counted twice). A request the budget cannot pay for is not sent: no further tier is engaged
+after a plain 403 or no connection, and the caller gets the direct answer or error, as when every tier fails, but the
+host gets no verdict for the run (other readers may still try its tiers); a direct redirect hop it cannot pay for ends
+the read with RequestBudgetSpent. Without a budget the transport is as before.
+
 A host listed there with "session": true (an Oracle APEX report, whose CSV is given only in the session its page opens,
 to the same address with the session's cookie) keeps the exit of whichever proxy tier read the session's first page (a
 data-centre or ISP proxy, whose address is fixed, or the residential session) and the cookies the host set through it:
@@ -122,6 +131,7 @@ _route = ContextVar('fetch_route', default=None)
 _barriers = ContextVar('fetch_barriers', default=None)
 _withheld = ContextVar('session_withheld', default=None)
 _pins = ContextVar('residential_sessions', default=None)   # source_id -> {host: {'session': n, 'jar': cookies}}
+_request_budget = ContextVar('request_budget', default=None)   # the caller's request budget for this read (get)
 _files_lock = threading.Lock()
 _hosts_cache = {}
 _state = None
@@ -137,6 +147,10 @@ class ProxyFetchError(requests.RequestException):
 
 class BotCheck(ProxyFetchError):
     pass
+
+
+class RequestBudgetSpent(ProxyFetchError):
+    """A request the caller's request budget could not pay for: not sent (module docstring)."""
 
 
 class Deferred(ProxyFetchError):
@@ -198,6 +212,20 @@ def _host(url):
     return url_host(url) or '[host]'
 
 
+def _charge(host):
+    """One request to the source from the caller's request budget, before it is sent: RequestBudgetSpent when the
+    budget has none left. Nothing without a budget."""
+    budget = _request_budget.get()
+    if budget is not None and not budget.take():
+        raise RequestBudgetSpent(f'request budget spent at {_safe_host(host)}')
+
+
+def _budget_spent():
+    """The caller's request budget has no request left for another try (False without one)."""
+    budget = _request_budget.get()
+    return budget is not None and bool(budget.spent)
+
+
 def _valid_host(host):
     """A host name fit for the public line and the broker's memory: letters, digits, dots and hyphens, at most 253
     characters (a DNS name's limit)."""
@@ -242,6 +270,8 @@ def _direct_get(getter, url, kwargs, shared=None, host=None):
             _validate_response_urls(response)
             if shared is not None:
                 response = _read_direct(response, shared, host)
+            if response.is_redirect and opts.get('allow_redirects', True):
+                _charge(host or _host(url))     # the hop Requests sends next
             return response
 
         hooks['response'] = [guard, *prior]
@@ -1373,6 +1403,7 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
         keep = _PUBLIC_HEADERS | ({'cookie'} if history or carry else set())
         for name in [k for k in request.headers if k.lower() not in keep]:
             del request.headers[name]
+        _charge(host)
         r = session.get_adapter(request.url).send(request, **settings)
         received.append(r.status_code)
         try:
@@ -1435,6 +1466,7 @@ def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=T
     follow = kwargs.get('allow_redirects', True)
     history = []
     for _ in range(31):
+        _charge(host)
         r = get(url, **opts)
         received.append(r.status_code)
         try:
@@ -1623,6 +1655,8 @@ def _error_outcome(error, received):
 def _stop_outcome(error):
     """A ProxyFetchError's fixed meaning (this module's own wording only)."""
     text = str(error)
+    if isinstance(error, RequestBudgetSpent):
+        return 'request budget spent'
     if 'byte cap' in text:
         return 'byte cap'
     if 'redirect' in text or 'invalid public source URL' in text:
@@ -1741,8 +1775,8 @@ def _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, e
     """The third tier, after the data-centre and ISP tiers each ended with a plain 403, no connection or no proxy, for
     an allow-listed host (module docstring). Returns {'got': the read}, {'answer': a status the caller keeps},
     {'note': a bot-check note} (a refusal in hand), {'refusal': its own plain 403} or {} (not read), with 'tried'
-    when a request went out. Raises Deferred within the host's interval, and BotCheck and ProxyFetchError as the other
-    tiers do when no refusal is in hand.
+    when a request went out and 'spent' when the caller's request budget ended it. Raises Deferred within the host's
+    interval, and BotCheck and ProxyFetchError as the other tiers do when no refusal is in hand.
 
     Each try is one sticky session (one exit address for the request and its redirects); a connection-phase failure,
     or one on a redirect's next hop before anything was read, tries another session, RES_TRIES in all. A file whose host gave validators is asked conditionally, and its 304 returns
@@ -1759,6 +1793,10 @@ def _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, e
             return result
         key, memory, kept, send = _plan_read(getter, url, kwargs, source_id, entry, host, trace)
         for attempt in range(RES_TRIES):
+            if _budget_spent():
+                trace.tried(RESIDENTIAL, 'request budget spent')
+                result['spent'] = True
+                return result
             number = _session_number()
             address = shared.residential(number)
             if not address:
@@ -1771,6 +1809,10 @@ def _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, e
             try:
                 got = _proxy_get(getter, url, send, address, shared, host, values, received, mark=refusal is None,
                                  marks=marks, meter=meter, jar=jar)
+            except RequestBudgetSpent:
+                trace.tried(RESIDENTIAL, 'request budget spent')
+                result['spent'] = True
+                return result
             except BotCheck as error:
                 trace.tried(RESIDENTIAL, 'bot check')
                 if refusal is None:
@@ -1987,6 +2029,10 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         if send is None:
             trace.finish('not retried (private header, cookie or parameter on http)')
             return r
+        if _budget_spent():
+            # the caller's request budget pays for no proxy request: today's answer, and no verdict on the host
+            trace.finish('not retried (request budget spent)')
+            return r
         # Decision 66: a plain 403 tries the tiers, and the caller never gets a worse answer than this one.
         try:
             verdict = shared.try_host(host)
@@ -2028,7 +2074,8 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     a read (AWS WAF's challenge answers so; one it labels is a bot check already); a 202 with a body is (review
     2026-12-06, P2-1). A proxy that failed to connect to the host is not tried for it again in the run, so a tier none
     of whose proxies connects is skipped, and a host no proxy connects to costs only its direct read (P2-2; shared
-    through the broker). trace records each try for the host's line.
+    through the broker). trace records each try for the host's line. Once the caller's request budget is spent, no
+    further try is made and the caller gets the refusal or the error, with no verdict on the host (module docstring).
     """
     trace = trace if trace is not None else _Trace(host, '')
     if not shared.available():
@@ -2038,7 +2085,7 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
         return refusal
     last_kind = None
     values = set()
-    tried = capped = skipped = False
+    tried = capped = skipped = spent = False
     unreachable = shared.unreachable(host)
     unreachable = ({tier: set(tries) for tier, tries in unreachable.items() if isinstance(tries, (list, set, tuple))}
                    if isinstance(unreachable, dict) else {})
@@ -2062,6 +2109,9 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             if not shared.available():
                 capped = True
                 break
+            if _budget_spent():
+                spent = True
+                break
             time.sleep(2)
             values.update(_credential_values(address))
             received, marks = [], {}
@@ -2070,6 +2120,10 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             try:
                 got = _proxy_get(getter, url, kwargs, address, shared, host, values, received,
                                  mark=refusal is None, marks=marks, jar=jar)
+            except RequestBudgetSpent:        # a redirect hop the caller's budget could not pay for
+                trace.tried(tier, 'request budget spent')
+                spent = True
+                break
             except BotCheck as error:
                 trace.tried(tier, 'bot check')
                 if refusal is None:
@@ -2120,16 +2174,30 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
             trace.finish('read')
             return got
     # Every tier ended with a plain 403, no connection or no proxy: the residential tier, for an allow-listed host.
-    entry = None if capped else _allowed(host)
+    entry = None if capped or spent else _allowed(host)
+    if entry is not None and _budget_spent():
+        entry, spent = None, True         # the caller's budget pays for no residential request: not engaged
     if entry is not None:
         res = _residential(getter, url, kwargs, shared, host, source_id, refusal, trace, entry, session_caller)
         if 'got' in res or 'answer' in res:
             return res.get('got', res.get('answer'))
         tried = tried or bool(res.get('tried'))
+        spent = bool(res.get('spent'))
         if res.get('note') is not None:
             return unread(res['note'])
         if refusal is None and res.get('refusal') is not None:
             refusal = res['refusal']
+    if spent:
+        # the caller's request budget ended the tries: today's answer or error, and no verdict on the host for the
+        # run (outcome left unset), since its tiers were not all tried
+        trace.finish('request budget spent, ended unread')
+        if refusal is not None:
+            return refusal
+        if last_kind:
+            raise ProxyFetchError(f'{last_kind} at {host}') from None
+        if direct_error is not None:
+            raise direct_error
+        return refusal
     if not tried and entry is None:
         trace.finish('not retried (byte cap reached)' if capped else
                      'not retried (no proxy connected to this host earlier in the run)' if skipped else
@@ -2144,10 +2212,15 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     return refusal
 
 
-def get(url, *, get=None, source_id=None, **kwargs):
-    """The shared transport, retaining barriers even when a legacy reader discards exception detail."""
+def get(url, *, get=None, source_id=None, request_budget=None, **kwargs):
+    """The shared transport, retaining barriers even when a legacy reader discards exception detail. request_budget:
+    the caller's request budget (module docstring), charged for every request the transport sends beyond the
+    caller's own."""
+    token = _request_budget.set(request_budget)
     try:
         return _get(url, get=get, source_id=source_id, **kwargs)
     except BotCheck as error:
         _note_barrier(source_id, _barrier_note(error))
         raise
+    finally:
+        _request_budget.reset(token)

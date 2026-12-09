@@ -848,3 +848,104 @@ def test_a_file_run_still_leaves_the_other_years_unasked_and_ok(env):
     assert _run(S, tmp, "KY") == 0
     doc = _doc(tmp, "ky-echo-dmr-cso")
     assert doc["meta"]["fetch"]["FY2027"] == "not asked this run (a --file run); no earlier read" and doc["ok"] is True
+
+
+# --- 2. the request budgets count what the shared transport sends after a plain 403 (its proxy tiers)
+
+from tests.test_http_fallback import PLAIN_403, http, response as transport_answer  # noqa: E402,F401 (http: fixture)
+
+
+def _proxied_get(direct=None, proxied=None):
+    """requests.get as ECHO and the proxies answer it: each call's route kept (True: through a proxy)."""
+    calls = []
+
+    def get(url, **kw):
+        calls.append("proxies" in kw)
+        answer = (proxied if "proxies" in kw else direct) or (lambda: transport_answer(403, PLAIN_403, url=url))
+        return answer()
+    return get, calls
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_a_readers_budget_counts_the_proxy_tries_after_a_plain_403(http, monkeypatch, reader):
+    """ECHO and both proxy tiers answer a plain 403. A budget of three: the pair's first try, then the data-centre and
+    ISP tiers' requests take the other two, so no retry is made (it made five requests, counting three)."""
+    m = {"IN": IN, "WV": WV}[reader]
+    get, calls = _proxied_get()
+    monkeypatch.setattr(requests, "get", get)
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()                       # main's take for the first try
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and calls == [False, True, True] and m.REQUESTS.made == 3
+    err = "HTTP 403" if reader == "IN" else "HTTPError: HTTP 403 at echodata.epa.gov"
+    assert how == f"failed ({err}; not retried: the run's 3 requests are spent)"
+
+
+def test_indianas_run_holds_its_budget_when_reads_go_through_a_proxy(http, tmp_path, monkeypatch):
+    """Every direct read answers a plain 403 and the data-centre proxy reads each pair: two requests a pair. A budget
+    of five reads two pairs (four requests); the third pair's direct try takes the fifth, and the transport sends no
+    proxy request for it. Five requests in all (it made six, counting three)."""
+    _in_live_env(tmp_path, monkeypatch, permits=["IN0000100"])
+    monkeypatch.setattr(IN, "MAX_LIVE_REQUESTS", 5)
+    get, calls = _proxied_get(proxied=lambda: transport_answer(200, json.dumps(OK_BODY).encode(), url=IN.URL))
+    monkeypatch.setattr(requests, "get", get)
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    assert len(calls) == 5 == IN.REQUESTS.made and calls == [False, True, False, True, False]
+    fetch = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())["meta"]["fetch"]
+    assert sorted(fetch.values()) == ["failed (HTTP 403; not retried: the run's 5 requests are spent)", "live", "live"]
+
+
+def test_west_virginias_run_holds_its_budget_when_reads_go_through_a_proxy(http, tmp_path, monkeypatch):
+    permits = [f"WV{n:07d}" for n in range(100, 103)]
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "MAX_LIVE_REQUESTS", 5)
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    get, calls = _proxied_get(proxied=lambda: transport_answer(200, json.dumps(OK_BODY).encode(), url=WV.URL))
+    monkeypatch.setattr(requests, "get", get)
+    assert WV.main([]) == 1
+    assert len(calls) == 5 == WV.REQUESTS.made
+    fetch = json.loads((tmp_path / f"{WV.SOURCE_ID}.json").read_text())["meta"]["fetch"]
+    assert sorted(fetch.values()) == [
+        "failed (HTTPError: HTTP 403 at echodata.epa.gov; not retried: the run's 5 requests are spent)", "live", "live"]
+
+
+# --- 3. no wait after a failed try when the budget leaves no further request
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_no_wait_after_the_last_try_the_budget_pays_for(monkeypatch, slept, reader):
+    """Three tries, each answering 429 asking for 7 s, and a budget of three: the waits before the two retries are
+    made, the one after the third try is not (no request follows it)."""
+    m = {"IN": IN, "WV": WV}[reader]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: too_many("7"))
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and "429" in how and m.REQUESTS.made == 3
+    assert slept == [7, 7] and m.THROTTLE.waited == 14
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_the_wait_after_the_last_try_stays_when_the_budget_has_more(monkeypatch, slept, reader):
+    """With requests left, the third try's wait stays: it is the pause before the run's next request."""
+    m = {"IN": IN, "WV": WV}[reader]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: too_many("7"))
+    m.REQUESTS.reset(10)
+    m.REQUESTS.take()
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and slept == [7, 7, 7] and m.REQUESTS.made == 3
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_no_wait_after_a_try_whose_proxy_requests_spent_the_budget(http, monkeypatch, reader):
+    """The pair's first try and both proxy tiers spend a budget of three: the try's failure is not waited on."""
+    m = {"IN": IN, "WV": WV}[reader]
+    waits = []
+    get, calls = _proxied_get(direct=lambda: transport_answer(403, PLAIN_403, url=m.URL))
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(m.THROTTLE, "pause", lambda error, attempt: waits.append(attempt))
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()
+    _fetchers(monkeypatch)[reader]()
+    assert waits == [] and m.REQUESTS.made == 3

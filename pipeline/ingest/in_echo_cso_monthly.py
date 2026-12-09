@@ -20,7 +20,9 @@ Source
   overdue before the cache's spread_since, the first run of the change), not all on one day: once a week every
   answer used to expire together (216 s and an HTTP 429 three times for one pair in refresh 48199942388, 2026-12-09).
   A run makes at most MAX_LIVE_REQUESTS requests, every try counted, a retry included (ingest/echo_pacing.py
-  Requests; review 2026-12-09 P2: it counted pairs, so 120 pairs of three tries could be 360 requests), the longest
+  Requests; review 2026-12-09 P2: it counted pairs, so 120 pairs of three tries could be 360 requests), and so is
+  each request the shared transport sends for a try (http_fallback request_budget: a proxy tier's after a plain 403,
+  a redirect hop; its re-read P2), the longest
   overdue first, and reads the rest from older answers (meta.not_asked_this_run), so a run stays within the refresh's
   per-feed time cap; 276 requests took about 15 minutes on 2026-11-14. In the steady state a day's pairs are 34 to 45
   of the 273 (2026-12-09), one request each. A pair the budget leaves unasked with no earlier answer is failed.
@@ -212,7 +214,10 @@ def cached(cache: dict, permit: str, code: str, since: date, today: date, stale_
 
 def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
     """(answer, how) for one permit and parameter, three tries. The first try's request is taken from REQUESTS by
-    main when it starts the pair; each retry takes its own, and one the budget cannot pay for is not made (failed)."""
+    main when it starts the pair; each retry takes its own, and one the budget cannot pay for is not made (failed).
+    The shared transport takes one from REQUESTS for each further request it sends for a try (a proxy tier's after a
+    plain 403 or no connection, a redirect hop) and sends none the budget cannot pay for. A failed try is waited on
+    only when the budget leaves a request after it."""
     params = {"output": "JSON", "p_id": permit, "parameter_code": code,
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not tried"
@@ -222,7 +227,8 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
         if i and not REQUESTS.take():       # each retry takes a request of its own
             return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
         try:
-            r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            r = http_get(URL, get=requests.get, request_budget=REQUESTS, params=params, headers=HEADERS,
+                         timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
             js = r.json()
             msg = str(((js.get("Results") or {}).get("Error") or {}).get("ErrorMessage") or "")
@@ -236,9 +242,10 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = error_category(e)
-            if i < 2 and REQUESTS.spent:
-                # no request left for a retry: it is neither waited for nor made
-                return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
+            if REQUESTS.spent:
+                # no request left after this try, a retry or the run's next: none is waited for or made
+                return None, (f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)" if i < 2
+                              else f"failed ({err})")
             # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
