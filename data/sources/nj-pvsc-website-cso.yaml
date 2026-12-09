@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-pvsc-website-cso"
-name: "Passaic Valley Sewerage Commission website: 'PVSC & NJCSO' page and 'CSO Notification System' link"
+name: "Passaic Valley Sewerage Commission: PVSC & NJCSO and the CSO Notification System"
 url: "https://www.nj.gov/pvsc/what/njcso/"
 homepage: "https://www.nj.gov/pvsc/what/njcso/"
 kind: "html"

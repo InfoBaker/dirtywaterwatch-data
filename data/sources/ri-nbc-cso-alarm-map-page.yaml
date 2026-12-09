@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-nbc-cso-alarm-map-page"
-name: "NBC CSO Alarm Map web page"
+name: "Narragansett Bay Commission CSO Alarm Map"
 url: "https://www.narrabay.com/programs-and-initiatives/combined-sewer-overflow-cso/cso-alarm-map/"
 homepage: "https://www.narrabay.com/programs-and-initiatives/combined-sewer-overflow-cso/cso-alarm-map/"
 kind: "html"

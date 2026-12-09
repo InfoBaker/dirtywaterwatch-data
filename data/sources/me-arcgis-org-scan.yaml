@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-arcgis-org-scan"
-name: "State of Maine online map catalog"
+name: "State of Maine map catalog"
 url: "https://services1.arcgis.com/RbMX0mRVOFNTdLzd/ArcGIS/rest/services?f=json"
 homepage: "https://services1.arcgis.com/RbMX0mRVOFNTdLzd/ArcGIS/rest/services?f=json"
 kind: "arcgis"

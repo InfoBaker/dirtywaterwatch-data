@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "vt-anr-sewage-overflows"
-name: "Vermont ANR sewage overflows page"
+name: "Vermont ANR sewage overflows"
 url: "https://anr.vermont.gov/"
 homepage: "https://anr.vermont.gov/"
 kind: "html"

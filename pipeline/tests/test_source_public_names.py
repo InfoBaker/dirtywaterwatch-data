@@ -8,8 +8,12 @@ service or dataset ids ("SSOs_ALL_OB_ID MapServer layer 0", "Socrata 8kc5-95uk")
 ("REST", "news RSS", "ArcGIS feature service"). They now read as the agency names its own product; the technical
 detail stays in each row's url, access_detail and notes. On 2026-12-09 the rule took in the format and medium words
 older names still carried ("PDF", "feed", "KML", "Dataset", "extract", "spreadsheet", "view", "file"; 38 names,
-tests/test_registry_name_words.py). A page, table, portal, map or dashboard is the publication a reader opens and
-stays a word of a name.
+tests/test_registry_name_words.py). The same day's second pass took in the medium a product is shown in: "page",
+"web page", "website", a "site" that is a website, "web", "online", "table", "dashboard", "interactive" (92 names,
+tests/test_registry_names_2.py): a name says whose and what (the reports, advisories, notices or results), not where
+they are shown. "Table" before a number cites a part of a report ("Table 2-7") and stays; so does "Dashboard" where it
+is the agency's own title for its product (ALLOWED). A portal, map, list, viewer or catalog is the product a reader
+opens and stays a word of a name.
 
 The check runs on what a page can print: the name after public_text (the site's publicText, which drops asides that
 hold web addresses or working notes). The site's label also drops asides of more than four words, but a report index
@@ -46,6 +50,12 @@ TECHNICAL = [
     ("access-method word", re.compile(
         r"\b(?:PDFs?|feeds?|KMLs?|KMZ|HTML|files?|data ?sets?|spreadsheets?|workbooks?|(?<!fact )sheets?|extracts?|"
         r"downloads?|views?|servers?|organization services?)\b", re.I)),
+    # the medium a product is shown in (2026-12-09, second pass): a page, a website, a table, a dashboard; "site" only
+    # where it means a website ("advisory site"), not a place ("6 sites", "by site", "site logs", "Site Visits"); a
+    # "Table" before a number is a part of a report, cited ("Table 2-7")
+    ("medium word", re.compile(
+        r"\b(?:web ?pages?|home ?pages?|pages?|web ?sites?|websites?|web|online|dashboards?|tables?(?!\s+\d)|"
+        r"interactive)\b|(?<!\bby )\bsite\b(?!\s+(?:visits?|logs?)\b)", re.I)),
     # an item or layer id ("b571208f08fc4e5a992073275f3b2ba0") or a GUID
     ("item id", re.compile(r"\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)),            # upper case only: "the rest" is a word
     ("web address", re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:gov|com|org|us|net|edu)\b", re.I)),
@@ -65,6 +75,11 @@ ALLOWED = {
              "explorer",
     "ePermitting": "the South Carolina Department of Environmental Services' own name for the ePermitting system that "
                    "lists wastewater overflows",
+    "Sanitary Sewer Dashboard": "DC Water's own title for its sanitary sewer overflow product (dcwater.com, 'Sanitary "
+                                "Sewer Dashboard'; review 2026-12-09)",
+    "Performance Dashboard": "the Connecticut Department of Energy and Environmental Protection's own title for the "
+                             "product its sewage overflow reports are published in; its records cite 'CT DEEP "
+                             "Performance Dashboard'",
 }
 
 def technical(name: str | None) -> list[str]:
@@ -122,6 +137,20 @@ def registry() -> dict[str, dict]:
     ("Water Quality Portal organizations (legacy Organization service)", "access-method word"),
     ("SFPUC San Francisco Beach Water Quality map (combined sewer discharge flags) and getBeaches service",
      "code identifier"),
+    # the second pass (2026-12-09): the medium a product is shown in
+    ("Boston Water and Sewer Commission CSO notification page", "medium word"),
+    ("MDE 'Maryland Reported Sewer Overflow Database' web page", "medium word"),
+    ("Washington Ecology Sewage Spills list (RCW 90.48.636 public website)", "medium word"),
+    ("Springfield Alerts (SWSC CSO/SSO/blending advisory site)", "medium word"),
+    ("District of Columbia Potomac Interceptor response site", "medium word"),
+    ("MassDEP CSO outfall web map and 'CSOs and Beach/Boat Access' web map", "medium word"),
+    ("State of Maine online map catalog", "medium word"),
+    ("City of Somerville CSO discharge table", "medium word"),
+    ("JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables", "medium word"),
+    ("Pennsylvania Department of Health Harmful Algal Bloom Dashboard", "medium word"),
+    ("Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+     "medium word"),
+    ("Is It Clean? interactive report, mainstem 2023", "medium word"),
 ])
 def test_the_rule_finds_each_kind_of_technical_name(name, kind):
     assert any(h.startswith(kind + ":") for h in technical(name)), (name, technical(name))
@@ -134,11 +163,20 @@ def test_the_rule_finds_each_kind_of_technical_name(name, kind):
     "Buffalo Sewer Authority Real-Time Sewer Overflow Status",      # nor is a word pair
     "National Park Service, Curecanti National Recreation Area: algae news releases",   # "service" alone is a word
     "Data.gov catalog: national combined and sanitary sewer overflow data",             # an allowed product name
-    "Maine Healthy Beaches advisory fact sheet (2024) and resources page",   # a fact sheet is a kind of document
+    "Maine Healthy Beaches advisory fact sheet (2024) and resources",        # a fact sheet is a kind of document
     "Missouri Department of Natural Resources Water Pollution Control concern reports",
     "EPA eRule Sewer Overflow/Bypass Event reports (Alaska APDES permittees)",          # and another
     "Michigan EGLE MiEnviro Portal",                                # a capitalised brand is not a code name
     "Narragansett Bay Commission CSO Alarm Map: live outfall status",
+    # places, a cited part of a report and the agencies' own titles (2026-12-09)
+    "District of Columbia Department of Energy and Environment routine E. coli monitoring (6 sites)",
+    "Florida Department of Environmental Protection Algal Bloom Sampling: blooms and toxins by site",
+    "City of Akron CSO map, site logs and annual history",
+    "Florida DEP Algal Bloom Site Visits (Algal Bloom Sampling Status)",
+    "DC Water: combined sewer overflow facilities quarterly reports (Table 2-7)",
+    "DC Water Sanitary Sewer Dashboard: sanitary sewer overflows",
+    "CT DEEP CSO/SSO Performance Dashboard",
+    "Maine Healthy Beaches portal (Check Beach Status, the status of each beach)",
     # an aside that holds a web address never prints (public_text drops it)
     "Massachusetts Department of Environmental Protection sewage notification portal (eeaonline.eea.state.ma.us/dep/)",
 ])

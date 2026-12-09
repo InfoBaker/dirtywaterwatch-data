@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ms-jxn-water"
-name: "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables"
+name: "JXN Water (City of Jackson) quarterly sewer reports to the court"
 url: "https://jxnwater.com/resources/"
 homepage: "https://jxnwater.com/resources/"
 kind: "html"

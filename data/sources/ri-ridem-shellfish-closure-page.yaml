@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridem-shellfish-closure-page"
-name: "RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures (status table)"
+name: "RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures"
 url: "https://dem.ri.gov/shellfish"
 homepage: "https://dem.ri.gov/shellfish"
 kind: "html"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-ccmua-cso-status"
-name: "Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)"
+name: "Camden County Municipal Utilities Authority CSO Status (outfall 040A, 32nd Street)"
 url: "https://www.ccmua.org/cso-status/"
 homepage: "https://www.ccmua.org/cso-status/"
 kind: "api"

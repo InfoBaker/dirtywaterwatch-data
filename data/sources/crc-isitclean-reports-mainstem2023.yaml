@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "crc-isitclean-reports-mainstem2023"
-name: "Is It Clean? interactive report, mainstem 2023 (reports.isitclean.us)"
+name: "Connecticut River Conservancy Is It Clean? report, main stem 2023"
 url: "https://reports.isitclean.us/posts/mainstem2023.html"
 homepage: "https://reports.isitclean.us/posts/mainstem2023.html"
 kind: "html"

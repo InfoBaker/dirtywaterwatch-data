@@ -1,6 +1,6 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": ["Comments"]}
 id: "fl-dep-algal-bloom"
-name: "Florida DEP Algal Bloom Site Visits (Algal Bloom Sampling Status dashboard)"
+name: "Florida DEP Algal Bloom Site Visits (Algal Bloom Sampling Status)"
 url: "https://services1.arcgis.com/nRHtyn3uE1kyzoYc/arcgis/rest/services/AlgalBloom_Final_View/FeatureServer/0"
 homepage: "https://floridadep.gov/AlgalBloom"
 kind: "arcgis"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ri-ridem-cyano-advisories"
-name: "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard"
+name: "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories"
 url: "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Cyanobacteria_Advisories_WFL1/FeatureServer/0"
 homepage: "https://www.arcgis.com/apps/dashboards/d5780051f06f4c1b906bb692ccd7309a"
 kind: "arcgis"

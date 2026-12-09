@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "dc-potomacinterceptor-dc-gov"
-name: "District of Columbia Potomac Interceptor response site"
+name: "District of Columbia Potomac Interceptor response updates"
 url: "https://potomacinterceptor.dc.gov/"
 homepage: "https://potomacinterceptor.dc.gov/"
 kind: "arcgis"

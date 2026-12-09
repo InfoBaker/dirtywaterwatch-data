@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-lynchburg-cso-alerts"
-name: "Lynchburg CSO Alert System (Lynchburg Alerts, Everbridge) and CSO page"
+name: "City of Lynchburg CSO Alert System (Lynchburg Alerts) and CSO information"
 url: "https://www.lynchburgva.gov/513/Combined-Sewer-Overflow-System-CSO"
 homepage: "https://www.lynchburgva.gov/513/Combined-Sewer-Overflow-System-CSO"
 kind: "html"

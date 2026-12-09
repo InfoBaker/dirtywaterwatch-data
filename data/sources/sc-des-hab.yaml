@@ -3,7 +3,7 @@ raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": [
 #   organisation; on 2026-12-07 the 899 delineations gave four creator and six editor accounts, the address-shaped ones
 #   all at des.sc.gov. DES staff: shown in Record details.
 id: "sc-des-hab"
-name: "South Carolina DES Harmful Algal Bloom Monitoring: bloom delineations and the watches and advisories table"
+name: "South Carolina Department of Environmental Services Harmful Algal Bloom Monitoring"
 url: "https://services5.arcgis.com/OMDIQXm11z4wcK26/arcgis/rest/services/algal_hydro_2_view/FeatureServer/0"
 homepage: "https://des.sc.gov/programs/bureau-water/aquatic-science/harmful-algal-blooms"
 kind: "arcgis"

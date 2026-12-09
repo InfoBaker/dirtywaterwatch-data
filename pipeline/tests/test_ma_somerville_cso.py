@@ -447,5 +447,5 @@ def test_the_registry_row_and_the_notice_channel_name_the_feed():
     assert row["unmonitored_reason"] == "feed_ingested" and row["feed_source_id"] == S.SOURCE_ID
     assert "not a feed" not in (ROOT / "pipeline" / "ingest" / "ma_somerville_cso.py").read_text()
     from build import charts
-    assert charts.SOURCE_LABEL[S.SOURCE_ID] == "City of Somerville combined sewer overflow table"
+    assert charts.SOURCE_LABEL[S.SOURCE_ID] == "City of Somerville combined sewer overflow discharges"
     assert "ma_massdep" < "ma_somerville_cso"           # the Makefile's sorted order: the portal file is this run's

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "vt-doh-recreational-pages"
-name: "Vermont DOH recreational water, swimming and cyanobacteria pages"
+name: "Vermont Department of Health recreational water, swimming and cyanobacteria guidance"
 url: "https://www.healthvermont.gov/environment/recreational-water"
 homepage: "https://www.healthvermont.gov/environment/recreational-water"
 kind: "html"

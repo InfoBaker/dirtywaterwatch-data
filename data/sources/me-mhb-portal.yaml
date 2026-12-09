@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-mhb-portal"
-name: "Maine Healthy Beaches portal (Check Beach Status, status table, beach pages)"
+name: "Maine Healthy Beaches portal (Check Beach Status, the status of each beach)"
 url: "https://apps.web.maine.gov/online/healthy_beaches/public/index.html"
 homepage: "https://apps.web.maine.gov/online/healthy_beaches/public/index.html"
 kind: "html"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ridoh-beach-closure-data"
-name: "RIDOH Beach Closure Data page"
+name: "RIDOH Beach Closure Data"
 url: "https://health.ri.gov/data/beach-closure-data"
 homepage: "https://health.ri.gov/data/beach-closure-data"
 kind: "html"

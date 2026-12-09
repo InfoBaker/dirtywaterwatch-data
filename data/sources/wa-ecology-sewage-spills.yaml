@@ -3,7 +3,7 @@ raw_fields: {"reporter_contact": [], "customer_identifier": [], "description": [
 #   publishes the facility's report, the saved value is an ECY.WA.GOV staff account, and on 2026-12-07 the public layer
 #   no longer lists the two fields: not a reporter's contact, shown when given.
 id: "wa-ecology-sewage-spills"
-name: "Washington Ecology Sewage Spills list (RCW 90.48.636 public website)"
+name: "Washington State Department of Ecology sewage spill list (RCW 90.48.636)"
 url: "https://ecology.wa.gov/water-shorelines/water-quality/wastewater/sewage-spills"
 homepage: "https://ecology.wa.gov/water-shorelines/water-quality/wastewater/sewage-spills"
 kind: "arcgis"

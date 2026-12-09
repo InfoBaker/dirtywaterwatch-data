@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-vdh-hab-dashboard"
-name: "Virginia Department of Health Harmful Algal Bloom dashboard and sample results"
+name: "Virginia Department of Health harmful algal bloom advisories and sample results"
 url: "https://virginiahealth.maps.arcgis.com/apps/dashboards/5336b3174db64819ad172199347cfd73"
 homepage: "https://virginiahealth.maps.arcgis.com/apps/dashboards/5336b3174db64819ad172199347cfd73"
 kind: "arcgis"

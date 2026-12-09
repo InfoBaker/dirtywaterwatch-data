@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ok-nps-chickasaw-bacteria"
-name: "National Park Service, Chickasaw National Recreation Area: bathing beach monitoring (E. coli table)"
+name: "National Park Service, Chickasaw National Recreation Area: bathing beach E. coli results"
 url: "https://www.nps.gov/chic/planyourvisit/bathing-beach-monitoring-program.htm"
 homepage: "https://www.nps.gov/chic/planyourvisit/bathing-beach-monitoring-program.htm"
 kind: "html"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ct-deep-beach-monitoring"
-name: "CT DEEP Beach Monitoring page"
+name: "CT DEEP Beach Monitoring"
 url: "https://portal.ct.gov/DEEP/Water/Inland-Water-Monitoring/Beach-Monitoring"
 homepage: "https://portal.ct.gov/DEEP/Water/Inland-Water-Monitoring/Beach-Monitoring"
 kind: "html"

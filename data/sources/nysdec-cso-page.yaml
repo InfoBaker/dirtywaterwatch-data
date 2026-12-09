@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nysdec-cso-page"
-name: "NYSDEC Combined Sewer Overflow page"
+name: "NYSDEC Combined Sewer Overflows"
 url: "https://dec.ny.gov/environmental-protection/water/water-quality/combined-sewer-overflow"
 homepage: "https://dec.ny.gov/environmental-protection/water/water-quality/combined-sewer-overflow"
 kind: "html"

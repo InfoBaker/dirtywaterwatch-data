@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nv-state-parks-hab"
-name: "Nevada State Parks HAB advisory page"
+name: "Nevada Division of State Parks HAB advisories"
 url: "https://parks.nv.gov/about/hab-advisory"
 homepage: "https://parks.nv.gov/about/hab-advisory"
 kind: "html"

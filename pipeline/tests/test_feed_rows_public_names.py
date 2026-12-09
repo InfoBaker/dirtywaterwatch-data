@@ -63,7 +63,7 @@ FEEDS = {
         "City of Nashua Wastewater Department (History of CSO Occurrences PDF)", ["cso", "sso", "plant_bypass"]),
     "ri-dem-cyano": (
         ["ri-ridem-cyano-advisories"],
-        "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+        "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories",
         "RIDEM advisories layer",
         "RIDEM and RIDOH cyanobacteria advisories (RIDEM advisories layer)", ["hab_advisory"]),
     "ri-echo-dfr": (

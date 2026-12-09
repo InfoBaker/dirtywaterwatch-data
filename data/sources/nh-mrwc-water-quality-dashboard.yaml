@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nh-mrwc-water-quality-dashboard"
-name: "Merrimack River Watershed Council water quality dashboard: E. coli and enterococci results"
+name: "Merrimack River Watershed Council water quality results: E. coli and enterococci"
 url: "https://merrimack.org/"
 homepage: "https://merrimack.org/"
 kind: "arcgis"

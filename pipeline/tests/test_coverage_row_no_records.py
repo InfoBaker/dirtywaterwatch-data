@@ -22,7 +22,7 @@ LIVE = {"MA", "NJ", "ME", "PA", "VA", "CT", "OK"}
 OK_FEED = {"source_id": "ok-nps-chickasaw-bacteria", "registry_ids": ["ok-nps-chickasaw-bacteria"],
            "expected_cadence_hours": 168, "ok": True, "last_ok_at": "2026-11-16T03:00:00Z"}
 OK_ROW = {"id": "ok-nps-chickasaw-bacteria", "level": "federal", "states": ["OK"], "event_types": ["beach_advisory"],
-          "name": "National Park Service, Chickasaw National Recreation Area: bathing beach monitoring (E. coli table)"}
+          "name": "National Park Service, Chickasaw National Recreation Area: bathing beach E. coli results"}
 
 
 def events():

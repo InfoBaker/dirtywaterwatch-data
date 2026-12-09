@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-deq-topic-douglas-ave"
-name: "DEQ topic page 'Douglas Avenue Sewer Main Failure' (Portsmouth, 2026-08-04)"
+name: "Virginia DEQ: Douglas Avenue Sewer Main Failure (Portsmouth, 2026-08-04)"
 url: "https://www.deq.virginia.gov/news-info/shortcuts/topics-of-interest/douglas-avenue-sewer-main-failure"
 homepage: "https://www.deq.virginia.gov/news-info/shortcuts/topics-of-interest/douglas-avenue-sewer-main-failure"
 kind: "html"

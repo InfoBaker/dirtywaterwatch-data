@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-swsc-springfieldalerts"
-name: "Springfield Alerts (SWSC CSO/SSO/blending advisory site)"
+name: "Springfield Water and Sewer Commission Springfield Alerts (CSO, SSO and blending advisories)"
 url: "https://springfieldalerts.com/Suez/"
 homepage: "https://springfieldalerts.com/Suez/"
 kind: "html"

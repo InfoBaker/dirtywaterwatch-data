@@ -484,11 +484,11 @@
    "monitored": true,
    "unmonitored_reason": null,
    "publishes": "link_only",
-   "link_text": "the toxic algae status sheet",
+   "link_text": "the list of toxic algae conditions by water",
    "records": false,
    "availability_only": true,
    "every_hours": 168,
-   "note": "CDPHE's toxic algae page, which links the status sheet (research, 2026-11-03). On 2026-11-14 the host answered 403 to the build's client, and to GitHub's runner on 2026-11-16 UTC; the row is watched so the refresh records when it answers.",
+   "note": "CDPHE's toxic algae page, which links its list of toxic algae conditions by water (research, 2026-11-03). On 2026-11-14 the host answered 403 to the build's client, and to GitHub's runner on 2026-11-16 UTC; the row is watched so the refresh records when it answers.",
    "sources": [
     "co-cdphe-toxic-algae-sheet"
    ],
@@ -501,7 +501,7 @@
    "permit": null,
    "checked": "2026-11-15",
    "id": "co-cdphe-toxic-algae-sheet",
-   "name": "Colorado Department of Public Health and Environment (toxic algae status sheet)",
+   "name": "Colorado Department of Public Health and Environment (toxic algae conditions by water)",
    "channel_kind": "feed",
    "urls": [
     "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv"

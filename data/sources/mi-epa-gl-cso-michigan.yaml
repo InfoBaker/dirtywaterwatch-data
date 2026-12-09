@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mi-epa-gl-cso-michigan"
-name: "EPA: Combined Sewer Overflows in the Great Lakes Basin, Michigan (operator list with websites)"
+name: "EPA: Combined Sewer Overflows in the Great Lakes Basin, Michigan (operator list)"
 url: "https://www.epa.gov/npdes/combined-sewer-overflows-great-lakes-basin-michigan"
 homepage: "https://www.epa.gov/npdes/combined-sewer-overflows-great-lakes-basin-michigan"
 kind: "html"

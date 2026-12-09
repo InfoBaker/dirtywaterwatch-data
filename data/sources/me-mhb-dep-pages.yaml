@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-mhb-dep-pages"
-name: "Maine DEP beach monitoring pages (Maine Healthy Beaches)"
+name: "Maine DEP beach monitoring (Maine Healthy Beaches)"
 url: "https://www.maine.gov/dep/water/monitoring/beaches/"
 homepage: "https://www.maine.gov/dep/water/monitoring/beaches/"
 kind: "html"

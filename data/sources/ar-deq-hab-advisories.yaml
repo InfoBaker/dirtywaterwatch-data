@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ar-deq-hab-advisories"
-name: "Arkansas DEQ harmful algal bloom advisories (current table and archive)"
+name: "Arkansas Division of Environmental Quality harmful algal bloom advisories"
 url: "https://adeq.state.ar.us/water/planning/hab/advisories.json"
 homepage: "https://adeq.state.ar.us/water/planning/hab/"
 kind: "json"

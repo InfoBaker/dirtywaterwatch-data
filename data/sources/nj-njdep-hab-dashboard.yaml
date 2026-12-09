@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nj-njdep-hab-dashboard"
-name: "New Jersey Department of Environmental Protection Harmful Algal Bloom Dashboard"
+name: "New Jersey Department of Environmental Protection Harmful Algal Bloom Program"
 url: "https://www.arcgis.com/home/item.html?id=49190166531d4e5a811c9a91e4a41677"
 homepage: "https://www.arcgis.com/home/item.html?id=49190166531d4e5a811c9a91e4a41677"
 kind: "arcgis"

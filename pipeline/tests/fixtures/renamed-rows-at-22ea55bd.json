@@ -1,0 +1,466 @@
+{
+ "about": "The rows the second name pass of 2026-12-09 renamed, as data main had them at 22ea55bd: each row's name, the sha256 of its other fields as yaml reads them (canonical JSON, keys sorted) and the sha256 of its file without the name line (tests/test_registry_names_2.py).",
+ "commit": "22ea55bd",
+ "rows": {
+  "ak-cbj-cso-notices": {
+   "name": "City and Borough of Juneau wastewater utility page: combined sewer overflow public notices",
+   "fields_sha256": "c966ef6d8232ddc918e15484ff7120bcb0f29865e4f16dbdf04468344d86e492",
+   "text_sha256": "96df540eb4b1a701cd6e04985cd2dd795fa36aa7146aab295f7dab93f9d96bdd"
+  },
+  "ar-deq-hab-advisories": {
+   "name": "Arkansas DEQ harmful algal bloom advisories (current table and archive)",
+   "fields_sha256": "5a11e8a794b918d93d0251d7635b97c2a8d85c92ddd8db5a124f71ca96fa6c46",
+   "text_sha256": "ff88ed8d43600d2d26424be7bc51a0fef12379a7d6a9c1a153c67b3adad7484f"
+  },
+  "bwsc-cso-notification": {
+   "name": "Boston Water and Sewer Commission CSO notification page",
+   "fields_sha256": "27e7fbccfd512175ac5b528c7dfb51a0ff4e2fede2bb1cb80745e3861b5432d2",
+   "text_sha256": "23384e3b21309c5cd7b87605218113dac4d98eda0ccc4a6e563528c0ca26f1f6"
+  },
+  "chicopee-cso-notices": {
+   "name": "City of Chicopee CSO public notification page and notices",
+   "fields_sha256": "7a5675f321d01c0ad221e17b0c5988219ccaf2a0d462c558ce3d300b2796221e",
+   "text_sha256": "934b8fa4f3753d8852b72845d6fd78a81bdfdd3be35fba6564c9e57beedebcb0"
+  },
+  "co-cdphe-toxic-algae": {
+   "name": "Colorado Department of Public Health and Environment toxic algae status",
+   "fields_sha256": "d0190ad3300d5322b036d34feebc5024fcab41b22ca85e84895d5d31e98a6037",
+   "text_sha256": "cbcd9ed5f88570629877b875ef58b6a285565718942172db074d2fd8c6541220"
+  },
+  "co-cdphe-toxic-algae-sheet": {
+   "name": "Colorado Department of Public Health and Environment toxic algae status: \"Recent blooms for select water bodies\"",
+   "fields_sha256": "8ce73b67613f0574a9db92c07330dec7fc5126174cade8ff728c5de39204fb11",
+   "text_sha256": "3a1501de44f3ebc08c1b5e66d1775f4c27a7757c7b39514dba5ff479463f1651"
+  },
+  "co-cpw-barr-lake-notices": {
+   "name": "Colorado Parks and Wildlife, Barr Lake State Park page notices (algae alert, boating closure)",
+   "fields_sha256": "32bda1b85b070fe484b5583229a768a4a90be4091aad5b6c4120871517a9cbd5",
+   "text_sha256": "88eec880730b1b0c39b95bbb2d78c2ee61243575516a098d75960e45516702b4"
+  },
+  "crc-isitclean-reports-mainstem2023": {
+   "name": "Is It Clean? interactive report, mainstem 2023 (reports.isitclean.us)",
+   "fields_sha256": "6078cc2cb3cfbc9708cbf2596f9f2d92ea67e9a0777aa11e87912a7921476b7e",
+   "text_sha256": "7bd13ba16e951685e3f936efcac4a2589045ade6428719a5717f833cdd6ab73e"
+  },
+  "ct-deep-agol-org-catalog": {
+   "name": "Connecticut Department of Energy and Environmental Protection online map catalog",
+   "fields_sha256": "a39d4c308105f2450cbfdae83d15b76f2aed556713216fb3e19a83d5c2ce5dc3",
+   "text_sha256": "73c69e94778662d3296f49b8188300353d55d1c09adb7c8709d58c2cad44c7bd"
+  },
+  "ct-deep-beach-monitoring": {
+   "name": "CT DEEP Beach Monitoring page",
+   "fields_sha256": "7c3747da5b35d6f6c5a7900a847d16d72be3248c27c6fd86acba063d0494fae5",
+   "text_sha256": "e79918c7bf119b4758f8a339d87bf6239a8ed1030f11dee6aaf342f0dcc0d843"
+  },
+  "ct-deep-cso-right-to-know-page": {
+   "name": "CT DEEP 'Combined Sewer Overflows: Right to Know' page (CSO map, fact sheets, LTCPs, emergency contacts)",
+   "fields_sha256": "aad5ebf840dc21bc993b50b049a4e08e1e18242873f7f05ff6fc474ef47f01ab",
+   "text_sha256": "755b708d509d3b474ab8482f37aca6205f3ad4476239097ae50407e65670fb4d"
+  },
+  "ct-deep-cyanobacteria-page": {
+   "name": "DEEP Cyanobacteria Blooms page",
+   "fields_sha256": "fd43afd008b26dbe26c099ace3a33bf5d590c0624722de0b4e096faf8a9dfc16",
+   "text_sha256": "73e6ee465f112565d39bb407be7bb6e89c41edc6e57dded380d4b28221f2a474"
+  },
+  "ct-dph-swimming-guidelines-030316": {
+   "name": "Same guidelines, copy linked from DEEP Beach Monitoring page as 'Beach Monitoring and Closure Protocol'",
+   "fields_sha256": "308aff0a5f1c3177a1d96a489824f0d3d1fc18bdfc02680076b1b99eb57d06e2",
+   "text_sha256": "c5566e62bd813fe40777fc71a196536ec04f460b7f65c97e553b13ffe77785b1"
+  },
+  "dc-dcwater-css-page": {
+   "name": "DC Water Combined Sewer System page (CSO information website required by permit)",
+   "fields_sha256": "73b27737dad066ca6a0bfcb274ad95eccbe922531438001d673e804e4a82259b",
+   "text_sha256": "aa8dab7baea2df61b1dac825f20bce429ccbb2695a514dd3f4e071a802b0417d"
+  },
+  "dc-dcwater-pi-collapse-hub": {
+   "name": "DC Water Potomac Interceptor Collapse hub page",
+   "fields_sha256": "3e03a8c275e62e93868a7289813d48251416ea5e0b8e1449e4781c41ffcb0a60",
+   "text_sha256": "81cf97d76e02979816afd8ac246f877e3a7689e84d760fd491d4a94e9b975be0"
+  },
+  "dc-potomacinterceptor-dc-gov": {
+   "name": "District of Columbia Potomac Interceptor response site",
+   "fields_sha256": "85ae364de43d95d99e1929e96dcca6271993d47959883dad0b6f4af382cff6bd",
+   "text_sha256": "fb2ad52d8067fb266ccb9ed9c81a58ada9c77849d1ed6dfda21647b3d0fbafc2"
+  },
+  "dc-reservoir-wq-dashboard": {
+   "name": "The Reservoir Center for Water Solutions Water Quality dashboard: Anacostia, Potomac and Shenandoah rivers",
+   "fields_sha256": "39d8f0345cd6eb15dba8aabc3da9985bc0a8701e2883d32b22eea41fbfdc3686",
+   "text_sha256": "d02f02c1228e5e7dd16d4863af7867a89e456ac4f05aa474a1941300ad3cf1cb"
+  },
+  "fed-epa-cso-outfall-location-pages": {
+   "name": "EPA 'Where CSO outfalls are located' and CSO program pages",
+   "fields_sha256": "2a70c7490136bd07140a2fde06071d162bc9033951bd453e75bfc6207b5559f0",
+   "text_sha256": "406df95febee2a7c502c75b4ca33829e1be18e0558b94f8446dbafa65860aff8"
+  },
+  "fl-dep-algal-bloom": {
+   "name": "Florida DEP Algal Bloom Site Visits (Algal Bloom Sampling Status dashboard)",
+   "fields_sha256": "bc050f07c75b73e9d73f2cc1b48ce34ad8922190143b7e79690b80fd15d7846c",
+   "text_sha256": "86dca62b42f0baa6eb6350f4714b5eed89eabc2f0ba7ccdf0652bc02deca9c19"
+  },
+  "id-deq-cyanohab-risk-table": {
+   "name": "Idaho DEQ CyanoHAB Risk Data Table",
+   "fields_sha256": "4cca317ecd39ca2b356a58f53c724151326b9b3e0df2b90ee251298206dd9150",
+   "text_sha256": "9544abaf84219339772efa0e48791447d0ca82e38db645875590f75edf138810"
+  },
+  "il-iepa-hab-program": {
+   "name": "Illinois EPA Harmful Algal Bloom program and Algal Bloom Dashboard",
+   "fields_sha256": "8951c960487d30e5bff85bb1c0069e6211b8fd6181f697a57e1591064a83e2d5",
+   "text_sha256": "11eaad29b2830b92b9a53d676de3cdb449b4f3af5bc4c59e2de17a5f60bb0e43"
+  },
+  "il-mwrd-lake-michigan-reversals": {
+   "name": "MWRD Lake Michigan reversals table (1985 to present)",
+   "fields_sha256": "b05140ea0ebb09ab18737c7fa7f98434c11decf9c4f4e8459ff75aa8effad4fe",
+   "text_sha256": "0b14d9a4366cf39b1f4c06dce0cf894f4c10615d308b799d54fc115dfaa1af86"
+  },
+  "ma-chicopee-unauthorized-discharge-page": {
+   "name": "Chicopee Unauthorized Discharge Notifications page",
+   "fields_sha256": "9f11f74ecadecab28e78e3e8d146815b899e7b715ca081a484a8e88b27b635cb",
+   "text_sha256": "da84326ac790f670d36d532f8eb5d86638b10bf6263896172ac311d5d7724f23"
+  },
+  "ma-massdep-cso-webmaps": {
+   "name": "MassDEP CSO outfall web map and 'CSOs and Beach/Boat Access' web map",
+   "fields_sha256": "4702fc3ef36dec4ccb598301243114ade7257b6888bf79f7bb4f98b51de80a15",
+   "text_sha256": "8a7d39d7d7e5df087a21b843b4fcee897141f81860515001045efc4395f4765c"
+  },
+  "ma-mwra-cso-notifications": {
+   "name": "MWRA CSO discharge notifications (web, email, text via Everbridge)",
+   "fields_sha256": "26cdfb0833f0567a204e8ed7e081249ef840370c123e694ba13dcaaac0185073",
+   "text_sha256": "a862beb79d408779ab2a5677fe1bb67e6eb57fde87d1cfb64546f039d7d07623"
+  },
+  "ma-somerville-cso-table": {
+   "name": "City of Somerville CSO discharge table",
+   "fields_sha256": "1435ff2ae9c81f1418a3952cb230f2c7e379594a358ef78b34325ba68df45851",
+   "text_sha256": "d91c1016a3ebd6af858bcb1c5c0d50a841f351c5d4ca82ab1b91f27ea89b6d75"
+  },
+  "ma-swsc-springfieldalerts": {
+   "name": "Springfield Alerts (SWSC CSO/SSO/blending advisory site)",
+   "fields_sha256": "763581378a11c766ac8584fb2848799a7a5b00a0393f7a60eb29e5ae67befa7f",
+   "text_sha256": "051897283dce157533f91412f3ddf5c99ba439074fd385d952f07641e880ab6a"
+  },
+  "md-baltimore-health-sso": {
+   "name": "Baltimore City Health Department Sanitary Sewer Overflows page",
+   "fields_sha256": "d5249c43b14657128de624ddebe7db60cefaa36c868ac4b5aaf1fd2ebbb0d4db",
+   "text_sha256": "e2e71b7055f0043697e30f2a9c31996009046399f28a5004298145e0ca1a854d"
+  },
+  "md-mde-reported-sewer-overflow-page": {
+   "name": "MDE 'Maryland Reported Sewer Overflow Database' web page",
+   "fields_sha256": "a4baa7f1934fc652a1500d6e2ac55e65cf75c5eb04992e19c524256f55d09372",
+   "text_sha256": "4018ae64c62fe4b66b0e4e9878c1e51701943dbd7bf2e5137af94536535d1076"
+  },
+  "me-arcgis-org-scan": {
+   "name": "State of Maine online map catalog",
+   "fields_sha256": "bcd40aa23322c2c4fce1589e5fba10e30b23310aa09686118df2394b68f6b408",
+   "text_sha256": "e300f547178385a6cf8ec4101c288cf266f1ee61650e97598e7d1d64b8f32d52"
+  },
+  "me-dep-cyano-bloom-reports": {
+   "name": "Maine Department of Environmental Protection cyanobacteria bloom reports and Maine Cyanobacteria Dashboard",
+   "fields_sha256": "d316469297123fe7ef0a199b3220f0244bced075be15e1e7ba4daea444153c61",
+   "text_sha256": "b04e6aaabcc49bb9897f306868be8bbe3ad1b7b716189572b53793092e721a55"
+  },
+  "me-mhb-advisory-factsheet": {
+   "name": "Maine Healthy Beaches advisory fact sheet (2024) and resources page",
+   "fields_sha256": "f121c1d38f308922fc2a90c7933addb5224dad0e11d7da90d7dfed4488e47bc5",
+   "text_sha256": "683bb0090329eabf639dbb059ca516724048fe54709d65f57a003b7d33a9961a"
+  },
+  "me-mhb-dep-pages": {
+   "name": "Maine DEP beach monitoring pages (Maine Healthy Beaches)",
+   "fields_sha256": "e69c730085f3d00acc1d35f2e98beab302e58e78fc341afe4c3885e97ddd7e43",
+   "text_sha256": "6b40746f9e133c024c0e0c4ae846f763fdee2250288b9f1c8df5f92e3e9be7ef"
+  },
+  "me-mhb-portal": {
+   "name": "Maine Healthy Beaches portal (Check Beach Status, status table, beach pages)",
+   "fields_sha256": "286dd71cd6f0afff484c529d8e4023fcc05668d52e6f65f1f2e071867730cb46",
+   "text_sha256": "33fc70ca415a99b4265bbf22bf0bc92d088d472831cfb8f6cabaec5afe83efe0"
+  },
+  "mi-epa-gl-cso-michigan": {
+   "name": "EPA: Combined Sewer Overflows in the Great Lakes Basin, Michigan (operator list with websites)",
+   "fields_sha256": "73f08e62b8b58fa0ddd17126ffecfc8413f113734cea401ef2e6aaa8fbbb50dd",
+   "text_sha256": "76661e4ef032ce918166238122d79b917d79e2d20274d764833e094a7def2ef7"
+  },
+  "ms-jxn-sewer-quarterly": {
+   "name": "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables",
+   "fields_sha256": "139d047414b0501a33192b77327b73c3f24dceee584d3f9f7357763cfaafda38",
+   "text_sha256": "a51aadc96aff82fd7eac116927627a24e7607ca5f46ec37c72c9a539f5cf2b3a"
+  },
+  "ms-jxn-water": {
+   "name": "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables",
+   "fields_sha256": "0c0894cee5cf70f3236fefa3c2914d36750525ee808b79665c4ccd5ca79c7601",
+   "text_sha256": "09ec3a3a090e502e3a48351d8ac731c461384063ae944102e9a091dfd5909952"
+  },
+  "mwra-cso-reporting": {
+   "name": "MWRA CSO discharge reporting page",
+   "fields_sha256": "8d432d4ddfe63aeeb131fd03cc37c35f5dd89960b8c9d2dcd165cb408cb32440",
+   "text_sha256": "ba0fab87557e12643bdd898b5218356d53cc752a228b0406df5bf7602527534f"
+  },
+  "nashua-cso-faq": {
+   "name": "City of Nashua NH CSO page/FAQ",
+   "fields_sha256": "546f727ae5dc36f1683ba73902984ca71ba8d96407d74fd419e6ce8e10081b2a",
+   "text_sha256": "c37ee5a95daa78597d2ceebce654ac3da1c2286fcf93ed7eae7cc89d2c5bcb7c"
+  },
+  "nh-exeter-cso-sso-page": {
+   "name": "Exeter Combined Sewer & Sanitary Sewer Overflows page",
+   "fields_sha256": "4dc5fc880070399f2c788612e6585d6c2794b154fde2bbde76691b10732f009e",
+   "text_sha256": "bb68fb6ff711a61c66a7a372b4a81951c551a0b2f96de2595a667adcf9efe411"
+  },
+  "nh-manchester-cso-notification-page": {
+   "name": "Manchester CSO Discharge Notification page",
+   "fields_sha256": "d85312b9ff52da2b1660aa414d1867e34325312cd6e159aabcd4aee81da5a46d",
+   "text_sha256": "d293dee80c84cefaaea7ef7441c0404f30eaf08f8eba68e73d91d8ee6b122c02"
+  },
+  "nh-mrwc-water-quality-dashboard": {
+   "name": "Merrimack River Watershed Council water quality dashboard: E. coli and enterococci results",
+   "fields_sha256": "900c4326cf6eed350d800e9a54a1ede6940f387550e6003d23aed2acb57fe0f1",
+   "text_sha256": "b935a69077a6503092a3e6162e52766e0f23da6dbac4eb7b38c196c0c1227a50"
+  },
+  "nh-nashua-wastewater-banner": {
+   "name": "Nashua Wastewater Department page CSO banner",
+   "fields_sha256": "aa05c026092879e0be9641fc320bf2289978be21c4b73f88e1b996f38dd947b5",
+   "text_sha256": "1d067f8a5f65a93ca8af21ffc8d2330f980038c4fef2b3dbb12a935e5cf885c9"
+  },
+  "nh-portsmouth-cso-page": {
+   "name": "Portsmouth Combined Sewer Overflows page (dashboard and monthly table)",
+   "fields_sha256": "f0ca29217e183d4e7bde6116e105696cdb3a610095d91714ee49a246eaea64a8",
+   "text_sha256": "4895ef1abddc9aad73a8ad169961fc8fac563607fa3e75c59b089f5b4bcbb81a"
+  },
+  "nhdes-advisories-page": {
+   "name": "NHDES Advisories page",
+   "fields_sha256": "87db394bb07decd1159d6ed54f12df645b0e4db1c1c1685ff6aad20e77bc14e8",
+   "text_sha256": "f063729e7b3906c7760d6fb864abd71ee8f2a7eb2de9ea6ae50a0a96dc2cb235"
+  },
+  "nhdes-data-and-mapping-page": {
+   "name": "NHDES Data and Mapping page (Geodata Portal, OneStop Data Mapper, EMD)",
+   "fields_sha256": "0b3fdc48e3fe60915d2b0454098c2b0e72a6d956939be9ff6bda5b3a1bc8bdbd",
+   "text_sha256": "d4845dcbba9c219bee994805786b4cd348b7b89c4d99529e66e857e66783d6a7"
+  },
+  "nhdes-hab-program-page": {
+   "name": "NHDES Cyanobacteria Harmful Algal Blooms page",
+   "fields_sha256": "870c636052f6a7d5b9c1182b97c670e2db901c0b8452ed5af38d971c6990481b",
+   "text_sha256": "376a4bae038d8b9fc7cbff37522fb520b8e0242a34ea438529ea62a938f587b6"
+  },
+  "nhdes-public-beaches-page": {
+   "name": "NHDES Public Beaches (Beach Inspection Program) page",
+   "fields_sha256": "6cc334513da56ceaee6ae8ce7a2dd8275a9ba6b59dd54f145460be5fd3634e33",
+   "text_sha256": "5806499b632add160c86a9671e3a6e253d8f3a9826f7941202453afbba0b96d6"
+  },
+  "nj-ccmua-cso-status": {
+   "name": "Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)",
+   "fields_sha256": "599a6cc2fadbed7ee6579a5160e7781c9911271f8ead66dd905816b07221f729",
+   "text_sha256": "53792feb530f8a76b64b3282a2902ea0634f6d70b4f5802d446a9321d95d1e68"
+  },
+  "nj-hab": {
+   "name": "New Jersey Department of Environmental Protection Harmful Algal Bloom Dashboard",
+   "fields_sha256": "fa5f6aa977b5f549a517b7be27e535089d0474d50373a17c31216adb3bd01897",
+   "text_sha256": "e52e2d247e49b7bcf69bef8d53aa206ba6a6fe12d521e7917e119a2c3e8028dd"
+  },
+  "nj-njdep-hab-dashboard": {
+   "name": "New Jersey Department of Environmental Protection Harmful Algal Bloom Dashboard",
+   "fields_sha256": "c7fe8ea2b8564ea38646639f0a3353c947c2fe682fe72871a8c6fbb13d29df13",
+   "text_sha256": "fd77cee4c0080fd946ac08ba101d4557a632e7d7ce8670c7fc47170fc5dcc5d8"
+  },
+  "nj-pvsc-website-cso": {
+   "name": "Passaic Valley Sewerage Commission website: 'PVSC & NJCSO' page and 'CSO Notification System' link",
+   "fields_sha256": "cfde0390d7edf848fcda42ec8d5abeae9f033e4189257d43835fed4c4a6541ca",
+   "text_sha256": "3fb20ff4cd2e86d3c8d981c1bc61b9419497002b4b35b45d98a25b13baf67fa6"
+  },
+  "notification-pages": {
+   "name": "Operators' and agencies' public notification pages (monitor of data/notice-channels.json)",
+   "fields_sha256": "ad46c7af210934036e174ac8122a46a09e4d39c49077ee8a6b689ec99dd3a729",
+   "text_sha256": "ea3249462993087b6642ab66b83c4604b097bf6c41e97773b8d6df6da48ef4ff"
+  },
+  "nv-ndep-hab-dashboard": {
+   "name": "Nevada HAB Dashboard (Office of State Epidemiology, Power BI) and weekly HAB email list",
+   "fields_sha256": "383812b8c81081e7145171ef47eaf7fe4ed73a941a43972399eb5cabf3f487c6",
+   "text_sha256": "a3063417e2b7fcb98d8a9b6d41a318ffa3fc46e953ffa956f90d5dcb4bda85c4"
+  },
+  "nv-state-parks-hab": {
+   "name": "Nevada State Parks HAB advisory page",
+   "fields_sha256": "6e24e0c46c4428564e2f9b8bb1e676e9d2444659676998bfcd55b5be2c691014",
+   "text_sha256": "51a227c7f5ea1fbdb6fbea6f1cc362368cf5c1cca9b105f9c4eb43da12bed979"
+  },
+  "nysdec-cso-page": {
+   "name": "NYSDEC Combined Sewer Overflow page",
+   "fields_sha256": "c91a36762b161ea4a6c1434b58b3a4de25b9ce3a4d1fed45480e8fb7a878e842",
+   "text_sha256": "1e10a61040c280242a3b48f89d672f18a549b99b178fa096252030d6f820dc70"
+  },
+  "oh-bowling-green-cso-events": {
+   "name": "Bowling Green CSO Events yearly reporting table",
+   "fields_sha256": "4e3fef69e4e8fb2b4e54594ac64d2bfdec48eb91b6426bc3050879406e19e299",
+   "text_sha256": "4636701101e00176c771dbe20c646b60dd7df25afabf90c1a69d037d8064f076"
+  },
+  "oh-epa-gl-cso-ohio": {
+   "name": "EPA: Combined Sewer Overflows in the Great Lakes Basin, Ohio (operator list with websites and annual reports)",
+   "fields_sha256": "e1d885281d5f7866a5ccad37d5109c72cfc70942152a9e102efc332da5a9e81a",
+   "text_sha256": "eaad6cb32c9953d4dfa7a1799ac38c66580a135bfa946ae9d798e3bddfcd522c"
+  },
+  "ok-nps-chickasaw-bacteria": {
+   "name": "National Park Service, Chickasaw National Recreation Area: bathing beach monitoring (E. coli table)",
+   "fields_sha256": "e1e2daf058f3855dbb7343f8b6ba6e6d5a2ffbbf349efacdfc46faa1fc41b289",
+   "text_sha256": "5d3ccebb882bb07348b4a07727e6599db34dec899d4f0cfa72af07a8fc5a8c62"
+  },
+  "pa-crw": {
+   "name": "Capital Region Water (Harrisburg) Combined Sewer Overflow Advisory Status page and Community Outreach App",
+   "fields_sha256": "f1c36c2cdd3915446f1f217b779b26f68f8dfb4add43667721ddc6947b3f928d",
+   "text_sha256": "c34c1431dde2c5ffbaaac23abd1c92991cf8615c4edca6afe8eb119b9eecf5ac"
+  },
+  "pa-crw-cso-advisory-status": {
+   "name": "Capital Region Water (Harrisburg) Combined Sewer Overflow Advisory Status page and Community Outreach App",
+   "fields_sha256": "cf771016dce219e30c33cc6fb3706f5e92d7c853f9a090931c8cf99a7f81a3dc",
+   "text_sha256": "edbfa668f39d828b920a2f48a25e17553aaf926232f61f00d39b8ed65205d929"
+  },
+  "pa-crwa-flagging-program": {
+   "name": "Charles River Watershed Association Flagging Program: boathouse flags and website",
+   "fields_sha256": "e4ef3e59b8c755afdfbd764676a7a20561e08ba77143d514b9b00677a4a5d702",
+   "text_sha256": "a4951f7ab105a8b87a3ffb8d4b689041b85b5919731f6ab5e21f17dd29a9ee9e"
+  },
+  "pa-doh-habs": {
+   "name": "Pennsylvania Department of Health Harmful Algal Bloom Dashboard",
+   "fields_sha256": "7e203f8f7d91145b780b29b1ef2288d28492e59a5cb301241d1ef0cec2d61fd4",
+   "text_sha256": "0f737b1a79ad07ed586640cda60df51c967b6c1314726d4c89a72c11c80ec861"
+  },
+  "pa-doh-habs-dashboard": {
+   "name": "Pennsylvania Department of Health Harmful Algal Bloom Dashboard",
+   "fields_sha256": "c148e03f9f13647f6b334bc646df4b79121480c63c9c8ac7df81a337891f1455",
+   "text_sha256": "3b3566ceb593d2a52e6692e5d2b366c2567d2847599b5a4eeef8696649c45be6"
+  },
+  "pa-mrwc-water-quality-dashboards": {
+   "name": "MRWC volunteer bacteria monitoring dashboards (Merrimack main stem)",
+   "fields_sha256": "67f12e1f29986de9052d59ed4cb652f32cf6f02fead5ae0b7a56f008a4322150",
+   "text_sha256": "014c89810a471081400001c612a214388adb7a65d28c4d0974687570269f2401"
+  },
+  "ri-dem-cyano": {
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+   "fields_sha256": "8cf4b6df2ea7ca51fd25b92f10986ec16ed88636f886148c907455847b4858e4",
+   "text_sha256": "77245e96e35ce2602b91e648e9e77895fba6de601c352b4909699d7482bc0f32"
+  },
+  "ri-nbc-cso-alarm-map-page": {
+   "name": "NBC CSO Alarm Map web page",
+   "fields_sha256": "31b8c50d7d7b2af0e57c29a57821e4de06c6455ce7060d013033e94df4f8d09a",
+   "text_sha256": "bf72122c4d679e38712b5a865a2150f3b8267551db7509cc1ab71d34a45c0eec"
+  },
+  "ri-ridem-cyano-advisories": {
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+   "fields_sha256": "024ee708cde5cb88cfdac374e23dbb0758738d8793c6a3c44aba9e20a775a82b",
+   "text_sha256": "86514b1c65cc72fbc6ccb2e372cb01222253aded1df8e065aea42f5734faa85b"
+  },
+  "ri-ridem-cyano-page": {
+   "name": "RIDEM Cyanobacteria (Blue-Green Algae) page, reports and historic advisories",
+   "fields_sha256": "369ed403179d33a2b2cd5f6cedf0020889f074dd36b440f43fef331f8304c16a",
+   "text_sha256": "714c9c794b082d5ea7fe2a8db557fa7dddafe3da1569a792bb183e57497b796c"
+  },
+  "ri-ridem-shellfish-closure-page": {
+   "name": "RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures (status table)",
+   "fields_sha256": "649e8e35010daacfda02146effd19f2f5ce36f1f7a29e278e05842a6df2fd4ed",
+   "text_sha256": "d3d1640df8523a22160646edb9bef521d60b7e436d3c1b9192df27e4aabe3f67"
+  },
+  "ri-ridoh-beach-pages": {
+   "name": "RIDOH Beaches, Beach Monitoring Program and Beach Closure Data pages",
+   "fields_sha256": "f678a4e66bdddc245d87bb7348dcc5c99b23bdbbea27f20b66a0ac89909bb137",
+   "text_sha256": "2d371aaf3f4cedf9c962176413a7eda5083248c13dab8638310a8d63cb50c448"
+  },
+  "ridoh-beach-closure-data": {
+   "name": "RIDOH Beach Closure Data page",
+   "fields_sha256": "d9db62f7a0e5943d49be167df7a48426616b50d0cbf46efd1e558e20815593b0",
+   "text_sha256": "155f4971a655cfcc97b90da95c61bb9222fca6542f97328eaabb0be5937c4836"
+  },
+  "ridoh-beaches-page": {
+   "name": "RIDOH Beaches page and Beach Monitoring Program page",
+   "fields_sha256": "23afe088eabfe1598c33819a638c1a1ccf6efd4a237382055857bf15d91823e7",
+   "text_sha256": "7a7aed69727a2ce9424dacf9783ffc65a99308de66b4a9b9b8ec55a68130b2bb"
+  },
+  "sc-des-hab": {
+   "name": "South Carolina DES Harmful Algal Bloom Monitoring: bloom delineations and the watches and advisories table",
+   "fields_sha256": "490ab9a9cd71690dfc04d1900efc18830240f967a3fe3070c7bd419e8293ecd8",
+   "text_sha256": "de672b114c2237954cdc96204d5f47d2bad1209205a72d0ec969911017ad34d8"
+  },
+  "tn-tdec-hab-advisory-status": {
+   "name": "Tennessee Department of Environment and Conservation HAB Advisory Status (Tennessee HAB Dashboard)",
+   "fields_sha256": "6092e43ce617ab0f02a025b1ffd2bec6bef8db32249b91225f4a9a7304437785",
+   "text_sha256": "24e586d4ee8fde12eb82148d3f05ef87cf6f4b465845998a4cfbf798d0fd256b"
+  },
+  "tx-dshs-shellfish-harvest-status": {
+   "name": "Texas DSHS Status of Shellfish Harvesting Areas (status table)",
+   "fields_sha256": "f5224a5df77c284c395807aa6de11023c7d670c480b4ca17eab2ac20ef03b34a",
+   "text_sha256": "71690e10faaddd0fddd6a8f8d93c56f92df8777bcdfdd5ce95aca342cef9793d"
+  },
+  "va-alexrenew-cso-alerts": {
+   "name": "AlexRenew CSO email alerts (Real Magnet form) and CSO Tracking page",
+   "fields_sha256": "42b7a499e7072b98a7c965073315b59b14d5abdbca50ace2457a77a68b2e7e0f",
+   "text_sha256": "081f0891df29b18c8962597ca59da1f7f517754d4ad67b7f3f7d3e2d0fd87fdf"
+  },
+  "va-deq-hab-topic": {
+   "name": "DEQ 'Harmful Algal Blooms' topic page",
+   "fields_sha256": "0222970583bef197469e06c2bd07a4d509574d329a331ac0ddcf487e402e6e7d",
+   "text_sha256": "a0a03146a9f65eb2314f878b081ef70b0184a5e75722e763a49a127cd684c61b"
+  },
+  "va-deq-prep-search-page": {
+   "name": "DEQ Pollution Data and Reporting page (PReP search, online report form, terms)",
+   "fields_sha256": "b3371184dcb04da320bc39c32c9adf9356d5dac30a90ebfe006b50115d7537f4",
+   "text_sha256": "7bd7b14fd9ebd7db9e1bd88bccaf0546a5aef5941934020d1bac5d52fb5d38f4"
+  },
+  "va-deq-topic-douglas-ave": {
+   "name": "DEQ topic page 'Douglas Avenue Sewer Main Failure' (Portsmouth, 2026-08-04)",
+   "fields_sha256": "31c9f38f13e6570e70b4203cb76286636ee8b215ca443fcb09dc74ca64b01f63",
+   "text_sha256": "3f97351e3eeef97f27b48bd6137253e79bfb25ccfd0491f68edd3bc27740ac2d"
+  },
+  "va-deq-topic-s1st-ave": {
+   "name": "DEQ topic page 'South First Avenue Sewer Main Failure' (Hopewell, 2026-07-14)",
+   "fields_sha256": "2aaef884b1109317b6f1295713b8920618297675e0527c7030814744ed08e465",
+   "text_sha256": "fbe431abbbb17ef061bad2853a01a261415ad00d640bee4bbca3c1ee24c39037"
+  },
+  "va-lynchburg-cso-alerts": {
+   "name": "Lynchburg CSO Alert System (Lynchburg Alerts, Everbridge) and CSO page",
+   "fields_sha256": "39fc7cd321c0506104c433509596bc4015828e67a861bd7adb004e0d2352929e",
+   "text_sha256": "cebd01675af88eac1f8ba000e598ac1036f42512d43c821aaab6d7c65f81bc10"
+  },
+  "va-richmond-emnet-cso-map": {
+   "name": "City of Richmond public CSO map (Xylem/EmNet BLU-X 'CSO Map Notification Web Application')",
+   "fields_sha256": "156f18a403d643ef43feceba99829efa03509319cb49105681a944be6a208357",
+   "text_sha256": "ba679f40284342b6936145f3cecfd65e9ede303be677d43d02aa9993f5711fda"
+  },
+  "va-vdh-hab-dashboard": {
+   "name": "Virginia Department of Health Harmful Algal Bloom dashboard and sample results",
+   "fields_sha256": "c97ccd4053253be00cc4c79c27c20e2a5cb5032402214bc6c783a12e3cf07eb5",
+   "text_sha256": "dfc48eb5aa505615112a7ea273080975a73f36a60ff8a0a65749808f23204451"
+  },
+  "va-vdh-waterborne-hazards": {
+   "name": "VDH Waterborne Hazards Control pages (beach monitoring, local beaches, 2025 season review)",
+   "fields_sha256": "9483c0344a5adc8e7d877cd326cacfc05076f8ae6da58b687e78f865400b56df",
+   "text_sha256": "7e0e136d513cab545d9fcd075d88147038f668735b18523300d6ff3a24a4f493"
+  },
+  "vt-anr-sewage-overflows": {
+   "name": "Vermont ANR sewage overflows page",
+   "fields_sha256": "4a97a60ad506ae8840f8cda2ff545de1b2160738d93db411120a9b2f7c264b44",
+   "text_sha256": "36c63ad1f952bc49f92e152a77680ea590fd09cf854fd7405f07d0e4a011aaeb"
+  },
+  "vt-dec-sewage-overflow-incident-reports": {
+   "name": "VT DEC sewer overflow and release Incident Reports (New/pending, Reviewed, and Wet Weather CSO tables) on the Sewage Overflows report page",
+   "fields_sha256": "343fbf075f4ab6f2f92a150b84dc54544c267b91967b1435fa0a780d8e8efa17",
+   "text_sha256": "605e9a021a7cbce8a8b3633fb1e5a58fa8c600002b71e91558d41ff50dca2efd"
+  },
+  "vt-dec-sewage-overflow-public-alerts": {
+   "name": "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+   "fields_sha256": "79566258c6e3e8754682ae24786bccd121a745d451d2ce6151cf14f0e39e94cd",
+   "text_sha256": "b42e06bb718ba6da11a7e629c28a652f2a2dc60fca38880248c4d9d982b2972e"
+  },
+  "vt-doh-recreational-pages": {
+   "name": "Vermont DOH recreational water, swimming and cyanobacteria pages",
+   "fields_sha256": "065eb064b5ba6441b50cc9932fdd58318a81590a863e9a2c95c8b8b69cfe95c6",
+   "text_sha256": "826b5ad4b75b460ce1a40cb467e060b6b7fa20156aae8c5b29787e1787348220"
+  },
+  "vt-doh-swimming-water-safety-page": {
+   "name": "VT Dept of Health Swimming & Water Safety page",
+   "fields_sha256": "c48a5f30e5dfab1512f80538208dda95dcb1a6205b68acbdf5e75d42b0e7d326",
+   "text_sha256": "6d2d3e1fa02188fdccabd1d608295a9893d9d2a445e6f78f3b6e5a2eeac2b7cc"
+  },
+  "wa-ecology-sewage-spills": {
+   "name": "Washington Ecology Sewage Spills list (RCW 90.48.636 public website)",
+   "fields_sha256": "40e0fa67be6b002710cdf1355f22f4eb12f7c326fe31b67430653ba081012a60",
+   "text_sha256": "ee13bd234bdbea3768101e0568dab40b6b86c2065b1156df1175e61dd24837f6"
+  },
+  "wv-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: monthly reports to the West Virginia Department of Environmental Protection",
+   "fields_sha256": "0b18a7d1e93d61a56f620f66c7318e57468d41bf020f76063162ac7b814a92aa",
+   "text_sha256": "243bdca29e1c0f14eab1773a6a5d503c5b9b637bbce09f51db5553a72abf112d"
+  }
+ }
+}
