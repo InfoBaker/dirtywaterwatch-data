@@ -201,7 +201,7 @@ AGENCY.append({
     "unmonitored_reason": "feed_ingested",
     "feed_source_id": "tn-echo-dmr-cso",
     "publishes": "results",
-    "noun": "Data feed",
+    "noun": "Discharge monitoring reports",
     "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Tennessee DMR file per fiscal year: 151 outfall-months with a discharge from 2 of 3 permits with an open combined sewer outfall, 2025-01 to 2026-08 (2026-11-21). Month precision, a median 14 days after the month.",
     "sources": [
         "tn-echo-dmr-cso"

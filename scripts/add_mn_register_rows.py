@@ -91,9 +91,9 @@ AGENCY = [
               "lists sites, not incidents. The route to the records is an information request."),
      "sources": ["mn-mpca-wimn", "mn-mpca-collection-release-guidance", "mn-mpca-information-requests"]},
     {"id": "mn-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables: one Minnesota report in the 2026-11-12 extract, from the Bois "
               "Forte Band's collection system (EPA permit MN0061310, 2024-06-18). Minnesota's own permittees report to "
               "the state, not through this tool."),

@@ -2961,7 +2961,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "ne-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -2973,7 +2973,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Nebraska permittees file their reports through NeT-SewerOverflow and EPA publishes them daily (162 Nebraska reports from 21 permits in the 2026-11-04 extract, starts 2022-04 to 2026-10-06, received a median 22.5 days after the start). The only dated, statewide record of Nebraska's overflows; 21 of the state's 336 permits have a report in it. (research/ne/report.md §2.2)",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",

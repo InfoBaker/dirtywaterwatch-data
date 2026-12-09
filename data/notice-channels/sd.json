@@ -2929,7 +2929,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "sd-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -2941,7 +2941,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables (NPDES electronic reporting): South Dakota permittees file their 5-day written reports through NeT-SewerOverflow and EPA publishes them daily (208 South Dakota reports from 56 permits, April 2023 to 2026-11-02, in the 2026-11-04 extract; a median 5 days from start to receipt). The only public record of overflows in the state, public or private operators alike. (research/sd/report.md §2.2)",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",

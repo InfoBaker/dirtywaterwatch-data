@@ -292,7 +292,7 @@ def ga_notice_rows(dis: list[dict], plants, register: dict | None = None) -> tup
 SWIM_GUIDE = "https://www.theswimguide.org/"
 VOLUNTARY = [
     {"id": "fl-sarasota-spill-layer", "state": "FL", "operator_id": None, "agency": "Sarasota County",
-     "name": "Sarasota County", "permit": None, "channel_kind": "feed",
+     "name": "Sarasota County (sewer spill map)", "permit": None, "channel_kind": "feed",
      "urls": ["https://ags3.scgov.net/server/rest/services/Hosted/AbnormalEventSpill/FeatureServer/0?f=json"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
      "publishes": "notices",
@@ -304,7 +304,7 @@ VOLUNTARY = [
               "2026-11-04 (last edit 2026-08-17). Only the description is read (its last-edit time shows a change): "
               "the rows carry street addresses and free-text notes, and the PNP feed (fl-dep-pnp) carries the same "
               "reportable events. (research/fl/report.md, fl-sarasota-abnormal-event)"),
-     "checked": CHECKED, "records": False, "every_hours": 24, "noun": "Voluntary spill layer",
+     "checked": CHECKED, "records": False, "every_hours": 24, "noun": "Voluntary sewer spill map",
      "sources": ["fl-sarasota-abnormal-event"]},
     {"id": "fl-swim-guide", "state": "FL", "operator_id": None, "agency": "Swim Drink Fish", "name": "Swim Drink Fish",
      "permit": None, "channel_kind": "swim_guide", "urls": [SWIM_GUIDE], "method": "html", "legal_basis": None,

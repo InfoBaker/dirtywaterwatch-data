@@ -52,7 +52,7 @@ def rows() -> list[dict]:
                 operator_id=r["id"], id="sc-florence-sso-notices", name="City of Florence (sewer overflow notices)",
                 channel_kind="news_page", urls=[FLORENCE_NEWS], method="html", legal_basis=LAW_E, basis_kind="law",
                 monitored=False, unmonitored_reason="feed_ingested", feed_source_id="sc-florence-sso-notices",
-                publishes="notices", noun="Data feed", sources=["sc-florence-sso-notices", "sc-law-48-1-95"],
+                publishes="notices", noun="Sewer overflow notices", sources=["sc-florence-sso-notices", "sc-law-48-1-95"],
                 note=("The City posts a 'Notification of Sanitary Sewer Overflow' news release for each overflow of "
                       "5,000 gallons or more (five on 2026-11-14, March 2024 to October 2025, all on Jeffries Creek), "
                       "read by this site."),
@@ -111,7 +111,7 @@ def rows() -> list[dict]:
              urls=["https://gis.des.sc.gov/gisserver/rest/services/water/BW_Monitoring_Stations/MapServer/0"],
              method="json", legal_basis=None, basis_kind="voluntary", monitored=False,
              unmonitored_reason="feed_ingested", feed_source_id="sc-des-beach-monitoring", publishes="status",
-             noun="Data feed", sources=["sc-des-beach-monitoring"],
+             noun="Beach monitoring stations", sources=["sc-des-beach-monitoring"],
              note=("The S.C. Beach Access Guide's station layer: 123 stations on 2026-11-14, 21 under a long-term "
                    "advisory (18 in Horry County, three at Edisto Beach in Colleton County), the rest 'No Advisory' (out of season)."),
              barrier=None),
@@ -126,7 +126,7 @@ def rows() -> list[dict]:
              urls=["https://services5.arcgis.com/OMDIQXm11z4wcK26/arcgis/rest/services/algal_hydro_2_view/FeatureServer/0",
                    "https://des.sc.gov/programs/bureau-water/aquatic-science/harmful-algal-blooms"],
              method="json", legal_basis=None, basis_kind="voluntary", monitored=False,
-             unmonitored_reason="feed_ingested", feed_source_id="sc-des-hab", publishes="notices", noun="Data feed",
+             unmonitored_reason="feed_ingested", feed_source_id="sc-des-hab", publishes="notices", noun="Harmful algal bloom watches and advisories",
              sources=["sc-des-hab"],
              note=("DES's bloom delineations (897 on 2026-11-14, one a Watch: Cedar Point Cove, J. Strom Thurmond, "
                    "dated 2026-10-16) and the program page's table of active watches and advisories. Blooms, not "
@@ -136,7 +136,7 @@ def rows() -> list[dict]:
              channel_kind="feed",
              urls=["https://gis.des.sc.gov/gisserver/rest/services/water/Water_Advisories/MapServer/0"], method="json",
              legal_basis=None, basis_kind="voluntary", monitored=False, unmonitored_reason="feed_ingested",
-             feed_source_id="sc-des-freshwater-swim-advisories", publishes="status", noun="Data feed",
+             feed_source_id="sc-des-freshwater-swim-advisories", publishes="status", noun="Freshwater swimming advisories",
              sources=["sc-des-freshwater-swim-advisories"], checked="2026-11-15",
              note=("DES's map layer titled 'Swimming Advisory' (SCDES Water Advisories, layer 0): 23 river and lake "
                    "sites on 2026-11-15 (name, station, point; the contact and telephone fields are not read) with "
@@ -178,10 +178,10 @@ def rows() -> list[dict]:
                    "an authority's advisory or a sewage report. Watched daily."),
              barrier=None),
         base(agency="U.S. Environmental Protection Agency (ECHO)", id="sc-epa-echo-overflow-events",
-             name="U.S. Environmental Protection Agency (ECHO)", channel_kind="feed",
+             name="U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", channel_kind="feed",
              urls=["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], method="html",
              legal_basis=None, basis_kind="voluntary", monitored=True, unmonitored_reason=None, publishes="notices",
-             records=False, every_hours=24, noun="Data feed", sources=["sc-epa-sobe"],
+             records=False, every_hours=24, noun="Sewer Overflow and Bypass Event reports", sources=["sc-epa-sobe"],
              note=("EPA's eRule sewer overflow and bypass tables: no South Carolina row in the current or the "
                    "all-versions extract on 2026-11-14. Watched daily for South Carolina rows."),
              barrier=None),

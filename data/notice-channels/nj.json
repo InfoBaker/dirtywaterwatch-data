@@ -334,7 +334,7 @@
    "state": "NJ",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (discharge monitoring reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -349,7 +349,7 @@
    "note": "EPA ECHO monthly days with CSO discharge per outfall (parameter 81381). Voluntary publication by EPA of permit-required monthly reports (NJPDES CSO permits Part IV.C.1.d: a whole day for any calendar day with a discharge); weeks to months late. https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart answered 500 to the project user agent on 2026-11-03. Covers every operator in the state. (research/nj/report.md §2.6)",
    "checked": "2026-11-03",
    "feed_source_id": "nj-echo-monthly",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "sources": [
     "nj-echo-effluent-dmr-cso"
    ],
@@ -360,7 +360,7 @@
    "state": "NJ",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "state_alert_page",
    "urls": [
@@ -374,7 +374,7 @@
    "publishes": "none",
    "note": "No rows for this state in EPA's dataset: EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. No NJ rows in the dataset (research/nj); add the state to the ingester's STATES when rows appear. Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
-   "noun": "State page",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],

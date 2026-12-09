@@ -8828,7 +8828,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ks-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Kansas DMR file per fiscal year: 84 outfall-months with a discharge from 1 of 3 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 18 days after the month.",
    "sources": [
     "ks-echo-dmr-cso"
@@ -8842,7 +8842,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ks-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -8858,7 +8858,8 @@
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "KS",
@@ -9419,7 +9420,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ks-kdhe-hab-status",
-   "name": "Kansas Department of Health and Environment (HAB status map layer)",
+   "name": "Kansas Department of Health and Environment (harmful algal bloom status map)",
    "channel_kind": "feed",
    "urls": [
     "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/HAB/HAB_County/MapServer/0"
@@ -9431,7 +9432,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ks-kdhe-hab-status",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Harmful algal bloom status map",
    "note": "The lakes under a bloom Hazard, Warning or Watch, with points: 16 points on 15 lakes on 2026-11-14 (8 Warning, 8 Watch), dated by KDHE's table update (2026-10-30), not per advisory. Blooms, not sewage.",
    "sources": [
     "ks-kdhe-hab-status"
@@ -9445,7 +9446,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ks-kdhe-monitoring-sites",
-   "name": "Kansas Department of Health and Environment (monitoring stations layer)",
+   "name": "Kansas Department of Health and Environment (monitoring stations map)",
    "channel_kind": "state_alert_page",
    "urls": [],
    "method": null,
@@ -9468,7 +9469,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ks-kdhe-spills-dasc",
-   "name": "Kansas Department of Health and Environment (reported spills map layer)",
+   "name": "Kansas Department of Health and Environment (reported spills map)",
    "channel_kind": "state_alert_page",
    "urls": [
     "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_DASC/MapServer/0"
@@ -9508,7 +9509,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ks-kdhe-stream-advisories",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Stream advisories",
    "note": "KDHE issues and rescinds stream advisories (avoid contact) by news flash after a sewage or other wastewater discharge when it judges one needed; its feed carries about a month of releases (42 on 2026-11-14, one stream advisory rescission among them). The release pages and the news index answer 403 to automated clients. (research/ks/expansion-research.md)",
    "sources": [
     "ks-kdhe-stream-advisories"

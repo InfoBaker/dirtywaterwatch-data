@@ -69,9 +69,9 @@ LEFT_OUT = {"az-city-of-tempe": "its only permit is the city's MS4 (stormwater) 
                                  "are Pima County's"}
 AGENCY = [
     {"id": "az-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": FEED, "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Arizona's AZPDES permittees "
               "file their 24-hour and five-day reports in ADEQ's myDEQ and EPA publishes them (288 Arizona reports from "
               "42 permits, September 2019 to 28 October 2026, in the 2026-11-04 extract; a median 3 days from start to "

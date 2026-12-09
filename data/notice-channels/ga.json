@@ -680,7 +680,7 @@
    "publishes": "documents",
    "note": "The County posts each consent-decree quarterly report on its Consent Decree page (2012 Q1 to 2026 Q3 on 2026-11-29): the Spills table (reached waters) and the Overflows table (did not reach waters), one row per SSO with the time reported, restoration, gallons, address, manhole and receiving stream. Read by the ga-dekalb-cd-quarterly feed, with a backfill to July 2023.",
    "checked": "2026-11-29",
-   "noun": "Data feed",
+   "noun": "Consent-decree quarterly reports",
    "barrier": null,
    "feed_source_id": "ga-dekalb-cd-quarterly",
    "records": true,
@@ -874,7 +874,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ga-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Georgia DMR file per fiscal year: 71 outfall-months with a discharge from 1 of 4 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 12 days after the month.",
    "sources": [
     "ga-echo-dmr-cso"
@@ -886,7 +886,7 @@
    "state": "GA",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -901,7 +901,7 @@
    "note": "EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: Georgia permittees file 24-hour and 5-day reports in EPD's GEOS and these reach EPA (times and end, no volume). Covers every operator in the state. (research/ga/report.md §2.2)",
    "checked": "2026-11-04",
    "feed_source_id": "echo-sewer-overflow",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",
     "ga-epa-sobe"
@@ -913,7 +913,7 @@
    "state": "GA",
    "operator_id": null,
    "agency": "Georgia Environmental Protection Division",
-   "name": "Georgia Environmental Protection Division",
+   "name": "Georgia Environmental Protection Division (Municipal Sewage Spills Reported to EPD)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -928,7 +928,7 @@
    "note": "EPD's Municipal Sewage Spills Reported to EPD: a rolling 30-day workbook posted each business day at a dated URL (begin day, permit, address, gallons, waterway). Voluntary publication: the rule requires the operator to tell EPD, not EPD to post. Does not say whether the public was notified. Covers every operator in the state. (research/ga/report.md §2.2)",
    "checked": "2026-11-04",
    "feed_source_id": "ga-epd-spills",
-   "noun": "Data feed",
+   "noun": "Municipal Sewage Spills Reported to EPD",
    "sources": [
     "ga-epd-sewage-spills-report",
     "ga-epd-spills-map-layer"

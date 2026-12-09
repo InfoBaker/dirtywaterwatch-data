@@ -58,9 +58,9 @@ SD1_PAGE = "https://sd1.org/218/Wet-Weather-Overflow-Notification-Progra"
 SWIM_PAGE = "https://eec.ky.gov/Environmental-Protection/Water/Monitor/Pages/Swimming-Advisories.aspx"
 AGENCY = [
     {"id": "ky-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": FEED, "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Kentucky's own reporting "
               "system sent its reports here for two months. 2026-11-04 extract: 43 Kentucky reports from 37 permits, "
               "started 2025-12-08 to 2026-01-08 and received in December 2025 (34) and January 2026 (9), none since; "
@@ -96,7 +96,7 @@ AGENCY = [
     {"id": "ky-dow-hab-viewer", "agency": "Kentucky Division of Water", "name": "Kentucky Division of Water (HAB Viewer)",
      "channel_kind": "feed", "urls": ["https://watermaps.ky.gov/HABs"], "method": "html", "legal_basis": None,
      "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": HAB_FEED,
-     "publishes": "status", "noun": "Data feed",
+     "publishes": "status", "noun": "HAB Viewer",
      "note": ("The Division's harmful algal bloom map: each sampled lake's current status (Warning, toxins below the "
               "advisory level, none detected) with the Division's text, read from the map's public layer (5 points on "
               "2026-11-07: Old Springfield Reservoir under a recreational advisory). Blooms, not sewage. Voluntary. "
@@ -106,7 +106,7 @@ AGENCY = [
      "name": "Kentucky Division of Water (swimming advisories)", "channel_kind": "feed", "urls": [SWIM_PAGE],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "ky-dow-swimming-advisories", "publishes": "status",
-     "noun": "Data feed",
+     "noun": "Swimming advisories",
      "note": ("Standing swimming advisories for E. coli \"in place for several years\" and \"in effect until further "
               "notice\": the Upper Cumberland River (Four Mile Bridge to Pineville, Wallins Creek to Harlan, Martins Fork, "
               "Catron Creek, Clover Fork, Straight Creek, Poor Fork, Looney Creek), the North Fork Kentucky River "
@@ -128,7 +128,7 @@ OWN = [
     {"id": "ky-louisville-msd-overflow-advisory", "operator_id": MSD, "permit": "KY0022411",
      "name": "Louisville/Jefferson County Metropolitan Sewer District", "channel_kind": "feed", "urls": [MSD_PAGE],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": MSD_FEED, "publishes": "status", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": MSD_FEED, "publishes": "status", "noun": "Overflow Advisory Level",
      "note": ("MSD's Overflow Advisory Level on every page of its site: MSD-01 'Wet Weather Overflows' (system-wide, "
               "avoid contact until 48 hours after the rain has stopped), MSD-02 notices of a discharge with its start "
               "time, address, receiving stream and amount, and 'Conditions are normal'. MSD removes old notices, so the "
@@ -203,7 +203,7 @@ AGENCY.append({
     "unmonitored_reason": "feed_ingested",
     "feed_source_id": "ky-echo-dmr-cso",
     "publishes": "results",
-    "noun": "Data feed",
+    "noun": "Discharge monitoring reports",
     "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Kentucky DMR file per fiscal year: 1,908 outfall-months with a discharge from 8 of 13 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 27 days after the month.",
     "sources": [
         "ky-echo-dmr-cso"

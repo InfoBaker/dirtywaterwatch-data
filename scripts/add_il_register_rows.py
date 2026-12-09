@@ -98,10 +98,10 @@ OWN_PAGES = {
 }
 AGENCY = [
     {"id": "il-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Illinois permittees file their "
               "24-hour and 5-day reports through NeT-SewerOverflow and EPA publishes them daily (1,687 Illinois reports "
               "from 267 permits since 2024-10-01 in the 2026-11-03 extract; median 3 days from start to receipt). "
@@ -245,7 +245,7 @@ AGENCY.append({
     "unmonitored_reason": "feed_ingested",
     "feed_source_id": "il-echo-dmr-cso",
     "publishes": "results",
-    "noun": "Data feed",
+    "noun": "Discharge monitoring reports",
     "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Illinois DMR file per fiscal year: 1,472 outfall-months with a discharge from 63 of 119 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 22 days after the month.",
     "sources": [
         "il-echo-dmr-cso"

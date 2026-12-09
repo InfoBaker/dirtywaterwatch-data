@@ -952,7 +952,7 @@
    "permit": null,
    "checked": "2026-11-15",
    "id": "ia-epa-echo-overflow-events",
-   "name": "EPA sewer overflow and bypass tables (Iowa)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [],
    "method": null,
@@ -962,7 +962,7 @@
    "unmonitored_reason": "none_found",
    "publishes": "none",
    "records": false,
-   "noun": "EPA overflow tables",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "ia-epa-sobe"
    ],

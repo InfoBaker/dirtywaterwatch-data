@@ -59,9 +59,9 @@ DRNA = "Departamento de Recursos Naturales y Ambientales (DRNA)"
 
 AGENCY = [
     {"id": "pr-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. EPA sewer overflow and bypass event tables (Puerto Rico permits)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports, Puerto Rico permits)", "channel_kind": "feed",
      "urls": [SUMMARY], "method": "html", "legal_basis": Q_EPA, "basis_kind": "law", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": FEED, "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "authority": "U.S. EPA (reports filed by the permittees)", "sources": ["pr-epa-sobe"],
      "note": ("Puerto Rico's only dated, event-level sewage record: 940 current reports from 45 permits in the "
               "2026-11-12 extract (SSO 863, bypass 77, none typed CSO), received a median 2 days after the start. "
@@ -72,7 +72,7 @@ AGENCY = [
      "legal_basis": ("BEACH Act, 33 U.S.C. 1346(c): a state or territory receiving a beach grant notifies the public "
                      "when a coastal recreation water exceeds the water quality criteria"),
      "basis_kind": "law", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "pr-drna-beach-notices", "publishes": "notices", "noun": "Data feed", "authority": DRNA,
+     "feed_source_id": "pr-drna-beach-notices", "publishes": "notices", "noun": "Weekly beach notices", "authority": DRNA,
      "sources": ["pr-drna-beach-notices"],
      "note": ("DRNA's weekly notice lists the beaches whose enterococci samples exceed the Beach Action Value as not "
               "fit for bathers (280 notices since 2019-10; 36 stations in its table). Read by its own module every refresh. No terms "

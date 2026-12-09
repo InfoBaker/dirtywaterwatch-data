@@ -49,7 +49,7 @@ def rows() -> list[dict]:
             operator_id=r["id"], permit=r.get("npdes_permit"), id=f"{r['id']}-dnrec-releases", name=r["name"],
             channel_kind="feed", urls=[DERNS], method="html", legal_basis=LAW_6028, basis_kind="law", monitored=False,
             unmonitored_reason="feed_ingested", feed_source_id="de-dnrec-derns-recent-releases", publishes="notices",
-            noun="Data feed", sources=["de-dnrec-derns-recent-releases", "de-law-7-del-c-6028"],
+            noun="DNREC Recent Releases list", sources=["de-dnrec-derns-recent-releases", "de-law-7-del-c-6028"],
             note=(f"{r['name']}'s sewage releases reach the public through DNREC's Recent Releases list when reported "
                   "under 6028 (sewage from 10,000 gallons; smaller ones when reported), read by this site. The "
                   "operator's own pages were not searched individually."),
@@ -85,7 +85,7 @@ def rows() -> list[dict]:
              name="Delaware DNREC (Environmental Release Notification System, Recent Releases)", channel_kind="feed",
              urls=[DERNS], method="html", legal_basis=LAW_6028, basis_kind="law", monitored=False,
              unmonitored_reason="feed_ingested", feed_source_id="de-dnrec-derns-recent-releases", publishes="notices",
-             noun="Data feed", sources=["de-dnrec-derns-recent-releases", "de-law-7-del-c-6028"],
+             noun="Recent Releases list", sources=["de-dnrec-derns-recent-releases", "de-law-7-del-c-6028"],
              note=("DNREC's public list of every environmental release reported under 6028, of every substance, with a "
                    "detail page each (release and report times, location, facility, Released To, estimated quantity, "
                    "DNREC's notes). This site keeps the sewage and sanitary-wastewater releases by rule."),
@@ -103,7 +103,7 @@ def rows() -> list[dict]:
              urls=["https://data.delaware.gov/resource/ever-58ni.json", "https://recwaters.dnrec.delaware.gov/"],
              method="json", legal_basis=None, basis_kind="voluntary", monitored=False,
              unmonitored_reason="feed_ingested", feed_source_id="de-dnrec-recreational-water", publishes="notices",
-             noun="Data feed", sources=["de-dnrec-recreational-water"],
+             noun="Recreational Water Program advisories", sources=["de-dnrec-recreational-water"],
              note=("DNREC's advisory and closure history on the state's open-data portal (474 rows since 2001 on "
                    "2026-11-14) and the map's 47 sampling stations with their current status; bacteria advisories, "
                    "not sewage reports."),
@@ -133,10 +133,10 @@ def rows() -> list[dict]:
                    "advisories at monitored beaches appear in the recreational-water history. Watched daily."),
              barrier=None),
         base(agency="U.S. Environmental Protection Agency (ECHO)", id="de-epa-echo-overflow-events",
-             name="U.S. Environmental Protection Agency (ECHO)", channel_kind="feed",
+             name="U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", channel_kind="feed",
              urls=["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], method="html",
              legal_basis=None, basis_kind="voluntary", monitored=True, unmonitored_reason=None, publishes="notices",
-             records=False, every_hours=24, noun="Data feed", sources=["de-epa-sobe"],
+             records=False, every_hours=24, noun="Sewer Overflow and Bypass Event reports", sources=["de-epa-sobe"],
              note=("EPA's eRule sewer overflow and bypass tables: no Delaware row in the current or the all-versions "
                    "extract on 2026-11-14. Watched daily for Delaware rows."),
              barrier=None),

@@ -124,7 +124,7 @@ AGENCY = [
     {"id": "hi-doh-cwb-advisories", "agency": AUTHORITY, "name": f"{AUTHORITY} (water quality advisories and events)",
      "channel_kind": "feed", "urls": [API], "method": "json", "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": FEED, "publishes": "notices",
-     "noun": "Data feed", "signup_url": PORTAL, "authority": AUTHORITY,
+     "noun": "Water quality advisories and events", "signup_url": PORTAL, "authority": AUTHORITY,
      "note": ("The Department's portal lists every advisory it issues (sewage spills, permit exceedances, Brown Water "
               "Advisories, beach advisories and retest notifications), open and closed, from one JSON endpoint: the "
               "newest 500 of 1,901 events on 2026-11-07 (Brown Water Advisory 279, Beach Notification 104, Beach "

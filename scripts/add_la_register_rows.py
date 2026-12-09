@@ -60,9 +60,10 @@ AGENCY = [
               "pass a CAPTCHA, so the pilot read no document. A bulk export exists for staff and records requests."),
      "sources": ["la-ldeq-edms"]},
     {"id": "la-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (sewer overflow and bypass tables)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "none_found", "publishes": "none", "records": False,
+     "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables hold no Louisiana report (current and all-versions extracts "
               "of 2026-11-14), although 17 Louisiana collection-system permits are listed in its permits table. No web "
               "channel found."),
@@ -97,7 +98,7 @@ OWN = [
                                       "East Baton Rouge (2002), Paragraph 26, Section XI: every unauthorized discharge "
                                       "reported to EPA and LDEQ in the quarterly report"), "basis_kind": "permit",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": "la-baton-rouge-quarterly",
-     "publishes": "documents", "noun": "Data feed",
+     "publishes": "documents", "noun": "Quarterly sewer overflow reports",
      "note": ("The City-Parish posts each quarterly report (Report 98, July to September 2026, issued October 30, 2026); "
               "Part D lists every collection-system discharge with its date, cause, receiving water and gallons. Read "
               "by the la-baton-rouge-quarterly feed; treatment plant discharges are scanned forms."),

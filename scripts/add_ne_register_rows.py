@@ -60,10 +60,10 @@ SOBE_COUNTS = {"NE0112810": 71, "NE0043702": 23, "NE0023876": 13, "NE0036358": 1
                "NE0046272": 1, "NE0132632": 1, "NE0139611": 1}
 AGENCY = [
     {"id": "ne-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [SOBE_PAGE],
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [SOBE_PAGE],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "echo-sewer-overflow", "publishes": "notices",
-     "noun": "Data feed",
+     "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Nebraska permittees file their "
               "reports through NeT-SewerOverflow and EPA publishes them daily (162 Nebraska reports from 21 permits in "
               "the 2026-11-04 extract, starts 2022-04 to 2026-10-06, received a median 22.5 days after the start). The "

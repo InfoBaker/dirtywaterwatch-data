@@ -5344,7 +5344,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ky-dow-hab-viewer",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "HAB Viewer",
    "note": "The Division's harmful algal bloom map: each sampled lake's current status (Warning, toxins below the advisory level, none detected) with the Division's text, read from the map's public layer (5 points on 2026-11-07: Old Springfield Reservoir under a recreational advisory). Blooms, not sewage. Voluntary. (research/ky/report.md §2.5)",
    "sources": [
     "ky-dow-hab-viewer"
@@ -5370,7 +5370,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ky-dow-swimming-advisories",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Swimming advisories",
    "note": "Standing swimming advisories for E. coli \"in place for several years\" and \"in effect until further notice\": the Upper Cumberland River (Four Mile Bridge to Pineville, Wallins Creek to Harlan, Martins Fork, Catron Creek, Clover Fork, Straight Creek, Poor Fork, Looney Creek), the North Fork Kentucky River upstream of Chavies, and the Licking River from Banklick Creek to the Ohio with all of Banklick and Three Mile creeks; and general advice against full-body contact right after heavy rain, naming bypasses and combined sewer overflows. Prose with no dates: read by the ky-dow-swimming-advisories feed as standing advisories from the first read that listed them. Voluntary. (research/ky/report.md §2.5)",
    "sources": [
     "ky-dow-swimming-advisories"
@@ -5545,7 +5545,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ky-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Kentucky DMR file per fiscal year: 1,908 outfall-months with a discharge from 8 of 13 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 27 days after the month.",
    "sources": [
     "ky-echo-dmr-cso"
@@ -5559,7 +5559,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "ky-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -5571,7 +5571,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Kentucky's own reporting system sent its reports here for two months. 2026-11-04 extract: 43 Kentucky reports from 37 permits, started 2025-12-08 to 2026-01-08 and received in December 2025 (34) and January 2026 (9), none since; 20 kept as reaching a water, 23 not (21 with no sign of a water, 2 saying none was reached). Every report is filed as a bypass; most are collection-system overflows. (research/ky/report.md §2.2)",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",
@@ -6986,7 +6986,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ky-louisville-msd-overflow-advisory",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Overflow Advisory Level",
    "note": "MSD's Overflow Advisory Level on every page of its site: MSD-01 'Wet Weather Overflows' (system-wide, avoid contact until 48 hours after the rain has stopped), MSD-02 notices of a discharge with its start time, address, receiving stream and amount, and 'Conditions are normal'. MSD removes old notices, so the feed keeps every one it sees. Whether MSD's permit or its consent decree requires the banner was not read. (research/ky/report.md §2.3)",
    "sources": [
     "ky-louisville-msd-overflow-advisory"

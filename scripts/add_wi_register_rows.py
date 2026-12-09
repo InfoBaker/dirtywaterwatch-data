@@ -87,7 +87,7 @@ AGENCY = [
     {"id": "wi-mmsd-storm-updates", "operator_id": MMSD, "name": "Milwaukee Metropolitan Sewerage District",
      "permit": "WI0036820", "channel_kind": "feed", "urls": ["https://www.mmsd.com/about-us/news"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed", "checked": RUNNER_READ,
+     "feed_source_id": FEED, "publishes": "notices", "noun": "Storm Updates", "checked": RUNNER_READ,
      "note": ("MMSD's Storm Update posts: what MMSD reported to the DNR after each overflow of its regional system, with "
               "the dates, the volume and the letter, and its spill and release notices; 21 posts from 2018-06-22 to 2026-09-08 among 281 news posts "
               "(2026-11-14 and 2026-11-16), posted one to six days after the overflow began where the post dates it (11 posts; the other 10 give "
@@ -230,11 +230,11 @@ AGENCY = [
               "nearest town, with no place on the map."),
      "sources": ["wi-wdnr-beach-health"]},
     {"id": "wi-dnr-beach-layer", "agency": "Wisconsin Department of Natural Resources",
-     "name": "Wisconsin Department of Natural Resources (beach monitoring map layer)", "channel_kind": "feed",
+     "name": "Wisconsin Department of Natural Resources (beach monitoring map)", "channel_kind": "feed",
      "urls": ["https://dnrmaps.wi.gov/arcgis2/rest/services/OGW_Beach_Monitoring/BEACH_MONITORING_LOCATIONS/MapServer/1"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "wi-dnr-beach-health", "publishes": "status",
-     "noun": "Data feed", "checked": RUNNER_READ,
+     "noun": "Beach monitoring map", "checked": RUNNER_READ,
      "note": ("The ArcGIS layer behind the beach map: 441 beaches when GitHub's runner read it on 2026-11-16, each "
               "with the Department's action (Advisory, Closed, End), reason, Date of Advisory and point; one algae "
               "advisory and one algae closure in effect, the rest closed for the season. Read by the "
@@ -338,9 +338,9 @@ AGENCY = [
               "no list page of the Village's overflow notices was found (channel not researched beyond it)."),
      "sources": ["wi-municipal-sso-notices"]},
     {"id": "wi-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Data feed",
+     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no Wisconsin report: none in the current extract of "
               "2026-11-13 (5,751 events) nor in the all-versions extract (6,714 events); the collection-system table "
               "lists 14 Wisconsin permits, all EPA's on tribal land (one payload of 2025-03-04). The DNR keeps its "

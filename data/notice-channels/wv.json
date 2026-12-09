@@ -4103,7 +4103,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "wv-dep-hab-advisories",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Algal bloom advisory map",
    "note": "DEP's map of algal bloom advisories (points, stream segments and lake areas, with the advisory text and the day the bloom was observed): read by the wv-dep-hab-advisories feed; empty on 2026-11-14. Blooms, not sewage. Voluntary.",
    "sources": [
     "wv-dep-hab-advisories"
@@ -4144,7 +4144,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "wv-dep-npdes-outlets",
-   "name": "West Virginia DEP (NPDES Outlets layer)",
+   "name": "West Virginia DEP (NPDES outlets map)",
    "channel_kind": "feed",
    "urls": [
     "https://tagis.dep.wv.gov/arcgis/rest/services/WVDEP_enterprise/water_resources/MapServer/24"
@@ -4157,7 +4157,7 @@
    "feed_source_id": "wv-dep-npdes-outlets",
    "publishes": "documents",
    "records": false,
-   "noun": "Data feed",
+   "noun": "NPDES outlets map",
    "note": "DEP's permitted outlets, read for the combined sewer outlets only (792 on 62 permits, 519 open on 2026-11-14): where each outlet is and the stream it reaches, not when it discharges.",
    "sources": [
     "wv-dep-npdes-outlets"
@@ -4281,7 +4281,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "wv-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "The operators' monthly reports to DEP, published by EPA weeks after the month: of the 61 permits with an open combined sewer outlet, two report a line at an outlet (Princeton and Beckley, flow at outlet C002); none reports a number of overflows, hours or volume (2026-11-14).",
    "sources": [
     "wv-echo-dmr-cso"
@@ -4415,7 +4415,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "wv-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (sewer overflow and bypass tables)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [],
    "method": null,
@@ -4429,7 +4429,8 @@
    "sources": [
     "wv-dep-erule-ess"
    ],
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "WV",

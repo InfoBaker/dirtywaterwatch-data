@@ -52,16 +52,16 @@ AGENCY = [
     {"id": "ks-kdhe-stream-advisories", "agency": KDHE, "name": f"{KDHE} (stream advisories)", "channel_kind": "feed",
      "urls": ["https://www.kdhe.ks.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml"], "method": "rss",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "ks-kdhe-stream-advisories", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "ks-kdhe-stream-advisories", "publishes": "notices", "noun": "Stream advisories",
      "note": ("KDHE issues and rescinds stream advisories (avoid contact) by news flash after a sewage or other "
               "wastewater discharge when it judges one needed; its feed carries about a month of releases (42 on "
               "2026-11-14, one stream advisory rescission among them). The release pages and the news index answer 403 "
               "to automated clients. (research/ks/expansion-research.md)"),
      "sources": ["ks-kdhe-stream-advisories"]},
-    {"id": "ks-kdhe-hab-status", "agency": KDHE, "name": f"{KDHE} (HAB status map layer)", "channel_kind": "feed",
+    {"id": "ks-kdhe-hab-status", "agency": KDHE, "name": f"{KDHE} (harmful algal bloom status map)", "channel_kind": "feed",
      "urls": ["https://maps.kdhe.ks.gov/kdhe_doe/rest/services/HAB/HAB_County/MapServer/0"], "method": "json",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "ks-kdhe-hab-status", "publishes": "status", "noun": "Data feed",
+     "feed_source_id": "ks-kdhe-hab-status", "publishes": "status", "noun": "Harmful algal bloom status map",
      "note": ("The lakes under a bloom Hazard, Warning or Watch, with points: 16 points on 15 lakes on 2026-11-14 (8 "
               "Warning, 8 Watch), dated by KDHE's table update (2026-10-30), not per advisory. Blooms, not sewage."),
      "sources": ["ks-kdhe-hab-status"]},
@@ -80,7 +80,7 @@ AGENCY = [
               "offices by telephone; KDHE publishes no list of these reports, and its incident form answers 403. They "
               "reach the public only through a records request or, when KDHE issues one, a stream advisory."),
      "sources": [LAW, "ks-kdhe-incident-report"]},
-    {"id": "ks-kdhe-spills-dasc", "agency": KDHE, "name": f"{KDHE} (reported spills map layer)",
+    {"id": "ks-kdhe-spills-dasc", "agency": KDHE, "name": f"{KDHE} (reported spills map)",
      "channel_kind": "state_alert_page",
      "urls": ["https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_DASC/MapServer/0"], "method": "json",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
@@ -90,7 +90,7 @@ AGENCY = [
               "0,0; KDHE warns some points are legal-section centroids miles from the spill). Municipal sewer "
               "overflows are not in it in any number, so it is not read as a sewage record; watched for availability."),
      "sources": ["ks-kdhe-spills-dasc"]},
-    {"id": "ks-kdhe-monitoring-sites", "agency": KDHE, "name": f"{KDHE} (monitoring stations layer)",
+    {"id": "ks-kdhe-monitoring-sites", "agency": KDHE, "name": f"{KDHE} (monitoring stations map)",
      "channel_kind": "state_alert_page", "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "other", "publishes": "none", "records": False,
      "note": ("No web channel found for advisories here: the stations layer names sampling sites and programs, not "
@@ -103,10 +103,10 @@ AGENCY = [
               "answered 403 to automated clients in the research (2026-11-09)."),
      "sources": ["ks-topeka-stream-advisories"]},
     {"id": "ks-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "other",
-     "publishes": "none", "records": False,
+     "publishes": "none", "records": False, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("No web channel found for Kansas: EPA's overflow tables list five Kansas collection systems and no Kansas "
               "events (research of 2026-11-03). Re-checked when EPA adds a state."),
      "sources": ["fed-echo-sewer-overflow-bypass-events"]},
@@ -147,7 +147,7 @@ AGENCY.append({
     "unmonitored_reason": "feed_ingested",
     "feed_source_id": "ks-echo-dmr-cso",
     "publishes": "results",
-    "noun": "Data feed",
+    "noun": "Discharge monitoring reports",
     "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Kansas DMR file per fiscal year: 84 outfall-months with a discharge from 1 of 3 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 18 days after the month.",
     "sources": [
         "ks-echo-dmr-cso"

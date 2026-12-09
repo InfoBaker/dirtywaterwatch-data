@@ -581,7 +581,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "sc-des-beach-monitoring",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Beach monitoring stations",
    "sources": [
     "sc-des-beach-monitoring"
    ],
@@ -633,7 +633,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "sc-des-freshwater-swim-advisories",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Freshwater swimming advisories",
    "sources": [
     "sc-des-freshwater-swim-advisories"
    ],
@@ -660,7 +660,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "sc-des-hab",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Harmful algal bloom watches and advisories",
    "sources": [
     "sc-des-hab"
    ],
@@ -901,7 +901,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "sc-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -914,7 +914,7 @@
    "publishes": "notices",
    "records": false,
    "every_hours": 24,
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "sc-epa-sobe"
    ],
@@ -964,7 +964,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "sc-florence-sso-notices",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer overflow notices",
    "sources": [
     "sc-florence-sso-notices",
     "sc-law-48-1-95"

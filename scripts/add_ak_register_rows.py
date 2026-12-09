@@ -74,10 +74,10 @@ SIGNS = {   # permit-required shoreline signs at the plant outfalls (read in the
 }
 AGENCY = [
     {"id": "ak-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): 46 current Alaska reports from "
               "three permits in the 2026-11-04 extract (Anchorage 43, Ketchikan 2, Denali National Park 1), received a "
               "median one day after the start. The only dated, machine-readable overflow record for Alaska; Juneau's "

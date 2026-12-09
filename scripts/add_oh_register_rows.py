@@ -68,12 +68,12 @@ COLUMBUS_FAQ = ("https://www.columbus.gov/Services/Columbus-Water-Power/About-Co
                 "Sewer-Overflow-FAQs")
 
 AGENCY = [
-    {"id": "oh-epa-spills-layer", "agency": OEPA, "name": f"{OEPA}, Office of Emergency Response",
+    {"id": "oh-epa-spills-layer", "agency": OEPA, "name": f"{OEPA}, Office of Emergency Response (spill reports)",
      "channel_kind": "state_alert_page",
      "urls": ["https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "oh-epa-spills-opendata", "publishes": "notices",
-     "noun": "Spills layer",
+     "noun": "Spill reports",
      "note": ("Ohio EPA's open spills layer: every incident called in to the emergency response line since 2017, "
               "updated daily, with the spill's day, the report time, a point and the product (873 human sewage and "
               "sewage sludge cases on 2026-11-08). No operator, no start time, no end. Read daily by the feed. "
@@ -249,7 +249,7 @@ AGENCY.append({
     "unmonitored_reason": "feed_ingested",
     "feed_source_id": "oh-echo-dmr-cso",
     "publishes": "results",
-    "noun": "Data feed",
+    "noun": "Discharge monitoring reports",
     "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Ohio DMR file per fiscal year: 4,514 outfall-months with a discharge from 53 of 66 permits with an open combined sewer outfall, 2025-01 to 2026-09 (2026-11-21). Month precision, a median 15 days after the month.",
     "sources": [
         "oh-echo-dmr-cso"

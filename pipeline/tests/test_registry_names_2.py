@@ -542,3 +542,87 @@ def test_colorado_is_named_for_what_its_sheet_holds(registry):
     assert "sheet" not in who and "sheet" not in registry["co-cdphe-toxic-algae"]["name"]
     assert cited_who(who, label(registry, "co-cdphe-toxic-algae")) == who
     assert co_cdphe_toxic_algae.COLUMNS[1] == "Condition Category"       # the condition of each water it lists
+
+
+# ---------------------------------------------------------------- 5: the notice channels
+
+# How the site shows a channel (site/src/components/NoticeChannels.astro and pages/discharger/[id].astro, read at site
+# main of 2026-12-09): the "Operator or agency" column prints its name (publicText), the "Channel" column the site's
+# own label of its kind (CHANNEL_KIND: "Data feed" for every feed-kind channel), and "What we find" its health wording,
+# which names it by its noun ("<noun> unchanged since ...", "<noun> not read"; ingest/notification_pages.noun_of). 118
+# channels had the noun "Data feed" and 13 a name, noun or link text saying "layer". Each now has a name that says whose
+# (the operator, or the agency with its product in one parenthesis, as the register writes agency channels) and a noun
+# that says what; EPA's overflow channels in every state share one name. An operator's channel keeps the operator's
+# name (it links to the operator's page) and names the product in its noun. No channel makes records from its name
+# here: each is read by its feed (feed_ingested) or watched with records off.
+
+def _register() -> list[dict]:
+    from ingest import notification_pages as NP
+    return NP.load_register()["channels"]
+
+
+EPA_OVERFLOW = ("U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
+                "Sewer Overflow and Bypass Event reports")
+CHANNELS = {
+    # whose only before
+    "ct-deep-performance-dashboard": ("Connecticut DEEP (Performance Dashboard)", "Performance Dashboard"),
+    "ga-epd-sewage-spills-report": ("Georgia Environmental Protection Division (Municipal Sewage Spills Reported to EPD)",
+                                    "Municipal Sewage Spills Reported to EPD"),
+    "ma-massdep-sewage-notification-portal": ("MassDEP (sewage notification portal)", "Sewage notification portal"),
+    "ny-dec-sprtk-workbook": ("NYS DEC (Sewage Pollution Right to Know reports)", "Sewage Pollution Right to Know reports"),
+    "ri-ridoh-beach-feed": ("Rhode Island Department of Health (Beach Advisories)", "Beach advisories"),
+    "va-deq-prep": ("Virginia DEQ (Pollution Response Program reports)", "Pollution Response Program reports"),
+    # a layer before
+    "ks-kdhe-hab-status": ("Kansas Department of Health and Environment (harmful algal bloom status map)",
+                           "Harmful algal bloom status map"),
+    "wi-dnr-beach-layer": ("Wisconsin Department of Natural Resources (beach monitoring map)", "Beach monitoring map"),
+    "wy-deq-hcb-history-layer": ("Wyoming DEQ (past harmful cyanobacteria bloom advisories map)",
+                                 "Past harmful cyanobacteria bloom advisories map"),
+    "co-cdphe-toxic-algae-sheet": ("Colorado Department of Public Health and Environment (toxic algae conditions by "
+                                   "water)", "Toxic algae conditions by water"),
+    # an operator's channel: its name, the product in the noun
+    "de-city-of-dover-dnrec-releases": ("City of Dover Public Works (collection system)", "DNREC Recent Releases list"),
+    "ms-jackson-jxn-quarterly-reports": ("City of Jackson (sewer system run by JXN Water)",
+                                         "JXN Water quarterly sewer reports to the court"),
+    "ak-epa-echo-overflow-events": EPA_OVERFLOW,
+    "ga-epa-echo-cso-dmr-file": ("U.S. Environmental Protection Agency (discharge monitoring reports)",
+                                 "Discharge monitoring reports"),
+}
+
+
+def test_the_channels_pinned_here_say_whose_and_what():
+    rows = {r["id"]: r for r in _register()}
+    assert {i: (rows[i]["name"], rows[i].get("noun")) for i in CHANNELS} == CHANNELS
+
+
+def test_no_channel_is_named_a_data_feed_or_a_layer():
+    rows = _register()
+    assert [r["id"] for r in rows if r.get("noun") == "Data feed"] == []
+    layer = re.compile(r"\blayers?\b", re.I)
+    assert [r["id"] for r in rows if any(layer.search(r.get(k) or "") for k in ("name", "noun", "link_text"))] == []
+    # nor do the scripts that write the register's rows
+    scripts = sorted((ROOT / "scripts").glob("add_*_register_rows.py"))
+    assert len(scripts) > 30 and [p.name for p in scripts if "Data feed" in p.read_text()] == []
+
+
+def test_every_epa_overflow_channel_has_one_name():
+    rows = [r for r in _register() if r["id"].endswith("-epa-echo-overflow-events")]
+    assert len(rows) >= 40
+    named = {(r["name"], r.get("noun")) for r in rows if r["id"] != "pr-epa-echo-overflow-events"}
+    assert named == {EPA_OVERFLOW}
+    pr = next(r for r in rows if r["id"] == "pr-epa-echo-overflow-events")
+    assert pr["name"] == EPA_OVERFLOW[0][:-1] + ", Puerto Rico permits)" and pr["noun"] == EPA_OVERFLOW[1]
+
+
+def test_an_agency_channel_names_its_product_and_an_operators_keeps_its_name():
+    """An agency's channel this pass named says what in its name (one parenthesis or a colon); an operator's channel
+    is an operator's of data/dischargers.json and its noun says what."""
+    dis = {d["id"]: d for d in json.loads((ROOT / "data" / "dischargers.json").read_text())}
+    feeds = [r for r in _register() if r.get("unmonitored_reason") == "feed_ingested" and r["channel_kind"] == "feed"
+             and r.get("noun") is not None]
+    assert len(feeds) > 100
+    for r in feeds:
+        if r.get("operator_id"):
+            assert r["operator_id"] in dis and r["noun"] not in ("Data feed", "Notification page"), r["id"]
+        elif r["id"] in CHANNELS or r["id"].endswith("-epa-echo-overflow-events"):
+            assert re.search(r"\(.+\)$|: ", r["name"]), r["id"]

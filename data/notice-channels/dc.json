@@ -206,7 +206,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "dc-water-cso-quarterly",
    "publishes": "documents",
-   "noun": "Data feed",
+   "noun": "Quarterly combined sewer overflow reports",
    "note": "DC Water posts one report per quarter, about four weeks after it ends (the third quarter of 2026 on October 28, 2026). Each month's Table 2-7 dates the overflows at seven inflatable dam structures with an estimated duration; Table 2-1 ties each structure to its outfall. Read by the dc-water-cso-quarterly feed; the quarter's modeled totals per outfall are not itemised, and pages without a text layer stay unread.",
    "checked": "2026-11-16",
    "sources": [
@@ -403,7 +403,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "dc-water-sso",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sanitary Sewer Dashboard",
    "note": "DC Water's Sanitary Sewer dashboard data file: 36 rows reported 2023-05-08 to 2026-01-20, with the report time, gallons and street location; no water, no coordinates. Voluntary; 'not for any commercial, legal or other use'. Read by the dc-water-sso feed, which keeps the street names and drops the premise id, the description and house numbers.",
    "checked": "2026-11-16",
    "sources": [
@@ -444,7 +444,7 @@
    "state": "DC",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -459,7 +459,7 @@
    "note": "EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. . Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
    "feed_source_id": "echo-sewer-overflow",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],

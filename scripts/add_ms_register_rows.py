@@ -65,10 +65,10 @@ Q_ORDER = ("United States v. City of Jackson (S.D. Miss.), 2023 interim stipulat
 
 AGENCY = [
     {"id": "ms-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Mississippi permittees file "
               "their 5-day reports through NeT-SewerOverflow and EPA publishes them daily (358 Mississippi reports from "
               "47 permits in the 2026-11-04 extract; median 4 days from start to receipt). The only statewide dated "
@@ -153,7 +153,7 @@ JACKSON_ROWS = [
      "sources": ["ms-jxn-water"]},
     {"id": "ms-jackson-jxn-quarterly-reports", "channel_kind": "operator_page", "urls": [], "method": None,
      "legal_basis": Q_ORDER, "basis_kind": "law", "monitored": False, "unmonitored_reason": "none_found",
-     "publishes": "documents", "records": False, "noun": "Quarterly reports",
+     "publishes": "documents", "records": False, "noun": "JXN Water quarterly sewer reports to the court",
      "note": ("No URL known: JXN Water's quarterly status reports to the court give the period's overflow totals; no "
               "page listing them was found (jxnwater.com/reports answered 404 on 2026-11-07). (ms-jxn-water)"),
      "sources": ["ms-jxn-water"]},

@@ -35,7 +35,7 @@
    "state": "RI",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -50,7 +50,7 @@
    "note": "EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. . Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
    "feed_source_id": "echo-sewer-overflow",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],
@@ -271,7 +271,7 @@
    "state": "RI",
    "operator_id": null,
    "agency": "Rhode Island DEM",
-   "name": "Rhode Island DEM",
+   "name": "Rhode Island DEM (Pollution-Related Conditional Area and Emergency Shellfish Closures)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -285,7 +285,7 @@
    "publishes": "status",
    "note": "RIDEM shellfish closures: 24-hour hotline 401-222-2900 and the status page. The only legal public channel that reaches sewage releases in RI (closures after rain or spills); covers every operator in the state. The status page (dem.ri.gov/shellfish) is read by the pipeline since November 16, 2026 (ingest.ri_dem_shellfish): one shellfish_closure record per area DEM's table lists CLOSED, each placed by a point inside DEM's own polygon for the area; six areas closed on the runner's read of 2026-11-16 (table updated 11/7/2026). The hotline itself stays phone only. (research/ri/report.md §2.1-2.2)",
    "checked": "2026-11-16",
-   "noun": "Data feed",
+   "noun": "Shellfish closures",
    "sources": [
     "ri-ridem-shellfish-closure-page"
    ],
@@ -349,7 +349,7 @@
    "state": "RI",
    "operator_id": null,
    "agency": "Rhode Island Department of Health",
-   "name": "Rhode Island Department of Health",
+   "name": "Rhode Island Department of Health (Beach Advisories)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -363,7 +363,7 @@
    "publishes": "status",
    "note": "RIDOH beach advisory feed: RIDOH's recommendations to close and re-open beaches, each timed to the minute with its reason. Read by the pipeline since November 16, 2026 (ingest.ri_ridoh_beach_feed). The same closures as the sheet behind health.ri.gov/beaches (every 2026 closure in the feed is a sheet row of the same day), so each is shown once, as the sheet's record; the feed carries no camp or cyanobacteria closures. Voluntary. (research/ri/report.md §2.5)",
    "checked": "2026-11-16",
-   "noun": "Data feed",
+   "noun": "Beach advisories",
    "sources": [
     "ri-ridoh-beach-advisory-feed",
     "ri-ridoh-beach-pages"

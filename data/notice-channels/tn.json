@@ -6492,7 +6492,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "tn-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "Each combined sewer outfall's monthly overflow figures from the operators' discharge monitoring reports, read from EPA's Tennessee DMR file per fiscal year: 151 outfall-months with a discharge from 2 of 3 permits with an open combined sewer outfall, 2025-01 to 2026-08 (2026-11-21). Month precision, a median 14 days after the month.",
    "sources": [
     "tn-echo-dmr-cso"
@@ -9125,7 +9125,7 @@
    "feed_source_id": "tn-memphis-cd-quarterly",
    "publishes": "documents",
    "records": true,
-   "noun": "Data feed",
+   "noun": "Consent-decree quarterly reports",
    "note": "The City posts each consent-decree quarterly report on its program site (2023 Q1 to 2026 Q2 on 2026-11-17; Q2 2026 posted in July 2026, Q3 2026 not yet posted): one table row per sanitary sewer overflow with its date and time, street location, cause, estimated gallons, source, estimated duration and the receiving stream where one is named. Read by the tn-memphis-cd-quarterly feed, with a backfill to January 2023.",
    "sources": [
     "tn-memphis-cd-quarterly"

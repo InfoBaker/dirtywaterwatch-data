@@ -508,7 +508,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "ak-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -520,7 +520,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables (NPDES electronic reporting): 46 current Alaska reports from three permits in the 2026-11-04 extract (Anchorage 43, Ketchikan 2, Denali National Park 1), received a median one day after the start. The only dated, machine-readable overflow record for Alaska; Juneau's combined sewer permit files nothing there. (research/ak/report.md section 2)",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",

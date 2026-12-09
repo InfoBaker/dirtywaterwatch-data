@@ -168,7 +168,7 @@
    "state": "CT",
    "operator_id": null,
    "agency": "Connecticut DEEP",
-   "name": "Connecticut DEEP",
+   "name": "Connecticut DEEP (Performance Dashboard)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -183,7 +183,7 @@
    "note": "DEEP Performance Dashboard (Bypass / CSO Live Map; QAlert reports in Zoho Analytics). 2026 CSO rows lack the outfall group and receiving water for every utility but Bridgeport East. Covers every operator in the state. (research/ct/report.md §2.1-2.2)",
    "checked": "2026-11-03",
    "feed_source_id": "ct-deep",
-   "noun": "Data feed",
+   "noun": "Performance Dashboard",
    "sources": [
     "ct-deep-performance-dashboard-zoho"
    ],
@@ -248,7 +248,7 @@
    "state": "CT",
    "operator_id": null,
    "agency": "Connecticut DEEP",
-   "name": "Connecticut DEEP",
+   "name": "Connecticut DEEP (Sewage Right-to-Know annual reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -263,7 +263,7 @@
    "note": "DEEP Sewage Right to Know page and annual reports (xlsx, PDF). Covers every operator in the state. (research/ct/report.md §2.4)",
    "checked": "2026-11-03",
    "feed_source_id": "ct-deep-annual",
-   "noun": "Data feed",
+   "noun": "Sewage Right-to-Know annual reports",
    "sources": [
     "ct-deep-srtk-annual-reports",
     "ct-deep-cso-right-to-know-page"
@@ -381,7 +381,7 @@
    "state": "CT",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -396,7 +396,7 @@
    "note": "EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. . Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
    "feed_source_id": "echo-sewer-overflow",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],

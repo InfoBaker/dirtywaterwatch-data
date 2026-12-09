@@ -84,11 +84,11 @@ AGENCY = [
      "records": False, "noun": "Permit portal", "sources": ["id-ipdes-reporting-portal"],
      "note": "The reporting portal where permittees file; its submissions are behind a login."},
     {"id": "id-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "EPA sewer overflow and bypass tables (Idaho)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": "40 CFR part 127 (NPDES electronic reporting)", "basis_kind": "law", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "echo-sewer-overflow", "publishes": "notices",
-     "noun": "EPA overflow tables", "sources": ["id-epa-sobe"],
+     "noun": "Sewer Overflow and Bypass Event reports", "sources": ["id-epa-sobe"],
      "note": ("EPA's overflow and bypass tables, read daily for Idaho permits. The file of 2026-11-13 holds one Idaho "
               "report, Kamiah's 5-gallon sewage backup into a building in December 2023, which reached no water and "
               "is not shown.")},

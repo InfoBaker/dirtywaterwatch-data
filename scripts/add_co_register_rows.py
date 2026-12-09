@@ -60,7 +60,7 @@ AGENCY = [
               "https://cpw.state.co.us/state-parks/barr-lake-state-park/barr-lake-state-park-activities-trails"],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "co-official-notices", "publishes": "notices",
-     "noun": "Data feed",
+     "noun": "Selected official notices",
      "note": ("Three official notices read as a reviewed set: CPW's water-contact advisory of August 30, 2026 for John "
               "Martin Reservoir after the Pueblo spill (about 4.2 million gallons of untreated sewage to the Arkansas "
               "River on August 26-27), NPS's Blue Mesa Reservoir toxic algae release of August 13, 2026 and Barr Lake "
@@ -71,7 +71,7 @@ AGENCY = [
      "urls": ["https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv"],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "co-cdphe-toxic-algae", "publishes": "status",
-     "noun": "Data feed",
+     "noun": "Toxic algae conditions by water",
      "note": ("The public sheet of algal bloom conditions for selected waters (Caution, Warning, Third party, No bloom "
               "reported), a row added per change: 198 rows on 2026-11-15 for 129 waters, the last update dated "
               "2026-09-09. Read by the co-cdphe-toxic-algae feed."),
@@ -122,9 +122,9 @@ AGENCY = [
               "authority; no list of incidents (expansion research, 2026-11-09)."),
      "sources": ["co-douglas-county-spills"]},
     {"id": "co-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Data feed",
+     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no Colorado report and no Colorado collection system: none in "
               "the current extract (files of 2026-11-13, 5,751 events, read 2026-11-15) nor in the all-versions extract "
               "(6,710 events, read 2026-11-14). Watched for Colorado rows."),

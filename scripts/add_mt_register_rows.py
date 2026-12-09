@@ -44,11 +44,11 @@ DNS = " Answered on 2026-11-15 (this build and GitHub's runner)."
 
 AGENCY = [
     {"id": "mt-deq-hab-map", "agency": "Montana Department of Environmental Quality",
-     "name": "Montana Department of Environmental Quality (harmful algal bloom map layer)", "channel_kind": "feed",
+     "name": "Montana Department of Environmental Quality (harmful algal bloom map)", "channel_kind": "feed",
      "urls": ["https://gis.mtdeq.us/hosting/rest/services/Hosted/Harmful_Algal_Bloom_Survey_(Public_Web_Map)/FeatureServer/0"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "mt-deq-hab-map", "publishes": "status",
-     "noun": "Data feed",
+     "noun": "Harmful algal bloom map",
      "note": ("The layer behind DEQ's HAB dashboard: 445 bloom reports from 2019 to 2026 (2026-11-14), with DEQ's "
               "advisory level and its issue and lift dates; read by the mt-deq-hab-map feed (278 advisories)."),
      "sources": ["mt-hab-map", "mt-deq-hab-dashboard"]},
@@ -57,7 +57,7 @@ AGENCY = [
      "channel_kind": "state_alert_page",
      "urls": ["https://gis.mtdeq.us/portal/sharing/rest/content/items/10c34f5c7da24c4188b9ddc220d43970?f=json"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "link_only", "link_text": "the harmful algal bloom map layer", "records": False,
+     "publishes": "link_only", "link_text": "the harmful algal bloom map", "records": False,
      "availability_only": True, "every_hours": 168,
      "note": "DEQ's HAB dashboard (a script page): its item record, watched for a change of layer.",
      "sources": ["mt-deq-hab-dashboard"]},
@@ -72,7 +72,7 @@ AGENCY = [
      "name": "Montana Department of Environmental Quality (HAB observations StoryMap)", "channel_kind": "state_alert_page",
      "urls": ["https://storymaps.arcgis.com/stories/12f8eb354a51402e9a4732269c515c53"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "link_only", "link_text": "DEQ's harmful algal bloom map layer", "records": False,
+     "publishes": "link_only", "link_text": "DEQ's harmful algal bloom map", "records": False,
      "availability_only": True, "every_hours": 168,
      "note": "A narrative StoryMap (a script page with no rows); the layer it shows is read directly (mt-deq-hab-map).",
      "sources": ["mt-deq-hab-storymap"]},
@@ -118,9 +118,9 @@ AGENCY = [
               "expose no public overflow rows (expansion research, 2026-11-09)."),
      "sources": ["mt-deq-facts-public-viewer"]},
     {"id": "mt-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Data feed",
+     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no Montana report: none in the current extract of 2026-11-14 "
               "(5,751 events) nor in the all-versions extract (6,710 events); the collection-system table lists three "
               "Montana permits, EPA's on tribal land (Polson, Ronan, Poplar). Watched for Montana rows."),

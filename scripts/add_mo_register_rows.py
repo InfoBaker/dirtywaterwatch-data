@@ -57,7 +57,7 @@ AGENCY = [
      "name": "Missouri Department of Natural Resources (Water Pollution Control concern reports)", "channel_kind": "feed",
      "urls": ["https://dnr.mo.gov/commissions-boards-councils/clean-water-commission"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "mo-dnr-concern-reports", "publishes": "documents", "noun": "Data feed",
+     "feed_source_id": "mo-dnr-concern-reports", "publishes": "documents", "noun": "Water Pollution Control concern reports",
      "note": ("The monthly reports of the environmental concerns the Department investigated, linked from the Clean "
               "Water Commission's page with its meetings, two to four months after the month: six reports, December "
               "2025 to May 2026, 945 concerns, 140 typed 'Bypass or Sewer Overflow' (read 2026-11-14). A concern is "
@@ -114,17 +114,17 @@ AGENCY = [
      "urls": ["https://gis.dnr.mo.gov/host/rest/services/wqm/HAB_SUBMIT_POINTS/MapServer/6",
               "https://dnr.mo.gov/water/alerts-hazards/harmful-algal-bloom-hab-reports-map"], "method": "json",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "mo-dnr-hab-map", "publishes": "status", "noun": "Data feed",
+     "feed_source_id": "mo-dnr-hab-map", "publishes": "status", "noun": "HAB reports map",
      "note": ("The public layer behind DNR's HAB map: one point per bloom report, with DNR's status. The reports DNR's "
               "map shows as a harmful algal bloom present, or the water closed, are read as standing bloom advisories "
               "(39 on 2026-11-15, observed from May to November 2026); suspected, dissipated and unverified reports "
               "are counted, not shown. Privately owned waters are only counted by county. Blooms, not sewage."),
      "sources": ["mo-dnr-hab-map"]},
     {"id": "mo-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "other",
-     "publishes": "none", "records": False,
+     "publishes": "none", "records": False, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("No web channel found for Missouri: EPA's sewer overflow and bypass event tables carry no Missouri reports (research of 2026-11-03; Missouri "
               "is not among the states whose systems send them). Re-checked when EPA adds a state."),
      "sources": ["fed-echo-sewer-overflow-bypass-events"]},
