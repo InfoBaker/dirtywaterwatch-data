@@ -65,10 +65,13 @@ Cache, budget and cadence
 Failures
   A file that answers an error (after three tries) is failed: that state's run is ok=False, its cached rows of that year
   still used and the previous records kept. An HTTP 429 answer is waited out as its Retry-After asks, at most 60 s a
-  wait and 180 s a run (ingest/echo_pacing.py Throttle); past either nothing more is asked this run and the files not
-  asked are read from the cache, as past the wall clock. The current fiscal year's file answering 404 within CURRENT_FY_GRACE_DAYS of
-  the year's start is "not published yet", no failure; any other 404 is a failure. A ZIP with no DMR table, or a table
-  missing a field read, is a failed read. Each state is written on its own, so one state's failure leaves the others.
+  wait and 180 s a run (ingest/echo_pacing.py Throttle); past either nothing more is asked this run, by this state or
+  the states after it: a year not asked is read from the cache, as past the wall clock, and a year with no earlier
+  read is failed, so that state's run is not ok (review 2026-12-09 P1: it was logged "not asked" and a state with
+  another year cached could be written ok without it). The current fiscal year's file answering 404 within
+  CURRENT_FY_GRACE_DAYS of the year's start is "not published yet", no failure; any other 404 is a failure. A ZIP with
+  no DMR table, or a table missing a field read, is a failed read. Each state is written on its own, so one state's
+  failure leaves the others.
 
 Run from pipeline/:  python -m ingest.echo_dmr_cso_states [--state OH] [--since 2025-01-01] [--backfill]
                      python -m ingest.echo_dmr_cso_states --state OH --file OH_FY2026_NPDES_DMRS_LIMITS.zip --fy 2026
@@ -583,13 +586,17 @@ def read_state_files(state: str, keys: set, permits: set, since: date, today: da
                 log[k] = "not asked this run (a --file run); no earlier read"
             continue
         if not (local and fy in local) and (budget.expired() or THROTTLE.spent):
-            # past the run's wall clock, or once EPA's 429 answers have stopped the run's requests, no request starts;
-            # the year is read from the cache (Astra review P2-8)
-            why = "wall clock" if budget.expired() else f"EPA {THROTTLE.stop}"
+            # past the run's wall clock, or once EPA's 429 answers have stopped the run's requests (in this state or
+            # one before it), no request starts; the year is read from the cache (Astra review P2-8)
+            why = f"EPA {THROTTLE.stop}" if THROTTLE.spent else "wall clock"
             if old.get("rows") is not None:
                 rows += unpack(old["rows"])
                 stats.update(old.get("stats") or {})
                 log[k] = f"stale cache (file of {old.get('last_modified')}; not asked this run: {why})"
+            elif THROTTLE.spent:
+                # a year EPA's answers kept from being read, with nothing to read in its place: the run did not get
+                # what it should have, so it is not ok (review 2026-12-09 P1)
+                log[k] = f"failed (not asked: {why}); no earlier read"
             else:
                 log[k] = f"not asked this run ({why}); no earlier read"
             continue

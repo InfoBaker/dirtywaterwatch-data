@@ -19,9 +19,11 @@ Source
   days on or after the day the old rule of CACHE_DAYS would have renewed it, or at once when the old rule had left it
   overdue before the cache's spread_since, the first run of the change), not all on one day: once a week every
   answer used to expire together (216 s and an HTTP 429 three times for one pair in refresh 48199942388, 2026-12-09).
-  A run asks at most MAX_LIVE_REQUESTS (the longest overdue first) and reads the rest from older answers
-  (meta.not_asked_this_run), so a run stays within the refresh's per-feed time cap; 276 requests took about 15 minutes
-  on 2026-11-14.
+  A run makes at most MAX_LIVE_REQUESTS requests, every try counted, a retry included (ingest/echo_pacing.py
+  Requests; review 2026-12-09 P2: it counted pairs, so 120 pairs of three tries could be 360 requests), the longest
+  overdue first, and reads the rest from older answers (meta.not_asked_this_run), so a run stays within the refresh's
+  per-feed time cap; 276 requests took about 15 minutes on 2026-11-14. In the steady state a day's pairs are 34 to 45
+  of the 273 (2026-12-09), one request each. A pair the budget leaves unasked with no earlier answer is failed.
 
 Permits
   Every Indiana permit with at least one open combined sewer outfall in the outfall registry (every data/outfalls-*.json
@@ -69,7 +71,8 @@ Failures
   (a first run with nothing to keep writes what it has, still ok=False). Each try waits at most REQUEST_TIMEOUT s; after
   MAX_CONSECUTIVE_FAILURES failed tries in a row the run asks nothing more. An HTTP 429 answer is waited out as its
   Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks
-  nothing more, the pairs not asked keep their earlier answers, and a pair with none is failed.
+  nothing more, the pairs not asked keep their earlier answers, and a pair with none is failed. A pair whose retry the
+  request budget cannot pay for is not retried: it is failed, keeps its earlier answer, and the run is not ok.
 
 Run from pipeline/:  python -m ingest.in_echo_cso_monthly [--since 2025-01-01] [--refresh]
 """
@@ -100,11 +103,12 @@ AUTHORITY = ("EPA ECHO discharge monitoring reports (the operator's own monthly 
 DEFAULT_SINCE = "2025-01-01"
 SLEEP_S = 1.0
 CACHE_DAYS = 7
-MAX_LIVE_REQUESTS = 120        # a run asks at most this many; the rest wait for the next run (oldest first)
+MAX_LIVE_REQUESTS = 120        # a run makes at most this many requests, retries included; the rest wait (oldest first)
 CACHE_FILE = BUILD_DIR / "in-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = 60
 MAX_CONSECUTIVE_FAILURES = 5
 THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+REQUESTS = P.Requests()        # this run's requests, every try counted (main resets it to MAX_LIVE_REQUESTS)
 # a filed volume implying more than this many million gallons an hour is kept as text only (one outfall-month on
 # 2026-11-14: 28,482 'Mgal' in 15 hours, IN0024741 001, 2026-09; the largest plausible ones run 2 to 4 an hour)
 MAX_MGAL_PER_HOUR = 100
@@ -207,12 +211,16 @@ def cached(cache: dict, permit: str, code: str, since: date, today: date, stale_
 
 
 def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
+    """(answer, how) for one permit and parameter, three tries. The first try's request is taken from REQUESTS by
+    main when it starts the pair; each retry takes its own, and one the budget cannot pay for is not made (failed)."""
     params = {"output": "JSON", "p_id": permit, "parameter_code": code,
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not tried"
     for i in range(3):
         if THROTTLE.spent:
             return None, (f"failed ({err})" if i else f"failed (not asked: ECHO {THROTTLE.stop})")
+        if i and not REQUESTS.take():       # each retry takes a request of its own
+            return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
         try:
             r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
@@ -228,6 +236,9 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = error_category(e)
+            if i < 2 and REQUESTS.spent:
+                # no request left for a retry: it is neither waited for nor made
+                return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
             # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
@@ -729,6 +740,7 @@ def main(argv=None, today: date | None = None) -> int:
     cache = {} if args.refresh else load_cache()
     spread_since = spread_since_of(today)
     THROTTLE.reset()
+    REQUESTS.reset(MAX_LIVE_REQUESTS)
     keys = [(p, c) for p in permits for c in PARAMS]
 
     def due_from(k):
@@ -742,13 +754,13 @@ def main(argv=None, today: date | None = None) -> int:
     for permit, code in keys:
         key = f"{permit}-{code}"
         e, how = cached(cache, permit, code, since, today, spread_since=spread_since)
-        if e is None and (stopped or THROTTLE.spent or live >= MAX_LIVE_REQUESTS):
+        if e is None and (stopped or THROTTLE.spent or REQUESTS.spent):
             why = (f"stopped after {MAX_CONSECUTIVE_FAILURES} failures" if stopped else
                    f"ECHO {THROTTLE.stop}" if THROTTLE.spent else "request budget")
             e, how = cached(cache, permit, code, since, today, stale_ok=True, why=why, spread_since=spread_since)
             if e is None:
-                fetch_log[key] = (f"failed (not asked: {why})" if stopped or THROTTLE.spent else
-                                  "not asked this run (request budget); no earlier answer")
+                # nothing to read in its place: the run did not get what it should have, so it is not ok
+                fetch_log[key] = f"failed (not asked: {why}); no earlier answer"
                 continue
         if e is not None:
             fetch_log[key] = how
@@ -760,6 +772,7 @@ def main(argv=None, today: date | None = None) -> int:
         if live:
             time.sleep(SLEEP_S)
         live += 1
+        REQUESTS.take()                     # the pair's first try (fetch takes one for each retry)
         res, how = fetch(permit, code, since)
         fetch_log[key] = how
         if how.startswith("not in ECHO"):

@@ -26,11 +26,24 @@ Too many requests (HTTP 429)
     RUN_THROTTLE_CAP_S (180 s): the most a run waits on 429 answers in all; a wait that would pass it is not made and
       the reader asks nothing more this run, as above.
   Once a run stops, Throttle.stop says why in fixed words (never the answer's text). A pair whose request failed keeps
-  its earlier answer and makes the run not ok, as before.
+  its earlier answer and makes the run not ok, as before; one the stop leaves unasked keeps its earlier answer, and one
+  with no earlier answer is failed, so the run is not ok (a run that did not get everything it should have read is
+  never ok; review 2026-12-09 P1).
+  Retry-After is read as ASCII digits or an HTTP date and nothing else; a number of more than RETRY_AFTER_DIGITS
+  digits is longer than every cap and is never converted (a long one would overflow; review 2026-12-09 P2), and a
+  value that cannot be read is treated as no header.
+
+The request budget (Requests)
+  Indiana's (120) and West Virginia's (25) budgets count every HTTP try, retries included (review 2026-12-09 P2: they
+  counted pairs, so 120 could mean 360 requests): the reader takes one request to start a pair and fetch one for each
+  retry. When the budget is spent before a retry, the retry is not made and the pair is failed: it keeps its earlier
+  answer and the run is not ok. A pair the budget leaves unasked reads its earlier answer; one with none is failed.
 """
 from __future__ import annotations
 
 import hashlib
+import math
+import re
 import time
 from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -38,6 +51,9 @@ from email.utils import parsedate_to_datetime
 RETRY_AFTER_CAP_S = 60
 RUN_THROTTLE_CAP_S = 180
 THROTTLE_BACKOFF_S = (15, 30, 60)
+RETRY_AFTER_DIGITS = 6         # more digits than this (11.5 days or longer) is longer than every cap, never converted
+RETRY_AFTER_DATE_CHARS = 64    # an HTTP date is 29 characters; a longer value is not one
+_DELAY = re.compile(r"[0-9]+")  # RFC 9110's DIGIT, ASCII only: str.isdigit also takes superscripts, which int refuses
 
 
 # ------------------------------------------------------------------------------------------------- spread renewals
@@ -74,24 +90,35 @@ def renew_on(key: str, fetched: date, cycle: int, spread: bool = True, old_due: 
 # --------------------------------------------------------------------------------------------- too many requests
 
 def retry_after_s(value, now: datetime | None = None) -> float | None:
-    """Seconds a Retry-After header asks for: delay-seconds or an HTTP date (RFC 9110 10.2.3); a date already past is
-    0. None when there is no header or it cannot be read."""
+    """Seconds a Retry-After header asks for: delay-seconds (ASCII digits) or an HTTP date (RFC 9110 10.2.3); a date
+    already past is 0; a number of more than RETRY_AFTER_DIGITS digits (leading zeros aside) is math.inf, longer than
+    every cap, and never converted. None when there is no header or it cannot be read (a sign, a decimal point, an
+    exponent, "inf", "nan", inner spaces, other scripts' digits): never an exception."""
     if value is None:
         return None
-    text = str(value).strip()
+    try:
+        text = str(value).strip()
+    except Exception:                       # an object whose str() fails is no header the reader can read
+        return None
     if not text:
         return None
-    if text.isdigit():
-        return float(int(text))
+    if _DELAY.fullmatch(text):
+        digits = text.lstrip("0") or "0"
+        if len(digits) > RETRY_AFTER_DIGITS:
+            return math.inf
+        return float(int(digits))
+    if len(text) > RETRY_AFTER_DATE_CHARS:
+        return None
     try:
         when = parsedate_to_datetime(text)
-    except (TypeError, ValueError, IndexError):
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+    except (TypeError, ValueError, IndexError, AttributeError, ArithmeticError):
+        # ArithmeticError: a date whose offset puts it past the calendar's ends overflows when it is compared
         return None
-    if when is None:
-        return None
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=UTC)
-    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
 
 
 def _answer(error) -> tuple[int | None, str | None]:
@@ -128,9 +155,14 @@ class Throttle:
         status, header = _answer(error)
         if status != 429:
             return 3.0 * (attempt + 1)
-        asked = retry_after_s(header, now)
+        try:
+            asked = retry_after_s(header, now)
+        except Exception:                   # never past the retry handler: an unreadable header is no header
+            asked = None
         if asked is not None and asked > RETRY_AFTER_CAP_S:
-            self.stop = (f"HTTP 429 asking for a pause of {int(asked)} s, longer than the {RETRY_AFTER_CAP_S} s this "
+            pause = (f"{int(asked)} s" if asked < 10 ** RETRY_AFTER_DIGITS else
+                     f"more than {10 ** RETRY_AFTER_DIGITS - 1} s")
+            self.stop = (f"HTTP 429 asking for a pause of {pause}, longer than the {RETRY_AFTER_CAP_S} s this "
                          "reader waits; nothing more asked this run")
             return 0.0
         wait = asked if asked is not None else float(THROTTLE_BACKOFF_S[min(attempt, len(THROTTLE_BACKOFF_S) - 1)])
@@ -146,3 +178,27 @@ class Throttle:
         wait = self.wait_s(error, attempt)
         if wait > 0:
             time.sleep(wait)
+
+
+# ------------------------------------------------------------------------------------------------- the request budget
+
+class Requests:
+    """One run's budget of HTTP tries (module docstring): every try counts, a retry included. A reader keeps one per
+    run and calls reset(limit) when a run starts; limit None is no budget."""
+
+    def __init__(self, limit: int | None = None):
+        self.reset(limit)
+
+    def reset(self, limit: int | None) -> None:
+        self.limit, self.made = limit, 0
+
+    @property
+    def spent(self) -> bool:
+        return self.limit is not None and self.made >= self.limit
+
+    def take(self) -> bool:
+        """One request from the budget: False (and nothing taken) when it is spent."""
+        if self.spent:
+            return False
+        self.made += 1
+        return True

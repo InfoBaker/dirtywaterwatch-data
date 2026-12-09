@@ -8,6 +8,8 @@
 2. Too many requests. An HTTP 429 is waited out as its Retry-After asks (seconds or an HTTP date), at most 60 s a wait
    and 180 s a run; without the header 15, 30 and 60 s; any other failure 3, 6 and 9 s as before. A failed pair still
    uses its earlier answer and still makes the run not ok.
+3. Review 2026-12-09 (Luna): a stop never leaves a unit with nothing in an ok run (P1); no Retry-After value escapes
+   the retry handler (P2); the request budgets count every HTTP try, retries included (P2).
 
 Synthetic permits, fixed days and stand-in answers throughout; nothing is asked of EPA."""
 from __future__ import annotations
@@ -39,9 +41,13 @@ PARAMS = ("84165", "50037", "74063")
 def fresh_throttles():
     for m in READERS:
         m.THROTTLE.reset()
+    for m in (IN, WV):
+        m.REQUESTS.reset(None)
     yield
     for m in READERS:
         m.THROTTLE.reset()
+    for m in (IN, WV):
+        m.REQUESTS.reset(None)
 
 
 @pytest.fixture
@@ -367,6 +373,8 @@ def test_the_state_files_head_waits_out_a_429_and_stops_past_the_cap(monkeypatch
 
 
 def test_once_the_state_files_reader_has_stopped_the_years_come_from_the_cache(env, monkeypatch):
+    """FY2026 read before (cached), FY2027 never read: under a stop the cached year is read from the cache and the
+    year with no earlier read is failed, so the run is not ok (review 2026-12-09 P1; this test had pinned ok)."""
     S, M, tmp = env
     assert _run(S, tmp, "KY") == 0
     n = len(_doc(tmp, "ky-echo-dmr-cso")["records"])
@@ -374,11 +382,12 @@ def test_once_the_state_files_reader_has_stopped_the_years_come_from_the_cache(e
     monkeypatch.setattr(S, "head", lambda url: asked.append(url) or (200, "changed", 1, "ok"))
     S.THROTTLE.stop = "HTTP 429 asking for a pause of 3600 s, longer than the 60 s this reader waits; nothing more " \
                       "asked this run"
-    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(None, None), _reg_rows()) == 0
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(None, None), _reg_rows()) == 1
     doc = _doc(tmp, "ky-echo-dmr-cso")
-    assert asked == [] and len(doc["records"]) == n
+    assert asked == [] and len(doc["records"]) == n and doc["ok"] is False
     assert doc["meta"]["fetch"]["FY2026"].startswith("stale cache (file of ") and \
         "not asked this run: EPA HTTP 429 asking for a pause of 3600 s" in doc["meta"]["fetch"]["FY2026"]
+    assert doc["meta"]["fetch"]["FY2027"].startswith("failed (not asked: EPA HTTP 429 asking for a pause of 3600 s")
 
 
 # ------------------------------------------------------------------------------------------------ a failure's meaning
@@ -508,3 +517,199 @@ def test_west_virginia_asks_a_permit_overdue_before_the_change_at_once(tmp_path,
     (tmp_path / "cache.json").write_text(json.dumps({"since": "2025-01-01", "permits": cache}))
     assert WV.main([]) == 0 and asked == [permits[0]]
     assert json.loads((tmp_path / "cache.json").read_text())["spread_since"] == "2026-12-10"
+
+
+# ------------------------------------------------------------------------------------------------ 4. review 2026-12-09
+
+@pytest.mark.parametrize("keep_previous", [True, False])
+def test_a_stop_in_one_state_leaves_the_next_state_not_ok_when_a_year_has_no_earlier_read(env, monkeypatch, slept,
+                                                                                         keep_previous):
+    """P1: the state files reader's stop is shared by every state of a run. Ohio's first HEAD answers 429 asking for an
+    hour; Kentucky, next, has FY2026 cached and FY2027 never read. Kentucky's run is not ok (FY2027 failed, not merely
+    "not asked") and keeps FY2026's records: from its previous file, or, with none, written from the cached rows."""
+    S, M, tmp = env
+    assert _run(S, tmp, "KY") == 0
+    n = len(_doc(tmp, "ky-echo-dmr-cso")["records"])
+    assert n
+    if not keep_previous:
+        (tmp / "events" / "ky-echo-dmr-cso.json").unlink()
+    heads = []
+    monkeypatch.setattr(S.requests, "head", lambda url, **kw: heads.append(url) or too_many("3600"))
+    monkeypatch.setattr(S.common, "load_outfall_registry", lambda *a, **k: _reg_rows())
+    assert S.main(["--state", "OH", "--state", "KY", "--since", "2025-10-01"]) == 1
+    assert len(heads) == 1 and "OH_FY2026" in heads[0] and slept == []
+    oh = _doc(tmp, "oh-echo-dmr-cso")
+    assert oh["ok"] is False and "HTTP 429" in oh["error"]
+    ky = _doc(tmp, "ky-echo-dmr-cso")
+    assert ky["ok"] is False and len(ky["records"]) == n
+    fetch = ky["meta"]["fetch"]
+    assert fetch["FY2026"].startswith("stale cache (file of ")
+    assert fetch["FY2027"] == ("failed (not asked: EPA HTTP 429 asking for a pause of 3600 s, longer than the 60 s "
+                               "this reader waits; nothing more asked this run); no earlier read")
+    assert "FY2027" in ky["error"] and ky["meta"]["not_asked_this_run"] == ["FY2026"]
+
+
+def test_a_stop_past_the_wall_clock_is_still_a_failure_for_a_year_with_no_earlier_read(env, monkeypatch):
+    """P1: when the wall clock has also run out, a stop still makes a year with nothing to read failed."""
+    S, M, tmp = env
+    assert _run(S, tmp, "KY") == 0
+    monkeypatch.setattr(S, "head", lambda url: pytest.fail("nothing is asked after a stop"))
+    S.THROTTLE.stop = "HTTP 429 answers; the run's 180 s of waiting on them is spent, nothing more asked this run"
+    expired = S.Budget(None, 1)
+    expired.until = 0
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), expired, _reg_rows()) == 1
+    assert _doc(tmp, "ky-echo-dmr-cso")["meta"]["fetch"]["FY2027"].startswith("failed (not asked: EPA HTTP 429")
+
+
+HUGE = ("9" * 5000, "1" + "0" * 400)       # int() refuses the first (4,300 digits at most), float() the second
+
+
+def test_retry_after_is_bounded_before_it_is_converted():
+    """P2: a number is read only as ASCII digits; more than six (leading zeros aside) is longer than every cap and is
+    never converted; anything else unreadable is no header. Nothing raises."""
+    now = datetime(2026, 12, 9, 10, 0, 0, tzinfo=UTC)
+    for big in (*HUGE, "1000000", "9" * 7):
+        assert P.retry_after_s(big, now) == math.inf
+    assert P.retry_after_s("999999", now) == 999999
+    assert P.retry_after_s("0" * 5000 + "7", now) == 7 and P.retry_after_s(" 120 ", now) == 120
+    for bad in ("inf", "nan", "-inf", "1e999", "1 20", "+30", "0x10", "²", "³⁰", "1_000", "x" * 100_000, b"30"):
+        assert P.retry_after_s(bad, now) is None, bad
+    # HTTP dates at the calendar's ends, with offsets that push them past it
+    for when in ("Fri, 31 Dec 9999 23:59:59 -2359", "Mon, 01 Jan 0001 00:00:00 +2359", "Mon, 01 Jan 0001 00:00:00 GMT"):
+        assert P.retry_after_s(when, now) is not None
+
+
+@pytest.mark.parametrize("after", [*HUGE, "1000000", " 120 "])
+def test_a_throttle_given_an_oversized_pause_stops_without_converting_it(after):
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many(after)), 0) == 0 and t.spent and t.waited == 0
+    pause = "120 s" if after.strip() == "120" else "more than 999999 s"
+    assert t.stop == (f"HTTP 429 asking for a pause of {pause}, longer than the 60 s this reader waits; nothing more "
+                      "asked this run")
+
+
+@pytest.mark.parametrize("after", ["inf", "nan", "1e999", "1 20", "²"])
+def test_an_unreadable_pause_is_no_header(after):
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many(after)), 0) == 15 and not t.spent
+
+
+def test_a_throttle_never_lets_a_parse_error_escape(monkeypatch):
+    def broken(*a, **k):
+        raise OverflowError("a parser that fails in a way not foreseen")
+    monkeypatch.setattr(P, "retry_after_s", broken)
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many("7")), 0) == 15 and not t.spent
+
+
+@pytest.mark.parametrize("after", HUGE)
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_stops_on_an_oversized_retry_after_and_raises_nothing(monkeypatch, slept, reader, after):
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, **kw: calls.append(url) or too_many(after))
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and how.startswith("failed (") and "429" in how and len(calls) == 1 and slept == []
+    assert {"IN": IN, "WV": WV, "MA": MA, "NJ": NJ}[reader].THROTTLE.spent
+
+
+@pytest.mark.parametrize("after", HUGE)
+def test_the_state_files_head_stops_on_an_oversized_retry_after_and_raises_nothing(monkeypatch, slept, after):
+    monkeypatch.setattr(ST.requests, "head", lambda url, **kw: too_many(after))
+    assert ST.head("https://echo.epa.gov/x.zip") == (None, None, None, "HTTP 429") and slept == [] and ST.THROTTLE.spent
+
+
+def _in_live_env(tmp_path, monkeypatch, permits=None, cache=None):
+    """Indiana's main with the real fetch: requests.get stands in for ECHO."""
+    monkeypatch.setattr(IN, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(IN, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    monkeypatch.setattr(IN, "registry_outfalls", (lambda rows=None: _in_registry(permits)) if permits else
+                        (lambda rows=None: _registry()))
+    monkeypatch.setattr(IN, "dischargers", lambda state="IN": {})
+    monkeypatch.setattr(IN, "save_raw", lambda *a, **k: None)
+    monkeypatch.setattr(IN, "SLEEP_S", 0)
+    common.write_json(IN.CACHE_FILE, {"answers": cache or {}})
+
+
+def test_indianas_budget_counts_every_request_and_retries_included(tmp_path, monkeypatch, slept):
+    """P2: 120 pairs never fetched, each answering 503 to its first try and the answer to its second. The run makes
+    exactly the budget's 120 requests (it made 240 when the budget counted pairs): 60 pairs answered, the other 60
+    failed (no earlier answer), so the run is not ok."""
+    permits = [f"IN{n:07d}" for n in range(100, 140)]
+    _in_live_env(tmp_path, monkeypatch, permits)
+    tries, calls = Counter(), []
+
+    def get(url, params, **kw):
+        k = f"{params['p_id']}-{params['parameter_code']}"
+        calls.append(k)
+        tries[k] += 1
+        return Answer(503) if tries[k] == 1 else Answer(200, OK_BODY)
+    monkeypatch.setattr(requests, "get", get)
+    assert IN.MAX_LIVE_REQUESTS == 120
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    assert len(calls) == 120 == IN.REQUESTS.made
+    fetch = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())["meta"]["fetch"]
+    assert Counter(v for v in fetch.values()) == {
+        "live": 60, "failed (not asked: request budget); no earlier answer": 60}
+    assert set(tries.values()) == {2} and [w for w in slept if w] == [3] * 60
+    cache = json.loads(IN.CACHE_FILE.read_text())["answers"]
+    assert len(cache) == 60 and all(e["spread"] is True for e in cache.values())
+
+
+def test_a_pair_whose_retry_the_budget_cannot_pay_for_keeps_its_answer_and_the_run_is_not_ok(tmp_path, monkeypatch,
+                                                                                            slept):
+    """P2: a budget of four requests and three overdue pairs; 84165 (asked last) answers 503. 50037 and 74063 take one
+    each, 84165 its first try and one retry; its third try is not made nor waited for. It keeps its earlier answer
+    (the August month's events come from it) and the run is not ok."""
+    old = {f"IN0000004-{c}": {"fetched": "2026-11-01", "since": "2025-01-01", "results": IN.compact(_results()[
+        ("IN0000004", c)])} for c in PARAMS}
+    _in_live_env(tmp_path, monkeypatch, cache=old)
+    monkeypatch.setattr(IN, "MAX_LIVE_REQUESTS", 4)
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, params, **kw: calls.append(params["parameter_code"]) or (
+        Answer(503) if params["parameter_code"] == "84165" else Answer(200, {"Results": _results()[
+            ("IN0000004", params["parameter_code"])]})))
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    assert calls == ["50037", "74063", "84165", "84165"]
+    assert [w for w in slept if w] == [3]             # the wait before the one retry the budget paid for
+    doc = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())
+    assert doc["ok"] is False
+    assert doc["meta"]["fetch"]["IN0000004-84165"] == "failed (HTTP 503; not retried: the run's 4 requests are spent)"
+    assert [r["source_record_id"] for r in doc["records"]] == ["IN0000004:002:2025-08"]
+    assert doc["records"][0]["volume_text"].startswith("1 discharge event, 4 hours")
+    cache = json.loads(IN.CACHE_FILE.read_text())["answers"]
+    assert cache["IN0000004-84165"]["fetched"] == "2026-11-01" and "spread" not in cache["IN0000004-84165"]
+
+
+def test_indianas_steady_state_day_stays_well_inside_its_budget():
+    """The registry's pairs renew about a seventh a day: the fullest day (45 of 273 on 2026-12-09) is under half the
+    120 requests, so a day's pairs can each be retried once and still fit."""
+    keys = [f"{p}-{c}" for p in IN.permits_to_read(IN.registry_outfalls()) for c in IN.PARAMS]
+    assert len(keys) > 200
+    assert 2 * per_day_max(keys) <= IN.MAX_LIVE_REQUESTS
+
+
+def test_west_virginias_budget_counts_every_request_and_retries_included(tmp_path, monkeypatch, slept):
+    """P2: 20 permits never asked, each answering 503 to its first try and the answer to its second. The run makes the
+    budget's 25 requests (40 when it counted permits): 12 permits answered, the 13th's retry not made, 7 not asked;
+    the 8 with nothing are failed and the run is not ok."""
+    permits = [f"WV{n:07d}" for n in range(100, 120)]
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    tries, calls = Counter(), []
+
+    def get(url, params, **kw):
+        calls.append(params["p_id"])
+        tries[params["p_id"]] += 1
+        return Answer(503) if tries[params["p_id"]] == 1 else Answer(200, OK_BODY)
+    monkeypatch.setattr(requests, "get", get)
+    assert WV.MAX_LIVE_REQUESTS == 25
+    assert WV.main([]) == 1
+    assert len(calls) == 25 == WV.REQUESTS.made
+    fetch = json.loads((tmp_path / f"{WV.SOURCE_ID}.json").read_text())["meta"]["fetch"]
+    assert sorted(Counter(fetch.values()).items()) == [
+        ("failed (HTTPError: HTTP 503 at echodata.epa.gov; not retried: the run's 25 requests are spent)", 1),
+        ("failed (not asked: request budget); no earlier answer", 7), ("live", 12)]
