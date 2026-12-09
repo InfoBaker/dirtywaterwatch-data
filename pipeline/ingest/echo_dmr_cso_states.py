@@ -60,13 +60,16 @@ Cache, budget and cadence
   was filtered on and the folded rows of the outfalls read; and the evidence store (in_echo_cso_monthly.merge_previous).
   Each run asks each file's headers (HEAD) and downloads only a file that changed (or whose registry outfalls changed),
   at most MAX_DOWNLOAD_BYTES a run and none after WALL_S seconds (the rest from the cache: meta.not_asked_this_run).
-  The fiscal years read are those from --since (default 2025-01-01) to today. --backfill lifts the budget.
+  A year the budget leaves unread with no earlier read is failed, so the state's run is not ok until it is read (a
+  run that did not get everything it should have read is never ok; review 2026-12-09); a --file run reads only its
+  own year and asks nothing else, which is no failure. The fiscal years read are those from --since (default
+  2025-01-01) to today. --backfill lifts the budget.
 
 Failures
   A file that answers an error (after three tries) is failed: that state's run is ok=False, its cached rows of that year
-  still used and the previous records kept. An HTTP 429 answer is waited out as its Retry-After asks, at most 60 s a
-  wait and 180 s a run (ingest/echo_pacing.py Throttle); past either nothing more is asked this run, by this state or
-  the states after it: a year not asked is read from the cache, as past the wall clock, and a year with no earlier
+  still used and the previous records kept. An HTTP 429 answer, or a 503 with a Retry-After, is waited out as it asks,
+  at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either nothing more is asked this run, by
+  this state or the states after it: a year not asked is read from the cache, as past the wall clock, and a year with no earlier
   read is failed, so that state's run is not ok (review 2026-12-09 P1: it was logged "not asked" and a state with
   another year cached could be written ok without it). The current fiscal year's file answering 404 within
   CURRENT_FY_GRACE_DAYS of the year's start is "not published yet", no failure; any other 404 is a failure. A ZIP with
@@ -105,7 +108,7 @@ HEAD_TIMEOUT = (10, 30)
 HARD_STOP_S = 150                      # a download still streaming this long after WALL_S is stopped (cap 600 s)
 MAX_DOWNLOAD_BYTES = 300_000_000       # a run downloads at most this much; the rest waits (the weekly refresh is ~165 MB)
 WALL_S = 360                           # no download starts after this many seconds (the refresh caps a feed at 600 s)
-THROTTLE = P.Throttle()                # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()                # this run's waits on HTTP 429 and 503 answers (main resets it)
 CURRENT_FY_GRACE_DAYS = 120            # the current year's file answering 404 this soon after October 1 is not yet out
 MAX_EVENTS_PER_MONTH = 744             # a count above one an hour of a 31-day month is kept as filed, not counted
 # a month's volume at one outfall above this (about 130 million gallons a day, day and night for 31 days) is kept as
@@ -494,7 +497,7 @@ def head(url: str) -> tuple[int | None, str | None, int | None, str]:
             return r.status_code, r.headers.get("Last-Modified"), int(n) if n and n.isdigit() else None, "ok"
         except requests.RequestException as e:
             err = M.error_category(e)
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, None, None, err
 
@@ -593,12 +596,10 @@ def read_state_files(state: str, keys: set, permits: set, since: date, today: da
                 rows += unpack(old["rows"])
                 stats.update(old.get("stats") or {})
                 log[k] = f"stale cache (file of {old.get('last_modified')}; not asked this run: {why})"
-            elif THROTTLE.spent:
-                # a year EPA's answers kept from being read, with nothing to read in its place: the run did not get
-                # what it should have, so it is not ok (review 2026-12-09 P1)
-                log[k] = f"failed (not asked: {why}); no earlier read"
             else:
-                log[k] = f"not asked this run ({why}); no earlier read"
+                # a year with nothing to read in its place: the run did not get what it should have, so it is not ok
+                # (review 2026-12-09 P1 for a stop; its re-read P2 for the wall clock)
+                log[k] = f"failed (not asked: {why}); no earlier read"
             continue
         if local and fy in local:
             st, lm, n, how = 200, f"local file {local[fy].name}", local[fy].stat().st_size, "ok"
@@ -636,7 +637,7 @@ def read_state_files(state: str, keys: set, permits: set, since: date, today: da
                 stats.update(old.get("stats") or {})
                 log[k] = f"stale cache (file of {old.get('last_modified')}; not read this run: download budget)"
             else:
-                log[k] = "not asked this run (download budget); no earlier read"
+                log[k] = "failed (not asked: download budget); no earlier read"     # as past the wall clock
             continue
         path = local[fy] if local and fy in local else RAW_DIR / sid / f"{state}_FY{fy}.zip"
         if not (local and fy in local):
@@ -647,7 +648,7 @@ def read_state_files(state: str, keys: set, permits: set, since: date, today: da
                     stats.update(old.get("stats") or {})
                     log[k] = f"stale cache (file of {old.get('last_modified')}; not read this run: download budget)"
                 else:
-                    log[k] = "not asked this run (download budget); no earlier read"
+                    log[k] = "failed (not read this run: download budget); no earlier read"
                 continue
             if err:
                 path.unlink(missing_ok=True)        # a failed download leaves no file (Astra review P3-14)

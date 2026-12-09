@@ -10,6 +10,10 @@
    uses its earlier answer and still makes the run not ok.
 3. Review 2026-12-09 (Luna): a stop never leaves a unit with nothing in an ok run (P1); no Retry-After value escapes
    the retry handler (P2); the request budgets count every HTTP try, retries included (P2).
+4. Follow-ups (its re-read and the first round's notes): a state-file year with no earlier read that the wall clock or
+   the download budget leaves unread is failed; the budgets count the requests the shared transport sends after a
+   plain 403 (its proxy tiers); no wait after a failed try when the budget leaves no further request; New Jersey's
+   permits renew on days of their own; a 503's Retry-After is waited out as a 429's.
 
 Synthetic permits, fixed days and stand-in answers throughout; nothing is asked of EPA."""
 from __future__ import annotations
@@ -713,3 +717,134 @@ def test_west_virginias_budget_counts_every_request_and_retries_included(tmp_pat
     assert sorted(Counter(fetch.values()).items()) == [
         ("failed (HTTPError: HTTP 503 at echodata.epa.gov; not retried: the run's 25 requests are spent)", 1),
         ("failed (not asked: request budget); no earlier answer", 7), ("live", 12)]
+
+
+# ------------------------------------------------------------------------------------------------ 5. follow-ups
+# The re-read of 2026-12-09 and the first round's notes: an uncached state-file year skipped by a budget is failed;
+# the request budgets count what the shared transport sends after a plain 403; no wait after a failed try when the
+# budget leaves no further request; New Jersey's renewals spread; a 503's Retry-After is honoured as a 429's.
+
+def unavailable(after=None):
+    return Answer(503, headers={"Retry-After": after} if after is not None else {})
+
+
+def test_a_503_waits_as_its_retry_after_asks_and_without_one_as_before():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable("7")), 0) == 7
+    when = (datetime.now(UTC) + timedelta(seconds=20)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    assert 18 <= t.wait_s(requests.HTTPError(response=unavailable(when)), 1) <= 20
+    assert [P.Throttle().wait_s(requests.HTTPError(response=unavailable()), i) for i in range(3)] == [3, 6, 9]
+    assert [P.Throttle().wait_s(requests.HTTPError(response=unavailable("soon")), i) for i in range(3)] == [3, 6, 9]
+    assert not t.spent
+
+
+def test_a_503_asking_longer_than_the_cap_stops_the_run():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable("3600")), 0) == 0 and t.spent and t.waited == 0
+    assert t.stop == ("HTTP 503 asking for a pause of 3600 s, longer than the 60 s this reader waits; nothing more "
+                      "asked this run")
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable(HUGE[0])), 0) == 0 and t.spent
+    assert "pause of more than 999999 s" in t.stop
+
+
+def test_429_and_503_waits_share_the_runs_allowance():
+    t = P.Throttle()
+    waits = [t.wait_s(requests.HTTPError(response=r), 0) for r in (too_many("50"), unavailable("50"), too_many("50"),
+                                                                    unavailable("50"))]
+    assert waits == [50, 50, 50, 0] and t.waited == 150 and t.spent
+    assert t.stop == ("HTTP 429 and 503 answers; the run's 180 s of waiting on them is spent, nothing more asked this "
+                      "run")
+    t = P.Throttle()
+    assert [t.wait_s(requests.HTTPError(response=unavailable("60")), 0) for _ in range(4)] == [60, 60, 60, 0]
+    assert t.stop.startswith("HTTP 503 answers; the run's 180 s")
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_waits_out_a_503_as_its_retry_after_asks(monkeypatch, slept, reader):
+    answers = [unavailable("11"), Answer(200, OK_BODY)]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: answers.pop(0))
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert how == "live" and res["Message"] == "Success" and slept == [11]
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_stops_on_a_503_asking_longer_than_the_cap(monkeypatch, slept, reader):
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, **kw: calls.append(url) or unavailable("900"))
+    fetch = _fetchers(monkeypatch)[reader]
+    res, how = fetch()
+    assert res is None and "503" in how and slept == [] and len(calls) == 1
+    res, how = fetch()
+    assert res is None and len(calls) == 1 and "HTTP 503 asking for a pause of 900 s" in how
+
+
+def test_the_state_files_head_waits_out_a_503_as_its_retry_after_asks(monkeypatch, slept):
+    answers = [unavailable("5"), Answer(200, headers={"Last-Modified": "Sun, 06 Dec 2026 02:06:12 GMT",
+                                                      "Content-Length": "123"})]
+    monkeypatch.setattr(ST.requests, "head", lambda url, **kw: answers.pop(0))
+    assert ST.head("https://echo.epa.gov/x.zip") == (200, "Sun, 06 Dec 2026 02:06:12 GMT", 123, "ok")
+    assert slept == [5]
+
+
+# --- 1. the state files: a year with no earlier read that a budget skips is failed
+
+def _ky_cached_fy2026(S, tmp):
+    """Kentucky with FY2026 read (its rows cached) and FY2027 never read."""
+    assert _run(S, tmp, "KY") == 0
+    n = len(_doc(tmp, "ky-echo-dmr-cso")["records"])
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())
+    assert cache["files"]["FY2026"]["rows"] and "FY2027" not in cache["files"]
+    return n
+
+
+def test_a_year_never_read_that_the_wall_clock_skips_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    monkeypatch.setattr(S, "head", lambda url: pytest.fail("no request starts after the wall clock"))
+    expired = S.Budget(None, 1)
+    expired.until = S.time.monotonic() - 1
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), expired, _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    fetch = doc["meta"]["fetch"]
+    assert fetch["FY2026"].startswith("stale cache (file of ") and fetch["FY2026"].endswith(
+        "not asked this run: wall clock)")
+    assert fetch["FY2027"] == "failed (not asked: wall clock); no earlier read"
+    assert doc["ok"] is False and "FY2027" in doc["error"] and len(doc["records"]) == n
+    assert doc["meta"]["not_asked_this_run"] == ["FY2026"]
+
+
+def test_a_year_never_read_that_the_download_budget_skips_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())["files"]["FY2026"]
+    # FY2026 unchanged (from the cache); FY2027 published, larger than the bytes left
+    monkeypatch.setattr(S, "head", lambda url: (200, cache["last_modified"], cache["length"], "ok") if "FY2026" in url
+                        else (200, "Sun, 06 Dec 2026 02:06:12 GMT", 50_000_000, "ok"))
+    monkeypatch.setattr(S, "download", lambda *a, **k: pytest.fail("past the budget nothing is downloaded"))
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(1_000, None), _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2026"].startswith("cache (file of ")
+    assert doc["meta"]["fetch"]["FY2027"] == "failed (not asked: download budget); no earlier read"
+    assert doc["ok"] is False and len(doc["records"]) == n
+
+
+def test_a_year_never_read_whose_download_the_budget_stops_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())["files"]["FY2026"]
+    monkeypatch.setattr(S, "head", lambda url: (200, cache["last_modified"], cache["length"], "ok") if "FY2026" in url
+                        else (200, "Sun, 06 Dec 2026 02:06:12 GMT", None, "ok"))     # no length: the stream stops
+    monkeypatch.setattr(S, "download", lambda url, dest, budget=None: "budget")
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(1_000, None), _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2027"] == "failed (not read this run: download budget); no earlier read"
+    assert doc["ok"] is False and len(doc["records"]) == n
+
+
+def test_a_file_run_still_leaves_the_other_years_unasked_and_ok(env):
+    """The intentional omission: a --file run reads its own year and asks EPA nothing."""
+    S, M, tmp = env
+    assert _run(S, tmp, "KY") == 0
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2027"] == "not asked this run (a --file run); no earlier read" and doc["ok"] is True

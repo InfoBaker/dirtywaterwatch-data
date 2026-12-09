@@ -69,9 +69,9 @@ Failures
   ICIS does not hold) is named in meta.fetch as 'not in ECHO' and is no failure. A permit whose requests fail three
   times is named in meta.fetch; the run is ok=False and the previous records stay
   (a first run with nothing to keep writes what it has, still ok=False). Each try waits at most REQUEST_TIMEOUT s; after
-  MAX_CONSECUTIVE_FAILURES failed tries in a row the run asks nothing more. An HTTP 429 answer is waited out as its
-  Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks
-  nothing more, the pairs not asked keep their earlier answers, and a pair with none is failed. A pair whose retry the
+  MAX_CONSECUTIVE_FAILURES failed tries in a row the run asks nothing more. An HTTP 429 answer, or a 503 with a
+  Retry-After, is waited out as it asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past
+  either the run asks nothing more, the pairs not asked keep their earlier answers, and a pair with none is failed. A pair whose retry the
   request budget cannot pay for is not retried: it is failed, keeps its earlier answer, and the run is not ok.
 
 Run from pipeline/:  python -m ingest.in_echo_cso_monthly [--since 2025-01-01] [--refresh]
@@ -107,7 +107,7 @@ MAX_LIVE_REQUESTS = 120        # a run makes at most this many requests, retries
 CACHE_FILE = BUILD_DIR / "in-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = 60
 MAX_CONSECUTIVE_FAILURES = 5
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 REQUESTS = P.Requests()        # this run's requests, every try counted (main resets it to MAX_LIVE_REQUESTS)
 # a filed volume implying more than this many million gallons an hour is kept as text only (one outfall-month on
 # 2026-11-14: 28,482 'Mgal' in 15 hours, IN0024741 001, 2026-09; the largest plausible ones run 2 to 4 an hour)
@@ -239,7 +239,7 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
             if i < 2 and REQUESTS.spent:
                 # no request left for a retry: it is neither waited for nor made
                 return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 

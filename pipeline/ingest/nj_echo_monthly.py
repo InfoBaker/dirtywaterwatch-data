@@ -34,9 +34,9 @@ Lag and cadence
 
 Failures
   A permit whose request fails three times makes the run ok=False with the permit named; the
-  previous records stay (a first run with nothing to keep writes what it has, still ok=False). An HTTP 429 answer is
-  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
-  the run asks nothing more and each permit not asked is failed.
+  previous records stay (a first run with nothing to keep writes what it has, still ok=False). An HTTP 429 answer, or
+  a 503 with a Retry-After, is waited out as it asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py
+  Throttle); past either the run asks nothing more and each permit not asked is failed.
 
 Run from pipeline/:  python -m ingest.nj_echo_monthly [--since 2024-01-01] [--refresh]
 """
@@ -65,7 +65,7 @@ AUTHORITY = ("EPA ECHO monthly discharge monitoring report (modeled or measured 
              "reported weeks to months later)")
 DEFAULT_SINCE = "2024-01-01"
 SLEEP_S = 1.5
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 RAW_FIELDS = ("DMRValueId", "DMRValueNmbr", "DMRUnitDesc", "StatisticalBaseDesc", "ValueTypeDesc",
               "NODICode", "NODIDesc", "ValueReceivedDate", "DMRDueDate", "DaysLate", "VersionNmbr", "LimitSetScheduleId")
 
@@ -108,7 +108,7 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = f"{error_text(e)}"
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 

@@ -45,10 +45,10 @@ Failures
   makes the run ok=False, the records (from the cache) still written. A permit ECHO calls invalid is 'not in ECHO':
   a rejected request, so the run is ok=False too, and the permit keeps what an earlier answer showed. A failed or
   rejected permit stays in cache.unresolved (meta.unresolved) until ECHO answers for it: every run is ok=False until
-  then, whether or not the permit is asked again that run, and last_ok_at does not advance. An HTTP 429 answer is
-  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
-  the run asks nothing more (meta.fetch says so; a permit never answered before is failed). A permit whose retry the
-  request budget cannot pay for is not retried: it is failed and keeps its cached answer. Each record's fetched_at is
+  then, whether or not the permit is asked again that run, and last_ok_at does not advance. An HTTP 429 answer, or a
+  503 with a Retry-After, is waited out as it asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py
+  Throttle); past either the run asks nothing more (meta.fetch says so; a permit never answered before is failed). A
+  permit whose retry the request budget cannot pay for is not retried: it is failed and keeps its cached answer. Each record's fetched_at is
   when ECHO was asked. The answers name the facility (a public plant), no person.
 
 Run from pipeline/:  python -m ingest.wv_echo_cso_monthly [--since 2025-01-01] [--refresh] [--cache FILE]
@@ -82,7 +82,7 @@ TZ = "America/New_York"
 DEFAULT_SINCE = "2025-01-01"
 CACHE_DAYS = 7
 MAX_LIVE_REQUESTS = 25
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 REQUESTS = P.Requests()        # this run's requests, every try counted (main resets it to MAX_LIVE_REQUESTS)
 CACHE_FILE = BUILD_DIR / "wv-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = (10, 60)
@@ -149,7 +149,7 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             if i < 2 and REQUESTS.spent:
                 # no request left for a retry: it is neither waited for nor made
                 return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 

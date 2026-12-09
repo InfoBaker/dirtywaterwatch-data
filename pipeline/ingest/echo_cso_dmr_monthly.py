@@ -28,10 +28,10 @@ Failures
   Any of the nine requests failing (after three tries) makes the run ok=False with the failed
   requests named; the previous records stay. Each try waits at most 30 s for an answer, and after five failed or
   timed-out tries in a row the run asks nothing more ("stopped after 5 failures"; REQUEST_TIMEOUT,
-  MAX_CONSECUTIVE_FAILURES). An HTTP 429 answer is waited out as its Retry-After asks, at most 60 s a wait and 180 s a
-  run (ingest/echo_pacing.py Throttle); past either the run asks nothing more. The research samples are not used as a
-  fallback:
-  they cover two parameters over shorter windows and would make a partial history look complete.
+  MAX_CONSECUTIVE_FAILURES). An HTTP 429 answer, or a 503 with a Retry-After, is waited out as it asks, at most 60 s a
+  wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks nothing more. The research samples
+  are not used as a fallback: they cover two parameters over shorter windows and would make a partial history look
+  complete.
 
 Lag and cadence
   DMRs are due the 15th of the following month and ECHO refreshes weekly, so a month appears
@@ -99,7 +99,7 @@ def water_by_name(o: dict | None, idx: dict, bbox: dict) -> list[str]:
 # ok, says "stopped after N failures" and keeps the previous run's records (main). A good answer resets the count.
 REQUEST_TIMEOUT = (10, 30)
 MAX_CONSECUTIVE_FAILURES = 5
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 
 
 class Budget:
@@ -134,7 +134,7 @@ def fetch(permit: str, code: str, since: date, budget: Budget | None = None) -> 
             err = f"{error_text(e)}"
             budget.consecutive += 1
             if not budget.stopped:
-                # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+                # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
                 THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 
