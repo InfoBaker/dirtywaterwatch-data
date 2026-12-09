@@ -1,6 +1,6 @@
 """Pacing for the readers that ask EPA ECHO: when a cached answer is renewed, and how long to wait after an answer
-that says "too many requests". Used by in_echo_cso_monthly and wv_echo_cso_monthly (both), echo_cso_dmr_monthly,
-nj_echo_monthly and echo_dmr_cso_states (the waits).
+that says "too many requests". Used by in_echo_cso_monthly, wv_echo_cso_monthly and nj_echo_monthly (both), and
+echo_cso_dmr_monthly and echo_dmr_cso_states (the waits).
 
 Spread renewals
   Indiana's and West Virginia's readers keep each answer for a week (CACHE_DAYS 7). Every answer used to be renewed on
@@ -15,6 +15,8 @@ Spread renewals
   the cost of keeping those answers up to six days longer, once. One the old rule had already left overdue before the
   spread began (the reader keeps that day as spread_since: in practice a pair whose last asks failed) is renewed at
   once, as the old rule would have, so its failure is still retried every run and still makes the run not ok.
+  New Jersey's reader uses the same days on a 30-day cycle (it renewed all 25 permits on the first run of each
+  month); its copies from before the spread renew on their permit's day from the change on (nj_echo_monthly).
 
 Too many requests (HTTP 429), and unavailable with a Retry-After (HTTP 503)
   A reader's retry loop calls Throttle.pause(error, attempt) after a failed try. On HTTP 429 it waits what the answer's
