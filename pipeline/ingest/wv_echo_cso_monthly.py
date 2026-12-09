@@ -285,6 +285,7 @@ def main(argv=None) -> int:
         renew = {p: renews_on(cache["permits"].get(p) or {}, p, spread_since) for p in outlets}
         # never asked first, then the longest overdue
         due = sorted(outlets, key=lambda p: (renew[p] or date.min, p))
+        asked_any = False
         for p in due:
             if renew[p] is not None and not args.refresh and today < renew[p]:
                 continue
@@ -297,6 +298,9 @@ def main(argv=None) -> int:
                 fetch_log[p] = ("not asked this run (request budget)" if p in cache["permits"] else
                                 "failed (not asked: request budget); no earlier answer")
                 continue
+            if asked_any:
+                time.sleep(1)               # a second between permits; none after the last, when no request follows
+            asked_any = True
             REQUESTS.take()                 # the permit's first try (fetch takes one for each retry)
             res, how = fetch(p, since)
             fetch_log[p] = how
@@ -312,7 +316,6 @@ def main(argv=None) -> int:
                     prev = cache["permits"].get(p) or {"name": None, "lines": {}}
                     cache["permits"][p] = {**prev, "answered_at": prev.get("answered_at") or prev.get("asked_at"),
                                            "asked_at": t, "not_in_echo": True, "spread": True}
-            time.sleep(1)
         cache["unresolved"] = dict(sorted(unresolved.items()))
         write_json(path, cache)
     records, meta = build(cache, outlets)

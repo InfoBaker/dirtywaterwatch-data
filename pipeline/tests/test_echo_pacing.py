@@ -14,6 +14,8 @@
    the download budget leaves unread is failed; the budgets count the requests the shared transport sends after a
    plain 403 (its proxy tiers); no wait after a failed try when the budget leaves no further request; New Jersey's
    permits renew on days of their own; a 503's Retry-After is waited out as a 429's.
+5. Follow-ups (the evening of 2026-12-09): West Virginia pauses between permits, never after the last; New Jersey's
+   permits with no cached answer are first asked three a day, and each not yet asked fails the run.
 
 Synthetic permits, fixed days and stand-in answers throughout; nothing is asked of EPA."""
 from __future__ import annotations
@@ -1077,3 +1079,34 @@ def test_new_jerseys_refresh_and_a_new_start_date_ask_every_permit_then_they_spr
         assert NJ.main(["--since", "2025-01-01"]) == 0 and len(asked) <= 3
         seen.update(asked)
     assert sorted(seen) == NJ_PERMITS and set(seen.values()) == {1}
+
+
+# ------------------------------------------------------------------------------------------------ 5. follow-ups, evening
+
+@pytest.mark.parametrize("budget, asked_n", [(25, 3), (2, 2)])
+def test_west_virginia_pauses_between_requests_never_after_the_last(tmp_path, monkeypatch, budget, asked_n):
+    """West Virginia waited a second after every permit, the last included. The pause now comes only before a
+    permit's request that follows another: three permits due, two pauses; a budget of two requests, one pause (the
+    third permit is not asked, so nothing follows the second)."""
+    permits = ["WV0000100", "WV0000101", "WV0000102"]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 10, 13, 0, tzinfo=UTC)
+    monkeypatch.setattr(WV, "datetime", Clock)
+    monkeypatch.setattr(WV, "now_iso", lambda: "2026-12-10T13:00:00Z")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "MAX_LIVE_REQUESTS", budget)
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    events = []
+    monkeypatch.setattr(WV.time, "sleep", lambda s: events.append(("sleep", s)))
+    monkeypatch.setattr(WV, "fetch", lambda p, since: (events.append(("ask", p)) or
+                                                       ({"CWPName": "EXAMPLE", "PermFeatures": []}, "live")))
+    WV.main([])
+    asks = [e for e in events if e[0] == "ask"]
+    assert len(asks) == asked_n
+    assert events[0][0] == "ask" and events[-1][0] == "ask"            # no pause before the first or after the last
+    assert [e for e in events if e[0] == "sleep"] == [("sleep", 1)] * (asked_n - 1)
