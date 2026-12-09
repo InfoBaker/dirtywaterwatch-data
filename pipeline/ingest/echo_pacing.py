@@ -1,6 +1,6 @@
 """Pacing for the readers that ask EPA ECHO: when a cached answer is renewed, and how long to wait after an answer
-that says "too many requests". Used by in_echo_cso_monthly and wv_echo_cso_monthly (both), echo_cso_dmr_monthly,
-nj_echo_monthly and echo_dmr_cso_states (the waits).
+that says "too many requests". Used by in_echo_cso_monthly, wv_echo_cso_monthly and nj_echo_monthly (both), and
+echo_cso_dmr_monthly and echo_dmr_cso_states (the waits).
 
 Spread renewals
   Indiana's and West Virginia's readers keep each answer for a week (CACHE_DAYS 7). Every answer used to be renewed on
@@ -15,16 +15,20 @@ Spread renewals
   the cost of keeping those answers up to six days longer, once. One the old rule had already left overdue before the
   spread began (the reader keeps that day as spread_since: in practice a pair whose last asks failed) is renewed at
   once, as the old rule would have, so its failure is still retried every run and still makes the run not ok.
+  New Jersey's reader uses the same days on a 30-day cycle (it renewed all 25 permits on the first run of each
+  month); its copies from before the spread renew on their permit's day from the change on (nj_echo_monthly).
 
-Too many requests (HTTP 429)
+Too many requests (HTTP 429), and unavailable with a Retry-After (HTTP 503)
   A reader's retry loop calls Throttle.pause(error, attempt) after a failed try. On HTTP 429 it waits what the answer's
   Retry-After asks (seconds, or an HTTP date), and without that header THROTTLE_BACKOFF_S (15, 30 and 60 s for the
   first, second and third try), longer than the 3, 6 and 9 s the readers wait after any other failure (unchanged).
+  An HTTP 503 whose Retry-After can be read is waited out the same way, under the same caps (follow-up 2026-12-09); a
+  503 without one waits 3, 6 and 9 s, as any other failure.
   The caps, so one bad answer cannot stall the refresh (which stops a feed at 600 s):
     RETRY_AFTER_CAP_S (60 s): the longest single wait. An answer asking for longer is not waited out: the reader asks
       ECHO nothing more this run (the pairs it did not ask keep their earlier answers; the next hourly run asks again).
-    RUN_THROTTLE_CAP_S (180 s): the most a run waits on 429 answers in all; a wait that would pass it is not made and
-      the reader asks nothing more this run, as above.
+    RUN_THROTTLE_CAP_S (180 s): the most a run waits on 429 and 503 answers in all; a wait that would pass it is not
+      made and the reader asks nothing more this run, as above.
   Once a run stops, Throttle.stop says why in fixed words (never the answer's text). A pair whose request failed keeps
   its earlier answer and makes the run not ok, as before; one the stop leaves unasked keeps its earlier answer, and one
   with no earlier answer is failed, so the run is not ok (a run that did not get everything it should have read is
@@ -38,6 +42,11 @@ The request budget (Requests)
   counted pairs, so 120 could mean 360 requests): the reader takes one request to start a pair and fetch one for each
   retry. When the budget is spent before a retry, the retry is not made and the pair is failed: it keeps its earlier
   answer and the run is not ok. A pair the budget leaves unasked reads its earlier answer; one with none is failed.
+  The shared transport counts the rest (its re-read, P2): fetch hands the budget to http_get (request_budget), which
+  takes one request for each further request it sends for a try (a proxy tier's after a plain 403 or no connection,
+  each redirect hop) and sends none the budget cannot pay for; the 403 proxy retry itself stays (decision 66). A
+  failed try is not waited on when the budget leaves no request after it (its re-read, P3): no retry and no next pair
+  can follow.
 """
 from __future__ import annotations
 
@@ -50,6 +59,7 @@ from email.utils import parsedate_to_datetime
 
 RETRY_AFTER_CAP_S = 60
 RUN_THROTTLE_CAP_S = 180
+THROTTLED = (429, 503)         # the answers whose Retry-After is waited out (a 503 only when it gives one)
 THROTTLE_BACKOFF_S = (15, 30, 60)
 RETRY_AFTER_DIGITS = 6         # more digits than this (11.5 days or longer) is longer than every cap, never converted
 RETRY_AFTER_DATE_CHARS = 64    # an HTTP date is 29 characters; a longer value is not one
@@ -135,8 +145,9 @@ def _answer(error) -> tuple[int | None, str | None]:
 
 
 class Throttle:
-    """One run's waits on ECHO's 429 answers (module docstring). A reader keeps one per run and calls reset() when a
-    run starts; `stop` is None while the reader may ask, else the fixed reason it asks nothing more this run."""
+    """One run's waits on ECHO's 429 answers, and its 503 answers that give a Retry-After (module docstring). A reader
+    keeps one per run and calls reset() when a run starts; `stop` is None while the reader may ask, else the fixed
+    reason it asks nothing more this run."""
 
     def __init__(self, run_cap_s: float = RUN_THROTTLE_CAP_S):
         self.run_cap_s = run_cap_s
@@ -144,6 +155,7 @@ class Throttle:
 
     def reset(self) -> None:
         self.waited = 0.0
+        self.statuses: set[int] = set()     # the statuses whose waits the run's allowance holds
         self.stop: str | None = None
 
     @property
@@ -151,26 +163,30 @@ class Throttle:
         return self.stop is not None
 
     def wait_s(self, error, attempt: int, now: datetime | None = None) -> float:
-        """Seconds to wait after a failed try (attempt 0, 1, 2), and the run's 429 allowance updated."""
+        """Seconds to wait after a failed try (attempt 0, 1, 2), and the run's 429 and 503 allowance updated."""
         status, header = _answer(error)
-        if status != 429:
+        if status not in THROTTLED:
             return 3.0 * (attempt + 1)
         try:
             asked = retry_after_s(header, now)
         except Exception:                   # never past the retry handler: an unreadable header is no header
             asked = None
+        if status == 503 and asked is None:
+            return 3.0 * (attempt + 1)      # a 503 that asks for no pause waits as any other failure
         if asked is not None and asked > RETRY_AFTER_CAP_S:
             pause = (f"{int(asked)} s" if asked < 10 ** RETRY_AFTER_DIGITS else
                      f"more than {10 ** RETRY_AFTER_DIGITS - 1} s")
-            self.stop = (f"HTTP 429 asking for a pause of {pause}, longer than the {RETRY_AFTER_CAP_S} s this "
+            self.stop = (f"HTTP {status} asking for a pause of {pause}, longer than the {RETRY_AFTER_CAP_S} s this "
                          "reader waits; nothing more asked this run")
             return 0.0
         wait = asked if asked is not None else float(THROTTLE_BACKOFF_S[min(attempt, len(THROTTLE_BACKOFF_S) - 1)])
         if self.waited + wait > self.run_cap_s:
-            self.stop = (f"HTTP 429 answers; the run's {int(self.run_cap_s)} s of waiting on them is spent, nothing "
-                         "more asked this run")
+            codes = " and ".join(str(s) for s in sorted(self.statuses | {status}))
+            self.stop = (f"HTTP {codes} answers; the run's {int(self.run_cap_s)} s of waiting on them is spent, "
+                         "nothing more asked this run")
             return 0.0
         self.waited += wait
+        self.statuses.add(status)
         return wait
 
     def pause(self, error, attempt: int) -> None:
@@ -183,8 +199,9 @@ class Throttle:
 # ------------------------------------------------------------------------------------------------- the request budget
 
 class Requests:
-    """One run's budget of HTTP tries (module docstring): every try counts, a retry included. A reader keeps one per
-    run and calls reset(limit) when a run starts; limit None is no budget."""
+    """One run's budget of HTTP requests (module docstring): every try counts, a retry included, and every request the
+    shared transport sends for a try (http_fallback reads take() and spent). A reader keeps one per run and calls
+    reset(limit) when a run starts; limit None is no budget."""
 
     def __init__(self, limit: int | None = None):
         self.reset(limit)

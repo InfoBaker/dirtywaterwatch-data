@@ -10,6 +10,10 @@
    uses its earlier answer and still makes the run not ok.
 3. Review 2026-12-09 (Luna): a stop never leaves a unit with nothing in an ok run (P1); no Retry-After value escapes
    the retry handler (P2); the request budgets count every HTTP try, retries included (P2).
+4. Follow-ups (its re-read and the first round's notes): a state-file year with no earlier read that the wall clock or
+   the download budget leaves unread is failed; the budgets count the requests the shared transport sends after a
+   plain 403 (its proxy tiers); no wait after a failed try when the budget leaves no further request; New Jersey's
+   permits renew on days of their own; a 503's Retry-After is waited out as a 429's.
 
 Synthetic permits, fixed days and stand-in answers throughout; nothing is asked of EPA."""
 from __future__ import annotations
@@ -713,3 +717,363 @@ def test_west_virginias_budget_counts_every_request_and_retries_included(tmp_pat
     assert sorted(Counter(fetch.values()).items()) == [
         ("failed (HTTPError: HTTP 503 at echodata.epa.gov; not retried: the run's 25 requests are spent)", 1),
         ("failed (not asked: request budget); no earlier answer", 7), ("live", 12)]
+
+
+# ------------------------------------------------------------------------------------------------ 5. follow-ups
+# The re-read of 2026-12-09 and the first round's notes: an uncached state-file year skipped by a budget is failed;
+# the request budgets count what the shared transport sends after a plain 403; no wait after a failed try when the
+# budget leaves no further request; New Jersey's renewals spread; a 503's Retry-After is honoured as a 429's.
+
+def unavailable(after=None):
+    return Answer(503, headers={"Retry-After": after} if after is not None else {})
+
+
+def test_a_503_waits_as_its_retry_after_asks_and_without_one_as_before():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable("7")), 0) == 7
+    when = (datetime.now(UTC) + timedelta(seconds=20)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    assert 18 <= t.wait_s(requests.HTTPError(response=unavailable(when)), 1) <= 20
+    assert [P.Throttle().wait_s(requests.HTTPError(response=unavailable()), i) for i in range(3)] == [3, 6, 9]
+    assert [P.Throttle().wait_s(requests.HTTPError(response=unavailable("soon")), i) for i in range(3)] == [3, 6, 9]
+    assert not t.spent
+
+
+def test_a_503_asking_longer_than_the_cap_stops_the_run():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable("3600")), 0) == 0 and t.spent and t.waited == 0
+    assert t.stop == ("HTTP 503 asking for a pause of 3600 s, longer than the 60 s this reader waits; nothing more "
+                      "asked this run")
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=unavailable(HUGE[0])), 0) == 0 and t.spent
+    assert "pause of more than 999999 s" in t.stop
+
+
+def test_429_and_503_waits_share_the_runs_allowance():
+    t = P.Throttle()
+    waits = [t.wait_s(requests.HTTPError(response=r), 0) for r in (too_many("50"), unavailable("50"), too_many("50"),
+                                                                    unavailable("50"))]
+    assert waits == [50, 50, 50, 0] and t.waited == 150 and t.spent
+    assert t.stop == ("HTTP 429 and 503 answers; the run's 180 s of waiting on them is spent, nothing more asked this "
+                      "run")
+    t = P.Throttle()
+    assert [t.wait_s(requests.HTTPError(response=unavailable("60")), 0) for _ in range(4)] == [60, 60, 60, 0]
+    assert t.stop.startswith("HTTP 503 answers; the run's 180 s")
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_waits_out_a_503_as_its_retry_after_asks(monkeypatch, slept, reader):
+    answers = [unavailable("11"), Answer(200, OK_BODY)]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: answers.pop(0))
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert how == "live" and res["Message"] == "Success" and slept == [11]
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_stops_on_a_503_asking_longer_than_the_cap(monkeypatch, slept, reader):
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, **kw: calls.append(url) or unavailable("900"))
+    fetch = _fetchers(monkeypatch)[reader]
+    res, how = fetch()
+    assert res is None and "503" in how and slept == [] and len(calls) == 1
+    res, how = fetch()
+    assert res is None and len(calls) == 1 and "HTTP 503 asking for a pause of 900 s" in how
+
+
+def test_the_state_files_head_waits_out_a_503_as_its_retry_after_asks(monkeypatch, slept):
+    answers = [unavailable("5"), Answer(200, headers={"Last-Modified": "Sun, 06 Dec 2026 02:06:12 GMT",
+                                                      "Content-Length": "123"})]
+    monkeypatch.setattr(ST.requests, "head", lambda url, **kw: answers.pop(0))
+    assert ST.head("https://echo.epa.gov/x.zip") == (200, "Sun, 06 Dec 2026 02:06:12 GMT", 123, "ok")
+    assert slept == [5]
+
+
+# --- 1. the state files: a year with no earlier read that a budget skips is failed
+
+def _ky_cached_fy2026(S, tmp):
+    """Kentucky with FY2026 read (its rows cached) and FY2027 never read."""
+    assert _run(S, tmp, "KY") == 0
+    n = len(_doc(tmp, "ky-echo-dmr-cso")["records"])
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())
+    assert cache["files"]["FY2026"]["rows"] and "FY2027" not in cache["files"]
+    return n
+
+
+def test_a_year_never_read_that_the_wall_clock_skips_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    monkeypatch.setattr(S, "head", lambda url: pytest.fail("no request starts after the wall clock"))
+    expired = S.Budget(None, 1)
+    expired.until = S.time.monotonic() - 1
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), expired, _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    fetch = doc["meta"]["fetch"]
+    assert fetch["FY2026"].startswith("stale cache (file of ") and fetch["FY2026"].endswith(
+        "not asked this run: wall clock)")
+    assert fetch["FY2027"] == "failed (not asked: wall clock); no earlier read"
+    assert doc["ok"] is False and "FY2027" in doc["error"] and len(doc["records"]) == n
+    assert doc["meta"]["not_asked_this_run"] == ["FY2026"]
+
+
+def test_a_year_never_read_that_the_download_budget_skips_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())["files"]["FY2026"]
+    # FY2026 unchanged (from the cache); FY2027 published, larger than the bytes left
+    monkeypatch.setattr(S, "head", lambda url: (200, cache["last_modified"], cache["length"], "ok") if "FY2026" in url
+                        else (200, "Sun, 06 Dec 2026 02:06:12 GMT", 50_000_000, "ok"))
+    monkeypatch.setattr(S, "download", lambda *a, **k: pytest.fail("past the budget nothing is downloaded"))
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(1_000, None), _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2026"].startswith("cache (file of ")
+    assert doc["meta"]["fetch"]["FY2027"] == "failed (not asked: download budget); no earlier read"
+    assert doc["ok"] is False and len(doc["records"]) == n
+
+
+def test_a_year_never_read_whose_download_the_budget_stops_is_failed(env, monkeypatch):
+    S, M, tmp = env
+    n = _ky_cached_fy2026(S, tmp)
+    cache = json.loads((tmp / "ky-echo-dmr-cso-cache.json").read_text())["files"]["FY2026"]
+    monkeypatch.setattr(S, "head", lambda url: (200, cache["last_modified"], cache["length"], "ok") if "FY2026" in url
+                        else (200, "Sun, 06 Dec 2026 02:06:12 GMT", None, "ok"))     # no length: the stream stops
+    monkeypatch.setattr(S, "download", lambda url, dest, budget=None: "budget")
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(1_000, None), _reg_rows()) == 1
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2027"] == "failed (not read this run: download budget); no earlier read"
+    assert doc["ok"] is False and len(doc["records"]) == n
+
+
+def test_a_file_run_still_leaves_the_other_years_unasked_and_ok(env):
+    """The intentional omission: a --file run reads its own year and asks EPA nothing."""
+    S, M, tmp = env
+    assert _run(S, tmp, "KY") == 0
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert doc["meta"]["fetch"]["FY2027"] == "not asked this run (a --file run); no earlier read" and doc["ok"] is True
+
+
+# --- 2. the request budgets count what the shared transport sends after a plain 403 (its proxy tiers)
+
+from tests.test_http_fallback import PLAIN_403, http, response as transport_answer  # noqa: E402,F401 (http: fixture)
+
+
+def _proxied_get(direct=None, proxied=None):
+    """requests.get as ECHO and the proxies answer it: each call's route kept (True: through a proxy)."""
+    calls = []
+
+    def get(url, **kw):
+        calls.append("proxies" in kw)
+        answer = (proxied if "proxies" in kw else direct) or (lambda: transport_answer(403, PLAIN_403, url=url))
+        return answer()
+    return get, calls
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_a_readers_budget_counts_the_proxy_tries_after_a_plain_403(http, monkeypatch, reader):
+    """ECHO and both proxy tiers answer a plain 403. A budget of three: the pair's first try, then the data-centre and
+    ISP tiers' requests take the other two, so no retry is made (it made five requests, counting three)."""
+    m = {"IN": IN, "WV": WV}[reader]
+    get, calls = _proxied_get()
+    monkeypatch.setattr(requests, "get", get)
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()                       # main's take for the first try
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and calls == [False, True, True] and m.REQUESTS.made == 3
+    err = "HTTP 403" if reader == "IN" else "HTTPError: HTTP 403 at echodata.epa.gov"
+    assert how == f"failed ({err}; not retried: the run's 3 requests are spent)"
+
+
+def test_indianas_run_holds_its_budget_when_reads_go_through_a_proxy(http, tmp_path, monkeypatch):
+    """Every direct read answers a plain 403 and the data-centre proxy reads each pair: two requests a pair. A budget
+    of five reads two pairs (four requests); the third pair's direct try takes the fifth, and the transport sends no
+    proxy request for it. Five requests in all (it made six, counting three)."""
+    _in_live_env(tmp_path, monkeypatch, permits=["IN0000100"])
+    monkeypatch.setattr(IN, "MAX_LIVE_REQUESTS", 5)
+    get, calls = _proxied_get(proxied=lambda: transport_answer(200, json.dumps(OK_BODY).encode(), url=IN.URL))
+    monkeypatch.setattr(requests, "get", get)
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    assert len(calls) == 5 == IN.REQUESTS.made and calls == [False, True, False, True, False]
+    fetch = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())["meta"]["fetch"]
+    assert sorted(fetch.values()) == ["failed (HTTP 403; not retried: the run's 5 requests are spent)", "live", "live"]
+
+
+def test_west_virginias_run_holds_its_budget_when_reads_go_through_a_proxy(http, tmp_path, monkeypatch):
+    permits = [f"WV{n:07d}" for n in range(100, 103)]
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "MAX_LIVE_REQUESTS", 5)
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    get, calls = _proxied_get(proxied=lambda: transport_answer(200, json.dumps(OK_BODY).encode(), url=WV.URL))
+    monkeypatch.setattr(requests, "get", get)
+    assert WV.main([]) == 1
+    assert len(calls) == 5 == WV.REQUESTS.made
+    fetch = json.loads((tmp_path / f"{WV.SOURCE_ID}.json").read_text())["meta"]["fetch"]
+    assert sorted(fetch.values()) == [
+        "failed (HTTPError: HTTP 403 at echodata.epa.gov; not retried: the run's 5 requests are spent)", "live", "live"]
+
+
+# --- 3. no wait after a failed try when the budget leaves no further request
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_no_wait_after_the_last_try_the_budget_pays_for(monkeypatch, slept, reader):
+    """Three tries, each answering 429 asking for 7 s, and a budget of three: the waits before the two retries are
+    made, the one after the third try is not (no request follows it)."""
+    m = {"IN": IN, "WV": WV}[reader]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: too_many("7"))
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and "429" in how and m.REQUESTS.made == 3
+    assert slept == [7, 7] and m.THROTTLE.waited == 14
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_the_wait_after_the_last_try_stays_when_the_budget_has_more(monkeypatch, slept, reader):
+    """With requests left, the third try's wait stays: it is the pause before the run's next request."""
+    m = {"IN": IN, "WV": WV}[reader]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: too_many("7"))
+    m.REQUESTS.reset(10)
+    m.REQUESTS.take()
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and slept == [7, 7, 7] and m.REQUESTS.made == 3
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV"])
+def test_no_wait_after_a_try_whose_proxy_requests_spent_the_budget(http, monkeypatch, reader):
+    """The pair's first try and both proxy tiers spend a budget of three: the try's failure is not waited on."""
+    m = {"IN": IN, "WV": WV}[reader]
+    waits = []
+    get, calls = _proxied_get(direct=lambda: transport_answer(403, PLAIN_403, url=m.URL))
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(m.THROTTLE, "pause", lambda error, attempt: waits.append(attempt))
+    m.REQUESTS.reset(3)
+    m.REQUESTS.take()
+    _fetchers(monkeypatch)[reader]()
+    assert waits == [] and m.REQUESTS.made == 3
+
+
+# --- 4. New Jersey: each permit renews on a day of its own, about once a month
+
+NJ_PERMITS = [f"NJ{n:07d}" for n in range(100, 125)]
+NJ_SINCE = "01/01/2024"                    # nj_echo_monthly.DEFAULT_SINCE as ECHO writes it
+
+
+def _nj_answer(permit):
+    return {"Results": {"Message": "Success", "CWPName": "EXAMPLE", "StartDate": NJ_SINCE, "PermFeatures": [
+        {"PermFeatureNmbr": "002", "PermFeatureTypeDesc": "External Outfall", "Parameters": [
+            {"ParameterCode": "81381", "ParameterDesc": "Duration of discharge", "MonitoringLocationDesc":
+             "Effluent Gross", "DischargeMonitoringReports": [
+                {"MonitoringPeriodEndDate": "31-AUG-25", "DMRValueNmbr": "2", "DMRUnitDesc": "d",
+                 "StatisticalBaseDesc": "MO TOTAL", "ValueReceivedDate": "20-SEP-25", "DMRValueId": f"{permit}-1",
+                 "VersionNmbr": "0", "LimitSetScheduleId": "1", "NODICode": None, "NODIDesc": None,
+                 "StreetAddress": "1 Example Way"}]}]}]}}
+
+
+@pytest.fixture
+def nj_env(tmp_path, monkeypatch):
+    """New Jersey's main with a clock the test moves: requests.get stands in for ECHO (each call's permit kept) and
+    every raw copy and the cache live in tmp_path."""
+    clock = [datetime(2026, 12, 9, 13, 0, tzinfo=UTC)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+    monkeypatch.setattr(NJ, "datetime", Clock)
+    monkeypatch.setattr(common, "stamp", lambda: clock[0].strftime("%Y%m%dT%H%M%SZ"))
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(NJ, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(NJ, "CACHE_FILE", tmp_path / "nj-echo-monthly-cache.json", raising=False)
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(NJ, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    monkeypatch.setattr(NJ, "permits", lambda: {p: {"npdes_permit": p, "kind": "cso"} for p in NJ_PERMITS})
+    monkeypatch.setattr(NJ, "outfall_tables", lambda: ({}, {}))
+    monkeypatch.setattr(NJ, "SLEEP_S", 0)
+    monkeypatch.setattr(P.time, "sleep", lambda s: None)
+    asked, answers = [], {}
+
+    def get(url, params, **kw):
+        asked.append(params["p_id"])
+        answer = answers.get(params["p_id"]) or (lambda p: Answer(200, _nj_answer(p), url=NJ.URL))
+        return answer(params["p_id"])
+    monkeypatch.setattr(requests, "get", get)
+    return clock, asked, answers, tmp_path
+
+
+def _nj_legacy_copies(tmp, fetched: datetime):
+    """The month's raw copies as the reader left them before the change: one per permit, all fetched at one time."""
+    d = tmp / "raw" / NJ.SOURCE_ID
+    d.mkdir(parents=True, exist_ok=True)
+    for p in NJ_PERMITS:
+        (d / f"{fetched.strftime('%Y%m%dT%H%M%SZ')}.{p}-81381.json").write_text(json.dumps(_nj_answer(p)))
+
+
+@pytest.mark.parametrize("lands", [datetime(2026, 12, 9, 13, tzinfo=UTC), datetime(2027, 1, 1, 0, 30, tzinfo=UTC)])
+def test_new_jersey_spreads_its_permits_and_its_month_cache_does_not_burst(nj_env, lands):
+    """All 25 permits were fetched on the first run of December (the old rule renewed every one on the first run of
+    each month). The change lands mid-month or at the next month's first run; for 75 days, two runs a day. No run asks
+    more than the most permits one day of the cycle holds; the second run of a day asks nothing; each permit is first
+    asked within 30 days of the change, then every 30 days; the records come from the cached answers all along."""
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    cap = max(Counter(P.offset(p, 30) for p in NJ_PERMITS).values())
+    assert cap <= 3
+    last = {}
+    for i in range(75):
+        for hour in (0, 1):
+            clock[0] = lands + timedelta(days=i, hours=hour)
+            asked.clear()
+            assert NJ.main([]) == 0
+            doc = json.loads((tmp / "events" / f"{NJ.SOURCE_ID}.json").read_text())
+            assert len(doc["records"]) == len(NJ_PERMITS)
+            assert len(asked) <= cap and (hour == 0 or asked == []), (clock[0], asked)
+            for p in asked:
+                if p in last:
+                    assert (clock[0] - last[p]).days == 30, p
+                else:
+                    assert (clock[0] - lands).days < 30
+                last[p] = clock[0]
+    assert sorted(last) == NJ_PERMITS and NJ.CACHE_DAYS == 30
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    assert all(e["spread"] is True for e in cache["answers"].values())
+    assert "1 Example Way" not in json.dumps(cache)         # the cache keeps what the records read, not the address
+
+
+def test_new_jersey_renews_a_failed_permit_every_run_and_keeps_its_answer(nj_env):
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    assert NJ.main([]) == 0
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    due = min(NJ_PERMITS, key=lambda p: NJ.renews_on(cache["answers"][p], p, date(2026, 12, 9)))
+    day = NJ.renews_on(cache["answers"][due], due, date(2026, 12, 9))
+    answers[due] = lambda p: Answer(500)
+    for hour in (13, 14):
+        clock[0] = datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
+        asked.clear()
+        assert NJ.main([]) == 1 and due in asked                      # asked again on every run while it fails
+        doc = json.loads((tmp / "events" / f"{NJ.SOURCE_ID}.json").read_text())
+        assert doc["ok"] is False and f"{due} failed (HTTPError: HTTP 500" in doc["error"]
+        assert doc["meta"]["records_per_permit"][due] == 1              # its earlier answer still read
+    answers.pop(due)
+    clock[0] = datetime(day.year, day.month, day.day, 15, tzinfo=UTC)
+    asked.clear()
+    assert NJ.main([]) == 0 and asked == [due]
+
+
+def test_new_jerseys_refresh_and_a_new_start_date_ask_every_permit_then_they_spread_again(nj_env):
+    """--refresh (and a new start date) asks all 25 at once; from then on each is renewed on its own day, within 30
+    days, so 30 days later they are not all due together."""
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    assert NJ.main([]) == 0 and len(asked) <= 3
+    asked.clear()
+    assert NJ.main(["--refresh"]) == 0 and sorted(asked) == NJ_PERMITS
+    asked.clear()
+    assert NJ.main(["--since", "2025-01-01"]) == 0 and sorted(asked) == NJ_PERMITS
+    seen = Counter()
+    for i in range(1, 31):
+        clock[0] = datetime(2026, 12, 9, 13, tzinfo=UTC) + timedelta(days=i)
+        asked.clear()
+        assert NJ.main(["--since", "2025-01-01"]) == 0 and len(asked) <= 3
+        seen.update(asked)
+    assert sorted(seen) == NJ_PERMITS and set(seen.values()) == {1}

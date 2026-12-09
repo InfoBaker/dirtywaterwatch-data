@@ -33,7 +33,9 @@ Cache and cadence
   Each answer is compacted to the CSO outlets' 50050 lines and kept in data/build/wv-echo-dmr-cso-cache.json (data/build
   is kept between cloud runs); a permit is asked again on its renewal day, once a week, the longest overdue first, in
   at most MAX_LIVE_REQUESTS (25) requests a run, every try counted, a retry included (ingest/echo_pacing.py Requests;
-  review 2026-12-09 P2); a permit the budget leaves unasked keeps its earlier answer, and one with none is failed.
+  review 2026-12-09 P2), and each request the shared transport sends for a try (http_fallback request_budget: a proxy
+  tier's after a plain 403, a redirect hop; its re-read P2); a permit the budget leaves unasked keeps its earlier
+  answer, and one with none is failed.
   Each permit renews on a day of its own (ingest/echo_pacing.py: a stable offset from the permit, about a seventh of
   the permits a day), not all on one day; an answer cached before 2026-12-09's change (no "spread" mark) renews on the
   first of its permit's days on or after the day the old rule (asked again once older than CACHE_DAYS, 7) would have
@@ -45,10 +47,10 @@ Failures
   makes the run ok=False, the records (from the cache) still written. A permit ECHO calls invalid is 'not in ECHO':
   a rejected request, so the run is ok=False too, and the permit keeps what an earlier answer showed. A failed or
   rejected permit stays in cache.unresolved (meta.unresolved) until ECHO answers for it: every run is ok=False until
-  then, whether or not the permit is asked again that run, and last_ok_at does not advance. An HTTP 429 answer is
-  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
-  the run asks nothing more (meta.fetch says so; a permit never answered before is failed). A permit whose retry the
-  request budget cannot pay for is not retried: it is failed and keeps its cached answer. Each record's fetched_at is
+  then, whether or not the permit is asked again that run, and last_ok_at does not advance. An HTTP 429 answer, or a
+  503 with a Retry-After, is waited out as it asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py
+  Throttle); past either the run asks nothing more (meta.fetch says so; a permit never answered before is failed). A
+  permit whose retry the request budget cannot pay for is not retried: it is failed and keeps its cached answer. Each record's fetched_at is
   when ECHO was asked. The answers name the facility (a public plant), no person.
 
 Run from pipeline/:  python -m ingest.wv_echo_cso_monthly [--since 2025-01-01] [--refresh] [--cache FILE]
@@ -82,7 +84,7 @@ TZ = "America/New_York"
 DEFAULT_SINCE = "2025-01-01"
 CACHE_DAYS = 7
 MAX_LIVE_REQUESTS = 25
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 REQUESTS = P.Requests()        # this run's requests, every try counted (main resets it to MAX_LIVE_REQUESTS)
 CACHE_FILE = BUILD_DIR / "wv-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = (10, 60)
@@ -125,7 +127,10 @@ def compact(results: dict, outlets: dict[str, dict]) -> dict:
 
 def fetch(permit: str, since: date) -> tuple[dict | None, str]:
     """(answer, how) for one permit, three tries. The first try's request is taken from REQUESTS by main when it starts
-    the permit; each retry takes its own, and one the budget cannot pay for is not made (failed)."""
+    the permit; each retry takes its own, and one the budget cannot pay for is not made (failed). The shared transport
+    takes one from REQUESTS for each further request it sends for a try (a proxy tier's after a plain 403 or no
+    connection, a redirect hop) and sends none the budget cannot pay for. A failed try is waited on only when the
+    budget leaves a request after it."""
     params = {"output": "JSON", "p_id": permit, "parameter_code": PARAM,
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not asked"
@@ -135,7 +140,8 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
         if i and not REQUESTS.take():       # each retry takes a request of its own
             return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
         try:
-            r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+            r = http_get(URL, get=requests.get, request_budget=REQUESTS, params=params, headers=HEADERS,
+                         timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
             res = r.json().get("Results") or {}
             msg = str(res.get("Message") or "")
@@ -146,10 +152,11 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             return res, "live"
         except (requests.RequestException, ValueError) as e:
             err = f"{error_text(e)}"
-            if i < 2 and REQUESTS.spent:
-                # no request left for a retry: it is neither waited for nor made
-                return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            if REQUESTS.spent:
+                # no request left after this try, a retry or the run's next: none is waited for or made
+                return None, (f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)" if i < 2
+                              else f"failed ({err})")
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 

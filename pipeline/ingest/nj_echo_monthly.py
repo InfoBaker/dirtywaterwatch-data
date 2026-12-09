@@ -9,9 +9,15 @@ Source
   model it with a DEP-approved model rather than measure it (Part IV.A.1.c).
   The 25 NJPDES permits in research/nj/dischargers.json (21 CSO municipalities and authorities plus
   four treatment plants that hold CSO permits): ONE request per permit, a short sleep between them.
-  Each response is kept with common.save_raw (data/raw/nj-echo-monthly/<stamp>.<permit>-81381.json)
-  and doubles as the cache: a run reuses the copy fetched in the same calendar month (UTC) with the
-  same start date, so ECHO is asked once a month per permit (--refresh asks again).
+  Each response is kept with common.save_raw (data/raw/nj-echo-monthly/<stamp>.<permit>-81381.json; read back only
+  on the cache's first run, below) and, compacted to the fields the records read, in the run-to-run cache
+  data/build/nj-echo-monthly-cache.json (data/build is kept between cloud runs). A run reuses a permit's answer with
+  the same start date until its renewal day (--refresh asks again): ECHO is asked about once a month per permit, every
+  CACHE_DAYS (30) days, each permit on a day of its own (ingest/echo_pacing.py: a stable offset from the permit, so
+  about one permit a day), not all on the first run of a month as before 2026-12-09. The raw copies the old rule kept
+  (this month's or the last) are taken into the cache on its first run, each renewed on the first of its permit's days
+  after the day it was fetched and not before that first run, so they too are asked over the following 30 days, never
+  all at once.
 
 Records
   One per permit + outfall + month (+ limit set, when an outfall has two monitoring lines in a
@@ -33,10 +39,11 @@ Lag and cadence
   so late and revised reports are picked up.
 
 Failures
-  A permit whose request fails three times makes the run ok=False with the permit named; the
-  previous records stay (a first run with nothing to keep writes what it has, still ok=False). An HTTP 429 answer is
-  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
-  the run asks nothing more and each permit not asked is failed.
+  A permit whose request fails three times makes the run ok=False with the permit named, keeps its earlier answer
+  (the records read it) and is asked again on the next run; the previous records stay (a first run with nothing to
+  keep writes what it has, still ok=False). An HTTP 429 answer, or a 503 with a Retry-After, is waited out as it asks,
+  at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks nothing more and
+  each permit due and not asked is failed (it keeps its earlier answer).
 
 Run from pipeline/:  python -m ingest.nj_echo_monthly [--since 2024-01-01] [--refresh]
 """
@@ -48,7 +55,7 @@ import json
 import sys
 import time
 from collections import Counter, defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import requests
 
@@ -65,7 +72,9 @@ AUTHORITY = ("EPA ECHO monthly discharge monitoring report (modeled or measured 
              "reported weeks to months later)")
 DEFAULT_SINCE = "2024-01-01"
 SLEEP_S = 1.5
-THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+CACHE_DAYS = 30                # each permit's answer is renewed every 30 days, on a day of its own (echo_pacing)
+CACHE_FILE = BUILD_DIR / "nj-echo-monthly-cache.json"
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 RAW_FIELDS = ("DMRValueId", "DMRValueNmbr", "DMRUnitDesc", "StatisticalBaseDesc", "ValueTypeDesc",
               "NODICode", "NODIDesc", "ValueReceivedDate", "DMRDueDate", "DaysLate", "VersionNmbr", "LimitSetScheduleId")
 
@@ -78,17 +87,55 @@ def permits() -> dict[str, dict]:
     return out
 
 
-def cached(permit: str, since: date, month: str) -> tuple[dict | None, str | None]:
-    """The raw copy fetched this month (UTC, 'YYYYMM') for this permit and start date, if any."""
-    d = RAW_DIR / SOURCE_ID
-    for p in sorted(d.glob(f"{month}*.{permit}-{PARAM}.json"), reverse=True):
+def compact(res: dict) -> dict:
+    """The answer with only what the records read (the facility name, the start date and per outfall and parameter
+    the DMR rows' RAW_FIELDS): the run-to-run cache (CACHE_FILE) stays small and holds no street address."""
+    feats = []
+    for f in res.get("PermFeatures") or []:
+        pars = [{"ParameterCode": par.get("ParameterCode"), "ParameterDesc": par.get("ParameterDesc"),
+                 "MonitoringLocationDesc": par.get("MonitoringLocationDesc"),
+                 "DischargeMonitoringReports": [{k: row.get(k) for k in ("MonitoringPeriodEndDate", *RAW_FIELDS)}
+                                                for row in par.get("DischargeMonitoringReports") or []]}
+                for par in f.get("Parameters") or []]
+        feats.append({"PermFeatureNmbr": f.get("PermFeatureNmbr"), "PermFeatureTypeDesc": f.get("PermFeatureTypeDesc"),
+                      "Parameters": pars})
+    return {"Message": res.get("Message"), "CWPName": res.get("CWPName"), "StartDate": res.get("StartDate"),
+            "PermFeatures": feats}
+
+
+def month_copies(since: date, today: date) -> dict[str, dict]:
+    """The cache before 2026-12-09, as cache entries: per permit, the newest raw copy of this month or the last (UTC)
+    with this start date (the old rule's cache; at a month's start the last month's copies are the ones it had just
+    let go). No "spread" mark: renews_on spreads them."""
+    out = {}
+    last = (today.replace(day=1) - timedelta(days=1)).strftime("%Y%m")
+    for p in sorted((RAW_DIR / SOURCE_ID).glob(f"*.*-{PARAM}.json"), reverse=True):
+        stamp_, _, rest = p.name.partition(".")
+        permit = rest[:-len(f"-{PARAM}.json")]
+        if permit in out or stamp_[:6] not in (today.strftime("%Y%m"), last):
+            continue
         try:
+            fetched = datetime.strptime(stamp_[:8], "%Y%m%d").date()
             res = json.loads(p.read_text())["Results"]
-        except (ValueError, KeyError, OSError):
+        except (ValueError, KeyError, TypeError, OSError):
             continue
         if res.get("Message") == "Success" and res.get("StartDate") == since.strftime("%m/%d/%Y"):
-            return res, p.name
-    return None, None
+            out[permit] = {"fetched": fetched.isoformat(), "since": since.isoformat(), "results": compact(res)}
+    return out
+
+
+def renews_on(e: dict, permit: str, spread_since: date) -> date | None:
+    """The UTC day from which a permit's cached answer is asked again: the first of the permit's own days
+    (echo_pacing, a cycle of CACHE_DAYS) after the day it was fetched; for a copy from before the spread (no "spread"
+    mark), the first of them after that day and on or after spread_since, the cache's first run under the spread.
+    None when unreadable."""
+    try:
+        fetched = date.fromisoformat(e["fetched"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if e.get("spread"):
+        return P.renew_on(permit, fetched, CACHE_DAYS)
+    return P.renewal_day(permit, max(fetched + timedelta(days=1), spread_since), CACHE_DAYS)
 
 
 def fetch(permit: str, since: date) -> tuple[dict | None, str]:
@@ -108,7 +155,7 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = f"{error_text(e)}"
-            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            # 3, 6, 9 s; after HTTP 429, or 503 with a Retry-After, what it asks, capped (echo_pacing.Throttle)
             THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 
@@ -272,25 +319,43 @@ def build_records(cells: dict, names: dict, disc: dict, nj: dict, echo: dict, st
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--since", default=DEFAULT_SINCE)
-    ap.add_argument("--refresh", action="store_true", help="ignore this month's cached responses")
+    ap.add_argument("--refresh", action="store_true", help="ask every permit again (the cached answers ignored)")
     args = ap.parse_args(argv)
     since = date.fromisoformat(args.since)
-    month = datetime.now(UTC).strftime("%Y%m")
+    today = datetime.now(UTC).date()
 
     disc = permits()
+    doc = read_json(CACHE_FILE, {}) or {}
+    try:
+        spread_since = date.fromisoformat(doc.get("spread_since") or "")
+        answers = doc.get("answers") or {}
+    except (TypeError, ValueError):
+        # the cache's first run: the month's raw copies the old rule kept
+        spread_since, answers = today, month_copies(since, today)
     results, fetch_log = {}, {}
     THROTTLE.reset()
-    for i, permit in enumerate(disc):
-        res, name = (None, None) if args.refresh else cached(permit, since, month)
-        if res is not None:
-            results[permit], fetch_log[permit] = res, f"cache ({name})"
+    for permit in disc:
+        e = answers.get(permit) or {}
+        e = e if e.get("since") == since.isoformat() and e.get("results") else {}
+        renew = renews_on(e, permit, spread_since) if e else None
+        if renew is not None and today < renew and not args.refresh:
+            results[permit] = e["results"]
+            fetch_log[permit] = f"cache (fetched {e['fetched']}; renewed from {renew.isoformat()})"
             continue
-        if i and not THROTTLE.spent and any(v == "live" for v in fetch_log.values()):
+        if not THROTTLE.spent and any(v == "live" for v in fetch_log.values()):
             time.sleep(SLEEP_S)
         res, how = fetch(permit, since)
         fetch_log[permit] = how
         if res is not None:
-            results[permit] = res
+            answers[permit] = {"fetched": today.isoformat(), "since": since.isoformat(), "spread": True,
+                               "results": compact(res)}
+            results[permit] = answers[permit]["results"]
+        elif e:
+            results[permit] = e["results"]          # the earlier answer still counts; the run is not ok
+    write_json(CACHE_FILE, {"source_id": SOURCE_ID, "about": "compact ECHO answers per permit (ingest/"
+                            "nj_echo_monthly.py compact): the run-to-run cache; spread_since: the first run that "
+                            "renewed answers on a day of their own", "spread_since": spread_since.isoformat(),
+                            "answers": dict(sorted(answers.items()))})
 
     if not results:
         write_events(SOURCE_ID, [], ok=False, error=f"all requests failed: {fetch_log}")
@@ -307,7 +372,8 @@ def main(argv=None) -> int:
             "fetch": fetch_log, "records_per_permit": dict(per_permit),
             "permits_without_records": sorted(set(disc) - set(per_permit)),
             **{k: dict(v) for k, v in stats.items()},
-            "cadence": "monthly cache per permit; DMRs reach ECHO weeks to months after the month",
+            "cadence": ("asked every 30 days per permit, each on a day of its own (about one permit a day); DMRs "
+                        "reach ECHO weeks to months after the month"),
             "latest_month_by_outfall": latest_months(cells),
             "history_only": "month precision: never colours a water"}
     failed = {k: v for k, v in fetch_log.items() if v.startswith("failed")}

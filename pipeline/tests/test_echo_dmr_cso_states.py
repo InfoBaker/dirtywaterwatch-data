@@ -442,15 +442,18 @@ def test_p1_7_an_empty_table_or_one_with_no_line_for_the_permits_is_a_failed_rea
 
 
 def test_p2_8_no_header_request_starts_after_the_wall_clock(env, monkeypatch):
+    """FY2026 comes from the cache; FY2027, never read, is failed, so the run is not ok (review 2026-12-09: this test
+    had pinned ok, with FY2027 only "not asked")."""
     S, M, tmp = env
     assert _run(S, tmp, "KY") == 0
     asked = []
     monkeypatch.setattr(S, "head", lambda url: asked.append(url) or (200, "x", 1, "ok"))
     b = S.Budget(None, None)
     b.until = S.time.monotonic() - 1                 # the wall clock has run out
-    assert S.run_state("KY", date(2025, 10, 1), TODAY, b, _reg_rows()) == 0
+    assert S.run_state("KY", date(2025, 10, 1), TODAY, b, _reg_rows()) == 1
     doc = _doc(tmp, "ky-echo-dmr-cso")
     assert asked == [] and doc["meta"]["fetch"]["FY2026"].startswith("stale cache")
+    assert doc["meta"]["fetch"]["FY2027"] == "failed (not asked: wall clock); no earlier read" and doc["ok"] is False
 
 
 def test_p2_9_the_preferred_code_is_chosen_month_by_month():
