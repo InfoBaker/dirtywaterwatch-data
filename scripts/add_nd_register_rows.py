@@ -100,9 +100,9 @@ AGENCY = [
               "Grand Forks' table is text the project's PDF reader could not place reliably. History only, not read."),
      "sources": ["nd-permit-factsheet-sso-tables", "nd-fargo-ndpdes-permit"]},
     {"id": "nd-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "none", "records": False, "every_hours": 168, "noun": "Data feed",
+     "publishes": "none", "records": False, "every_hours": 168, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no North Dakota report (2026-11-12 current and all-versions "
               "extracts; five North Dakota permits in the collection-system table). Watched: North Dakota is added to "
               "the feed when one appears."),

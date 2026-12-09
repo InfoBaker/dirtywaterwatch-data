@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nh-portsmouth-cso-page"
-name: "Portsmouth Combined Sewer Overflows page (dashboard and monthly table)"
+name: "City of Portsmouth Combined Sewer Overflows (current status and monthly figures)"
 url: "https://www.portsmouthnh.gov/publicworks/wastewater/combined-sewer-overflows-cso"
 homepage: "https://www.portsmouthnh.gov/publicworks/wastewater/combined-sewer-overflows-cso"
 kind: "html"

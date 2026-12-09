@@ -166,7 +166,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "pr-drna-beach-notices",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Weekly beach notices",
    "authority": "Departamento de Recursos Naturales y Ambientales (DRNA)",
    "sources": [
     "pr-drna-beach-notices"
@@ -253,7 +253,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "pr-epa-echo-overflow-events",
-   "name": "U.S. EPA sewer overflow and bypass event tables (Puerto Rico permits)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports, Puerto Rico permits)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -265,7 +265,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "authority": "U.S. EPA (reports filed by the permittees)",
    "sources": [
     "pr-epa-sobe"

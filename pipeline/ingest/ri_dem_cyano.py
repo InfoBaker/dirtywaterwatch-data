@@ -20,7 +20,8 @@ Record rules:
   advisories (RIDEM advisories layer)"; a record kept from an earlier file takes the current label, so
   no re-read is needed. The label is in no id or dedupe key (event_id is the OBJECTID); status.record_hash,
   the placement cache's key, covers the whole record, so a relabel is one cache miss per record (rules only).
-  The aside names the dashboard as the feed's registry row does, so a citation needs no "via" after it.
+  The aside names the advisories as the feed's registry row does, so a citation needs no "via" after it;
+  2026-12-09 it dropped "dashboard" (the medium it is shown in) with the row's name.
 - Times are the layer's timestamps (to the second, entered by RIDEM; close to but not necessarily
   the press release time), converted to America/New_York, time_precision "minute".
 - advice_text is null: the advice is in the linked press release, which sits behind Cloudflare on
@@ -54,7 +55,7 @@ from ingest import ri_waters
 SOURCE_ID = "ri-dem-cyano"
 LAYER = "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Cyanobacteria_Advisories_WFL1/FeatureServer/0"
 PAGE_URL = "https://dem.ri.gov/environmental-protection-bureau/water-resources/research-monitoring/cyanobacteria-blue-green-algae"
-AUTHORITY = "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)"
+AUTHORITY = "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"
 TZ = ZoneInfo("America/New_York")
 TOWNS = ["Barrington", "Bristol", "Central Falls", "Charlestown", "Coventry", "Cranston", "Cumberland",
          "East Greenwich", "East Providence", "Exeter", "Foster", "Hopkinton", "Jamestown", "Johnston",

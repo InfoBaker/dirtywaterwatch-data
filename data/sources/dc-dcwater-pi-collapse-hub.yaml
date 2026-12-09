@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "dc-dcwater-pi-collapse-hub"
-name: "DC Water Potomac Interceptor Collapse hub page"
+name: "DC Water Potomac Interceptor Collapse updates"
 url: "https://www.dcwater.com/about-dc-water/media/potomac-interceptor-collapse"
 homepage: "https://www.dcwater.com/about-dc-water/media/potomac-interceptor-collapse"
 kind: "html"

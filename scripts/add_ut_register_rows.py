@@ -64,7 +64,7 @@ AGENCY = [
      "name": "Utah Department of Environmental Quality (Environmental Incidents)", "channel_kind": "feed",
      "urls": ["https://services2.arcgis.com/NnxP4LZ3zX8wWmP9/arcgis/rest/services/EnvironmentalIncidents/FeatureServer/0"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": INCIDENTS, "publishes": "notices", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": INCIDENTS, "publishes": "notices", "noun": "Environmental incident reports",
      "note": ("The Division of Environmental Response and Remediation's public layer of incidents phoned in to DEQ's "
               "spill hotline since 1991, edited daily, with a point and a PDF report for each: 8,980 rows on "
               "2026-11-08, 387 of them sewage reports by their titles (20 to 38 a year since 2017). It holds the "
@@ -81,9 +81,9 @@ AGENCY = [
               f"through a records request. ({RULE_URL}; research/ut/report.md §2.1)"),
      "sources": [LAW]},
     {"id": "ut-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": FEED, "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): EPA's collection-system table "
               "lists 188 Utah permits, but the 2026-11-04 extract holds one Utah report, the Timpanogos Special Service "
               "District's bypass line struck by a vehicle at American Fork (2026-08-17, 1,000 gallons, received "
@@ -92,7 +92,7 @@ AGENCY = [
     {"id": "ut-dwq-recreational-advisories", "agency": "Utah Division of Water Quality",
      "name": "Utah Division of Water Quality (Recreational Waters Map)", "channel_kind": "feed",
      "urls": [REC_PAGE], "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": REC, "publishes": "status", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": REC, "publishes": "status", "noun": "Recreational Waters Map",
      "note": ("The map layer of the recreational sites DWQ and local health departments sample, each with its current "
               "advisory: 167 sites on 2026-11-07, 64 under an algal bloom or algae mat advisory, 8 where DWQ's team "
               "observed a few algae mats (\"Mats CF\", not an advisory level) and 12 under an E. coli advisory. "

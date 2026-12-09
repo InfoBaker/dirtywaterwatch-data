@@ -97,9 +97,9 @@ AGENCY = [
      "barrier_review": "a permit search, not a notice channel: read for permit terms only",
      "note": "WWPIE (https://programs.iowadnr.gov/wwpie/) holds the final and draft permits; no notice is posted there."},
     {"id": "ia-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "EPA sewer overflow and bypass tables (Iowa)", "channel_kind": "feed", "urls": [], "method": None,
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [], "method": None,
      "legal_basis": "40 CFR part 127 (NPDES electronic reporting)", "basis_kind": "law", "monitored": False,
-     "unmonitored_reason": "none_found", "publishes": "none", "records": False, "noun": "EPA overflow tables",
+     "unmonitored_reason": "none_found", "publishes": "none", "records": False, "noun": "Sewer Overflow and Bypass Event reports",
      "sources": ["ia-epa-sobe"], "checked": "2026-11-15",
      "note": ("No web channel found for Iowa: EPA's current and all-versions overflow tables (tables of 2026-11-13, "
               "read 2026-11-15) "

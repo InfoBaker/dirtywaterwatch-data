@@ -21,6 +21,15 @@ What the scan cannot follow (ids read from a file or the previous run's meta, bu
 by a caller as a variable) the status build sees as it reads them: status.registry_ids_without_rows counts every id a
 feed names (its meta, its row's registry_ids, the alias table) that has no row, logs them by feed and records them in
 status.json ("registry_ids_without_row", and the count in "counts"), without failing the run.
+
+Its first runs (refresh 48310918688, 2026-12-09) named three ids three feed rows list in registry_ids:
+fed-beacon-beach-actions -> fed-beacon2-beach-actions-reports, oh-operator-sso-reports -> oh-sso-annual-reports and
+wi-dnr-beach-health -> wi-wdnr-beach-health. Each is the research row of the product its feed reads (research/<area>/
+sources.json, status "used", a data role), so each reference is right and the row was missing: the script's render()
+writes it, with the feed row's homepage (registry_rows_from_research.HOMEPAGES), the states BEACON's research lists one
+by one, and a name: the feed row's where the research row is the same product, a name of its own where it is a part
+(Ohio's annual reports, beside the consent-decree tables the feed also reads). Now the guard finds no id without a row
+on every feed row and alias, and on every id the scan finds an ingester writing (test below).
 """
 from __future__ import annotations
 
@@ -61,6 +70,14 @@ ADDED = [
     ("ms", "ms-jxn-water", "ms-jxn-sewer-quarterly", "ms_jxn_sewer_quarterly", "REGISTRY_ID"),
     ("sc", "sc-des-sso-database", "sc-des-overflow-list", "sc_des_overflows", "REGISTRY_IDS"),
     ("wy", "wy-deq-spills-portal", "wy-deq-spill-list", "wy_deq_spills", "REGISTRY_IDS"),
+]
+
+# research area, row id, the feed row whose registry_ids name it, the row's name (None: the feed row's, one product)
+FEED_ROW_ADDED = [
+    ("federal", "fed-beacon2-beach-actions-reports", "fed-beacon-beach-actions", None),
+    ("oh", "oh-sso-annual-reports", "oh-operator-sso-reports",
+     "Ohio sewer operators' annual sanitary sewer overflow reports"),
+    ("wi", "wi-wdnr-beach-health", "wi-dnr-beach-health", None),
 ]
 
 
@@ -306,6 +323,61 @@ def test_the_feed_covers_what_it_did(registry, area, rid, feed, module, const):
     assert {k: v for k, v in a.items() if k != "ids"} == {k: v for k, v in b.items() if k != "ids"}
     health = {"registry_ids": [r["id"] for r in S.registry_rows(feed, meta, registry)]}
     assert X.feed_raw_fields(feed, health, registry) == X.feed_raw_fields(feed, health, before)
+
+
+# ---------------------------------------------------------------- the ids feed rows name (the guard's first finding)
+
+def _research(area: str, rid: str) -> dict:
+    return next(r for r in json.loads((ROOT / "research" / area / "sources.json").read_text()) if r["id"] == rid)
+
+
+@pytest.mark.parametrize("area, rid, feed, name", FEED_ROW_ADDED)
+def test_each_row_a_feed_row_names_is_its_research_row(registry, area, rid, feed, name):
+    rr = _rr()
+    research = _research(area, rid)
+    assert research["status"] == "used" and rr.wanted(research)
+    assert rid in registry[feed]["registry_ids"]
+    row = registry[rid]
+    assert row["name"] == (name or registry[feed]["name"])
+    assert row["homepage"] == registry[feed]["homepage"] == rr.HOMEPAGES[rid]
+    text = (ROOT / "data" / "sources" / f"{rid}.yaml").read_text()
+    made = rr.render(research, area)
+    made = re.sub(r"^name: .*$", "name: " + json.dumps(row["name"], ensure_ascii=False), made, count=1, flags=re.M)
+    made = made.replace("states: " + json.dumps([research["jurisdiction"]]),
+                        "states: " + json.dumps(research["jurisdiction"].split(",")))
+    assert text == "raw_fields: {reporter_contact: [], customer_identifier: [], description: []}\n" + made
+
+
+@pytest.mark.parametrize("area, rid, feed, name", FEED_ROW_ADDED)
+def test_each_such_row_holds_what_its_research_says_within_its_feed(registry, area, rid, feed, name):
+    research = _research(area, rid)
+    row, feed_row = registry[rid], registry[feed]
+    assert row["event_types"] == _rr().event_types_of(research) and set(row["event_types"]) <= set(feed_row["event_types"])
+    assert row["states"] == research["jurisdiction"].split(",") and set(row["states"]) <= set(feed_row["states"])
+    assert row["role"] == feed_row["role"] == research["role"]
+
+
+@pytest.mark.parametrize("area, rid, feed, name", FEED_ROW_ADDED)
+def test_such_a_row_changes_nothing_its_feed_covers(registry, area, rid, feed, name):
+    """States, types and expected cadence merged over the feed's rows, and its Record details declaration, are as they
+    were without the row: the row is a name on /sources/ and an id the feed's registry_ids already held."""
+    before = {k: v for k, v in registry.items() if k != rid}
+    b, a = S.merged_registry(feed, {}, before), S.merged_registry(feed, {}, registry)
+    assert a["ids"] == b["ids"] + [rid]
+    assert {k: v for k, v in a.items() if k != "ids"} == {k: v for k, v in b.items() if k != "ids"}
+    health = {"registry_ids": a["ids"]}
+    assert X.feed_raw_fields(feed, health, registry) == X.feed_raw_fields(feed, health, before)
+    assert S.registry_ids_without_rows({feed: {"meta": {}}}, before) == {feed: [rid]}
+
+
+def test_the_guard_finds_no_id_without_a_row(registry, scan):
+    """What the status build's guard would log, over every feed row, every alias, and every id the scan finds an
+    ingester writing (one events file per module, its meta naming those ids): nothing."""
+    known, _ = scan
+    files = {sid: {"meta": {}} for sid in registry} | {sid: {"meta": {}} for sid in S.REGISTRY_ALIASES}
+    files |= {f"module:{m}": {"meta": {"registry_ids": sorted(ids)}} for m, ids in known.items()}
+    assert sum(bool(r.get("registry_ids")) for r in registry.values()) > 50
+    assert S.registry_ids_without_rows(files, registry) == {}
 
 
 # ---------------------------------------------------------------- the scan's paths, and the build's guard

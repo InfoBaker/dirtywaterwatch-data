@@ -46,7 +46,7 @@ AGENCY = [
      "name": "Wyoming Department of Environmental Quality (harmful cyanobacteria bloom bulletins)", "channel_kind": "feed",
      "urls": ["https://public.govdelivery.com/topics/WYDEQ_42/feed.rss"], "method": "rss", "legal_basis": None,
      "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "wy-deq-hcb-bulletins", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "wy-deq-hcb-bulletins", "publishes": "notices", "noun": "Harmful cyanobacteria bloom bulletins",
      "note": ("WDEQ's public bulletin topic, issued with the Department of Health: each bulletin carries the table of "
               "current bloom and toxin advisories (water, location, type, date issued), and a lift has its own "
               "bulletin. 25 bulletins from 2026-07-31 to 2026-10-28 on 2026-11-15; read by the wy-deq-hcb-bulletins "
@@ -72,10 +72,10 @@ AGENCY = [
               "in the bulletins and is not read."),
      "sources": ["wy-deq-hcb-current"]},
     {"id": "wy-deq-hcb-history-layer", "agency": "Wyoming Department of Environmental Quality",
-     "name": "Wyoming DEQ (past HCB advisories layer)", "channel_kind": "feed",
+     "name": "Wyoming DEQ (past harmful cyanobacteria bloom advisories map)", "channel_kind": "feed",
      "urls": ["https://services6.arcgis.com/TtxLb6QYNGSSARuk/arcgis/rest/services/WDEQ_ALL_Past_HCB_Advisories/FeatureServer/1"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "status", "records": False, "availability_only": True, "every_hours": 168, "noun": "Data feed",
+     "publishes": "status", "records": False, "availability_only": True, "every_hours": 168, "noun": "Past harmful cyanobacteria bloom advisories map",
      "note": ("78 waters with per-year columns of the advisories issued (layer metadata and count read 2026-11-14; "
               "last data edit 2025-06-17). Not read for records in this build: channel not researched beyond its "
               "metadata. Watched."),
@@ -111,7 +111,7 @@ AGENCY = [
      "urls": ["https://deqspills.wyo.gov/", "https://deqspills-api.wyo.gov/PublicReport/GetIncidentPublicReport"],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "wy-deq-spill-list", "publishes": "notices",
-     "noun": "Data feed",
+     "noun": "Spill reports",
      "note": ("DEQ's spill system publishes a CSV of every spill report it has closed, through the portal's 'Download "
               "Report' button: incident date and time, county, town, substance, quantity, whether the spill reached "
               "water, the water and a point; 6,066 reports of every substance on 2026-11-16, 84 of them sewage by the "
@@ -127,9 +127,9 @@ AGENCY = [
               "answered HTTP 500 to the build's client on 2026-11-14; watched so the refresh records when they answer."),
      "sources": ["wy-deq-hudson-2024"]},
     {"id": "wy-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
-     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Data feed",
+     "publishes": "none", "records": False, "availability_only": True, "every_hours": 168, "noun": "Sewer Overflow and Bypass Event reports",
      "checked": "2026-11-15",
      "note": ("EPA's sewer overflow and bypass tables hold no Wyoming report in the current or the all-versions extract "
               "of 2026-11-13, read 2026-11-15; the collection-system table lists one Wyoming permit, EPA's lagoon coverage WYG589101. "

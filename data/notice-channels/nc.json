@@ -5858,7 +5858,7 @@
    "publishes": "notices",
    "note": "Polluted area proclamations: DMF's dated orders closing shellfish areas for bacteriological water quality and returning them to normal boundaries, with a 24-hour recorded message and an e-mail list. Read by the pipeline since November 16, 2026 (ingest.nc_dmf_shellfish): one shellfish_closure record per area a temporary-closure proclamation names, from its effective time to the effective day of the proclamation that reopens it; permanent-closure proclamations are left out. On the read of 2026-11-16 the newest proclamation was PA-67-2026 (issued 10/16/2026, a reopening).",
    "checked": "2026-11-16",
-   "noun": "Data feed",
+   "noun": "Polluted area proclamations",
    "sources": [
     "nc-dmf-polluted-area-proclamations"
    ],
@@ -6323,7 +6323,7 @@
    "note": "Reportable sewer overflows September 2022 to December 2025 (3,208), frozen; read once. Covers every operator in the state. (research/nc/report.md §2.2)",
    "checked": "2026-11-04",
    "feed_source_id": "nc-dwr-sso-2022-2025",
-   "noun": "Data feed",
+   "noun": "SSO history",
    "sources": [
     "nc-dwr-sso-2022-2025"
    ],

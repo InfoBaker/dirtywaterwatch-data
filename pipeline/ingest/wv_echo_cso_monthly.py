@@ -78,8 +78,11 @@ from ingest import echo_pacing as P
 SOURCE_ID = "wv-echo-dmr-cso"
 URL = "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart"
 PARAM = "50050"
-AUTHORITY = ("EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; "
-             "published weeks after the month)")
+# the subject (parameter 50050 is flow) and the department spelled out, so the feed row's name is words of this
+# and the citation names the source once (2026-12-09)
+AUTHORITY = ("EPA ECHO discharge monitoring reports (the operator's own monthly report of flow at combined sewer "
+             "outlets, filed with the West Virginia Department of Environmental Protection; published weeks after "
+             "the month)")
 TZ = "America/New_York"
 DEFAULT_SINCE = "2025-01-01"
 CACHE_DAYS = 7

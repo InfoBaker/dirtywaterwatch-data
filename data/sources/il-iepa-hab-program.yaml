@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "il-iepa-hab-program"
-name: "Illinois EPA Harmful Algal Bloom program and Algal Bloom Dashboard"
+name: "Illinois EPA Harmful Algal Bloom program and algal bloom reports"
 url: "https://epa.illinois.gov/topics/water-quality/monitoring/algal-bloom/2026-harmful-algal-bloom-program.html"
 homepage: "https://epa.illinois.gov/topics/water-quality/monitoring/algal-bloom/2026-harmful-algal-bloom-program.html"
 kind: "html"

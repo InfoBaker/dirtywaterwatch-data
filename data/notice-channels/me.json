@@ -43,7 +43,7 @@
    "note": "The City's yearly Annual Report on Compliance under its 2015 consent decree, posted voluntarily; appendix E or F is the SSO Event Log (every sanitary sewer overflow found in the year). Read through ingest/me_bangor_sso_log.py from a two-reading transcription (the 2016 to 2022 logs are scans); the page is checked each run for a new report. The page answers the runner (200).",
    "checked": "2026-11-21",
    "feed_source_id": "me-bangor-sso-log",
-   "noun": "Data feed",
+   "noun": "Annual consent-decree compliance reports",
    "sources": [
     "me-bangor-sso-log"
    ],
@@ -317,7 +317,7 @@
    "state": "ME",
    "operator_id": null,
    "agency": "Maine DEP",
-   "name": "Maine DEP",
+   "name": "Maine DEP (annual CSO Status Report)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -332,7 +332,7 @@
    "note": "DEP annual CSO Status Report (yearly gallons and event-days per permittee). Voluntary: the report is not required by statute ('to inform ... the general public'); the data behind it are required by Ch. 570 §6-7 and the permits. Published each June or July. https://www.maine.gov/dep/publications/documents/legislative%20reports/Maine%20CSO%202025%20Status%20Report.pdf answered 403 to the project user agent on 2026-11-03. Covers: me-auburn-sd, me-cape-elizabeth-ottawa-rd, me-bangor, me-bath, me-belfast, me-biddeford, me-brewer, me-calais, me-gardiner, me-lewiston, me-old-town, me-portland-city, me-rockland, me-saco, me-south-portland, me-gaud, me-lacwa, me-mechanic-falls-sd, me-pwd, me-bar-harbor-hulls-cove, me-bar-harbor-main, me-bucksport, me-hampden, me-machias, me-madawaska, me-milford, me-orono, me-randolph, me-skowhegan, me-winslow, me-westbrook, me-winterport. (research/me/report.md §2.1-2.2)",
    "checked": "2026-11-03",
    "feed_source_id": "me-dep-cso-annual",
-   "noun": "Data feed",
+   "noun": "Annual CSO Status Report",
    "sources": [
     "me-dep-cso-status-report"
    ],
@@ -499,7 +499,7 @@
    "state": "ME",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -514,7 +514,7 @@
    "note": "EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. . Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
    "feed_source_id": "echo-sewer-overflow",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],

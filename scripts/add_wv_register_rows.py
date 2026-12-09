@@ -58,7 +58,7 @@ AGENCY = [
      "name": "West Virginia DEP (algal bloom advisory map)", "channel_kind": "feed",
      "urls": ["https://tagis.dep.wv.gov/arcgis/rest/services/webMercator/algae_advisories/MapServer"], "method": "json",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "wv-dep-hab-advisories", "publishes": "status", "noun": "Data feed",
+     "feed_source_id": "wv-dep-hab-advisories", "publishes": "status", "noun": "Algal bloom advisory map",
      "note": ("DEP's map of algal bloom advisories (points, stream segments and lake areas, with the advisory text and the "
               "day the bloom was observed): read by the wv-dep-hab-advisories feed; empty on 2026-11-14. Blooms, not "
               "sewage. Voluntary."),
@@ -75,17 +75,17 @@ AGENCY = [
      "urls": ["https://echo.epa.gov/trends/loading-tool/water-pollution-search"], "method": "json", "legal_basis":
      "WV/NPDES permits: monthly discharge monitoring reports (40 CFR 122.41(l)(4))", "basis_kind": "permit",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": "wv-echo-dmr-cso",
-     "publishes": "results", "noun": "Data feed",
+     "publishes": "results", "noun": "Discharge monitoring reports",
      "note": ("The operators' monthly reports to DEP, published by EPA weeks after the month: of the 61 permits with an "
               "open combined sewer outlet, two report a line at an outlet (Princeton and Beckley, flow at outlet C002); "
               "none reports a number of overflows, hours or volume (2026-11-14)."),
      "sources": ["wv-echo-dmr-cso"]},
     {"id": "wv-dep-npdes-outlets", "agency": "West Virginia Department of Environmental Protection",
-     "name": "West Virginia DEP (NPDES Outlets layer)", "channel_kind": "feed",
+     "name": "West Virginia DEP (NPDES outlets map)", "channel_kind": "feed",
      "urls": ["https://tagis.dep.wv.gov/arcgis/rest/services/WVDEP_enterprise/water_resources/MapServer/24"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "wv-dep-npdes-outlets", "publishes": "documents",
-     "records": False, "noun": "Data feed",
+     "records": False, "noun": "NPDES outlets map",
      "note": ("DEP's permitted outlets, read for the combined sewer outlets only (792 on 62 permits, 519 open on 2026-11-"
               "14): where each outlet is and the stream it reaches, not when it discharges."),
      "sources": ["wv-dep-npdes-outlets"]},
@@ -106,9 +106,10 @@ AGENCY = [
               "reports; it timed out on 2026-11-09. Not verified in the research as a route to discharge reports."),
      "sources": ["wv-dep-ess-public-query", "wv-dep-erule-ess"]},
     {"id": "wv-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (sewer overflow and bypass tables)", "channel_kind": "feed",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "none_found", "publishes": "none", "records": False,
+     "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables hold no West Virginia report (current and all-versions "
               "extracts of 2026-11-14): DEP's own electronic system sends none there. No web channel found."),
      "sources": ["wv-dep-erule-ess"]},

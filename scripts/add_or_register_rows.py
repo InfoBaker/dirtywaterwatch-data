@@ -70,7 +70,7 @@ def public_notice(op: dict) -> dict:
     if oid == "or-portland-bes":
         return base(**common, channel_kind="feed", urls=["https://www.portland.gov/bes/news/rss"], method="rss",
                     monitored=False, unmonitored_reason="feed_ingested", feed_source_id=PORTLAND_FEED,
-                    publishes="notices", noun="Data feed",
+                    publishes="notices", noun="CSO advisories",
                     signup_url="https://public.govdelivery.com/accounts/ORPORTLAND_ENT/signup/39493",
                     authority="City of Portland Environmental Services",
                     note=("Portland Environmental Services publishes a CSO Advisory for each combined sewer overflow "
@@ -126,7 +126,7 @@ AGENCY = [
      "urls": ["https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/all_spills_Aug1_2013_Mar27_2025_pts/"
               "FeatureServer/1"], "method": "json", "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": "or-deq-oers-spills-2013-2025",
-     "publishes": "notices", "noun": "Data feed",
+     "publishes": "notices", "noun": "Spills reported to OERS, 2013 to March 2025",
      "note": ("A frozen ArcGIS layer of every spill reported to OERS and verified by DEQ, 2013-07-24 to 2025-03-27: "
               "2,371 sewage spills with DEQ's point, the report date and time and gallons. Read as an archive; the "
               "layer's edits are checked each refresh. No successor found. (research/or/sources.json)"),
@@ -136,7 +136,7 @@ AGENCY = [
      "urls": ["https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/HABs_Advisories_(Points)/FeatureServer/0"],
      "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "or-oha-hab-advisories", "publishes": "notices",
-     "noun": "Data feed",
+     "noun": "Cyanobacteria recreational use advisories",
      "note": ("OHA's advisories and precautions for cyanobacteria blooms, with the issue date and a point: 39 of 64 "
               "rows on 2026-11-07 (5 Advisory, 34 Precaution). Read every refresh through the generic block; blooms, "
               "not sewage. (research/or/sources.json)"),
@@ -146,7 +146,7 @@ AGENCY = [
      "urls": ["https://www.oregon.gov/oha/PH/HEALTHYENVIRONMENTS/RECREATION/BEACHWATERQUALITY/Pages/status.aspx"],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "or-oha-beach-monitoring", "publishes": "status",
-     "noun": "Data feed",
+     "noun": "Current beach conditions",
      "signup_url": "https://public.govdelivery.com/accounts/ORHA/subscriber/new?topic_id=ORHA_190",
      "note": ("A table per coast (County, Beach, Status) with OPEN, ADVISORY, SEWAGE ('Sewage spills or major pollution "
               "events occurred. Avoid swimming or water contact.') and NO MONITORING; mid-May to mid-September. 'The "

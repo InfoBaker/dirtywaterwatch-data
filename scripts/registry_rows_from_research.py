@@ -82,6 +82,11 @@ HOMEPAGES = {
     "ut-dwq-recreational-advisories": "https://deq.utah.gov/water-quality/recreational-water-quality-home",
     "wv-dep-npdes-outlets": "https://dep.wv.gov/Data/Pages/default.aspx",
     "la-baton-rouge-quarterly-reports": "https://brprojects.com/baton-rouge-sso-program/program-overview/regulatory-information/",
+    # 2026-12-09: three rows a feed row named that had never been written; each takes its feed row's homepage (a
+    # report for one beach, an operator's PDF and a map service are no place to start)
+    "fed-beacon2-beach-actions-reports": "https://beacon.epa.gov/ords/beacon2/r/beacon_apex/beacon2/",
+    "oh-sso-annual-reports": "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/",
+    "wi-wdnr-beach-health": "https://apps.dnr.wi.gov/beachhealth/",
 }
 
 

@@ -228,7 +228,7 @@
 #                  Puerto Rico: echo_sewer_overflow_events (EPA's overflow tables, PR permits: PRASA's reports, the only dated record;
 #                  Atlantic Standard Time all year) and pr_drna_beaches (DRNA's weekly beach notices, WordPress JSON: the beaches over the
 #                  enterococci value, one advisory per run of notices; its state file data/build/pr-drna-beach-notices-state.json)
-#                  Colorado: co_cdphe_toxic_algae (CDPHE's toxic algae status sheet: algal-bloom advisories by water)
+#                  Colorado: co_cdphe_toxic_algae (CDPHE's toxic algae conditions by water: algal-bloom advisories)
 #                  and co_official_notices (a reviewed set of official notices: CPW's John Martin advisory after the
 #                  Pueblo spill, NPS's Blue Mesa release, Barr Lake's red alert; the state publishes no spill list)
 #                  Montana: mt_deq_hab_map (DEQ's harmful algal bloom map layer: bloom advisories with DEQ's issue

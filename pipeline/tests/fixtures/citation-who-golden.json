@@ -1,5 +1,5 @@
 {
- "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, and two West Virginia names whose subject its authority lacks.",
+ "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, two West Virginia names whose subject its authority lacked, and each feed whose citation the second name pass of 2026-12-09 changed, with its authority and name before and after that pass (one authority per feed, the one most of its records carry, and Jackson's bypass reports), and each feed whose authority the fix round of that pass rid of a medium word (page, table, dashboard), with its authority and name before and after (Vermont's operator public alerts beside its reviewed incident reports).",
  "rule": "citedWho(authority, name), site/src/lib/citation-who.ts",
  "site_commit": "e3ba776c",
  "cases": [
@@ -326,6 +326,276 @@
    "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)",
    "name": "EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection",
    "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month) via EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection"
+  },
+  {
+   "case": "ar-deq-hab-advisories, its citation before the second name pass",
+   "authority": "Arkansas Division of Environmental Quality (harmful algal bloom advisories)",
+   "name": "Arkansas DEQ harmful algal bloom advisories (current table and archive)",
+   "cited": "Arkansas Division of Environmental Quality via Arkansas DEQ harmful algal bloom advisories (current table and archive)"
+  },
+  {
+   "case": "ar-deq-hab-advisories, its citation after the second name pass",
+   "authority": "Arkansas Division of Environmental Quality (harmful algal bloom advisories)",
+   "name": "Arkansas Division of Environmental Quality harmful algal bloom advisories",
+   "cited": "Arkansas Division of Environmental Quality (harmful algal bloom advisories)"
+  },
+  {
+   "case": "co-cdphe-toxic-algae, its citation after the second name pass",
+   "authority": "Colorado Department of Public Health and Environment (toxic algae conditions by water)",
+   "name": "Colorado Department of Public Health and Environment toxic algae conditions by water",
+   "cited": "Colorado Department of Public Health and Environment (toxic algae conditions by water)"
+  },
+  {
+   "case": "il-mwrd-lake-michigan-reversals, its citation before the second name pass",
+   "authority": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)",
+   "name": "MWRD Lake Michigan reversals table (1985 to present)",
+   "cited": "Metropolitan Water Reclamation District of Greater Chicago via MWRD Lake Michigan reversals table (1985 to present)"
+  },
+  {
+   "case": "il-mwrd-lake-michigan-reversals, its citation after the second name pass",
+   "authority": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)",
+   "name": "Metropolitan Water Reclamation District of Greater Chicago reversals to Lake Michigan",
+   "cited": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)"
+  },
+  {
+   "case": "ms-jxn-sewer-quarterly, its citation before the second name pass",
+   "authority": "JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, SSO tables)",
+   "name": "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables",
+   "cited": "JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, SSO tables) via JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables"
+  },
+  {
+   "case": "ms-jxn-sewer-quarterly, its citation after the second name pass",
+   "authority": "JXN Water (City of Jackson), quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, SSO tables)",
+   "name": "JXN Water (City of Jackson) quarterly sewer reports to the court",
+   "cited": "JXN Water (City of Jackson), quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, SSO tables)"
+  },
+  {
+   "case": "ms-jxn-sewer-quarterly (bypass), its citation before the second name pass",
+   "authority": "JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, prohibited bypass tables)",
+   "name": "JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables",
+   "cited": "JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, prohibited bypass tables) via JXN Water (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables"
+  },
+  {
+   "case": "ms-jxn-sewer-quarterly (bypass), its citation after the second name pass",
+   "authority": "JXN Water (City of Jackson), quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, prohibited bypass tables)",
+   "name": "JXN Water (City of Jackson) quarterly sewer reports to the court",
+   "cited": "JXN Water (City of Jackson), quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix A, prohibited bypass tables)"
+  },
+  {
+   "case": "nj-hab, its citation before the second name pass",
+   "authority": "NJDEP Harmful Algal Bloom Program (Division of Water Monitoring, Standards and Pesticide Control)",
+   "name": "New Jersey Department of Environmental Protection Harmful Algal Bloom Dashboard",
+   "cited": "NJDEP Harmful Algal Bloom Program (Division of Water Monitoring, Standards and Pesticide Control) via New Jersey Department of Environmental Protection Harmful Algal Bloom Dashboard"
+  },
+  {
+   "case": "nj-hab, its citation after the second name pass",
+   "authority": "NJDEP Harmful Algal Bloom Program (Division of Water Monitoring, Standards and Pesticide Control)",
+   "name": "New Jersey Department of Environmental Protection Harmful Algal Bloom Program",
+   "cited": "NJDEP Harmful Algal Bloom Program (Division of Water Monitoring, Standards and Pesticide Control)"
+  },
+  {
+   "case": "nv-state-parks-hab, its citation before the second name pass",
+   "authority": "Nevada Division of State Parks (HAB advisories)",
+   "name": "Nevada State Parks HAB advisory page",
+   "cited": "Nevada Division of State Parks via Nevada State Parks HAB advisory page"
+  },
+  {
+   "case": "nv-state-parks-hab, its citation after the second name pass",
+   "authority": "Nevada Division of State Parks (HAB advisories)",
+   "name": "Nevada Division of State Parks HAB advisories",
+   "cited": "Nevada Division of State Parks (HAB advisories)"
+  },
+  {
+   "case": "oh-bowling-green-cso-events, its citation before the second name pass",
+   "authority": "City of Bowling Green, CSO events",
+   "name": "Bowling Green CSO Events yearly reporting table",
+   "cited": "City of Bowling Green, CSO events via Bowling Green CSO Events yearly reporting table"
+  },
+  {
+   "case": "oh-bowling-green-cso-events, its citation after the second name pass",
+   "authority": "City of Bowling Green, CSO events",
+   "name": "City of Bowling Green CSO events",
+   "cited": "City of Bowling Green, CSO events"
+  },
+  {
+   "case": "pa-erie-beaches, its citation after the second name pass",
+   "authority": "Erie County Department of Health (beach and harmful algal bloom advisory map)",
+   "name": "Erie County Department of Health beach and harmful algal bloom advisory map",
+   "cited": "Erie County Department of Health (beach and harmful algal bloom advisory map)"
+  },
+  {
+   "case": "ri-ridem-shellfish-closure-page, its citation before the second name pass",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "name": "RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures (status table)",
+   "cited": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program via RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures (status table)"
+  },
+  {
+   "case": "ri-ridem-shellfish-closure-page, its citation after the second name pass",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "name": "RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures",
+   "cited": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program via RIDEM Pollution-Related Conditional Area and Emergency Shellfish Closures"
+  },
+  {
+   "case": "sc-des-hab, its citation before the second name pass",
+   "authority": "South Carolina Department of Environmental Services, Harmful Algal Bloom Monitoring",
+   "name": "South Carolina DES Harmful Algal Bloom Monitoring: bloom delineations and the watches and advisories table",
+   "cited": "South Carolina Department of Environmental Services, Harmful Algal Bloom Monitoring via South Carolina DES Harmful Algal Bloom Monitoring: bloom delineations and the watches and advisories table"
+  },
+  {
+   "case": "sc-des-hab, its citation after the second name pass",
+   "authority": "South Carolina Department of Environmental Services, Harmful Algal Bloom Monitoring",
+   "name": "South Carolina Department of Environmental Services Harmful Algal Bloom Monitoring",
+   "cited": "South Carolina Department of Environmental Services, Harmful Algal Bloom Monitoring"
+  },
+  {
+   "case": "tn-tdec-hab-advisory-status, its citation before the second name pass",
+   "authority": "Tennessee Department of Environment and Conservation (HAB Advisory Status)",
+   "name": "Tennessee Department of Environment and Conservation HAB Advisory Status (Tennessee HAB Dashboard)",
+   "cited": "Tennessee Department of Environment and Conservation via Tennessee Department of Environment and Conservation HAB Advisory Status (Tennessee HAB Dashboard)"
+  },
+  {
+   "case": "tn-tdec-hab-advisory-status, its citation after the second name pass",
+   "authority": "Tennessee Department of Environment and Conservation (HAB Advisory Status)",
+   "name": "Tennessee Department of Environment and Conservation HAB Advisory Status",
+   "cited": "Tennessee Department of Environment and Conservation (HAB Advisory Status)"
+  },
+  {
+   "case": "tx-dshs-shellfish-harvest-status, its citation before the second name pass",
+   "authority": "Texas Department of State Health Services (DSHS), Seafood and Aquatic Life Group",
+   "name": "Texas DSHS Status of Shellfish Harvesting Areas (status table)",
+   "cited": "Texas Department of State Health Services, Seafood and Aquatic Life Group via Texas DSHS Status of Shellfish Harvesting Areas (status table)"
+  },
+  {
+   "case": "tx-dshs-shellfish-harvest-status, its citation after the second name pass",
+   "authority": "Texas Department of State Health Services (DSHS), Seafood and Aquatic Life Group",
+   "name": "Texas DSHS Status of Shellfish Harvesting Areas",
+   "cited": "Texas Department of State Health Services, Seafood and Aquatic Life Group via Texas DSHS Status of Shellfish Harvesting Areas"
+  },
+  {
+   "case": "vt-dec, its citation before the second name pass",
+   "authority": "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+   "cited": "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page"
+  },
+  {
+   "case": "vt-dec, its citation after the second name pass",
+   "authority": "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts)",
+   "cited": "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
+  },
+  {
+   "case": "wa-ecology-sewage-spills, its citation before the second name pass",
+   "authority": "Washington State Department of Ecology (sewage spill list, RCW 90.48.636)",
+   "name": "Washington Ecology Sewage Spills list (RCW 90.48.636 public website)",
+   "cited": "Washington State Department of Ecology via Washington Ecology Sewage Spills list (RCW 90.48.636 public website)"
+  },
+  {
+   "case": "wa-ecology-sewage-spills, its citation after the second name pass",
+   "authority": "Washington State Department of Ecology (sewage spill list, RCW 90.48.636)",
+   "name": "Washington State Department of Ecology sewage spill list (RCW 90.48.636)",
+   "cited": "Washington State Department of Ecology (sewage spill list, RCW 90.48.636)"
+  },
+  {
+   "case": "wv-echo-dmr-cso, its citation after the second name pass",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report of flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection; published weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report of flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection; published weeks after the month)"
+  },
+  {
+   "case": "ri-dem-cyano, its citation before the second name pass",
+   "authority": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)",
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+   "cited": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)"
+  },
+  {
+   "case": "ri-dem-cyano, its citation after the second name pass",
+   "authority": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)",
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories",
+   "cited": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"
+  },
+  {
+   "case": "pa-doh-habs, its citation before the fix round of the second name pass",
+   "authority": "Pennsylvania Department of Health HAB dashboard",
+   "name": "Pennsylvania Department of Health Harmful Algal Bloom Dashboard",
+   "cited": "Pennsylvania Department of Health HAB dashboard"
+  },
+  {
+   "case": "pa-doh-habs, its citation after the fix round of the second name pass",
+   "authority": "Pennsylvania Department of Health (harmful algal blooms)",
+   "name": "Pennsylvania Department of Health harmful algal blooms",
+   "cited": "Pennsylvania Department of Health (harmful algal blooms)"
+  },
+  {
+   "case": "ca-sd-regional-board-ibwc-spills, its citation before the fix round of the second name pass",
+   "authority": "San Diego Regional Water Quality Control Board (table of events USIBWC reported)",
+   "name": "San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico",
+   "cited": "San Diego Regional Water Quality Control Board (table of events USIBWC reported) via San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico"
+  },
+  {
+   "case": "ca-sd-regional-board-ibwc-spills, its citation after the fix round of the second name pass",
+   "authority": "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)",
+   "name": "San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico",
+   "cited": "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)"
+  },
+  {
+   "case": "id-deq-cyanohab-risk-table, its citation before the fix round of the second name pass",
+   "authority": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data Table)",
+   "name": "Idaho DEQ CyanoHAB Risk Data Table",
+   "cited": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data Table)"
+  },
+  {
+   "case": "id-deq-cyanohab-risk-table, its citation after the fix round of the second name pass",
+   "authority": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)",
+   "name": "Idaho Department of Environmental Quality CyanoHAB Risk Data",
+   "cited": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)"
+  },
+  {
+   "case": "il-mwrd-lake-michigan-reversals, its citation after the fix round of the second name pass",
+   "authority": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)",
+   "name": "Metropolitan Water Reclamation District of Greater Chicago reversals to Lake Michigan",
+   "cited": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)"
+  },
+  {
+   "case": "ma-somerville-cso-table, its citation before the fix round of the second name pass",
+   "authority": "City of Somerville, CSO discharge table",
+   "name": "City of Somerville CSO discharge table",
+   "cited": "City of Somerville, CSO discharge table"
+  },
+  {
+   "case": "ma-somerville-cso-table, its citation after the fix round of the second name pass",
+   "authority": "City of Somerville (CSO discharges)",
+   "name": "City of Somerville CSO discharges",
+   "cited": "City of Somerville (CSO discharges)"
+  },
+  {
+   "case": "nj-ccmua-cso-status, its citation before the fix round of the second name pass",
+   "authority": "Camden County Municipal Utilities Authority, CSO Status page",
+   "name": "Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)",
+   "cited": "Camden County Municipal Utilities Authority, CSO Status page via Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)"
+  },
+  {
+   "case": "nj-ccmua-cso-status, its citation after the fix round of the second name pass",
+   "authority": "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)",
+   "name": "Camden County Municipal Utilities Authority CSO Status (outfall 040A, 32nd Street)",
+   "cited": "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)"
+  },
+  {
+   "case": "vt-dec, a reviewed incident report's citation after the fix round of the second name pass",
+   "authority": "Rutland (incident report filed with VT DEC; reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts)",
+   "cited": "Rutland (incident report filed with VT DEC; reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
+  },
+  {
+   "case": "vt-dec, an operator public alert's citation before the fix round of the second name pass",
+   "authority": "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+   "cited": "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page"
+  },
+  {
+   "case": "vt-dec, an operator public alert's citation after the fix round of the second name pass",
+   "authority": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts)",
+   "cited": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
   }
  ]
 }

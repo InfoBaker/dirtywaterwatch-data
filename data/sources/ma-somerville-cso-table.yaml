@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-somerville-cso-table"
-name: "City of Somerville CSO discharge table"
+name: "City of Somerville CSO discharges"
 url: "https://www.somervillema.gov/cso"
 homepage: "https://www.somervillema.gov/cso"
 kind: "html"

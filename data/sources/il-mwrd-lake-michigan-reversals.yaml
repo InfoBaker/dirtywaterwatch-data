@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "il-mwrd-lake-michigan-reversals"
-name: "MWRD Lake Michigan reversals table (1985 to present)"
+name: "Metropolitan Water Reclamation District of Greater Chicago reversals to Lake Michigan"
 url: "https://mwrd.org/files/rdrct/Lake_Michigan_Reversals.pdf"
 homepage: "https://mwrd.org/community-action/you-can-help-prevent-flooding-and-protect-water-quality/combined-sewer-overflow-notification"
 kind: "pdf"

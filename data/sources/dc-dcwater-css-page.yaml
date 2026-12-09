@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "dc-dcwater-css-page"
-name: "DC Water Combined Sewer System page (CSO information website required by permit)"
+name: "DC Water Combined Sewer System (CSO information required by permit)"
 url: "https://www.dcwater.com/about-dc-water/what-we-do/wastewater-collection/css"
 homepage: "https://www.dcwater.com/about-dc-water/what-we-do/wastewater-collection/css"
 kind: "html"

@@ -24,6 +24,11 @@ Only names change here (and the chart label and note that called the Narraganset
 record, event id, dedupe key, record hash or placement key reads a registry row's name. Each renamed row is held to
 the row main had before the renaming (tests/fixtures/renamed-rows-at-5d7b3b13.json): every other field, and the text
 without its name line.
+
+The same day's second pass (tests/test_registry_names_2.py) renamed two of these rows again (SUPERSEDED: Colorado's
+for what its sheet holds, West Virginia's with its subject) and changed three feeds' authority text (Colorado, West
+Virginia, Erie's beaches). Their claims here are history, held against the names and authorities they had after this
+pass (PASS1_AUTHORITY, RENAMED's after); the second pass pins what they are now.
 """
 from __future__ import annotations
 
@@ -42,7 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from build import charts as C  # noqa: E402
 from build import status as S  # noqa: E402
 from export import csv as CSV  # noqa: E402
-from ingest import (co_cdphe_toxic_algae, echo_dmr_cso_states, echo_sewer_overflow_events,  # noqa: E402
+from ingest import (echo_dmr_cso_states, echo_sewer_overflow_events,  # noqa: E402
                     in_echo_cso_monthly, me_healthy_beaches, mo_dnr_concerns, nd_deq_hab_listings, ny_sprtk,
                     oh_avon_lake_cso, oh_fremont_cso, ri_nbc, ri_ridoh_beaches, wv_echo_cso_monthly)
 from tests.test_source_public_names import technical  # noqa: E402
@@ -331,6 +336,17 @@ RENAMED = {
         "Texas Commission on Environmental Quality Sanitary Sewer Overflows", "repeat"),
 }
 
+# renamed again by the second pass (tests/test_registry_names_2.py pins their names now)
+SUPERSEDED = {"co-cdphe-toxic-algae", "wv-echo-dmr-cso"}
+# the authorities this pass's citations were built from, where the second pass changed them (their ingesters' constants
+# say the new text now); and the feeds whose citations the second pass pins now
+PASS1_AUTHORITY = {
+    "co-cdphe-toxic-algae": "Colorado Department of Public Health and Environment (toxic algae status sheet)",
+    "wv-echo-dmr-cso": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; "
+                       "published weeks after the month)",
+}
+CITED_SUPERSEDED = {"co-cdphe-toxic-algae", "wv-echo-dmr-cso", "pa-erie-beaches"}
+
 # the rows of one source, a feed's own row and the research row it reads: one name between them
 ONE_NAME = [
     ("ny-dec-sprtk-web", "ny-dec-sprtk-page-recent-alerts"),
@@ -353,10 +369,13 @@ def label(registry: dict, feed: str, meta: dict | None = None) -> str:
 @pytest.mark.parametrize("rid", sorted(RENAMED))
 def test_each_row_reads_as_the_agency_names_its_product(registry, rid):
     before, after, why = RENAMED[rid]
-    assert registry[rid]["name"] == after
-    assert technical(after) == []
+    if rid in SUPERSEDED:                                # renamed again: a public name still, not this pass's
+        assert registry[rid]["name"] != after and technical(registry[rid]["name"], rid) == []
+    else:
+        assert registry[rid]["name"] == after
+    assert technical(after, rid) == []
     if why == "words":
-        assert technical(before), before                 # the rule finds what the old name said
+        assert technical(before, rid), before                 # the rule finds what the old name said
 
 
 # each renamed row as data main had it before the renaming (5d7b3b13): its name, its other fields, its text's hash
@@ -379,7 +398,7 @@ def test_only_the_name_line_of_each_renamed_row_changed(rid):
     was = AT_MAIN["rows"][rid]
     text = (ROOT / "data" / "sources" / f"{rid}.yaml").read_text()
     row = yaml.safe_load(text)
-    assert was["name"] == RENAMED[rid][0] and row["name"] == RENAMED[rid][1]
+    assert was["name"] == RENAMED[rid][0] and (row["name"] == RENAMED[rid][1] or rid in SUPERSEDED)
     assert {k: v for k, v in row.items() if k != "name"} == was["fields"]
     assert hashlib.sha256(_without_name_line(text).encode()).hexdigest() == was["text_sha256"]
 
@@ -446,18 +465,18 @@ CITED = {
     "in-echo-dmr-cso": ({}, in_echo_cso_monthly.AUTHORITY,
                         f"{in_echo_cso_monthly.AUTHORITY} via EPA ECHO discharge monitoring reports: Indiana combined "
                         "sewer outfalls' monthly totals (events, hours, million gallons)", in_echo_cso_monthly.AUTHORITY),
-    "wv-echo-dmr-cso": ({}, wv_echo_cso_monthly.AUTHORITY,
-                        f"{wv_echo_cso_monthly.AUTHORITY} via EPA ECHO discharge monitoring reports: monthly flow at "
-                        "West Virginia combined sewer outlets", wv_echo_cso_monthly.AUTHORITY),
+    "wv-echo-dmr-cso": ({}, PASS1_AUTHORITY["wv-echo-dmr-cso"],
+                        f"{PASS1_AUTHORITY['wv-echo-dmr-cso']} via EPA ECHO discharge monitoring reports: monthly flow "
+                        "at West Virginia combined sewer outlets", PASS1_AUTHORITY["wv-echo-dmr-cso"]),
     # renamed for a format word; the new name is one the authority says in full
     "echo-sewer-overflow": ({"registry_ids": ["fed-echo-sewer-overflow-bypass-events"]},
                             echo_sewer_overflow_events.AUTHORITY,
                             f"{echo_sewer_overflow_events.AUTHORITY} via ECHO NPDES Sewer Overflow and Bypass Event "
                             "Dataset", echo_sewer_overflow_events.AUTHORITY),
-    "co-cdphe-toxic-algae": ({}, co_cdphe_toxic_algae.AUTHORITY,
+    "co-cdphe-toxic-algae": ({}, PASS1_AUTHORITY["co-cdphe-toxic-algae"],
                              "Colorado Department of Public Health and Environment via Colorado Department of Public "
                              "Health and Environment toxic algae status sheet: algal-bloom advisories by water",
-                             co_cdphe_toxic_algae.AUTHORITY),
+                             PASS1_AUTHORITY["co-cdphe-toxic-algae"]),
     "mo-dnr-concern-reports": ({}, mo_dnr_concerns.AUTHORITY + " (the Department's finding)",
                                mo_dnr_concerns.AUTHORITY + " (the Department's finding) via Missouri DNR Water "
                                "Pollution Control concern reports (monthly PDFs)",
@@ -489,9 +508,10 @@ FIRST_ROW = {"ri-nbc": "ri-nbc-cso-api-pins", "me-healthy-beaches": "me-mhb-geoj
              "echo-sewer-overflow": "fed-echo-sewer-overflow-bypass-events"}
 
 
-def old_label(feed: str) -> str:
-    """The site's label from the name the feed's first row had: asides of more than four words cut."""
-    name = CSV.public_text(RENAMED[FIRST_ROW.get(feed, feed)][0])
+def old_label(feed: str, which: int = 0) -> str:
+    """The site's label from the name the feed's first row had (which=1: the name this pass gave it): asides of more
+    than four words cut."""
+    name = CSV.public_text(RENAMED[FIRST_ROW.get(feed, feed)][which])
     return CSV._ASIDE.sub(lambda m: "" if len(m.group(1).split()) > 4 else m.group(0), name).strip()
 
 
@@ -503,14 +523,16 @@ def test_texas_authority_is_the_one_its_records_carry():
 def test_each_citation_names_the_source_once(registry, feed):
     meta, who, before, after = CITED[feed]
     who = CSV.public_text(who)
+    # a feed the second pass changed is held to the name this pass gave it (tests/test_registry_names_2.py: now)
+    named = old_label(feed, 1) if feed in CITED_SUPERSEDED else label(registry, feed, meta)
     assert cited_who(who, old_label(feed)) == before
-    assert cited_who(who, label(registry, feed, meta)) == after
+    assert cited_who(who, named) == after
     if " via " not in after:
-        assert says_every_word(label(registry, feed, meta), who)   # the authority says the whole name
+        assert says_every_word(named, who)                          # the authority says the whole name
     # each pinned citation is a golden case: what the site's rule gave for it, and what the site can run again
     golden = {(c["authority"], c["name"]): c["cited"] for c in GOLDEN["cases"]}
     assert golden.get((who, old_label(feed))) == before
-    assert golden.get((who, label(registry, feed, meta))) == after
+    assert golden.get((who, named)) == after
 
 
 # West Virginia: names with its subject, flow at combined sewer outlets, as the other state DMR names carry theirs
@@ -524,19 +546,20 @@ WV_SUBJECT = [
 
 @pytest.mark.parametrize("name", WV_SUBJECT)
 def test_west_virginias_subject_would_name_the_reports_twice(registry, name):
-    """Its records' authority ("... monthly report to West Virginia DEP; ...") lacks the subject's words, so a name
-    with them keeps the via clause and prints "EPA ECHO discharge monitoring reports" twice. The authority is a
-    record_hash input and is not changed here; the name says what the authority says, the department spelled out."""
-    who = CSV.public_text(wv_echo_cso_monthly.AUTHORITY)
+    """Its records' authority as this pass found it ("... monthly report to West Virginia DEP; ...") lacked the
+    subject's words, so a name with them kept the via clause and printed "EPA ECHO discharge monitoring reports" twice;
+    this pass's name said what that authority said. The second pass gave the authority the subject, and the name with
+    it (tests/test_registry_names_2.py)."""
+    who = CSV.public_text(PASS1_AUTHORITY["wv-echo-dmr-cso"])
     cited = cited_who(who, name)
     assert cited == f"{who} via {name}" and cited.count("EPA ECHO discharge monitoring reports") == 2
     assert {"authority": who, "name": name, "cited": cited} in [
         {k: c[k] for k in ("authority", "name", "cited")} for c in GOLDEN["cases"]]
-    named = label(registry, "wv-echo-dmr-cso")
-    assert named == RENAMED["wv-echo-dmr-cso"][1] and cited_who(who, named) == who
+    assert cited_who(who, RENAMED["wv-echo-dmr-cso"][1]) == who
+    assert wv_echo_cso_monthly.AUTHORITY != PASS1_AUTHORITY["wv-echo-dmr-cso"]
 
 
 def test_the_charts_name_the_alarm_map_as_the_site_does(registry):
     assert C.SOURCE_LABEL["ri-nbc"] == label(registry, "ri-nbc") == "Narragansett Bay Commission CSO Alarm Map"
     assert "feed" not in C.SOURCE_NOTES["ri-nbc"]["events"]
-    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n)} == {}
+    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n, sid)} == {}

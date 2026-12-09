@@ -879,7 +879,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "id-epa-echo-overflow-events",
-   "name": "EPA sewer overflow and bypass tables (Idaho)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -891,7 +891,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "EPA overflow tables",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "id-epa-sobe"
    ],

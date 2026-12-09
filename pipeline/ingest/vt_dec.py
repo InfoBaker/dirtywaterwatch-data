@@ -85,6 +85,17 @@ TABLES = {
     "body_GridViewSewageOverflowsOther": "reviewed",
     "body_GridViewSewageOverflowsAuthorized": "cso",
 }
+# a record's authority: the facility, then what it filed with DEC and where DEC's review stands (10 V.S.A. § 1295: the
+# operator files a public alert and an incident report, which DEC posts). Until 2026-12-09 each said "on the VT DEC
+# Sewage Overflows page", the medium; a record kept from an earlier read takes the current aside in merge
+ASIDES = {"alert": "(operator public alert filed with VT DEC; not yet reviewed by DEC)",
+          "pending": "(incident report filed with VT DEC; pending DEC review)",
+          "reviewed": "(incident report filed with VT DEC; reviewed by DEC)"}
+FORMER_ASIDES = {
+    "(operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)": ASIDES["alert"],
+    "(incident report on the VT DEC Sewage Overflows page; pending DEC review)": ASIDES["pending"],
+    "(incident report on the VT DEC Sewage Overflows page; reviewed by DEC)": ASIDES["reviewed"],
+}
 ADVICE = "Avoid swimming, wading, boating, or fishing after wastewater overflow, releases, or illicit discharges!"
 ADVICE_BASIS = ("VT DEC Notice of Untreated or Unpermitted Discharges page (advice); 10 V.S.A. § 1295(e) "
                 "and DEC: temporary signs kept posted 48 hours after the discharge has stopped")
@@ -413,7 +424,7 @@ class Normaliser:
             waterbody_text=water or None, water_slugs=slugs, water_match=wm,
             time_precision="minute" if rep else None,
             reported_at=_iso(rep), published_at=_iso(rep), fetched_at=self.fetched_at,
-            authority=f"{fac} (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)",
+            authority=f"{fac} {ASIDES['alert']}",
             advice_text=ADVICE, advice_window_hours=48, advice_window_basis=ADVICE_BASIS,
             source_url=URL, raw=_scrub({**r, "_table": "Public Alerts", "_match_notes": notes or None}),
             parse_error=perr,
@@ -456,11 +467,11 @@ class Normaliser:
         if kind == "pending":
             rid = f"pending:{sub}"
             url = BASE + href if href else URL
-            auth = f"{fac} (incident report on the VT DEC Sewage Overflows page; pending DEC review)"
+            auth = f"{fac} {ASIDES['pending']}"
         else:
             rid = f"incident:{fid}"
             url = BASE + href if href else URL
-            auth = f"{fac} (incident report on the VT DEC Sewage Overflows page; reviewed by DEC)"
+            auth = f"{fac} {ASIDES['reviewed']}"
         raw = {**r, "_table": {"pending": "New Incident Reports (pending review)", "reviewed": "Incident Reports (reviewed)",
                                "cso": "Wet Weather CSO Incident Reports (reviewed)"}[kind],
                "_facility_url": BASE + fhref if fhref else None, "_match_notes": notes or None}
@@ -536,8 +547,21 @@ def _start_day(r: dict) -> str | None:
     return (r.get("started_at") or "")[:10] or None
 
 
+def relabel(rec: dict) -> dict:
+    """A kept record's authority with the current aside in place of a former one (FORMER_ASIDES); the facility's name
+    and any other label are left as written. The label is in no id; status.record_hash, the placement cache's key,
+    covers the whole record, so a relabel is one cache miss per record, never a new id."""
+    a = rec.get("authority")
+    for old, now in FORMER_ASIDES.items():
+        if isinstance(a, str) and a.endswith(old):
+            rec["authority"] = a[:-len(old)] + now
+            break
+    return rec
+
+
 def merge(prev: list[dict], new: list[dict], fetched_at: str | None = None) -> list[dict]:
-    """New records replace old ones by event_id; old records not re-fetched are kept (history).
+    """New records replace old ones by event_id; old records not re-fetched are kept (history), with the current
+    label (relabel).
 
     A pending report that is no longer on the page is kept until a reviewed report replaces it
     (same submission number, or same facility and start date) or PENDING_KEEP_DAYS pass after it
@@ -546,7 +570,7 @@ def merge(prev: list[dict], new: list[dict], fetched_at: str | None = None) -> l
     fetched_at = fetched_at or now_iso()
     now = datetime.fromisoformat(fetched_at.replace("Z", "+00:00"))
     new_ids = {r["event_id"] for r in new}
-    kept = [r for r in prev if r["event_id"] not in new_ids]
+    kept = [relabel(r) for r in prev if r["event_id"] not in new_ids]
     reviewed = [r for r in kept + new if r["source_record_id"].startswith("incident:")]
     reviewed_subs = {(r.get("raw") or {}).get("Submission Number") for r in reviewed} - {None, ""}
     reviewed_fac_day = {(norm(r.get("discharger_name") or ""), _start_day(r)) for r in reviewed if _start_day(r)}

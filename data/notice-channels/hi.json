@@ -96,7 +96,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "hi-doh-cwb-events-api",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Water quality advisories and events",
    "signup_url": "https://eha-cloud.doh.hawaii.gov/cwb/",
    "authority": "Hawaii Department of Health, Clean Water Branch",
    "note": "The Department's portal lists every advisory it issues (sewage spills, permit exceedances, Brown Water Advisories, beach advisories and retest notifications), open and closed, from one JSON endpoint: the newest 500 of 1,901 events on 2026-11-07 (Brown Water Advisory 279, Beach Notification 104, Beach Advisory 52, Sewage Spill 50, Permit Exceedance 15). Read every refresh by the feed. No terms or licence stated. The Department's practice; no rule requiring it was found. (research/hi/sources.json)",

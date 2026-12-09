@@ -52,7 +52,9 @@ from ingest import il_mwrd as M
 SOURCE_ID = "il-mwrd-lake-michigan-reversals"
 URL = "https://mwrd.org/files/rdrct/Lake_Michigan_Reversals.pdf"
 HASH_PATH = BUILD_DIR / "il-mwrd-lake-reversals-hash.json"
-AUTHORITY = "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)"
+# the District and the document's own title, "Reversals to Lake Michigan (1985 - Present)", so a citation is this label
+# alone (2026-12-09; it read "... table", the medium)
+AUTHORITY = "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)"
 COLUMNS = [("O'Brien Lock", r"O'?Brien\s+Lock"), ("CRCW", r"CRCW"), ("Wilmette", r"Wilmette"), ("Total", r"Total\s+Volume")]
 ROW = re.compile(r"^\s*(\d{4})\s+(None|\d{1,2}/\d{1,2}(?:\s*-\s*\d{1,2}/\d{1,2})?)\b(.*)$")
 NUM = re.compile(r"\d[\d,]*\.\d+|\d[\d,]*")

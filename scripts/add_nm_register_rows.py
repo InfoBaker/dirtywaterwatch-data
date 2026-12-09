@@ -58,9 +58,9 @@ Q_TRIBAL = ("NPDES permit {permit} (EPA {region}, tribal land): the 24-hour and 
             "122.41(l)(6), to EPA")
 AGENCY = [
     {"id": "nm-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": FEED, "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): the reports New Mexico's "
               "permittees file electronically with EPA, and the Navajo Nation's under its own permits. 2026-11-04 "
               "extract: 2 reports under New Mexico permits, both the Town of Taos's (2026), and 6 Navajo Nation "
@@ -91,7 +91,7 @@ AGENCY = [
     {"id": "nm-nmed-hab-mapper", "agency": "New Mexico Environment Department",
      "name": "New Mexico Environment Department (HABs Mapper)", "channel_kind": "feed", "urls": [HAB_PAGE],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": HAB_FEED, "publishes": "status", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": HAB_FEED, "publishes": "status", "noun": "HABs Mapper",
      "note": ("NMED's harmful algal bloom advisory map: each monitored lake or river station's latest result and its "
               "status (WATCH, WARNING or DANGER, or monitored with no advisory), read from the map's public layer "
               "(40 stations on 2026-11-07: 8 WATCH, 6 WARNING). Blooms, not sewage. Advisories follow NMED's HAB "

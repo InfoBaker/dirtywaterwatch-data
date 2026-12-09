@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mwra-cso-reporting"
-name: "MWRA CSO discharge reporting page"
+name: "MWRA CSO discharge reporting"
 url: "https://www.mwra.com/cso/cso_reporting.html"
 homepage: "https://www.mwra.com/cso/cso_reporting.html"
 kind: "html"

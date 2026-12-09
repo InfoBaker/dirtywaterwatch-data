@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nashua-cso-faq"
-name: "City of Nashua NH CSO page/FAQ"
+name: "City of Nashua CSO frequently asked questions"
 url: null
 homepage: null
 kind: "html"

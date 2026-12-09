@@ -189,7 +189,7 @@
    "state": "FL",
    "operator_id": null,
    "agency": "Sarasota County",
-   "name": "Sarasota County",
+   "name": "Sarasota County (sewer spill map)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -205,7 +205,7 @@
    "checked": "2026-11-04",
    "records": false,
    "every_hours": 24,
-   "noun": "Voluntary spill layer",
+   "noun": "Voluntary sewer spill map",
    "sources": [
     "fl-sarasota-abnormal-event"
    ],

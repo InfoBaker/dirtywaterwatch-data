@@ -67,7 +67,9 @@ TZ = ZoneInfo("America/New_York")
 HAB_ID = "pa-doh-habs"
 HAB_LAYER = "https://services1.arcgis.com/Nifc7wlHaBPig3Q3/arcgis/rest/services/HABS2018_2021_FIXED/FeatureServer/0"
 HAB_PAGE = "https://www.pa.gov/agencies/health/programs/environmental-health/habs-dashboard"
-HAB_AUTHORITY = "Pennsylvania Department of Health HAB dashboard"
+# the department and what it publishes, in its feed row's words, so a citation is this label alone (2026-12-09; it read
+# "HAB dashboard", the medium the levels are shown in)
+HAB_AUTHORITY = "Pennsylvania Department of Health (harmful algal blooms)"
 HAB_LEVELS = {"no hab issue detected": 0, "advisory (yellow)": 1, "avoid contact (red)": 2}
 HAB_DROP = {"Collector_ID"}   # identifies the person who took the sample
 HAB_NOTE = ("Response levels are the Department of Health's; its dashboard says thresholds are based on risks of "
@@ -78,7 +80,9 @@ BEACH_ID = "pa-erie-beaches"
 KML_URL = "https://www.google.com/maps/d/kml?mid=1B6FxSFxIGXX5z3R9mgjn3YHEck1ru5GM&forcekml=1"
 BEACH_PAGE = "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/"
 SHEET_CSV = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv"
-BEACH_AUTHORITY = "Erie County Department of Health beach monitoring"
+# the department and its map, as the feed row names it: a citation names the department once (2026-12-09; it read
+# "Erie County Department of Health beach monitoring via Erie County Department of Health beach and ... map")
+BEACH_AUTHORITY = "Erie County Department of Health (beach and harmful algal bloom advisory map)"
 ADVICE_YELLOW = ("A precautionary swimming advisory or a swimming advisory. Swimming is still permitted, but to reduce "
                  "the risk of illness, beach users are recommended to take precautions: avoid swallowing lake water; "
                  "parents should monitor children.")

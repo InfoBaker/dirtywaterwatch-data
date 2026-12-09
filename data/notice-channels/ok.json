@@ -2867,7 +2867,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ok-deq-npdes-dischargers-layer",
-   "name": "Oklahoma Department of Environmental Quality (NPDES Dischargers map layer)",
+   "name": "Oklahoma Department of Environmental Quality (NPDES Dischargers map)",
    "channel_kind": "shared_site",
    "urls": [
     "https://gis.deq.ok.gov/server/rest/services/WaterQWeb/MapServer/4"
@@ -3163,7 +3163,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "ok-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [],
    "method": null,
@@ -3177,7 +3177,8 @@
     "ok-epa-sobe"
    ],
    "note": "EPA's sewer overflow and bypass tables hold no Oklahoma report; their collection-system table lists one Oklahoma system, the Kickapoo plant's (OK0044733, tribal), with no report (extracts of 2026-11-13, read 2026-11-15, https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary). The state is not read from these tables.",
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "OK",
@@ -4541,7 +4542,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "ok-nps-chickasaw-bacteria",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Bathing beach monitoring results",
    "sources": [
     "ok-beaches"
    ],

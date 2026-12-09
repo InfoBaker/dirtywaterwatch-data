@@ -95,7 +95,9 @@ TZ = ZoneInfo(TZ_NAME)
 PERMIT = "MA0101982"
 DISCHARGER_ID = "ma-somerville"            # data/dischargers.json
 DISCHARGER = "City of Somerville"
-CREDIT = "City of Somerville, CSO discharge table"
+# the city and what it publishes, as the feed row names it; every record's authority (2026-12-09; it read "CSO
+# discharge table", the medium the discharges are listed in)
+CREDIT = "City of Somerville (CSO discharges)"
 PORTAL_SOURCE = "ma-massdep"
 STATE_PATH = BUILD_DIR / "ma-somerville-cso-table-state.json"
 SPEC = {"source_id": SOURCE_ID, "outfall_prefix": "SOM", "town": "SOMERVILLE"}      # ma_common.place's lookups

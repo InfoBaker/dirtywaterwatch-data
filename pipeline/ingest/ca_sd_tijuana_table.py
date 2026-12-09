@@ -84,7 +84,11 @@ SOURCE_ID = "ca-sd-regional-board-ibwc-spills"
 PAGE_URL = ("https://www.waterboards.ca.gov/sandiego/water_issues/programs/tijuana_river_valley_strategy/"
             "sewage_issue.html")
 STATE_FILE = BUILD_DIR / "ca-sd-tijuana-state.json"
-AUTHORITY = "San Diego Regional Water Quality Control Board (table of events USIBWC reported)"
+# the Board and its title for the events USIBWC reported to it, so a citation names the Board once and is this label
+# alone (2026-12-09; it read "(table of events USIBWC reported) via San Diego Water Board: ...", a medium and the Board
+# twice); a record kept from an earlier read takes it too (build)
+AUTHORITY = ("San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from "
+             "Mexico)")
 CREDIT = "San Diego Regional Water Quality Control Board, USIBWC Spill Events and Transboundary Flow Events table"
 TZ = "America/Los_Angeles"
 MIN_HOURS = 6
@@ -531,6 +535,7 @@ def build(rows: list[dict], fetched_at: str, prev_records: list[dict], placed: d
             continue
         raw = r.setdefault("raw", {})
         raw["_missing_from_table_since"] = raw.get("_missing_from_table_since") or fetched_at
+        r["authority"] = AUTHORITY          # the current label: a relabel is one placement-cache miss, never a new id
         records.append(r)
         kept += 1
     records.sort(key=lambda r: (r.get("started_at") or "", r["event_id"]), reverse=True)

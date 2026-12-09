@@ -1,4 +1,5 @@
-"""Colorado toxic algae status sheet -> algal-bloom advisories (source id co-cdphe-toxic-algae).
+"""Colorado toxic algae conditions by water (CDPHE's public sheet) -> algal-bloom advisories (source id
+co-cdphe-toxic-algae).
 
 Public-record policy: downloaded source text is retained, including published names, contacts and addresses.
 Structured event classification still uses the documented source fields. Requested removals apply at export.
@@ -67,7 +68,8 @@ SHEET = "1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ"
 URL = f"https://docs.google.com/spreadsheets/d/{SHEET}/export?format=csv"
 PAGE = f"https://docs.google.com/spreadsheets/d/{SHEET}"
 LANDING = "https://cdphe.colorado.gov/toxic-algae"
-AUTHORITY = "Colorado Department of Public Health and Environment (toxic algae status sheet)"
+# the citation names the source once: the feed row's name is these words (2026-12-09; "status sheet" named the medium)
+AUTHORITY = "Colorado Department of Public Health and Environment (toxic algae conditions by water)"
 TZ = "America/Denver"
 NONE = "no bloom reported"
 RANK = {"third party": 1, "caution": 2, "warning": 3}

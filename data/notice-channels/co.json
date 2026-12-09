@@ -484,11 +484,11 @@
    "monitored": true,
    "unmonitored_reason": null,
    "publishes": "link_only",
-   "link_text": "the toxic algae status sheet",
+   "link_text": "the list of toxic algae conditions by water",
    "records": false,
    "availability_only": true,
    "every_hours": 168,
-   "note": "CDPHE's toxic algae page, which links the status sheet (research, 2026-11-03). On 2026-11-14 the host answered 403 to the build's client, and to GitHub's runner on 2026-11-16 UTC; the row is watched so the refresh records when it answers.",
+   "note": "CDPHE's toxic algae page, which links its list of toxic algae conditions by water (research, 2026-11-03). On 2026-11-14 the host answered 403 to the build's client, and to GitHub's runner on 2026-11-16 UTC; the row is watched so the refresh records when it answers.",
    "sources": [
     "co-cdphe-toxic-algae-sheet"
    ],
@@ -501,7 +501,7 @@
    "permit": null,
    "checked": "2026-11-15",
    "id": "co-cdphe-toxic-algae-sheet",
-   "name": "Colorado Department of Public Health and Environment (toxic algae status sheet)",
+   "name": "Colorado Department of Public Health and Environment (toxic algae conditions by water)",
    "channel_kind": "feed",
    "urls": [
     "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv"
@@ -513,7 +513,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "co-cdphe-toxic-algae",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Toxic algae conditions by water",
    "note": "The public sheet of algal bloom conditions for selected waters (Caution, Warning, Third party, No bloom reported), a row added per change: 198 rows on 2026-11-15 for 129 waters, the last update dated 2026-09-09. Read by the co-cdphe-toxic-algae feed.",
    "sources": [
     "co-cdphe-toxic-algae-sheet"
@@ -3675,7 +3675,7 @@
    "permit": null,
    "checked": "2026-11-15",
    "id": "co-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -3689,7 +3689,7 @@
    "records": false,
    "availability_only": true,
    "every_hours": 168,
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass tables hold no Colorado report and no Colorado collection system: none in the current extract (files of 2026-11-13, 5,751 events, read 2026-11-15) nor in the all-versions extract (6,710 events, read 2026-11-14). Watched for Colorado rows.",
    "sources": [
     "co-epa-sobe"
@@ -4725,7 +4725,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "co-official-notices",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Selected official notices",
    "note": "Three official notices read as a reviewed set: CPW's water-contact advisory of August 30, 2026 for John Martin Reservoir after the Pueblo spill (about 4.2 million gallons of untreated sewage to the Arkansas River on August 26-27), NPS's Blue Mesa Reservoir toxic algae release of August 13, 2026 and Barr Lake State Park's red algae alert line (standing since August 3, 2026). Each page is re-read every run.",
    "sources": [
     "co-cdphe-press-releases",

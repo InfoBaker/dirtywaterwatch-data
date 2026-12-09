@@ -297,7 +297,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "nv-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [],
    "method": null,
@@ -311,7 +311,8 @@
     "nv-epa-sobe"
    ],
    "note": "EPA's sewer overflow and bypass tables hold no Nevada report and list no Nevada collection system (current and all-versions extracts of 2026-11-12, https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary); Nevada's permittees report to NDEP. Checked again at each state build; the state is not read from these tables.",
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "NV",
@@ -631,7 +632,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "nv-ose-hab-reports",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Harmful Algal Bloom reports",
    "sources": [
     "nv-ose-hab-reports"
    ],
@@ -680,7 +681,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "nv-state-parks-hab",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "HAB advisories",
    "sources": [
     "nv-state-parks-hab"
    ],

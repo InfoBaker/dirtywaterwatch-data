@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "oh-sso-annual-reports"
+name: "Ohio sewer operators' annual sanitary sewer overflow reports"
+url: "https://daytonohio.gov/DocumentCenter/View/2881/Annual-Sanitary-Sewer-Overflow-Report-2025---2026-Signed-PDF"
+homepage: "https://msdgc.org/programs/wet-weather-program-consent-decree/progress/"
+kind: "html"
+level: "municipal"
+# Notes (research/oh, status used, verified fetched, checked 2026-11-28): Read operator-posted dated
+#   tables through oh-operator-sso-reports. Per-operator coverage, missing attachments and
+#   unresolved scans are listed in data/reference/oh-sso-operators.json; no complete statewide
+#   census is claimed.
+# Access detail (research, quoted): Native annual tables and cumulative matrices; checked
+#   transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive
+#   source outages, missing links and shortened replacements.
+# Can fill: started_at, ended_at, time_precision, outfall_id, waterbody_text, volume_gal,
+#   volume_text
+# Cannot fill: Exact start/end clocks in day-only tables; Unpublished receiving water or cause;
+#   Event counts from filing covers without attachments
+# Research notes: Basement-only records are excluded; explicit dry-land records have
+#   reached_water=false. Dublin monitor-removal dates are not event ends. Cleveland Heights rainfall
+#   dates remain labelled as associated monitoring dates. Cincinnati repeats with the same location
+#   and discharge date form one record with multiple notifications. Existing Ohio links reconcile
+#   identifiable ECHO copies; monthly aggregates remain context.
+cadence: null
+license: "none stated"
+attribution: "various municipalities"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["OH"]
+access: ["html", "pdf", "spreadsheet"]
+access_detail: "Native annual tables and cumulative matrices; checked transcriptions bound to document SHA-256. Indexes discover later reports. Prior records survive source outages, missing links and shortened replacements."
+machine_readable: true
+legal_basis: null
+checked: "2026-11-28"

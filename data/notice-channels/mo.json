@@ -13177,7 +13177,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "mo-dnr-concern-reports",
    "publishes": "documents",
-   "noun": "Data feed",
+   "noun": "Water Pollution Control concern reports",
    "note": "The monthly reports of the environmental concerns the Department investigated, linked from the Clean Water Commission's page with its meetings, two to four months after the month: six reports, December 2025 to May 2026, 945 concerns, 140 typed 'Bypass or Sewer Overflow' (read 2026-11-14). A concern is the concerned party's report; the Department's comments say what it found. (research/mo/expansion-research.md)",
    "sources": [
     "mo-dnr-concern-reports"
@@ -13227,7 +13227,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "mo-dnr-hab-map",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "HAB reports map",
    "note": "The public layer behind DNR's HAB map: one point per bloom report, with DNR's status. The reports DNR's map shows as a harmful algal bloom present, or the water closed, are read as standing bloom advisories (39 on 2026-11-15, observed from May to November 2026); suspected, dissipated and unverified reports are counted, not shown. Privately owned waters are only counted by county. Blooms, not sewage.",
    "sources": [
     "mo-dnr-hab-map"
@@ -13537,7 +13537,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "mo-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -13553,7 +13553,8 @@
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "MO",

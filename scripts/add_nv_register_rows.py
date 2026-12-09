@@ -62,9 +62,9 @@ AGENCY = [
               "be affected. NDEP publishes no list of the notices and no public view of the intake was found: no web "
               f"channel found. ({STATUTE})")},
     {"id": "nv-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [], "method": None,
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [], "method": None,
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "none_found",
-     "publishes": "none", "records": False, "sources": ["nv-epa-sobe"],
+     "publishes": "none", "records": False, "sources": ["nv-epa-sobe"], "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no Nevada report and list no Nevada collection system "
               f"(current and all-versions extracts of 2026-11-12, {ECHO}); Nevada's permittees report to NDEP. "
               "Checked again at each state build; the state is not read from these tables.")},
@@ -72,7 +72,7 @@ AGENCY = [
      "name": "Nevada Division of State Parks (HAB advisories)", "channel_kind": "feed", "urls": [PARKS],
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
      "unmonitored_reason": "feed_ingested", "feed_source_id": "nv-state-parks-hab", "publishes": "status",
-     "noun": "Data feed", "sources": ["nv-state-parks-hab"],
+     "noun": "HAB advisories", "sources": ["nv-state-parks-hab"],
      "note": ("The parks' HAB Advisory page: the waters in state parks under a HAB Watch, Warning or Danger advisory, "
               "each with its update date (four Watch advisories in the Internet Archive's copy of 2026-08-13; the "
               "expansion research read Lahontan's November 2 downgrade to Warning and October 5 Watch notices for Rye "

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nh-nashua-wastewater-banner"
-name: "Nashua Wastewater Department page CSO banner"
+name: "City of Nashua Wastewater Department CSO banner"
 url: "https://www.nashuanh.gov/392/Wastewater-Department"
 homepage: "https://www.nashuanh.gov/392/Wastewater-Department"
 kind: "html"

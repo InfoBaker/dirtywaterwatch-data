@@ -13004,7 +13004,7 @@
    "feed_source_id": "tx-houston-sso-monthly",
    "publishes": "documents",
    "records": true,
-   "noun": "Data feed",
+   "noun": "Monthly SSO reports",
    "note": "Houston Public Works posts each monthly SSO report on its consent decree page (April 2021 to September 2026 on 2026-11-17; September 2026 posted October 16, 2026): one table row per sanitary sewer overflow with its SSO id, permit, street address, flow location, whether it reached waters of the US, estimated gallons, structure, cause, start and end to the minute, average flow and corrective action. Read by the tx-houston-sso-monthly feed, with a backfill to January 2024; the same overflows that reach TCEQ's table months later are counted once.",
    "sources": [
     "tx-houston-sso-monthly"
@@ -25450,7 +25450,7 @@
    "publishes": "status",
    "note": "Status of Shellfish Harvesting Areas: a dated table of each Gulf coast harvest area's public and private status with DSHS's reason (rainfall, TPWD action), a dated PDF copy and a 24-hour in-state telephone line. Read by the pipeline since November 16, 2026 (ingest.tx_dshs_shellfish): one shellfish_closure record per area closed with rainfall, runoff, flooding, a spill, wastewater or sewage among the reasons; closures for TPWD action alone are left out. Table dated 11.16.2026: TX 14, TX 19, TX 20 and TX 21 closed with rainfall among the reasons. The legal duty to publish was not verified.",
    "checked": "2026-11-16",
-   "noun": "Data feed",
+   "noun": "Status of Shellfish Harvesting Areas",
    "sources": [
     "tx-dshs-shellfish-harvest-status"
    ],
@@ -26340,7 +26340,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "tx-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -26356,7 +26356,8 @@
    "sources": [
     "tx-epa-sobe"
    ],
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "TX",
@@ -28889,7 +28890,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "tx-glo-beach-watch",
-   "name": "Texas General Land Office (Texas Beach Watch map layer)",
+   "name": "Texas General Land Office (Texas Beach Watch map)",
    "channel_kind": "feed",
    "urls": [
     "https://www.texasbeachwatch.com/"
@@ -28901,7 +28902,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "tx-glo-beach-watch",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Texas Beach Watch map",
    "note": "The program's layer of 174 coastal stations, each with its latest enterococcus sample and level (Low, Medium, High; High: \"An advisory for this beach is recommended\"); 12 Medium and no High on 2026-11-07. Beach advisories, not sewage. The BEACH Act grant program; local governments post the advisories. (research/tx/report.md §2.5)",
    "sources": [
     "tx-glo-beach-watch"
@@ -63547,7 +63548,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "tx-tceq-sso-opendata",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sanitary sewer overflow reports",
    "note": "TCEQ's table of every sewer overflow reported to its regional offices since September 2010 (56,545 rows read 2026-11-07, start dates 2010-09-02 to 2026-08-29): dates, volume, cause, source, county, the regulated entity and its permits, and a receiving water on about one row in four (a water's own name on about one in eight); no coordinates. Published in batches (rows last updated 2026-09-24, holding reports received to 2026-08-31); TCEQ receives a report a median of 2 days after the spill began. Voluntary: no law requires the table. (research/tx/report.md §2.2)",
    "sources": [
     "tx-tceq-sso-opendata"

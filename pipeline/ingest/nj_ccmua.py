@@ -65,7 +65,9 @@ DISCHARGER_ID = "nj-ccmua"
 DISCHARGER_NAME = "Camden County Municipal Utilities Authority"
 OUTFALL_NAME = "32nd Street CSO (32nd and Farragut Street)"
 WATERBODY = "Delaware River"
-AUTHORITY = "Camden County Municipal Utilities Authority, CSO Status page"
+# the authority, its CSO Status and the one outfall it covers, as the feed row names them, so a citation names the
+# authority once (2026-12-09; it read "..., CSO Status page via Camden County MUA 'CSO Status' page ...")
+AUTHORITY = "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)"
 STATUS_BASIS = ("CCMUA's page shows the position of the gate on outfall 040A. CLOSED is worded \"discharges are "
                 "unlikely to be occurring\"; OPEN is read here as an overflow likely occurring. A gate-position "
                 "status, not a measured or reported discharge.")

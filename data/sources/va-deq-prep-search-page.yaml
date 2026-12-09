@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-deq-prep-search-page"
-name: "DEQ Pollution Data and Reporting page (PReP search, online report form, terms)"
+name: "Virginia DEQ Pollution Data and Reporting (PReP search and report form)"
 url: "https://www.deq.virginia.gov/land-waste/pollution-response/pollution-data-and-reporting"
 homepage: "https://www.deq.virginia.gov/land-waste/pollution-response/pollution-data-and-reporting"
 kind: "html"

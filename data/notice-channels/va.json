@@ -160,7 +160,7 @@
    "state": "VA",
    "operator_id": null,
    "agency": "Virginia DEQ",
-   "name": "Virginia DEQ",
+   "name": "Virginia DEQ (Pollution Response Program reports)",
    "permit": null,
    "channel_kind": "feed",
    "urls": [
@@ -175,7 +175,7 @@
    "note": "DEQ Pollution Response Program (PReP) reports, search page and API. Voluntary publication: overflows are reported to DEQ within 24 hours (Va. Code § 62.1-44.5 B; 9VAC25-31-190 L 6-7); routine permitted CSOs are not in PReP. Covers every operator in the state. (research/va/report.md §2)",
    "checked": "2026-11-03",
    "feed_source_id": "va-deq-prep",
-   "noun": "Data feed",
+   "noun": "Pollution Response Program reports",
    "sources": [
     "va-deq-prep-api",
     "va-deq-prep-search-page"
@@ -239,7 +239,7 @@
    "state": "VA",
    "operator_id": null,
    "agency": "U.S. Environmental Protection Agency (ECHO)",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "permit": null,
    "channel_kind": "state_alert_page",
    "urls": [
@@ -253,7 +253,7 @@
    "publishes": "none",
    "note": "No rows for this state in EPA's dataset: EPA ECHO sewer overflow and bypass event records (NPDES eReporting). Voluntary publication by EPA: operators must report noncompliance to the permitting authority within 24 hours (40 CFR 122.41(l)(6)); EPA publishes the electronic reports. No VA rows in the dataset (research/va); add the state to the ingester's STATES when rows appear. Covers every operator in the state. (research/federal/report.md)",
    "checked": "2026-11-03",
-   "noun": "State page",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events"
    ],

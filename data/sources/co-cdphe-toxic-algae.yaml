@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "co-cdphe-toxic-algae"
-name: "Colorado Department of Public Health and Environment toxic algae status"
+name: "Colorado Department of Public Health and Environment toxic algae conditions by water"
 url: "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ"
 homepage: "https://cdphe.colorado.gov/toxic-algae"
 kind: "csv"

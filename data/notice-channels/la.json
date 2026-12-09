@@ -222,7 +222,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "la-baton-rouge-quarterly",
    "publishes": "documents",
-   "noun": "Data feed",
+   "noun": "Quarterly sewer overflow reports",
    "note": "The City-Parish posts each quarterly report (Report 98, July to September 2026, issued October 30, 2026); Part D lists every collection-system discharge with its date, cause, receiving water and gallons. Read by the la-baton-rouge-quarterly feed; treatment plant discharges are scanned forms.",
    "sources": [
     "la-baton-rouge-quarterly-reports",
@@ -2512,7 +2512,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "la-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (sewer overflow and bypass tables)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [],
    "method": null,
@@ -2526,7 +2526,8 @@
    "sources": [
     "la-epa-sobe"
    ],
-   "barrier": "no_web_page"
+   "barrier": "no_web_page",
+   "noun": "Sewer Overflow and Bypass Event reports"
   },
   {
    "state": "LA",

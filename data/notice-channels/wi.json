@@ -4243,7 +4243,7 @@
    "permit": null,
    "checked": "2026-11-16",
    "id": "wi-dnr-beach-layer",
-   "name": "Wisconsin Department of Natural Resources (beach monitoring map layer)",
+   "name": "Wisconsin Department of Natural Resources (beach monitoring map)",
    "channel_kind": "feed",
    "urls": [
     "https://dnrmaps.wi.gov/arcgis2/rest/services/OGW_Beach_Monitoring/BEACH_MONITORING_LOCATIONS/MapServer/1"
@@ -4255,7 +4255,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "wi-dnr-beach-health",
    "publishes": "status",
-   "noun": "Data feed",
+   "noun": "Beach monitoring map",
    "note": "The ArcGIS layer behind the beach map: 441 beaches when GitHub's runner read it on 2026-11-16, each with the Department's action (Advisory, Closed, End), reason, Date of Advisory and point; one algae advisory and one algae closure in effect, the rest closed for the season. Read by the wi-dnr-beach-health feed: each advisory or closure is shown at its beach while the Department lists it, an algae reason as a bloom.",
    "sources": [
     "wi-wdnr-beach-health"
@@ -4722,7 +4722,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "wi-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -4736,7 +4736,7 @@
    "records": false,
    "availability_only": true,
    "every_hours": 168,
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass tables hold no Wisconsin report: none in the current extract of 2026-11-13 (5,751 events) nor in the all-versions extract (6,714 events); the collection-system table lists 14 Wisconsin permits, all EPA's on tribal land (one payload of 2025-03-04). The DNR keeps its reports in its own system. Watched for Wisconsin rows.",
    "sources": [
     "wi-epa-sobe"
@@ -7099,7 +7099,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "wi-mmsd-storm-updates",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Storm Updates",
    "note": "MMSD's Storm Update posts: what MMSD reported to the DNR after each overflow of its regional system, with the dates, the volume and the letter, and its spill and release notices; 21 posts from 2018-06-22 to 2026-09-08 among 281 news posts (2026-11-14 and 2026-11-16), posted one to six days after the overflow began where the post dates it (11 posts; the other 10 give only the storm's dates; the September 3, 2026 overflow on September 8). Read by the wi-mmsd-storm-updates feed. (research/wi/report.md §2.3)",
    "sources": [
     "wi-mmsd-storm-updates"

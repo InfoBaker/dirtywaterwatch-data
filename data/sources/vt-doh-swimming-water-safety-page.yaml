@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "vt-doh-swimming-water-safety-page"
-name: "VT Dept of Health Swimming & Water Safety page"
+name: "Vermont Department of Health Swimming and Water Safety"
 url: "https://www.healthvermont.gov/environment/swimming-water-safety"
 homepage: "https://www.healthvermont.gov/environment/swimming-water-safety"
 kind: "html"

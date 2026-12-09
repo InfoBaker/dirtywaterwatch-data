@@ -108,8 +108,9 @@ DISCHARGER = "City of Jackson (sewer system run by JXN Water)"
 PRIVATE = "Privately owned sewer line (reported by JXN Water)"
 PERMITS = ["MS0024295", "MS0030295", "MS0044059"]        # data/dischargers.json ms-jackson-jxn npdes_permits
 SAVANNA_PERMIT = "MS0024295"                             # Savanna Street WWTP (data/dischargers.json)
-AUTHORITY = ("JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System "
-             "(Appendix A, SSO tables)")
+# "(City of Jackson)" as the feed row names it, so a citation names JXN Water's reports once (2026-12-09)
+AUTHORITY = ("JXN Water (City of Jackson), quarterly sewer report to the court under the Stipulated Order on the "
+             "Sewer System (Appendix A, SSO tables)")
 AREA = "Jackson"
 BOX = (-90.345, 32.17, -90.05, 32.45)       # around the City of Jackson's sewer service area (west, south, east, north)
 BACKFILL_FROM = "2024Q1"                    # the first report with the SSO Status column

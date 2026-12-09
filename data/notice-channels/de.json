@@ -22,7 +22,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -49,7 +49,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -76,7 +76,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -103,7 +103,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -130,7 +130,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -157,7 +157,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -184,7 +184,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -211,7 +211,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -238,7 +238,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -265,7 +265,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -292,7 +292,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -319,7 +319,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -346,7 +346,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -451,7 +451,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -479,7 +479,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-recreational-water",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Recreational Water Program advisories",
    "sources": [
     "de-dnrec-recreational-water"
    ],
@@ -520,7 +520,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "de-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -533,7 +533,7 @@
    "publishes": "notices",
    "records": false,
    "every_hours": 24,
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "sources": [
     "de-epa-sobe"
    ],
@@ -559,7 +559,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -586,7 +586,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -613,7 +613,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -640,7 +640,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -667,7 +667,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -694,7 +694,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"
@@ -721,7 +721,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "de-dnrec-derns-recent-releases",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "DNREC Recent Releases list",
    "sources": [
     "de-dnrec-derns-recent-releases",
     "de-law-7-del-c-6028"

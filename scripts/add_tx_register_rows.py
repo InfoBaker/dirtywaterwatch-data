@@ -57,7 +57,7 @@ AGENCY = [
     {"id": "tx-tceq-sso-opendata", "agency": "Texas Commission on Environmental Quality",
      "name": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data)", "channel_kind": "feed",
      "urls": [DATASET], "method": "json", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
-     "unmonitored_reason": "feed_ingested", "feed_source_id": FEED, "publishes": "notices", "noun": "Data feed",
+     "unmonitored_reason": "feed_ingested", "feed_source_id": FEED, "publishes": "notices", "noun": "Sanitary sewer overflow reports",
      "note": ("TCEQ's table of every sewer overflow reported to its regional offices since September 2010 (56,545 rows "
               "read 2026-11-07, start dates 2010-09-02 to 2026-08-29): dates, volume, cause, source, county, the "
               "regulated entity and its permits, and a receiving water on about one row in four (a water's own name on about one in eight); no coordinates. "
@@ -84,19 +84,19 @@ AGENCY = [
               f"decide whether to publish. ({RULE_319}; research/tx/report.md §2.1)"),
      "sources": ["tx-30tac-319-302"]},
     {"id": "tx-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "other",
-     "publishes": "notices", "records": False,
+     "publishes": "notices", "records": False, "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables hold 8 Texas reports from 5 permits (2026-11-03): Texas "
               "permittees report to TCEQ, not through EPA's tool, so the table is not read for Texas; TCEQ's open data "
               "is the statewide record. No web channel found beyond these few reports. (research/tx/sources.json "
               "tx-epa-sobe)"),
      "sources": ["tx-epa-sobe"]},
     {"id": "tx-glo-beach-watch", "agency": "Texas General Land Office",
-     "name": "Texas General Land Office (Texas Beach Watch map layer)", "channel_kind": "feed",
+     "name": "Texas General Land Office (Texas Beach Watch map)", "channel_kind": "feed",
      "urls": ["https://www.texasbeachwatch.com/"], "method": "html", "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": BW_FEED, "publishes": "results",
-     "noun": "Data feed",
+     "noun": "Texas Beach Watch map",
      "note": ("The program's layer of 174 coastal stations, each with its latest enterococcus sample and level (Low, "
               "Medium, High; High: \"An advisory for this beach is recommended\"); 12 Medium and no High on 2026-11-07. "
               "Beach advisories, not sewage. The BEACH Act grant program; local governments post the advisories. "
@@ -138,7 +138,7 @@ OWN = [
      "legal_basis": ("Consent decree, United States and State of Texas v. City of Houston, No. 4:18-cv-03368 (S.D. "
                      "Tex., 2021), paragraph 61: a monthly summary of the prior month's sanitary sewer overflows"),
      "basis_kind": "permit", "monitored": True, "unmonitored_reason": None, "publishes": "documents",
-     "records": False, "every_hours": 24, "noun": "Consent decree reports",
+     "records": False, "every_hours": 24, "noun": "Monthly SSO reports",
      "note": ("Houston Public Works' consent decree page (answered 200 on 2026-11-07) lists the monthly SSO reports as "
               "PDFs, January 2021 to September 2026 (SSO id, permit, address, whether waters were reached, gallons, "
               "cause, start and end times), a month ahead of TCEQ's table. Watched for new reports; the PDFs are not "

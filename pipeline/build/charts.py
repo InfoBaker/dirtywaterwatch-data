@@ -123,15 +123,16 @@ GROUP_OF = {t: g for g, _, ts in GROUPS for t in ts}
 # the label of the red status, as the site prints it (site/src/lib/status.ts)
 STATUS_LABEL = "Discharge or advisory reported"
 
-# Public names, spelled out (the chart footers and caveats are public copy: public-copy review 2026-11-02).
+# Public names, spelled out (the chart footers and caveats are public copy: public-copy review 2026-11-02). No medium
+# words (page, table, dashboard but a product's own title: tests/test_source_public_names.py), 2026-12-09.
 # Seven feeds named here until 2026-12-08 (ct-deep-annual, nh-des-swimming, nh-permittees, ri-dem-cyano, ri-echo-dfr,
 # ri-ridoh-beaches, vt-advisories) now have registry feed rows and take those names, as the site does: one name, and the
 # agencies the rows' attribution credits (tests/test_feed_rows_public_names.py).
 SOURCE_LABEL = {
     "ca-swrcb-esmr": "California State Water Resources Control Board eSMR monitoring results",
     "ma-massdep": "Massachusetts Department of Environmental Protection sewage notification portal",
-    "vt-dec": "Vermont Department of Environmental Conservation sewage overflow page",
-    "ct-deep": "Connecticut Department of Energy and Environmental Protection sewage overflow dashboard",
+    "vt-dec": "Vermont Department of Environmental Conservation sewage overflow reports",
+    "ct-deep": "Connecticut Department of Energy and Environmental Protection Performance Dashboard",
     "ct-deep-archive": "Connecticut Department of Energy and Environmental Protection reporting archive, 2016 to 2021",
     "ri-nbc": "Narragansett Bay Commission CSO Alarm Map",
     "echo-sewer-overflow": "U.S. Environmental Protection Agency sewer overflow records",
@@ -139,7 +140,7 @@ SOURCE_LABEL = {
     "me-dep-cso-annual": "Maine Department of Environmental Protection combined sewer overflow reports",
     "me-cbep-portland-cso": "City of Portland and Portland Water District overflow filings, 2015 to 2019, published by the Casco Bay Estuary Partnership",
     "me-bangor-sso-log": "City of Bangor sewer overflow logs, from its yearly reports to the U.S. Environmental Protection Agency",
-    "ma-somerville-cso-table": "City of Somerville combined sewer overflow table",
+    "ma-somerville-cso-table": "City of Somerville combined sewer overflow discharges",
     "ma-springfield-aquasight": "Springfield Water and Sewer Commission combined sewer overflow map",
     "ma-springfield-archive": "Springfield Water and Sewer Commission monthly combined sewer overflow reports, 2019 to 2023",
     "tx-houston-sso-monthly": "City of Houston monthly sanitary sewer overflow reports",

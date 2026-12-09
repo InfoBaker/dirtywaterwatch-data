@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-mwra-cso-notifications"
-name: "MWRA CSO discharge notifications (web, email, text via Everbridge)"
+name: "MWRA CSO discharge notifications"
 url: "https://www.mwra.com/node/5699"
 homepage: "https://www.mwra.com/node/5699"
 kind: "html"

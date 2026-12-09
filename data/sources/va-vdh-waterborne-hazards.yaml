@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "va-vdh-waterborne-hazards"
-name: "VDH Waterborne Hazards Control pages (beach monitoring, local beaches, 2025 season review)"
+name: "VDH Waterborne Hazards Control (beach monitoring, local beaches, 2025 season review)"
 url: "https://www.vdh.virginia.gov/waterborne-hazards-control/beach-monitoring/"
 homepage: "https://www.vdh.virginia.gov/waterborne-hazards-control/beach-monitoring/"
 kind: "html"

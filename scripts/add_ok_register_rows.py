@@ -75,14 +75,14 @@ AGENCY = [
               "event and a written follow-up in five days (also written five business days). Watched for a change of "
               "the instructions or a published list; it is intake guidance, not a notice to the public.")},
     {"id": "ok-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [], "method": None,
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [], "method": None,
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "none_found",
-     "publishes": "none", "records": False, "sources": ["ok-epa-sobe"],
+     "publishes": "none", "records": False, "sources": ["ok-epa-sobe"], "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass tables hold no Oklahoma report; their collection-system table lists one "
               f"Oklahoma system, the Kickapoo plant's (OK0044733, tribal), with no report (extracts of 2026-11-13, read 2026-11-15, "
               f"{ECHO}). The state is not read from these tables.")},
     {"id": "ok-deq-npdes-dischargers-layer", "agency": "Oklahoma Department of Environmental Quality",
-     "name": "Oklahoma Department of Environmental Quality (NPDES Dischargers map layer)", "channel_kind": "shared_site",
+     "name": "Oklahoma Department of Environmental Quality (NPDES Dischargers map)", "channel_kind": "shared_site",
      "urls": ["https://gis.deq.ok.gov/server/rest/services/WaterQWeb/MapServer/4"], "method": "json",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None, "metadata_only": True,
      "publishes": "documents", "records": False, "every_hours": 168, "noun": "Voluntary page",
@@ -94,7 +94,7 @@ AGENCY = [
      "name": "National Park Service, Chickasaw National Recreation Area (bathing beach monitoring)",
      "channel_kind": "feed", "urls": [NPS], "method": "html", "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": "ok-nps-chickasaw-bacteria",
-     "publishes": "results", "noun": "Data feed", "sources": ["ok-beaches"],
+     "publishes": "results", "noun": "Bathing beach monitoring results", "sources": ["ok-beaches"],
      "note": ("The park's weekly E. coli results at ten swimming places in summer, with its threshold (235 weekly, 126 "
               "geometric mean) and its posting rule; 40 results of August 6 to 27, 2026 on 2026-11-15, none at the "
               "threshold. The park posts signs at the water; the page gives no posting or removal date. Samples, not "

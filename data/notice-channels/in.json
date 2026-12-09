@@ -4901,7 +4901,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "in-echo-dmr-cso",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Discharge monitoring reports",
    "note": "Each combined sewer outfall's monthly totals (number of discharges, hours, million gallons) from the operators' discharge monitoring reports, read per permit from ECHO's effluent-chart service: 4,484 outfall-months with a discharge from 73 of 91 permits, January 2025 to October 2026 (2026-11-14). Month precision, a median 24 days after the month.",
    "sources": [
     "in-echo-dmr-cso"
@@ -4915,7 +4915,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "in-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -4927,7 +4927,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables: IDEM's reports are not sent here yet (IDEM says a move to EPA's NeT-SewerOverflow system is coming). 2026-11-12 extract: one Indiana report, Shelbyville's plant bypass of 2026-08-12 to 2026-08-13 (5,055,000 gallons, Big Blue River), filed through EPA's own system.",
    "sources": [
     "in-echo-sobe"
@@ -5632,7 +5632,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "in-idem-cyanobacteria",
    "publishes": "results",
-   "noun": "Data feed",
+   "noun": "Blue-green algae results",
    "note": "IDEM's beach samples with IDEM's advisory level for each (1,717 samples at 29 beaches, 2010 to 2026-09-14), read from the dashboard's public layer. Blooms, not sewage. Voluntary.",
    "sources": [
     "in-idem-cyanobacteria"

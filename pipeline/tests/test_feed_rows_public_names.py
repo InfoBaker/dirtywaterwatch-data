@@ -63,7 +63,7 @@ FEEDS = {
         "City of Nashua Wastewater Department (History of CSO Occurrences PDF)", ["cso", "sso", "plant_bypass"]),
     "ri-dem-cyano": (
         ["ri-ridem-cyano-advisories"],
-        "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+        "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories",
         "RIDEM advisories layer",
         "RIDEM and RIDOH cyanobacteria advisories (RIDEM advisories layer)", ["hab_advisory"]),
     "ri-echo-dfr": (
@@ -150,7 +150,7 @@ def test_the_feed_row_comes_first_and_names_the_rows_it_reads(registry, feed):
 @pytest.mark.parametrize("feed", sorted(FEEDS))
 def test_each_name_reads_as_the_agency_names_its_product(registry, feed):
     name = registry[feed]["name"]
-    assert technical(name) == []
+    assert technical(name, feed) == []
     assert ACCESS_WORDS.findall(CSV.public_text(name)) == []
     assert feed not in name and "(" not in name          # no id, and no aside the site's label would cut
 

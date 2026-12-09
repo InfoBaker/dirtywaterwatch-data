@@ -2385,7 +2385,7 @@
    "permit": null,
    "checked": "2026-11-07",
    "id": "ms-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -2397,7 +2397,7 @@
    "unmonitored_reason": "feed_ingested",
    "feed_source_id": "echo-sewer-overflow",
    "publishes": "notices",
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass event tables (NPDES electronic reporting): Mississippi permittees file their 5-day reports through NeT-SewerOverflow and EPA publishes them daily (358 Mississippi reports from 47 permits in the 2026-11-04 extract; median 4 days from start to receipt). The only statewide dated record: it covers every operator in the state, public or private. (research/ms/report.md §2.2)",
    "sources": [
     "fed-echo-sewer-overflow-bypass-events",
@@ -3626,7 +3626,7 @@
    "unmonitored_reason": "feed_ingested",
    "publishes": "documents",
    "records": true,
-   "noun": "Data feed",
+   "noun": "JXN Water quarterly sewer reports to the court",
    "note": "JXN Water posts each quarterly sewer report on its Resources page (Q4 2023 to Q4 2025) and its home page (Q1 2026 and Q3 2026 on 2026-11-29; Q2 2026 is linked from neither): one row per overflow per month with the original start date and time, street, source, estimated duration and volume, whether it reached waters of the state, the receiving-water basin, line ownership, cause and status. Read by the ms-jxn-sewer-quarterly feed, with a backfill to January 2024.",
    "sources": [
     "ms-jxn-water",

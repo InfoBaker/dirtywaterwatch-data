@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "dc-reservoir-wq-dashboard"
-name: "The Reservoir Center for Water Solutions Water Quality dashboard: Anacostia, Potomac and Shenandoah rivers"
+name: "The Reservoir Center for Water Solutions water quality results: Anacostia, Potomac and Shenandoah rivers"
 url: "https://water-quality.reservoircenter.org/"
 homepage: "https://water-quality.reservoircenter.org/"
 kind: "api"

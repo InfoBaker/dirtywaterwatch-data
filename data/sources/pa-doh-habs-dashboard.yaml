@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pa-doh-habs-dashboard"
-name: "Pennsylvania Department of Health Harmful Algal Bloom Dashboard"
+name: "Pennsylvania Department of Health harmful algal blooms"
 url: "https://www.pa.gov/agencies/health/programs/environmental-health/habs-dashboard"
 homepage: "https://www.pa.gov/agencies/health/programs/environmental-health/habs-dashboard"
 kind: "arcgis"

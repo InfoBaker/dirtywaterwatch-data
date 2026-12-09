@@ -53,9 +53,9 @@ Q_CSO = ("NPDES permit {permit}: CSO public notification, one of the nine minimu
          "Policy (59 FR 18688, 1994); permit text not read")
 AGENCY = [
     {"id": "sd-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables (NPDES electronic reporting): South Dakota permittees file "
               "their 5-day written reports through NeT-SewerOverflow and EPA publishes them daily (208 South Dakota "
               "reports from 56 permits, April 2023 to 2026-11-02, in the 2026-11-04 extract; a median 5 days from start "

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "md-mde-reported-sewer-overflow-page"
-name: "MDE 'Maryland Reported Sewer Overflow Database' web page"
+name: "Maryland Department of the Environment Reported Sewer Overflow Database"
 url: "https://mde.maryland.gov/programs/water/Compliance/Pages/ReportedSewerOverflow.aspx"
 homepage: "https://mde.maryland.gov/programs/water/Compliance/Pages/ReportedSewerOverflow.aspx"
 kind: "html"

@@ -8231,7 +8231,7 @@
    "permit": null,
    "checked": "2026-11-14",
    "id": "nd-epa-echo-overflow-events",
-   "name": "U.S. Environmental Protection Agency (ECHO)",
+   "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)",
    "channel_kind": "feed",
    "urls": [
     "https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"
@@ -8244,7 +8244,7 @@
    "publishes": "none",
    "records": false,
    "every_hours": 168,
-   "noun": "Data feed",
+   "noun": "Sewer Overflow and Bypass Event reports",
    "note": "EPA's sewer overflow and bypass tables hold no North Dakota report (2026-11-12 current and all-versions extracts; five North Dakota permits in the collection-system table). Watched: North Dakota is added to the feed when one appears.",
    "sources": [
     "nd-epa-sobe"

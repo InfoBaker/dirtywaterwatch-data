@@ -2,7 +2,7 @@ raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 # The row in registry_ids carries its own declarations; the export applies them to this feed's records
 #   (export/build.feed_raw_fields takes the union over the feed's rows), so nothing is repeated here.
 id: "ri-dem-cyano"
-name: "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard"
+name: "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories"
 url: "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Cyanobacteria_Advisories_WFL1/FeatureServer/0"
 homepage: "https://dem.ri.gov/environmental-protection-bureau/water-resources/research-monitoring/cyanobacteria-blue-green-algae"
 kind: "arcgis"

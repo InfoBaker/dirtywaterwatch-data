@@ -60,9 +60,9 @@ GREAT_LAKES = ("Southeastern Lake Michigan", "Southwestern Lake Michigan", "West
 
 AGENCY = [
     {"id": "in-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
-     "name": "U.S. Environmental Protection Agency (ECHO)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
+     "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed", "urls": [ECHO], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Data feed",
+     "feed_source_id": "echo-sewer-overflow", "publishes": "notices", "noun": "Sewer Overflow and Bypass Event reports",
      "note": ("EPA's sewer overflow and bypass event tables: IDEM's reports are not sent here yet (IDEM says a move to "
               "EPA's NeT-SewerOverflow system is coming). 2026-11-12 extract: one Indiana report, Shelbyville's plant "
               "bypass of 2026-08-12 to 2026-08-13 (5,055,000 gallons, Big Blue River), filed through EPA's own system."),
@@ -72,7 +72,7 @@ AGENCY = [
      "urls": ["https://echo.epa.gov/trends/loading-tool/water-pollution-search"], "method": "json",
      "legal_basis": "327 IAC 5-2.1-7: notification efforts and overflows documented on the monthly CSO discharge "
                     "monitoring report", "basis_kind": "law", "monitored": False, "unmonitored_reason": "feed_ingested",
-     "feed_source_id": "in-echo-dmr-cso", "publishes": "results", "noun": "Data feed",
+     "feed_source_id": "in-echo-dmr-cso", "publishes": "results", "noun": "Discharge monitoring reports",
      "note": ("Each combined sewer outfall's monthly totals (number of discharges, hours, million gallons) from the "
               "operators' discharge monitoring reports, read per permit from ECHO's effluent-chart service: 4,484 "
               "outfall-months with a discharge from 73 of 91 permits, January 2025 to October 2026 (2026-11-14). Month "
@@ -100,7 +100,7 @@ AGENCY = [
      "name": "Indiana Department of Environmental Management (Blue-Green Algae)", "channel_kind": "feed",
      "urls": ["https://www.in.gov/idem/algae/"], "method": "html", "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": "in-idem-cyanobacteria",
-     "publishes": "results", "noun": "Data feed",
+     "publishes": "results", "noun": "Blue-green algae results",
      "note": ("IDEM's beach samples with IDEM's advisory level for each (1,717 samples at 29 beaches, 2010 to "
               "2026-09-14), read from the dashboard's public layer. Blooms, not sewage. Voluntary."),
      "sources": ["in-idem-cyanobacteria"]},
