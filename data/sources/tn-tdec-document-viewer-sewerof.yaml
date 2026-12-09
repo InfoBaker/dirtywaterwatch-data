@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "tn-tdec-document-viewer-sewerof"
-name: "TDEC Document Viewer: Sewer Overflow event report PDFs (copy of record)"
+name: "Tennessee Department of Environment and Conservation Document Viewer: sewer overflow event reports (copy of record)"
 url: "https://tdec.tn.gov/document-viewer/search/SewerOF"
 homepage: "https://tdec.tn.gov/document-viewer/search/SewerOF"
 kind: "html"

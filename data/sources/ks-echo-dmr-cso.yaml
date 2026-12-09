@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ks-echo-dmr-cso"
-name: "EPA ECHO discharge monitoring reports: Kansas combined sewer outfalls' monthly figures (EPA's state DMR file)"
+name: "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the Kansas Department of Health and Environment"
 url: "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/KS_FY2026_NPDES_DMRS_LIMITS.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set"
 kind: "csv"

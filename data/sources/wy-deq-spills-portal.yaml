@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "wy-deq-spills-portal"
+name: "Wyoming DEQ public spill list (Spills and Complaints system): the sewage spill reports"
+url: "https://deqspills-api.wyo.gov/PublicReport/GetIncidentPublicReport"
+homepage: "https://deqspills.wyo.gov/"
+kind: "csv"
+level: "state"
+# Notes (research/wy, status used, verified fetched, checked 2026-11-16): Read by
+#   pipeline/ingest/wy_deq_spills.py (feed wy-deq-spill-list) since 2026-11-16: the sewage rows by
+#   rule (84 of 6,066), with the incident date, county, town, substance, quantity, the list's
+#   'reached water' answer, the water as filed and, for public sewer works, the point rounded to
+#   three decimals. The responsible party, addresses, description and survey columns hold private
+#   people and homes and are never kept. Found by the 2026-11-16 research; the 2026-11-14 check had
+#   found only the login screens.
+# Access detail (research, quoted): The portal (https://deqspills.wyo.gov/, a Vue app) offers a
+#   public 'Download Report' of every closed spill report: GET
+#   https://deqspills-api.wyo.gov/PublicReport/GetIncidentPublicReport, text/csv, 33 columns, no
+#   key. Its incident, complaint and bloom search screens need a login.
+# Can fill: source_record_id, event_type, started_at, waterbody_text, volume_gal, volume_text, lat,
+#   lon, discharger_name
+# Cannot fill: ended_at; reported_at; published_at; npdes_permit; outfall_id
+# History: 6,066 reports of every substance from 1986 to 2026-11-03 on 2026-11-16; 84 sewage reports
+#   from 2010-02-12 to 2026-09-23
+cadence: "a report appears once DEQ closes it: a median of 18 days after the incident for the 84 sewage reports on 2026-11-16"
+license: "none stated"
+attribution: "Wyoming DEQ"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["WY"]
+access: ["csv", "html"]
+access_detail: "The portal (https://deqspills.wyo.gov/, a Vue app) offers a public 'Download Report' of every closed spill report: GET https://deqspills-api.wyo.gov/PublicReport/GetIncidentPublicReport, text/csv, 33 columns, no key. Its incident, complaint and bloom search screens need a login."
+machine_readable: true
+legal_basis: null
+checked: "2026-11-16"

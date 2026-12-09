@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "iow-npdes-reach-indexed"
-name: "EPA reach-indexed NPDES outfalls (Internet of Water / geoconnex features server; NLDI 'npdes' source)"
+name: "Internet of Water Coalition reach-indexed wastewater permit outfalls, from U.S. Environmental Protection Agency records"
 url: "https://features.internetofwater.dev/collections/NPDES"
 homepage: "https://features.internetofwater.dev/collections/NPDES"
 kind: "api"

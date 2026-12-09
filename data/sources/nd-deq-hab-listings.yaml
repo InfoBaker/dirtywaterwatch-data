@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "nd-deq-hab-listings"
-name: "ND DEQ harmful algal bloom advisories and warnings listing (PDF)"
+name: "North Dakota Department of Environmental Quality harmful algal bloom advisories and warnings"
 url: "https://www.deq.nd.gov/publications/WQ/3_WM/HABs/HABsListings.pdf"
 homepage: "https://deq.nd.gov/WQ/3_Watershed_Mgmt/8_HABS/Habs.aspx"
 kind: "pdf"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-mhb-geojson-site"
-name: "Maine Healthy Beaches live status by sampling site"
+name: "Maine Department of Environmental Protection, Maine Healthy Beaches"
 url: "https://apps.web.maine.gov/online/healthy_beaches/mapdata_site.geojson"
 homepage: "https://apps.web.maine.gov/online/healthy_beaches/mapdata_site.geojson"
 kind: "api"

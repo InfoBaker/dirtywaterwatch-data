@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ridoh-cyano-sampling-policy"
-name: "RIDOH Sampling for Cyano-Bacteria Blooms (policy PDF)"
+name: "Rhode Island Department of Health policy: Sampling for Cyano-Bacteria Blooms"
 url: "https://health.ri.gov/sites/g/files/xkgbur1006/files/publications/policies/SamplingForCyanoBacteriaBlooms.pdf"
 homepage: "https://health.ri.gov/sites/g/files/xkgbur1006/files/publications/policies/SamplingForCyanoBacteriaBlooms.pdf"
 kind: "pdf"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "pa-erie-county-beach-mymaps"
-name: "Erie County Department of Health beach and HAB advisory map (Google My Maps KML)"
+name: "Erie County Department of Health beach and harmful algal bloom advisory map"
 url: "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/"
 homepage: "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/"
 kind: "api"

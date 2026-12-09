@@ -1,0 +1,32 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "dc-dcwater-sso-csv"
+name: "DC Water Sanitary Sewer Dashboard: sanitary sewer overflows"
+url: "https://www.dcwater.com/resources/open-data-portal/sanitary-sewer-dashboard"
+homepage: "https://www.dcwater.com/resources/open-data-portal/sanitary-sewer-dashboard"
+kind: "csv"
+level: "utility"
+# Notes (research/dc, status used, verified fetched, checked 2026-11-16): Read by the dc-water-sso
+#   feed (pipeline/ingest/dc_water_sso.py): one record per row with the report time, the gallons and
+#   the street names only; the premise id, the description and house numbers are dropped before
+#   saving. Far less complete than the EPA rows over the same span, and it still shows the Potomac
+#   Interceptor collapse at its first estimate (833,333 gal).
+# Access detail (research, quoted): CSV at
+#   https://www.dcwater.com/resources/open-data-portal/sanitary-sewer-dashboard/data (no key, 3.4
+#   KB, 36 rows). Saved raw/dcwater-sso-data.csv.
+# Can fill: reported_at, volume, location_text
+# Cannot fill: started_at; ended_at; coordinates; waterbody; event_type beyond SSO
+# Waters: DC sewer system (no receiving water field)
+# History: 2023-05 onward (36 rows).
+# Research notes: Map on the page is a Drupal map; the CSV is the only machine-readable piece.
+cadence: "Page says 'The dataset is updated on a monthly basis' and covers 'the past five years'; the file actually holds 36 rows (2023-05-08 to 2026-01-20) with a gap from 2024-09-23 to 2025-10-17."
+license: "Quote: 'The data shall be used for the sole purpose of providing the public with information regarding this program and not for any commercial, legal or other use.' DC Water 'does not guarantee the accuracy of this data'."
+attribution: "DC Water"
+enabled: true
+role: "events"
+event_types: ["sso"]
+states: ["DC"]
+access: ["csv", "map_only"]
+access_detail: "CSV at https://www.dcwater.com/resources/open-data-portal/sanitary-sewer-dashboard/data (no key, 3.4 KB, 36 rows). Saved raw/dcwater-sso-data.csv."
+machine_readable: true
+legal_basis: null
+checked: "2026-11-16"

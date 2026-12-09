@@ -1,0 +1,331 @@
+{
+ "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, and two West Virginia names whose subject its authority lacks.",
+ "rule": "citedWho(authority, name), site/src/lib/citation-who.ts",
+ "site_commit": "e3ba776c",
+ "cases": [
+  {
+   "case": "the site's own test cases",
+   "authority": "Kenmore (V) POSS (NY DEC Sewage Pollution Right to Know)",
+   "name": "New York State Department of Environmental Conservation Sewage Pollution Right to Know reports",
+   "cited": "Kenmore (V) POSS via New York State Department of Environmental Conservation Sewage Pollution Right to Know reports"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Rhode Island Department of Health (RIDOH) Beach Monitoring Program",
+   "name": "Rhode Island Department of Health Beach Monitoring Program",
+   "cited": "Rhode Island Department of Health (RIDOH) Beach Monitoring Program"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Michigan EGLE (MiEnviro CSO/SSO List)",
+   "name": "EGLE MiEnviro CSO/SSO List",
+   "cited": "Michigan EGLE (MiEnviro CSO/SSO List)"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "CITY OF NEW BEDFORD (MassDEP sewage notification portal)",
+   "name": "Massachusetts Department of Environmental Protection sewage notification portal",
+   "cited": "CITY OF NEW BEDFORD via Massachusetts Department of Environmental Protection sewage notification portal"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Norwich Public Utilities (CT DEEP annual report 2025)",
+   "name": "CT DEEP annual report 2024",
+   "cited": "Norwich Public Utilities (CT DEEP annual report 2025) via CT DEEP annual report 2024"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Utah Department of Environmental Quality (Environmental Incidents)",
+   "name": "Utah Department of Environmental Quality Environmental Incidents layer 4",
+   "cited": "Utah Department of Environmental Quality via Utah Department of Environmental Quality Environmental Incidents layer 4"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "County Health via Beach Watch (Beach Advisories)",
+   "name": "Beach Watch: Beach Advisories (Postings and Closures) and Beach Water Quality Monitoring",
+   "cited": "County Health via Beach Watch: Beach Advisories (Postings and Closures) and Beach Water Quality Monitoring"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Town of X (Example Agency) Plant (spill reports) (filed late)",
+   "name": "Example Agency spill reports, all dates",
+   "cited": "Town of X Plant (filed late) via Example Agency spill reports, all dates"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Erie County Health District (Ohio BeachGuard): Bacteria Contamination Advisory",
+   "name": "Ohio Department of Health BeachGuard public",
+   "cited": "Erie County Health District: Bacteria Contamination Advisory via Ohio Department of Health BeachGuard public"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Town Health (reports with E. coli)",
+   "name": "State reports without E. coli",
+   "cited": "Town Health (reports with E. coli) via State reports without E. coli"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "State water quality",
+   "name": "State water quality not confirmed",
+   "cited": "State water quality via State water quality not confirmed"
+  },
+  {
+   "case": "the site's own test cases",
+   "authority": "Some Utility",
+   "name": "",
+   "cited": "Some Utility"
+  },
+  {
+   "case": "co-cdphe-toxic-algae, its name before this change",
+   "authority": "Colorado Department of Public Health and Environment (toxic algae status sheet)",
+   "name": "Colorado Department of Public Health and Environment toxic algae status sheet: algal-bloom advisories by water",
+   "cited": "Colorado Department of Public Health and Environment via Colorado Department of Public Health and Environment toxic algae status sheet: algal-bloom advisories by water"
+  },
+  {
+   "case": "co-cdphe-toxic-algae, its name after",
+   "authority": "Colorado Department of Public Health and Environment (toxic algae status sheet)",
+   "name": "Colorado Department of Public Health and Environment toxic algae status",
+   "cited": "Colorado Department of Public Health and Environment (toxic algae status sheet)"
+  },
+  {
+   "case": "echo-sewer-overflow, its name before this change",
+   "authority": "EPA ECHO Sewer Overflow and Bypass Event report (reported to regulators)",
+   "name": "ECHO NPDES Sewer Overflow and Bypass Event Dataset",
+   "cited": "EPA ECHO Sewer Overflow and Bypass Event report (reported to regulators) via ECHO NPDES Sewer Overflow and Bypass Event Dataset"
+  },
+  {
+   "case": "echo-sewer-overflow, its name after",
+   "authority": "EPA ECHO Sewer Overflow and Bypass Event report (reported to regulators)",
+   "name": "EPA ECHO Sewer Overflow and Bypass Event reports",
+   "cited": "EPA ECHO Sewer Overflow and Bypass Event report (reported to regulators)"
+  },
+  {
+   "case": "ga-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Georgia's Environmental Protection Division; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Georgia combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Georgia's Environmental Protection Division; reported weeks after the month) via EPA ECHO discharge monitoring reports: Georgia combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "ga-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Georgia's Environmental Protection Division; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with Georgia's Environmental Protection Division",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Georgia's Environmental Protection Division; reported weeks after the month)"
+  },
+  {
+   "case": "il-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Illinois EPA; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Illinois combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Illinois EPA; reported weeks after the month) via EPA ECHO discharge monitoring reports: Illinois combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "il-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Illinois EPA; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with Illinois EPA",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Illinois EPA; reported weeks after the month)"
+  },
+  {
+   "case": "in-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly CSO totals, filed with IDEM; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Indiana combined sewer outfalls' monthly totals (events, hours, million gallons)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly CSO totals, filed with IDEM; reported weeks after the month) via EPA ECHO discharge monitoring reports: Indiana combined sewer outfalls' monthly totals (events, hours, million gallons)"
+  },
+  {
+   "case": "in-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly CSO totals, filed with IDEM; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow totals filed with the Indiana Department of Environmental Management",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly CSO totals, filed with IDEM; reported weeks after the month)"
+  },
+  {
+   "case": "ks-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kansas Department of Health and Environment; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Kansas combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kansas Department of Health and Environment; reported weeks after the month) via EPA ECHO discharge monitoring reports: Kansas combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "ks-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kansas Department of Health and Environment; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the Kansas Department of Health and Environment",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kansas Department of Health and Environment; reported weeks after the month)"
+  },
+  {
+   "case": "ky-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kentucky Division of Water; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Kentucky combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kentucky Division of Water; reported weeks after the month) via EPA ECHO discharge monitoring reports: Kentucky combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "ky-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kentucky Division of Water; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the Kentucky Division of Water",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Kentucky Division of Water; reported weeks after the month)"
+  },
+  {
+   "case": "ma-echo-dmr-cso-files, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with EPA Region 1 and MassDEP; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Massachusetts combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with EPA Region 1 and MassDEP; reported weeks after the month) via EPA ECHO discharge monitoring reports: Massachusetts combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "ma-echo-dmr-cso-files, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with EPA Region 1 and MassDEP; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with EPA Region 1 and MassDEP",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with EPA Region 1 and MassDEP; reported weeks after the month)"
+  },
+  {
+   "case": "me-healthy-beaches, its name before this change",
+   "authority": "Maine Healthy Beaches (Maine DEP); posted by Ogunquit",
+   "name": "Maine Healthy Beaches live status by sampling site",
+   "cited": "Maine Healthy Beaches (Maine DEP); posted by Ogunquit via Maine Healthy Beaches live status by sampling site"
+  },
+  {
+   "case": "me-healthy-beaches, its name after",
+   "authority": "Maine Healthy Beaches (Maine DEP); posted by Ogunquit",
+   "name": "Maine Department of Environmental Protection, Maine Healthy Beaches",
+   "cited": "Maine Healthy Beaches (Maine DEP); posted by Ogunquit"
+  },
+  {
+   "case": "mo-dnr-concern-reports, its name before this change",
+   "authority": "Missouri Department of Natural Resources, Water Pollution Control concern report (the Department's finding)",
+   "name": "Missouri DNR Water Pollution Control concern reports (monthly PDFs)",
+   "cited": "Missouri Department of Natural Resources, Water Pollution Control concern report (the Department's finding) via Missouri DNR Water Pollution Control concern reports (monthly PDFs)"
+  },
+  {
+   "case": "mo-dnr-concern-reports, its name after",
+   "authority": "Missouri Department of Natural Resources, Water Pollution Control concern report (the Department's finding)",
+   "name": "Missouri Department of Natural Resources Water Pollution Control concern reports",
+   "cited": "Missouri Department of Natural Resources, Water Pollution Control concern report (the Department's finding)"
+  },
+  {
+   "case": "nd-deq-hab-listings, its name before this change",
+   "authority": "North Dakota Department of Environmental Quality (harmful algal bloom advisories and warnings)",
+   "name": "ND DEQ harmful algal bloom advisories and warnings listing (PDF)",
+   "cited": "North Dakota Department of Environmental Quality via ND DEQ harmful algal bloom advisories and warnings listing (PDF)"
+  },
+  {
+   "case": "nd-deq-hab-listings, its name after",
+   "authority": "North Dakota Department of Environmental Quality (harmful algal bloom advisories and warnings)",
+   "name": "North Dakota Department of Environmental Quality harmful algal bloom advisories and warnings",
+   "cited": "North Dakota Department of Environmental Quality (harmful algal bloom advisories and warnings)"
+  },
+  {
+   "case": "oh-avon-lake-cso-notices, its name before this change",
+   "authority": "Avon Lake Regional Water, CSO notice (Form B)",
+   "name": "Avon Lake Regional Water CSO notices, Form B (PDF)",
+   "cited": "Avon Lake Regional Water, CSO notice via Avon Lake Regional Water CSO notices, Form B (PDF)"
+  },
+  {
+   "case": "oh-avon-lake-cso-notices, its name after",
+   "authority": "Avon Lake Regional Water, CSO notice (Form B)",
+   "name": "Avon Lake Regional Water CSO notices (Form B)",
+   "cited": "Avon Lake Regional Water, CSO notice (Form B)"
+  },
+  {
+   "case": "oh-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Ohio EPA; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Ohio combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Ohio EPA; reported weeks after the month) via EPA ECHO discharge monitoring reports: Ohio combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "oh-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Ohio EPA; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with Ohio EPA",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with Ohio EPA; reported weeks after the month)"
+  },
+  {
+   "case": "oh-fremont-cso-notices, its name before this change",
+   "authority": "City of Fremont, CSO notification",
+   "name": "Fremont CSO notifications (PDF)",
+   "cited": "City of Fremont, CSO notification via Fremont CSO notifications (PDF)"
+  },
+  {
+   "case": "oh-fremont-cso-notices, its name after",
+   "authority": "City of Fremont, CSO notification",
+   "name": "City of Fremont CSO notifications",
+   "cited": "City of Fremont, CSO notification"
+  },
+  {
+   "case": "pa-erie-beaches, its name before this change",
+   "authority": "Erie County Department of Health beach monitoring",
+   "name": "Erie County Department of Health beach and HAB advisory map (Google My Maps KML)",
+   "cited": "Erie County Department of Health beach monitoring via Erie County Department of Health beach and HAB advisory map (Google My Maps KML)"
+  },
+  {
+   "case": "pa-erie-beaches, its name after",
+   "authority": "Erie County Department of Health beach monitoring",
+   "name": "Erie County Department of Health beach and harmful algal bloom advisory map",
+   "cited": "Erie County Department of Health beach monitoring via Erie County Department of Health beach and harmful algal bloom advisory map"
+  },
+  {
+   "case": "ri-nbc, its name before this change",
+   "authority": "Narragansett Bay Commission CSO Alarm Map",
+   "name": "Narragansett Bay Commission CSO Alarm Map: live outfall status",
+   "cited": "Narragansett Bay Commission CSO Alarm Map via Narragansett Bay Commission CSO Alarm Map: live outfall status"
+  },
+  {
+   "case": "ri-nbc, its name after",
+   "authority": "Narragansett Bay Commission CSO Alarm Map",
+   "name": "Narragansett Bay Commission CSO Alarm Map",
+   "cited": "Narragansett Bay Commission CSO Alarm Map"
+  },
+  {
+   "case": "ri-ridoh-beach-advisory-feed, its name before this change",
+   "authority": "Rhode Island Department of Health (RIDOH) Beach Monitoring Program",
+   "name": "RIDOH Beach Advisories feed page (ridoh-feed-beaches)",
+   "cited": "Rhode Island Department of Health Beach Monitoring Program via RIDOH Beach Advisories feed page (ridoh-feed-beaches)"
+  },
+  {
+   "case": "ri-ridoh-beach-advisory-feed, its name after",
+   "authority": "Rhode Island Department of Health (RIDOH) Beach Monitoring Program",
+   "name": "RIDOH Beach Advisories",
+   "cited": "Rhode Island Department of Health Beach Monitoring Program via RIDOH Beach Advisories"
+  },
+  {
+   "case": "tn-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Tennessee Department of Environment and Conservation; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: Tennessee combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Tennessee Department of Environment and Conservation; reported weeks after the month) via EPA ECHO discharge monitoring reports: Tennessee combined sewer outfalls' monthly figures (EPA's state DMR file)"
+  },
+  {
+   "case": "tn-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Tennessee Department of Environment and Conservation; reported weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the Tennessee Department of Environment and Conservation",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly combined sewer overflow figures, filed with the Tennessee Department of Environment and Conservation; reported weeks after the month)"
+  },
+  {
+   "case": "tx-tceq-sso-opendata, its name before this change",
+   "authority": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data)",
+   "name": "Texas Commission on Environmental Quality sanitary sewer overflow reports",
+   "cited": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data) via Texas Commission on Environmental Quality sanitary sewer overflow reports"
+  },
+  {
+   "case": "tx-tceq-sso-opendata, its name after",
+   "authority": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data)",
+   "name": "Texas Commission on Environmental Quality Sanitary Sewer Overflows",
+   "cited": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data)"
+  },
+  {
+   "case": "wv-echo-dmr-cso, its name before this change",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly flow at West Virginia combined sewer outlets",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month) via EPA ECHO discharge monitoring reports: monthly flow at West Virginia combined sewer outlets"
+  },
+  {
+   "case": "wv-echo-dmr-cso, its name after",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly reports to the West Virginia Department of Environmental Protection",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)"
+  },
+  {
+   "case": "wv-echo-dmr-cso, a name with the subject its authority lacks",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the West Virginia Department of Environmental Protection",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month) via EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with the West Virginia Department of Environmental Protection"
+  },
+  {
+   "case": "wv-echo-dmr-cso, a name with the subject its authority lacks",
+   "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month)",
+   "name": "EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection",
+   "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report to West Virginia DEP; published weeks after the month) via EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection"
+  }
+ ]
+}

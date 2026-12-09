@@ -6,7 +6,10 @@ The site, the CSV and the charts name a feed by the first registered name among 
 field is the one place a source's public name lives. About 170 names carried file names ("SPRTK_Data.xlsx"), layer,
 service or dataset ids ("SSOs_ALL_OB_ID MapServer layer 0", "Socrata 8kc5-95uk") or the way the pipeline reads them
 ("REST", "news RSS", "ArcGIS feature service"). They now read as the agency names its own product; the technical
-detail stays in each row's url, access_detail and notes.
+detail stays in each row's url, access_detail and notes. On 2026-12-09 the rule took in the format and medium words
+older names still carried ("PDF", "feed", "KML", "Dataset", "extract", "spreadsheet", "view", "file"; 38 names,
+tests/test_registry_name_words.py). A page, table, portal, map or dashboard is the publication a reader opens and
+stays a word of a name.
 
 The check runs on what a page can print: the name after public_text (the site's publicText, which drops asides that
 hold web addresses or working notes). The site's label also drops asides of more than four words, but a report index
@@ -37,6 +40,12 @@ TECHNICAL = [
         r"feature services?|map services?|feature layers?|layers?|flat files?|data files?|endpoints?|web services?|"
         r"Google Sheets?|rows?|nodes?|exports?)\b", re.I)),
     ("access-method word", re.compile(r"\bREST\b")),
+    # the format or medium we read a product in (2026-12-09: ten names still said "PDF", "feed" or "KML", and others
+    # "Dataset", "extract", "spreadsheet", "full download", "view", "HTML", "features server", "EPA's state DMR file");
+    # a "fact sheet" is a document's own kind, not a format
+    ("access-method word", re.compile(
+        r"\b(?:PDFs?|feeds?|KMLs?|KMZ|HTML|files?|data ?sets?|spreadsheets?|workbooks?|(?<!fact )sheets?|extracts?|"
+        r"downloads?|views?|servers?|organization services?)\b", re.I)),
     # an item or layer id ("b571208f08fc4e5a992073275f3b2ba0") or a GUID
     ("item id", re.compile(r"\b[0-9a-f]{32}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)),            # upper case only: "the rest" is a word
     ("web address", re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:gov|com|org|us|net|edu)\b", re.I)),
@@ -93,6 +102,24 @@ def registry() -> dict[str, dict]:
     ("ND DEQ General Environmental Incidents - Historical (1975-2020), the sewage rows", "access-method word"),
     ("Defiance public CSO export", "access-method word"),
     ("potomacinterceptor.dc.gov (DC Government Hub site for the PI response)", "web address"),
+    # the names of 2026-12-08 that the rule let through
+    ("Nashua History of CSO Occurrences (PDF)", "access-method word"),
+    ("Missouri DNR Water Pollution Control concern reports (monthly PDFs)", "access-method word"),
+    ("RIDOH Beach Advisories feed page (ridoh-feed-beaches)", "access-method word"),
+    ("Erie County Department of Health beach and HAB advisory map (Google My Maps KML)", "access-method word"),
+    ("EPA ECHO discharge monitoring reports: Ohio combined sewer outfalls' monthly figures (EPA's state DMR file)",
+     "access-method word"),
+    ("ECHO NPDES Sewer Overflow and Bypass Event Dataset (eRule Phase 2, current versions)", "access-method word"),
+    ("EPA National CSO Inventory (Indiana extract)", "access-method word"),
+    ("Georgia EPD \"Municipal Sewage Spills Reported to EPD\" daily spreadsheet", "access-method word"),
+    ("Arkansas Division of Environmental Quality sanitary sewer overflow database, full download", "access-method word"),
+    ("DEC Sewage Pollution Right to Know page, 'Recent NY-Alert Notifications' view", "access-method word"),
+    ("Maine Healthy Beaches beach advisory status history (per beach HTML)", "access-method word"),
+    ("Colorado Department of Public Health and Environment toxic algae status sheet: algal-bloom advisories by water",
+     "access-method word"),
+    ("EPA reach-indexed NPDES outfalls (Internet of Water / geoconnex features server; NLDI 'npdes' source)",
+     "access-method word"),
+    ("Water Quality Portal organizations (legacy Organization service)", "access-method word"),
     ("SFPUC San Francisco Beach Water Quality map (combined sewer discharge flags) and getBeaches service",
      "code identifier"),
 ])
@@ -106,7 +133,9 @@ def test_the_rule_finds_each_kind_of_technical_name(name, kind):
     "CT DEEP reporting archive 2016-2021",                          # a year range is not a dataset id
     "Buffalo Sewer Authority Real-Time Sewer Overflow Status",      # nor is a word pair
     "National Park Service, Curecanti National Recreation Area: algae news releases",   # "service" alone is a word
-    "Data.gov catalog: national combined and sanitary sewer overflow datasets",         # an allowed product name
+    "Data.gov catalog: national combined and sanitary sewer overflow data",             # an allowed product name
+    "Maine Healthy Beaches advisory fact sheet (2024) and resources page",   # a fact sheet is a kind of document
+    "Missouri Department of Natural Resources Water Pollution Control concern reports",
     "EPA eRule Sewer Overflow/Bypass Event reports (Alaska APDES permittees)",          # and another
     "Michigan EGLE MiEnviro Portal",                                # a capitalised brand is not a code name
     "Narragansett Bay Commission CSO Alarm Map: live outfall status",

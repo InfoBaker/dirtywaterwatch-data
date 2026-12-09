@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "oh-fremont-cso-notices"
-name: "Fremont CSO notifications (PDF)"
+name: "City of Fremont CSO notifications"
 url: "https://www.fremontohio.org/departments/water-reclamation-center/"
 homepage: "https://www.fremontohio.org/departments/water-reclamation-center/"
 kind: "pdf"

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "fed-datagov-cso-datasets"
-name: "Data.gov catalog: national combined and sanitary sewer overflow datasets"
+name: "Data.gov catalog: national combined and sanitary sewer overflow data"
 url: "https://catalog.data.gov/search?q=combined+sewer+overflow"
 homepage: "https://catalog.data.gov/search?q=combined+sewer+overflow"
 kind: "api"

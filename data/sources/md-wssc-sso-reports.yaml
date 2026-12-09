@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "md-wssc-sso-reports"
-name: "WSSC Water Sanitary Sewer Overflow Reports (PDF per event)"
+name: "WSSC Water Sanitary Sewer Overflow Reports"
 url: "https://www.wsscwater.com/ssoreports"
 homepage: "https://www.wsscwater.com/ssoreports"
 kind: "html"

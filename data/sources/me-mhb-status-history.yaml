@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "me-mhb-status-history"
-name: "Maine Healthy Beaches beach advisory status history (per beach HTML)"
+name: "Maine Healthy Beaches beach advisory status history, by beach"
 url: "https://apps.web.maine.gov/online/healthy_beaches/public/beach-status-history.html?beach=East%20End%20Beach"
 homepage: "https://apps.web.maine.gov/online/healthy_beaches/public/beach-status-history.html?beach=East%20End%20Beach"
 kind: "html"

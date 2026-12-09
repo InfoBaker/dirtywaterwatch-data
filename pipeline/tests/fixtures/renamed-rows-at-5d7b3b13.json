@@ -1,0 +1,1657 @@
+{
+ "about": "Each row renamed on 2026-12-09 (tests/test_registry_name_words.py RENAMED) as data/sources/<id>.yaml had it at data commit 5d7b3b13: its name, every other field as read by yaml, and the sha256 of the file's text with its name line taken out (comments and order included). The test holds each row to it, so only the name line changed.",
+ "commit": "5d7b3b13",
+ "rows": {
+  "ar-deq-sso-access-db": {
+   "name": "Arkansas Division of Environmental Quality sanitary sewer overflow database, full download",
+   "text_sha256": "1cec7e2ce83a00c0f587499b5a23de8cf27362dd8aec567585661456e35c81d2",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ar-deq-sso-access-db",
+    "url": "https://adeq.state.ar.us/water/enforcement/sso/NPDES_SSO_web.zip",
+    "homepage": "https://adeq.state.ar.us/water/enforcement/sso/NPDES_SSO_web.zip",
+    "kind": "csv",
+    "level": "state",
+    "cadence": "irregular (last 2025-08-13)",
+    "license": "None shown.",
+    "attribution": "Arkansas Department of Energy and Environment, Division of Environmental Quality (DEQ)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "bypass"
+    ],
+    "states": [
+     "AR"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "Downloaded to the scratchpad (not the repo): 5,065,954 bytes zipped, NPDES_SSO_web.mdb 28.6 MB, Last-Modified 2025-08-13. Free-text overflow types (\"Manhole Overflow\", \"MH overflow\") visible in strings; tables not parsed.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-14"
+   }
+  },
+  "co-cdphe-toxic-algae": {
+   "name": "Colorado Department of Public Health and Environment toxic algae status sheet: algal-bloom advisories by water",
+   "text_sha256": "cbcd9ed5f88570629877b875ef58b6a285565718942172db074d2fd8c6541220",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "co-cdphe-toxic-algae",
+    "url": "https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ",
+    "homepage": "https://cdphe.colorado.gov/toxic-algae",
+    "kind": "csv",
+    "level": "state",
+    "cadence": "a row added when a water's condition changes, in season (April to September in 2026); read every run",
+    "license": "none stated",
+    "attribution": "Colorado Department of Public Health and Environment",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "hab_advisory"
+    ],
+    "states": [
+     "CO"
+    ],
+    "registry_ids": [
+     "co-cdphe-toxic-algae-sheet"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "Google Sheets CSV export: https://docs.google.com/spreadsheets/d/1rnsdGU5IrrCt3jfYQGa3obDd7SN27R1mitLhilBvYSQ/export?format=csv (columns Waterbody name, Condition Category, Update Date, Other notes); no key.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-15"
+   }
+  },
+  "ct-deep-performance-dashboard-zoho": {
+   "name": "CT DEEP Performance Dashboard - CSO and SSO/bypass reports (QScend QAlert data in Zoho Analytics open views)",
+   "text_sha256": "73c4f4a2fdf659e07b10b6311c7c941258e3ddb97bba77faa513ab7f44d90f98",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ct-deep-performance-dashboard-zoho",
+    "url": "https://deepct.qscend.mygovcenter.com/cms/cms?id=1",
+    "homepage": "https://deepct.qscend.mygovcenter.com/cms/cms?id=1",
+    "kind": "api",
+    "level": "state",
+    "cadence": "Operators must file within 2 h and update daily (CGS 22a-424a(c)(2)); rows appear as filed (QAlert -> Zoho sync latency not measured). 4,142 CSO rows and 2,275 SSO rows from 2021-12-01 to 2026-11-01; 2026 YTD: 723 CSO, 393 SSO; Q4 2026 to date: 45 CSO, 17 SSO.",
+    "license": "No terms of use found on the dashboard; footer links 'Terms of Use | Privacy Statement' point to wilco.org (Williamson County TX) template pages - vendor boilerplate, not DEEP terms. Zoho Analytics page carries no licence.",
+    "attribution": "CT DEEP (vendor QScend Technologies; Zoho Analytics white-label analytics.momixpc.com)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso",
+     "sso",
+     "bypass"
+    ],
+    "states": [
+     "CT"
+    ],
+    "access": [
+     "html",
+     "api",
+     "map_only"
+    ],
+    "access_detail": "Dashboard page embeds two Zoho open views: (1) Current and Historical View https://analytics.momixpc.com/open-view/1914724000008473798/fbd70741d20fe0dd8ee7024ad195cdd2 (tabs CSO DATA VIEW: dashboard OBJID 1914724000008473800, report 1914724000016996268, config 1914724000016996460; SSO DATA VIEW: 1914724000008473805 / 1914724000016996336 / 1914724000016996432); (2) Open CSO and SSO Bypasses by Location https://analytics.momixpc.com/open-view/1914724000008479691/098b4e3f6b2b1adf6b60df5935c7f00a (map charts: Open SSO OBJID 1914724000008473985 CONOBJID 1914724000008479708 CONFIGID 1914724000017086109; Open CSO 1914724000008473922 / 1914724000008479693 / 1914724000016996757). Replay: GET the open-view URL to receive cookie CSRF_TOKEN; then POST https://analytics.momixpc.com/ZDBTableDataAction.ma?ZDBACTION=GENERATETABULARVIEW&OBJID=<report>&CONFIGASXML=true&OBJTYPE=Report&privatelink=<key>&CONOBJID=<dashboard>&FROMDASHBOARD=true&FROMNEWDASHBOARD=true&DASHEDITMODE=false&CONFIGID=<config>&SHOWVMFILTERS=false&APPLYDASHVMFILTERS=true&ENABLEALLUSERFILTERS=true&CHANGESLIDERBOUNDS=false&SUBREQUEST=XMLHTTP&_ZVER_=101 with headers X-ZCSRF-TOKEN: ZDB_CSRF_TOKEN=<cookie>, X-Requested-With: XMLHttpRequest, ZReports-Current-Org: 683495554, Content-type: text/xml and body <DBSVRequest><dcdet cinfo='false'><zrtlv cr='R TQUARTER,' dcr='x' aot='ABSDATECATEGORICAL' op='PF' st='100' lbl='Timeline Filter' isDashCr='true'/></dcdet><tvc cinfo='false' jt='1'><tvf></tvf></tvc></DBSVRequest>. Timeline tokens verified: 'R TMONTH,', 'R TQUARTER,', 'R TYEAR,' (Today/This Week exist in UI). Response JSON: reportColNameDetails, dataColOrder, dataText (rows), navigInfo [start,pageSize,total,...]. Max 200 rows per response; paging parameter not found. Map chart: POST ZAChartView.ve?CHARTVIEWACTION=CHARTVIEW&...&FIRSTTIMELOADING=true with <zadata> body returns lat/long (4 dp), status, start date, start time, reach waterbody, end date, municipality.",
+    "machine_readable": true,
+    "legal_basis": "CGS 22a-424a (P.A. 12-11, 18-97, 21-42)",
+    "checked": "2026-11-01"
+   }
+  },
+  "ct-deep-spill-incidents-socrata": {
+   "name": "CT DEEP Emergency Response 'Spill Incidents from July 1, 2022 to Recent for Download' (data.ct.gov ffju-s5c5)",
+   "text_sha256": "466bce8734accd24b79ff6d3fdd170d9a8131d03e5368b6bf338322d068643bb",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ct-deep-spill-incidents-socrata",
+    "url": "https://data.ct.gov/resource/ffju-s5c5.json",
+    "homepage": "https://data.ct.gov/resource/ffju-s5c5.json",
+    "kind": "api",
+    "level": "state",
+    "cadence": "'about once a month' (rowsUpdatedAt 2026-10-14)",
+    "license": "Public Domain (dataset metadata)",
+    "attribution": "CT DEEP Emergency Response and Spill Prevention Division",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso",
+     "sso"
+    ],
+    "states": [
+     "CT"
+    ],
+    "access": [
+     "api",
+     "csv"
+    ],
+    "access_detail": "Socrata SODA, no auth: ?$where=upper(chemicals) like '%SEWAGE%'&$order=reported_date DESC. 16,925 rows total. Older set wr2a-rnsg (1996-2022-06).",
+    "machine_readable": true,
+    "legal_basis": "CGS 22a-450",
+    "checked": "2026-11-01"
+   }
+  },
+  "fed-datagov-cso-datasets": {
+   "name": "Data.gov catalog: national combined and sanitary sewer overflow datasets",
+   "text_sha256": "9590c279b8195f74a209a0a50c125f6e3dbc003f6b16cd2152114012868ac52b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "fed-datagov-cso-datasets",
+    "url": "https://catalog.data.gov/search?q=combined+sewer+overflow",
+    "homepage": "https://catalog.data.gov/search?q=combined+sewer+overflow",
+    "kind": "api",
+    "level": "federal",
+    "cadence": null,
+    "license": "per dataset",
+    "attribution": "GSA data.gov (harvested agency records)",
+    "enabled": true,
+    "role": "outfalls",
+    "event_types": [],
+    "states": [
+     "US"
+    ],
+    "access": [
+     "api",
+     "html"
+    ],
+    "access_detail": "Search endpoint now returns JSON. Hits: 'Region 1 Combined Sewer Outfalls' (EPA R1, modified 2026-05-20 → the ArcGIS layer above); 'Locations of Combined Sewer Overflow Outfalls - US EPA Region 3' (2012, CC0); 'Combined Sewer Overflows (CSOs): Beginning 2013' (data.ny.gov, NY agent); city layers (Seattle, DC); SSO datasets for Montgomery County MD and Texas TCEQ. No national federal CSO/SSO dataset other than ECHO's. catalog.data.gov CKAN API path /api/3/action/package_search returned 404.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "fed-echo-sewer-overflow-bypass-all-versions": {
+   "name": "ECHO Sewer Overflow and Bypass Event All Versions Dataset",
+   "text_sha256": "d64f62fac2e6dd96e8b1f162a11f3b2f02ca53e5f371d9eb2cdaee0cea4bc779",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "fed-echo-sewer-overflow-bypass-all-versions",
+    "url": "https://echo.epa.gov/files/echodownloads/all_sewer_overflow_and_collection_systems_tables.zip",
+    "homepage": "https://echo.epa.gov/files/echodownloads/all_sewer_overflow_and_collection_systems_tables.zip",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "Daily",
+    "license": "EPA Standard Open Data License: \"Unless otherwise specified, all data produced by the U.S EPA is by default in the public domain and is not subject to domestic copyright protection under 17 U.S.C. § 105.\" https://edg.epa.gov/EPA_Data_License.html ECHO swagger 'license': 'U.S. Public Domain License'. ECHO About the Data: \"The information contained in ECHO is made available to the public\" with no warranty of \"accuracy, completeness, or currency\"; \"ECHO is not designed for large scale data transfers or robotic queries.\" https://echo.epa.gov/resources/echo-data/about-the-data",
+    "attribution": "US EPA OECA",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "cso",
+     "bypass"
+    ],
+    "states": [
+     "US"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "ZIP (~1.6 MB) of 10 CSVs incl. sewer_overflow_bypass_report.csv and sewer_overflow_bypass_event.csv; summary https://echo.epa.gov/tools/data-downloads/sewer-overflow-all-versions-summary. Fetched; raw copy research/federal/raw/sobe_all/.",
+    "machine_readable": true,
+    "legal_basis": "40 CFR part 127",
+    "checked": "2026-11-06"
+   }
+  },
+  "fed-echo-sewer-overflow-bypass-events": {
+   "name": "ECHO NPDES Sewer Overflow and Bypass Event Dataset (eRule Phase 2, current versions)",
+   "text_sha256": "a8871bb4dd03d38c315c8f87b986f401cc59a8fd3e445bc45f06521e3ef432dc",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "fed-echo-sewer-overflow-bypass-events",
+    "url": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
+    "homepage": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "\"The data are refreshed daily.\" Lag from event start to received date in NE: median 2–3 days, 90th percentile 6–7 days (NH, MA), 38 days (RI). Legal basis is the 24-hour oral / 5-day written noncompliance report, not public notice.",
+    "license": "EPA Standard Open Data License: \"Unless otherwise specified, all data produced by the U.S EPA is by default in the public domain and is not subject to domestic copyright protection under 17 U.S.C. § 105.\" https://edg.epa.gov/EPA_Data_License.html ECHO swagger 'license': 'U.S. Public Domain License'. ECHO About the Data: \"The information contained in ECHO is made available to the public\" with no warranty of \"accuracy, completeness, or currency\"; \"ECHO is not designed for large scale data transfers or robotic queries.\" https://echo.epa.gov/resources/echo-data/about-the-data",
+    "attribution": "US EPA OECA (ICIS-NPDES)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "cso",
+     "bypass"
+    ],
+    "states": [
+     "US"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "ZIP (~1.1 MB) of 8 CSVs + ERD PDF; no auth. Tables: collection_system_permits, sewer_overflow_bypass_report_events (parent), _causes, _corrective_actions, _impacts, _receiving_waters, _types, sewer_overflow_treatment_codes. Summary: https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary. The per-permit HTML view (https://echo.epa.gov/sewer-overflow-report?id=…) redirected to an EPA login page from here. Raw copy: research/federal/raw/sobe_current/.",
+    "machine_readable": true,
+    "legal_basis": "40 CFR 122.41(l)(6)-(7), 122.41(m)(3); 40 CFR part 127 (Sewer Overflow/Bypass Event Reports, deadline Dec 21, 2025; ME and VT approved alternative deadline Dec 21, 2028)",
+    "checked": "2026-11-06"
+   }
+  },
+  "fed-wqp-organizations-ne-bacteria": {
+   "name": "Water Quality Portal organizations submitting E. coli/enterococci in New England since 2024 (legacy Organization service)",
+   "text_sha256": "ac687f9c182a5020316b7f6da5802e3393f7b0bf7b9597a167d637969be5ae5b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "fed-wqp-organizations-ne-bacteria",
+    "url": "https://www.waterqualitydata.us/data/Organization/search?statecode=US%3A25&statecode=US%3A09&statecode=US%3A44&statecode=US%3A33&statecode=US%3A50&statecode=US%3A23&characteristicName=Escherichia%20coli&characteristicName=Enterococcus&characteristicName=Enterococci&startDateLo=01-01-2024&mimeType=csv",
+    "homepage": "https://www.waterqualitydata.us/data/Organization/search?statecode=US%3A25&statecode=US%3A09&statecode=US%3A44&statecode=US%3A33&statecode=US%3A50&statecode=US%3A23&characteristicName=Escherichia%20coli&characteristicName=Enterococcus&characteristicName=Enterococci&startDateLo=01-01-2024&mimeType=csv",
+    "kind": "api",
+    "level": "federal",
+    "cadence": null,
+    "license": "as WQP",
+    "attribution": "USGS / US EPA / NWQMC",
+    "enabled": true,
+    "role": "monitoring",
+    "event_types": [],
+    "states": [
+     "US"
+    ],
+    "access": [
+     "api",
+     "csv"
+    ],
+    "access_detail": "25 organizations: USGS-CT, USGS-MA, CT_DEP01_WQX, RIDEM, 21RIBCH (RI DOH beaches), STS (Save the Sound), NRWA_WQX, 21MEBCH (Maine DEP beaches), HARBORWATCH_WQX, CONNRIVERCONSERVANCY, FRWA, 11113300 (NHDES BEACH), CT_NERR, CRWA, CUSH, AMRW (Mystic), MERRIMACK_RIVER_WATERSHED_WQX, IRWA, HORSLEYWITTEN_WQX, SSCW, OARS, 1CTDPHBM (CT DPH), ASHCREEKCONSERVATIONASSOC, 21MABCH (MA DPH beaches), AQUINNAH_WQX. No Vermont organization; MassDEP absent.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "ga-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Georgia combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "31867c9e6d35ff79260ada56ca4aad92231b32e7793991c5b838a4818391c6e7",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ga-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/GA_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to Georgia EPD)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "GA"
+    ],
+    "registry_ids": [
+     "ga-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/GA_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "ga-epd-sewage-spills-report": {
+   "name": "Georgia EPD \"Municipal Sewage Spills Reported to EPD\" daily spreadsheet",
+   "text_sha256": "56dbe0d88fa72fa507a39a7d2abe495613a0deb6790f1209ee640011aff9532b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ga-epd-sewage-spills-report",
+    "url": "https://epd.georgia.gov/sewage-spills-report",
+    "homepage": "https://epd.georgia.gov/sewage-spills-report",
+    "kind": "csv",
+    "level": "state",
+    "cadence": "Each business day; spills appear within about one day of start (three rows dated 2026-11-02 on the 2026-11-03 file). Law: immediate notice to EPD.",
+    "license": "No licence stated.",
+    "attribution": "Georgia Environmental Protection Division",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "cso",
+     "bypass"
+    ],
+    "states": [
+     "GA"
+    ],
+    "access": [
+     "csv",
+     "html"
+    ],
+    "access_detail": "Page https://epd.georgia.gov/sewage-spills-report links a dated file: https://epd.georgia.gov/document/document/sewagespillsreport20261103/download (labelled XLS, actually an .xlsx workbook, 24.5 KB). Row 1 \"Posting Date\"; row 2 headers; 60 rows on 2026-11-03 (57 Oct, 3 Nov). Saved as raw/sewagespillsreport20261103.xlsx.",
+    "machine_readable": true,
+    "legal_basis": "Ga. Comp. R. & Regs. 391-3-6-.05; O.C.G.A. 12-5-30.1",
+    "checked": "2026-11-04"
+   }
+  },
+  "il-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Illinois combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "fde4ae7333b35c5baf169e795f6b4e7eb9595beb1300831a202b6cadcaa77547",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "il-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/IL_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to Illinois EPA)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "IL"
+    ],
+    "registry_ids": [
+     "il-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/IL_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "in-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Indiana combined sewer outfalls' monthly totals (events, hours, million gallons)",
+   "text_sha256": "361fe1c0b80c30965fd53f2f0939b876e55e8a7e0e8209441aeadb9bc22abc19",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "in-echo-dmr-cso",
+    "url": "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart?output=JSON&p_id=IN0025577&parameter_code=84165&start_date=01/01/2025&end_date=11/14/2026",
+    "homepage": "https://echo.epa.gov/trends/loading-tool/water-pollution-search",
+    "kind": "api",
+    "level": "federal",
+    "cadence": "weekly per permit and parameter (a compact cache in data/build), at most 120 requests a run; DMRs are due the 28th of the following month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to IDEM)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "IN"
+    ],
+    "registry_ids": [
+     "in-echo-dmr-cso"
+    ],
+    "access": [
+     "api"
+    ],
+    "access_detail": "ECHO Effluent Charts REST service, one request per permit and parameter code (84165, 50037, 74063) with start_date 01/01/2025; no key. Answers carry the facility's address (a public plant), no person.",
+    "machine_readable": true,
+    "legal_basis": "327 IAC 5-2.1-7 (overflows and notification efforts documented on the monthly CSO discharge monitoring report)",
+    "checked": "2026-11-14"
+   }
+  },
+  "in-epa-cso-inventory": {
+   "name": "EPA National CSO Inventory (Indiana extract)",
+   "text_sha256": "b6036819bb07cce56f78a63e858bc3542472e8d93efdb0e6334746fa870fb62e",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "in-epa-cso-inventory",
+    "url": null,
+    "homepage": null,
+    "kind": "csv",
+    "level": "federal",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "U.S. EPA",
+    "enabled": true,
+    "role": "outfalls",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "IN"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "research/in/federal-seed.json: 138 permits, 671 open outfalls.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-03"
+   }
+  },
+  "iow-npdes-reach-indexed": {
+   "name": "EPA reach-indexed NPDES outfalls (Internet of Water / geoconnex features server; NLDI 'npdes' source)",
+   "text_sha256": "68a0a9cb11761c963e4ab35522a5b9ce58cb24adcd49add746092f390c2fc096",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "iow-npdes-reach-indexed",
+    "url": "https://features.internetofwater.dev/collections/NPDES",
+    "homepage": "https://features.internetofwater.dev/collections/NPDES",
+    "kind": "api",
+    "level": "nonprofit",
+    "cadence": "snapshot; vintage not stated",
+    "license": "Not stated on collection; EPA source data public domain",
+    "attribution": "Internet of Water Coalition / geoconnex, from EPA data",
+    "enabled": true,
+    "role": "outfalls",
+    "event_types": [],
+    "states": [
+     "US"
+    ],
+    "access": [
+     "api"
+    ],
+    "access_detail": "OGC API Features: /collections/NPDES/items?bbox=minx,miny,maxx,maxy&f=json&limit=1000 ; /items/{permit+outfall}. Also via NLDI /linked-data/npdes/{id}. Collection cites HydroShare resource 495b65e56e994289baaa5feeb401358e NPDES_pts.gpkg as data source.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "ks-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Kansas combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "fa843f3b123999cddc16f0e79769e53823d7014b235492fefb939c833936667c",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ks-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/KS_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to KDHE)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "KS"
+    ],
+    "registry_ids": [
+     "ks-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/KS_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "ky-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Kentucky combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "052413f4487be893685721ca88f0001613e7141e4c8fea1002b6a4f1feb2b145",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ky-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/KY_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to the Kentucky Division of Water)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "KY"
+    ],
+    "registry_ids": [
+     "ky-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/KY_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "ma-echo-dmr-cso-files": {
+   "name": "EPA ECHO discharge monitoring reports: Massachusetts combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "e79e20ef5f39b476313b11139314f79eee0c6ae065a8fe4b04ed4c34c93448a5",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ma-echo-dmr-cso-files",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/MA_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to EPA Region 1 and MassDEP)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "MA"
+    ],
+    "registry_ids": [
+     "ma-echo-dmr-cso-files"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/MA_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "md-wssc-sso-reports": {
+   "name": "WSSC Water Sanitary Sewer Overflow Reports (PDF per event)",
+   "text_sha256": "9bc3caae4144af95220d826d9c03b85635790d90c6437bf0948904f39e5ea67e",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "md-wssc-sso-reports",
+    "url": "https://www.wsscwater.com/ssoreports",
+    "homepage": "https://www.wsscwater.com/ssoreports",
+    "kind": "html",
+    "level": "utility",
+    "cadence": "Page: 'Overflow reports are posted to WSSC Water's website within 10 days of the overflow event.' Observed: 2026-10-18 event, PDF created 2026-10-20.",
+    "license": "No terms read.",
+    "attribution": "WSSC Water",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso"
+    ],
+    "states": [
+     "MD"
+    ],
+    "access": [
+     "html",
+     "pdf"
+    ],
+    "access_detail": "Drupal view with month/year filters (?year=609 is 2026, 608 is 2025; ?page=N, 10 per page). 68 PDFs listed for 2026, 81 for 2025. PDF names are the event date (e.g. /sites/default/files/2026-10/2026.10.18.pdf, suffix -a/-b, '- NR' for non-reportable). Three PDFs read (raw/wssc-*.pdf).",
+    "machine_readable": false,
+    "legal_basis": "COMAR 26.08.10.05 (5-day written report)",
+    "checked": "2026-11-02"
+   }
+  },
+  "me-dep-cso-activity-volumes-filings": {
+   "name": "Permittee annual 'CSO Activity and Volumes' spreadsheets filed with DEP (per event, per outfall)",
+   "text_sha256": "ea2aa9aa4badcbe742437b95a67859863e47a7e0b7383ff966f2189c7c68ac1b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "me-dep-cso-activity-volumes-filings",
+    "url": "https://www.maine.gov/dep/water/cso/CSO%20Activity%20%26%20Volumes%20template.xlsx",
+    "homepage": "https://www.maine.gov/dep/water/cso/index.html",
+    "kind": "csv",
+    "level": "state",
+    "cadence": "Annual, due March 1 for the prior year.",
+    "license": "none stated",
+    "attribution": "Maine DEP (filed by each CSO permittee)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "ME"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "Template downloaded (raw/cso-activity-template.xlsx). Filled-in filings are not posted online; obtainable by Maine Freedom of Access Act (FOAA, 1 M.R.S. s.400 et seq.) request to DEP. CBEP holds Portland 2015-2019 files obtained by email from PWD: https://github.com/CBEP-SoCB-Details/Casco_Bay_CSOs/tree/master/Original_Data/Portland_Data",
+    "machine_readable": false,
+    "legal_basis": "06-096 CMR Ch. 570 s.6 and s.7(F); MEPDES CSO special conditions",
+    "checked": "2026-11-01"
+   }
+  },
+  "me-dmr-shellfish-closure-notices": {
+   "name": "Maine DMR Shellfish Closures: legal notices (Conditional Area, Area 500 Emergency, Pollution Abatement, growing-area PDFs)",
+   "text_sha256": "78ad7999ed749324cd627f97fee1b9b4131896ea45dab5005b5b6fdf8ca2526a",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "me-dmr-shellfish-closure-notices",
+    "url": "https://www.maine.gov/dmr/fisheries/shellfish/closures",
+    "homepage": "https://www.maine.gov/dmr/fisheries/shellfish/closures",
+    "kind": "html",
+    "level": "state",
+    "cadence": "Notices issued as conditions change; PDFs overwritten (no archive found).",
+    "license": "DMR page disclaimer: 'Neither the State of Maine, nor any agency, officer, or employee of the State of Maine warrants the accuracy, reliability, or timeliness of any information published on this website'.",
+    "attribution": "Maine Department of Marine Resources, Bureau of Public Health",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "shellfish_closure"
+    ],
+    "states": [
+     "ME"
+    ],
+    "access": [
+     "html",
+     "pdf",
+     "phone"
+    ],
+    "access_detail": "Index page lists PDFs replaced in place (e.g. CA.pdf, 500.pdf, AC.pdf, WA.pdf ...?v=070226). CA.pdf dated October 23, 2026 and 500.pdf dated September 29, 2026 fetched. Hotline 1-800-232-4733 / 207-624-7727.",
+    "machine_readable": false,
+    "legal_basis": "12 M.R.S. s.6172; DMR Chapter 95 (bacterial) notices",
+    "checked": "2026-11-01"
+   }
+  },
+  "me-mhb-geojson-site": {
+   "name": "Maine Healthy Beaches live status by sampling site",
+   "text_sha256": "e1e45c18c57e7485b56139994cb2c8aa9a0366226f263351ca599aacf97573f2",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "me-mhb-geojson-site",
+    "url": "https://apps.web.maine.gov/online/healthy_beaches/mapdata_site.geojson",
+    "homepage": "https://apps.web.maine.gov/online/healthy_beaches/mapdata_site.geojson",
+    "kind": "api",
+    "level": "state",
+    "cadence": "Live; 'Monitoring Frequency' per site ('1 Week', '2 Week').",
+    "license": "maine.gov: 'Neither the State of Maine, nor any agency, officer, or employee of the State of Maine warrants the accuracy, reliability or timeliness of any information published on the Maine.gov website ... Any person or entity that relies on any information obtained from this system does so at their own risk.' (https://www.maine.gov/portal/policies/disclaimer.html). No reuse licence stated.",
+    "attribution": "Maine DEP, Maine Healthy Beaches Program",
+    "enabled": true,
+    "role": "monitoring",
+    "event_types": [
+     "beach_monitoring"
+    ],
+    "states": [
+     "ME"
+    ],
+    "access": [
+     "api"
+    ],
+    "access_detail": "85 site features; plain GET.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "me-mhb-status-history": {
+   "name": "Maine Healthy Beaches beach advisory status history (per beach HTML)",
+   "text_sha256": "9914d8a5e2eeb75b62f7dff6ab3b8de327d44c33b39609f50c42e9893137ed81",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "me-mhb-status-history",
+    "url": "https://apps.web.maine.gov/online/healthy_beaches/public/beach-status-history.html?beach=East%20End%20Beach",
+    "homepage": "https://apps.web.maine.gov/online/healthy_beaches/public/beach-status-history.html?beach=East%20End%20Beach",
+    "kind": "html",
+    "level": "state",
+    "cadence": "Updated as advisories are posted and lifted.",
+    "license": "maine.gov: 'Neither the State of Maine, nor any agency, officer, or employee of the State of Maine warrants the accuracy, reliability or timeliness of any information published on the Maine.gov website ... Any person or entity that relies on any information obtained from this system does so at their own risk.' (https://www.maine.gov/portal/policies/disclaimer.html). No reuse licence stated.",
+    "attribution": "Maine DEP, Maine Healthy Beaches Program",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "beach_advisory",
+     "beach_closure"
+    ],
+    "states": [
+     "ME"
+    ],
+    "access": [
+     "html"
+    ],
+    "access_detail": "Server-rendered table per beach (?beach= name; the no-parameter URL returns HTTP 400). No CSV/XML export (status-table.csv and beach-status-history.csv return 404). All 66 beaches fetched (raw/mhb-hist/, parsed to raw/mhb-hist-all.json: 226 rows 2024-2026).",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "mi-epa-cso-inventory": {
+   "name": "EPA National CSO Inventory (Michigan extract)",
+   "text_sha256": "a9ad13d275bf8e923b3e30a7bc7637c4e48d07b56d2bda8f9657b5d892dafb0b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "mi-epa-cso-inventory",
+    "url": null,
+    "homepage": null,
+    "kind": "csv",
+    "level": "federal",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "U.S. EPA",
+    "enabled": true,
+    "role": "outfalls",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "MI"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "research/mi/federal-seed.json: 59 permits, 163 open outfalls.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-03"
+   }
+  },
+  "mo-dnr-concern-reports": {
+   "name": "Missouri DNR Water Pollution Control concern reports (monthly PDFs)",
+   "text_sha256": "b3429c265a1eed8f283cfda65b919289c9fcd78b943b7a1d372cdefd405ff76c",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "mo-dnr-concern-reports",
+    "url": "https://dnr.mo.gov/commissions-boards-councils/clean-water-commission",
+    "homepage": "https://dnr.mo.gov/commissions-boards-councils/clean-water-commission",
+    "kind": "pdf",
+    "level": "state",
+    "cadence": "monthly with the Commission's meetings, two to four months after the month",
+    "license": "none stated",
+    "attribution": "Missouri Department of Natural Resources, Water Protection Program",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "bypass"
+    ],
+    "states": [
+     "MO"
+    ],
+    "registry_ids": [
+     "mo-dnr-concern-reports"
+    ],
+    "access": [
+     "pdf",
+     "html"
+    ],
+    "access_detail": "Document pages under /document-search/water-pollution-control-concerns-report-<month>-<year>, each linking one PDF; generated text, read by the pure-Python reader.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-14"
+   }
+  },
+  "nd-deq-hab-listings": {
+   "name": "ND DEQ harmful algal bloom advisories and warnings listing (PDF)",
+   "text_sha256": "12772de325777e86dcd48ce4d72d75832d97e93357b19d0fe00b85f9888d5472",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "nd-deq-hab-listings",
+    "url": "https://www.deq.nd.gov/publications/WQ/3_WM/HABs/HABsListings.pdf",
+    "homepage": "https://deq.nd.gov/WQ/3_Watershed_Mgmt/8_HABS/Habs.aspx",
+    "kind": "pdf",
+    "level": "state",
+    "cadence": "DEQ updates the listing from 1 May to 31 December; read every run",
+    "license": "none stated",
+    "attribution": "North Dakota Department of Environmental Quality",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "hab_advisory"
+    ],
+    "states": [
+     "ND"
+    ],
+    "registry_ids": [
+     "nd-deq-hab-listings"
+    ],
+    "access": [
+     "pdf"
+    ],
+    "access_detail": "A one-page PDF: Advisories and Warning tables, each row lake, county and Date Posted; its text is split over eight content streams.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-14"
+   }
+  },
+  "nh-nashua-cso-history-pdf": {
+   "name": "Nashua History of CSO Occurrences (PDF)",
+   "text_sha256": "adf53d9c6aa00ada4905a0a84442fdf4112fc8bcc96efeb4aece1aa796cb5430",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "nh-nashua-cso-history-pdf",
+    "url": "https://www.nashuanh.gov/DocumentCenter/View/11049",
+    "homepage": "https://www.nashuanh.gov/DocumentCenter/View/11049",
+    "kind": "pdf",
+    "level": "municipal",
+    "cadence": "monthly update (stated)",
+    "license": "none stated",
+    "attribution": "City of Nashua Wastewater Treatment Facility",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "NH"
+    ],
+    "access": [
+     "pdf"
+    ],
+    "access_detail": "97 KB text-layer PDF; one row per date, with flow (MG) and duration (min) per outfall",
+    "machine_readable": false,
+    "legal_basis": "NMC #8",
+    "checked": "2026-11-01"
+   }
+  },
+  "ny-dec-sprtk-page-recent-alerts": {
+   "name": "DEC Sewage Pollution Right to Know page, 'Recent NY-Alert Notifications' view",
+   "text_sha256": "f6fe6da53ea3929199be40b40df4a662f0879e0dfae1bfc364c00770b89af15b",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ny-dec-sprtk-page-recent-alerts",
+    "url": "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know",
+    "homepage": "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know",
+    "kind": "html",
+    "level": "state",
+    "cadence": "rows appear when notifiers file in NY-Alert; observed DEC view time equals NY-Alert 'Issued' time within seconds (some notifiers' Issued is 1 h behind during DST). Legal deadline: public within 4 h of discovery.",
+    "license": "No licence statement on the page; DEC site 'Website and Usage Policies' apply (not quoted; https://dec.ny.gov/about/website-usage-and-policies). Data caveats on page: 'Data quality is not checked by DEC.'",
+    "attribution": "NYS Department of Environmental Conservation",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso",
+     "sso",
+     "bypass",
+     "partially_treated"
+    ],
+    "states": [
+     "NY"
+    ],
+    "access": [
+     "html"
+    ],
+    "access_detail": "Server-rendered Drupal view (class c-view--sewage-notification) inside the SPRTK page; each row = <li class='c-view__row'> with a headline span, <time datetime='UTC ISO'> and the full NY-Alert message text. No JSON:API (/jsonapi 404), no view RSS, no node links per alert. Fetched 2026-11-01: 1 row (Warwick SD#1 UPDATE issued 10-31-2026 20:59). Wayback snapshots (2025-10-14, 2025-10-15, 2026-01-09, 2026-01-19, 2026-04-17, 2026-05-15) show 1-15 rows each, so the view lists a rolling recent window (page text says 'within the last 7 days'; observed counts suggest a shorter window or row cap). Scraping is possible; page is behind a bot check for some clients (Wayback captured 403 pages several times).",
+    "machine_readable": false,
+    "legal_basis": "ECL 17-0826-a; 6 NYCRR 750-2.7",
+    "checked": "2026-11-01"
+   }
+  },
+  "ny-dec-sprtk-web": {
+   "name": "DEC Sewage Pollution Right to Know page, 'Recent NY-Alert Notifications' view",
+   "text_sha256": "09072ac9c4b5ed57cfbae28d925990cf6507021e6ff112acafd24260d92c21f0",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ny-dec-sprtk-web",
+    "url": "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know",
+    "homepage": "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know",
+    "kind": "html",
+    "level": "state",
+    "cadence": "1 hour",
+    "license": "No licence statement on the page; DEC site 'Website and Usage Policies' apply (not quoted; https://dec.ny.gov/about/website-usage-and-policies). Data caveats on page: 'Data quality is not checked by DEC.'",
+    "attribution": "NYS Department of Environmental Conservation",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso",
+     "sso",
+     "bypass",
+     "partially_treated"
+    ],
+    "states": [
+     "NY"
+    ],
+    "registry_ids": [
+     "ny-dec-sprtk-page-recent-alerts"
+    ],
+    "access": [
+     "html"
+    ],
+    "access_detail": "Server-rendered Drupal view (class c-view--sewage-notification) inside the SPRTK page; each row = <li class='c-view__row'> with a headline span, <time datetime='UTC ISO'> and the full NY-Alert message text. No JSON:API (/jsonapi 404), no view RSS, no node links per alert. Fetched 2026-11-01: 1 row (Warwick SD#1 UPDATE issued 10-31-2026 20:59). Wayback snapshots (2025-10-14, 2025-10-15, 2026-01-09, 2026-01-19, 2026-04-17, 2026-05-15) show 1-15 rows each, so the view lists a rolling recent window (page text says 'within the last 7 days'; observed counts suggest a shorter window or row cap). Scraping is possible; page is behind a bot check for some clients (Wayback captured 403 pages several times).",
+    "machine_readable": false,
+    "legal_basis": "ECL 17-0826-a; 6 NYCRR 750-2.7",
+    "checked": "2026-11-01"
+   }
+  },
+  "oh-avon-lake-cso-notices": {
+   "name": "Avon Lake Regional Water CSO notices, Form B (PDF)",
+   "text_sha256": "44947c7861ac929a083d887653cefcd81f9036bb9469777a303386493629e76c",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "oh-avon-lake-cso-notices",
+    "url": "https://avonlakewater.org/about-us/about-the-avon-lake-water-reclamation-facility/",
+    "homepage": "https://avonlakewater.org/about-us/about-the-avon-lake-water-reclamation-facility/",
+    "kind": "pdf",
+    "level": "utility",
+    "cadence": "1 hour",
+    "license": "none stated",
+    "attribution": "Avon Lake Regional Water",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "OH"
+    ],
+    "access": [
+     "pdf",
+     "html"
+    ],
+    "access_detail": "One Form B PDF per overflow under wp-content/uploads, linked from the facility page; text layer read with pypdf (layout mode).",
+    "machine_readable": false,
+    "legal_basis": "40 CFR 122.38 (Lake Erie basin)",
+    "checked": "2026-11-16"
+   }
+  },
+  "oh-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Ohio combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "69dad4912edd321c6e018fed55b88fef4365417a0aee96195cac263b5fb61bde",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "oh-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/OH_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to Ohio EPA)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "OH"
+    ],
+    "registry_ids": [
+     "oh-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/OH_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "oh-epa-cso-inventory": {
+   "name": "EPA National CSO Inventory (Ohio extract)",
+   "text_sha256": "7f091b1b22e5048d65bab3d1561ecbf8dff24ebe27a972c00dad4b1846d211a6",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "oh-epa-cso-inventory",
+    "url": null,
+    "homepage": null,
+    "kind": "csv",
+    "level": "federal",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "U.S. EPA",
+    "enabled": true,
+    "role": "outfalls",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "OH"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "research/oh/federal-seed.json: 89 permits, 1,032 open outfalls.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-03"
+   }
+  },
+  "oh-fremont-cso-notices": {
+   "name": "Fremont CSO notifications (PDF)",
+   "text_sha256": "07f8a10daa99b62a7a3691240737b46f2162d7b2c57b64998d7868bb1caefd52",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "oh-fremont-cso-notices",
+    "url": "https://www.fremontohio.org/departments/water-reclamation-center/",
+    "homepage": "https://www.fremontohio.org/departments/water-reclamation-center/",
+    "kind": "pdf",
+    "level": "municipal",
+    "cadence": "1 hour",
+    "license": "none stated",
+    "attribution": "City of Fremont",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "OH"
+    ],
+    "access": [
+     "pdf",
+     "html"
+    ],
+    "access_detail": "One PDF per notice under wp-content/uploads, linked from the Water Reclamation Center page; text layer read with pypdf (layout mode).",
+    "machine_readable": false,
+    "legal_basis": "40 CFR 122.38 (Lake Erie basin)",
+    "checked": "2026-11-16"
+   }
+  },
+  "pa-erie-beaches": {
+   "name": "Erie County Department of Health beach and HAB advisory map (Google My Maps KML)",
+   "text_sha256": "981f1e3753a51bdd317d7ecbc6b65b7dba2668660a386f55783f3f21773493f4",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "pa-erie-beaches",
+    "url": "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/",
+    "homepage": "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/",
+    "kind": "api",
+    "level": "municipal",
+    "cadence": "daily",
+    "license": "None stated.",
+    "attribution": "Erie County Department of Health",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "beach_advisory",
+     "beach_closure"
+    ],
+    "states": [
+     "PA"
+    ],
+    "registry_ids": [
+     "pa-erie-county-beach-mymaps"
+    ],
+    "access": [
+     "html",
+     "api"
+    ],
+    "access_detail": "Page embeds Google My Maps mid=1B6FxSFxIGXX5z3R9mgjn3YHEck1ru5GM; KML export https://www.google.com/maps/d/kml?mid=1B6FxSFxIGXX5z3R9mgjn3YHEck1ru5GM&forcekml=1 fetched: 11 beach placemarks (Presque Isle beaches 1-11, Barracks, Mill Road, Freeport) with 'Current Status' text and 30 HAB sites ('Below all thresholds' / 'Exceeds dog safety thresholds'). Each beach links a Google Sheet of results 2015-present (CSV export works: /export?format=csv).",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-02"
+   }
+  },
+  "pa-erie-county-beach-mymaps": {
+   "name": "Erie County Department of Health beach and HAB advisory map (Google My Maps KML)",
+   "text_sha256": "f8645a6d5232f5e1c261f72e82a9edee22e65b026d0eb2fc426687ac927ed0cb",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "pa-erie-county-beach-mymaps",
+    "url": "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/",
+    "homepage": "https://eriecountypa.gov/departments/health/services-and-programs/health-and-wellness/beach-water-testing-results/",
+    "kind": "api",
+    "level": "municipal",
+    "cadence": "Season late May-Labor Day; sampling 2x a week (Freeport weekly). HAB sampling weekly May-Oct; 2026 HAB note: 'Sampling for the 2026 season ended 09/02/2026 due to a lack of funding.'",
+    "license": "None stated.",
+    "attribution": "Erie County Department of Health",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "beach_advisory",
+     "beach_closure",
+     "hab_advisory"
+    ],
+    "states": [
+     "PA"
+    ],
+    "access": [
+     "html",
+     "api"
+    ],
+    "access_detail": "Page embeds Google My Maps mid=1B6FxSFxIGXX5z3R9mgjn3YHEck1ru5GM; KML export https://www.google.com/maps/d/kml?mid=1B6FxSFxIGXX5z3R9mgjn3YHEck1ru5GM&forcekml=1 fetched: 11 beach placemarks (Presque Isle beaches 1-11, Barracks, Mill Road, Freeport) with 'Current Status' text and 30 HAB sites ('Below all thresholds' / 'Exceeds dog safety thresholds'). Each beach links a Google Sheet of results 2015-present (CSV export works: /export?format=csv).",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-02"
+   }
+  },
+  "ri-nbc-cso-api-pins": {
+   "name": "Narragansett Bay Commission CSO Alarm Map: live outfall status",
+   "text_sha256": "d5121cd077c8e84b0ff464c2bd54e3a31921fdf84e76c369643a4806b24d5a65",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ri-nbc-cso-api-pins",
+    "url": "https://cso-api.narrabay.com/pins",
+    "homepage": "https://www.narrabay.com/programs-and-initiatives/combined-sewer-overflow-cso/cso-alarm-map/",
+    "kind": "api",
+    "level": "utility",
+    "cadence": "Live alarm feed from NBC's flow/level monitoring (Telog). Page JS has a disabled 60 s refresh; NBC 2022 launch note says overflows show 'as they occur' and stay visible up to 48 hours. On the check date every ACTIVATION_DATE was null (no overflow in the window).",
+    "license": "none stated",
+    "attribution": "Narragansett Bay Commission",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "RI"
+    ],
+    "access": [
+     "api"
+    ],
+    "access_detail": "GET https://cso-api.narrabay.com/pins, no auth, returns JSON array (67 rows on 2026-11-01, 26 KB; IIS/ASP.NET). Called by the Leaflet map on https://www.narrabay.com/programs-and-initiatives/combined-sewer-overflow-cso/cso-alarm-map/ . Map colours: HoursSinceLast<=24 red, <=48 orange, else grey. No other paths found (/, /swagger, /history etc. return 404).",
+    "machine_readable": true,
+    "legal_basis": "RIPDES permits RI0100315/RI0100072 (2017): NBC must 'develop a system to provide web-based notification to the public on CSO occurrences' (DEM release 2017-10-04).",
+    "checked": "2026-11-01"
+   }
+  },
+  "ri-ridoh-beach-advisory-feed": {
+   "name": "RIDOH Beach Advisories feed page (ridoh-feed-beaches)",
+   "text_sha256": "0a1d3cf547c3b882c41ac5b943fdb1f58448aa8ffe5161092819cf74d2548acc",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ri-ridoh-beach-advisory-feed",
+    "url": "https://health.ri.gov/ridoh-feed-beaches",
+    "homepage": "https://health.ri.gov/ridoh-feed-beaches",
+    "kind": "html",
+    "level": "state",
+    "cadence": "same day as decision",
+    "license": "RI.gov policies",
+    "attribution": "RIDOH",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [
+     "beach_closure",
+     "hab_advisory"
+    ],
+    "states": [
+     "RI"
+    ],
+    "access": [
+     "html"
+    ],
+    "access_detail": "Drupal list of dated advisory items (25 per page). No RSS of its own (/ridoh-feed-beaches.xml 404). The pipeline's runner (GitHub) was answered on 2026-11-16; the earlier failure was met from a development machine.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-16"
+   }
+  },
+  "ridoh-cyano-sampling-policy": {
+   "name": "RIDOH Sampling for Cyano-Bacteria Blooms (policy PDF)",
+   "text_sha256": "eab1f36bc6b41ede66d3fc601c3827c9e5da303bc038514d26be0bb63f015dd4",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "ridoh-cyano-sampling-policy",
+    "url": "https://health.ri.gov/sites/g/files/xkgbur1006/files/publications/policies/SamplingForCyanoBacteriaBlooms.pdf",
+    "homepage": "https://health.ri.gov/sites/g/files/xkgbur1006/files/publications/policies/SamplingForCyanoBacteriaBlooms.pdf",
+    "kind": "pdf",
+    "level": "state",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "Rhode Island Department of Health",
+    "enabled": true,
+    "role": "advisories",
+    "event_types": [],
+    "states": [
+     "RI"
+    ],
+    "access": [
+     "pdf"
+    ],
+    "access_detail": "Link seen on RIDOH Beaches page; not opened.",
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-01"
+   }
+  },
+  "tn-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: Tennessee combined sewer outfalls' monthly figures (EPA's state DMR file)",
+   "text_sha256": "282887757cf023122a1790bb8ec52130c0a26924e9aaf8e208847fa3b5372bb7",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "tn-echo-dmr-cso",
+    "url": "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/TN_FY2026_NPDES_DMRS_LIMITS.zip",
+    "homepage": "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "weekly (EPA's file for the current and previous year; read when its Last-Modified changes); DMRs reach EPA weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to TDEC)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "TN"
+    ],
+    "registry_ids": [
+     "tn-echo-dmr-cso"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "EPA ECHO's per-state DMR and limit ZIP per fiscal year (NPDES_by_state_year/TN_FY<yyyy>_NPDES_DMRS_LIMITS.zip), no key; HEAD each hour, downloaded when changed. The file names permits and plants, no person.",
+    "machine_readable": true,
+    "legal_basis": "NPDES permit monitoring and reporting conditions: results reported on a discharge monitoring report (40 CFR 122.41(l)(4)), filed electronically and shared with EPA (40 CFR part 127)",
+    "checked": "2026-11-21"
+   }
+  },
+  "tn-tdec-document-viewer-sewerof": {
+   "name": "TDEC Document Viewer: Sewer Overflow event report PDFs (copy of record)",
+   "text_sha256": "5e65eb895d1f5e3855f8eee469e995b9709caa7f99b15c970c92e3283e4e1ce5",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "tn-tdec-document-viewer-sewerof",
+    "url": "https://tdec.tn.gov/document-viewer/search/SewerOF",
+    "homepage": "https://tdec.tn.gov/document-viewer/search/SewerOF",
+    "kind": "html",
+    "level": "state",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "TDEC",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "bypass"
+    ],
+    "states": [
+     "TN"
+    ],
+    "access": [
+     "pdf",
+     "html"
+    ],
+    "access_detail": null,
+    "machine_readable": false,
+    "legal_basis": null,
+    "checked": "2026-11-03"
+   }
+  },
+  "tx-tceq-sso-opendata": {
+   "name": "Texas Commission on Environmental Quality sanitary sewer overflow reports",
+   "text_sha256": "b167fbba702282d35b839c04b35399bd814bc8cd070081afcf3965db63642ba8",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [
+      "row.customer_number"
+     ],
+     "description": [
+      "row.incident_action",
+      "row.incident_comment"
+     ]
+    },
+    "id": "tx-tceq-sso-opendata",
+    "url": "https://data.texas.gov/dataset/8kc5-95uk",
+    "homepage": "https://www.tceq.texas.gov/compliance/investigation/ud-sso",
+    "kind": "api",
+    "level": "state",
+    "cadence": "refreshed in batches (metadata: semiannually; rows last updated 2026-09-24)",
+    "license": "No licence stated in the dataset metadata (licenseId null); data.texas.gov site terms apply",
+    "attribution": "Texas Commission on Environmental Quality, Office of Compliance and Enforcement",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso"
+    ],
+    "states": [
+     "TX"
+    ],
+    "registry_ids": [
+     "tx-tceq-sso-opendata"
+    ],
+    "access": [
+     "api",
+     "csv"
+    ],
+    "access_detail": "Socrata SODA https://data.texas.gov/resource/8kc5-95uk.json ($select of the safe fields, $order=:id, pages of 5,000) and metadata https://data.texas.gov/api/views/8kc5-95uk.json (rowsUpdatedAt). 56,545 rows on 2026-11-07, about 44 MB as selected.",
+    "machine_readable": true,
+    "legal_basis": "30 TAC 305.125(9); 30 TAC 319.301-319.303",
+    "checked": "2026-11-07",
+    "fetch": {
+     "platform": "socrata",
+     "live": true,
+     "domain": "https://data.texas.gov",
+     "dataset": "8kc5-95uk",
+     "format": "json",
+     "page_size": 5000,
+     "where": "start_date >= '2023-01-01T00:00:00'",
+     "filter": [
+      {
+       "field": "start_date",
+       "regex": "^20(2[3-9]|[3-9][0-9])-"
+      }
+     ],
+     "metadata": true,
+     "if_changed": true,
+     "time_zone": "America/Chicago",
+     "safe_fields": [
+      "incident_number",
+      "regulated_entity_number",
+      "regulated_entity_name",
+      "material_type",
+      "amount",
+      "amount_unit",
+      "start_date",
+      "end_date",
+      "received_date",
+      "status_code",
+      "tceq_region",
+      "list_of_permits",
+      "source",
+      "cause",
+      "receiving_water_body",
+      "river_segment",
+      "county",
+      "incident_description"
+     ],
+     "reviewed_fields": {
+      "regulated_entity_name": "the regulated entity TCEQ files the report under: a plant, a collection system or a district ('HARRIS COUNTY MUD 26'); a name that is only a person's is removed (common.scrub_discharger)"
+     },
+     "free_text": [
+      "source",
+      "receiving_water_body",
+      "incident_description"
+     ],
+     "free_text_scrub": "strict",
+     "record": {
+      "source_record_id": "incident_number",
+      "started_at": {
+       "field": "start_date",
+       "parse": "date"
+      },
+      "ended_at": {
+       "field": "end_date",
+       "parse": "date"
+      },
+      "reported_at": {
+       "field": "received_date",
+       "parse": "date"
+      },
+      "event_type": {
+       "const": "sso"
+      },
+      "discharger_name": "regulated_entity_name",
+      "outfall_name": "source",
+      "material": "material_type",
+      "waterbody_text": "receiving_water_body",
+      "volume": {
+       "field": "amount",
+       "unit": "gallons",
+       "text": "{amount|num} {amount_unit|lower|default:(no unit given)}"
+      },
+      "authority": {
+       "const": "Texas Commission on Environmental Quality (Sanitary Sewer Overflows open data)"
+      },
+      "source_url": {
+       "template": "https://data.texas.gov/resource/8kc5-95uk.json?incident_number={incident_number}"
+      }
+     },
+     "transform": "ingest.tx_transforms.tx_tceq_record",
+     "raw_notes": {
+      "_cause": {
+       "field": "cause"
+      },
+      "_tceq_region": {
+       "field": "tceq_region"
+      }
+     },
+     "dedupe": {
+      "repeats": "suffix",
+      "order": [
+       "-volume_gal"
+      ]
+     },
+     "history": {
+      "keep_missing": true,
+      "revisions": true
+     },
+     "meta": {
+      "parser_version": 4,
+      "credit": "Texas Commission on Environmental Quality, Sanitary Sewer Overflows (SSO), data.texas.gov",
+      "license": "No licence stated; data.texas.gov site terms",
+      "caveat": "Reported to TCEQ's regional offices by the permittee; the table is published in batches months after the reports, gives dates without times, gives a receiving water on about one report in four, and a water's own name on about one in eight. Some City of Houston descriptions include the operator's coordinates.",
+      "time_basis": "Dates only (start, end and the date TCEQ received the report); no time of day is given.",
+      "published_in_batches": true,
+      "placement_rule": "We convert the City of Houston's coordinates in a report to a map point. Other reports are placed on the water they name or listed with their county."
+     }
+    }
+   }
+  },
+  "va-data-virginia-gov": {
+   "name": "Virginia Open Data Portal: Department of Environmental Quality datasets",
+   "text_sha256": "9387cbbb02b336692f2f4fcf7cdb83b7ff8a05f3b26544e030f50b94fb2aecd7",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "va-data-virginia-gov",
+    "url": "https://data.virginia.gov/dataset/prep-report-export-all",
+    "homepage": "https://data.virginia.gov/dataset/prep-report-export-all",
+    "kind": "api",
+    "level": "state",
+    "cadence": null,
+    "license": "none stated",
+    "attribution": "Commonwealth of Virginia",
+    "enabled": true,
+    "role": "events",
+    "event_types": [],
+    "states": [
+     "VA"
+    ],
+    "access": [
+     "api",
+     "csv"
+    ],
+    "access_detail": "CKAN API package_search: 'prep-report-export-all', 'prep-reports1', 'pollution-response-and-prevention-datasets', 'virginia-pollutant-discharge-elimination-system-vpdes-permit-outfalls' (harvested from DEQ GeoHub 2026-10-28; license_id null). No 'sewer overflow' datasets.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-02"
+   }
+  },
+  "wa-epa-sobe": {
+   "name": "EPA eRule SOBE extract (Washington permits)",
+   "text_sha256": "2eebeb606407b10da9a84d16a9595dd62af10b3186134f796d0e709c07b65092",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "wa-epa-sobe",
+    "url": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
+    "homepage": "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip",
+    "kind": "csv",
+    "level": "federal",
+    "cadence": "daily extract; events weeks after occurrence",
+    "license": "none stated",
+    "attribution": "US EPA",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "sso",
+     "bypass"
+    ],
+    "states": [
+     "WA"
+    ],
+    "access": [
+     "csv"
+    ],
+    "access_detail": "Local copy of the national extract: 36 Washington events, WA0021954 (American Water Military Services, Joint Base Lewis-McChord; an EPA-issued federal-facility permit) 33 and WA0037168 (Puyallup) 3; start dates 2023-02-17 to 2026-09-02. None from King County, contrary to the national brief.",
+    "machine_readable": true,
+    "legal_basis": null,
+    "checked": "2026-11-04"
+   }
+  },
+  "wv-echo-dmr-cso": {
+   "name": "EPA ECHO discharge monitoring reports: monthly flow at West Virginia combined sewer outlets",
+   "text_sha256": "243bdca29e1c0f14eab1773a6a5d503c5b9b637bbce09f51db5553a72abf112d",
+   "fields": {
+    "raw_fields": {
+     "reporter_contact": [],
+     "customer_identifier": [],
+     "description": []
+    },
+    "id": "wv-echo-dmr-cso",
+    "url": "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart?output=JSON&p_id=WV0023183&parameter_code=50050&start_date=01/01/2025&end_date=11/14/2026",
+    "homepage": "https://echo.epa.gov/trends/loading-tool/water-pollution-search",
+    "kind": "api",
+    "level": "federal",
+    "cadence": "weekly per permit (a compact cache in data/build), at most 25 requests a run; DMRs reach ECHO weeks after the month",
+    "license": "EPA public data (US government work)",
+    "attribution": "U.S. EPA ECHO (data reported by permittees to West Virginia DEP)",
+    "enabled": true,
+    "role": "events",
+    "event_types": [
+     "cso"
+    ],
+    "states": [
+     "WV"
+    ],
+    "registry_ids": [
+     "wv-echo-dmr-cso"
+    ],
+    "access": [
+     "api"
+    ],
+    "access_detail": "ECHO Effluent Charts REST service, one request per permit for parameter 50050 with start_date 01/01/2025; no key. Answers carry the facility's name and address (a public plant), no person.",
+    "machine_readable": true,
+    "legal_basis": "WV/NPDES permits: monthly discharge monitoring reports (40 CFR 122.41(l)(4))",
+    "checked": "2026-11-14"
+   }
+  }
+ }
+}

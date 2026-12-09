@@ -56721,7 +56721,8 @@
   "operator_type": "utility",
   "role": "events",
   "event_types": [
-   "sso"
+   "sso",
+   "bypass"
   ],
   "waters_covered": "Pearl River, Town Creek, Lynch Creek, Hanging Moss Creek, Eubanks Creek (Jackson)",
   "water_slugs": [],

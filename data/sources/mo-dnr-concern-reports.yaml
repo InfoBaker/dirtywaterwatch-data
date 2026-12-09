@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mo-dnr-concern-reports"
-name: "Missouri DNR Water Pollution Control concern reports (monthly PDFs)"
+name: "Missouri Department of Natural Resources Water Pollution Control concern reports"
 url: "https://dnr.mo.gov/commissions-boards-councils/clean-water-commission"
 homepage: "https://dnr.mo.gov/commissions-boards-councils/clean-water-commission"
 kind: "pdf"
