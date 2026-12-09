@@ -1,5 +1,5 @@
 {
-  "about": "Sites of the City of Akron's overflow status map whose removal was checked by a person because more than 4 left the map at once, which the reader otherwise holds as a broken publish. Each entry gives the site key and the absent-since time the reader's log printed for that absence (a later absence of the same site needs its own entry), the date checked and what was checked. Read by pipeline/ingest/oh_akron_cso.py.",
+  "about": "Sites of the City of Akron's overflow status map whose removal was checked by a person because more left the map at once than the reader lets go unchecked (more than four, or more than a fifth of the sites on a map of fewer than 20, at least one), which it otherwise holds as a broken publish. Each entry gives the site key and the absent-since time the reader's log printed for that absence (a later absence of the same site needs its own entry), the date checked and what was checked. Read by pipeline/ingest/oh_akron_cso.py.",
   "entry_format": {"site": "the site key the log printed, such as cso32", "absent_since": "the absent-since time the log printed, such as 2026-12-07T19:00:00Z", "checked": "the date of the check, such as 2026-12-08", "basis": "what was checked and what it showed"},
   "confirmed": []
 }

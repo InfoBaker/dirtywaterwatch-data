@@ -12,12 +12,12 @@ import io
 import re
 import time
 from collections import defaultdict, Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote, urljoin
 from html import unescape
 import requests
-from common import HEADERS, event, error_text, read_json, save_raw, url_host
+from common import HEADERS, event, error_text, read_json, save_raw, url_host, write_json
 from ingest import oh_cso_history as H
 
 SOURCE_ID='oh-akron-cso-notifications'
@@ -25,6 +25,11 @@ PERMIT='OH0023833'
 ANNUAL_URL='https://www.akronwaterwaysrenewed.com/sites/default/files/docs/Combined%20Sewer%20Overflow%20Notification%20Plan%20Annual%20Report%202025.pdf'
 DATE=r'\d{1,2}/\d{1,2}/\d{4}'
 NUMBER=r'(?:<\s*)?\d+(?:\.\d+)?'
+# A document only sites that left the map list, once it answers gone, is asked again at most this often (the reader's
+# state, 'gone_documents'): one request a week each instead of one every hourly run. Weekly, not never: a 404 can be
+# brief (a site rebuild, a file renamed back) and Akron may put a document back, which a weekly ask finds within a week
+# with no one watching; it is also the cadence these documents' annual reports are read at.
+GONE_ASK_AGAIN_HOURS=168
 
 
 def day(value):return datetime.strptime(value,'%m/%d/%Y').date().isoformat()
@@ -221,23 +226,50 @@ def gone(error,response=None):
     return None
 
 
+def hours_since(earlier,now):
+    try:
+        return (datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(
+            str(earlier).replace('Z','+00:00'))).total_seconds()/3600
+    except (TypeError,ValueError):
+        return None
+
+
 def refresh_documents(documents,path,now,session=None,*,force=False,parsers=None):
     """Reuse the Ohio versioned retention store, including omitted rows and partial failures.
 
     A document listed only by sites that left the map (option left_map, from discover) may disappear with them: when
     it is gone its stored records stay as they are and meta['gone'] notes it, not meta['errors']. Any other failure,
-    and any failure of a document a site still on the map lists, is an error."""
+    and any failure of a document a site still on the map lists, is an error.
+
+    A gone answer is remembered in the state at path ('gone_documents': url -> the note, the first gone answer and the
+    last ask), and the document is not asked again until GONE_ASK_AGAIN_HOURS after the last ask (meta['gone_not_asked']
+    says when); force asks it anyway. A document that answers again, or that a site on the map lists again (no left_map
+    option), is forgotten and read as any other. A caller whose documents never carry left_map (Toledo) is unchanged:
+    nothing is remembered and the state gains no key."""
     from pypdf.errors import PdfReadError
     session=session or requests.Session()
     if hasattr(session,'headers'):session.headers.update(HEADERS)
     parsers=parsers or {'log':lambda b,u,n:parse_log(H.pdf_text(b),u,n),
         'daily_total':lambda b,u,n:parse_daily_totals(H.pdf_text(b),u,n),'annual':lambda b,u,n:parse_annual(b,u,n,include_zero=True)}
-    old=(read_json(path,{}) or {}).get('annual_reports',{})
-    meta={'listed':[d[0] for d in documents],'fetched':[],'errors':{},'gone':{}}
+    state=read_json(path,{}) or {}
+    old=state.get('annual_reports',{})
+    remembered=state.get('gone_documents') or {}
+    # only documents listed this run by sites that left the map, and only by them, keep their memory
+    memory={u:m for u,m in remembered.items() if any(d[0]==u and d[2].get('left_map') for d in documents)}
+    meta={'listed':[d[0] for d in documents],'fetched':[],'errors':{},'gone':{},'gone_not_asked':{}}
     for url,kind,options in documents:
         prev=old.get(url);hours=options.get('hours',24 if kind in ('log','daily_total') else 168)
         if prev and (kind in ('log','daily_total') or not prev.get('retained_missing_ids')) and not force and (
             datetime.fromisoformat(now.replace('Z','+00:00'))-datetime.fromisoformat(prev['fetched_at'].replace('Z','+00:00'))).total_seconds()<hours*3600:continue
+        mem=memory.get(url)
+        if mem and not force:
+            waited=hours_since(mem.get('last_asked_at'),now)
+            if waited is not None and 0<=waited<GONE_ASK_AGAIN_HOURS:
+                again=datetime.fromisoformat(mem['last_asked_at'].replace('Z','+00:00'))+timedelta(hours=GONE_ASK_AGAIN_HOURS)
+                meta['gone_not_asked'][url]={'note':mem.get('note'),'gone_since':mem.get('gone_since'),
+                    'last_asked_at':mem['last_asked_at'],
+                    'ask_again_after':again.isoformat().replace('+00:00','Z')}
+                continue
         response=None
         try:
             response=session.get(url,timeout=(20,90));response.raise_for_status()
@@ -246,12 +278,20 @@ def refresh_documents(documents,path,now,session=None,*,force=False,parsers=None
             if kind not in ('log','daily_total'):meta['errors'].update(omissions)
             save_raw(options.get('source_id',SOURCE_ID),response.content,hashlib.sha256(url.encode()).hexdigest()[:12]+'.pdf')
             meta['fetched'].append(url)
+            memory.pop(url,None)
         except (requests.RequestException,ValueError,OSError,PdfReadError) as e:
             note=gone(e,response) if options.get('left_map') else None
-            if note:meta['gone'][url]=note
+            if note:
+                meta['gone'][url]=note
+                memory[url]={'note':note,'gone_since':(mem or {}).get('gone_since') or now,'last_asked_at':now}
             else:meta['errors'][url]=error_text(e)
         # One request at a time, even on the refresh runner.
         if options.get('pause',True):time.sleep(2)
+    if memory!=remembered:
+        state=read_json(path,{}) or {}      # store_reports wrote the documents read meanwhile
+        if memory:state['gone_documents']=dict(sorted(memory.items()))
+        else:state.pop('gone_documents',None)
+        write_json(path,state)
     return H.held(path),meta
 
 

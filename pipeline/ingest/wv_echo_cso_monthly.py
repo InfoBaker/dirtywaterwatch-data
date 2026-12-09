@@ -31,16 +31,25 @@ Records
 
 Cache and cadence
   Each answer is compacted to the CSO outlets' 50050 lines and kept in data/build/wv-echo-dmr-cso-cache.json (data/build
-  is kept between cloud runs); a permit is asked again when its answer is older than CACHE_DAYS (7), at most
-  MAX_LIVE_REQUESTS (25) a run, oldest first, so ECHO is asked about once a week per permit. DMRs reach ECHO two to
-  eight weeks after the month.
+  is kept between cloud runs); a permit is asked again on its renewal day, once a week, the longest overdue first, in
+  at most MAX_LIVE_REQUESTS (25) requests a run, every try counted, a retry included (ingest/echo_pacing.py Requests;
+  review 2026-12-09 P2); a permit the budget leaves unasked keeps its earlier answer, and one with none is failed.
+  Each permit renews on a day of its own (ingest/echo_pacing.py: a stable offset from the permit, about a seventh of
+  the permits a day), not all on one day; an answer cached before 2026-12-09's change (no "spread" mark) renews on the
+  first of its permit's days on or after the day the old rule (asked again once older than CACHE_DAYS, 7) would have
+  asked it, or at once when the old rule had left it overdue before the cache's spread_since (the first run of the
+  change). DMRs reach ECHO two to eight weeks after the month.
 
 Failures
   A permit whose request fails three times keeps its cached answer and is named in meta.fetch; any failed request
   makes the run ok=False, the records (from the cache) still written. A permit ECHO calls invalid is 'not in ECHO':
   a rejected request, so the run is ok=False too, and the permit keeps what an earlier answer showed. A failed or
   rejected permit stays in cache.unresolved (meta.unresolved) until ECHO answers for it: every run is ok=False until
-  then, whether or not the permit is asked again that run, and last_ok_at does not advance. Each record's fetched_at is when ECHO was asked. The answers name the facility (a public plant), no person.
+  then, whether or not the permit is asked again that run, and last_ok_at does not advance. An HTTP 429 answer is
+  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
+  the run asks nothing more (meta.fetch says so; a permit never answered before is failed). A permit whose retry the
+  request budget cannot pay for is not retried: it is failed and keeps its cached answer. Each record's fetched_at is
+  when ECHO was asked. The answers name the facility (a public plant), no person.
 
 Run from pipeline/:  python -m ingest.wv_echo_cso_monthly [--since 2025-01-01] [--refresh] [--cache FILE]
 """
@@ -62,6 +71,7 @@ import common
 from common import http_get
 from common import BUILD_DIR, HEADERS, event, now_iso, read_json, write_events, write_json
 from common import error_text
+from ingest import echo_pacing as P
 
 SOURCE_ID = "wv-echo-dmr-cso"
 URL = "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart"
@@ -72,6 +82,8 @@ TZ = "America/New_York"
 DEFAULT_SINCE = "2025-01-01"
 CACHE_DAYS = 7
 MAX_LIVE_REQUESTS = 25
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
+REQUESTS = P.Requests()        # this run's requests, every try counted (main resets it to MAX_LIVE_REQUESTS)
 CACHE_FILE = BUILD_DIR / "wv-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = (10, 60)
 KEEP = ("MonitoringPeriodEndDate", "DMRValueNmbr", "DMRUnitDesc", "StatisticalBaseDesc", "NODICode", "NODIDesc",
@@ -112,10 +124,16 @@ def compact(results: dict, outlets: dict[str, dict]) -> dict:
 
 
 def fetch(permit: str, since: date) -> tuple[dict | None, str]:
+    """(answer, how) for one permit, three tries. The first try's request is taken from REQUESTS by main when it starts
+    the permit; each retry takes its own, and one the budget cannot pay for is not made (failed)."""
     params = {"output": "JSON", "p_id": permit, "parameter_code": PARAM,
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not asked"
     for i in range(3):
+        if THROTTLE.spent:
+            return None, (f"failed ({err})" if i else f"failed (not asked: ECHO {THROTTLE.stop})")
+        if i and not REQUESTS.take():       # each retry takes a request of its own
+            return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
         try:
             r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
@@ -128,8 +146,28 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             return res, "live"
         except (requests.RequestException, ValueError) as e:
             err = f"{error_text(e)}"
-            time.sleep(3 * (i + 1))
+            if i < 2 and REQUESTS.spent:
+                # no request left for a retry: it is neither waited for nor made
+                return None, f"failed ({err}; not retried: the run's {REQUESTS.limit} requests are spent)"
+            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            THROTTLE.pause(e, i)
     return None, f"failed ({err})"
+
+
+def renews_on(e: dict, permit: str, spread_since: date | None = None) -> date | None:
+    """The UTC day from which a permit's cached answer is asked again (echo_pacing.renew_on): the first of the permit's
+    own days after the day it was asked; for an answer cached before the spread (no "spread" mark), the first of them
+    on or after the day the old rule (asked again once CACHE_DAYS old) would have asked it, or that day itself when it
+    came before spread_since, the cache's first run under the spread. None when unreadable."""
+    try:
+        asked = datetime.fromisoformat(str(e["asked_at"]).replace("Z", "+00:00"))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if asked.tzinfo is None:
+        asked = asked.replace(tzinfo=UTC)
+    asked = asked.astimezone(UTC)
+    return P.renew_on(permit, asked.date(), CACHE_DAYS, spread=bool(e.get("spread")),
+                      old_due=(asked + timedelta(days=CACHE_DAYS)).date(), started=spread_since)
 
 
 def _r3(v):
@@ -226,22 +264,35 @@ def main(argv=None) -> int:
         if p in outlets and e.get("not_in_echo") and p not in unresolved:
             unresolved[p] = {"reason": "not in ECHO", "since": e.get("asked_at"), "last_tried": e.get("asked_at")}
     if not args.cache:
-        now = datetime.now(UTC)
-        due = sorted(outlets, key=lambda p: (cache["permits"].get(p) or {}).get("asked_at") or "")
-        asked = 0
+        THROTTLE.reset()
+        REQUESTS.reset(MAX_LIVE_REQUESTS)
+        today = datetime.now(UTC).date()
+        try:
+            spread_since = date.fromisoformat(cache.get("spread_since") or "")
+        except (TypeError, ValueError):
+            spread_since = today
+        cache["spread_since"] = spread_since.isoformat()
+        renew = {p: renews_on(cache["permits"].get(p) or {}, p, spread_since) for p in outlets}
+        # never asked first, then the longest overdue
+        due = sorted(outlets, key=lambda p: (renew[p] or date.min, p))
         for p in due:
-            prev = (cache["permits"].get(p) or {}).get("asked_at")
-            if prev and not args.refresh and now - datetime.fromisoformat(prev.replace("Z", "+00:00")) < timedelta(days=CACHE_DAYS):
+            if renew[p] is not None and not args.refresh and today < renew[p]:
                 continue
-            if asked >= MAX_LIVE_REQUESTS:
-                fetch_log[p] = "not asked this run (request budget)"
+            if THROTTLE.spent:
+                fetch_log[p] = (f"not asked this run (ECHO {THROTTLE.stop})" if p in cache["permits"] else
+                                f"failed (not asked: ECHO {THROTTLE.stop})")
                 continue
-            asked += 1
+            if REQUESTS.spent:
+                # one with no earlier answer has nothing to read in its place: failed, so the run is not ok
+                fetch_log[p] = ("not asked this run (request budget)" if p in cache["permits"] else
+                                "failed (not asked: request budget); no earlier answer")
+                continue
+            REQUESTS.take()                 # the permit's first try (fetch takes one for each retry)
             res, how = fetch(p, since)
             fetch_log[p] = how
             if res is not None:
                 t = now_iso()
-                cache["permits"][p] = {**compact(res, outlets[p]), "asked_at": t, "answered_at": t}
+                cache["permits"][p] = {**compact(res, outlets[p]), "asked_at": t, "answered_at": t, "spread": True}
                 unresolved.pop(p, None)
             else:
                 t = now_iso()
@@ -250,7 +301,7 @@ def main(argv=None) -> int:
                     # a rejection never empties what an earlier answer showed: the lines stay, the rejection is noted
                     prev = cache["permits"].get(p) or {"name": None, "lines": {}}
                     cache["permits"][p] = {**prev, "answered_at": prev.get("answered_at") or prev.get("asked_at"),
-                                           "asked_at": t, "not_in_echo": True}
+                                           "asked_at": t, "not_in_echo": True, "spread": True}
             time.sleep(1)
         cache["unresolved"] = dict(sorted(unresolved.items()))
         write_json(path, cache)
@@ -259,7 +310,8 @@ def main(argv=None) -> int:
                  "permits_asked": len(outlets), "fetch": fetch_log,
                  "permits_with_cso_lines": sorted(p for p, e in cache["permits"].items() if e.get("lines")),
                  "unresolved": dict(sorted(unresolved.items())),
-                 "cadence": "weekly per permit; DMRs reach ECHO weeks after the month"})
+                 "cadence": ("weekly per permit, each on a day of its own (about a seventh a day); DMRs reach ECHO "
+                             "weeks after the month")})
     # a permit ECHO calls invalid is a rejected request, not an answer: the run is degraded (not ok), the cached months
     # and their original fetch times kept
     failed = {p: v for p, v in fetch_log.items() if v.startswith("failed") or v == "not in ECHO"}

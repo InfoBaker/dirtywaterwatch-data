@@ -6,8 +6,9 @@ start/stop where available. History and source revisions survive failed reads.
 The linked PDF helper joins daily aggregates without counting them again as events.
 All published layer attributes are retained; the source's icon is not a site color.
 A saved site the map leaves out for LEFT_AFTER_HOURS has left the map: its details and records stay published.
-More than LEAVING_AT_ONCE_MAX sites gone at once is held as a broken publish until a person confirms each removal
-(CONFIRMED_PATH) or the site is back; until then the poll stays incomplete.
+More sites gone at once than leaving_limit (the smaller of LEAVING_AT_ONCE_MAX and a fifth of the sites on the map,
+at least one) is held as a broken publish until a person confirms each removal (CONFIRMED_PATH) or the site is back;
+until then the poll stays incomplete.
 """
 from __future__ import annotations
 
@@ -46,11 +47,21 @@ QUIET = "0"
 LEFT_AFTER_HOURS = 24
 # The one genuine removal on record took 4 sites off the map at once (CSO32 to CSO35, 2026-12-07, one document group
 # on the Cuyahoga River), so more than 4 absent at once is held as a broken or partial publish until a person checks.
+# On a smaller map four is too many to let go unchecked (four of eight sites would be half the map), so the limit is
+# also at most a fifth of the sites on the map, rounded down and never below one (leaving_limit): 4 from 20 sites up
+# (Akron's map had 28 on 2026-11-28 and 24 after the removal), 3 from 15 to 19, 2 from 10 to 14, 1 below 10.
 LEAVING_AT_ONCE_MAX = 4
+LEAVING_SHARE = 5              # a fifth
 # A person's check of a held removal: each entry names a site key and the absence it confirms (the absent-since time the
 # log printed), so a confirmation never covers a later absence of the same site.
 CONFIRMED_FILE = "data/reference/oh-akron-left-map-confirmed.json"
 CONFIRMED_PATH = ROOT / CONFIRMED_FILE
+
+
+def leaving_limit(on_map: int) -> int:
+    """The most saved sites that may be absent at once without a hold: the smaller of LEAVING_AT_ONCE_MAX and a fifth
+    of the sites on the map (on_map: the saved sites that have not left it), rounded down, never below one."""
+    return max(1, min(LEAVING_AT_ONCE_MAX, on_map // LEAVING_SHARE))
 
 
 def site_key(a: dict) -> str:
@@ -178,13 +189,14 @@ def confirmed_departures(path: Path | None = None) -> dict[str, set]:
 
 
 def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bool,
-                  confirmed: dict | None = None) -> tuple[list, list, list]:
+                  confirmed: dict | None = None, limit: int | None = None) -> tuple[list, list, list]:
     """Saved sites this answer leaves out, as (missing, left, held): missing for less than LEFT_AFTER_HOURS since the
     first poll that found them absent (state['missing_since']), or left the map (the saved site's _left_map_at is that
     first absent poll). A site present again loses its marks (the row merge drops _left_map_at). A truncated or empty
     answer is no evidence that a site is absent: it starts no clock and moves no site to left.
 
-    When more than LEAVING_AT_ONCE_MAX absent sites have neither left nor a person's confirmation (`confirmed`, from
+    When more than `limit` absent sites (default leaving_limit of the saved sites that have not left the map) have
+    neither left nor a person's confirmation (`confirmed`, from
     confirmed_departures: each site key with every absence confirmed for it), each of them is held
     (state['held_for_check']): it stays missing, however long, until it is back on the map or its absence is confirmed.
     `held` lists those still unconfirmed. Their absence clocks keep running, so a confirmed site's _left_map_at is still
@@ -192,6 +204,8 @@ def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bo
     since = state.setdefault("missing_since", {})
     hold = state.setdefault("held_for_check", {})
     confirmed = confirmed or {}
+    if limit is None:
+        limit = leaving_limit(sum(1 for r in saved.values() if not r.get("_left_map_at")))
     for key in present:
         since.pop(key, None)
         hold.pop(key, None)
@@ -205,7 +219,7 @@ def track_absence(state: dict, saved: dict, present: set, now: str, evidence: bo
         for key in absent:
             since.setdefault(key, now)
         unchecked = [k for k in absent if not saved[k].get("_left_map_at") and not checked(k)]
-        if len(unchecked) > LEAVING_AT_ONCE_MAX:
+        if len(unchecked) > limit:
             for key in unchecked:
                 hold.setdefault(key, now)
     missing, left = [], []
@@ -275,8 +289,10 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
             confirmed, unreadable = confirmed_departures(), None
         except (OSError, ValueError) as e:
             confirmed, unreadable = {}, error_text(e)
+        # the map as last read: the saved sites that have not left it
+        limit = leaving_limit(sum(1 for r in saved.values() if not r.get('_left_map_at')))
         missing, left, held = track_absence(state, saved, {site_key(r) for r in rows}, now, evidence=evidence,
-                                            confirmed=confirmed)
+                                            confirmed=confirmed, limit=limit)
         degraded_geometry = any(r.get('_lat') is None or r.get('_lon') is None for r in rows)
         for row in rows:
             key = site_key(row)
@@ -295,7 +311,7 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
                   + "; ".join(f"{k} ({saved[k].get('name')}, absent since {saved[k]['_left_map_at']})" for k in left))
         if held:
             print(f"{SOURCE_ID}: {len(missing)} saved site(s) absent from the map; {len(held)} held for a check "
-                  f"(more than {LEAVING_AT_ONCE_MAX} went at once), none recorded as having left until it is back on "
+                  f"(more than {limit} went at once), none recorded as having left until it is back on "
                   f"the map or its absence is confirmed in {CONFIRMED_FILE}: "
                   + "; ".join(f"{k} ({saved[k].get('name')}, absent since {state['missing_since'][k]})"
                               for k in held))
@@ -304,6 +320,7 @@ def run(doc: dict | None, now: str, state_path: Path) -> tuple[list[dict], dict]
                               "retained_missing_sites": missing,
                               "left_map": left,
                               "held_for_check": held,
+                              "leaving_limit": limit,
                               "overflowing": sum(1 for r in rows if str(r.get("status") or "").strip() not in ("", QUIET)),
                               **counts}
         if unreadable:
@@ -363,13 +380,18 @@ def main(argv=None) -> int:
     for url, why in (history_meta.get('gone') or {}).items():
         print(f"{SOURCE_ID}: a document only sites that left the map list no longer answers ({why}); "
               f"its stored records kept: {url}")
+    for url, m in (history_meta.get('gone_not_asked') or {}).items():
+        print(f"{SOURCE_ID}: a document only sites that left the map list was gone when last asked "
+              f"({m['note']}, {m['last_asked_at']}); not asked again before {m['ask_again_after']}; its stored "
+              f"records kept: {url}")
     recs, meta = run(None, now, STATE_PATH)
     if meta['poll'].get('incomplete'):
         errors['layer_partial'] = error_text(ValueError('The map answer is incomplete; we retained saved site details.'))
     if meta['poll'].get('held_for_check'):
         errors['layer_held'] = error_text(ValueError(
             f"{len(meta['poll']['held_for_check'])} saved sites the map leaves out are held for a check (more than "
-            f"{LEAVING_AT_ONCE_MAX} went at once); none is recorded as having left the map until it is back or its "
+            f"{meta['poll'].get('leaving_limit', LEAVING_AT_ONCE_MAX)} went at once); none is recorded as having left "
+            "the map until it is back or its "
             "removal is confirmed."))
     if meta['poll'].get('confirmations_unreadable'):
         errors['confirmations'] = error_text(ValueError(

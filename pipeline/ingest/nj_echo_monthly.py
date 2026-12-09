@@ -34,7 +34,9 @@ Lag and cadence
 
 Failures
   A permit whose request fails three times makes the run ok=False with the permit named; the
-  previous records stay (a first run with nothing to keep writes what it has, still ok=False).
+  previous records stay (a first run with nothing to keep writes what it has, still ok=False). An HTTP 429 answer is
+  waited out as its Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either
+  the run asks nothing more and each permit not asked is failed.
 
 Run from pipeline/:  python -m ingest.nj_echo_monthly [--since 2024-01-01] [--refresh]
 """
@@ -54,6 +56,7 @@ import common
 from common import http_get
 from common import BUILD_DIR, DATA_DIR, HEADERS, RAW_DIR, ROOT, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
+from ingest import echo_pacing as P
 
 SOURCE_ID = "nj-echo-monthly"
 URL = "https://echodata.epa.gov/echo/eff_rest_services.get_effluent_chart"
@@ -62,6 +65,7 @@ AUTHORITY = ("EPA ECHO monthly discharge monitoring report (modeled or measured 
              "reported weeks to months later)")
 DEFAULT_SINCE = "2024-01-01"
 SLEEP_S = 1.5
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
 RAW_FIELDS = ("DMRValueId", "DMRValueNmbr", "DMRUnitDesc", "StatisticalBaseDesc", "ValueTypeDesc",
               "NODICode", "NODIDesc", "ValueReceivedDate", "DMRDueDate", "DaysLate", "VersionNmbr", "LimitSetScheduleId")
 
@@ -92,6 +96,8 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not tried"
     for i in range(3):
+        if THROTTLE.spent:
+            return None, (f"failed ({err})" if i else f"failed (not asked: ECHO {THROTTLE.stop})")
         try:
             r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=120)
             r.raise_for_status()
@@ -102,7 +108,8 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = f"{error_text(e)}"
-            time.sleep(3 * (i + 1))
+            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 
 
@@ -272,12 +279,13 @@ def main(argv=None) -> int:
 
     disc = permits()
     results, fetch_log = {}, {}
+    THROTTLE.reset()
     for i, permit in enumerate(disc):
         res, name = (None, None) if args.refresh else cached(permit, since, month)
         if res is not None:
             results[permit], fetch_log[permit] = res, f"cache ({name})"
             continue
-        if i and any(v == "live" for v in fetch_log.values()):
+        if i and not THROTTLE.spent and any(v == "live" for v in fetch_log.values()):
             time.sleep(SLEEP_S)
         res, how = fetch(permit, since)
         fetch_log[permit] = how
