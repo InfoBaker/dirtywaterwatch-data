@@ -187,6 +187,17 @@ def test_each_added_row_is_its_research_row_named_as_its_feed(registry, area, ri
 
 
 @pytest.mark.parametrize("area, rid, feed, module, const", ADDED)
+def test_each_added_row_has_its_feeds_and_its_research_types(registry, area, rid, feed, module, const):
+    """The row's own event types and states, read directly: the same as its feed row's and its research entry's.
+    merged_registry joins a row's types with its feed row's, so a type the row left out did not show there (Jackson's
+    row had "sso" alone while its feed row and reports carry bypasses too; review 2026-12-09)."""
+    research = next(r for r in json.loads((ROOT / "research" / area / "sources.json").read_text()) if r["id"] == rid)
+    row, feed_row = registry[rid], registry[feed]
+    assert row["event_types"] == feed_row["event_types"] == research["event_types"] == _rr().event_types_of(research)
+    assert row["states"] == feed_row["states"] == [research["jurisdiction"]]
+
+
+@pytest.mark.parametrize("area, rid, feed, module, const", ADDED)
 def test_the_feed_covers_what_it_did(registry, area, rid, feed, module, const):
     """The row changes no feed's states, types, expected cadence or Record details declaration: it is a name on
     /sources/ and an id in the feed's registry_ids."""
