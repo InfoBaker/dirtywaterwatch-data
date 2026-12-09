@@ -18,7 +18,10 @@
 
 An authority is a record_hash input: each record whose authority changes (21 Colorado, 17 West Virginia, 314 Erie,
 1,542 Jackson and 25 RIDEM records on the export of 2026-12-09 08:57Z; RIDEM's label dropped "dashboard" with its
-feed row's name, tests/test_authority_labels.py) is placed again once at the next refresh. A name changes no record.
+feed row's name, tests/test_authority_labels.py) is placed again once at the next refresh. So is each record of the
+fix round's seven readers whose labels still named the medium (55 Pennsylvania Department of Health, 16 San Diego,
+20 Idaho, 57 MWRD, 33 Somerville, 3,434 Vermont and no Camden records on that export: 3,615 more; tests/
+test_authority_labels.py), their citations pinned in CITED with the rest. A name changes no record.
 Every renamed row is held to the row main had at 22ea55bd, its name apart
 (tests/fixtures/renamed-rows-at-22ea55bd.json). The citations are the site's rule as of site commit e3ba776c: every
 one CITED pins is a golden case of tests/fixtures/citation-who-golden.json, computed by the site's own citedWho.
@@ -39,8 +42,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from build import status as S  # noqa: E402
 from export import csv as CSV  # noqa: E402
-from ingest import (co_cdphe_toxic_algae, ms_jxn_sewer_quarterly, pa_habs_beaches, ri_dem_cyano,  # noqa: E402
+from ingest import (ca_sd_tijuana_table, co_cdphe_toxic_algae, id_deq_cyanohab, il_mwrd_lake_reversals,  # noqa: E402
+                    ma_somerville_cso, ms_jxn_sewer_quarterly, nj_ccmua, pa_habs_beaches, ri_dem_cyano,
                     wv_echo_cso_monthly)
+from tests.test_authority_labels import vt_records  # noqa: E402
 from tests.test_registry_name_words import GOLDEN, cited_who, label, says_every_word  # noqa: E402
 from tests.test_source_public_names import technical  # noqa: E402
 
@@ -336,6 +341,47 @@ def test_the_chart_labels_carry_no_medium_word():
 
 SAME = None          # an authority the second pass left as it was
 CITED = {
+    # the fix round (2026-12-09): authorities that still named the medium (tests/test_authority_labels.py)
+    "ca-sd-regional-board-ibwc-spills": (16,
+        "San Diego Regional Water Quality Control Board (table of events USIBWC reported)",
+        "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)",
+        "San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico",
+        "San Diego Regional Water Quality Control Board (table of events USIBWC reported) via San Diego Water Board: "
+        "USIBWC Spill Events and Transboundary Flow Events from Mexico",
+        "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)",
+    ),
+    "id-deq-cyanohab-risk-table": (20,
+        "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data "
+        "Table)",
+        "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)",
+        "Idaho DEQ CyanoHAB Risk Data Table",
+        "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data "
+        "Table)",
+        "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)",
+    ),
+    "ma-somerville-cso-table": (33,
+        "City of Somerville, CSO discharge table",
+        "City of Somerville (CSO discharges)",
+        "City of Somerville CSO discharge table",
+        "City of Somerville, CSO discharge table",
+        "City of Somerville (CSO discharges)",
+    ),
+    "nj-ccmua-cso-status": (0,
+        "Camden County Municipal Utilities Authority, CSO Status page",
+        "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)",
+        "Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)",
+        "Camden County Municipal Utilities Authority, CSO Status page via Camden County MUA 'CSO Status' page "
+        "(outfall 040A, 32nd Street)",
+        "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)",
+    ),
+    "pa-doh-habs": (55,
+        "Pennsylvania Department of Health HAB dashboard",
+        "Pennsylvania Department of Health (harmful algal blooms)",
+        "Pennsylvania Department of Health Harmful Algal Bloom Dashboard",
+        "Pennsylvania Department of Health HAB dashboard",
+        "Pennsylvania Department of Health (harmful algal blooms)",
+    ),
+    # the second pass
     "ar-deq-hab-advisories": (53,
         "Arkansas Division of Environmental Quality (harmful algal bloom advisories)",
         SAME,
@@ -353,11 +399,11 @@ CITED = {
     ),
     "il-mwrd-lake-michigan-reversals": (57,
         "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)",
-        SAME,
+        "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)",
         "MWRD Lake Michigan reversals table (1985 to present)",
         "Metropolitan Water Reclamation District of Greater Chicago via MWRD Lake Michigan reversals table (1985 "
         "to present)",
-        "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan table)",
+        "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)",
     ),
     "ms-jxn-sewer-quarterly": (1535,
         "JXN Water, quarterly sewer report to the court under the Stipulated Order on the Sewer System (Appendix "
@@ -459,11 +505,20 @@ CITED = {
     ),
     "vt-dec": (776,
         "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC)",
-        SAME,
+        "Rutland (incident report filed with VT DEC; reviewed by DEC)",
         "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
         "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC) via VT DEC Public Alerts "
         "(untreated discharge alerts) on the Sewage Overflows report page",
-        "Rutland (incident report on the VT DEC Sewage Overflows page; reviewed by DEC) via VT DEC Public Alerts "
+        "Rutland (incident report filed with VT DEC; reviewed by DEC) via VT DEC Public Alerts (untreated discharge "
+        "alerts)",
+    ),
+    "vt-dec (alert)": (278,
+        "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)",
+        "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC)",
+        "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+        "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC) via VT DEC "
+        "Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+        "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC) via VT DEC Public Alerts "
         "(untreated discharge alerts)",
     ),
     "wa-ecology-sewage-spills": (92,
@@ -496,8 +551,15 @@ CITED = {
 # list), as RIDOH's was left in the first pass.
 FIRST_ROW = {"vt-dec": "vt-dec-sewage-overflow-public-alerts"}
 
-# the authorities the ingesters write now
+# the authorities the ingesters write now (Vermont's, which name each record's facility, are read from its records:
+# VT_AUTHORITY)
 AUTHORITY = {
+    "ca-sd-regional-board-ibwc-spills": ca_sd_tijuana_table.AUTHORITY,
+    "id-deq-cyanohab-risk-table": id_deq_cyanohab.AUTHORITY,
+    "il-mwrd-lake-michigan-reversals": il_mwrd_lake_reversals.AUTHORITY,
+    "ma-somerville-cso-table": ma_somerville_cso.CREDIT,
+    "nj-ccmua-cso-status": nj_ccmua.AUTHORITY,
+    "pa-doh-habs": pa_habs_beaches.HAB_AUTHORITY,
     "co-cdphe-toxic-algae": co_cdphe_toxic_algae.AUTHORITY,
     "wv-echo-dmr-cso": wv_echo_cso_monthly.AUTHORITY,
     "pa-erie-beaches": pa_habs_beaches.BEACH_AUTHORITY,
@@ -512,9 +574,17 @@ def _feed(key: str) -> str:
     return key.split(" (")[0]
 
 
+def _vt_authority() -> dict[str, str]:
+    """Rutland's reviewed incident report and its operator public alert, as the Vermont reader writes them."""
+    recs = vt_records()
+    return {key: recs[kind]["authority"].replace("Sample WWTF", "Rutland")
+            for key, kind in (("vt-dec", "reviewed"), ("vt-dec (alert)", "alert"))}
+
+
 def test_the_authorities_the_ingesters_write():
-    assert {k: CSV.public_text(v) for k, v in AUTHORITY.items()} == {k: CITED[k][2] for k in AUTHORITY}
-    assert {k for k, v in CITED.items() if v[2] is not SAME} == set(AUTHORITY)
+    written = {**AUTHORITY, **_vt_authority()}
+    assert {k: CSV.public_text(v) for k, v in written.items()} == {k: CITED[k][2] for k in written}
+    assert {k for k, v in CITED.items() if v[2] is not SAME} == set(written)
 
 
 def test_the_label_before_is_the_name_main_had(registry):

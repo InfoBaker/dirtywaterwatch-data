@@ -67,7 +67,9 @@ TZ = ZoneInfo("America/New_York")
 HAB_ID = "pa-doh-habs"
 HAB_LAYER = "https://services1.arcgis.com/Nifc7wlHaBPig3Q3/arcgis/rest/services/HABS2018_2021_FIXED/FeatureServer/0"
 HAB_PAGE = "https://www.pa.gov/agencies/health/programs/environmental-health/habs-dashboard"
-HAB_AUTHORITY = "Pennsylvania Department of Health HAB dashboard"
+# the department and what it publishes, in its feed row's words, so a citation is this label alone (2026-12-09; it read
+# "HAB dashboard", the medium the levels are shown in)
+HAB_AUTHORITY = "Pennsylvania Department of Health (harmful algal blooms)"
 HAB_LEVELS = {"no hab issue detected": 0, "advisory (yellow)": 1, "avoid contact (red)": 2}
 HAB_DROP = {"Collector_ID"}   # identifies the person who took the sample
 HAB_NOTE = ("Response levels are the Department of Health's; its dashboard says thresholds are based on risks of "

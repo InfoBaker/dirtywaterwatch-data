@@ -104,8 +104,10 @@ LAYER = ("https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/"
 LAYER_QUERY = LAYER + "/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&f=json"   # every field (decision 57)
 LAYER_ITEM = "https://www.arcgis.com/home/item.html?id=8f6fe24f43d044fc8a9e88aa721f101d"
 STATE_PATH = BUILD_DIR / "id-deq-cyanohab-state.json"
+# the two departments and their risk data, as the feed row names it (2026-12-09; it read "(CyanoHAB Risk Data Table)",
+# the medium); the records are built again from the state at each read
 AUTHORITY = ("Idaho Department of Health and Welfare and Idaho Department of Environmental Quality "
-             "(CyanoHAB Risk Data Table)")
+             "(CyanoHAB Risk Data)")
 HEADERS_EXPECTED = ["Risk Level", "Waterbody", "County", "Data Type", "Collection Date", "More Information"]
 # the table's levels -> (key, is the authority's advisory)
 LEVELS = {"health advisory": ("advisory", True), "advisory": ("advisory", True),

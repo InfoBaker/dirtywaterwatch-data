@@ -1,5 +1,5 @@
 {
- "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, two West Virginia names whose subject its authority lacked, and each feed whose citation the second name pass of 2026-12-09 changed, with its authority and name before and after that pass (one authority per feed, the one most of its records carry, and Jackson's bypass reports).",
+ "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, two West Virginia names whose subject its authority lacked, and each feed whose citation the second name pass of 2026-12-09 changed, with its authority and name before and after that pass (one authority per feed, the one most of its records carry, and Jackson's bypass reports), and each feed whose authority the fix round of that pass rid of a medium word (page, table, dashboard), with its authority and name before and after (Vermont's operator public alerts beside its reviewed incident reports).",
  "rule": "citedWho(authority, name), site/src/lib/citation-who.ts",
  "site_commit": "e3ba776c",
  "cases": [
@@ -512,6 +512,90 @@
    "authority": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)",
    "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories",
    "cited": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"
+  },
+  {
+   "case": "pa-doh-habs, its citation before the fix round of the second name pass",
+   "authority": "Pennsylvania Department of Health HAB dashboard",
+   "name": "Pennsylvania Department of Health Harmful Algal Bloom Dashboard",
+   "cited": "Pennsylvania Department of Health HAB dashboard"
+  },
+  {
+   "case": "pa-doh-habs, its citation after the fix round of the second name pass",
+   "authority": "Pennsylvania Department of Health (harmful algal blooms)",
+   "name": "Pennsylvania Department of Health harmful algal blooms",
+   "cited": "Pennsylvania Department of Health (harmful algal blooms)"
+  },
+  {
+   "case": "ca-sd-regional-board-ibwc-spills, its citation before the fix round of the second name pass",
+   "authority": "San Diego Regional Water Quality Control Board (table of events USIBWC reported)",
+   "name": "San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico",
+   "cited": "San Diego Regional Water Quality Control Board (table of events USIBWC reported) via San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico"
+  },
+  {
+   "case": "ca-sd-regional-board-ibwc-spills, its citation after the fix round of the second name pass",
+   "authority": "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)",
+   "name": "San Diego Water Board: USIBWC Spill Events and Transboundary Flow Events from Mexico",
+   "cited": "San Diego Regional Water Quality Control Board (USIBWC Spill Events and Transboundary Flow Events from Mexico)"
+  },
+  {
+   "case": "id-deq-cyanohab-risk-table, its citation before the fix round of the second name pass",
+   "authority": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data Table)",
+   "name": "Idaho DEQ CyanoHAB Risk Data Table",
+   "cited": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data Table)"
+  },
+  {
+   "case": "id-deq-cyanohab-risk-table, its citation after the fix round of the second name pass",
+   "authority": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)",
+   "name": "Idaho Department of Environmental Quality CyanoHAB Risk Data",
+   "cited": "Idaho Department of Health and Welfare and Idaho Department of Environmental Quality (CyanoHAB Risk Data)"
+  },
+  {
+   "case": "il-mwrd-lake-michigan-reversals, its citation after the fix round of the second name pass",
+   "authority": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)",
+   "name": "Metropolitan Water Reclamation District of Greater Chicago reversals to Lake Michigan",
+   "cited": "Metropolitan Water Reclamation District of Greater Chicago (Reversals to Lake Michigan)"
+  },
+  {
+   "case": "ma-somerville-cso-table, its citation before the fix round of the second name pass",
+   "authority": "City of Somerville, CSO discharge table",
+   "name": "City of Somerville CSO discharge table",
+   "cited": "City of Somerville, CSO discharge table"
+  },
+  {
+   "case": "ma-somerville-cso-table, its citation after the fix round of the second name pass",
+   "authority": "City of Somerville (CSO discharges)",
+   "name": "City of Somerville CSO discharges",
+   "cited": "City of Somerville (CSO discharges)"
+  },
+  {
+   "case": "nj-ccmua-cso-status, its citation before the fix round of the second name pass",
+   "authority": "Camden County Municipal Utilities Authority, CSO Status page",
+   "name": "Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)",
+   "cited": "Camden County Municipal Utilities Authority, CSO Status page via Camden County MUA 'CSO Status' page (outfall 040A, 32nd Street)"
+  },
+  {
+   "case": "nj-ccmua-cso-status, its citation after the fix round of the second name pass",
+   "authority": "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)",
+   "name": "Camden County Municipal Utilities Authority CSO Status (outfall 040A, 32nd Street)",
+   "cited": "Camden County Municipal Utilities Authority (CSO Status, outfall 040A at 32nd Street)"
+  },
+  {
+   "case": "vt-dec, a reviewed incident report's citation after the fix round of the second name pass",
+   "authority": "Rutland (incident report filed with VT DEC; reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts)",
+   "cited": "Rutland (incident report filed with VT DEC; reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
+  },
+  {
+   "case": "vt-dec, an operator public alert's citation before the fix round of the second name pass",
+   "authority": "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page",
+   "cited": "Rutland (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts) on the Sewage Overflows report page"
+  },
+  {
+   "case": "vt-dec, an operator public alert's citation after the fix round of the second name pass",
+   "authority": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC)",
+   "name": "VT DEC Public Alerts (untreated discharge alerts)",
+   "cited": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
   }
  ]
 }
