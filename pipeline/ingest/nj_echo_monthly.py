@@ -344,6 +344,8 @@ def main(argv=None) -> int:
     first_asks = doc.get("first_asks") if isinstance(doc.get("first_asks"), dict) else {}
     if first_asks.get("day") != today.isoformat() or not isinstance(first_asks.get("permits"), list):
         first_asks = {"day": today.isoformat(), "permits": []}
+    # a damaged or hand-edited tally never lets more through: its permit ids once each, the first NEW_PER_DAY of them
+    first_asks["permits"] = list(dict.fromkeys(p for p in first_asks["permits"] if isinstance(p, str)))[:NEW_PER_DAY]
     THROTTLE.reset()
     for permit in disc:
         held = answers.get(permit) or {}

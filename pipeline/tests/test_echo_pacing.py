@@ -1200,6 +1200,18 @@ def test_new_jerseys_partial_takeover_asks_the_permits_it_missed_three_a_day(nj_
     assert sorted(renewed) == sorted(have) and set(renewed.values()) == {1}
 
 
+def test_new_jerseys_damaged_tally_never_lets_more_than_three_new_permits_through(nj_env):
+    """A cache whose day's tally lists six new permits (and one twice, and junk): only its first three keep their place,
+    so the run asks at most three permits with no cached answer."""
+    clock, asked, answers, tmp = nj_env
+    (tmp / "nj-echo-monthly-cache.json").write_text(json.dumps({
+        "source_id": NJ.SOURCE_ID, "spread_since": "2026-12-01", "answers": {},
+        "first_asks": {"day": "2026-12-09", "permits": [NJ_PERMITS[0], NJ_PERMITS[0], {"x": 1}] + NJ_PERMITS[1:6]}}))
+    rc, got, doc = _nj_run(clock, asked, tmp, datetime(2026, 12, 9, 15, tzinfo=UTC))
+    assert sorted(set(got)) == sorted(NJ_PERMITS[:3]) and rc == 1 and doc["ok"] is False
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    assert cache["first_asks"] == {"day": "2026-12-09", "permits": NJ_PERMITS[:3]}
+
 def test_new_jerseys_refresh_still_asks_every_permit_with_an_empty_cache(nj_env):
     clock, asked, answers, tmp = nj_env
     rc, got, doc = _nj_run(clock, asked, tmp, datetime(2026, 12, 9, 13, tzinfo=UTC), ["--refresh"])
