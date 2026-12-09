@@ -1,0 +1,439 @@
+"""Pacing of the readers that ask EPA ECHO (ingest/echo_pacing.py, 2026-12-09).
+
+1. Spread renewals. Indiana's and West Virginia's readers kept each answer for a week and renewed every one on the same
+   day: once a week a run asked ECHO for all of them (216 s and an HTTP 429 three times for IN0020770 84165 in refresh
+   48199942388, 2026-12-09). Each key now renews on a day of its own; answers cached before the change renew on their
+   key's day on or after the day the old rule would have renewed them, so no run after the change asks for much more
+   than a seventh of the keys plus the keys that are new, and the request budget still holds.
+2. Too many requests. An HTTP 429 is waited out as its Retry-After asks (seconds or an HTTP date), at most 60 s a wait
+   and 180 s a run; without the header 15, 30 and 60 s; any other failure 3, 6 and 9 s as before. A failed pair still
+   uses its earlier answer and still makes the run not ok.
+
+Synthetic permits, fixed days and stand-in answers throughout; nothing is asked of EPA."""
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+import requests
+
+import common
+from ingest import echo_cso_dmr_monthly as MA
+from ingest import echo_dmr_cso_states as ST
+from ingest import echo_pacing as P
+from ingest import in_echo_cso_monthly as IN
+from ingest import nj_echo_monthly as NJ
+from ingest import wv_echo_cso_monthly as WV
+from tests.test_echo_dmr_cso_states import _doc, _reg_rows, _run, env  # noqa: F401 (env is a fixture)
+from tests.test_ingest_in import _registry, _results
+
+READERS = (IN, WV, MA, NJ, ST)
+D = date(2026, 12, 9)                       # the day of the last burst: every cached answer fetched then
+PARAMS = ("84165", "50037", "74063")
+
+
+@pytest.fixture(autouse=True)
+def fresh_throttles():
+    for m in READERS:
+        m.THROTTLE.reset()
+    yield
+    for m in READERS:
+        m.THROTTLE.reset()
+
+
+@pytest.fixture
+def slept(monkeypatch):
+    waits = []
+    monkeypatch.setattr(P.time, "sleep", lambda s: waits.append(s))
+    return waits
+
+
+def per_day_max(keys) -> int:
+    return max(Counter(P.offset(k, 7) for k in keys).values())
+
+
+# ------------------------------------------------------------------------------------------------ 1. the renewal day
+
+def test_a_keys_day_is_stable_and_a_week_apart():
+    # sha1 of the key, never Python's salted hash(): the same day on every run and machine
+    assert P.offset("IN0020770-84165", 7) == 5 and P.offset("WV0023094", 7) == 0
+    for n in range(200):
+        key = f"IN{n:07d}-84165"
+        mine = P.offset(key, 7)
+        for fetched in (D + timedelta(days=i) for i in range(10)):
+            renew = P.renew_on(key, fetched, 7)
+            assert fetched < renew <= fetched + timedelta(days=7)
+            assert renew.toordinal() % 7 == mine
+            if fetched.toordinal() % 7 == mine:            # asked on its own day: next asked a week later
+                assert renew == fetched + timedelta(days=7)
+
+
+def test_an_answer_cached_before_the_spread_renews_on_its_day_on_or_after_the_old_rule():
+    for n in range(200):
+        key = f"IN{n:07d}-50037"
+        renew = P.renew_on(key, D, 7, spread=False)
+        assert D + timedelta(days=8) <= renew <= D + timedelta(days=14)     # the old rule: asked when 8 days old
+        assert renew.toordinal() % 7 == P.offset(key, 7)
+        wv = P.renew_on(key, D, 7, spread=False, old_due=D + timedelta(days=7))
+        assert D + timedelta(days=7) <= wv <= D + timedelta(days=13)
+    # a cycle under a day renews every run (the tests' CACHE_DAYS = -1)
+    assert P.renew_on("x", D, -1) == date.min and P.renew_on("x", D, 0, spread=False) == date.min
+
+
+# ------------------------------------------------------------------------------------------------ Indiana's runs
+
+def _in_registry(permits):
+    return {(p, "1"): {"npdes_permit": p, "outfall": "001", "state": "IN", "outfall_kind": "cso",
+                       "outfall_status": "active (IDEM layer)", "lat": 41.0, "lon": -86.0, "county": "LaPorte"}
+            for p in permits}
+
+
+def _in_env(tmp_path, monkeypatch, permits):
+    monkeypatch.setattr(IN, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(IN, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    monkeypatch.setattr(IN, "registry_outfalls", lambda rows=None: _in_registry(permits))
+    monkeypatch.setattr(IN, "dischargers", lambda state="IN": {})
+    monkeypatch.setattr(IN, "SLEEP_S", 0)
+    asked = []
+    empty = {"Message": "Success", "CWPName": "EXAMPLE", "StartDate": "01/01/2025", "PermFeatures": []}
+    monkeypatch.setattr(IN, "fetch", lambda p, code, since: (asked.append(f"{p}-{code}") or empty, "live"))
+    return asked
+
+
+def _legacy_cache(path, keys, fetched):
+    """The cache as the reader left it before the change: every answer fetched on one day, no spread mark."""
+    empty = IN.compact({"Message": "Success", "CWPName": "EXAMPLE", "StartDate": "01/01/2025", "PermFeatures": []})
+    common.write_json(path, {"answers": {k: {"fetched": fetched.isoformat(), "since": "2025-01-01", "results": empty}
+                                         for k in keys}})
+
+
+@pytest.mark.parametrize("lands", [0, 1, 3, 6, 7, 8])
+def test_no_indiana_run_after_the_change_asks_much_more_than_a_seventh_plus_new_keys(tmp_path, monkeypatch, lands):
+    """90 permits (270 keys) all fetched on 2026-12-09 under the old rule; the change lands `lands` days later. Every
+    day runs twice (the refresh is hourly); six permits join on day 20. No run asks more than the most keys any one
+    day holds (within half again of a seventh) plus the keys that are new that day; the second run of a day asks
+    nothing; the run's request budget is never passed; every answer is renewed within a week from its first renewal,
+    and the answers cached before the change within 14 days of their fetch."""
+    permits = [f"IN{n:07d}" for n in range(100, 190)]
+    later = [f"IN{n:07d}" for n in range(190, 196)]
+    keys = [f"{p}-{c}" for p in permits for c in PARAMS]
+    new_keys = [f"{p}-{c}" for p in later for c in PARAMS]
+    share = len(keys) / 7
+    cap = per_day_max(keys + new_keys)
+    assert cap <= math.ceil(1.5 * share)
+    reg = list(permits)
+    asked = _in_env(tmp_path, monkeypatch, reg)
+    _legacy_cache(IN.CACHE_FILE, keys, D)
+    last_asked = {k: D for k in keys}
+    for day in (D + timedelta(days=i) for i in range(lands, lands + 36)):
+        joined = 0
+        if day == D + timedelta(days=lands + 20):
+            reg.extend(later)
+            joined = len(new_keys)
+        for run in (1, 2):
+            asked.clear()
+            assert IN.main(["--since", "2025-01-01"], today=day) == 0
+            assert len(asked) <= IN.MAX_LIVE_REQUESTS and len(set(asked)) == len(asked)
+            if run == 2:
+                assert asked == [], day
+                continue
+            assert len(asked) <= cap + joined, (day, len(asked))
+            for k in asked:
+                gap = (day - last_asked[k]).days if k in last_asked else None
+                if k in keys and last_asked[k] == D:
+                    assert 8 <= gap <= 14                  # the old rule's day (8 days old) or up to six days later
+                elif gap is not None:
+                    assert gap <= 7
+                last_asked[k] = day
+    # in the last fortnight every key, the new ones too, was asked at least once a week
+    end = D + timedelta(days=lands + 35)
+    assert all((end - last_asked[k]).days < 7 for k in keys + new_keys)
+    doc = json.loads(IN.CACHE_FILE.read_text())["answers"]
+    assert all(e.get("spread") is True for e in doc.values())
+
+
+def test_the_request_budget_holds_when_every_answer_is_due_and_then_they_spread(tmp_path, monkeypatch):
+    """A cache whose answers are all long overdue (a changed --since, a long outage): the first run asks the budget,
+    the next runs of the day the rest, then nothing, and from the next day on no more than a day's keys."""
+    permits = [f"IN{n:07d}" for n in range(100, 190)]
+    keys = [f"{p}-{c}" for p in permits for c in PARAMS]
+    asked = _in_env(tmp_path, monkeypatch, permits)
+    _legacy_cache(IN.CACHE_FILE, keys, D - timedelta(days=60))
+    counts = []
+    for day in [D] * 4 + [D + timedelta(days=i) for i in range(1, 15)]:
+        asked.clear()
+        assert IN.main(["--since", "2025-01-01"], today=day) == 0
+        counts.append(len(asked))
+    assert counts[:4] == [120, 120, 30, 0] and IN.MAX_LIVE_REQUESTS == 120
+    assert max(counts[4:]) <= per_day_max(keys) and sum(counts[4:]) == 2 * len(keys)
+
+
+def test_the_existing_budget_run_still_asks_the_never_fetched_key_first(tmp_path, monkeypatch):
+    """The pins of test_the_dmr_cache_is_compact_and_a_run_keeps_to_its_request_budget, with answers in both shapes."""
+    c = IN.compact(_results()[("IN0000004", "84165")])
+    today = date(2026, 11, 14)
+    cache = {"IN0000004-84165": {"fetched": "2026-11-14", "since": "2025-01-01", "results": c, "spread": True},
+             "IN0000004-50037": {"fetched": "2026-10-01", "since": "2025-01-01", "results": c}}
+    assert IN.cached(cache, "IN0000004", "84165", date(2025, 1, 1), today)[1].startswith("cache (fetched 2026-11-14;")
+    assert IN.cached(cache, "IN0000004", "50037", date(2025, 1, 1), today) == (None, None)
+    monkeypatch.setattr(IN, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(IN, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    common.write_json(IN.CACHE_FILE, {"answers": cache})
+    monkeypatch.setattr(IN, "registry_outfalls", lambda rows=None: _registry())
+    monkeypatch.setattr(IN, "MAX_LIVE_REQUESTS", 1)
+    monkeypatch.setattr(IN, "SLEEP_S", 0)
+    asked = []
+    monkeypatch.setattr(IN, "fetch", lambda p, code, since: (asked.append(code) or _results()[(p, code)], "live"))
+    assert IN.main(["--since", "2025-01-01"], today=today) == 0
+    assert asked == ["74063"]
+    doc = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())
+    assert doc["meta"]["fetch"]["IN0000004-50037"] == ("stale cache (fetched 2026-10-01; not asked this run: request "
+                                                        "budget)")
+    assert json.loads(IN.CACHE_FILE.read_text())["answers"]["IN0000004-74063"]["spread"] is True
+
+
+# ------------------------------------------------------------------------------------------------ West Virginia's runs
+
+def test_west_virginia_spreads_its_permits_and_its_old_cache_does_not_burst(tmp_path, monkeypatch):
+    permits = [f"WV{n:07d}" for n in range(100, 161)]
+    clock = [datetime(2026, 12, 9, 13, 0, tzinfo=UTC)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+    monkeypatch.setattr(WV, "datetime", Clock)
+    monkeypatch.setattr(WV, "now_iso", lambda: clock[0].strftime("%Y-%m-%dT%H:%M:%SZ"))
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    monkeypatch.setattr(WV.time, "sleep", lambda s: None)
+    asked = []
+    monkeypatch.setattr(WV, "fetch", lambda p, since: (asked.append(p) or {"CWPName": "EXAMPLE", "PermFeatures": []},
+                                                       "live"))
+    (tmp_path / "cache.json").write_text(json.dumps({"since": "2025-01-01", "permits": {
+        p: {"name": "EXAMPLE", "lines": {}, "asked_at": "2026-12-09T12:00:00Z", "answered_at": "2026-12-09T12:00:00Z"}
+        for p in permits}}))
+    cap = per_day_max(permits)
+    assert cap <= math.ceil(1.5 * len(permits) / 7)
+    first = {}
+    for i in range(0, 29):
+        for hour in (13, 14):
+            clock[0] = datetime(2026, 12, 9, hour, 0, tzinfo=UTC) + timedelta(days=i)
+            asked.clear()
+            assert WV.main([]) == 0
+            assert len(asked) <= cap and (hour == 13 or asked == [])
+            for p in asked:
+                first.setdefault(p, i)
+    # the old rule asked every permit on 2026-12-16; now each on its own day from then to 2026-12-22, then weekly
+    assert all(7 <= first[p] <= 13 for p in permits) and len(first) == len(permits)
+    cache = json.loads((tmp_path / "cache.json").read_text())["permits"]
+    assert all(e["spread"] is True for e in cache.values())
+    assert all(WV.renews_on(e, p) > date(2026, 12, 9) + timedelta(days=28) for p, e in cache.items())
+
+
+# ------------------------------------------------------------------------------------------------ 2. the waits
+
+def test_retry_after_reads_seconds_and_http_dates():
+    now = datetime(2026, 12, 9, 10, 0, 0, tzinfo=UTC)
+    assert P.retry_after_s("7", now) == 7 and P.retry_after_s(" 12 ", now) == 12
+    assert P.retry_after_s("Wed, 09 Dec 2026 10:00:30 GMT", now) == 30
+    assert P.retry_after_s("Wed, 09 Dec 2026 09:59:00 GMT", now) == 0          # a date already past
+    for bad in (None, "", "soon", "-5", "1.5", "Wed, 99 Dec 2026"):
+        assert P.retry_after_s(bad, now) is None
+
+
+class Answer:
+    """A stand-in answer: its status, headers and JSON body."""
+    def __init__(self, status=200, js=None, headers=None, url=IN.URL):
+        self.status_code, self.js, self.headers, self.url = status, js, headers or {}, url
+        self.content = json.dumps(js or {"note": "Jane Example asked you to slow down"}).encode()
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"{self.status_code} Client Error for Jane Example", response=self)
+
+    def json(self):
+        return self.js
+
+
+def too_many(after=None):
+    return Answer(429, headers={"Retry-After": after} if after is not None else {})
+
+
+def test_a_429_waits_as_its_header_asks_and_other_failures_wait_as_before():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many("7")), 0) == 7
+    assert [t.wait_s(requests.HTTPError(response=too_many()), i) for i in range(3)] == [15, 30, 60]
+    assert all(w > (3, 6, 9)[i] for i, w in enumerate(P.THROTTLE_BACKOFF_S))
+    t = P.Throttle()
+    assert [t.wait_s(requests.HTTPError(response=Answer(500)), i) for i in range(3)] == [3, 6, 9]
+    assert [t.wait_s(requests.ReadTimeout("slow"), i) for i in range(3)] == [3, 6, 9]
+    assert [t.wait_s(ValueError("answer not Success"), i) for i in range(3)] == [3, 6, 9]
+    assert t.waited == 0 and not t.spent
+    # the header in another case, as a requests answer gives it
+    cid = requests.structures.CaseInsensitiveDict({"retry-after": "4"})
+    assert P.Throttle().wait_s(requests.HTTPError(response=Answer(429, headers=cid)), 0) == 4
+
+
+def test_a_pause_longer_than_the_cap_is_not_waited_and_stops_the_run():
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many("3600")), 0) == 0 and t.spent
+    assert t.stop == ("HTTP 429 asking for a pause of 3600 s, longer than the 60 s this reader waits; nothing more "
+                      "asked this run")
+    later = (datetime.now(UTC) + timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many(later)), 0) == 0 and t.spent
+    t = P.Throttle()
+    assert t.wait_s(requests.HTTPError(response=too_many("60")), 0) == 60 and not t.spent     # the cap itself is waited
+
+
+def test_a_run_waits_at_most_its_allowance_on_429_answers():
+    t = P.Throttle()
+    waits = [t.wait_s(requests.HTTPError(response=too_many("50")), 0) for _ in range(5)]
+    assert waits == [50, 50, 50, 0, 0] and t.waited == 150 <= P.RUN_THROTTLE_CAP_S and t.spent
+    assert "the run's 180 s of waiting on them is spent" in t.stop
+    t.reset()
+    assert not t.spent and t.waited == 0
+
+
+def _fetchers(monkeypatch):
+    """Each per-permit reader's fetch, with its raw saves kept off disk: name -> call."""
+    for m in (IN, MA, NJ):
+        monkeypatch.setattr(m, "save_raw", lambda *a, **k: None)
+    since = date(2025, 1, 1)
+    return {"IN": lambda: IN.fetch("IN0000004", "84165", since),
+            "WV": lambda: WV.fetch("WV0000003", since),
+            "MA": lambda: MA.fetch("MA0101613", "51484", since, MA.Budget()),
+            "NJ": lambda: NJ.fetch("NJ0108880", since)}
+
+
+OK_BODY = {"Results": {"Message": "Success", "CWPName": "EXAMPLE", "StartDate": "01/01/2025", "PermFeatures": []}}
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_waits_out_a_429_then_reads_the_answer(monkeypatch, slept, reader):
+    answers = [too_many("7"), Answer(200, OK_BODY)]
+    monkeypatch.setattr(requests, "get", lambda url, **kw: answers.pop(0))
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert how == "live" and res["Message"] == "Success" and slept == [7]
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_backs_off_longer_on_a_429_without_the_header_and_still_fails(monkeypatch, slept, reader):
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, **kw: calls.append(url) or too_many())
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and how.startswith("failed (") and "429" in how and "Jane" not in how
+    assert slept == [15, 30, 60] and len(calls) == 3
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_each_reader_asks_nothing_more_once_the_run_has_stopped(monkeypatch, slept, reader):
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, **kw: calls.append(url) or too_many("900"))
+    fetch = _fetchers(monkeypatch)[reader]
+    res, how = fetch()
+    assert res is None and "429" in how and slept == [] and len(calls) == 1
+    res, how = fetch()
+    assert res is None and len(calls) == 1 and "pause of 900 s" in how
+    assert how.startswith("not asked (ECHO HTTP 429" if reader == "MA" else "failed (not asked: ECHO HTTP 429")
+
+
+@pytest.mark.parametrize("reader", ["IN", "WV", "MA", "NJ"])
+def test_other_failures_still_wait_three_six_and_nine_seconds(monkeypatch, slept, reader):
+    monkeypatch.setattr(requests, "get", lambda url, **kw: Answer(503))
+    res, how = _fetchers(monkeypatch)[reader]()
+    assert res is None and "503" in how and slept == [3, 6, 9]
+
+
+def test_the_state_files_head_waits_out_a_429_and_stops_past_the_cap(monkeypatch, slept):
+    answers = [too_many("5"), Answer(200, headers={"Last-Modified": "Sun, 06 Dec 2026 02:06:12 GMT",
+                                                   "Content-Length": "123"})]
+    monkeypatch.setattr(ST.requests, "head", lambda url, **kw: answers.pop(0))
+    assert ST.head("https://echo.epa.gov/x.zip") == (200, "Sun, 06 Dec 2026 02:06:12 GMT", 123, "ok")
+    assert slept == [5]
+    monkeypatch.setattr(ST.requests, "head", lambda url, **kw: too_many("7200"))
+    assert ST.head("https://echo.epa.gov/x.zip") == (None, None, None, "HTTP 429") and slept == [5]
+    assert ST.THROTTLE.spent
+
+
+def test_once_the_state_files_reader_has_stopped_the_years_come_from_the_cache(env, monkeypatch):
+    S, M, tmp = env
+    assert _run(S, tmp, "KY") == 0
+    n = len(_doc(tmp, "ky-echo-dmr-cso")["records"])
+    asked = []
+    monkeypatch.setattr(S, "head", lambda url: asked.append(url) or (200, "changed", 1, "ok"))
+    S.THROTTLE.stop = "HTTP 429 asking for a pause of 3600 s, longer than the 60 s this reader waits; nothing more " \
+                      "asked this run"
+    assert S.run_state("KY", date(2025, 10, 1), date(2026, 11, 21), S.Budget(None, None), _reg_rows()) == 0
+    doc = _doc(tmp, "ky-echo-dmr-cso")
+    assert asked == [] and len(doc["records"]) == n
+    assert doc["meta"]["fetch"]["FY2026"].startswith("stale cache (file of ") and \
+        "not asked this run: EPA HTTP 429 asking for a pause of 3600 s" in doc["meta"]["fetch"]["FY2026"]
+
+
+# ------------------------------------------------------------------------------------------------ a failure's meaning
+
+def _in_main_env(tmp_path, monkeypatch, cache):
+    monkeypatch.setattr(IN, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(IN, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    monkeypatch.setattr(IN, "registry_outfalls", lambda rows=None: _registry())
+    monkeypatch.setattr(IN, "save_raw", lambda *a, **k: None)
+    monkeypatch.setattr(IN, "SLEEP_S", 0)
+    common.write_json(IN.CACHE_FILE, {"answers": cache})
+
+
+def test_a_pair_that_fails_on_429s_keeps_its_earlier_answer_and_the_run_is_not_ok(tmp_path, monkeypatch, slept):
+    old = {f"IN0000004-{c}": {"fetched": "2026-11-01", "since": "2025-01-01", "results": IN.compact(_results()[
+        ("IN0000004", c)])} for c in PARAMS}
+    _in_main_env(tmp_path, monkeypatch, old)
+    monkeypatch.setattr(requests, "get", lambda url, params, **kw: (
+        too_many() if params["parameter_code"] == "84165" else Answer(200, {"Results": _results()[
+            ("IN0000004", params["parameter_code"])]})))
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    doc = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())
+    assert doc["ok"] is False and "IN0000004-84165 failed (HTTP 429)" in doc["error"]
+    assert doc["meta"]["fetch"]["IN0000004-50037"] == "live"
+    # the earlier answer of the failed pair still counts: the August month's events come from it
+    assert [r["source_record_id"] for r in doc["records"]] == ["IN0000004:002:2025-08"]
+    assert doc["records"][0]["volume_text"].startswith("1 discharge event, 4 hours")
+    assert [w for w in slept if w] == [15, 30, 60]       # SLEEP_S, 0 here, is slept between requests
+    cache = json.loads(IN.CACHE_FILE.read_text())["answers"]
+    assert cache["IN0000004-84165"]["fetched"] == "2026-11-01" and "spread" not in cache["IN0000004-84165"]
+
+
+def test_a_429_past_the_cap_stops_the_run_and_the_pairs_not_asked_keep_their_answers(tmp_path, monkeypatch, slept):
+    # 74063 never fetched: asked first and refused; the two others overdue and not asked
+    old = {f"IN0000004-{c}": {"fetched": "2026-11-01", "since": "2025-01-01", "results": IN.compact(_results()[
+        ("IN0000004", c)])} for c in ("84165", "50037")}
+    _in_main_env(tmp_path, monkeypatch, old)
+    calls = []
+    monkeypatch.setattr(requests, "get", lambda url, params, **kw: calls.append(params["parameter_code"]) or
+                        too_many("3600"))
+    assert IN.main(["--since", "2025-01-01"], today=D) == 1
+    doc = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())
+    fetch = doc["meta"]["fetch"]
+    assert calls == ["74063"] and slept == []
+    assert fetch["IN0000004-74063"] == "failed (HTTP 429)"
+    for c in ("84165", "50037"):
+        assert fetch[f"IN0000004-{c}"] == ("stale cache (fetched 2026-11-01; not asked this run: ECHO HTTP 429 asking "
+                                           "for a pause of 3600 s, longer than the 60 s this reader waits; nothing "
+                                           "more asked this run)")
+    assert doc["ok"] is False and doc["meta"]["not_asked_this_run"] == ["IN0000004-50037", "IN0000004-84165"]
+    assert [r["source_record_id"] for r in doc["records"]] == ["IN0000004:002:2025-08"]
+    assert "Jane" not in "".join(p.read_text() for p in tmp_path.rglob("*.json"))
+    # the next run (the throttle reset) asks again
+    monkeypatch.setattr(requests, "get", lambda url, params, **kw: calls.append(params["parameter_code"]) or Answer(
+        200, {"Results": _results()[("IN0000004", params["parameter_code"])]}))
+    assert IN.main(["--since", "2025-01-01"], today=D) == 0 and sorted(calls[1:]) == sorted(PARAMS)

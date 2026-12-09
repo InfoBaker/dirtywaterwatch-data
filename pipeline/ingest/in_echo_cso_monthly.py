@@ -12,10 +12,15 @@ Source
   A month with no overflow is filed NODI C ('No Discharge'). One request per permit and parameter, a short sleep
   between them; each answer is kept with common.save_raw (data/raw/in-echo-dmr-cso/<stamp>.<permit>-<code>.json, not
   read back) and, compacted to the fields the records read, in the run-to-run cache data/build/in-echo-dmr-cso-cache.json
-  (data/build is kept between cloud runs; about 1 MB): a run reuses an answer fetched in the last CACHE_DAYS days with
-  the same start date (--refresh asks again), so ECHO is asked about once a week per permit and parameter. A run asks
-  at most MAX_LIVE_REQUESTS (the oldest answers first) and reads the rest from older answers (meta.not_asked_this_run),
-  so a run stays within the refresh's per-feed time cap; 276 requests took about 15 minutes on 2026-11-14.
+  (data/build is kept between cloud runs; about 1 MB): a run reuses an answer with the same start date until its
+  renewal day (--refresh asks again), so ECHO is asked once a week per permit and parameter. Each permit and parameter
+  renews on a day of its own (ingest/echo_pacing.py: a stable offset from the key, so about a seventh of the keys renew
+  each day; an answer cached before 2026-12-09's change, which has no "spread" mark, renews on the first of its key's
+  days on or after the day the old rule of CACHE_DAYS would have renewed it), not all on one day: once a week every
+  answer used to expire together (216 s and an HTTP 429 three times for one pair in refresh 48199942388, 2026-12-09).
+  A run asks at most MAX_LIVE_REQUESTS (the longest overdue first) and reads the rest from older answers
+  (meta.not_asked_this_run), so a run stays within the refresh's per-feed time cap; 276 requests took about 15 minutes
+  on 2026-11-14.
 
 Permits
   Every Indiana permit with at least one open combined sewer outfall in the outfall registry (every data/outfalls-*.json
@@ -61,7 +66,9 @@ Failures
   ICIS does not hold) is named in meta.fetch as 'not in ECHO' and is no failure. A permit whose requests fail three
   times is named in meta.fetch; the run is ok=False and the previous records stay
   (a first run with nothing to keep writes what it has, still ok=False). Each try waits at most REQUEST_TIMEOUT s; after
-  MAX_CONSECUTIVE_FAILURES failed tries in a row the run asks nothing more.
+  MAX_CONSECUTIVE_FAILURES failed tries in a row the run asks nothing more. An HTTP 429 answer is waited out as its
+  Retry-After asks, at most 60 s a wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks
+  nothing more, the pairs not asked keep their earlier answers, and a pair with none is failed.
 
 Run from pipeline/:  python -m ingest.in_echo_cso_monthly [--since 2025-01-01] [--refresh]
 """
@@ -81,6 +88,7 @@ import requests
 import common
 import zones
 from common import http_get
+from ingest import echo_pacing as P
 from common import BUILD_DIR, DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 
 SOURCE_ID = "in-echo-dmr-cso"
@@ -95,6 +103,7 @@ MAX_LIVE_REQUESTS = 120        # a run asks at most this many; the rest wait for
 CACHE_FILE = BUILD_DIR / "in-echo-dmr-cso-cache.json"
 REQUEST_TIMEOUT = 60
 MAX_CONSECUTIVE_FAILURES = 5
+THROTTLE = P.Throttle()        # this run's waits on HTTP 429 answers (main resets it)
 # a filed volume implying more than this many million gallons an hour is kept as text only (one outfall-month on
 # 2026-11-14: 28,482 'Mgal' in 15 hours, IN0024741 001, 2026-09; the largest plausible ones run 2 to 4 an hour)
 MAX_MGAL_PER_HOUR = 100
@@ -158,20 +167,32 @@ def load_cache() -> dict:
     return doc.get("answers") or {}
 
 
-def cached(cache: dict, permit: str, code: str, since: date, today: date, stale_ok: bool = False):
-    """(answer, how) from the cache: an answer fetched in the last CACHE_DAYS days for this permit, parameter and start
-    date ('cache'); with stale_ok, an older one ('stale cache'); (None, None) when there is none."""
+def renews_on(e: dict, key: str) -> date | None:
+    """The UTC day from which a cached answer is asked again (echo_pacing.renew_on: the first of the key's own days
+    after the day it was fetched; for an answer cached before the spread, with no "spread" mark, the first of them on
+    or after the day the old rule, at most CACHE_DAYS days old, would have renewed it). None when unreadable."""
+    try:
+        fetched = date.fromisoformat(e["fetched"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return P.renew_on(key, fetched, CACHE_DAYS, spread=bool(e.get("spread")))
+
+
+def cached(cache: dict, permit: str, code: str, since: date, today: date, stale_ok: bool = False,
+           why: str = "request budget"):
+    """(answer, how) from the cache: an answer for this permit, parameter and start date whose renewal day
+    (renews_on) has not come ('cache'); with stale_ok, one whose day has come ('stale cache', not asked this run for
+    `why`); (None, None) when there is none."""
     e = cache.get(f"{permit}-{code}") or {}
     if e.get("since") != since.isoformat() or not e.get("fetched"):
         return None, None
-    try:
-        age = (today - date.fromisoformat(e["fetched"])).days
-    except ValueError:
+    renew = renews_on(e, f"{permit}-{code}")
+    if renew is None:
         return None, None
-    if age <= CACHE_DAYS:
-        return e, f"cache (fetched {e['fetched']})"
+    if today < renew:
+        return e, f"cache (fetched {e['fetched']}; renewed from {renew.isoformat()})"
     if stale_ok:
-        return e, f"stale cache (fetched {e['fetched']}; not asked this run: request budget)"
+        return e, f"stale cache (fetched {e['fetched']}; not asked this run: {why})"
     return None, None
 
 
@@ -180,6 +201,8 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
               "start_date": since.strftime("%m/%d/%Y"), "end_date": date.today().strftime("%m/%d/%Y")}
     err = "not tried"
     for i in range(3):
+        if THROTTLE.spent:
+            return None, (f"failed ({err})" if i else f"failed (not asked: ECHO {THROTTLE.stop})")
         try:
             r = http_get(URL, get=requests.get, params=params, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             r.raise_for_status()
@@ -195,7 +218,8 @@ def fetch(permit: str, code: str, since: date) -> tuple[dict | None, str]:
             return js["Results"], "live"
         except (requests.RequestException, ValueError) as e:
             err = error_category(e)
-            time.sleep(3 * (i + 1))
+            # 3, 6, 9 s; after HTTP 429 what its Retry-After asks, capped (echo_pacing.Throttle)
+            THROTTLE.pause(e, i)
     return None, f"failed ({err})"
 
 
@@ -693,19 +717,25 @@ def main(argv=None, today: date | None = None) -> int:
     reg = registry_outfalls()
     permits = permits_to_read(reg)
     cache = {} if args.refresh else load_cache()
+    THROTTLE.reset()
     keys = [(p, c) for p in permits for c in PARAMS]
-    # the oldest (or never) fetched first, so a run cut short by the request budget leaves the freshest for later
-    keys.sort(key=lambda k: ((cache.get(f"{k[0]}-{k[1]}") or {}).get("fetched") or "", k))
+
+    def due_from(k):
+        e = cache.get(f"{k[0]}-{k[1]}") or {}
+        return (renews_on(e, f"{k[0]}-{k[1]}") if e.get("since") == since.isoformat() else None) or date.min
+    # never fetched first, then the longest overdue, so a run cut short by the request budget leaves the rest for later
+    keys.sort(key=lambda k: (due_from(k), k))
     results, fetch_log, live = {}, {}, 0
     failures_in_a_row, stopped = 0, False
     for permit, code in keys:
         key = f"{permit}-{code}"
         e, how = cached(cache, permit, code, since, today)
-        if e is None and (stopped or live >= MAX_LIVE_REQUESTS):
-            e, how = cached(cache, permit, code, since, today, stale_ok=True)
+        if e is None and (stopped or THROTTLE.spent or live >= MAX_LIVE_REQUESTS):
+            why = (f"stopped after {MAX_CONSECUTIVE_FAILURES} failures" if stopped else
+                   f"ECHO {THROTTLE.stop}" if THROTTLE.spent else "request budget")
+            e, how = cached(cache, permit, code, since, today, stale_ok=True, why=why)
             if e is None:
-                fetch_log[key] = ("failed (not asked: stopped after "
-                                  f"{MAX_CONSECUTIVE_FAILURES} failures)" if stopped else
+                fetch_log[key] = (f"failed (not asked: {why})" if stopped or THROTTLE.spent else
                                   "not asked this run (request budget); no earlier answer")
                 continue
         if e is not None:
@@ -721,7 +751,8 @@ def main(argv=None, today: date | None = None) -> int:
         res, how = fetch(permit, code, since)
         fetch_log[key] = how
         if how.startswith("not in ECHO"):
-            cache[key] = {"fetched": today.isoformat(), "since": since.isoformat(), "invalid": how[13:-1]}
+            cache[key] = {"fetched": today.isoformat(), "since": since.isoformat(), "spread": True,
+                          "invalid": how[13:-1]}
             failures_in_a_row = 0
         elif res is None:
             failures_in_a_row += 1
@@ -731,7 +762,8 @@ def main(argv=None, today: date | None = None) -> int:
                 results[(permit, code)] = old["results"]
         else:
             failures_in_a_row = 0
-            cache[key] = {"fetched": today.isoformat(), "since": since.isoformat(), "results": compact(res)}
+            cache[key] = {"fetched": today.isoformat(), "since": since.isoformat(), "spread": True,
+                          "results": compact(res)}
             results[(permit, code)] = cache[key]["results"]
     evidence_store = (read_json(CACHE_FILE, {}) or {}).get("evidence") or {}
 
@@ -808,8 +840,8 @@ def finish(results: dict, reg: dict, disc: dict, *, since: str, permits: list[st
             "permits_without_records": sorted(set(permits) - set(per_permit)),
             "median_days_month_end_to_receipt": median_lag_days(records),
             **{k: dict(v) for k, v in stats.items()},
-            "cadence": feed.get("cadence") or (f"cached per permit and parameter for {CACHE_DAYS} days; DMRs "
-                                               "reach ECHO weeks after the month"),
+            "cadence": feed.get("cadence") or ("asked once a week per permit and parameter, each on a day of its own "
+                                               "(about a seventh a day); DMRs reach ECHO weeks after the month"),
             "latest_month_by_outfall": dict(sorted(latest.items())),
             "history_only": "month precision: the monthly mark, never red or yellow",
             **(meta_extra or {})}

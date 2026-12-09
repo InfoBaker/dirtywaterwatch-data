@@ -1,0 +1,141 @@
+"""Pacing for the readers that ask EPA ECHO: when a cached answer is renewed, and how long to wait after an answer
+that says "too many requests". Used by in_echo_cso_monthly and wv_echo_cso_monthly (both), echo_cso_dmr_monthly,
+nj_echo_monthly and echo_dmr_cso_states (the waits).
+
+Spread renewals
+  Indiana's and West Virginia's readers keep each answer for a week (CACHE_DAYS 7). Every answer used to be renewed on
+  the same day, so once a week a run asked ECHO for all of them at once: on 2026-12-09 (refresh 48199942388) Indiana's
+  reader spent 216 s on 120 requests and ECHO answered HTTP 429 three times for one pair. Each cache key now has a
+  renewal day of its own: its offset is the first eight bytes of the SHA-1 of the key, modulo the cycle, so it never
+  depends on the run, the order or the other keys. An answer is renewed on the first of its key's days after the day
+  it was fetched: in the steady state about a seventh of the keys renew each day and each key once a week; a key
+  fetched on another day (new, or asked again after a failure) is renewed within a week and from then on keeps its day.
+  An answer cached before the spread (one with no spread mark) is renewed on the first of its key's days on or after
+  the day the old rule would have renewed it. So the first runs after the change ask about a seventh a day as well, at
+  the cost of keeping those answers up to six days longer, once.
+
+Too many requests (HTTP 429)
+  A reader's retry loop calls Throttle.pause(error, attempt) after a failed try. On HTTP 429 it waits what the answer's
+  Retry-After asks (seconds, or an HTTP date), and without that header THROTTLE_BACKOFF_S (15, 30 and 60 s for the
+  first, second and third try), longer than the 3, 6 and 9 s the readers wait after any other failure (unchanged).
+  The caps, so one bad answer cannot stall the refresh (which stops a feed at 600 s):
+    RETRY_AFTER_CAP_S (60 s): the longest single wait. An answer asking for longer is not waited out: the reader asks
+      ECHO nothing more this run (the pairs it did not ask keep their earlier answers; the next hourly run asks again).
+    RUN_THROTTLE_CAP_S (180 s): the most a run waits on 429 answers in all; a wait that would pass it is not made and
+      the reader asks nothing more this run, as above.
+  Once a run stops, Throttle.stop says why in fixed words (never the answer's text). A pair whose request failed keeps
+  its earlier answer and makes the run not ok, as before.
+"""
+from __future__ import annotations
+
+import hashlib
+import time
+from datetime import UTC, date, datetime, timedelta
+from email.utils import parsedate_to_datetime
+
+RETRY_AFTER_CAP_S = 60
+RUN_THROTTLE_CAP_S = 180
+THROTTLE_BACKOFF_S = (15, 30, 60)
+
+
+# ------------------------------------------------------------------------------------------------- spread renewals
+
+def offset(key: str, cycle: int) -> int:
+    """The key's renewal day within the cycle: stable across runs, machines and Python versions."""
+    return int.from_bytes(hashlib.sha1(key.encode()).digest()[:8], "big") % cycle
+
+
+def renewal_day(key: str, on_or_after: date, cycle: int) -> date:
+    """The first of the key's renewal days on or after on_or_after. A cycle under one day renews every run."""
+    if cycle < 1:
+        return date.min
+    return on_or_after + timedelta(days=(offset(key, cycle) - on_or_after.toordinal()) % cycle)
+
+
+def renew_on(key: str, fetched: date, cycle: int, spread: bool = True, old_due: date | None = None) -> date:
+    """The UTC day from which a cached answer is renewed. spread: the answer was cached under this rule (the first of
+    the key's days after the day it was fetched). Otherwise it was cached before the spread: the first of the key's
+    days on or after old_due, the day the old rule would have renewed it (default: fetched + cycle + 1, Indiana's rule
+    of an answer kept while it is at most `cycle` days old)."""
+    if cycle < 1:
+        return date.min
+    if spread:
+        return renewal_day(key, fetched + timedelta(days=1), cycle)
+    return renewal_day(key, old_due or fetched + timedelta(days=cycle + 1), cycle)
+
+
+# --------------------------------------------------------------------------------------------- too many requests
+
+def retry_after_s(value, now: datetime | None = None) -> float | None:
+    """Seconds a Retry-After header asks for: delay-seconds or an HTTP date (RFC 9110 10.2.3); a date already past is
+    0. None when there is no header or it cannot be read."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    if text.isdigit():
+        return float(int(text))
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+
+
+def _answer(error) -> tuple[int | None, str | None]:
+    """(HTTP status, Retry-After header) of the answer a failed request carries, if any."""
+    resp = getattr(error, "response", None)
+    status = getattr(resp, "status_code", None)
+    headers = getattr(resp, "headers", None) or {}
+    try:
+        items = headers.items()
+    except AttributeError:
+        return status if isinstance(status, int) else None, None
+    header = next((v for k, v in items if str(k).lower() == "retry-after"), None)
+    return (status if isinstance(status, int) else None), header
+
+
+class Throttle:
+    """One run's waits on ECHO's 429 answers (module docstring). A reader keeps one per run and calls reset() when a
+    run starts; `stop` is None while the reader may ask, else the fixed reason it asks nothing more this run."""
+
+    def __init__(self, run_cap_s: float = RUN_THROTTLE_CAP_S):
+        self.run_cap_s = run_cap_s
+        self.reset()
+
+    def reset(self) -> None:
+        self.waited = 0.0
+        self.stop: str | None = None
+
+    @property
+    def spent(self) -> bool:
+        return self.stop is not None
+
+    def wait_s(self, error, attempt: int, now: datetime | None = None) -> float:
+        """Seconds to wait after a failed try (attempt 0, 1, 2), and the run's 429 allowance updated."""
+        status, header = _answer(error)
+        if status != 429:
+            return 3.0 * (attempt + 1)
+        asked = retry_after_s(header, now)
+        if asked is not None and asked > RETRY_AFTER_CAP_S:
+            self.stop = (f"HTTP 429 asking for a pause of {int(asked)} s, longer than the {RETRY_AFTER_CAP_S} s this "
+                         "reader waits; nothing more asked this run")
+            return 0.0
+        wait = asked if asked is not None else float(THROTTLE_BACKOFF_S[min(attempt, len(THROTTLE_BACKOFF_S) - 1)])
+        if self.waited + wait > self.run_cap_s:
+            self.stop = (f"HTTP 429 answers; the run's {int(self.run_cap_s)} s of waiting on them is spent, nothing "
+                         "more asked this run")
+            return 0.0
+        self.waited += wait
+        return wait
+
+    def pause(self, error, attempt: int) -> None:
+        """Sleep before the next try (time.sleep, looked up at the call so a test's stand-in applies)."""
+        wait = self.wait_s(error, attempt)
+        if wait > 0:
+            time.sleep(wait)
