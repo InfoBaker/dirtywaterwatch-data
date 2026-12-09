@@ -16,9 +16,10 @@
    (City of Jackson), quarterly sewer reports to the court: SSO and bypass tables") printed the agency twice: each
    authority now says the feed row's words, and each citation names the source once.
 
-An authority is a record_hash input: each record whose authority changes (21 Colorado, 17 West Virginia, 314 Erie and
-1,542 Jackson records on the export of 2026-12-09 08:57Z) is placed again once at the next refresh. A name changes no
-record. Every renamed row is held to the row main had at 22ea55bd, its name apart
+An authority is a record_hash input: each record whose authority changes (21 Colorado, 17 West Virginia, 314 Erie,
+1,542 Jackson and 25 RIDEM records on the export of 2026-12-09 08:57Z; RIDEM's label dropped "dashboard" with its
+feed row's name, tests/test_authority_labels.py) is placed again once at the next refresh. A name changes no record.
+Every renamed row is held to the row main had at 22ea55bd, its name apart
 (tests/fixtures/renamed-rows-at-22ea55bd.json). The citations are the site's rule as of site commit e3ba776c: every
 one CITED pins is a golden case of tests/fixtures/citation-who-golden.json, computed by the site's own citedWho.
 """
@@ -38,7 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from build import status as S  # noqa: E402
 from export import csv as CSV  # noqa: E402
-from ingest import co_cdphe_toxic_algae, ms_jxn_sewer_quarterly, pa_habs_beaches, wv_echo_cso_monthly  # noqa: E402
+from ingest import (co_cdphe_toxic_algae, ms_jxn_sewer_quarterly, pa_habs_beaches, ri_dem_cyano,  # noqa: E402
+                    wv_echo_cso_monthly)
 from tests.test_registry_name_words import GOLDEN, cited_who, label, says_every_word  # noqa: E402
 from tests.test_source_public_names import technical  # noqa: E402
 
@@ -411,6 +413,16 @@ CITED = {
         " algal bloom advisory map",
         "Erie County Department of Health (beach and harmful algal bloom advisory map)",
     ),
+    "ri-dem-cyano": (25,
+        "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories "
+        "dashboard)",
+        "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)",
+        "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories "
+        "dashboard",
+        "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories "
+        "dashboard)",
+        "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)",
+    ),
     "ri-ridem-shellfish-closure-page": (11,
         "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
         SAME,
@@ -490,6 +502,7 @@ AUTHORITY = {
     "wv-echo-dmr-cso": wv_echo_cso_monthly.AUTHORITY,
     "pa-erie-beaches": pa_habs_beaches.BEACH_AUTHORITY,
     "ms-jxn-sewer-quarterly": ms_jxn_sewer_quarterly.AUTHORITY,
+    "ri-dem-cyano": ri_dem_cyano.AUTHORITY,
     "ms-jxn-sewer-quarterly (bypass)": ms_jxn_sewer_quarterly.AUTHORITY.replace("SSO tables",
                                                                                 "prohibited bypass tables"),
 }
@@ -566,10 +579,12 @@ EPA_OVERFLOW = ("U.S. Environmental Protection Agency (ECHO Sewer Overflow and B
 CHANNELS = {
     # whose only before
     "ct-deep-performance-dashboard": ("Connecticut DEEP (Performance Dashboard)", "Performance Dashboard"),
-    "ga-epd-sewage-spills-report": ("Georgia Environmental Protection Division (Municipal Sewage Spills Reported to EPD)",
-                                    "Municipal Sewage Spills Reported to EPD"),
+    "ga-epd-sewage-spills-report": (
+        "Georgia Environmental Protection Division (Municipal Sewage Spills Reported to EPD)",
+        "Municipal Sewage Spills Reported to EPD"),
     "ma-massdep-sewage-notification-portal": ("MassDEP (sewage notification portal)", "Sewage notification portal"),
-    "ny-dec-sprtk-workbook": ("NYS DEC (Sewage Pollution Right to Know reports)", "Sewage Pollution Right to Know reports"),
+    "ny-dec-sprtk-workbook": ("NYS DEC (Sewage Pollution Right to Know reports)",
+                              "Sewage Pollution Right to Know reports"),
     "ri-ridoh-beach-feed": ("Rhode Island Department of Health (Beach Advisories)", "Beach advisories"),
     "va-deq-prep": ("Virginia DEQ (Pollution Response Program reports)", "Pollution Response Program reports"),
     # a layer before

@@ -4,7 +4,8 @@ A record's authority is our label for who publishes it and in what; the site pri
 ("Source: <authority> via <feed name>, record ..."). Two ingesters wrote how they read the source into it:
 dc_water_sso "DC Water, Sanitary Sewer dashboard data file" (36 records) and ri_dem_cyano "RIDEM and RIDOH
 cyanobacteria advisories (RIDEM advisories layer)" (25). They now read "DC Water (Sanitary Sewer Dashboard)" and
-"Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)".
+"Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)";
+on 2026-12-09 RIDEM's dropped "dashboard", the medium, with its feed row's name ("... (cyanobacteria advisories)").
 
 The label is in no id: event_id is source_id + source_record_id (common.event), dc_water_sso.row_id hashes the street
 names and gallons, ri_dem_cyano's record id is the OBJECTID; no dedupe key or model cache reads it. It is in one cache
@@ -34,9 +35,9 @@ from tests.test_source_public_names import technical  # noqa: E402
 
 OLD = {DC: "DC Water, Sanitary Sewer dashboard data file",
        RI: "RIDEM and RIDOH cyanobacteria advisories (RIDEM advisories layer)"}
+# RIDEM's dropped "dashboard" on 2026-12-09 with its feed row's name (a medium word: tests/test_registry_names_2.py)
 NEW = {DC: "DC Water (Sanitary Sewer Dashboard)",
-       RI: "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories "
-           "dashboard)"}
+       RI: "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"}
 ACCESS_WORDS = re.compile(r"\b(?:layers?|PDFs?|data files?|feeds?|APIs?|pages?|tables?|sheets?|views?|downloads?|"
                           r"ArcGIS|REST|CSV)\b", re.I)
 
@@ -68,7 +69,7 @@ def words(s: str) -> set[str]:
 
 def test_ri_the_label_says_every_word_of_the_feeds_name():
     """The site drops "via <feed name>" only when the authority says every word of the name (site/src/lib/
-    citation-who.ts): RIDEM's label names the dashboard as the feed's row does, so its citation is the label alone."""
+    citation-who.ts): RIDEM's label names the advisories as the feed's row does, so its citation is the label alone."""
     assert words(feed_name(RI)) <= words(RI.AUTHORITY), (feed_name(RI), RI.AUTHORITY)
 
 

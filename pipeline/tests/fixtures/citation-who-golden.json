@@ -500,6 +500,18 @@
    "authority": "EPA ECHO discharge monitoring reports (the operator's own monthly report of flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection; published weeks after the month)",
    "name": "EPA ECHO discharge monitoring reports: monthly flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection",
    "cited": "EPA ECHO discharge monitoring reports (the operator's own monthly report of flow at combined sewer outlets, filed with the West Virginia Department of Environmental Protection; published weeks after the month)"
+  },
+  {
+   "case": "ri-dem-cyano, its citation before the second name pass",
+   "authority": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)",
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories dashboard",
+   "cited": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories dashboard)"
+  },
+  {
+   "case": "ri-dem-cyano, its citation after the second name pass",
+   "authority": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)",
+   "name": "Rhode Island Department of Environmental Management and Department of Health cyanobacteria advisories",
+   "cited": "Rhode Island Department of Environmental Management and Department of Health (cyanobacteria advisories)"
   }
  ]
 }
