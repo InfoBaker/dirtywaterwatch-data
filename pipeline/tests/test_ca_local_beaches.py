@@ -428,6 +428,26 @@ def test_map_station_layer_without_a_date_still_fails():
         LA.parse_map(body)
 
 
+# December 8, 2026: the station layer was named 'Tuesday, December 8, 2026 03:03PM',
+# with no space before PM, and the reader refused the map.
+@pytest.mark.parametrize('name, when', [
+    ('Tuesday, December 8, 2026 03:03PM', '2026-12-08T15:03:00-08:00'),
+    ('Tuesday, December 8, 2026 03:03 PM', '2026-12-08T15:03:00-08:00'),
+    ('Tuesday, December 8th, 2026 11:15am', '2026-12-08T11:15:00-08:00'),
+])
+def test_map_publication_time_with_or_without_a_space_before_am_pm(name, when):
+    body = (FIX / 'la-closure-layer.kml').read_text().replace('Thursday, December 3rd, 2026 01:00 PM', name)
+    rows, updated = LA.parse_map(body)
+    assert updated == when and len(rows) == 3
+
+
+def test_map_publication_time_without_am_pm_still_fails():
+    body = (FIX / 'la-closure-layer.kml').read_text().replace(
+        'Thursday, December 3rd, 2026 01:00 PM', 'Tuesday, December 8, 2026 03:03')
+    with pytest.raises(ValueError, match='publication date'):
+        LA.parse_map(body)
+
+
 def test_bulleted_beaches_under_an_extent_bullet_are_a_sewage_closure_with_a_daily_rate():
     n = notice('5506')
     assert [c['name'] for c in n['closures']] == [
