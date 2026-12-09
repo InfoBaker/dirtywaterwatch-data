@@ -1,5 +1,5 @@
 {
- "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, two West Virginia names whose subject its authority lacked, and each feed whose citation the second name pass of 2026-12-09 changed, with its authority and name before and after that pass (one authority per feed, the one most of its records carry, and Jackson's bypass reports), and each feed whose authority the fix round of that pass rid of a medium word (page, table, dashboard), with its authority and name before and after (Vermont's operator public alerts beside its reviewed incident reports).",
+ "about": "Golden cases for the site's citation rule. For each case, cited is what citedWho(authority, name) in the site's src/lib/citation-who.ts gave at site commit e3ba776c (the authority as citedWho receives it, after public_text). The data repository's port, cited_who in pipeline/tests/test_registry_name_words.py, is tested against these cases; the site can run the same file against its own rule, so a change to either shows in the other's tests. Cases: the site's own test cases, each renamed feed's citation with its name before and after the 2026-12-09 renaming, two West Virginia names whose subject its authority lacked, and each feed whose citation the second name pass of 2026-12-09 changed, with its authority and name before and after that pass (one authority per feed, the one most of its records carry, and Jackson's bypass reports), and each feed whose authority the fix round of that pass rid of a medium word (page, table, dashboard), with its authority and name before and after (Vermont's operator public alerts beside its reviewed incident reports), and Vermont's three kinds of record with its feed named for both of the department's products (2026-12-09 evening).",
  "rule": "citedWho(authority, name), site/src/lib/citation-who.ts",
  "site_commit": "e3ba776c",
  "cases": [
@@ -596,6 +596,24 @@
    "authority": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC)",
    "name": "VT DEC Public Alerts (untreated discharge alerts)",
    "cited": "Rutland (operator public alert filed with VT DEC; not yet reviewed by DEC) via VT DEC Public Alerts (untreated discharge alerts)"
+  },
+  {
+   "case": "vt-dec, an operator public alert's citation with the feed named for both products (2026-12-09 evening)",
+   "authority": "Rutland (operator public alert; not yet reviewed by DEC)",
+   "name": "VT DEC Public Alerts and Incident Reports",
+   "cited": "Rutland (operator public alert; not yet reviewed by DEC) via VT DEC Public Alerts and Incident Reports"
+  },
+  {
+   "case": "vt-dec, a pending incident report's citation with the feed named for both products (2026-12-09 evening)",
+   "authority": "Rutland (incident report; pending DEC review)",
+   "name": "VT DEC Public Alerts and Incident Reports",
+   "cited": "Rutland (incident report; pending DEC review) via VT DEC Public Alerts and Incident Reports"
+  },
+  {
+   "case": "vt-dec, a reviewed incident report's citation with the feed named for both products (2026-12-09 evening)",
+   "authority": "Rutland (incident report; reviewed by DEC)",
+   "name": "VT DEC Public Alerts and Incident Reports",
+   "cited": "Rutland (incident report; reviewed by DEC) via VT DEC Public Alerts and Incident Reports"
   }
  ]
 }
