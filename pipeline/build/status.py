@@ -6588,7 +6588,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     if no_row:
         print(f"status: {sum(len(v) for v in no_row.values())} registry id(s) with no registry row, by feed "
               f"(not counted in the feed's coverage): {no_row}")
-    profiles ={sid: source_profile(sid, regs[sid], recs_by_source.get(sid, []), f["fixture"], f.get("meta") or {})
+    profiles = {sid: source_profile(sid, regs[sid], recs_by_source.get(sid, []), f["fixture"], f.get("meta") or {})
                 for sid, f in files.items()}
     for sid, prof in profiles.items():
         for slug in prof["waters"]:
