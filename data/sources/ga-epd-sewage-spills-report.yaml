@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ga-epd-sewage-spills-report"
-name: "Georgia EPD \"Municipal Sewage Spills Reported to EPD\" daily spreadsheet"
+name: "Georgia Environmental Protection Division: Municipal Sewage Spills Reported to EPD"
 url: "https://epd.georgia.gov/sewage-spills-report"
 homepage: "https://epd.georgia.gov/sewage-spills-report"
 kind: "csv"

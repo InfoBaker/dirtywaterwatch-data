@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ct-deep-spill-incidents-socrata"
-name: "CT DEEP Emergency Response 'Spill Incidents from July 1, 2022 to Recent for Download' (data.ct.gov ffju-s5c5)"
+name: "Connecticut Department of Energy and Environmental Protection Emergency Response: Spill Incidents from July 1, 2022 to Recent"
 url: "https://data.ct.gov/resource/ffju-s5c5.json"
 homepage: "https://data.ct.gov/resource/ffju-s5c5.json"
 kind: "api"

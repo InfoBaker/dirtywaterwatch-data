@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "fed-echo-sewer-overflow-bypass-events"
-name: "ECHO NPDES Sewer Overflow and Bypass Event Dataset (eRule Phase 2, current versions)"
+name: "EPA ECHO Sewer Overflow and Bypass Event reports (eRule Phase 2, current versions)"
 url: "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip"
 homepage: "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip"
 kind: "csv"

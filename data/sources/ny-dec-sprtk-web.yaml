@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ny-dec-sprtk-web"
-name: "DEC Sewage Pollution Right to Know page, 'Recent NY-Alert Notifications' view"
+name: "New York State Department of Environmental Conservation Sewage Pollution Right to Know: Recent NY-Alert Notifications"
 url: "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know"
 homepage: "https://dec.ny.gov/environmental-protection/water/water-quality/sewage-pollution-right-to-know"
 kind: "html"

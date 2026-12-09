@@ -1,6 +1,6 @@
 raw_fields: {"reporter_contact": [], "customer_identifier": ["row.customer_number"], "description": ["row.incident_action", "row.incident_comment"]}
 id: "tx-tceq-sso-opendata"
-name: "Texas Commission on Environmental Quality sanitary sewer overflow reports"
+name: "Texas Commission on Environmental Quality Sanitary Sewer Overflows"
 url: "https://data.texas.gov/dataset/8kc5-95uk"
 homepage: "https://www.tceq.texas.gov/compliance/investigation/ud-sso"
 kind: "api"

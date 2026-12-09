@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mi-epa-cso-inventory"
-name: "EPA National CSO Inventory (Michigan extract)"
+name: "U.S. Environmental Protection Agency National Combined Sewer Overflow Inventory, Michigan outfalls"
 url: null
 homepage: null
 kind: "csv"

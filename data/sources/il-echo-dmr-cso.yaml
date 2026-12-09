@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "il-echo-dmr-cso"
-name: "EPA ECHO discharge monitoring reports: Illinois combined sewer outfalls' monthly figures (EPA's state DMR file)"
+name: "EPA ECHO discharge monitoring reports: monthly combined sewer overflow figures filed with Illinois EPA"
 url: "https://echo.epa.gov/files/echodownloads/NPDES_by_state_year/IL_FY2026_NPDES_DMRS_LIMITS.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-dmr-and-limit-data-set"
 kind: "csv"

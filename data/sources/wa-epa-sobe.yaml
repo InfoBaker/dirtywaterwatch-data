@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "wa-epa-sobe"
-name: "EPA eRule SOBE extract (Washington permits)"
+name: "U.S. Environmental Protection Agency sewer overflow and bypass event reports, Washington permits"
 url: "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip"
 homepage: "https://echo.epa.gov/files/echodownloads/current_sewer_overflow_and_collection_systems_tables.zip"
 kind: "csv"
