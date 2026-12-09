@@ -322,9 +322,11 @@ VT_REPORT = {"View": "View [nForm.aspx?id=1]", "Wastewater Treatment Facility": 
 VT_FORMER = {"alert": "Sample WWTF (operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)",
              "pending": "Sample WWTF (incident report on the VT DEC Sewage Overflows page; pending DEC review)",
              "reviewed": "Sample WWTF (incident report on the VT DEC Sewage Overflows page; reviewed by DEC)"}
-VT_NOW = {"alert": "Sample WWTF (operator public alert filed with VT DEC; not yet reviewed by DEC)",
-          "pending": "Sample WWTF (incident report filed with VT DEC; pending DEC review)",
-          "reviewed": "Sample WWTF (incident report filed with VT DEC; reviewed by DEC)"}
+# the evening of 2026-12-09 the feed's name came to say whose the reports are and both products, and the asides no
+# longer name the department ("filed with VT DEC" that day): tests/test_vt_dec_citations.py
+VT_NOW = {"alert": "Sample WWTF (operator public alert; not yet reviewed by DEC)",
+          "pending": "Sample WWTF (incident report; pending DEC review)",
+          "reviewed": "Sample WWTF (incident report; reviewed by DEC)"}
 
 
 def vt_records() -> dict[str, dict]:
@@ -333,8 +335,9 @@ def vt_records() -> dict[str, dict]:
             "reviewed": n.incident(dict(VT_REPORT), "reviewed"), "cso": n.incident(dict(VT_REPORT), "cso")}
 
 
-def test_vt_each_record_says_whom_its_report_was_filed_with():
-    """10 V.S.A. § 1295: the operator files a public alert and an incident report with DEC, which posts them."""
+def test_vt_each_record_says_which_report_it_is():
+    """10 V.S.A. § 1295: the operator files a public alert and an incident report with DEC, which posts them; the feed's
+    name says whose they are (tests/test_vt_dec_citations.py)."""
     got = {k: r["authority"] for k, r in vt_records().items()}
     assert got == {**VT_NOW, "cso": VT_NOW["reviewed"]}
     assert [a for a in got.values() if technical(a, VT.SOURCE_ID)] == []
@@ -356,7 +359,7 @@ def test_vt_a_record_kept_from_an_earlier_file_takes_the_current_label():
     out = {r["event_id"]: r for r in VT.merge(prev, [], T_FIX)}
     assert sorted(out) == sorted(r["event_id"] for r in saved)
     assert {e: r["authority"] for e, r in out.items()} == {
-        r["event_id"]: r["authority"].replace("on the VT DEC Sewage Overflows page", "filed with VT DEC") for r in saved}
+        r["event_id"]: r["authority"].replace(" on the VT DEC Sewage Overflows page", "") for r in saved}
     for old in saved:
         assert {k: v for k, v in out[old["event_id"]].items() if k not in ("authority", "raw")} == \
             {k: v for k, v in old.items() if k not in ("authority", "raw")}

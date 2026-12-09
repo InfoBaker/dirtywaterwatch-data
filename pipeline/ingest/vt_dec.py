@@ -85,16 +85,22 @@ TABLES = {
     "body_GridViewSewageOverflowsOther": "reviewed",
     "body_GridViewSewageOverflowsAuthorized": "cso",
 }
-# a record's authority: the facility, then what it filed with DEC and where DEC's review stands (10 V.S.A. § 1295: the
-# operator files a public alert and an incident report, which DEC posts). Until 2026-12-09 each said "on the VT DEC
-# Sewage Overflows page", the medium; a record kept from an earlier read takes the current aside in merge
-ASIDES = {"alert": "(operator public alert filed with VT DEC; not yet reviewed by DEC)",
-          "pending": "(incident report filed with VT DEC; pending DEC review)",
-          "reviewed": "(incident report filed with VT DEC; reviewed by DEC)"}
+# a record's authority: the facility, then which report it is and where DEC's review stands (10 V.S.A. § 1295: the
+# operator files a public alert and an incident report, which DEC posts). The feed's name says whose they are and both
+# products ("VT DEC Public Alerts and Incident Reports", data/sources/vt-dec-sewage-overflow-public-alerts.yaml), so a
+# citation, "<authority> via <feed name>", names the department once. Until 2026-12-09 each said "on the VT DEC Sewage
+# Overflows page", the medium, then "filed with VT DEC" that day; a record kept from an earlier read takes the current
+# aside in merge
+ASIDES = {"alert": "(operator public alert; not yet reviewed by DEC)",
+          "pending": "(incident report; pending DEC review)",
+          "reviewed": "(incident report; reviewed by DEC)"}
 FORMER_ASIDES = {
     "(operator public alert on the VT DEC Sewage Overflows page; not yet reviewed by DEC)": ASIDES["alert"],
     "(incident report on the VT DEC Sewage Overflows page; pending DEC review)": ASIDES["pending"],
     "(incident report on the VT DEC Sewage Overflows page; reviewed by DEC)": ASIDES["reviewed"],
+    "(operator public alert filed with VT DEC; not yet reviewed by DEC)": ASIDES["alert"],
+    "(incident report filed with VT DEC; pending DEC review)": ASIDES["pending"],
+    "(incident report filed with VT DEC; reviewed by DEC)": ASIDES["reviewed"],
 }
 ADVICE = "Avoid swimming, wading, boating, or fishing after wastewater overflow, releases, or illicit discharges!"
 ADVICE_BASIS = ("VT DEC Notice of Untreated or Unpermitted Discharges page (advice); 10 V.S.A. § 1295(e) "

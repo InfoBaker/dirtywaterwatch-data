@@ -25,6 +25,10 @@ test_authority_labels.py), their citations pinned in CITED with the rest. A name
 Every renamed row is held to the row main had at 22ea55bd, its name apart
 (tests/fixtures/renamed-rows-at-22ea55bd.json). The citations are the site's rule as of site commit e3ba776c: every
 one CITED pins is a golden case of tests/fixtures/citation-who-golden.json, computed by the site's own citedWho.
+
+That evening Vermont's first row was renamed again, for both of the department's products, and its records' asides
+stopped naming the department (tests/test_vt_dec_citations.py): its claims here are history, held against the name and
+authorities this pass gave them (SUPERSEDED, CITED_SUPERSEDED).
 """
 from __future__ import annotations
 
@@ -250,6 +254,8 @@ RENAMED = {
 }
 
 AT_MAIN = json.loads((Path(__file__).resolve().parent / "fixtures" / "renamed-rows-at-22ea55bd.json").read_text())
+# rows renamed again after this pass -> the test that pins their name now
+SUPERSEDED = {"vt-dec-sewage-overflow-public-alerts": "tests/test_vt_dec_citations.py"}
 
 
 def _without_name_line(text: str) -> str:
@@ -273,7 +279,8 @@ def registry() -> dict:
 def test_each_row_says_whose_and_what(registry, rid):
     after, why = RENAMED[rid]
     before = AT_MAIN["rows"][rid]["name"]
-    assert registry[rid]["name"] == after != before
+    assert (registry[rid]["name"] if rid not in SUPERSEDED else after) == after != before
+    assert technical(registry[rid]["name"], rid) == []
     assert technical(after, rid) == []
     assert bool(technical(before, rid)) == (why == "medium"), (before, technical(before, rid))
 
@@ -293,7 +300,7 @@ def test_only_the_name_line_of_each_renamed_row_changed(rid):
     was = AT_MAIN["rows"][rid]
     text = (ROOT / "data" / "sources" / f"{rid}.yaml").read_text()
     row = yaml.safe_load(text)
-    assert row["name"] == RENAMED[rid][0]
+    assert row["name"] == RENAMED[rid][0] or rid in SUPERSEDED
     assert _fields_sha256(row) == was["fields_sha256"]
     assert hashlib.sha256(_without_name_line(text).encode()).hexdigest() == was["text_sha256"]
 
@@ -550,6 +557,9 @@ CITED = {
 # their names shorter: the agency the authority names is in the name as it was before (initials or the agency's own
 # list), as RIDOH's was left in the first pass.
 FIRST_ROW = {"vt-dec": "vt-dec-sewage-overflow-public-alerts"}
+# the feeds whose name and authority changed again after this pass (SUPERSEDED): held to this pass's label (RENAMED's
+# after) and authority (CITED's), what the ingester writes now pinned by the later test
+CITED_SUPERSEDED = {"vt-dec", "vt-dec (alert)"}
 
 # the authorities the ingesters write now (Vermont's, which name each record's facility, are read from its records:
 # VT_AUTHORITY)
@@ -582,9 +592,10 @@ def _vt_authority() -> dict[str, str]:
 
 
 def test_the_authorities_the_ingesters_write():
-    written = {**AUTHORITY, **_vt_authority()}
+    written = {**AUTHORITY, **{k: v for k, v in _vt_authority().items() if k not in CITED_SUPERSEDED}}
     assert {k: CSV.public_text(v) for k, v in written.items()} == {k: CITED[k][2] for k in written}
-    assert {k for k, v in CITED.items() if v[2] is not SAME} == set(written)
+    assert {k for k, v in CITED.items() if v[2] is not SAME} == set(written) | CITED_SUPERSEDED
+    assert {k: CSV.public_text(v) for k, v in _vt_authority().items()} != {k: CITED[k][2] for k in CITED_SUPERSEDED}
 
 
 def test_the_label_before_is_the_name_main_had(registry):
@@ -599,7 +610,7 @@ def test_the_label_before_is_the_name_main_had(registry):
 def test_each_citation_names_the_source_once(registry, key):
     n, who_b, who_a, label_b, before, after = CITED[key]
     who_a = who_b if who_a is SAME else who_a
-    named = label(registry, _feed(key))
+    named = RENAMED[FIRST_ROW[_feed(key)]][0] if key in CITED_SUPERSEDED else label(registry, _feed(key))
     assert cited_who(who_b, label_b) == before
     assert cited_who(who_a, named) == after
     if " via " not in after:

@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "vt-dec-sewage-overflow-public-alerts"
-name: "VT DEC Public Alerts (untreated discharge alerts)"
+name: "VT DEC Public Alerts and Incident Reports (combined sewer overflows and untreated discharges)"
 url: "https://anrweb.vt.gov/DEC/WWInventory/SewageOverflows.aspx"
 homepage: "https://anrweb.vt.gov/DEC/WWInventory/SewageOverflows.aspx"
 kind: "html"
