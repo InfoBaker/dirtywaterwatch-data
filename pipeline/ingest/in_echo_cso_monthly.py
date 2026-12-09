@@ -16,7 +16,8 @@ Source
   renewal day (--refresh asks again), so ECHO is asked once a week per permit and parameter. Each permit and parameter
   renews on a day of its own (ingest/echo_pacing.py: a stable offset from the key, so about a seventh of the keys renew
   each day; an answer cached before 2026-12-09's change, which has no "spread" mark, renews on the first of its key's
-  days on or after the day the old rule of CACHE_DAYS would have renewed it), not all on one day: once a week every
+  days on or after the day the old rule of CACHE_DAYS would have renewed it, or at once when the old rule had left it
+  overdue before the cache's spread_since, the first run of the change), not all on one day: once a week every
   answer used to expire together (216 s and an HTTP 429 three times for one pair in refresh 48199942388, 2026-12-09).
   A run asks at most MAX_LIVE_REQUESTS (the longest overdue first) and reads the rest from older answers
   (meta.not_asked_this_run), so a run stays within the refresh's per-feed time cap; 276 requests took about 15 minutes
@@ -167,26 +168,35 @@ def load_cache() -> dict:
     return doc.get("answers") or {}
 
 
-def renews_on(e: dict, key: str) -> date | None:
+def renews_on(e: dict, key: str, spread_since: date | None = None) -> date | None:
     """The UTC day from which a cached answer is asked again (echo_pacing.renew_on: the first of the key's own days
     after the day it was fetched; for an answer cached before the spread, with no "spread" mark, the first of them on
-    or after the day the old rule, at most CACHE_DAYS days old, would have renewed it). None when unreadable."""
+    or after the day the old rule, at most CACHE_DAYS days old, would have renewed it, or that day itself when it came
+    before spread_since, the cache's first run under the spread). None when unreadable."""
     try:
         fetched = date.fromisoformat(e["fetched"])
     except (KeyError, TypeError, ValueError):
         return None
-    return P.renew_on(key, fetched, CACHE_DAYS, spread=bool(e.get("spread")))
+    return P.renew_on(key, fetched, CACHE_DAYS, spread=bool(e.get("spread")), started=spread_since)
+
+
+def spread_since_of(today: date) -> date:
+    """The day this cache began to spread its renewals (kept in CACHE_FILE as spread_since); today on its first run."""
+    try:
+        return date.fromisoformat((read_json(CACHE_FILE, {}) or {}).get("spread_since") or "")
+    except (TypeError, ValueError):
+        return today
 
 
 def cached(cache: dict, permit: str, code: str, since: date, today: date, stale_ok: bool = False,
-           why: str = "request budget"):
+           why: str = "request budget", spread_since: date | None = None):
     """(answer, how) from the cache: an answer for this permit, parameter and start date whose renewal day
     (renews_on) has not come ('cache'); with stale_ok, one whose day has come ('stale cache', not asked this run for
     `why`); (None, None) when there is none."""
     e = cache.get(f"{permit}-{code}") or {}
     if e.get("since") != since.isoformat() or not e.get("fetched"):
         return None, None
-    renew = renews_on(e, f"{permit}-{code}")
+    renew = renews_on(e, f"{permit}-{code}", spread_since)
     if renew is None:
         return None, None
     if today < renew:
@@ -717,23 +727,25 @@ def main(argv=None, today: date | None = None) -> int:
     reg = registry_outfalls()
     permits = permits_to_read(reg)
     cache = {} if args.refresh else load_cache()
+    spread_since = spread_since_of(today)
     THROTTLE.reset()
     keys = [(p, c) for p in permits for c in PARAMS]
 
     def due_from(k):
         e = cache.get(f"{k[0]}-{k[1]}") or {}
-        return (renews_on(e, f"{k[0]}-{k[1]}") if e.get("since") == since.isoformat() else None) or date.min
+        return (renews_on(e, f"{k[0]}-{k[1]}", spread_since) if e.get("since") == since.isoformat() else None) \
+            or date.min
     # never fetched first, then the longest overdue, so a run cut short by the request budget leaves the rest for later
     keys.sort(key=lambda k: (due_from(k), k))
     results, fetch_log, live = {}, {}, 0
     failures_in_a_row, stopped = 0, False
     for permit, code in keys:
         key = f"{permit}-{code}"
-        e, how = cached(cache, permit, code, since, today)
+        e, how = cached(cache, permit, code, since, today, spread_since=spread_since)
         if e is None and (stopped or THROTTLE.spent or live >= MAX_LIVE_REQUESTS):
             why = (f"stopped after {MAX_CONSECUTIVE_FAILURES} failures" if stopped else
                    f"ECHO {THROTTLE.stop}" if THROTTLE.spent else "request budget")
-            e, how = cached(cache, permit, code, since, today, stale_ok=True, why=why)
+            e, how = cached(cache, permit, code, since, today, stale_ok=True, why=why, spread_since=spread_since)
             if e is None:
                 fetch_log[key] = (f"failed (not asked: {why})" if stopped or THROTTLE.spent else
                                   "not asked this run (request budget); no earlier answer")
@@ -757,7 +769,7 @@ def main(argv=None, today: date | None = None) -> int:
         elif res is None:
             failures_in_a_row += 1
             stopped = failures_in_a_row >= MAX_CONSECUTIVE_FAILURES
-            old, _ = cached(cache, permit, code, since, today, stale_ok=True)
+            old, _ = cached(cache, permit, code, since, today, stale_ok=True, spread_since=spread_since)
             if old is not None and not old.get("invalid"):
                 results[(permit, code)] = old["results"]
         else:
@@ -770,7 +782,9 @@ def main(argv=None, today: date | None = None) -> int:
     def save_cache(store: dict) -> None:
         write_json(CACHE_FILE, {"source_id": SOURCE_ID, "about": "compact ECHO answers per permit and parameter "
                                 "(ingest/in_echo_cso_monthly.py compact): the run-to-run cache; 'evidence' keeps the "
-                                "winning DMR row of every outfall, month and parameter ever read (merge_previous)",
+                                "winning DMR row of every outfall, month and parameter ever read (merge_previous); "
+                                "spread_since: the first run that renewed answers on a day of their own",
+                                "spread_since": spread_since.isoformat(),
                                 "answers": cache, "evidence": dict(sorted(store.items()))})
     save_cache(evidence_store)
 

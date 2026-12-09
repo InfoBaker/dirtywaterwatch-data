@@ -12,7 +12,9 @@ Spread renewals
   fetched on another day (new, or asked again after a failure) is renewed within a week and from then on keeps its day.
   An answer cached before the spread (one with no spread mark) is renewed on the first of its key's days on or after
   the day the old rule would have renewed it. So the first runs after the change ask about a seventh a day as well, at
-  the cost of keeping those answers up to six days longer, once.
+  the cost of keeping those answers up to six days longer, once. One the old rule had already left overdue before the
+  spread began (the reader keeps that day as spread_since: in practice a pair whose last asks failed) is renewed at
+  once, as the old rule would have, so its failure is still retried every run and still makes the run not ok.
 
 Too many requests (HTTP 429)
   A reader's retry loop calls Throttle.pause(error, attempt) after a failed try. On HTTP 429 it waits what the answer's
@@ -52,16 +54,21 @@ def renewal_day(key: str, on_or_after: date, cycle: int) -> date:
     return on_or_after + timedelta(days=(offset(key, cycle) - on_or_after.toordinal()) % cycle)
 
 
-def renew_on(key: str, fetched: date, cycle: int, spread: bool = True, old_due: date | None = None) -> date:
+def renew_on(key: str, fetched: date, cycle: int, spread: bool = True, old_due: date | None = None,
+             started: date | None = None) -> date:
     """The UTC day from which a cached answer is renewed. spread: the answer was cached under this rule (the first of
     the key's days after the day it was fetched). Otherwise it was cached before the spread: the first of the key's
     days on or after old_due, the day the old rule would have renewed it (default: fetched + cycle + 1, Indiana's rule
-    of an answer kept while it is at most `cycle` days old)."""
+    of an answer kept while it is at most `cycle` days old); but old_due itself when that is before `started`, the day
+    the reader began to spread (the old rule had already left the answer overdue: renewed at once, as it would have)."""
     if cycle < 1:
         return date.min
     if spread:
         return renewal_day(key, fetched + timedelta(days=1), cycle)
-    return renewal_day(key, old_due or fetched + timedelta(days=cycle + 1), cycle)
+    due = old_due or fetched + timedelta(days=cycle + 1)
+    if started is not None and due < started:
+        return due
+    return renewal_day(key, due, cycle)
 
 
 # --------------------------------------------------------------------------------------------- too many requests

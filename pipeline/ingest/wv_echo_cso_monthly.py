@@ -35,7 +35,8 @@ Cache and cadence
   a run, the longest overdue first. Each permit renews on a day of its own (ingest/echo_pacing.py: a stable offset from
   the permit, about a seventh of the permits a day), not all on one day; an answer cached before 2026-12-09's change
   (no "spread" mark) renews on the first of its permit's days on or after the day the old rule (asked again once older
-  than CACHE_DAYS, 7) would have asked it. DMRs reach ECHO two to eight weeks after the month.
+  than CACHE_DAYS, 7) would have asked it, or at once when the old rule had left it overdue before the cache's
+  spread_since (the first run of the change). DMRs reach ECHO two to eight weeks after the month.
 
 Failures
   A permit whose request fails three times keeps its cached answer and is named in meta.fetch; any failed request
@@ -141,10 +142,11 @@ def fetch(permit: str, since: date) -> tuple[dict | None, str]:
     return None, f"failed ({err})"
 
 
-def renews_on(e: dict, permit: str) -> date | None:
+def renews_on(e: dict, permit: str, spread_since: date | None = None) -> date | None:
     """The UTC day from which a permit's cached answer is asked again (echo_pacing.renew_on): the first of the permit's
     own days after the day it was asked; for an answer cached before the spread (no "spread" mark), the first of them
-    on or after the day the old rule (asked again once CACHE_DAYS old) would have asked it. None when unreadable."""
+    on or after the day the old rule (asked again once CACHE_DAYS old) would have asked it, or that day itself when it
+    came before spread_since, the cache's first run under the spread. None when unreadable."""
     try:
         asked = datetime.fromisoformat(str(e["asked_at"]).replace("Z", "+00:00"))
     except (KeyError, TypeError, ValueError):
@@ -153,7 +155,7 @@ def renews_on(e: dict, permit: str) -> date | None:
         asked = asked.replace(tzinfo=UTC)
     asked = asked.astimezone(UTC)
     return P.renew_on(permit, asked.date(), CACHE_DAYS, spread=bool(e.get("spread")),
-                      old_due=(asked + timedelta(days=CACHE_DAYS)).date())
+                      old_due=(asked + timedelta(days=CACHE_DAYS)).date(), started=spread_since)
 
 
 def _r3(v):
@@ -252,7 +254,12 @@ def main(argv=None) -> int:
     if not args.cache:
         THROTTLE.reset()
         today = datetime.now(UTC).date()
-        renew = {p: renews_on(cache["permits"].get(p) or {}, p) for p in outlets}
+        try:
+            spread_since = date.fromisoformat(cache.get("spread_since") or "")
+        except (TypeError, ValueError):
+            spread_since = today
+        cache["spread_since"] = spread_since.isoformat()
+        renew = {p: renews_on(cache["permits"].get(p) or {}, p, spread_since) for p in outlets}
         # never asked first, then the longest overdue
         due = sorted(outlets, key=lambda p: (renew[p] or date.min, p))
         asked = 0

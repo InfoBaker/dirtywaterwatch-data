@@ -437,3 +437,74 @@ def test_a_429_past_the_cap_stops_the_run_and_the_pairs_not_asked_keep_their_ans
     monkeypatch.setattr(requests, "get", lambda url, params, **kw: calls.append(params["parameter_code"]) or Answer(
         200, {"Results": _results()[("IN0000004", params["parameter_code"])]}))
     assert IN.main(["--since", "2025-01-01"], today=D) == 0 and sorted(calls[1:]) == sorted(PARAMS)
+
+
+# ------------------------------------------------------------------------------------------------ overdue before the change
+
+def test_an_answer_the_old_rule_had_already_left_overdue_is_renewed_at_once():
+    key = "IN0020770-84165"
+    # fetched ten days before the change: the old rule's day (8 days old) came two days before it, so at once
+    assert P.renew_on(key, D - timedelta(days=10), 7, spread=False, started=D) == D - timedelta(days=2)
+    # the old rule's day on the change's day or later: spread as before
+    for lands in range(0, 9):
+        renew = P.renew_on(key, D, 7, spread=False, started=D + timedelta(days=lands))
+        assert renew == P.renew_on(key, D, 7, spread=False) and renew >= D + timedelta(days=8)
+
+
+def test_a_pair_failing_before_the_change_is_still_asked_every_run_and_the_run_stays_not_ok(tmp_path, monkeypatch):
+    """270 answers fetched on 2026-12-09 and three whose asks have failed since 2026-11-29 (the old rule's day was
+    2026-12-07). The change lands on 2026-12-10: its first run asks the three at once and nothing else; while they fail
+    the run is not ok and each next run asks them again; the 270 wait for their own days."""
+    permits = [f"IN{n:07d}" for n in range(100, 190)]
+    keys = [f"{p}-{c}" for p in permits for c in PARAMS]
+    # three whose own day, counted from the old rule's day, would come after the change: only the rule asks them now
+    failing = [k for k in keys if P.renew_on(k, date(2026, 11, 29), 7, spread=False) > D + timedelta(days=1)][:3]
+    assert len(failing) == 3
+    asked = _in_env(tmp_path, monkeypatch, permits)
+    _legacy_cache(IN.CACHE_FILE, keys, D)
+    doc = json.loads(IN.CACHE_FILE.read_text())
+    for k in failing:
+        doc["answers"][k]["fetched"] = "2026-11-29"
+    common.write_json(IN.CACHE_FILE, doc)
+    empty = {"Message": "Success", "CWPName": "EXAMPLE", "StartDate": "01/01/2025", "PermFeatures": []}
+    monkeypatch.setattr(IN, "fetch", lambda p, code, since: asked.append(f"{p}-{code}") or (
+        (None, "failed (HTTP 503)") if f"{p}-{code}" in failing else (empty, "live")))
+    day = D + timedelta(days=1)
+    for run in range(3):
+        asked.clear()
+        assert IN.main(["--since", "2025-01-01"], today=day) == 1
+        assert sorted(asked) == sorted(failing)
+        events = json.loads((tmp_path / "events" / "in-echo-dmr-cso.json").read_text())
+        assert events["ok"] is False and all(f"{k} failed (HTTP 503)" in events["error"] for k in failing)
+        assert json.loads(IN.CACHE_FILE.read_text())["spread_since"] == "2026-12-10"
+    monkeypatch.setattr(IN, "fetch", lambda p, code, since: (asked.append(f"{p}-{code}") or empty, "live"))
+    asked.clear()
+    assert IN.main(["--since", "2025-01-01"], today=day) == 0 and sorted(asked) == sorted(failing)
+    asked.clear()
+    assert IN.main(["--since", "2025-01-01"], today=day) == 0 and asked == []
+    # the change's first day stays recorded: a later run never treats the 270 as overdue before it
+    assert json.loads(IN.CACHE_FILE.read_text())["spread_since"] == "2026-12-10"
+
+
+def test_west_virginia_asks_a_permit_overdue_before_the_change_at_once(tmp_path, monkeypatch):
+    permits = [f"WV{n:07d}" for n in range(100, 161)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 10, 13, 0, tzinfo=UTC)
+    monkeypatch.setattr(WV, "datetime", Clock)
+    monkeypatch.setattr(WV, "now_iso", lambda: "2026-12-10T13:00:00Z")
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(WV, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(WV, "cso_outlets", lambda: {p: {"C002": {"npdes_permit": p, "outfall": "C002"}}
+                                                    for p in permits})
+    monkeypatch.setattr(WV.time, "sleep", lambda s: None)
+    asked = []
+    monkeypatch.setattr(WV, "fetch", lambda p, since: (asked.append(p) or {"CWPName": "EXAMPLE", "PermFeatures": []},
+                                                       "live"))
+    cache = {p: {"name": "EXAMPLE", "lines": {}, "asked_at": "2026-12-09T12:00:00Z"} for p in permits}
+    cache[permits[0]]["asked_at"] = "2026-11-30T12:00:00Z"        # the old rule's day was 2026-12-07
+    (tmp_path / "cache.json").write_text(json.dumps({"since": "2025-01-01", "permits": cache}))
+    assert WV.main([]) == 0 and asked == [permits[0]]
+    assert json.loads((tmp_path / "cache.json").read_text())["spread_since"] == "2026-12-10"
