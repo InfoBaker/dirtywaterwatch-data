@@ -21,12 +21,16 @@
    the same file against its own rule.
 
 Only names change here (and the chart label and note that called the Narragansett Bay Commission's map a "feed"): no
-record, event id, dedupe key, record hash or placement key reads a registry row's name.
+record, event id, dedupe key, record hash or placement key reads a registry row's name. Each renamed row is held to
+the row main had before the renaming (tests/fixtures/renamed-rows-at-5d7b3b13.json): every other field, and the text
+without its name line.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -353,9 +357,44 @@ def test_each_row_reads_as_the_agency_names_its_product(registry, rid):
     assert technical(after) == []
     if why == "words":
         assert technical(before), before                 # the rule finds what the old name said
-    # only the name line of the row changed: one name line, the id the file's own
+
+
+# each renamed row as data main had it before the renaming (5d7b3b13): its name, its other fields, its text's hash
+AT_MAIN = json.loads((Path(__file__).resolve().parent / "fixtures" / "renamed-rows-at-5d7b3b13.json").read_text())
+
+
+def _without_name_line(text: str) -> str:
+    assert len(re.findall(r"^name: ", text, re.M)) == 1
+    return re.sub(r"^name: .*\n", "", text, count=1, flags=re.M)
+
+
+def test_the_snapshot_holds_every_renamed_row():
+    assert AT_MAIN["commit"] == "5d7b3b13" and set(AT_MAIN["rows"]) == set(RENAMED)
+
+
+@pytest.mark.parametrize("rid", sorted(RENAMED))
+def test_only_the_name_line_of_each_renamed_row_changed(rid):
+    """Every field but the name is as main had it, and so is the file's text without its name line (comments and
+    order too); the name main had is RENAMED's before."""
+    was = AT_MAIN["rows"][rid]
     text = (ROOT / "data" / "sources" / f"{rid}.yaml").read_text()
-    assert len(re.findall(r"^name: ", text, re.M)) == 1 and registry[rid]["id"] == rid
+    row = yaml.safe_load(text)
+    assert was["name"] == RENAMED[rid][0] and row["name"] == RENAMED[rid][1]
+    assert {k: v for k, v in row.items() if k != "name"} == was["fields"]
+    assert hashlib.sha256(_without_name_line(text).encode()).hexdigest() == was["text_sha256"]
+
+
+def test_the_snapshot_is_mains_where_git_has_the_commit():
+    """The fixture is main's rows at 5d7b3b13 (checked where this clone has that commit; a shallow clone skips)."""
+    git = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", "5d7b3b13^{commit}"], capture_output=True)
+    if git.returncode != 0:
+        pytest.skip("5d7b3b13 is not in this clone")
+    for rid, was in AT_MAIN["rows"].items():
+        text = subprocess.run(["git", "-C", str(ROOT), "show", f"5d7b3b13:data/sources/{rid}.yaml"],
+                              capture_output=True, text=True, check=True).stdout
+        row = yaml.safe_load(text)
+        assert row["name"] == was["name"] and {k: v for k, v in row.items() if k != "name"} == was["fields"], rid
+        assert hashlib.sha256(_without_name_line(text).encode()).hexdigest() == was["text_sha256"], rid
 
 
 @pytest.mark.parametrize("a, b", ONE_NAME)
