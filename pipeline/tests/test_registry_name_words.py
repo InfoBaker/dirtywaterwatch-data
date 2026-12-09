@@ -370,12 +370,12 @@ def label(registry: dict, feed: str, meta: dict | None = None) -> str:
 def test_each_row_reads_as_the_agency_names_its_product(registry, rid):
     before, after, why = RENAMED[rid]
     if rid in SUPERSEDED:                                # renamed again: a public name still, not this pass's
-        assert registry[rid]["name"] != after and technical(registry[rid]["name"]) == []
+        assert registry[rid]["name"] != after and technical(registry[rid]["name"], rid) == []
     else:
         assert registry[rid]["name"] == after
-    assert technical(after) == []
+    assert technical(after, rid) == []
     if why == "words":
-        assert technical(before), before                 # the rule finds what the old name said
+        assert technical(before, rid), before                 # the rule finds what the old name said
 
 
 # each renamed row as data main had it before the renaming (5d7b3b13): its name, its other fields, its text's hash
@@ -562,4 +562,4 @@ def test_west_virginias_subject_would_name_the_reports_twice(registry, name):
 def test_the_charts_name_the_alarm_map_as_the_site_does(registry):
     assert C.SOURCE_LABEL["ri-nbc"] == label(registry, "ri-nbc") == "Narragansett Bay Commission CSO Alarm Map"
     assert "feed" not in C.SOURCE_NOTES["ri-nbc"]["events"]
-    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n)} == {}
+    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n, sid)} == {}

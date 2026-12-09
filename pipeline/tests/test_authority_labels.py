@@ -54,8 +54,8 @@ DC_IDS = ["dc-water-sso:2025-10-20T09:08:00-a094b842", "dc-water-sso:2026-01-20T
 @pytest.mark.parametrize("mod", [DC, RI], ids=["dc", "ri"])
 def test_the_labels_name_the_agency_and_its_product(mod):
     assert mod.AUTHORITY == NEW[mod] != OLD[mod]
-    assert technical(mod.AUTHORITY) == [] and ACCESS_WORDS.findall(mod.AUTHORITY) == []
-    assert technical(OLD[mod])                     # the old labels failed the registry names' own rule
+    assert technical(mod.AUTHORITY, mod.SOURCE_ID) == [] and ACCESS_WORDS.findall(mod.AUTHORITY) == []
+    assert technical(OLD[mod], mod.SOURCE_ID)                     # the old labels failed the registry names' own rule
 
 
 def feed_name(mod) -> str:
@@ -173,7 +173,7 @@ T = "2026-12-08T12:00:00Z"
 def test_nh_labels_name_each_permittees_publication():
     assert {k: p["authority"] for k, p in NH.PERMITTEES.items()} == NH_NEW
     for label in NH_NEW.values():
-        assert technical(label) == [] and ACCESS_WORDS.findall(label) == []
+        assert technical(label, NH.SOURCE_ID) == [] and ACCESS_WORDS.findall(label) == []
     assert all(ACCESS_WORDS.findall(label) for label in NH_OLD.values())
 
 

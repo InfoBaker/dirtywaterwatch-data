@@ -269,12 +269,12 @@ def test_each_row_says_whose_and_what(registry, rid):
     after, why = RENAMED[rid]
     before = AT_MAIN["rows"][rid]["name"]
     assert registry[rid]["name"] == after != before
-    assert technical(after) == []
-    assert bool(technical(before)) == (why == "medium"), (before, technical(before))
+    assert technical(after, rid) == []
+    assert bool(technical(before, rid)) == (why == "medium"), (before, technical(before, rid))
 
 
 def test_no_registry_name_carries_a_medium_word(registry):
-    shown = {rid: technical(r.get("name")) for rid, r in registry.items()}
+    shown = {rid: technical(r.get("name"), rid) for rid, r in registry.items()}
     assert {rid: t for rid, t in shown.items() if any(x.startswith("medium word") for x in t)} == {}
 
 
@@ -327,7 +327,7 @@ def test_one_source_keeps_one_name(registry, a, b):
 
 def test_the_chart_labels_carry_no_medium_word():
     from build import charts as C
-    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n)} == {}
+    assert {sid: n for sid, n in C.SOURCE_LABEL.items() if technical(n, sid)} == {}
     assert C.SOURCE_LABEL["ct-deep"] == ("Connecticut Department of Energy and Environmental Protection Performance "
                                          "Dashboard")
 
