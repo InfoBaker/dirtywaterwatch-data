@@ -949,3 +949,131 @@ def test_no_wait_after_a_try_whose_proxy_requests_spent_the_budget(http, monkeyp
     m.REQUESTS.take()
     _fetchers(monkeypatch)[reader]()
     assert waits == [] and m.REQUESTS.made == 3
+
+
+# --- 4. New Jersey: each permit renews on a day of its own, about once a month
+
+NJ_PERMITS = [f"NJ{n:07d}" for n in range(100, 125)]
+NJ_SINCE = "01/01/2024"                    # nj_echo_monthly.DEFAULT_SINCE as ECHO writes it
+
+
+def _nj_answer(permit):
+    return {"Results": {"Message": "Success", "CWPName": "EXAMPLE", "StartDate": NJ_SINCE, "PermFeatures": [
+        {"PermFeatureNmbr": "002", "PermFeatureTypeDesc": "External Outfall", "Parameters": [
+            {"ParameterCode": "81381", "ParameterDesc": "Duration of discharge", "MonitoringLocationDesc":
+             "Effluent Gross", "DischargeMonitoringReports": [
+                {"MonitoringPeriodEndDate": "31-AUG-25", "DMRValueNmbr": "2", "DMRUnitDesc": "d",
+                 "StatisticalBaseDesc": "MO TOTAL", "ValueReceivedDate": "20-SEP-25", "DMRValueId": f"{permit}-1",
+                 "VersionNmbr": "0", "LimitSetScheduleId": "1", "NODICode": None, "NODIDesc": None,
+                 "StreetAddress": "1 Example Way"}]}]}]}}
+
+
+@pytest.fixture
+def nj_env(tmp_path, monkeypatch):
+    """New Jersey's main with a clock the test moves: requests.get stands in for ECHO (each call's permit kept) and
+    every raw copy and the cache live in tmp_path."""
+    clock = [datetime(2026, 12, 9, 13, 0, tzinfo=UTC)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+    monkeypatch.setattr(NJ, "datetime", Clock)
+    monkeypatch.setattr(common, "stamp", lambda: clock[0].strftime("%Y%m%dT%H%M%SZ"))
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(NJ, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(NJ, "CACHE_FILE", tmp_path / "nj-echo-monthly-cache.json", raising=False)
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path / "events")
+    monkeypatch.setattr(NJ, "write_events", lambda sid, recs, **kw: common.write_events(
+        sid, recs, path=tmp_path / "events" / f"{sid}.json", **kw))
+    monkeypatch.setattr(NJ, "permits", lambda: {p: {"npdes_permit": p, "kind": "cso"} for p in NJ_PERMITS})
+    monkeypatch.setattr(NJ, "outfall_tables", lambda: ({}, {}))
+    monkeypatch.setattr(NJ, "SLEEP_S", 0)
+    monkeypatch.setattr(P.time, "sleep", lambda s: None)
+    asked, answers = [], {}
+
+    def get(url, params, **kw):
+        asked.append(params["p_id"])
+        answer = answers.get(params["p_id"]) or (lambda p: Answer(200, _nj_answer(p), url=NJ.URL))
+        return answer(params["p_id"])
+    monkeypatch.setattr(requests, "get", get)
+    return clock, asked, answers, tmp_path
+
+
+def _nj_legacy_copies(tmp, fetched: datetime):
+    """The month's raw copies as the reader left them before the change: one per permit, all fetched at one time."""
+    d = tmp / "raw" / NJ.SOURCE_ID
+    d.mkdir(parents=True, exist_ok=True)
+    for p in NJ_PERMITS:
+        (d / f"{fetched.strftime('%Y%m%dT%H%M%SZ')}.{p}-81381.json").write_text(json.dumps(_nj_answer(p)))
+
+
+@pytest.mark.parametrize("lands", [datetime(2026, 12, 9, 13, tzinfo=UTC), datetime(2027, 1, 1, 0, 30, tzinfo=UTC)])
+def test_new_jersey_spreads_its_permits_and_its_month_cache_does_not_burst(nj_env, lands):
+    """All 25 permits were fetched on the first run of December (the old rule renewed every one on the first run of
+    each month). The change lands mid-month or at the next month's first run; for 75 days, two runs a day. No run asks
+    more than the most permits one day of the cycle holds; the second run of a day asks nothing; each permit is first
+    asked within 30 days of the change, then every 30 days; the records come from the cached answers all along."""
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    cap = max(Counter(P.offset(p, 30) for p in NJ_PERMITS).values())
+    assert cap <= 3
+    last = {}
+    for i in range(75):
+        for hour in (0, 1):
+            clock[0] = lands + timedelta(days=i, hours=hour)
+            asked.clear()
+            assert NJ.main([]) == 0
+            doc = json.loads((tmp / "events" / f"{NJ.SOURCE_ID}.json").read_text())
+            assert len(doc["records"]) == len(NJ_PERMITS)
+            assert len(asked) <= cap and (hour == 0 or asked == []), (clock[0], asked)
+            for p in asked:
+                if p in last:
+                    assert (clock[0] - last[p]).days == 30, p
+                else:
+                    assert (clock[0] - lands).days < 30
+                last[p] = clock[0]
+    assert sorted(last) == NJ_PERMITS and NJ.CACHE_DAYS == 30
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    assert all(e["spread"] is True for e in cache["answers"].values())
+    assert "1 Example Way" not in json.dumps(cache)         # the cache keeps what the records read, not the address
+
+
+def test_new_jersey_renews_a_failed_permit_every_run_and_keeps_its_answer(nj_env):
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    assert NJ.main([]) == 0
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    due = min(NJ_PERMITS, key=lambda p: NJ.renews_on(cache["answers"][p], p, date(2026, 12, 9)))
+    day = NJ.renews_on(cache["answers"][due], due, date(2026, 12, 9))
+    answers[due] = lambda p: Answer(500)
+    for hour in (13, 14):
+        clock[0] = datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
+        asked.clear()
+        assert NJ.main([]) == 1 and due in asked                      # asked again on every run while it fails
+        doc = json.loads((tmp / "events" / f"{NJ.SOURCE_ID}.json").read_text())
+        assert doc["ok"] is False and f"{due} failed (HTTPError: HTTP 500" in doc["error"]
+        assert doc["meta"]["records_per_permit"][due] == 1              # its earlier answer still read
+    answers.pop(due)
+    clock[0] = datetime(day.year, day.month, day.day, 15, tzinfo=UTC)
+    asked.clear()
+    assert NJ.main([]) == 0 and asked == [due]
+
+
+def test_new_jerseys_refresh_and_a_new_start_date_ask_every_permit_then_they_spread_again(nj_env):
+    """--refresh (and a new start date) asks all 25 at once; from then on each is renewed on its own day, within 30
+    days, so 30 days later they are not all due together."""
+    clock, asked, answers, tmp = nj_env
+    _nj_legacy_copies(tmp, datetime(2026, 12, 1, 0, 40, tzinfo=UTC))
+    assert NJ.main([]) == 0 and len(asked) <= 3
+    asked.clear()
+    assert NJ.main(["--refresh"]) == 0 and sorted(asked) == NJ_PERMITS
+    asked.clear()
+    assert NJ.main(["--since", "2025-01-01"]) == 0 and sorted(asked) == NJ_PERMITS
+    seen = Counter()
+    for i in range(1, 31):
+        clock[0] = datetime(2026, 12, 9, 13, tzinfo=UTC) + timedelta(days=i)
+        asked.clear()
+        assert NJ.main(["--since", "2025-01-01"]) == 0 and len(asked) <= 3
+        seen.update(asked)
+    assert sorted(seen) == NJ_PERMITS and set(seen.values()) == {1}
