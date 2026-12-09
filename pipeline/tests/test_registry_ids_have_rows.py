@@ -8,10 +8,19 @@ and role "events" (research/<st>/sources.json) that scripts/registry_rows_from_r
 had been written. They now have rows, made by that script's render() and named as the feed row that reads them (one
 source, one name), so /sources/ lists them and the export carries them among the feed's registry_ids.
 
-The ids are read from the code (ast), not from events files (data/build is not in git): every `"registry_ids": [...]`
-key and `registry_ids=` argument whose ids are literals or module constants. A few modules write the feed's own id,
-known only at run time (a shared reader called per feed, the generic runner's row); DYNAMIC lists them, and the feed ids
-those modules and their callers name must each have a row of their own.
+The ids are read from the code (ast), not from events files (data/build is not in git). The scan reads every
+`"registry_ids": v` key, `registry_ids=v` argument (dict(), update(), a helper), `x["registry_ids"] = v` and
+`x.setdefault("registry_ids", v)`, where v is literals, constants (the module's or another ingest module's),
+list()/tuple()/sorted() of them, or D["registry_ids"] of a module-level dict D; and a dict that unpacks a module-level
+dict naming ids ({**SHARED_META}, by its own name, an imported name or module.NAME) counts those ids for the module
+that unpacks it. A few modules write the feed's own id, known only at run time (a shared reader called per feed, the
+generic runner's row); DYNAMIC lists them, and the feed ids those modules and their callers name must each have a row
+of their own.
+
+What the scan cannot follow (ids read from a file or the previous run's meta, built from a computed key, or handed in
+by a caller as a variable) the status build sees as it reads them: status.registry_ids_without_rows counts every id a
+feed names (its meta, its row's registry_ids, the alias table) that has no row, logs them by feed and records them in
+status.json ("registry_ids_without_row", and the count in "counts"), without failing the run.
 """
 from __future__ import annotations
 
@@ -20,6 +29,7 @@ import importlib.util
 import json
 import re
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -68,46 +78,134 @@ def _constants(tree: ast.Module) -> dict[str, list[str]]:
     return out
 
 
-def _ids(v: ast.AST, consts: dict) -> list[str] | None:
-    """The ids a registry_ids value names, or None when they are known only at run time."""
+KEY = "registry_ids"
+
+
+def _given(node: ast.AST) -> list[ast.AST]:
+    """The expressions a node gives as registry ids: a {"registry_ids": v} key, a registry_ids=v argument (dict(),
+    update(), a helper), x["registry_ids"] = v and x.setdefault("registry_ids", v)."""
+    if isinstance(node, ast.Dict):
+        return [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == KEY]
+    if isinstance(node, ast.Call):
+        out = [k.value for k in node.keywords if k.arg == KEY]
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "setdefault" and len(node.args) == 2 \
+                and isinstance(node.args[0], ast.Constant) and node.args[0].value == KEY:
+            out.append(node.args[1])
+        return out
+    if isinstance(node, ast.Assign):
+        return [node.value for t in node.targets
+                if isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and t.slice.value == KEY]
+    return []
+
+
+class _Module:
+    """An ingest module's names: string constants, module-level dicts that name registry ids, and what it imports
+    from other ingest modules (a name, or the module itself)."""
+
+    def __init__(self, path: Path, stems: set[str]):
+        self.stem, self.tree = path.stem, ast.parse(path.read_text())
+        self.consts = _constants(self.tree)
+        self.dicts: dict[str, list[str] | None] = {}
+        self.imported: dict[str, tuple[str, str]] = {}      # local name -> (module, its name there)
+        self.modules: dict[str, str] = {}                   # local alias -> module
+        for node in ast.walk(self.tree):
+            if isinstance(node, ast.ImportFrom):
+                src = node.module or ""
+                if node.level == 0 and src == "ingest" or node.level > 0 and not src:
+                    self.modules.update({a.asname or a.name: a.name for a in node.names if a.name in stems})
+                elif (src.removeprefix("ingest.") if node.level == 0 else src) in stems:
+                    src = src.removeprefix("ingest.")
+                    self.imported.update({a.asname or a.name: (src, a.name) for a in node.names})
+            elif isinstance(node, ast.Import):              # import x, import ingest.x as y
+                self.modules.update({a.asname or a.name: a.name.removeprefix("ingest.") for a in node.names
+                                     if a.name.removeprefix("ingest.") in stems and (a.asname or "." not in a.name)})
+
+
+def _lookup(e: ast.AST, mod: _Module, mods: dict, table: str) -> tuple[bool, list[str] | None]:
+    """(found, ids) for a name or module.name in one of the modules' tables ("consts" or "dicts")."""
+    if isinstance(e, ast.Name):
+        if e.id in getattr(mod, table):
+            return True, getattr(mod, table)[e.id]
+        if e.id in mod.imported:
+            there, name = mod.imported[e.id]
+            if name in getattr(mods[there], table):
+                return True, getattr(mods[there], table)[name]
+    if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) and e.value.id in mod.modules:
+        there = getattr(mods[mod.modules[e.value.id]], table)
+        if e.attr in there:
+            return True, there[e.attr]
+    return False, None
+
+
+def _ids(v: ast.AST, mod: _Module, mods: dict) -> list[str] | None:
+    """The ids a registry_ids value names, or None when they are known only at run time: literals, constants (the
+    module's or another ingest module's), list()/tuple()/sorted() of them, and D["registry_ids"] of a module-level
+    dict D."""
     if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id in ("list", "tuple", "sorted") \
             and len(v.args) == 1:
-        return _ids(v.args[0], consts)
-    if isinstance(v, ast.Name):
-        return consts.get(v.id)
+        return _ids(v.args[0], mod, mods)
+    if isinstance(v, (ast.Name, ast.Attribute)):
+        return _lookup(v, mod, mods, "consts")[1]
+    if isinstance(v, ast.Subscript) and isinstance(v.slice, ast.Constant) and v.slice.value == KEY:
+        return _lookup(v.value, mod, mods, "dicts")[1]
     if isinstance(v, (ast.List, ast.Tuple)):
         out = []
         for e in v.elts:
             if isinstance(e, ast.Constant) and isinstance(e.value, str):
                 out.append(e.value)
-            elif isinstance(e, ast.Name) and e.id in consts:
-                out += consts[e.id]
-            else:
+                continue
+            found, ids = _lookup(e, mod, mods, "consts")
+            if not found:
                 return None
+            out += ids
         return out
     return None
 
 
-def written_ids() -> tuple[dict[str, set[str]], dict[str, list[int]]]:
-    """({module: the registry ids it writes}, {module: lines where the ids are known only at run time})."""
+def _unpacked(node: ast.Dict, mod: _Module, mods: dict) -> list[str]:
+    """The ids of module-level dicts a dict literal unpacks with ** ({**SHARED_META, ...})."""
+    out = []
+    for k, v in zip(node.keys, node.values):
+        if k is None:
+            found, ids = _lookup(v, mod, mods, "dicts")
+            if found and ids:
+                out += ids
+    return out
+
+
+def modules(ingest: Path = INGEST) -> dict[str, _Module]:
+    """Every ingest module, with its module-level dicts that name registry ids (a literal key, dict(registry_ids=),
+    or ** of a dict defined above it, its own or imported)."""
+    stems = {p.stem for p in ingest.glob("*.py")}
+    mods = {p.stem: _Module(p, stems) for p in sorted(ingest.glob("*.py"))}
+    for _ in range(3):                                      # a dict that unpacks another module's, defined later
+        for mod in mods.values():
+            for node in mod.tree.body:
+                if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)):
+                    continue
+                given = _given(node.value)
+                if given:
+                    mod.dicts[node.targets[0].id] = _ids(given[0], mod, mods)
+                elif isinstance(node.value, ast.Dict) and _unpacked(node.value, mod, mods):
+                    mod.dicts[node.targets[0].id] = _unpacked(node.value, mod, mods)
+    return mods
+
+
+def written_ids(ingest: Path = INGEST) -> tuple[dict[str, set[str]], dict[str, list[int]]]:
+    """({module: the registry ids it writes}, {module: lines where the ids are known only at run time}). A dict that
+    unpacks a module-level dict naming ids counts those ids for the module that unpacks it too."""
+    mods = modules(ingest)
     known, dynamic = {}, {}
-    for p in sorted(INGEST.glob("*.py")):
-        tree = ast.parse(p.read_text())
-        consts = _constants(tree)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Dict):
-                values = [v for k, v in zip(node.keys, node.values)
-                          if isinstance(k, ast.Constant) and k.value == "registry_ids"]
-            elif isinstance(node, ast.Call):
-                values = [k.value for k in node.keywords if k.arg == "registry_ids"]
-            else:
-                continue
-            for v in values:
-                ids = _ids(v, consts)
+    for stem, mod in mods.items():
+        for node in ast.walk(mod.tree):
+            for v in _given(node):
+                ids = _ids(v, mod, mods)
                 if ids is None:
-                    dynamic.setdefault(p.stem, []).append(v.lineno)
+                    dynamic.setdefault(stem, []).append(v.lineno)
                 else:
-                    known.setdefault(p.stem, set()).update(ids)
+                    known.setdefault(stem, set()).update(ids)
+            if isinstance(node, ast.Dict) and _unpacked(node, mod, mods):
+                known.setdefault(stem, set()).update(_unpacked(node, mod, mods))
     return known, dynamic
 
 
@@ -208,3 +306,61 @@ def test_the_feed_covers_what_it_did(registry, area, rid, feed, module, const):
     assert {k: v for k, v in a.items() if k != "ids"} == {k: v for k, v in b.items() if k != "ids"}
     health = {"registry_ids": [r["id"] for r in S.registry_rows(feed, meta, registry)]}
     assert X.feed_raw_fields(feed, health, registry) == X.feed_raw_fields(feed, health, before)
+
+
+# ---------------------------------------------------------------- the scan's paths, and the build's guard
+
+def test_the_scan_follows_shared_meta_subscripts_and_setdefault(tmp_path):
+    """Forms an ingester could hand its ids through: a module-level dict unpacked with ** (its own, imported by name
+    or read as module.NAME), D["registry_ids"], meta["registry_ids"] = ..., setdefault and update(registry_ids=)."""
+    (tmp_path / "shared_meta.py").write_text('IDS = ["row-b"]\nBASE = {"registry_ids": ["row-a"], "x": 1}\n'
+                                             'MORE = {**BASE, "y": 2}\n')
+    (tmp_path / "reader.py").write_text(
+        "from shared_meta import BASE\nfrom ingest import shared_meta as S\nimport shared_meta\n"
+        "def run(source):\n"
+        "    a = {**BASE, 'n': 1}\n"
+        "    b = {**S.MORE}\n"
+        "    c = {}\n"
+        "    c['registry_ids'] = S.IDS\n"
+        "    c.setdefault('registry_ids', ['row-c'])\n"
+        "    c.update(registry_ids=[shared_meta.IDS[0]])\n"          # not a constant: known only at run time
+        "    d = {'registry_ids': BASE['registry_ids'] }\n"
+        "    e = {}\n"
+        "    e['registry_ids'] = [source]\n")
+    (tmp_path / "plain.py").write_text("META = {'registry_ids': ['row-d']}\ndef run():\n    return {**META}\n")
+    known, dynamic = written_ids(tmp_path)
+    assert known == {"shared_meta": {"row-a"}, "reader": {"row-a", "row-b", "row-c"}, "plain": {"row-d"}}
+    assert {m: sorted(lines) for m, lines in dynamic.items()} == {"reader": [10, 13]}
+
+
+def test_the_guard_finds_ids_with_no_row_by_feed():
+    registry = {"feed-a": {"id": "feed-a", "registry_ids": ["row-a", "row-gone"]}, "row-a": {"id": "row-a"},
+                "row-b": {"id": "row-b"}}
+    files = {"feed-a": {"meta": {"registry_ids": ["row-b", "row-missing", "row-missing"]}},
+             "feed-b": {"meta": {"registry_ids": ["feed-b"]}},               # its own id: many feeds have no row
+             "feed-c": {"meta": {}}, "ri-nbc": {}}
+    got = S.registry_ids_without_rows(files, registry)
+    assert got == {"feed-a": ["row-missing", "row-gone"],
+                   "ri-nbc": [i for i in S.REGISTRY_ALIASES["ri-nbc"]]}          # the alias table's ids too
+    # what registry_rows gives is unchanged: the rows that exist
+    assert [r["id"] for r in S.registry_rows("feed-a", files["feed-a"]["meta"], registry)] == ["feed-a", "row-b", "row-a"]
+
+
+def test_the_build_counts_and_logs_ids_with_no_row_and_goes_on(tmp_path, monkeypatch, capsys):
+    from tests.test_status import NOW, TEST_RULES, ev, iso, world
+    monkeypatch.setattr(S, "_RULES", TEST_RULES)
+    rec = ev("1", status="ended", started_at=iso(NOW - timedelta(hours=5)), ended_at=iso(NOW - timedelta(hours=4)))
+    for sid, meta, recs in [("ma-test", {"registry_ids": ["ma-test-row", "ma-no-such-row"]}, [rec]),
+                            ("ma-other", {}, [])]:
+        (tmp_path / f"{sid}.json").write_text(json.dumps({"source_id": sid, "ok": True, "last_ok_at": iso(NOW),
+                                                          "meta": meta, "records": recs}))
+    kw = world(tmp_path)
+    kw["registry"] = {"ma-test-row": {"id": "ma-test-row", "states": ["MA"], "event_types": ["cso"]},
+                      "ma-other": {"id": "ma-other", "registry_ids": ["ma-gone"]}}
+    st, _ = S.build(now=NOW, write=False, placement_cache=False, **kw)
+    assert st["registry_ids_without_row"] == {"ma-other": ["ma-gone"], "ma-test": ["ma-no-such-row"]}
+    assert st["counts"]["registry_ids_without_row"] == 2
+    assert st["sources"]["ma-test"]["registry_ids"] == ["ma-test-row"] and st["counts"]["events"] == 1
+    out = capsys.readouterr().out
+    assert ("status: 2 registry id(s) with no registry row, by feed (not counted in the feed's coverage): "
+            "{'ma-other': ['ma-gone'], 'ma-test': ['ma-no-such-row']}") in out

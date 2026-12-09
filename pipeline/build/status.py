@@ -33,7 +33,7 @@ Outputs: status.json {built, now, fixtures_included, restricted_included, withhe
 advisory_windows (data/rules.json version), constants, counts, waters: {slug: {status, since, reason_short, reasons, events,
 covered_by, stale, stale_sources, fixture_only}}, placements, sources (with placement counts),
 unplaced_events, no_receiving_water_events,
-duplicates, advisory_points, dropped_fixtures, problems}; history.json {start, step_hours, hours,
+duplicates, advisory_points, dropped_fixtures, registry_ids_without_row, problems}; history.json {start, step_hours, hours,
 waters: {slug: one char per hour, r/y/g}, intervals: {slug: [[from, until, colour, rule, event]]}}.
 """
 from __future__ import annotations
@@ -5843,6 +5843,24 @@ def registry_rows(sid: str, meta: dict, registry: dict) -> list[dict]:
     return [registry[i] for i in dict.fromkeys(ids) if i in registry]
 
 
+def registry_ids_without_rows(files: dict, registry: dict) -> dict[str, list[str]]:
+    """{feed: the registry ids registry_rows is asked for that have no row in data/sources}, from each events file's
+    meta, the feed row's own registry_ids and the alias table (the feed's own id is left out: many feeds have no row
+    of their own). registry_rows skips such an id without a word, and the code scan in
+    tests/test_registry_ids_have_rows.py cannot follow an id a module passes through shared meta, a helper or the
+    previous run's file; this sees every id as the build reads it. The build counts and logs them and goes on."""
+    out = {}
+    for sid, f in files.items():
+        own = registry.get(sid) if isinstance(registry.get(sid), dict) else {}
+        meta = (f or {}).get("meta") or {}
+        ids = (list(meta.get("registry_ids") or []) + list(own.get("registry_ids") or [])
+               + REGISTRY_ALIASES.get(sid, []))
+        missing = [str(i) for i in dict.fromkeys(ids) if i != sid and i not in registry]
+        if missing:
+            out[sid] = missing
+    return dict(sorted(out.items()))
+
+
 def merged_registry(sid: str, meta: dict, registry: dict) -> dict:
     """One registry view of an ingester source: states and event types unioned over its rows, the
     shortest parseable cadence."""
@@ -6566,7 +6584,11 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         for i in ids:
             covered[slug].add(by_id[i]["source_id"])
     regs = {sid: merged_registry(sid, f.get("meta") or {}, registry) for sid, f in files.items()}
-    profiles = {sid: source_profile(sid, regs[sid], recs_by_source.get(sid, []), f["fixture"], f.get("meta") or {})
+    no_row = registry_ids_without_rows(files, registry)
+    if no_row:
+        print(f"status: {sum(len(v) for v in no_row.values())} registry id(s) with no registry row, by feed "
+              f"(not counted in the feed's coverage): {no_row}")
+    profiles ={sid: source_profile(sid, regs[sid], recs_by_source.get(sid, []), f["fixture"], f.get("meta") or {})
                 for sid, f in files.items()}
     for sid, prof in profiles.items():
         for slug in prof["waters"]:
@@ -6958,6 +6980,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                    "future_start": sum(future_starts.values()),
                    "monthly_outfalls": len(monthly_outfalls),
                    "duplicates": len(duplicates),
+                   "registry_ids_without_row": sum(len(v) for v in no_row.values()),
                    "no_stated_reason": sum(1 for p in placements.values() if p.get("no_stated_reason")),
                    # recent reports with a point and no water (POINT_TRACE_BASES): the gap stays measurable
                    "point_trace": {k: dict(sorted(c.items())) for k, c in point_counts.items()}},
@@ -6976,6 +6999,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         "rain_likely": rain_block,
         "needs_reach": needs_reach,
         "dropped_fixtures": dropped,
+        # ids a feed names (meta, its row, the alias table) that no registry row has (registry_ids_without_rows)
+        "registry_ids_without_row": no_row,
         "outlines": outlines,
         "problems": problems,
     }
