@@ -116,6 +116,9 @@ def parse_map(body):
         points = [pm for pm in folder.findall('k:Placemark', NS) if pm.find('k:Point', NS) is not None]
         if points:
             label = re.sub(r'(\d+)(?:st|nd|rd|th)', r'\1', label)
+            # The county writes the time with or without a space before AM or PM
+            # ('03:03PM' on 2026-12-08, '01:00 PM' before).
+            label = re.sub(r'(\d:\d\d)\s*([AaPp][Mm])\s*$', r'\1 \2', label)
             try:
                 updated = datetime.strptime(label, '%A, %B %d, %Y %I:%M %p').replace(tzinfo=ZoneInfo(C.TZ)).isoformat()
             except ValueError:
