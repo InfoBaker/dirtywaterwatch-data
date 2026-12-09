@@ -1081,7 +1081,7 @@ def test_new_jerseys_refresh_and_a_new_start_date_ask_every_permit_then_they_spr
     assert sorted(seen) == NJ_PERMITS and set(seen.values()) == {1}
 
 
-# ------------------------------------------------------------------------------------------------ 5. follow-ups, evening
+# -------------------------------------------------------------------------------------------- 5. follow-ups, evening
 
 @pytest.mark.parametrize("budget, asked_n", [(25, 3), (2, 2)])
 def test_west_virginia_pauses_between_requests_never_after_the_last(tmp_path, monkeypatch, budget, asked_n):
@@ -1110,3 +1110,97 @@ def test_west_virginia_pauses_between_requests_never_after_the_last(tmp_path, mo
     assert len(asks) == asked_n
     assert events[0][0] == "ask" and events[-1][0] == "ask"            # no pause before the first or after the last
     assert [e for e in events if e[0] == "sleep"] == [("sleep", 1)] * (asked_n - 1)
+
+
+def _nj_run(clock, asked, tmp, at, args=()):
+    """One New Jersey run at `at`: (exit code, the permits asked, the events file)."""
+    clock[0] = at
+    asked.clear()
+    rc = NJ.main(list(args))
+    return rc, list(asked), json.loads((tmp / "events" / f"{NJ.SOURCE_ID}.json").read_text())
+
+
+def test_new_jerseys_three_a_day_is_the_most_one_day_of_the_cycle_holds():
+    real = NJ.permits()
+    assert len(real) == 25
+    assert NJ.NEW_PER_DAY == max(Counter(P.offset(p, NJ.CACHE_DAYS) for p in real).values()) == 3
+
+
+def test_new_jersey_with_an_empty_cache_asks_three_new_permits_a_day_and_fails_each_not_yet_asked(nj_env):
+    """No cache and no raw copies (a lost state): the first run asked all 25. Now three permits with no cached answer
+    are asked a day (two runs a day here); each not yet asked is failed for the run, which is not ok until every permit
+    has an answer (day 8: 3 x 8 + 1). A new permit whose request fails is asked again on the day's next run without
+    taking another of the day's three. From then on every permit renews on its own day, one answer every 30 days."""
+    clock, asked, answers, tmp = nj_env
+    start = datetime(2026, 12, 9, 13, 0, tzinfo=UTC)
+    flaky = NJ_PERMITS[1]
+    answers[flaky] = lambda p: Answer(500)
+    first, per_day, renewals = {}, Counter(), Counter()
+    rc, got, doc = _nj_run(clock, asked, tmp, start)
+    assert rc == 1 and len(set(got)) == 3 and flaky in got
+    assert doc["ok"] is False and len({r["npdes_permit"] for r in doc["records"]}) == 2
+    fetch = doc["meta"]["fetch"]
+    waiting = [p for p in NJ_PERMITS if fetch[p].startswith("failed (not asked yet")]
+    assert len(waiting) == 22
+    assert fetch[waiting[0]] == ("failed (not asked yet: permits with no cached answer are first asked three a day); "
+                                 "no earlier answer")
+    assert all(f"{p} failed (not asked yet" in doc["error"] for p in waiting)
+    # the day's next run: the failed one again, no other new permit
+    answers.pop(flaky)
+    rc, got, doc = _nj_run(clock, asked, tmp, start + timedelta(hours=1))
+    assert got == [flaky] and rc == 1
+    seen = set(NJ_PERMITS) - set(waiting)
+    for i in range(1, 75):
+        for hour in (0, 1):
+            rc, got, doc = _nj_run(clock, asked, tmp, start + timedelta(days=i, hours=hour))
+            new = [p for p in got if p not in seen]
+            assert len(new) <= NJ.NEW_PER_DAY and (hour == 0 or got == []), (i, got)
+            per_day[i] += len(new)
+            renewals[i] += len(got) - len(new)
+            for p in new:
+                first[p] = i
+            seen |= set(new)
+            assert (rc == 0) == (seen == set(NJ_PERMITS)) == doc["ok"], (i, rc)
+            if seen == set(NJ_PERMITS):
+                assert len({r["npdes_permit"] for r in doc["records"]}) == 25
+    assert seen == set(NJ_PERMITS) and max(first.values()) == 8 and all(per_day[i] == 3 for i in range(1, 8))
+    assert max(per_day.values()) <= 3 and max(renewals.values()) <= 3
+    cache = json.loads((tmp / "nj-echo-monthly-cache.json").read_text())
+    assert all(e["spread"] is True for e in cache["answers"].values()) and len(cache["answers"]) == 25
+
+
+def test_new_jerseys_partial_takeover_asks_the_permits_it_missed_three_a_day(nj_env):
+    """The cache's first run takes the month's raw copies; 10 of the 25 permits have one (the others' copies missing,
+    unreadable or from before last month). The 10 renew on their own days as before; the 15 are first asked three a
+    day, each failed until asked, so the run is not ok for five days. No run asks more than three new permits."""
+    clock, asked, answers, tmp = nj_env
+    d = tmp / "raw" / NJ.SOURCE_ID
+    d.mkdir(parents=True)
+    have = NJ_PERMITS[::2][:10]
+    for p in have:
+        (d / f"20261201T004000Z.{p}-81381.json").write_text(json.dumps(_nj_answer(p)))
+    (d / f"20261201T004000Z.{NJ_PERMITS[1]}-81381.json").write_text("{not json")                 # unreadable
+    (d / f"20261001T004000Z.{NJ_PERMITS[3]}-81381.json").write_text(json.dumps(_nj_answer(NJ_PERMITS[3])))  # too old
+    missed = [p for p in NJ_PERMITS if p not in have]
+    start = datetime(2026, 12, 9, 13, 0, tzinfo=UTC)
+    seen, renewed = set(), Counter()
+    for i in range(30):
+        rc, got, doc = _nj_run(clock, asked, tmp, start + timedelta(days=i))
+        new = [p for p in got if p in missed and p not in seen]
+        assert len(new) <= NJ.NEW_PER_DAY
+        renewed.update(p for p in got if p in have)
+        seen |= set(new)
+        assert (rc == 0) == (seen == set(missed)) == doc["ok"], (i, got)
+        if i == 0:
+            assert len(new) == 3 and all(f"{p} failed (not asked yet" in doc["error"] for p in missed if p not in got)
+            assert doc["meta"]["fetch"][have[0]].startswith(("cache (fetched 2026-12-01", "live"))
+        if i == 4:
+            assert seen == set(missed)
+    # the takeover's answers renew over the 30 days after the change, once each, as before
+    assert sorted(renewed) == sorted(have) and set(renewed.values()) == {1}
+
+
+def test_new_jerseys_refresh_still_asks_every_permit_with_an_empty_cache(nj_env):
+    clock, asked, answers, tmp = nj_env
+    rc, got, doc = _nj_run(clock, asked, tmp, datetime(2026, 12, 9, 13, tzinfo=UTC), ["--refresh"])
+    assert rc == 0 and sorted(got) == NJ_PERMITS and doc["ok"] is True

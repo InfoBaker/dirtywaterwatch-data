@@ -17,7 +17,12 @@ Source
   about one permit a day), not all on the first run of a month as before 2026-12-09. The raw copies the old rule kept
   (this month's or the last) are taken into the cache on its first run, each renewed on the first of its permit's days
   after the day it was fetched and not before that first run, so they too are asked over the following 30 days, never
-  all at once.
+  all at once. A permit with no cached answer for the start date (a permit added, a cache lost, a raw copy the
+  takeover could not read) is first asked on a day of its own too: at most NEW_PER_DAY (3, the most permits one day of
+  the 30 holds) a UTC day, in the order of research/nj/dischargers.json, the day's tally kept in the cache
+  (first_asks); until it is asked it has nothing to read in its place, so it is failed for the run (not ok). One whose
+  first request fails is asked again on the day's next run without taking another of the day's three. --refresh and a
+  new start date (each a choice made for the run) still ask every permit at once.
 
 Records
   One per permit + outfall + month (+ limit set, when an outfall has two monitoring lines in a
@@ -73,6 +78,8 @@ AUTHORITY = ("EPA ECHO monthly discharge monitoring report (modeled or measured 
 DEFAULT_SINCE = "2024-01-01"
 SLEEP_S = 1.5
 CACHE_DAYS = 30                # each permit's answer is renewed every 30 days, on a day of its own (echo_pacing)
+# permits with no cached answer first asked a UTC day: the most permits one day of the 30 holds ("three" in fetch_log)
+NEW_PER_DAY = 3
 CACHE_FILE = BUILD_DIR / "nj-echo-monthly-cache.json"
 THROTTLE = P.Throttle()        # this run's waits on HTTP 429 and 503 answers (main resets it)
 RAW_FIELDS = ("DMRValueId", "DMRValueNmbr", "DMRUnitDesc", "StatisticalBaseDesc", "ValueTypeDesc",
@@ -333,15 +340,28 @@ def main(argv=None) -> int:
         # the cache's first run: the month's raw copies the old rule kept
         spread_since, answers = today, month_copies(since, today)
     results, fetch_log = {}, {}
+    # the permits with no cached answer asked for the first time today (UTC): at most NEW_PER_DAY a day
+    first_asks = doc.get("first_asks") if isinstance(doc.get("first_asks"), dict) else {}
+    if first_asks.get("day") != today.isoformat() or not isinstance(first_asks.get("permits"), list):
+        first_asks = {"day": today.isoformat(), "permits": []}
     THROTTLE.reset()
     for permit in disc:
-        e = answers.get(permit) or {}
-        e = e if e.get("since") == since.isoformat() and e.get("results") else {}
+        held = answers.get(permit) or {}
+        e = held if held.get("since") == since.isoformat() and held.get("results") else {}
         renew = renews_on(e, permit, spread_since) if e else None
         if renew is not None and today < renew and not args.refresh:
             results[permit] = e["results"]
             fetch_log[permit] = f"cache (fetched {e['fetched']}; renewed from {renew.isoformat()})"
             continue
+        # no answer for this start date and none for another (a new start date asks every permit at once): first asked
+        # on a day of its own, NEW_PER_DAY a day; one not asked yet has nothing to read in its place: failed
+        if not e and not held.get("results") and not args.refresh:
+            if permit not in first_asks["permits"] and len(first_asks["permits"]) >= NEW_PER_DAY:
+                fetch_log[permit] = ("failed (not asked yet: permits with no cached answer are first asked three a "
+                                     "day); no earlier answer")
+                continue
+            if not THROTTLE.spent and permit not in first_asks["permits"]:
+                first_asks["permits"].append(permit)
         if not THROTTLE.spent and any(v == "live" for v in fetch_log.values()):
             time.sleep(SLEEP_S)
         res, how = fetch(permit, since)
@@ -354,8 +374,9 @@ def main(argv=None) -> int:
             results[permit] = e["results"]          # the earlier answer still counts; the run is not ok
     write_json(CACHE_FILE, {"source_id": SOURCE_ID, "about": "compact ECHO answers per permit (ingest/"
                             "nj_echo_monthly.py compact): the run-to-run cache; spread_since: the first run that "
-                            "renewed answers on a day of their own", "spread_since": spread_since.isoformat(),
-                            "answers": dict(sorted(answers.items()))})
+                            "renewed answers on a day of their own; first_asks: the permits with no cached answer "
+                            "asked on that UTC day (NEW_PER_DAY a day)", "spread_since": spread_since.isoformat(),
+                            "first_asks": first_asks, "answers": dict(sorted(answers.items()))})
 
     if not results:
         write_events(SOURCE_ID, [], ok=False, error=f"all requests failed: {fetch_log}")
