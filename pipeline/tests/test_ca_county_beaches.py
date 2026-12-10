@@ -93,6 +93,53 @@ def test_oc_current_day_precision_and_no_inferred_lift():
         OC.parse_current('<html>Temporarily unavailable</html>')
 
 
+def test_oc_saved_page_of_december_10_reads_listed_warnings():
+    """Native HTML from the runner (2026-12-10): warnings listed under an area link; empty advisories."""
+    from ingest import ca_oc_beaches as OC
+    rows = OC.parse_current((FIX / 'oc_current_2026-12-10.html').read_text())
+    assert [(r['section'], r['extent'], r['posted_on'], r.get('group')) for r in rows] == [
+        ('WARNINGS', 'Seal Beach – 150 feet upcoast and 150 feet downcoast of 14th Street', '12/9/2026', None),
+        ('WARNINGS', 'Huntington Harbour: Huntington Harbour Channel', '12/9/2026', 'Huntington Harbour:'),
+        ('WARNINGS', 'Huntington Harbour: Coral Cay Beach', '12/9/2026', 'Huntington Harbour:')]
+    records = OC.current_records(rows, AT)
+    assert {r['started_at'] for r in records} == {'2026-12-09T00:00:00-08:00'}
+    assert all(r['parse_error'] is None and r['ended_at'] is None for r in records)
+    assert all('bacterial levels' in r['raw']['cause'] for r in records)
+    assert records[2]['advice_text'] == 'Huntington Harbour: Coral Cay Beach (posted on 12/9/2026)'
+
+
+def test_oc_area_link_without_a_list_stays_a_notice():
+    from ingest import ca_oc_beaches as OC
+    page = (FIX / 'oc_current_2026-12-10.html').read_text()
+    start, end = page.index('<ul>'), page.index('</ul>') + len('</ul>')
+    rows = OC.parse_current(page[:start] + page[end:])
+    assert [r['extent'] for r in rows][1:] == ['Huntington Harbour:']
+    assert rows[1]['posted_on'] is None and 'group' not in rows[1]
+    assert OC.current_records(rows, AT)[1]['parse_error'] == 'The notice gives no recognized posting date.'
+    # a list that no area link heads keeps its own notice text
+    rows = OC.parse_current(page.replace('Huntington Harbour:</a>', 'More information</a>'))
+    assert [r['extent'] for r in rows][1:] == ['Huntington Harbour Channel', 'Coral Cay Beach']
+
+
+def test_oc_empty_state_wording_is_per_section_and_fails_closed():
+    from ingest import ca_oc_beaches as OC
+    page = (FIX / 'oc_current_2026-12-10.html').read_text()
+    new = 'No ocean, harbor, or bay water advisory warnings are currently in effect.'
+    assert page.count(new) == 1
+    assert len(OC.parse_current(page.replace(new, 'No ocean, harbor, or bay water advisories are currently in effect.'))) == 3
+    for changed in ('No ocean, harbor, or bay water advisory notices are currently in effect.', 'Advisories are under review.'):
+        with pytest.raises(ValueError, match='no recognized notice or empty-state'):
+            OC.parse_current(page.replace(new, changed))
+    # the advisories' wording is not an empty warnings list
+    old = (FIX / 'oc_current.html').read_text()
+    assert OC.parse_current(old)
+    with pytest.raises(ValueError, match='no recognized notice or empty-state'):
+        OC.parse_current(old.replace('bay water warnings are', 'bay water advisory warnings are'))
+    # an empty-state statement beside a notice link is a contradiction, never an empty list
+    with pytest.raises(ValueError, match='contradicts'):
+        OC.parse_current(page.replace(new, new + '<p><a href="/laguna/">Laguna Beach (posted on 12/9/2026)</a></p>'))
+
+
 def test_oc_chart_phases_share_spill_identity_and_revised_volume():
     from ingest import ca_oc_beaches as OC
     r = OC.chart_records((FIX / 'oc_closures_2026.txt').read_text(), OC.chart_url(2026), AT, 2026)[0]
