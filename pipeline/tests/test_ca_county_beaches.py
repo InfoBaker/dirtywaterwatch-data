@@ -106,6 +106,9 @@ def test_oc_saved_page_of_december_10_reads_listed_warnings():
     assert all(r['parse_error'] is None and r['ended_at'] is None for r in records)
     assert all('bacterial levels' in r['raw']['cause'] for r in records)
     assert records[2]['advice_text'] == 'Huntington Harbour: Coral Cay Beach (posted on 12/9/2026)'
+    # inline tags inside a link join their words; a line break separates them
+    page = (FIX / 'oc_current_2026-12-10.html').read_text().replace('Coral Cay Beach', 'Coral Cay<br />Beach')
+    assert OC.parse_current(page)[2]['extent'] == 'Huntington Harbour: Coral Cay Beach'
 
 
 def test_oc_area_link_without_a_list_stays_a_notice():

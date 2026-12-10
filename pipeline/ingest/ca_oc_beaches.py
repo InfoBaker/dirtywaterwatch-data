@@ -73,6 +73,8 @@ class PageParser(HTMLParser):
         if tag == 'a':
             self.href = dict(attrs).get('href', '')
             self.anchor = []
+        elif self.href is not None and tag in ('br', 'p', 'div', 'li'):
+            self.anchor.append(' ')     # a line break inside a link separates words
 
     def handle_data(self, data):
         if self.heading:
