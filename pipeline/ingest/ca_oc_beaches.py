@@ -19,6 +19,15 @@ Native home HTML read on the runner 2026-12-10: notices may be listed under an
 area link ("Huntington Harbour:" then Coral Cay Beach and others); each listed
 notice carries the area in its text. The empty advisory list reads "advisory
 warnings". Each section accepts only its own known empty-state wording.
+
+The water a notice names (2026-12-10): raw.area is the place the county names
+first, the heading of its list ("Huntington Harbour") or the text before the
+first dash ("Seal Beach"). When that place is a harbour or bay, the notice is the
+county's for the water it names: raw.advisory_extent "named_water", so the build
+colours that water while the county lists the notice and marks it at a point of
+the water's record (build/status.py NAMED_RECORD_POINT_SOURCES); the notice gives
+no point of its own. A city or beach name ("Seal Beach", "Laguna Beach") is not a
+water: those notices keep their placement as before.
 """
 from __future__ import annotations
 
@@ -167,12 +176,28 @@ def parse_current(html):
     return rows
 
 
+# A place the county names first that is a water: a harbour or bay ("Huntington Harbour", "Newport Bay",
+# "Dana Point Harbor"). Cities and beaches ("Seal Beach", "Laguna Beach") are not.
+NAMED_WATER = re.compile(r'(?i)\b(?:harbou?r|bay)$')
+
+
+def notice_area(row):
+    """The place the county names first: the heading of the list the notice is in, without its colon, else the
+    text before the first spaced dash ("Seal Beach – 150 feet upcoast ..."); None when the notice has neither."""
+    if row.get('group'):
+        return row['group'].rstrip(': ').strip() or None
+    m = re.match(r'(.+?)\s+[–—-]\s+', row['extent'] or '')
+    return m[1].strip() if m else None
+
+
 def current_records(rows, at):
     records = []
     for row in rows:
         start = day(row['posted_on']) if row['posted_on'] else None
         key = 'current-' + digest(row['section'], row['extent'], start)
         cause = row['program_reason'] or None
+        area = notice_area(row)
+        named = bool(area and NAMED_WATER.search(area))
         records.append(event(source_id=SOURCE_ID, source_record_id=key,
                              event_type='beach_closure' if row['section'] == 'CLOSURES' else 'beach_advisory',
                              status='advisory_active', outfall_name=row['extent'], waterbody_text=row['extent'],
@@ -181,7 +206,14 @@ def current_records(rows, at):
                              raw={'row': row, 'cause': cause, 'state': 'CA', 'county': 'Orange',
                                   'time_zone': 'America/Los_Angeles', '_poll_confirmed': True,
                                   'collection': 'current', '_first_seen_at': at, '_last_seen_in_source': at,
-                                  '_identity_basis': 'Our key combines the notice section, affected area and posted date.'},
+                                  '_identity_basis': 'Our key combines the notice section, affected area and posted date.',
+                                  **({'area': area} if area else {}),
+                                  # the county names the harbour or bay: its notice is for that water (build/status.py
+                                  # names_its_water), shown at the water's record point since the notice gives none
+                                  **({'advisory_extent': 'named_water',
+                                      'advisory_extent_basis': f'The county lists this notice under {area}, the '
+                                                               'water it names. The notice gives no point.'}
+                                     if named else {})},
                              parse_error=None if start else 'The notice gives no recognized posting date.'))
     return records
 
