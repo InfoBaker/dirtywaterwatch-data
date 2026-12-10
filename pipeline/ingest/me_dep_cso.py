@@ -22,13 +22,16 @@ Sources
      changed a 2024 figure (Bangor: block-trip events re-counted) the 2025 value is a revision
      record whose parent_event_id is the 2024-report record. The 2024 report's two-column table
      layout is scrambled in the text extraction; rows that do not parse cleanly fall back to
-     TRANSCRIBED_2024 below (read by hand from that text). Combined rows (Portland & PWD, Bar Harbor
-     main + Hulls Cove) stay one record under the first permit, with every permit in raw.permits.
-     Rockland's row has 10 values for 15 year columns (blank cells, 'n/r'): its record carries
-     volume_gal null and a parse_error. Former permittees (KSTD and Paris exited in 2024) have no
-     2024 cell: the 442,000 gal sometimes read as Paris 2024 is its 2023 figure (the 2023 and 2024
-     statewide totals only add up that way). The 2025 report's 'Former CSO Permittees' aggregate
-     row has no permit and is not recorded.
+     TRANSCRIBED_2024 below (read by hand from that text; Rockland's by cell position from the PDF).
+     Combined rows (Portland & PWD, Bar Harbor main + Hulls Cove) stay one record under the first
+     permit, with every permit in raw.permits. The text drops empty cells: Rockland's 2025-report
+     rows have 12 values for 17 year columns. The PDF's cell positions show its 2011-2015 cells empty
+     and 2016-2025 at 0 (BLANK_CELLS, cells_by_year); the values fill the other columns only when the
+     count fits exactly, and each blank year is a record with no figure and the reason in raw.note.
+     A row whose count does not fit is recorded as not placed (volume_gal null, parse_error).
+     Former permittees (KSTD and Paris exited in 2024) have no 2024 cell: the 442,000 gal sometimes
+     read as Paris 2024 is its 2023 figure (the 2023 and 2024 statewide totals only add up that way).
+     The 2025 report's 'Former CSO Permittees' aggregate row has no permit and is not recorded.
 
 Failures
   A failed layer request, a missing report text or any other failed part writes ok=False with the
@@ -42,6 +45,7 @@ Lag and cadence
   'updated as necessary' (last real update reflects end 2023); re-pull monthly.
 
 Run from pipeline/:  python -m ingest.me_dep_cso
+  --cells REPORT.pdf PAGE_INDEX PERMIT prints one table row by year from the PDF's cell positions.
 """
 from __future__ import annotations
 
@@ -104,6 +108,18 @@ TRANSCRIBED_2024 = {
     "ME0100846": (7_843_700, 5),     # Westbrook
     "ME0102628": (7_361_250, 8),     # Winslow
     "ME0100749": (48_000, 2),        # Winterport
+    # Rockland: the 2024 cells of the 2024 report's flow and event tables (pp. 17-18), read by position from the
+    # PDF (cells_by_year); its 2010-2015 cells are empty
+    "ME0100595": (0, 0),
+}
+READ_BY_POSITION_2024 = {"ME0100595"}
+
+# Rows whose text extraction drops empty cells: (report year, table, first permit) -> the year columns the PDF
+# leaves empty, read by position from the report PDF (cells_by_year; tests/fixtures/me_dep_cso). The row's values
+# fill the other columns in order, and only when their count fits exactly; otherwise nothing in the row is placed.
+BLANK_CELLS = {
+    (2025, "flow", "ME0100595"): (2011, 2012, 2013, 2014, 2015),     # Rockland, p. 18
+    (2025, "events", "ME0100595"): (2011, 2012, 2013, 2014, 2015),   # Rockland, p. 19
 }
 
 PERMIT_RE = re.compile(r"(?:City-|PWD-)?ME ?(\d{7})")
@@ -138,11 +154,61 @@ def parse_table(sec: str) -> tuple[list[int], dict[str, dict]]:
     return years, rows
 
 
-def year_values(years: list[int], vals: list[int]) -> dict[int, int] | None:
-    """Values by year when the row has one value per column; None when the count does not fit."""
+def year_values(years: list[int], vals: list[int], blank=()) -> dict[int, int | None] | None:
+    """Values by year when the row has one value per column, or one per column outside blank (the years whose
+    cells the PDF leaves empty; they map to None). None when the count does not fit: no value is moved to
+    another column."""
     if len(vals) == len(years):
         return dict(zip(years, vals))
+    filled = [y for y in years if y not in blank]
+    if blank and set(blank) <= set(years) and len(vals) == len(filled):
+        return {y: (vals[filled.index(y)] if y in filled else None) for y in years}
     return None
+
+
+def cells_by_year(header: list, cells: list) -> dict[int, str | None]:
+    """One table row by year from positioned PDF text: header [[left x, year]], cells [[right x, text]].
+    Figures are right-aligned under their year, so a cell belongs to the column whose header starts
+    before the cell ends and the next header does not. Years with no cell map to None. A cell before the
+    first column, past the last, or sharing a column with another is an error, never a guess."""
+    header = sorted((float(x), int(y)) for x, y in header)
+    width = (header[-1][0] - header[0][0]) / (len(header) - 1)
+    out: dict[int, str | None] = {y: None for _, y in header}
+    for end, value in cells:
+        cols = [y for x, y in header if x < float(end)]
+        if not cols or float(end) > header[-1][0] + width:
+            raise ValueError(f"cell {value!r} ending at {end} is outside the year columns")
+        if out[cols[-1]] is not None:
+            raise ValueError(f"two cells under {cols[-1]}")
+        out[cols[-1]] = value
+    return out
+
+
+def pdf_table_row(pdf_path, page_index: int, permit: str) -> dict:
+    """The year header and one permittee's figures on a report PDF page, positioned (pypdf):
+    {"header": [[left x, year]], "cells": [[right x, text]]}. Word writes each cell's text, then a space
+    at the cell's right edge, so a figure ends where the next text on its line starts."""
+    from pypdf import PdfReader
+    items = []
+
+    def visit(text, cm, tm, font, size):
+        if text:
+            items.append((tm[5] * cm[3] + cm[5], tm[4] * cm[0] + cm[4], text))
+    PdfReader(str(pdf_path)).pages[page_index].extract_text(visitor_text=visit)
+
+    def line(y):
+        return sorted((x, t) for yy, x, t in items if abs(yy - y) < 3)
+    header_y = next((y for y, _, t in items if t.strip() == "1987"), None)
+    row_y = next((y for y, _, t in items if t.strip() == permit), None)
+    if header_y is None or row_y is None:
+        raise ValueError(f"no year header or no cell reading exactly {permit} on this page")
+    header = [[round(x, 1), int(t)] for x, t in line(header_y) if re.fullmatch(r"\d{4}", t.strip())]
+    row = line(row_y)
+    cells = [[round(row[i + 1][0], 1), t.strip()] for i, (x, t) in enumerate(row)
+             if re.fullmatch(NUM, t.strip()) and i + 1 < len(row)]
+    if not cells:
+        raise ValueError(f"no figures on the line of {permit} (a label over two lines?)")
+    return {"header": header, "cells": cells}
 
 
 def load_report(rep: dict) -> dict:
@@ -153,11 +219,12 @@ def load_report(rep: dict) -> dict:
     ey, erows = parse_table(evs)
     out = {}
     for permit, r in frows.items():
-        out[permit] = {"permits": r["permits"], "label": r["label"], "gal": year_values(fy, r["values"]),
+        blank = BLANK_CELLS.get((rep["year"], "flow", permit), ())
+        out[permit] = {"permits": r["permits"], "label": r["label"], "gal": year_values(fy, r["values"], blank),
                        "gal_raw": r["values"], "days": None, "days_raw": None}
     for permit, r in erows.items():
         o = out.setdefault(permit, {"permits": r["permits"], "label": r["label"], "gal": None, "gal_raw": None})
-        o["days"] = year_values(ey, r["values"])
+        o["days"] = year_values(ey, r["values"], BLANK_CELLS.get((rep["year"], "events", permit), ()))
         o["days_raw"] = r["values"]
     return {"years": fy, "rows": out}
 
@@ -309,6 +376,13 @@ def make_record(*, permit_row: dict, year: int, gal, days, rep: dict, outfalls, 
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--cells"]:
+        # python -m ingest.me_dep_cso --cells REPORT.pdf PAGE_INDEX PERMIT: one row by year, for BLANK_CELLS
+        import json
+        row = pdf_table_row(argv[1], int(argv[2]), argv[3])
+        print(json.dumps({**row, "by_year": cells_by_year(row["header"], row["cells"])}))
+        return 0
     disc = dischargers()
     errors: list[str] = []      # any failed part makes the run ok=False (records kept from the last good run)
     reports = {}
@@ -382,7 +456,9 @@ def main(argv=None) -> int:
                 if gal is not None and gal != tr[0]:
                     problems.append(f"2024 report: parsed {gal} but transcribed {tr[0]} for {p0}")
                 gal, days = tr
-                note = "2024-report row interleaved in the text extraction; 2024 column transcribed by hand"
+                note = ("2024-report row interleaved in the text extraction; 2024 column "
+                        + ("read by cell position from the report PDF" if p0 in READ_BY_POSITION_2024
+                           else "transcribed by hand"))
             if gal is None and days is None:
                 problems.append(f"2024 report: no 2024 figure placed for {grp['permits']} ({grp['label']!r})")
                 first_2024[p0] = make_record(
@@ -396,7 +472,7 @@ def main(argv=None) -> int:
         for p0, row in t25["rows"].items():
             gal_by, days_by = row["gal"], row["days"]
             if gal_by is None or days_by is None:
-                # e.g. Rockland: 10 values for 15 year columns, blank cells not recoverable from text
+                # fewer values than year columns, and no empty columns read from the PDF that make them fit
                 problems.append(f"2025 report: {row['permits']} has {len(row['gal_raw'] or [])} volume values for "
                                 f"{len(t25['years'])} year columns; recorded 2025 as not placed")
                 records.append(make_record(
@@ -407,6 +483,15 @@ def main(argv=None) -> int:
                 continue
             for year in sorted(y for y in t25["years"] if y >= FIRST_YEAR):
                 gal, days = gal_by.get(year), days_by.get(year)
+                empty = [t for t, v in (("flow", gal), ("event", days)) if v is None]
+                if empty:
+                    if year == 2024 and p0 in first_2024:
+                        continue    # the 2024 report's figures stand, neither confirmed nor revised
+                    records.append(make_record(
+                        permit_row=row, year=year, gal=gal, days=days, rep=rep25, outfalls=outfalls, disc=disc,
+                        note=f"The report's {year} cell is blank in its {' and '.join(empty)} "
+                             f"table{'s' if len(empty) > 1 else ''}."))
+                    continue
                 if year == 2024 and p0 in first_2024:
                     prev = first_2024[p0]
                     if prev["volume_gal"] == gal and prev["raw"]["event_days"] == days:
