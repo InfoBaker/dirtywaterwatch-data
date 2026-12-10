@@ -45,7 +45,7 @@ def _records(*prefixes):
         r = copy.deepcopy(r)
         raw = r['raw']
         # still listed at the read behind the export: Wyoming's standing rows ("standing_basis"), Nevada's list (read
-        # 2026-12-10 10:30Z: the three coves are listed), Long Beach's station table (its last read of the status)
+        # 2026-12-10: the three coves are listed), Long Beach's station table (its last read of the status)
         if raw.get('standing_basis') or r['source_id'] in ('nv-ose-hab-reports', 'ca-long-beach-water-quality'):
             raw['_last_seen_in_source'] = r['fetched_at']
         out.append(r)
