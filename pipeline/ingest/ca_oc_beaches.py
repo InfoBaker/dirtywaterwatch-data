@@ -14,6 +14,11 @@ an unrecognized layout instead of accepting an empty archive. Recheck native PDF
 extraction on the runner. --backfill YEAR reads discovered charts from that year;
 normal reads request this year and the previous year. Cached charts are checked
 at most daily. --file replays saved home HTML and does not fetch charts.
+
+Native home HTML read on the runner 2026-12-10: notices may be listed under an
+area link ("Huntington Harbour:" then Coral Cay Beach and others); each listed
+notice carries the area in its text. The empty advisory list reads "advisory
+warnings". Each section accepts only its own known empty-state wording.
 """
 from __future__ import annotations
 
@@ -46,7 +51,7 @@ def chart_url(year):
 
 
 class PageParser(HTMLParser):
-    """Semantic headings and links; no dependency on WordPress styling/classes."""
+    """Semantic headings, links and lists; no dependency on WordPress styling/classes."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
@@ -55,14 +60,21 @@ class PageParser(HTMLParser):
         self.anchor = []
         self.heading = None
         self.heading_text = []
+        self.lists = []          # open lists, by the number of the outermost one
+        self.list_count = 0
 
     def handle_starttag(self, tag, attrs):
         if re.fullmatch(r'h[1-6]', tag):
             self.heading = tag
             self.heading_text = []
+        if tag in ('ul', 'ol'):
+            self.list_count += 1
+            self.lists.append(self.list_count)
         if tag == 'a':
             self.href = dict(attrs).get('href', '')
             self.anchor = []
+        elif self.href is not None and tag in ('br', 'p', 'div', 'li'):
+            self.anchor.append(' ')     # a line break inside a link separates words
 
     def handle_data(self, data):
         if self.heading:
@@ -76,11 +88,46 @@ class PageParser(HTMLParser):
         if tag == self.heading:
             self.parts.append(('heading', ' '.join(self.heading_text)))
             self.heading = None
+        if tag in ('ul', 'ol') and self.lists:
+            self.lists.pop()
         if tag == 'a' and self.href is not None:
-            label = ' '.join(self.anchor)
+            # Inline tags inside a link do not separate words ("14<sup>th</sup> Street").
+            label = ''.join(self.anchor)
             self.links.append((self.href, label))
-            self.parts.append(('link', (self.href, label)))
+            self.parts.append(('link', (self.href, label, self.lists[0] if self.lists else None)))
             self.href = None
+
+
+# The county's empty-list statement per section. ADVISORIES has read "advisory warnings" since
+# 2026-12-10; any other wording fails until reviewed.
+EMPTY_STATES = {'CLOSURES': ('closures',), 'WARNINGS': ('warnings',),
+                'ADVISORIES': ('advisories', 'advisory warnings')}
+POSTED = re.compile(r'(?i)\(posted on (\d{1,2}/\d{1,2}/\d{4})\)')
+
+
+def section_notices(links):
+    """(url, title, group) per notice. An undated link ending in a colon, followed by a list of links
+    (Huntington Harbour: then Coral Cay Beach and others), names the area of each notice in that list;
+    it is not a notice itself. Without a list after it, it stays a notice of its own."""
+    notices, group = [], None     # group: [url, title, the list it heads or None]
+    for href, label, listed in links:
+        url, title = urljoin(PAGE, href), text(label)
+        if not title or title.lower() in ('more information', 'back to top of page'):
+            continue
+        if group and listed and group[2] in (None, listed):
+            group[2] = listed
+            notices.append((url, f'{group[1]} {title}', group[1]))
+            continue
+        if group and group[2] is None:
+            notices.append((group[0], group[1], None))
+        group = None
+        if not listed and title.endswith(':') and not POSTED.search(title):
+            group = [url, title, None]
+        else:
+            notices.append((url, title, None))
+    if group and group[2] is None:
+        notices.append((group[0], group[1], None))
+    return notices
 
 
 def parse_current(html):
@@ -101,18 +148,19 @@ def parse_current(html):
     rows = []
     for label, section in sections.items():
         prose = text(' '.join(section['text']))
-        links = [(urljoin(PAGE, href), text(title)) for href, title in section['links'] if text(title)]
-        links = [(url, title) for url, title in links if title.lower() not in ('more information', 'back to top of page')]
-        no_notices = re.search(r'(?i)no ocean,? harbor,? or bay water ' + label.lower() + r' are currently in effect', prose)
+        links = section_notices(section['links'])
+        empty = '|'.join(re.escape(words) for words in EMPTY_STATES[label])
+        no_notices = re.search(r'(?i)no ocean,? harbor,? or bay water (?:' + empty + r') are currently in effect', prose)
         if not links and not no_notices:
             # A new unlinked notice or a changed structure needs review; never erase the last good list.
             raise ValueError('county beach notice section has no recognized notice or empty-state statement')
-        for url, title in links:
+        for url, title, group in links:
             if no_notices:
                 raise ValueError('county beach section contradicts its notice links')
-            m = re.search(r'(?i)\(posted on (\d{1,2}/\d{1,2}/\d{4})\)', title)
+            m = POSTED.search(title)
             rows.append({'section': label, 'title': title, 'url': url, 'posted_on': m[1] if m else None,
                          'extent': title[:m.start()].strip() if m else title,
+                         **({'group': group} if group else {}),
                          # These paragraphs state why the program issues warnings/advisories. A closure's
                          # generic immediate-health-hazard language is not a water-quality reason.
                          'program_reason': prose if label in ('WARNINGS', 'ADVISORIES') else None})
