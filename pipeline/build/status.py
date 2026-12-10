@@ -59,6 +59,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, ROOT, SOURCES_DIR, discharg
 from build import beach_reason as BR
 from common import error_detail, no_discharge_notice, monitoring_only
 from build import shoreline as SH
+from build import site_points as SP
 from build.redact import REDACTED, person_shaped
 
 LOCAL = ZoneInfo("America/New_York")
@@ -1480,16 +1481,33 @@ def water_island(w: dict) -> str | None:
     return None
 
 
+RECORD_POINT_OUTLINE = "a point on the water record's own outline"
+RECORD_POINT_BOX = "the centre of the water record's box"
+
+
+def with_point_source(basis: str, point_basis: str) -> str:
+    """A marker's basis at a water record's point: the source's own basis, and the point's citation when the point is
+    a cited hand point rather than the record's outline or box (Luna 2026-12-10: Dana Harbor's OpenStreetMap point)."""
+    return basis if point_basis in (RECORD_POINT_OUTLINE, RECORD_POINT_BOX) else f"{basis}; the point: {point_basis}"
+
+
 def record_point(slug: str, waters: dict) -> tuple[float, float, str] | None:
     """(lat, lon, basis) of a point on the water record itself: a point inside its outline or on its line (shapely
-    representative_point), else its box's centre; None without either."""
+    representative_point), else its box's centre, else the record's hand point (a cited point of a record that has
+    neither: `hand_point` {lat, lon, basis}, a hand field the extract keeps; Dana Harbor, 2026-12-10); None without
+    any."""
     g = water_geometry(slug, waters)
     if g is not None and not g.is_empty:
         p = g.representative_point()
-        return round(p.y, 5), round(p.x, 5), "a point on the water record's own outline"
-    b = (waters.get(slug) or {}).get("bbox")
+        return round(p.y, 5), round(p.x, 5), RECORD_POINT_OUTLINE
+    w = waters.get(slug) or {}
+    b = w.get("bbox")
     if isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(x, (int, float)) for x in b):
-        return round((b[1] + b[3]) / 2, 5), round((b[0] + b[2]) / 2, 5), "the centre of the water record's box"
+        return round((b[1] + b[3]) / 2, 5), round((b[0] + b[2]) / 2, 5), RECORD_POINT_BOX
+    hp = w.get("hand_point")
+    if (isinstance(hp, dict) and isinstance(hp.get("lat"), (int, float)) and isinstance(hp.get("lon"), (int, float))
+            and not isinstance(hp.get("lat"), bool) and not isinstance(hp.get("lon"), bool)):
+        return round(hp["lat"], 5), round(hp["lon"], 5), str(hp.get("basis") or "the water record's hand point")
     return None
 
 
@@ -1519,6 +1537,34 @@ TABLE_RECORD_POINT_BASIS = "the water's record point: DES's table names the wate
 # Keyed on the source and the field: the county's notices that name a city or beach are unchanged.
 NAMED_RECORD_POINT_SOURCES = {
     "ca-ocbeachinfo": "the water's record point: the county names the harbour or bay and gives no point"}
+
+# An advisory that names a place (a campground, a cove, a sampling station) and gives no point, drawn only as a point
+# (a bay, a river, a lake of 50 km2 or more, part of a water) or placed on no water: its marker at that place as a
+# cited public source gives it (build/site_points.py, 2026-12-10), never a colour. The record keeps its fields.
+SITE_POINT_WHY = "the report names the place but gives no point: the marker is at {basis}"
+SITE_POINT_FAR = "the cited point of the place it names is not on or near the water it is placed on"
+
+
+def site_point_near(site: dict, slug: str, waters: dict) -> bool:
+    """True when the site's point lies within SP.SITE_POINT_M of the water record: its outline or line, else its box
+    (padded), else its hand point; a record with none of these cannot be checked and is not marked."""
+    # distances in metres in a local equirectangular frame at the site's latitude (Luna 2026-12-10: degree distances
+    # with a 1/cos pad let a point 1.2 km north of a line, or 1.1 km off a box's corner, pass)
+    from shapely import affinity
+    from shapely.geometry import Point
+    sy = 111_000.0
+    sx = sy * math.cos(math.radians(site["lat"]))
+    g = water_geometry(slug, waters)
+    if g is not None and not g.is_empty:
+        gm = affinity.scale(g, xfact=sx, yfact=sy, origin=(0, 0))
+        return gm.distance(Point(site["lon"] * sx, site["lat"] * sy)) <= SP.SITE_POINT_M
+    w = waters.get(slug) or {}
+    b = w.get("bbox")
+    if isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(x, (int, float)) for x in b):
+        cx, cy = min(max(site["lon"], b[0]), b[2]), min(max(site["lat"], b[1]), b[3])
+        return math.hypot((site["lon"] - cx) * sx, (site["lat"] - cy) * sy) <= SP.SITE_POINT_M
+    rp = record_point(slug, waters)
+    return bool(rp) and math.hypot((rp[0] - site["lat"]) * sy, (rp[1] - site["lon"]) * sx) <= SP.SITE_POINT_M
 
 
 def county_record_point(slug: str, waters: dict, state: str, county) -> tuple[float, float, str] | None:
@@ -6490,7 +6536,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                 and ev.get("source_id") in RECORD_POINT_SOURCES):
             rp = record_point(pick[0], waters)
             if rp:
-                rp = (rp[0], rp[1], TABLE_RECORD_POINT_BASIS)
+                rp = (rp[0], rp[1], with_point_source(TABLE_RECORD_POINT_BASIS, rp[2]))
                 placements[eid]["record_point"] = {"lat": rp[0], "lon": rp[1], "basis": rp[2]}
         # never on a river or creek: a shore notice at a creek's mouth is not anywhere along the creek's line
         named_pick = [x for x in pick if waters[x].get("kind") not in RIVER_KINDS]
@@ -6499,10 +6545,27 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             rp = record_point(named_pick[0], waters)
             if rp:
                 pick = named_pick
-                rp = (rp[0], rp[1], NAMED_RECORD_POINT_SOURCES[ev["source_id"]])
+                rp = (rp[0], rp[1], with_point_source(NAMED_RECORD_POINT_SOURCES[ev["source_id"]], rp[2]))
                 placements[eid]["record_point"] = {"lat": rp[0], "lon": rp[1], "basis": rp[2]}
+        # an advisory naming a place it gives no point of, drawn only as a point or placed on no water: its marker at
+        # that place as a cited source gives it (SITE_POINT_WHY), on the waters it is a point on that the place lies
+        # by, or on none (unplaced; or off_water, a shore notice at a creek's mouth); never a colour
+        site = None
+        if (not rp and live and not future and ev.get("lat") is None and ev.get("event_type") in POINT_ADVISORY_TYPES
+                and (point_on or not pl["water_slugs"])):
+            site = SP.site_point(ev)
+            if site:
+                on = [] if site.get("off_water") else [x for x in point_on if site_point_near(site, x, waters)]
+                if on or not point_on or site.get("off_water"):
+                    pick = on
+                    rp = (site["lat"], site["lon"], site["basis"])
+                    placements[eid]["site_point"] = {"lat": rp[0], "lon": rp[1], "basis": rp[2]}
+                else:
+                    placements[eid]["site_point_aside"] = SITE_POINT_FAR
+                    site = None
         if rp:
-            ivs = event_intervals(eff, event_state(ev), now, water={**waters[pick[0]], "slug": pick[0]}, rules=rules)
+            ivs = event_intervals(eff, event_state(ev), now,
+                                  water={**waters[pick[0]], "slug": pick[0]} if pick else None, rules=rules)
             colouring = [iv for iv in ivs if iv["color"] != "grey"]
             if colouring and any(iv["end"] is None or iv["end"] > h_start for iv in colouring):
                 col, act = status_at(ivs, now)
@@ -6517,7 +6580,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                                "intervals": [[iso(iv["start"]), iso(iv["end"]), iv["color"], iv["rule"]]
                                              for iv in sorted(ivs, key=lambda x: x["start"])],
                                "_ivs": ivs, "lat": rp[0], "lon": rp[1], "point_basis": rp[2],
-                               "why": (COUNTY_RECORD_POINT_WHY if event_state(ev) in COUNTY_RECORD_POINT_STATES
+                               "why": (SITE_POINT_WHY.format(basis=site["basis"]) if site
+                                       else COUNTY_RECORD_POINT_WHY if event_state(ev) in COUNTY_RECORD_POINT_STATES
                                        else RECORD_POINT_WHY)})
         # beach, rain and HAB advisories that colour no water: a marker of their own
         if ((ev.get("event_type") in POINT_ADVISORY_TYPES or point_on) and live

@@ -2437,7 +2437,13 @@
    "launches_unpublished": [
     "embarcadero-marina-ca"
    ],
-   "advisories": []
+   "advisories": [],
+   "hand_point": {
+    "lat": 33.46031,
+    "lon": -117.70172,
+    "basis": "a point in Dana Point Harbor: the harbor's West Basin as OpenStreetMap maps it (node 358829720, harbour=yes, leisure=marina; read 2026-12-10); the record has no outline or box",
+    "source": "OpenStreetMap contributors (ODbL)"
+   }
   },
   {
    "slug": "dead-lake-ca",

@@ -70,6 +70,7 @@ from common import http_get
 from common import EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, scrub_text, write_events
 from common import error_detail, error_text
 from ingest.mountain_scrub import scrub
+from build import site_points as SP
 
 SOURCE_ID = "wy-deq-hcb-bulletins"
 URL = "https://public.govdelivery.com/topics/WYDEQ_42/feed.rss"
@@ -388,7 +389,12 @@ def build(text: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                 # water's colour (build/status.py part_of_water); with no cited point for the part it is listed with
                 # its water and the reason, never drawn at the water's own point (Astra review 2026-11-15 P2)
                 raw["advisory_extent"] = "part_of_water"
-                if inf["lat"] is None:
+                if inf["lat"] is None and SP.site_point({"source_id": SOURCE_ID, "raw": raw}):
+                    # a public source names the place (build/site_points.py): the status build marks it there
+                    raw["placement_note"] = (f"the advisory is for {inf['place']}, a part of {inf['water']}; the "
+                                             "bulletin gives no point for it, so the map marks the place as a public "
+                                             "source locates it and does not color the whole water")
+                elif inf["lat"] is None:
                     raw["placement_note"] = (f"the advisory is for {inf['place']}, a part of {inf['water']}; the "
                                              "bulletin gives no point for it, so it is listed with the water and its "
                                              "place on the map is not known")
