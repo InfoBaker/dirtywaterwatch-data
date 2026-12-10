@@ -7,6 +7,7 @@ warnings on huntington-harbour-ca (a bay) and showed no status: a beach advisory
 and the county gives none. No network."""
 import copy
 import json
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -165,3 +166,20 @@ def test_a_county_notice_on_a_creek_is_never_the_creek_s_colour(tmp_path, monkey
     assert st['placements'][rec['event_id']]['water_slugs'] == ['aliso-creek-ca']
     assert st['waters']['aliso-creek-ca']['status'] == 'grey'
     assert _points(st, rec['event_id']) == []
+
+
+def _waters(*slugs):
+    ws = json.loads((DATA_DIR / 'waters-ca.json').read_text())
+    ws = ws.get('waters', ws) if isinstance(ws, dict) else ws
+    return {w['slug']: {k: v for k, v in w.items() if k != 'geometry'}
+            for w in (ws.values() if isinstance(ws, dict) else ws) if w['slug'] in slugs}
+
+
+def test_a_warning_under_newport_bay_colours_newport_bay(tmp_path, monkeypatch):
+    page = PAGE.read_text().replace('Huntington Harbour:</a>', 'Newport Bay:</a>')
+    recs = [r for r in _records(page, READ) if r['raw'].get('area') == 'Newport Bay']
+    assert recs and {r['raw'].get('advisory_extent') for r in recs} == {'named_water'}
+    monkeypatch.setattr(sys.modules[__name__], '_harbour', lambda: _waters('newport-bay-ca'))
+    st = _build(tmp_path, monkeypatch, recs, STATUS_NOW)
+    assert st['waters']['newport-bay-ca']['status'] == 'red'
+    assert all(_points(st, r['event_id']) for r in recs)
