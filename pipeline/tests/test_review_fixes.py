@@ -158,6 +158,23 @@ def test_point_advisories_reach_active_and_effects_with_their_own_intervals():
     assert effects["ma-test:old"][0]["status"] == "red"
 
 
+def test_a_marker_s_history_entries_name_the_waters_it_stands_for():
+    """The status history of a marker (export point_effects) names the water as active_now does, so the event page can
+    say which water a record-point marker is for; a marker on no water gives an empty list."""
+    bay = ev("bay", event_type="beach_advisory", status="advisory_active", started_at=iso(NOW - 5 * H),
+             water_slugs=["test-bay-ma"], lat=42.05, lon=-70.95)
+    loose = ev("loose", event_type="beach_advisory", status="advisory_active", started_at=iso(NOW - 5 * H),
+               water_slugs=[], lat=41.5, lon=-70.0)        # open sea: on no test water
+    st, _ = S.build(now=NOW, write=False, **world(tmp_events([bay, loose])))
+    assert st["placements"]["ma-test:loose"]["water_slugs"] == []
+    effects, active = defaultdict(list), defaultdict(list)
+    X.point_effects(st, effects, active)
+    assert [e["water_slugs"] for e in effects["ma-test:bay"]] == [["test-bay-ma"]] * len(effects["ma-test:bay"])
+    assert effects["ma-test:bay"] and active["ma-test:bay"][0]["water_slugs"] == ["test-bay-ma"]
+    assert all(e["water"] is None and e["placement"] == "point" for e in effects["ma-test:bay"])
+    assert effects["ma-test:loose"] and all(e["water_slugs"] == [] for e in effects["ma-test:loose"])
+
+
 # 12 ---------------------------------------------------------------- unknown status from the report
 
 def test_unknown_status_intervals_start_at_the_report_time():

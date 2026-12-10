@@ -1353,8 +1353,11 @@ def point_effects(st: dict, effects: dict, active_now: dict) -> None:
     for ap in st.get("advisory_points") or []:
         cat = ap.get("category") or "sewage"
         for frm, until, color, rule in ap.get("intervals") or []:
+            # the waters the marker stands for (a record point on the harbour it names, a station's point on the
+            # water it is placed on), so the status history can name them as active_now does; [] for none
             effects[ap["event_id"]].append({"water": None, "placement": "point", "status": color, "rule": rule,
-                                            "from": frm, "until": until, "category": cat})
+                                            "from": frm, "until": until, "category": cat,
+                                            "water_slugs": ap.get("water_slugs") or []})
         if ap.get("status") in ACTIVE_STATES:
             active_now[ap["event_id"]].append({"water": None, "placement": "point", "status": ap["status"], "category": cat,
                                                "rule": ap.get("rule"), "label": ap.get("label"), "short": ap.get("short"),
