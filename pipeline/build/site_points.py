@@ -30,8 +30,9 @@ import re
 
 SITE_POINT_M = 1000          # the most a site point may lie from a water it marks (box or outline), in metres
 
-BEACH_WATCH = ("the State Water Board's Beach Watch station list (data.ca.gov), as {agency} entered it: station {sid}, "
-               "“{name}”")
+# each basis reads after "the marker is at" (status.SITE_POINT_WHY), the text a map popup shows
+BEACH_WATCH = ("station {sid}, “{name}”{beach}, as {agency} entered it in the State Water Board's Beach Watch station "
+               "list (data.ca.gov)")
 LB_AGENCY = "the City of Long Beach Health and Human Services"
 OC_AGENCY = "the Orange County Environmental Health Division"
 BOYSEN_PAGE = ("Boysen State Park's page lists “{name}” among its toxin advisory locations")
@@ -41,7 +42,7 @@ def _lb(sid: str, name: str, lat: float, lon: float, bw_name: str | None = None)
     """A Long Beach station: matched by the city's station id and the name the city's table gives it (a station whose
     Beach Watch name differs from the city's has no entry); the basis quotes Beach Watch's name."""
     return {"match": {"station_id": sid, "row.name": name}, "lat": lat, "lon": lon,
-            "basis": BEACH_WATCH.format(agency=LB_AGENCY, sid=sid, name=bw_name or name)}
+            "basis": BEACH_WATCH.format(agency=LB_AGENCY, sid=sid, name=bw_name or name, beach="")}
 
 
 SITE_POINTS: dict[str, list[dict]] = {
@@ -62,8 +63,8 @@ SITE_POINTS: dict[str, list[dict]] = {
          "lon": -108.14831,
          "basis": "Tough Creek Campground, Boysen State Park (OpenStreetMap relation 22989788, its center)"},
         {"match": {"water": "Granite Reservoir", "location": "West Causeway"}, "lat": 41.17699, "lon": -105.24541,
-         "basis": "the west causeway: Granite Springs Road along the reservoir's west end between Curt Gowdy State "
-                  "Park's South Causeway and North Causeway campgrounds (OpenStreetMap way 1359674161, its point "
+         "basis": "the west causeway, where Granite Springs Road runs along the reservoir's west end between Curt Gowdy "
+                  "State Park's South Causeway and North Causeway campgrounds (OpenStreetMap way 1359674161, its point "
                   "nearest the water; ways 1184843592 and 1184843602); the park's page posts the advisory at "
                   "“Granite Springs Reservoir: West Causeway”"},
     ],
@@ -72,9 +73,9 @@ SITE_POINTS: dict[str, list[dict]] = {
          "basis": "Placer Cove, USGS GNIS feature 863704 (bay, Clark County, Nevada)"},
         {"match": {"water": "Lake Mohave", "part": "Eagle Wash"}, "lat": 35.70777, "lon": -114.70804,
          "basis": "the mouth of Eagle Wash, USGS GNIS feature 840252 (stream, Clark County, Nevada)"},
+        # the county's other Cottonwood Cove (GNIS 849327, 36.297 -114.373) is on Lake Mead
         {"match": {"water": "Lake Mohave", "part": "Cottonwood Cove"}, "lat": 35.49250, "lon": -114.68332,
-         "basis": "Cottonwood Cove, USGS GNIS feature 839736 (bay, Clark County, Nevada; the other Cottonwood Cove "
-                  "of the county, 849327, is on Lake Mead)"},
+         "basis": "Cottonwood Cove, USGS GNIS feature 839736 (bay, Clark County, Nevada)"},
     ],
     "ca-long-beach-water-quality": [
         _lb("B-5", "5th Place-Beach", 33.76393, -118.17843),
@@ -96,10 +97,11 @@ SITE_POINTS: dict[str, list[dict]] = {
         # written only since 2026-12-10, so a record read before then is matched by its text too)
         {"match": {}, "contains": {"row.extent": r"^Seal Beach\s+[–—-]\s+.*\b14th Street\b"},
          "lat": 33.73664, "lon": -118.10214,
-         "basis": BEACH_WATCH.format(agency=OC_AGENCY, sid="OSB04", name="14th Street") + " (Seal Beach Surfside)"},
+         "basis": BEACH_WATCH.format(agency=OC_AGENCY, sid="OSB04", name="14th Street", beach=" at Seal Beach Surfside")},
         {"match": {}, "contains": {"row.extent": r"^Laguna Beach\s+[–—-]\s+.*\bAliso Creek\b"},
          "lat": 33.51051, "lon": -117.75286, "off_water": True,
-         "basis": BEACH_WATCH.format(agency=OC_AGENCY, sid="C1", name="Aliso Creek Mouth") + " (Aliso County Beach)"},
+         "basis": BEACH_WATCH.format(agency=OC_AGENCY, sid="C1", name="Aliso Creek Mouth",
+                                     beach=" at Aliso County Beach")},
     ],
 }
 

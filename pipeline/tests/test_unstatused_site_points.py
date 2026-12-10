@@ -104,8 +104,8 @@ def test_long_beach_alamitos_bay_shore_float_gets_its_station_marker(tmp_path, m
     p = _one(st, B14)
     assert (p['lat'], p['lon']) == (33.75447, -118.13204)            # Beach Watch's B-14, as the city entered it
     assert p['water_slugs'] == ['alamitos-bay-ca'] and p['status'] == 'yellow' and p['category'] == 'beach'
-    assert p['point_basis'] == SP.BEACH_WATCH.format(agency=SP.LB_AGENCY, sid='B-14', name='Alamitos-Bay shore Float')
-    assert p['why'] == S.SITE_POINT_WHY
+    assert p['point_basis'] == SP.BEACH_WATCH.format(agency=SP.LB_AGENCY, sid='B-14', name='Alamitos-Bay shore Float', beach='')
+    assert p['why'] == S.SITE_POINT_WHY.format(basis=p['point_basis'])
     assert st['placements'][B14]['site_point']['lat'] == 33.75447
     assert st['waters']['alamitos-bay-ca']['status'] == 'grey'      # a station's advisory: the bay is not filled
     # the record keeps the fields as the city wrote them
@@ -154,7 +154,7 @@ def test_wind_river_advisories_are_markers_at_the_park_s_sites_never_the_river(t
     for r in recs:
         p = _one(st, r['event_id'])
         assert (p['lat'], p['lon']) == at[r['raw']['row_key'].split(':')[1]]
-        assert p['water_slugs'] == ['wind-river-wy'] and p['why'] == S.SITE_POINT_WHY
+        assert p['water_slugs'] == ['wind-river-wy'] and p['why'] == S.SITE_POINT_WHY.format(basis=p['point_basis'])
         assert p['status'] == ('red' if r in standing else 'grey')
     assert 'Wyoming Game and Fish' in _one(st, WIND + 'below-dam:toxin:2026-09-04')['point_basis']
     # the toxin row the 10-16 reissue replaced: red from its issue to the bulletin that dropped it, kept for the history

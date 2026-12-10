@@ -1531,8 +1531,7 @@ NAMED_RECORD_POINT_SOURCES = {
 # An advisory that names a place (a campground, a cove, a sampling station) and gives no point, drawn only as a point
 # (a bay, a river, a lake of 50 km2 or more, part of a water) or placed on no water: its marker at that place as a
 # cited public source gives it (build/site_points.py, 2026-12-10), never a colour. The record keeps its fields.
-SITE_POINT_WHY = ("the report names the place but gives no point: the marker is at that place as the public source in "
-                  "its basis locates it")
+SITE_POINT_WHY = "the report names the place but gives no point: the marker is at {basis}"
 SITE_POINT_FAR = "the cited point of the place it names is not on or near the water it is placed on"
 
 
@@ -6567,8 +6566,9 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                                "intervals": [[iso(iv["start"]), iso(iv["end"]), iv["color"], iv["rule"]]
                                              for iv in sorted(ivs, key=lambda x: x["start"])],
                                "_ivs": ivs, "lat": rp[0], "lon": rp[1], "point_basis": rp[2],
-                               "why": (SITE_POINT_WHY if site else COUNTY_RECORD_POINT_WHY
-                                       if event_state(ev) in COUNTY_RECORD_POINT_STATES else RECORD_POINT_WHY)})
+                               "why": (SITE_POINT_WHY.format(basis=site["basis"]) if site
+                                       else COUNTY_RECORD_POINT_WHY if event_state(ev) in COUNTY_RECORD_POINT_STATES
+                                       else RECORD_POINT_WHY)})
         # beach, rain and HAB advisories that colour no water: a marker of their own
         if ((ev.get("event_type") in POINT_ADVISORY_TYPES or point_on) and live
                 and ev.get("lat") is not None and ev.get("lon") is not None
