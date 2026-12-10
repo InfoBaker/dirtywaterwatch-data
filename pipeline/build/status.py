@@ -1512,6 +1512,14 @@ COUNTY_RECORD_POINT_WHY = ("the advisory gives no point: the marker is on the wa
 RECORD_POINT_SOURCES = {"sc-des-hab"}
 TABLE_RECORD_POINT_BASIS = "the water's record point: DES's table names the water and area but DES drew no delineation"
 
+# Orange County (2026-12-10): the county lists a warning under the harbour or bay it names ("Huntington Harbour:" then
+# Coral Cay Beach and Huntington Harbour Channel) and gives no point. Such a notice (raw.advisory_extent "named_water",
+# ingest/ca_oc_beaches.py) colours the water it names while the county lists it (names_its_water); a bay is drawn as an
+# outline only, so it also gets its marker at a point of the water's record, as Hawaii's bays and DES's table rows do.
+# Keyed on the source and the field: the county's notices that name a city or beach are unchanged.
+NAMED_RECORD_POINT_SOURCES = {
+    "ca-ocbeachinfo": "the water's record point: the county names the harbour or bay and gives no point"}
+
 
 def county_record_point(slug: str, waters: dict, state: str, county) -> tuple[float, float, str] | None:
     """(lat, lon, basis) of a point on the water record's own geometry inside the named county (0.001 degree), or None
@@ -6483,6 +6491,15 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             rp = record_point(pick[0], waters)
             if rp:
                 rp = (rp[0], rp[1], TABLE_RECORD_POINT_BASIS)
+                placements[eid]["record_point"] = {"lat": rp[0], "lon": rp[1], "basis": rp[2]}
+        # never on a river or creek: a shore notice at a creek's mouth is not anywhere along the creek's line
+        named_pick = [x for x in pick if waters[x].get("kind") not in RIVER_KINDS]
+        if (not rp and named_pick and live and not future and ev.get("lat") is None and names_its_water(ev)
+                and ev.get("source_id") in NAMED_RECORD_POINT_SOURCES):
+            rp = record_point(named_pick[0], waters)
+            if rp:
+                pick = named_pick
+                rp = (rp[0], rp[1], NAMED_RECORD_POINT_SOURCES[ev["source_id"]])
                 placements[eid]["record_point"] = {"lat": rp[0], "lon": rp[1], "basis": rp[2]}
         if rp:
             ivs = event_intervals(eff, event_state(ev), now, water={**waters[pick[0]], "slug": pick[0]}, rules=rules)
