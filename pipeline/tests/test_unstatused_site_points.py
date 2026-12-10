@@ -288,7 +288,10 @@ def test_a_dana_point_harbor_warning_colours_dana_harbor_with_its_marker(tmp_pat
     p = _one(st, eid)
     # the water record's hand point (OpenStreetMap's West Basin of the harbour): it has no outline or box
     assert (p['lat'], p['lon'], p['water_slugs'], p['status']) == (33.46031, -117.70172, ['dana-harbor-ca'], 'red')
-    assert p['point_basis'] == S.NAMED_RECORD_POINT_SOURCES['ca-ocbeachinfo'] and p['why'] == S.RECORD_POINT_WHY
+    # the county's basis and the hand point's own citation (Luna 2026-12-10: the OpenStreetMap node was dropped)
+    assert p['point_basis'] == (S.NAMED_RECORD_POINT_SOURCES['ca-ocbeachinfo'] + '; the point: '
+                                + W['dana-harbor-ca']['hand_point']['basis']) and p['why'] == S.RECORD_POINT_WHY
+    assert 'OpenStreetMap' in p['point_basis'] and 'node 358829720' in p['point_basis']
     assert (st['waters'].get('huntington-harbour-ca') or {}).get('status', 'grey') == 'grey'    # never the other harbour
 
     # the county stops listing it: red to 14 days after the last read that listed it, then grey
@@ -376,3 +379,26 @@ def test_wyoming_s_part_note_says_the_map_marks_a_place_a_public_source_names():
                                           "bulletin gives no point for it, so the map marks the place as a public "
                                           "source locates it and does not color the whole water")
     assert notes["Example Reservoir"].endswith("its place on the map is not known")
+
+
+def test_the_site_point_guard_measures_metres_not_degrees():
+    """Luna 2026-12-10 P2: the 1 km guard compared degree distances with a 1/cos pad; a point 1.2 km north of a line at
+    43.4 degrees, or 0.8 km off a box's corner in each direction (1.13 km), passed."""
+    from shapely.geometry import LineString, mapping
+    S._GEOM_CACHE.pop('test-line-wy', None)
+    lat0, lon0 = 43.4, -108.17259
+    line = {'slug': 'test-line-wy', 'name': 'Test Line', 'kind': 'river',
+            'geometry': mapping(LineString([(lon0 - 0.05, lat0), (lon0 + 0.05, lat0)]))}
+    waters = {'test-line-wy': line}
+    north = lambda m: {'lat': lat0 + m / 111_000, 'lon': lon0}
+    assert S.site_point_near(north(800), 'test-line-wy', waters)
+    assert not S.site_point_near(north(1200), 'test-line-wy', waters)
+    S._GEOM_CACHE.pop('test-line-wy', None)
+    S._GEOM_CACHE.pop('test-box-wy', None)
+    box = {'slug': 'test-box-wy', 'name': 'Test Box', 'kind': 'lake', 'bbox': [lon0, lat0, lon0 + 0.02, lat0 + 0.02]}
+    k = 111_000 * __import__('math').cos(__import__('math').radians(lat0))
+    corner = lambda m: {'lat': lat0 + 0.02 + m / 111_000, 'lon': lon0 + 0.02 + m / k}
+    assert S.site_point_near(corner(600), 'test-box-wy', {'test-box-wy': box})        # 0.85 km off the corner
+    assert not S.site_point_near(corner(800), 'test-box-wy', {'test-box-wy': box})    # 1.13 km off the corner
+    assert S.site_point_near({'lat': lat0 + 0.01, 'lon': lon0 + 0.01}, 'test-box-wy', {'test-box-wy': box})  # inside
+    S._GEOM_CACHE.pop('test-box-wy', None)
