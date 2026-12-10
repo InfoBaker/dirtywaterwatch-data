@@ -49,6 +49,7 @@ Run from pipeline/:  python -m ingest.me_dep_cso
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from collections import defaultdict
@@ -121,6 +122,10 @@ BLANK_CELLS = {
     (2025, "flow", "ME0100595"): (2011, 2012, 2013, 2014, 2015),     # Rockland, p. 18
     (2025, "events", "ME0100595"): (2011, 2012, 2013, 2014, 2015),   # Rockland, p. 19
 }
+# the report text whose rows BLANK_CELLS was checked against by position (sha256 of the tracked
+# data/reference/me-cso-2025-status-report.txt): a text extracted again or a revised report places no row through
+# BLANK_CELLS (each is not placed, logged) until its cells are read by position again and this is updated
+BLANK_CELLS_TEXT = {2025: "a3e5d7c92f4aa1f4cf783159e8b3d00b9fb30cd5c0f7015e242a590a76aa781c"}
 
 PERMIT_RE = re.compile(r"(?:City-|PWD-)?ME ?(\d{7})")
 NUM = r"\d{1,3}(?:,\d{3})+|\d+"
@@ -212,19 +217,21 @@ def pdf_table_row(pdf_path, page_index: int, permit: str) -> dict:
 
 
 def load_report(rep: dict) -> dict:
-    text = rep["text"].read_text(errors="replace")
+    raw = rep["text"].read_bytes()
+    text = raw.decode("utf-8", errors="replace")
+    checked = BLANK_CELLS_TEXT.get(rep["year"]) == hashlib.sha256(raw).hexdigest()
     flow = section(text, "Maine CSO Permittee Flow Data\nPermittee", "Maine CSO Permittee Annual Number of CSO Discharge Events\nPermittee")
     evs = section(text, "Maine CSO Permittee Annual Number of CSO Discharge Events\nPermittee", "Total Number of CSO Discharge Events")
     fy, frows = parse_table(flow)
     ey, erows = parse_table(evs)
     out = {}
     for permit, r in frows.items():
-        blank = BLANK_CELLS.get((rep["year"], "flow", permit), ())
+        blank = BLANK_CELLS.get((rep["year"], "flow", permit), ()) if checked else ()
         out[permit] = {"permits": r["permits"], "label": r["label"], "gal": year_values(fy, r["values"], blank),
                        "gal_raw": r["values"], "days": None, "days_raw": None}
     for permit, r in erows.items():
         o = out.setdefault(permit, {"permits": r["permits"], "label": r["label"], "gal": None, "gal_raw": None})
-        o["days"] = year_values(ey, r["values"], BLANK_CELLS.get((rep["year"], "events", permit), ()))
+        o["days"] = year_values(ey, r["values"], BLANK_CELLS.get((rep["year"], "events", permit), ()) if checked else ())
         o["days_raw"] = r["values"]
     return {"years": fy, "rows": out}
 

@@ -1,5 +1,6 @@
 """Maine DEP CSO status report: rows whose text drops empty cells are read year by year from the PDF's cell
 positions (tests/fixtures/me_dep_cso/report_cells.json, Rockland and Randolph from the 2024 and 2025 reports)."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -21,9 +22,12 @@ def by_year(report, table, permit):
     return M.cells_by_year(row['header'], row['cells'])
 
 
-def report_text(tmp_path, flow, events):
+def report_text(tmp_path, flow, events, monkeypatch=None):
+    """A report text of these rows; with monkeypatch, the text BLANK_CELLS was checked against."""
     path = tmp_path / 'report.txt'
     path.write_text('\n'.join([FLOW, *flow, EVENTS, *events, 'Total Number of CSO Discharge Events 1', '']))
+    if monkeypatch:
+        monkeypatch.setitem(M.BLANK_CELLS_TEXT, 2025, hashlib.sha256(path.read_bytes()).hexdigest())
     return {'year': 2025, 'text': path}
 
 
@@ -60,9 +64,9 @@ def test_cells_outside_or_sharing_a_column_are_errors():
         M.cells_by_year(row['header'], [[row['header'][-1][0] + 200, '5']])
 
 
-def test_load_report_reads_rockland_year_by_year(tmp_path):
+def test_load_report_reads_rockland_year_by_year(tmp_path, monkeypatch):
     rows = cells()['text_rows']['2025']
-    out = M.load_report(report_text(tmp_path, rows['flow'], rows['events']))
+    out = M.load_report(report_text(tmp_path, rows['flow'], rows['events'], monkeypatch))
     rock = out['rows'][ROCKLAND]
     assert rock['gal'] == {1987: 47_000_000, 1988: 47_000_000, **{y: None for y in range(2011, 2016)},
                            **{y: 0 for y in range(2016, 2026)}}
@@ -70,7 +74,7 @@ def test_load_report_reads_rockland_year_by_year(tmp_path):
     assert out['rows'][RANDOLPH]['gal'][2024] == 50_000 and out['rows'][RANDOLPH]['days'][2024] == 2
 
 
-def test_values_are_never_shifted_between_columns(tmp_path):
+def test_values_are_never_shifted_between_columns(tmp_path, monkeypatch):
     years = list(range(2011, 2016))
     assert M.year_values(years, [1, 2, 3], blank=(2011, 2012)) == {2011: None, 2012: None, 2013: 1, 2014: 2, 2015: 3}
     assert M.year_values(years, [1, 2], blank=(2011, 2012)) is None          # one value missing elsewhere
@@ -80,7 +84,21 @@ def test_values_are_never_shifted_between_columns(tmp_path):
     assert M.year_values(years, [1, 2, 3, 4, 5], blank=(2011,)) == dict(zip(years, [1, 2, 3, 4, 5]))
     rows = cells()['text_rows']['2025']
     short = [*rows['flow'][:2], rows['flow'][2].rsplit(' ', 1)[0]]       # Rockland with one 0 fewer
-    assert M.load_report(report_text(tmp_path, short, rows['events']))['rows'][ROCKLAND]['gal'] is None
+    assert M.load_report(report_text(tmp_path, short, rows['events'], monkeypatch))['rows'][ROCKLAND]['gal'] is None
+
+
+def test_a_report_text_not_checked_by_position_places_no_blank_row(tmp_path):
+    """The same rows in a text BLANK_CELLS was not checked against (extracted again, or a revised report whose empty
+    cells may sit elsewhere with the same count): Rockland is not placed; full rows still are."""
+    rows = cells()['text_rows']['2025']
+    out = M.load_report(report_text(tmp_path, rows['flow'], rows['events']))
+    assert out['rows'][ROCKLAND]['gal'] is None and out['rows'][ROCKLAND]['days'] is None
+    assert out['rows'][RANDOLPH]['gal'][2024] == 50_000
+
+
+def test_the_tracked_report_text_is_the_one_checked_by_position():
+    rep = next(r for r in M.REPORTS if r['year'] == 2025)
+    assert hashlib.sha256(rep['text'].read_bytes()).hexdigest() == M.BLANK_CELLS_TEXT[2025]
 
 
 def test_run_records_rockland_by_year_with_no_problems(tmp_path, monkeypatch):
