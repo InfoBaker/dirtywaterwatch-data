@@ -98,8 +98,10 @@ def test_a_listed_warning_colours_the_harbour_red_with_its_marker(tmp_path, monk
     # the box's centre of the water record
     b = _harbour()[SLUG]['bbox']
     assert (pts[0]['lat'], pts[0]['lon']) == (round((b[1] + b[3]) / 2, 5), round((b[0] + b[2]) / 2, 5))
-    # Seal Beach's warning names no water record: listed, no colour and no marker, as before
-    assert st['placements'][SEAL_BEACH]['water_slugs'] == [] and _points(st, SEAL_BEACH) == []
+    # Seal Beach's warning names no water record: no colour; since 2026-12-10 its marker is at the county's own 14th
+    # Street station in Beach Watch's list, for no water (build/site_points.py)
+    assert st['placements'][SEAL_BEACH]['water_slugs'] == []
+    assert [(p['lat'], p['lon'], p['water_slugs']) for p in _points(st, SEAL_BEACH)] == [(33.73664, -118.10214, [])]
 
 
 def test_without_the_named_water_mark_the_harbour_stays_grey(tmp_path, monkeypatch):
@@ -109,7 +111,7 @@ def test_without_the_named_water_mark_the_harbour_stays_grey(tmp_path, monkeypat
         r['raw'].pop('advisory_extent', None)
     st = _build(tmp_path, monkeypatch, recs, STATUS_NOW)
     assert st['waters'][SLUG]['status'] == 'grey' and st['waters'][SLUG]['reasons'] == []
-    assert st['advisory_points'] == []
+    assert [p for p in st['advisory_points'] if p['event_id'] in (CHANNEL, CORAL_CAY)] == []
 
 
 def test_a_warning_the_county_no_longer_lists_ends_14_days_after_the_last_read_that_listed_it(tmp_path, monkeypatch):
@@ -146,9 +148,15 @@ def test_a_warning_the_county_no_longer_lists_ends_14_days_after_the_last_read_t
 
 
 @pytest.mark.parametrize('extent', ['named_water', None])
-def test_a_county_notice_on_a_creek_is_never_the_creek_s_colour(tmp_path, monkeypatch, extent):
+@pytest.mark.parametrize('site', [True, False])
+def test_a_county_notice_on_a_creek_is_never_the_creek_s_colour(tmp_path, monkeypatch, extent, site):
     """Reaches, not whole rivers: even a notice marked as naming its water stays a point on a stream, and with no
-    point of its own it gets no marker on the creek (the county's Aliso Creek advisory is for the ocean at its mouth)."""
+    point of its own it gets no marker on the creek (the county's Aliso Creek advisory is for the ocean at its mouth).
+    Since 2026-12-10 its marker is the county's Aliso Creek Mouth station (build/site_points.py), for no water; without
+    that entry it has none."""
+    from build import site_points as SP
+    if not site:
+        monkeypatch.setitem(SP.SITE_POINTS, 'ca-ocbeachinfo', [])
     rec = OC.current_records(OC.parse_current((PAGE.parent / 'oc_current.html').read_text()), READ)[0]
     if extent:
         rec['raw']['advisory_extent'] = extent
@@ -165,7 +173,8 @@ def test_a_county_notice_on_a_creek_is_never_the_creek_s_colour(tmp_path, monkey
                     registry={}, reaches={}, flows=({}, {}), rules=rules, placement_cache=False)
     assert st['placements'][rec['event_id']]['water_slugs'] == ['aliso-creek-ca']
     assert st['waters']['aliso-creek-ca']['status'] == 'grey'
-    assert _points(st, rec['event_id']) == []
+    pts = [(p['lat'], p['lon'], p['water_slugs']) for p in _points(st, rec['event_id'])]
+    assert pts == ([(33.51051, -117.75286, [])] if site else [])
 
 
 def _waters(*slugs):
