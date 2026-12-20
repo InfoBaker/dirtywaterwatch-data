@@ -193,6 +193,7 @@ NOT_FARM = [
     # near misses: a word or a part of a listed name, never the name
     "AGRICULTURAL RETURN FLOWS", "AGRICULTURE AND URBAN RUNOFF", "LIVESTOCK", "DAIRY PROCESSING PLANT",
     "ABOVE GROUND STORAGE TANK LEAKS (TANK FARMS)", "MANURE", "CATTLE", "", None,
+    "OVERGRAZING", "OVERGRAZING BY WILDLIFE",                                   # GRAZING inside another word
 ]
 
 
@@ -219,6 +220,25 @@ def test_no_name_is_both_sewage_and_farming():
     for name in NOT_FARM:
         assert A.farm_kind(name) is None, name
     assert A.FARM_ORDER == ("feeding", "manure", "livestock", "grazing", "cattle_access", "crops", "agriculture")
+
+
+COMPOUND = "SEPTIC SYSTEMS AND GRAZING IN RIPARIAN OR SHORELINE ZONES"   # a sewage and a farming pattern both match
+
+
+def test_a_compound_name_both_families_match_is_sewage_and_only_sewage():
+    assert A.sewage_kind(COMPOUND) == "septic" and A.farm_kind(COMPOUND) == "grazing"
+    u = rec_of([COMPOUND])
+    assert u["sewage_sources"] == [{"name": COMPOUND, "kind": "septic", "confirmed": False, "cause": ECOLI,
+                                    "cycle": 2018}]
+    assert u["farm_sources"] == []
+    assert (u["source_rows"], u["sources_cycle"]) == (1, 2018)
+    assert A.summary([u])["farm_named"] == 0 and A.summary([u])["sewage_named"] == 1
+
+
+def test_overgrazing_gets_no_kind():
+    assert A.farm_kind("OVERGRAZING") is None and A.sewage_kind("OVERGRAZING") is None
+    u = rec_of(["OVERGRAZING"])
+    assert (u["sewage_sources"], u["farm_sources"], u["source_rows"], u["sources_cycle"]) == ([], [], 1, None)
 
 
 def test_source_unknown_is_the_states_own_name_only():
@@ -1124,6 +1144,33 @@ def test_a_waters_block_carries_at_most_25_units_and_the_totals(tmp_path):
     assert XA.meta(a) == {"built": now, "waters_with_units": 2, "waters_pathogen_listed": 1, "waters_sewage_named": 1,
                           "waters_capped": 1, "unavailable": None}
     assert XA.write_csv(tmp_path / "b.csv", a) == 30 and "COMBINED SEWER" in (tmp_path / "b.csv").read_text()
+
+
+def test_the_cap_keeps_a_listed_unit_with_a_farming_source_ahead_of_a_unit_with_neither(tmp_path):
+    from datetime import UTC, datetime
+
+    from export import assessments as XA
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    farm = [{"name": "AGRICULTURE", "kind": "agriculture", "confirmed": False, "cause": ECOLI, "cycle": 2018}]
+
+    def unit(i, listed=True, farming=False):
+        return {"au_id": f"U{i:02d}", "org_id": "X", "state": "TN", "cycle": 2026, "match": {"distance_m": i},
+                "pathogens": [{"parameter": ECOLI, "status": "Cause" if listed else "Meeting Criteria"}],
+                "sewage_sources": [], "farm_sources": farm if farming else [], "source_rows": 1 if farming else 0,
+                "source_rows_cycle": 2018, "sources_unknown": False}
+    # 25 listed units with neither family, nearer than the listed farming unit (99 m); an unlisted farming unit (1 m)
+    units = [unit(i) for i in range(2, 27)] + [unit(99, farming=True), unit(1, listed=False, farming=True)]
+    assert [u["au_id"] for u in A.sort_units([{**u, "match": {"distance_m": u["match"]["distance_m"]}}
+                                              for u in units])][:2] == ["U99", "U02"]
+    c = {"built": now, "source": {"name": A.SOURCE_NAME}, "waters": {"long-river-tn": {"units": units, "summary": {}}}}
+    a = XA.public(c, {"long-river-tn"})
+    b = XA.water_block(a, "long-river-tn")
+    kept = [u["au_id"] for u in b["units"]]
+    assert kept == ["U99"] + [f"U{i:02d}" for i in range(2, 26)]             # U26 and the unlisted U01 left out
+    assert b["summary"] == {"units": 25, "pathogen_listed": 25, "sewage_named": 0, "farm_named": 1,
+                            "latest_cycle": 2026, "states": ["TN"], "units_total": 27, "pathogen_listed_total": 26,
+                            "sewage_named_total": 0, "farm_named_total": 2}
+    assert XA.write_csv(tmp_path / "a.csv", a) == 27                          # the download keeps every unit
 
 
 def test_a_waters_block_cites_the_source_without_the_per_organization_tables():
