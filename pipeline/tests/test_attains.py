@@ -150,6 +150,152 @@ def test_sewage_kinds_follow_the_rules_and_stormwater_is_not_sewage(name, kind):
     assert A.sewage_kind(name) == kind
 
 
+# ---------------------------------------------------------------- farming sources
+
+# every name the farming kinds are built on, with its kind (PATHOGENS rows in each organization's latest cycle of
+# EPA's national sources file listed 2026-11-14 in the comment)
+FARM_NAMES = [
+    ("ANIMAL FEEDING OPERATIONS (NPS)", "feeding"),                              # 269
+    ("CONFINED ANIMAL FEEDING OPERATIONS - CAFOS (POINT SOURCE)", "feeding"),    # 262
+    ("CONFINED ANIMAL FEEDING OPERATIONS (NPS)", "feeding"),                     # 135
+    ("Animal Feeding Operations (Permitted)", "feeding"),                       # any other such name, any case
+    ("DAIRIES", "feeding"),                                                      # 19
+    ("DAIRIES (OUTSIDE MILKING PARLOR AREAS)", "feeding"),
+    ("ANIMAL HOLDING/MANAGEMENT AREAS", "feeding"),                              # 18
+    ("OFF-FARM ANIMAL HOLDING/MANAGEMENT AREA", "feeding"),
+    ("AUCTION BARNS", "feeding"),                                                # 1
+    ("MANURE RUNOFF", "manure"),                                                 # 72
+    ("MANURE LAGOONS", "manure"),
+    ("LIVESTOCK (GRAZING OR FEEDING OPERATIONS)", "livestock"),                  # 2,413
+    (" livestock (grazing or feeding operations) ", "livestock"),
+    ("GRAZING IN RIPARIAN OR SHORELINE ZONES", "grazing"),                       # 2,002
+    ("RANGELAND GRAZING", "grazing"),                                            # 445
+    ("MANAGED PASTURE GRAZING", "grazing"),                                      # 235
+    ("UNRESTRICTED CATTLE ACCESS", "cattle_access"),                             # 480
+    ("CROP PRODUCTION (CROP LAND OR DRY LAND)", "crops"),                        # 514
+    ("CROP PRODUCTION WITH SUBSURFACE DRAINAGE", "crops"),                       # 385
+    ("CROP PRODUCTION (NON-IRRIGATED)", "crops"),                                # 373
+    ("CROP PRODUCTION (IRRIGATED)", "crops"),                                    # 66
+    ("SPECIALTY CROP PRODUCTION", "crops"),                                      # 10
+    ("AGRICULTURE", "agriculture"),                                              # 16,427
+    ("Agriculture", "agriculture"),
+]
+# the names that are not farming kinds: the name does not say it (whose wastes), or it is not farming
+NOT_FARM = [
+    "IMPACTS FROM LAND APPLICATION OF WASTES",                                   # 2,264
+    "DISCHARGES FROM BIOSOLIDS (SLUDGE) STORAGE, APPLICATION OR DISPOSAL",       # 27
+    "AQUACULTURE (PERMITTED)", "AQUACULTURE (NOT PERMITTED)",                    # 11, 2
+    "ANIMAL SHOWS AND RACETRACKS",                                               # 5
+    "AGRICULTURAL WATER DIVERSION",                                              # 4
+    "WILDLIFE OTHER THAN WATERFOWL", "WATERFOWL", "WASTES FROM PETS",           # 1,955, 1,191, 1,261
+    "NON-POINT SOURCE", "RURAL (RESIDENTIAL AREAS)",                             # 6,059, 3,980
+    "SOURCE UNKNOWN", "UNKNOWN POINT SOURCE",                                    # 34,648, 203
+    # near misses: a word or a part of a listed name, never the name
+    "AGRICULTURAL RETURN FLOWS", "AGRICULTURE AND URBAN RUNOFF", "LIVESTOCK", "DAIRY PROCESSING PLANT",
+    "ABOVE GROUND STORAGE TANK LEAKS (TANK FARMS)", "MANURE", "CATTLE", "", None,
+]
+
+
+@pytest.mark.parametrize("name,kind", FARM_NAMES)
+def test_farm_kinds_follow_the_names(name, kind):
+    assert A.farm_kind(name) == kind
+    assert A.sewage_kind(name) is None                       # sewage or farming, never both
+
+
+@pytest.mark.parametrize("name", NOT_FARM)
+def test_names_that_do_not_say_farming_are_not_counted(name):
+    assert A.farm_kind(name) is None
+
+
+def test_no_name_is_both_sewage_and_farming():
+    sewage = ["COMBINED SEWER OVERFLOWS", "SANITARY SEWER OVERFLOWS (COLLECTION SYSTEM FAILURES)", "SEWAGE LAGOONS",
+              "MUNICIPAL POINT SOURCE DISCHARGES", "SEPTIC SYSTEMS", "UNSEWERED AREA",
+              "MARINA/BOATING SANITARY ON-VESSEL DISCHARGES",
+              "WET WEATHER DISCHARGES (POINT SOURCE AND COMBINATION OF STORMWATER, SSO OR CSO)"]
+    for name in sewage:
+        assert A.sewage_kind(name) and A.farm_kind(name) is None, name
+    for name, _ in FARM_NAMES:
+        assert not (A.sewage_kind(name) and A.farm_kind(name)), name
+    for name in NOT_FARM:
+        assert A.farm_kind(name) is None, name
+    assert A.FARM_ORDER == ("feeding", "manure", "livestock", "grazing", "cattle_access", "crops", "agriculture")
+
+
+def test_source_unknown_is_the_states_own_name_only():
+    assert A.is_source_unknown("SOURCE UNKNOWN") and A.is_source_unknown("  Source Unknown ")
+    assert not A.is_source_unknown("UNKNOWN POINT SOURCE") and not A.is_source_unknown("SOURCE UNKNOWN (NPS)")
+    assert not A.is_source_unknown(None) and not A.is_source_unknown("")
+
+
+LAY = {"au_name": "Black Bayou", "cycle": 2026, "kind": "line"}
+MATCH = {"method": "geometry+name", "distance_m": 10}
+ECOLI = "ESCHERICHIA COLI (E. COLI)"
+
+
+def rec_of(rows, cycle=2018, au="TN001"):
+    """unit_record for one unit with these source rows (name, or (name, cause)) of one cycle."""
+    src = None if rows is None else [{"name": r if isinstance(r, str) else r[0],
+                                      "cause": ECOLI if isinstance(r, str) else r[1], "confirmed": False} for r in rows]
+    assess = {"_cycle": 2026, "pathogens": {ECOLI: {"parameter": ECOLI, "status": "Cause", "ir_category": "5",
+                                                    "first_listed": 2008, "uses": set(), "use_groups": set()}}}
+    return A.unit_record(("TDECWR", au), LAY, MATCH, assess, src, cycle, None)
+
+
+def test_a_unit_with_farming_sources_only():
+    u = rec_of(["AGRICULTURE", "RANGELAND GRAZING", "AGRICULTURE", ("AGRICULTURE", "FECAL COLIFORM"), "WATERFOWL"])
+    assert u["sewage_sources"] == []
+    assert u["farm_sources"] == [
+        {"name": "AGRICULTURE", "kind": "agriculture", "confirmed": False, "cause": ECOLI, "cycle": 2018},
+        {"name": "RANGELAND GRAZING", "kind": "grazing", "confirmed": False, "cause": ECOLI, "cycle": 2018},
+        {"name": "AGRICULTURE", "kind": "agriculture", "confirmed": False, "cause": "FECAL COLIFORM", "cycle": 2018}]
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (5, 2018, False, 2018)
+    assert A.summary([u])["farm_named"] == 1 and A.summary([u])["sewage_named"] == 0
+
+
+def test_a_unit_with_both_families_keeps_each_in_its_list():
+    u = rec_of(["SEPTIC SYSTEMS", "LIVESTOCK (GRAZING OR FEEDING OPERATIONS)", "SOURCE UNKNOWN"])
+    assert [s["kind"] for s in u["sewage_sources"]] == ["septic"]
+    assert [s["kind"] for s in u["farm_sources"]] == ["livestock"]
+    assert (u["source_rows"], u["sources_unknown"], u["sources_cycle"]) == (3, False, 2018)
+    assert {s["cycle"] for s in u["sewage_sources"] + u["farm_sources"]} == {2018}
+
+
+def test_a_unit_whose_rows_all_say_source_unknown():
+    u = rec_of(["SOURCE UNKNOWN", " source unknown", ("SOURCE UNKNOWN", "FECAL COLIFORM")])
+    assert (u["sewage_sources"], u["farm_sources"]) == ([], [])
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (3, 2018, True, None)
+    assert A.summary([u])["farm_named"] == 0
+
+
+def test_a_unit_whose_rows_name_neither_family():
+    u = rec_of(["WILDLIFE OTHER THAN WATERFOWL", "IMPACTS FROM LAND APPLICATION OF WASTES", "UNKNOWN POINT SOURCE",
+                "SOURCE UNKNOWN"])
+    assert (u["sewage_sources"], u["farm_sources"]) == ([], [])
+    assert (u["source_rows"], u["sources_unknown"], u["sources_cycle"]) == (4, False, None)
+
+
+def test_a_unit_with_no_rows_and_one_of_an_organization_absent_from_the_sources_file():
+    none = rec_of([])
+    assert (none["source_rows"], none["source_rows_cycle"], none["sources_unknown"]) == (0, 2018, False)
+    no_rows = rec_of(None)                         # the organization has rows, this unit none
+    assert (no_rows["source_rows"], no_rows["source_rows_cycle"], no_rows["sources_unknown"]) == (0, 2018, False)
+    absent = rec_of(None, cycle=None)              # the organization has no row in the file
+    assert (absent["source_rows"], absent["source_rows_cycle"], absent["sources_unknown"]) == (0, None, False)
+    assert absent["farm_sources"] == [] and absent["sources_cycle"] is None
+
+
+def test_units_sort_by_listing_then_sewage_then_farming_then_distance():
+    def u(au, listed, sewage, farm, d):
+        return {"au_id": au, "pathogens": [{"status": "Cause" if listed else "Meeting Criteria"}],
+                "sewage_sources": [{"kind": "cso"}] if sewage else [], "farm_sources": [{"kind": "crops"}] if farm else [],
+                "match": {"distance_m": d}}
+    units = [u("A", False, False, False, 1), u("B", False, False, True, 9), u("C", True, False, False, 2),
+             u("D", True, False, True, 8), u("E", True, True, False, 7), u("F", False, True, True, 3)]
+    assert [x["au_id"] for x in A.sort_units(units)] == ["E", "D", "C", "F", "B", "A"]
+    from export import assessments as XA
+    assert [x["au_id"] for x in XA.sort_units(units)] == ["E", "D", "C", "F", "B", "A"]
+
+
 # ---------------------------------------------------------------- the geometry gate
 
 LAT0, LON0 = 35.0, -90.0
@@ -1164,3 +1310,67 @@ def test_a_geometry_cache_that_could_not_be_fetched_is_kept(tmp_path, monkeypatc
 def test_the_weekly_run_honours_the_pause_switch(tmp_path, monkeypatch):
     TSW, r = _simulate(tmp_path, monkeypatch, paused=True)
     assert not r["failed"] and TSW.puts(tmp_path) == []
+
+
+# ---------------------------------------------------------------- farming sources through the build
+
+
+def test_farming_sources_and_the_row_count_come_from_the_organizations_latest_source_cycle(tmp_path, monkeypatch):
+    rows = SOURCE_ROWS + [
+        srow(2016, "TN001", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "AGRICULTURE"),          # an older cycle
+        srow(2016, "TN010", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "SOURCE UNKNOWN"),
+        srow(2018, "TN001", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "RANGELAND GRAZING", "Y"),
+        srow(2018, "TN001", "NUTRIENTS", "NITRATE", "CROP PRODUCTION (IRRIGATED)"),             # not a pathogen cause
+        srow(2018, "TN010", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "SOURCE UNKNOWN"),
+        srow(2018, "TN010", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "Source Unknown ")]
+    obj, epa, lines, out = run_world(tmp_path, monkeypatch, epa=FakeEPA(files=world_files(sources=rows)))
+    u = next(x for x in obj["waters"]["black-bayou-tn"]["units"] if x["au_id"] == "TN001")
+    assert u["farm_sources"] == [{"name": "RANGELAND GRAZING", "kind": "grazing", "confirmed": True,
+                                  "cause": "ESCHERICHIA COLI (E. COLI)", "cycle": 2018}]
+    assert [s["kind"] for s in u["sewage_sources"]] == ["sso"]
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (4, 2018, False, 2018)
+    lake = next(x for x in obj["waters"]["mill-lake-tn"]["units"] if x["au_id"] == "TN010")
+    assert (lake["source_rows"], lake["sources_unknown"], lake["farm_sources"], lake["sources_cycle"]) == (2, True, [],
+                                                                                                         None)
+    assert obj["waters"]["black-bayou-tn"]["summary"]["farm_named"] == 1
+    assert obj["states"]["TN"]["waters_farm_named"] == 2                       # the bayou's two records
+    assert any("2 with a farming source" in x for x in lines)
+    # the export keeps the build's order and counts
+    from export import assessments as XA
+    obj["built"] = "2026-11-21T00:00:00Z"
+    a = XA.public(obj, {"black-bayou-tn", "mill-lake-tn"}, now="2026-11-21T01:00:00Z")
+    s = XA.water_block(a, "black-bayou-tn")["summary"]
+    assert (s["farm_named"], s["farm_named_total"], s["sewage_named_total"]) == (1, 1, 1)
+    p = tmp_path / "out" / "assessments.csv"
+    XA.write_csv(p, a)
+    row = next(csv.DictReader(io.StringIO(p.read_text())))
+    assert list(row)[-4:] == ["farm_sources", "farm_kinds", "source_rows", "sources_unknown"]
+    assert (row["au_id"], row["farm_sources"], row["farm_kinds"], row["source_rows"], row["sources_unknown"]) == (
+        "TN001", "RANGELAND GRAZING", "grazing", "4", "false")
+
+
+def test_a_unit_of_an_organization_absent_from_the_sources_file(tmp_path, monkeypatch):
+    other = [{**srow(2020, "XX001", "PATHOGENS", "ESCHERICHIA COLI (E. COLI)", "AGRICULTURE"),
+              "ORGANIZATIONID": "OTHERORG"}]
+    obj, *_ = run_world(tmp_path, monkeypatch, epa=FakeEPA(files=world_files(sources=other)))
+    for w in obj["waters"].values():
+        for u in w["units"]:
+            assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"]) == (0, None, False)
+            assert u["farm_sources"] == [] and u["sewage_sources"] == [] and u["sources_cycle"] is None
+    assert obj["source"]["latest_cycles"]["sources"] == {"OTHERORG": 2020}
+
+
+def test_the_web_services_route_keeps_farming_sources_and_counts_its_rows(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+    answer = api_answer(2026)
+    answer["items"][0]["assessments"][0]["probableSources"] = [
+        {"sourceName": "AGRICULTURE", "associatedCauseNames": [{"causeName": "ESCHERICHIA COLI (E. COLI)"}]},
+        {"sourceName": "SOURCE UNKNOWN", "associatedCauseNames": [{"causeName": "ESCHERICHIA COLI (E. COLI)"}]},
+        {"sourceName": "MANURE RUNOFF", "associatedCauseNames": [{"causeName": "NITRATE"}]}]       # another cause
+    obj, epa, lines, out = run_world(tmp_path, monkeypatch, key=KEY, now=datetime(2026, 11, 21, 12, tzinfo=UTC),
+                                     epa=FakeEPA(api_answer=answer))
+    u = next(x for x in obj["waters"]["mill-lake-tn"]["units"] if x["au_id"] == "TN011")
+    assert u["from"] == "web services"
+    assert [(s["kind"], s["cycle"]) for s in u["farm_sources"]] == [("agriculture", 2026)]
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (2, 2026, False, 2026)
+    assert obj["waters"]["mill-lake-tn"]["summary"]["farm_named"] == 1
