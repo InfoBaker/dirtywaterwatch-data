@@ -259,7 +259,21 @@ BAD_FARM = {
     "source_rows a fraction": {"units": [unit(source_rows=1.5)]},
     "source_rows_cycle as text": {"units": [unit(source_rows_cycle="2024")]},
     "sources_unknown as text": {"units": [unit(sources_unknown="Y")]},
+    # a key that is present has its type: null is not a list, a count or true or false
+    "farm_sources null": {"units": [unit(farm_sources=None)]},
+    "source_rows null": {"units": [unit(source_rows=None)]},
+    "sources_unknown null": {"units": [unit(sources_unknown=None)]},
+    "source_rows_cycle a fraction": {"units": [unit(source_rows_cycle=2024.5)]},
 }
+
+
+def test_a_null_source_rows_cycle_is_valid_and_a_missing_key_keeps_the_cache_valid(tmp_path):
+    ok = unit("MA010", farm_sources=[], source_rows=0, source_rows_cycle=None, sources_unknown=False)
+    p = write_cache(tmp_path, {"test-river-ma": {"units": [ok, unit("MA011")]}})
+    st, a, out, rows = run_hook(tmp_path, p)
+    assert a["unavailable"] is None and rows == 2
+    for key in ("farm_sources", "source_rows", "source_rows_cycle", "sources_unknown"):
+        assert XA.unit_problem({k: v for k, v in ok.items() if k != key}) is None, key
 
 
 @pytest.mark.parametrize("bad", list(BAD_FARM), ids=list(BAD_FARM))

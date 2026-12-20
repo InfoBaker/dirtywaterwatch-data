@@ -82,7 +82,8 @@ def unit_problem(u) -> str | None:
     reads has its documented type: ids as text, years as integers, the size a finite number, the report addresses on
     How's My Waterway, `recreation`, `pathogens`, `sewage_sources`, `farm_sources` and `match` as documented,
     `source_rows` a count, `sources_unknown` true or false. The keys added with the farming sources (`farm_sources`,
-    `source_rows`, `source_rows_cycle`, `sources_unknown`) may be absent: a cache written before them stays valid."""
+    `source_rows`, `source_rows_cycle`, `sources_unknown`) may be absent: a cache written before them stays valid; when
+    present they have their types, null included (only `source_rows_cycle` may be null)."""
     if not isinstance(u, dict):
         return "a unit is not an object"
     for k in ("org_id", "au_id"):
@@ -119,7 +120,7 @@ def unit_problem(u) -> str | None:
                 return "a unit's pathogen fields do not have their types"
     for key, what in (("sewage_sources", "sewage"), ("farm_sources", "farming")):
         srcs = u.get(key)
-        if srcs is None:
+        if key not in u or (key == "sewage_sources" and srcs is None):     # farm_sources: null is not a list
             continue
         if not isinstance(srcs, list) or not all(isinstance(s, dict) for s in srcs):
             return f"a unit's {key} is not a list of objects"
@@ -127,10 +128,12 @@ def unit_problem(u) -> str | None:
             if (any(not _opt_str(s.get(k)) for k in SOURCE_TEXT) or not _opt_bool(s.get("confirmed"))
                     or not _opt_int(s.get("cycle"))):
                 return f"a unit's {what} source fields do not have their types"
+    # an absent key keeps a cache written before the farming sources valid; a present one has its type (null is not a
+    # count or true or false; source_rows_cycle may be null, checked with the years above)
     n = u.get("source_rows")
-    if n is not None and not (_opt_int(n) and n >= 0):
+    if "source_rows" in u and not (n is not None and _opt_int(n) and n >= 0):
         return "a unit's source_rows is not a count"
-    if not _opt_bool(u.get("sources_unknown")):
+    if "sources_unknown" in u and not isinstance(u["sources_unknown"], bool):
         return "a unit's sources_unknown is not true or false"
     m = u.get("match")
     if m is not None:
