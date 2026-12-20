@@ -201,6 +201,11 @@ the national files lack, filled from the web services, keeps its sewage and farm
 source carries the answer's cycle, as its sewage sources always have) and takes `source_rows`, `source_rows_cycle` and
 `sources_unknown` from the sources file like any other unit.
 
+A row of the sources file whose cycle is blank or cannot be read is never counted, but its organization is still in
+the file: when every row of an organization lacks a readable cycle, its units carry none of `source_rows`,
+`source_rows_cycle` and `sources_unknown` (the two download columns are empty), so nothing is said of its sources, and
+the run logs how many such organizations there are, by organization id.
+
 `sources_cycle` is set when a unit has a sewage or a farming source. A source the state names is its finding for the
 assessed stretch, never a report of a discharge, a status or a colour.
 
@@ -249,9 +254,12 @@ cycle-less address, which opens the state's latest assessment), `from` ("nationa
 unit is named by a station code and its location text was compared).
 
 **Facts by organization, unit and cycle.** A unit is identified by `org_id`, `au_id` and `cycle`. Its assessment is
-its organization's latest cycle in the assessments file. Its sewage and farming sources and its source-row count all
-come from one cycle, the organization's latest in the sources file (`source_rows_cycle`; `sources_cycle`, repeated on
-each source, when a source is kept); sources of different cycles are never mixed in one record, and when `sources_cycle` differs from `cycle` both are shown.
+its organization's latest cycle in the assessments file. For a unit from the national files, its sewage and farming
+sources and its source-row count all come from one cycle, the organization's latest in the sources file
+(`source_rows_cycle`; `sources_cycle`, repeated on each source, when a source is kept). A unit filled from the web
+services takes its source lists and `sources_cycle` from that answer's cycle (null when the answer gives none) and its
+`source_rows`, `source_rows_cycle` and `sources_unknown` from the sources file, so its two cycles can differ. Sources
+of different cycles are never mixed in one list, and when `sources_cycle` differs from `cycle` both are shown.
 
 **Audit list** (cache only, never exported). Per water, the units the geometry search found that the join did not
 take, with the reason: `name_mismatch` (along the water within 100 m, another name), `too_far` (same name, farther
