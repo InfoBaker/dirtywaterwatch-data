@@ -4,7 +4,8 @@ Each state assesses its waters under the Clean Water Act and reports to EPA whic
 uses, which do not, and what the state believes causes an impairment. This pipeline joins those assessments to the
 water records and publishes, per water, the units that match it: whether the state lists the unit as impaired by
 bacteria (the parameter group PATHOGENS: E. coli, enterococci, fecal coliform), the sewage and farming sources the
-state names for that impairment (and whether it names none or lists the source as unknown), the cycle year, the dates of the samples behind it and a link to the state's assessment.
+state names for that impairment (and whether it names none or lists the source as unknown), the cycle year, the dates
+of the samples behind it and a link to the state's assessment.
 
 **An assessment is not a current condition and never a status.** It is the state's finding on samples taken in past
 years. It changes no water's status, colour or reach; it is shown in its own block on a water's page, beside the
@@ -201,6 +202,16 @@ assessed stretch, never a report of a discharge, a status or a colour.
 **A cache written before these fields stays valid.** Its units have no `farm_sources`, `source_rows`,
 `source_rows_cycle` or `sources_unknown`; the export accepts it, publishes each block, the index and `meta.json`
 exactly as before (no `farm_named` in the summary), and writes the four new download columns empty.
+
+**Counts** (offline run on 2026-12-20 from the national files timestamped 2026-11-14 and the map layers as last edited
+2026-09-02, every live jurisdiction; read from the run's own file). Of 26,925 water records, 14,282 have a unit of their
+own state and 3,898 a unit with a pathogen listing; 964 have a unit with a sewage source named and 824 a unit with a
+farming source named (feeding 103, manure 16, livestock 189, grazing 283, cattle access 34, crops 156, agriculture
+379; a water can have several kinds). 781 have a pathogen-listed unit with a farming source, 280 of them with no
+sewage source on a listed unit. Of the listed units that name no sewage or farming source, the waters with one whose
+cycle holds no source row (`source_rows` 0): 1,796, most in the states that file no sources at all; with one whose rows
+all say "Source Unknown": 482. Farming unit-source pairs: agriculture 1,218, grazing 637, livestock 621, crops 354,
+feeding 203, cattle access 103, manure 20.
 
 ## Files
 
