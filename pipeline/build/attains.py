@@ -43,7 +43,9 @@ Writes data/build/attains/attains-waters.json (pipeline state, not in git):
 A unit's facts are keyed by organization, unit id and cycle: its assessment is its organization's latest cycle in the
 assessments file (`cycle`), its sewage and farming sources and its source-row count all come from one cycle, the
 organization's latest in the sources file (`source_rows_cycle`; `sources_cycle` when a source is kept, also on each
-source), never mixed. The audit list is for checking the join and is never exported.
+source), never mixed. A unit the national files lack, filled from the web services, takes its source lists and
+`sources_cycle` from that answer, and its source-row count, `source_rows_cycle` and `sources_unknown` from the sources
+file like any other unit. The audit list is for checking the join and is never exported.
 """
 from __future__ import annotations
 
@@ -1169,12 +1171,19 @@ def water_state(slug: str, w: dict) -> str:
 # ---------------------------------------------------------------- the units as published
 
 
+_SAME = object()
+
+
 def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | None, src_rows: list | None,
-                src_cycle: int | None, au_file: dict | None) -> dict:
+                src_cycle: int | None, au_file: dict | None, file_rows=_SAME, file_cycle=_SAME) -> dict:
     """UNIT (docs/attains.md): the layer's identity and link, the national files' assessment of the organization's
     latest cycle (else the layer's flags, marked "from": "layer"), the sewage and farming sources of its PATHOGENS
-    causes, and how many source rows those causes have in that one cycle (src_cycle) and whether all say "Source
-    Unknown". A name is sewage or farming, never both (sewage_kind is asked first).
+    causes, how many probable-source rows those causes have in EPA's national sources file and whether all say
+    "Source Unknown". A name is sewage or farming, never both (sewage_kind is asked first).
+    The source lists come from src_rows of src_cycle (the web-services answer for a unit filled from it, each source
+    carrying that answer's cycle). source_rows, source_rows_cycle and sources_unknown always describe EPA's national
+    sources file: file_rows of file_cycle (the organization's latest cycle there, None when it has no row in the
+    file); when not given they are src_rows and src_cycle.
     au_file is the assessment-units file's record of the unit's own cycle (unit_cycle), or None: water type, size and
     location come from the assessment or that record only, never from another cycle."""
     org, au = str(key[0]), str(key[1])
@@ -1225,8 +1234,12 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         (sources if kind else farm).append({"name": s.get("name"), "kind": kind or fkind,
                                             "confirmed": s.get("confirmed"), "cause": s.get("cause"),
                                             "cycle": src_cycle})
-    # every probable-source row of the one cycle for the PATHOGENS causes, whatever it names
-    n_rows = len(src_rows or [])
+    # every probable-source row of the sources file's one cycle for the PATHOGENS causes, whatever it names
+    if file_rows is _SAME:
+        file_rows = src_rows
+    if file_cycle is _SAME:
+        file_cycle = src_cycle
+    n_rows = len(file_rows or [])
     cycle = unit_cycle(lay, assess)
     return {
         "org_id": org, "org_name": a.get("org_name") or f.get("org_name") or None,
@@ -1242,8 +1255,8 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         "sewage_sources": sources,
         "farm_sources": farm,
         "source_rows": n_rows,
-        "source_rows_cycle": src_cycle,
-        "sources_unknown": n_rows > 0 and all(is_source_unknown(s.get("name")) for s in src_rows),
+        "source_rows_cycle": file_cycle,
+        "sources_unknown": n_rows > 0 and all(is_source_unknown(s.get("name")) for s in file_rows),
         "has_tmdl": has_tmdl,
         "sources_cycle": src_cycle if (sources or farm) else None,
         "report_url": (REPORT_URL.format(org=org, au=au) + (f"/{cycle}" if cycle else "")),
@@ -1613,6 +1626,8 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
             a = {**a, "_cycle": a_org_max[org]}
         sc = s_org_max.get(org)
         srcs = sources.get(key + (sc,)) if sc else None
+        # the sources file's rows and cycle stay the count's whatever fills the assessment
+        file_srcs, file_sc = srcs, sc
         if a is None and api_used < API_MAX_CALLS and api_key:
             api_used += 1
             newest = max((c for c in (_int(lay.get("cycle")), a_org_max.get(org), sc) if c), default=None)
@@ -1623,7 +1638,7 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
                 srcs, sc = got.pop("_sources", None), got.get("_cycle")
         if a is None:
             from_layer += 1
-        units_out[key] = (lay, a, srcs, sc)
+        units_out[key] = (lay, a, srcs, sc, file_srcs, file_sc)
     log(f"attains: {len(units_out) - from_layer:,} units from the national files, {from_layer:,} from the layers "
         f"only{f', {api_used} web-service lookups' if api_used else ''}")
     # a unit taken by more than one water is kept on each; the audit names the others
@@ -1647,9 +1662,10 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
                 best[key] = m
         recs = []
         for key, m in best.items():
-            lay, a, srcs, sc = units_out[key]
+            lay, a, srcs, sc, file_srcs, file_sc = units_out[key]
             cyc = unit_cycle(lay, a)
-            rec = unit_record(key, lay, m, a, srcs, sc, au_file.get(key + (cyc,)) if cyc else None)
+            rec = unit_record(key, lay, m, a, srcs, sc, au_file.get(key + (cyc,)) if cyc else None,
+                              file_rows=file_srcs, file_cycle=file_sc)
             recs.append(scrub_unit(rec, scrub))
         recs = sort_units(recs)
         waters_out[slug] = {"units": recs, "summary": summary(recs)}

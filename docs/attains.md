@@ -190,11 +190,16 @@ Three more fields say what the state's report holds for the unit when it names n
 - `source_rows`: how many probable-source rows the same cycle holds for the unit's PATHOGENS causes, whatever they
   name (sewage, farming or anything else); 0 when there are none, and 0 for a unit whose organization has no row in
   the sources file.
-- `source_rows_cycle`: that cycle, the organization's latest in the sources file (for a unit filled from the web
-  services, the cycle of that answer); null when the organization has no row in the file.
+- `source_rows_cycle`: that cycle, the organization's latest in the sources file; null when the organization has no
+  row in the file.
 - `sources_unknown`: true when `source_rows` is above 0 and every one of those rows is named exactly "Source Unknown"
   (trimmed, any case). "Source Unknown" is the largest name in the file (34,648 PATHOGENS rows); "Unknown Point
   Source" (203) is another name and does not count.
+
+These three fields always describe EPA's national sources file, whatever route filled the unit's assessment. A unit
+the national files lack, filled from the web services, keeps its sewage and farming sources from that answer (each
+source carries the answer's cycle, as its sewage sources always have) and takes `source_rows`, `source_rows_cycle` and
+`sources_unknown` from the sources file like any other unit.
 
 `sources_cycle` is set when a unit has a sewage or a farming source. A source the state names is its finding for the
 assessed stretch, never a report of a discharge, a status or a colour.

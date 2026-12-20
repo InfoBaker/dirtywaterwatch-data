@@ -1360,17 +1360,89 @@ def test_a_unit_of_an_organization_absent_from_the_sources_file(tmp_path, monkey
     assert obj["source"]["latest_cycles"]["sources"] == {"OTHERORG": 2020}
 
 
-def test_the_web_services_route_keeps_farming_sources_and_counts_its_rows(tmp_path, monkeypatch):
-    from datetime import UTC, datetime
+def main_rule(src_rows, src_cycle):
+    """The sewage sources and sources_cycle as main's unit_record made them before the farming sources (its loop
+    copied here unchanged in substance), so a web-services unit can be built with main's rule and compared."""
+    sources, seen = [], set()
+    for s in src_rows or []:
+        kind = A.sewage_kind(s.get("name"))
+        if not kind:
+            continue
+        k = (s.get("name"), s.get("cause"))
+        if k in seen:
+            continue
+        seen.add(k)
+        sources.append({"name": s.get("name"), "kind": kind, "confirmed": s.get("confirmed"), "cause": s.get("cause"),
+                        "cycle": src_cycle})
+    return sources, (src_cycle if sources else None)
+
+
+def web_answer(cycle):
+    """TN011's web-services answer of that cycle (None: an answer that gives no cycle) naming sewage, farming, Source
+    Unknown and a farming source tied to another cause."""
     answer = api_answer(2026)
+    if cycle is None:
+        answer["items"][0]["reportingCycleText"] = ""
     answer["items"][0]["assessments"][0]["probableSources"] = [
-        {"sourceName": "AGRICULTURE", "associatedCauseNames": [{"causeName": "ESCHERICHIA COLI (E. COLI)"}]},
-        {"sourceName": "SOURCE UNKNOWN", "associatedCauseNames": [{"causeName": "ESCHERICHIA COLI (E. COLI)"}]},
+        {"sourceName": "SEPTIC SYSTEMS", "sourceConfirmedIndicator": "Y",
+         "associatedCauseNames": [{"causeName": ECOLI}]},
+        {"sourceName": "AGRICULTURE", "associatedCauseNames": [{"causeName": ECOLI}]},
+        {"sourceName": "SOURCE UNKNOWN", "associatedCauseNames": [{"causeName": ECOLI}]},
         {"sourceName": "MANURE RUNOFF", "associatedCauseNames": [{"causeName": "NITRATE"}]}]       # another cause
+    return answer
+
+
+# TN011 in the sources file: one PATHOGENS row of the organization's latest cycle (2018), one of an older cycle
+TN011_ROWS = [srow(2016, "TN011", "PATHOGENS", ECOLI, "RANGELAND GRAZING"),
+              srow(2018, "TN011", "PATHOGENS", ECOLI, "SOURCE UNKNOWN")]
+
+
+def web_unit(tmp_path, monkeypatch, cycle, sources):
+    from datetime import UTC, datetime
     obj, epa, lines, out = run_world(tmp_path, monkeypatch, key=KEY, now=datetime(2026, 11, 21, 12, tzinfo=UTC),
-                                     epa=FakeEPA(api_answer=answer))
+                                     epa=FakeEPA(api_answer=web_answer(cycle), files=world_files(sources=sources)))
     u = next(x for x in obj["waters"]["mill-lake-tn"]["units"] if x["au_id"] == "TN011")
     assert u["from"] == "web services"
-    assert [(s["kind"], s["cycle"]) for s in u["farm_sources"]] == [("agriculture", 2026)]
-    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (2, 2026, False, 2026)
+    return obj, u
+
+
+@pytest.mark.parametrize("cycle", [2026, None])
+def test_the_web_services_route_keeps_its_source_lists_and_takes_the_row_count_from_the_sources_file(
+        tmp_path, monkeypatch, cycle):
+    obj, u = web_unit(tmp_path, monkeypatch, cycle, SOURCE_ROWS + TN011_ROWS)
+    # the source lists come from the answer, each source with the answer's cycle (None when it gives none)
+    assert u["sewage_sources"] == [{"name": "SEPTIC SYSTEMS", "kind": "septic", "confirmed": True, "cause": ECOLI,
+                                    "cycle": cycle}]
+    assert u["farm_sources"] == [{"name": "AGRICULTURE", "kind": "agriculture", "confirmed": None, "cause": ECOLI,
+                                  "cycle": cycle}]
+    assert u["sources_cycle"] == cycle
+    # the three fields describe EPA's national sources file: the organization's latest cycle there (2018)
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"]) == (1, 2018, True)
     assert obj["waters"]["mill-lake-tn"]["summary"]["farm_named"] == 1
+
+
+@pytest.mark.parametrize("cycle", [2026, None])
+def test_a_web_services_unit_of_an_organization_absent_from_the_sources_file(tmp_path, monkeypatch, cycle):
+    other = [{**srow(2020, "XX001", "PATHOGENS", ECOLI, "AGRICULTURE"), "ORGANIZATIONID": "OTHERORG"}]
+    obj, u = web_unit(tmp_path, monkeypatch, cycle, other)
+    assert [(s["name"], s["cycle"]) for s in u["sewage_sources"]] == [("SEPTIC SYSTEMS", cycle)]
+    assert u["farm_sources"] == [{"name": "AGRICULTURE", "kind": "agriculture", "confirmed": None, "cause": ECOLI,
+                                  "cycle": cycle}]
+    assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"]) == (0, None, False)
+
+
+@pytest.mark.parametrize("cycle", [2026, None])
+@pytest.mark.parametrize("sources", ["file", "absent"])
+def test_a_web_services_units_sewage_sources_and_cycle_are_as_main_made_them(tmp_path, monkeypatch, cycle, sources):
+    rows = SOURCE_ROWS + TN011_ROWS if sources == "file" else []
+    obj, u = web_unit(tmp_path, monkeypatch, cycle, rows)
+    answer = A.parse_api(web_answer(cycle), "TN011", {ECOLI})
+    assert answer["_cycle"] == cycle
+    assert (u["sewage_sources"], u["sources_cycle"]) == main_rule(answer["_sources"], answer["_cycle"])
+    # a national-files unit too: its file rows of the organization's latest cycle
+    if sources == "file":
+        t = next(x for x in obj["waters"]["black-bayou-tn"]["units"] if x["au_id"] == "TN001")
+        file_rows = [{"name": r["SOURCENAME"], "cause": r["CAUSENAME"], "confirmed": False} for r in SOURCE_ROWS
+                     if r["ASSESSMENTUNITID"] == "TN001" and r["REPORTINGCYCLE"] == "2018"
+                     and r["PARAMETERGROUP"] == "PATHOGENS"]
+        assert (t["sewage_sources"], t["sources_cycle"]) == main_rule(file_rows, 2018)
