@@ -45,7 +45,9 @@ assessments file (`cycle`), its sewage and farming sources and its source-row co
 organization's latest in the sources file (`source_rows_cycle`; `sources_cycle` when a source is kept, also on each
 source), never mixed. A unit the national files lack, filled from the web services, takes its source lists and
 `sources_cycle` from that answer, and its source-row count, `source_rows_cycle` and `sources_unknown` from the sources
-file like any other unit. The audit list is for checking the join and is never exported.
+file like any other unit. A row of the sources file whose cycle cannot be read is never counted; an organization whose
+rows all lack a readable cycle gives its units none of `source_rows`, `source_rows_cycle` and `sources_unknown`.
+The audit list is for checking the join and is never exported.
 """
 from __future__ import annotations
 
@@ -701,16 +703,20 @@ def read_assessments(path: Path, wanted: set[tuple[str, str]]) -> tuple[dict, di
     return units, org_max, pathogen_names
 
 
-def read_sources(path: Path, wanted: set[tuple[str, str]], pathogen_names: set[str]) -> tuple[dict, dict]:
+def read_sources(path: Path, wanted: set[tuple[str, str]], pathogen_names: set[str]) -> tuple[dict, dict, set]:
     """(per (org, au, cycle) the probable sources of its PATHOGENS causes, the latest cycle of every organization in
-    the sources file)."""
+    the sources file, every organization with any row in the file). A row whose cycle cannot be read is never
+    counted, but its organization is recorded as present: an organization whose rows all lack a usable cycle is
+    in the third and not in the second."""
     org_max: dict[str, int] = {}
+    orgs: set[str] = set()
     out: dict[tuple, list] = defaultdict(list)
     g = None
     for header, row in csv_rows(path, "sources"):
         if g is None:
             _, g = getter(header)
         org, cyc = g(row, "organizationId"), _int(g(row, "reportingCycle"))
+        orgs.add(org)
         if cyc is not None and cyc > org_max.get(org, 0):
             org_max[org] = cyc
         key = (org, g(row, "assessmentUnitId"))
@@ -721,7 +727,7 @@ def read_sources(path: Path, wanted: set[tuple[str, str]], pathogen_names: set[s
             continue
         out[key + (cyc,)].append({"name": g(row, "sourceName"), "cause": cause or None,
                                   "confirmed": _yn(g(row, "confirmed"))})
-    return dict(out), org_max
+    return dict(out), org_max, orgs
 
 
 def read_units(path: Path, wanted: set[tuple[str, str]]) -> dict:
@@ -1175,7 +1181,8 @@ _SAME = object()
 
 
 def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | None, src_rows: list | None,
-                src_cycle: int | None, au_file: dict | None, file_rows=_SAME, file_cycle=_SAME) -> dict:
+                src_cycle: int | None, au_file: dict | None, file_rows=_SAME, file_cycle=_SAME,
+                file_unreadable: bool = False) -> dict:
     """UNIT (docs/attains.md): the layer's identity and link, the national files' assessment of the organization's
     latest cycle (else the layer's flags, marked "from": "layer"), the sewage and farming sources of its PATHOGENS
     causes, how many probable-source rows those causes have in EPA's national sources file and whether all say
@@ -1183,7 +1190,8 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
     The source lists come from src_rows of src_cycle (the web-services answer for a unit filled from it, each source
     carrying that answer's cycle). source_rows, source_rows_cycle and sources_unknown always describe EPA's national
     sources file: file_rows of file_cycle (the organization's latest cycle there, None when it has no row in the
-    file); when not given they are src_rows and src_cycle.
+    file); when not given they are src_rows and src_cycle. file_unreadable: the organization has rows in the sources
+    file and none with a cycle that can be read; the three keys are then left out, so nothing is said of its sources.
     au_file is the assessment-units file's record of the unit's own cycle (unit_cycle), or None: water type, size and
     location come from the assessment or that record only, never from another cycle."""
     org, au = str(key[0]), str(key[1])
@@ -1241,7 +1249,7 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         file_cycle = src_cycle
     n_rows = len(file_rows or [])
     cycle = unit_cycle(lay, assess)
-    return {
+    rec = {
         "org_id": org, "org_name": a.get("org_name") or f.get("org_name") or None,
         "state": a.get("state") or f.get("state") or lay.get("state"),
         "au_id": au, "au_name": _text_or_none(lay.get("au_name")) or a.get("au_name") or f.get("au_name"),
@@ -1265,6 +1273,10 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         "match": {"method": match["method"], "distance_m": match["distance_m"], "geometry": lay.get("kind"),
                   **({"name_from": match["name_from"]} if match.get("name_from") else {})},
     }
+    if file_unreadable:
+        for k in ("source_rows", "source_rows_cycle", "sources_unknown"):
+            del rec[k]
+    return rec
 
 
 def unit_cycle(lay: dict, assess: dict | None) -> int | None:
@@ -1610,8 +1622,13 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
     assessments, a_org_max, pathogen_names = read_assessments(paths["assessments"], wanted)
     log(f"attains: assessments read ({len(assessments):,} unit-cycles kept, {time.monotonic() - t1:.0f} s)")
     t1 = time.monotonic()
-    sources, s_org_max = read_sources(paths["sources"], wanted, pathogen_names)
+    sources, s_org_max, s_orgs = read_sources(paths["sources"], wanted, pathogen_names)
     log(f"attains: sources read ({len(sources):,} unit-cycles kept, {time.monotonic() - t1:.0f} s)")
+    # organizations whose every row in the sources file lacks a usable cycle: nothing is said of their sources
+    s_unreadable = s_orgs - set(s_org_max)
+    if s_unreadable:
+        log(f"attains: organizations with no readable cycle in the sources file: {len(s_unreadable):,} "
+            f"({', '.join(sorted(s_unreadable))}); their units carry no source-row count")
     t1 = time.monotonic()
     au_file = read_units(paths["assessmentUnits"], wanted)
     log(f"attains: assessment units read ({len(au_file):,} kept, {time.monotonic() - t1:.0f} s)")
@@ -1665,7 +1682,7 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
             lay, a, srcs, sc, file_srcs, file_sc = units_out[key]
             cyc = unit_cycle(lay, a)
             rec = unit_record(key, lay, m, a, srcs, sc, au_file.get(key + (cyc,)) if cyc else None,
-                              file_rows=file_srcs, file_cycle=file_sc)
+                              file_rows=file_srcs, file_cycle=file_sc, file_unreadable=key[0] in s_unreadable)
             recs.append(scrub_unit(rec, scrub))
         recs = sort_units(recs)
         waters_out[slug] = {"units": recs, "summary": summary(recs)}

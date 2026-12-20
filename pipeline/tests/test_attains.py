@@ -1416,6 +1416,49 @@ def test_a_unit_of_an_organization_absent_from_the_sources_file(tmp_path, monkey
     assert obj["source"]["latest_cycles"]["sources"] == {"OTHERORG": 2020}
 
 
+@pytest.mark.parametrize("case", ["blank_only", "blank_and_2022", "no_row"])
+def test_a_source_row_whose_cycle_cannot_be_read(tmp_path, monkeypatch, case):
+    """A row with a blank cycle is never counted, but its organization is in the file: an organization whose rows all
+    lack a usable cycle says nothing of its sources (the three keys absent); one with a readable cycle as well counts
+    that cycle only; only an organization with no row at all gets 0, null and false."""
+    blank = {**srow(2018, "TN001", "PATHOGENS", ECOLI, "AGRICULTURE"), "REPORTINGCYCLE": ""}
+    other = [{**srow(2020, "XX001", "PATHOGENS", ECOLI, "AGRICULTURE"), "ORGANIZATIONID": "OTHERORG"}]
+    rows = {"blank_only": [blank] + other,
+            "blank_and_2022": [blank, srow(2022, "TN001", "PATHOGENS", ECOLI, "SOURCE UNKNOWN")] + other,
+            "no_row": other}[case]
+    lines = []
+    obj, *_ = run_world(tmp_path, monkeypatch, epa=FakeEPA(files=world_files(sources=rows)), log=lines)
+    units = [u for w in obj["waters"].values() for u in w["units"]]
+    assert units
+    keys = ("source_rows", "source_rows_cycle", "sources_unknown")
+    noted = [x for x in lines if "no readable cycle" in x]
+    for u in units:
+        assert u["farm_sources"] == [] and u["sources_cycle"] is None
+        if case == "blank_only":
+            assert not any(k in u for k in keys)
+        elif case == "blank_and_2022":
+            expect = (1, 2022, True) if u["au_id"] == "TN001" else (0, 2022, False)
+            assert tuple(u[k] for k in keys) == expect
+        else:
+            assert tuple(u[k] for k in keys) == (0, None, False)
+    if case == "blank_only":
+        assert noted == ["attains: organizations with no readable cycle in the sources file: 1 (TDECWR); their units "
+                         "carry no source-row count"]
+    else:
+        assert noted == []
+    # the export accepts a unit with farm_sources present and the three count keys absent, and writes them empty
+    from export import assessments as XA
+    obj["built"] = "2026-11-21T00:00:00Z"
+    assert XA.cache_problem(obj) is None
+    a = XA.public(obj, set(obj["waters"]), now="2026-11-21T01:00:00Z")
+    assert not a["unavailable"]
+    p = tmp_path / "out" / "assessments.csv"
+    XA.write_csv(p, a)
+    row = next(r for r in csv.DictReader(io.StringIO(p.read_text())) if r["au_id"] == "TN001")
+    assert (row["source_rows"], row["sources_unknown"]) == (
+        {"blank_only": ("", ""), "blank_and_2022": ("1", "true"), "no_row": ("0", "false")}[case])
+
+
 def main_rule(src_rows, src_cycle):
     """The sewage sources and sources_cycle as main's unit_record made them before the farming sources (its loop
     copied here unchanged in substance), so a web-services unit can be built with main's rule and compared."""
