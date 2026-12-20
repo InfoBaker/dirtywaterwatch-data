@@ -87,8 +87,8 @@ newest reporting cycle is read. A probable source counts only with an associated
 5. **Output.** `data/build/attains/attains-waters.json` (below). A state whose geometry could not be fetched stops
    the run before anything is written: a partial file never replaces a whole one. Every free-text string written
    (unit and organization names, location text, recreation uses, source and cause names, the audit list's names)
-   passes through the pipeline's free-text scrub (`common.scrub_text`: e-mail addresses, phone numbers, staff names
-   after a title, a resident's house number); the matching reads the text before it. The file is checked against the
+   passes through `common.scrub_text`, which keeps public-record text as the source wrote it; removals made on
+   request are applied at export. The file is checked against the
    form the export reads (`export/assessments.py` `cache_problem`) before it is written. The command line prints
    any failure (a request, a zip, a CSV, the disk) through the pipeline's `error_text`, never in the failure's own
    words, and exits 1.
@@ -289,10 +289,11 @@ units has the finding, those past the cap of 25 included), `waters_capped` (bloc
 keys may be absent). A cache that is missing, unreadable, of another form in any part, or built more than 30
 days before the export leaves every `assessment` null and says why (naming the part, never a value) in the log and in
 `unavailable`; it never fails the export. Every free-text string of a published unit passes through
-`common.scrub_text` and the export's redactor (`Redactor.note`, the pass the records' free text takes: names marked
-as a person, the owner's blocklist) before the water pages, `assessments.json` and the download are written. A slug the cache knows
-under an older name is written under the record's own slug. The report CSV downloads are unchanged. `assessments.json`
-is in the export's public payloads, so the blocklist self-check reads it with `waters/*.json`. The code is
+`common.scrub_text` and the export's `PublicRecords.note`, both of which keep the text as EPA and the state wrote it,
+before the water pages, `assessments.json` and the download are written. A slug the cache knows
+under an older name is written under the record's own slug. The report CSV downloads are unchanged. The removal list,
+built from requests to remove a record, is applied at the end of the export to every published file, `assessments.json`,
+`waters/*.json` and `csv/assessments.csv` included. The code is
 `pipeline/export/assessments.py`; `export/build.py` only calls it.
 
 **Download.** `out/csv/assessments.csv`, served by the site as `https://dirtywaterwatch.org/csv/assessments.csv`: one
