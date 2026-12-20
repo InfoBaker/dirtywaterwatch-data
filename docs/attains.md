@@ -3,8 +3,8 @@
 Each state assesses its waters under the Clean Water Act and reports to EPA which assessment units support their
 uses, which do not, and what the state believes causes an impairment. This pipeline joins those assessments to the
 water records and publishes, per water, the units that match it: whether the state lists the unit as impaired by
-bacteria (the parameter group PATHOGENS: E. coli, enterococci, fecal coliform), the sewage sources the state names
-for that impairment, the cycle year, the dates of the samples behind it and a link to the state's assessment.
+bacteria (the parameter group PATHOGENS: E. coli, enterococci, fecal coliform), the sewage and farming sources the
+state names for that impairment (and whether it names none or lists the source as unknown), the cycle year, the dates of the samples behind it and a link to the state's assessment.
 
 **An assessment is not a current condition and never a status.** It is the state's finding on samples taken in past
 years. It changes no water's status, colour or reach; it is shown in its own block on a water's page, beside the
@@ -146,7 +146,7 @@ a lake, pond or reservoir's outline (buffered 100 m), never along a river.
 
 The match is recorded as `method` (`geometry+name` or `geometry_inside`) and `distance_m`. A water can match many
 units (a river runs through many) and a unit several waters (a river record in two states, a lake and its arm); all
-are kept, sorted with a pathogen listing first, then a sewage source, then distance.
+are kept, sorted with a pathogen listing first, then a sewage source, then a farming source, then distance.
 
 ## Sewage sources
 
@@ -160,6 +160,48 @@ Density Area)", municipal separate storm sewer systems (MS4) and other stormwate
 "Unspecified Domestic Waste" (3,799 pathogen source rows nationally), "Marina/Boating Pumpout Releases" (154) and the
 non-point wet-weather category. Each kept source carries its own cycle (`cycle`).
 
+## Farming sources
+
+The farming sources a state names for the same PATHOGENS causes are kept beside the sewage sources, from the same
+cycle, in `farm_sources` with the same fields (`name` as the state filed it, `kind`, `confirmed`, `cause`, `cycle`).
+A name is given a kind only by what it says, and a name is sewage or farming, never both. The kinds, in this order
+(the first that matches), with the PATHOGENS source rows in each organization's latest cycle of the national sources
+file listed 2026-11-14:
+
+| Kind | Names |
+|---|---|
+| `feeding` | Animal Feeding Operations (NPS) 269; Confined Animal Feeding Operations - CAFOs (Point Source) 262; Confined Animal Feeding Operations (NPS) 135; any other name with "Animal Feeding Operations"; Dairies 19 (and "Dairies (...)"); Animal Holding/Management Areas 18 (and "Off-farm Animal Holding/Management Area"); Auction Barns 1 |
+| `manure` | Manure Runoff 72; Manure Lagoons |
+| `livestock` | Livestock (Grazing or Feeding Operations) 2,413 |
+| `grazing` | Grazing in Riparian or Shoreline Zones 2,002; Rangeland Grazing 445; Managed Pasture Grazing 235; any other name with the word "Grazing" |
+| `cattle_access` | Unrestricted Cattle Access 480 |
+| `crops` | Crop Production (Crop Land or Dry Land) 514; Crop Production with Subsurface Drainage 385; Crop Production (Non-irrigated) 373; Crop Production (Irrigated) 66; Specialty Crop Production 10; any name with "Crop Production" |
+| `agriculture` | exactly "Agriculture" 16,427 |
+
+Not counted, because the name does not say farming or says something else: Impacts from Land Application of Wastes
+(2,264 rows; the name does not say whose wastes), Discharges from Biosolids (Sludge) Storage, Application or Disposal
+(27), Aquaculture (Permitted) (11) and (Not Permitted) (2), Animal Shows and Racetracks (5), Agricultural Water
+Diversion (4), Wildlife Other than Waterfowl (1,955), Waterfowl (1,191), Wastes from Pets (1,261), Non-Point Source
+(6,059) and Rural (Residential Areas) (3,980).
+
+Three more fields say what the state's report holds for the unit when it names no sewage or farming source:
+
+- `source_rows`: how many probable-source rows the same cycle holds for the unit's PATHOGENS causes, whatever they
+  name (sewage, farming or anything else); 0 when there are none, and 0 for a unit whose organization has no row in
+  the sources file.
+- `source_rows_cycle`: that cycle, the organization's latest in the sources file (for a unit filled from the web
+  services, the cycle of that answer); null when the organization has no row in the file.
+- `sources_unknown`: true when `source_rows` is above 0 and every one of those rows is named exactly "Source Unknown"
+  (trimmed, any case). "Source Unknown" is the largest name in the file (34,648 PATHOGENS rows); "Unknown Point
+  Source" (203) is another name and does not count.
+
+`sources_cycle` is set when a unit has a sewage or a farming source. A source the state names is its finding for the
+assessed stretch, never a report of a discharge, a status or a colour.
+
+**A cache written before these fields stays valid.** Its units have no `farm_sources`, `source_rows`,
+`source_rows_cycle` or `sources_unknown`; the export accepts it, publishes each block, the index and `meta.json`
+exactly as before (no `farm_named` in the summary), and writes the four new download columns empty.
+
 ## Files
 
 **`data/build/attains/attains-waters.json`** (pipeline state; R2 `state/attains.tar.gz`; never in git):
@@ -167,7 +209,8 @@ non-point wet-weather category. Each kept source carries its own cycle (`cycle`)
     {"built", "source": {"name", "files": [{"name", "url", "timestamp", "bytes", "rows"}],
                          "layers": {"url", "data_last_edited"}, "fetched_at", "geometry_fetched": {ST: time},
                          "latest_cycles": {"assessments": {org: cycle}, "sources": {org: cycle}}},
-     "states": {ST: {"units", "waters", "waters_with_units", "waters_pathogen_listed", "waters_sewage_named"}},
+     "states": {ST: {"units", "waters", "waters_with_units", "waters_pathogen_listed", "waters_sewage_named",
+                     "waters_farm_named"}},
      "waters": {slug: {"units": [UNIT], "summary": SUMMARY}},
      "audit": {slug: [{"org_id", "au_id", "au_name", "reason", "distance_m", "kept"?, "others"?}]}}
 
@@ -181,7 +224,8 @@ cycle), `recreation`
 (`parameter`, `status` as given: "Cause", "Meeting Criteria", "Insufficient Information", "Observed effect", "Removed";
 `ir_category`; `first_listed`; `delisted` when true; `uses` and `use_groups`, the uses the file assesses the parameter
 against, left out when it ties it to none), `sewage_sources` (`name`, `kind`, `confirmed`, `cause`, `cycle`),
-`sources_cycle` (the one cycle all its sources come from, else null), `has_tmdl` (a pathogen parameter in category 4A
+`farm_sources` (the same fields), `source_rows`, `source_rows_cycle`, `sources_unknown` (Farming sources, above),
+`sources_cycle` (the one cycle all its sewage and farming sources come from, else null), `has_tmdl` (a pathogen parameter in category 4A
 or tied to a TMDL), `report_url` (the cycle-pinned How's My Waterway address, the citation), `latest_url` (the
 cycle-less address, which opens the state's latest assessment), `from` ("national files", "web services" or
 "layer") and `match`
@@ -189,9 +233,9 @@ cycle-less address, which opens the state's latest assessment), `from` ("nationa
 unit is named by a station code and its location text was compared).
 
 **Facts by organization, unit and cycle.** A unit is identified by `org_id`, `au_id` and `cycle`. Its assessment is
-its organization's latest cycle in the assessments file. Its sewage sources all come from one cycle, the organization's
-latest in the sources file (`sources_cycle`, repeated on each source); sources of different cycles are never mixed in
-one record, and when `sources_cycle` differs from `cycle` both are shown.
+its organization's latest cycle in the assessments file. Its sewage and farming sources and its source-row count all
+come from one cycle, the organization's latest in the sources file (`source_rows_cycle`; `sources_cycle`, repeated on
+each source, when a source is kept); sources of different cycles are never mixed in one record, and when `sources_cycle` differs from `cycle` both are shown.
 
 **Audit list** (cache only, never exported). Per water, the units the geometry search found that the join did not
 take, with the reason: `name_mismatch` (along the water within 100 m, another name), `too_far` (same name, farther
@@ -203,20 +247,22 @@ than one water, `ambiguous_multi_water` with `kept: true` and the `others`. A un
 not lie along the water is not listed.
 
 SUMMARY: `units`, `pathogen_listed` (units with a PATHOGENS parameter in status "Cause"), `sewage_named` (units with a
-sewage source), `latest_cycle`, `states`.
+sewage source), `farm_named` (units with a farming source), `latest_cycle`, `states`.
 
 **Export.** `out/waters/<slug>.json` carries `assessment`: `{"source", "units", "summary"}` for a tracked water with
 units, else null; its `source` is the citation (`name`, `files`, `layers`, `fetched_at`). It carries at most 25 units,
-a pathogen listing first, then a sewage source named, then distance; its `summary` counts what it carries (`units`,
-`pathogen_listed`, `sewage_named`, `latest_cycle`, `states`) and, before the cap, `units_total`,
-`pathogen_listed_total` and `sewage_named_total`. The cache and the download keep every unit. `out/assessments.json` is
+a pathogen listing first, then a sewage source named, then a farming source named, then distance; its `summary` counts
+what it carries (`units`, `pathogen_listed`, `sewage_named`, `farm_named`, `latest_cycle`, `states`) and, before the
+cap, `units_total`, `pathogen_listed_total`, `sewage_named_total` and `farm_named_total` (the two farming counts only
+when the cache's units carry `farm_sources`). The cache and the download keep every unit. `out/assessments.json` is
 `{"built", "source", "waters": {slug: SUMMARY}}` with the whole source block (the latest cycle of each organization in
 each file, the geometry fetch time of each state) once. `out/meta.json` carries
 `assessments`: `waters_with_units`, `waters_pathogen_listed` and `waters_sewage_named` (a water counts when any of its
 units has the finding, those past the cap of 25 included), `waters_capped` (blocks cut to 25 units), `built` and
 `unavailable` (why nothing is shown, else null). The whole cache is checked before anything is exported
-(`cache_problem`: every water and unit, `recreation`, `pathogens`, `sewage_sources`, `match` and the source block, by
-the types documented above). A cache that is missing, unreadable, of another form in any part, or built more than 30
+(`cache_problem`: every water and unit, `recreation`, `pathogens`, `sewage_sources`, `farm_sources`, `source_rows`,
+`source_rows_cycle`, `sources_unknown`, `match` and the source block, by the types documented above; the four farming
+keys may be absent). A cache that is missing, unreadable, of another form in any part, or built more than 30
 days before the export leaves every `assessment` null and says why (naming the part, never a value) in the log and in
 `unavailable`; it never fails the export. Every free-text string of a published unit passes through
 `common.scrub_text` and the export's redactor (`Redactor.note`, the pass the records' free text takes: names marked
@@ -233,7 +279,9 @@ begins with `=`, `+`, `-` or `@`). Columns: `water_slug`, `water`, `org_id`, `or
 `monitoring_start`, `monitoring_end`, `assessment_date`, `pathogen_parameters`, `pathogen_statuses` and
 `pathogen_ir_categories` (in the same order), `pathogen_listed` and `has_tmdl` (`true`/`false`), `sewage_sources`
 and `sewage_kinds` (in the same order), `sources_cycle`, `report_url`, `latest_url`, `match_method`,
-`match_distance_m`, `assessment_from`. No file when no water has a unit (a missing or stale cache). The site's
+`match_distance_m`, `assessment_from`, then `farm_sources` and `farm_kinds` (in the same order), `source_rows` and
+`sources_unknown` (`true`/`false`; the four empty for a unit of a cache written before them). No file when no water has
+a unit (a missing or stale cache). The site's
 `docs/data-downloads.md` should list it with these columns.
 
 ## Counts from the first run
