@@ -449,19 +449,24 @@ def test_the_join_keeps_the_latest_cycle_the_pathogen_listing_and_the_sewage_sou
     assert u["latest_url"] == "https://mywaterway.epa.gov/waterbody-report/TDECWR/TN001"
     # keyed by organization, unit and cycle: the 2026 assessment, its sources from the 2018 cycle only, never mixed
     assert u["sources_cycle"] == 2018 and {s_["cycle"] for s_ in u["sewage_sources"]} == {2018}
+    # every source row of that cycle for the pathogen causes is counted, stormwater included; none is farming
+    assert (u["farm_sources"], u["source_rows"], u["source_rows_cycle"], u["sources_unknown"]) == ([], 3, 2018, False)
+    # a unit of the organization with no source row of its own: 0 rows, the organization's latest cycle
+    assert (coded["source_rows"], coded["source_rows_cycle"], coded["sources_unknown"]) == (0, 2018, False)
+    assert coded["sources_cycle"] is None
     assert u["match"]["method"] == "geometry+name" and 28 <= u["match"]["distance_m"] <= 32
     assert u["match"]["geometry"] == "line"
-    assert w["black-bayou-tn"]["summary"] == {"units": 2, "pathogen_listed": 2, "sewage_named": 1,
+    assert w["black-bayou-tn"]["summary"] == {"units": 2, "pathogen_listed": 2, "sewage_named": 1, "farm_named": 0,
                                               "latest_cycle": 2026, "states": ["TN"]}
     lake_units = w["mill-lake-tn"]["units"]
     assert [(x["au_id"], x["match"]["method"]) for x in lake_units] == [("TN010", "geometry+name"),
                                                                        ("TN011", "geometry_inside")]
     assert lake_units[0]["recreation"]["support"] == "Fully Supporting" and not A.pathogen_listed(lake_units[0])
     assert lake_units[1]["from"] == "layer" and lake_units[1]["water_type"] == "LAKE, FRESHWATER"
-    assert w["mill-lake-tn"]["summary"] == {"units": 2, "pathogen_listed": 0, "sewage_named": 0, "latest_cycle": 2026,
-                                            "states": ["TN"]}
+    assert w["mill-lake-tn"]["summary"] == {"units": 2, "pathogen_listed": 0, "sewage_named": 0, "farm_named": 0,
+                                            "latest_cycle": 2026, "states": ["TN"]}
     assert obj["states"]["TN"] == {"units": 11, "waters": 4, "waters_with_units": 3, "waters_pathogen_listed": 2,
-                                   "waters_sewage_named": 2}
+                                   "waters_sewage_named": 2, "waters_farm_named": 0}
     # the audit list (cache only): the candidates not taken, with their reasons, and the unit on two records
     got = {(x["au_id"], x["reason"]) for x in obj["audit"]["black-bayou-tn"]}
     assert got == {("TN002", "unnamed_on_river"), ("TN005", "unnamed_on_river"), ("TN006", "not_along"),
@@ -631,8 +636,11 @@ def test_summary_counts():
     units = [{"cycle": 2024, "state": "TN", "pathogens": [{"status": "Cause"}], "sewage_sources": [{"kind": "sso"}]},
              {"cycle": 2026, "state": "MS", "pathogens": [{"status": "Meeting Criteria"}], "sewage_sources": []},
              {"cycle": None, "state": "TN", "pathogens": [], "sewage_sources": []}]
-    assert A.summary(units) == {"units": 3, "pathogen_listed": 1, "sewage_named": 1, "latest_cycle": 2026,
-                                "states": ["MS", "TN"]}
+    assert A.summary(units) == {"units": 3, "pathogen_listed": 1, "sewage_named": 1, "farm_named": 0,
+                                "latest_cycle": 2026, "states": ["MS", "TN"]}
+    units[1]["farm_sources"] = [{"kind": "grazing"}]
+    units[2]["farm_sources"] = []
+    assert A.summary(units)["farm_named"] == 1
 
 
 # ---------------------------------------------------------------- review fixes (Astra, 2026-11-21): the build

@@ -32,16 +32,18 @@ MATCH_M of the water's outline for at least half its length or ALONG_MIN_M; an a
 within MATCH_M; a point: within MATCH_M) and the names agree after normalisation (names_agree), method
 "geometry+name". Units named "Unnamed ..." or "Misc tribs ..." match only when they lie inside a lake, pond or
 reservoir's outline (method "geometry_inside"), never along a river. A water can have many units, a unit several
-waters; units are sorted with a pathogen listing first, then by distance.
+waters; units are sorted with a pathogen listing first, then a sewage source named, then a farming source named, then by
+distance.
 
 Writes data/build/attains/attains-waters.json (pipeline state, not in git):
   {"built", "source": {"name", "files": [{name, url, timestamp, bytes, rows}], "layers": {url, data_last_edited},
    "fetched_at", "geometry_fetched": {st: time}}, "states": {st: {units, waters, waters_with_units,
-   waters_pathogen_listed, waters_sewage_named}}, "waters": {slug: {"units": [UNIT], "summary": SUMMARY}},
+   waters_pathogen_listed, waters_sewage_named, waters_farm_named}}, "waters": {slug: {"units": [UNIT], "summary": SUMMARY}},
    "audit": {slug: [{org_id, au_id, au_name, reason, distance_m, kept?, others?}]}}
 A unit's facts are keyed by organization, unit id and cycle: its assessment is its organization's latest cycle in the
-assessments file (`cycle`), its sewage sources all come from one cycle, the organization's latest in the sources file
-(`sources_cycle`, also on each source), never mixed. The audit list is for checking the join and is never exported.
+assessments file (`cycle`), its sewage and farming sources and its source-row count all come from one cycle, the
+organization's latest in the sources file (`source_rows_cycle`; `sources_cycle` when a source is kept, also on each
+source), never mixed. The audit list is for checking the join and is never exported.
 """
 from __future__ import annotations
 
@@ -143,6 +145,40 @@ def sewage_kind(source_name: str) -> str | None:
     if kind == "municipal" and STORMWATER.search(s):       # a municipal storm system is stormwater
         return None
     return kind
+
+
+# ---------------------------------------------------------------- farming sources (docs/attains.md)
+
+# A name is given a kind only by what it says, in this order of specificity (the first that matches). Not farming:
+# land application of wastes (whose wastes is not said), biosolids, aquaculture, animal shows and racetracks,
+# agricultural water diversion, wildlife, waterfowl, pets, "Non-Point Source", "Rural (Residential Areas)".
+FARM_KINDS: tuple[tuple[str, re.Pattern], ...] = (
+    ("feeding", re.compile(r"(?i)\bANIMAL FEEDING OPERATIONS\b|^DAIRIES(?:\s*\(.*\))?$|"
+                           r"\bANIMAL HOLDING/MANAGEMENT AREAS?\b|^AUCTION BARNS$")),
+    ("manure", re.compile(r"(?i)^MANURE (?:RUNOFF|LAGOONS)$")),
+    ("livestock", re.compile(r"(?i)^LIVESTOCK \(GRAZING OR FEEDING OPERATIONS\)$")),
+    ("grazing", re.compile(r"(?i)\bGRAZING\b")),
+    ("cattle_access", re.compile(r"(?i)^UNRESTRICTED CATTLE ACCESS$")),
+    ("crops", re.compile(r"(?i)\bCROP PRODUCTION\b")),
+    ("agriculture", re.compile(r"(?i)^AGRICULTURE$")),
+)
+FARM_ORDER = tuple(k for k, _ in FARM_KINDS)
+SOURCE_UNKNOWN = "SOURCE UNKNOWN"
+
+
+def farm_kind(source_name: str) -> str | None:
+    """The farming kind of a probable source as the state names it (feeding, manure, livestock, grazing,
+    cattle_access, crops, agriculture), or None. Only by what the name says: "Impacts from Land Application of Wastes"
+    does not say whose wastes and is not farming; "Agricultural Water Diversion" is not a source of bacteria."""
+    s = " ".join(str(source_name or "").split())
+    if not s:
+        return None
+    return next((k for k, rx in FARM_KINDS if rx.search(s)), None)
+
+
+def is_source_unknown(source_name) -> bool:
+    """The state's own "Source Unknown" (trimmed, any case); "Unknown Point Source" is another name."""
+    return str(source_name or "").strip().upper() == SOURCE_UNKNOWN
 
 
 # ---------------------------------------------------------------- names
@@ -1136,7 +1172,9 @@ def water_state(slug: str, w: dict) -> str:
 def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | None, src_rows: list | None,
                 src_cycle: int | None, au_file: dict | None) -> dict:
     """UNIT (docs/attains.md): the layer's identity and link, the national files' assessment of the organization's
-    latest cycle (else the layer's flags, marked "from": "layer"), the sewage sources of its PATHOGENS causes.
+    latest cycle (else the layer's flags, marked "from": "layer"), the sewage and farming sources of its PATHOGENS
+    causes, and how many source rows those causes have in that one cycle (src_cycle) and whether all say "Source
+    Unknown". A name is sewage or farming, never both (sewage_kind is asked first).
     au_file is the assessment-units file's record of the unit's own cycle (unit_cycle), or None: water type, size and
     location come from the assessment or that record only, never from another cycle."""
     org, au = str(key[0]), str(key[1])
@@ -1174,17 +1212,21 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         has_tmdl = False
     else:
         pathogens, has_tmdl = [], False
-    sources, seen = [], set()
+    sources, farm, seen = [], [], set()
     for s in src_rows or []:
         kind = sewage_kind(s.get("name"))
-        if not kind:
+        fkind = None if kind else farm_kind(s.get("name"))
+        if not kind and not fkind:
             continue
         k = (s.get("name"), s.get("cause"))
         if k in seen:
             continue
         seen.add(k)
-        sources.append({"name": s.get("name"), "kind": kind, "confirmed": s.get("confirmed"), "cause": s.get("cause"),
-                        "cycle": src_cycle})
+        (sources if kind else farm).append({"name": s.get("name"), "kind": kind or fkind,
+                                            "confirmed": s.get("confirmed"), "cause": s.get("cause"),
+                                            "cycle": src_cycle})
+    # every probable-source row of the one cycle for the PATHOGENS causes, whatever it names
+    n_rows = len(src_rows or [])
     cycle = unit_cycle(lay, assess)
     return {
         "org_id": org, "org_name": a.get("org_name") or f.get("org_name") or None,
@@ -1198,8 +1240,12 @@ def unit_record(key: tuple[str, str], lay: dict, match: dict, assess: dict | Non
         "recreation": rec,
         "pathogens": pathogens,
         "sewage_sources": sources,
+        "farm_sources": farm,
+        "source_rows": n_rows,
+        "source_rows_cycle": src_cycle,
+        "sources_unknown": n_rows > 0 and all(is_source_unknown(s.get("name")) for s in src_rows),
         "has_tmdl": has_tmdl,
-        "sources_cycle": src_cycle if sources else None,
+        "sources_cycle": src_cycle if (sources or farm) else None,
         "report_url": (REPORT_URL.format(org=org, au=au) + (f"/{cycle}" if cycle else "")),
         "latest_url": REPORT_URL.format(org=org, au=au),
         "from": a.get("_from") or ("national files" if assess else "layer"),
@@ -1236,17 +1282,19 @@ def pathogen_listed(u: dict) -> bool:
 
 def summary(units: list[dict]) -> dict:
     """SUMMARY: units, pathogen_listed (a PATHOGENS parameter in status Cause), sewage_named (a sewage source named),
-    latest_cycle and the states."""
+    farm_named (a farming source named), latest_cycle and the states."""
     cycles = [u["cycle"] for u in units if isinstance(u.get("cycle"), int)]
     return {"units": len(units), "pathogen_listed": sum(1 for u in units if pathogen_listed(u)),
             "sewage_named": sum(1 for u in units if u.get("sewage_sources")),
+            "farm_named": sum(1 for u in units if u.get("farm_sources")),
             "latest_cycle": max(cycles) if cycles else None,
             "states": sorted({u["state"] for u in units if u.get("state")})}
 
 
 def sort_units(units: list[dict]) -> list[dict]:
+    """A pathogen listing first, then a sewage source named, then a farming source named, then distance."""
     return sorted(units, key=lambda u: (not pathogen_listed(u), not u.get("sewage_sources"),
-                                        u["match"]["distance_m"], u["au_id"]))
+                                        not u.get("farm_sources"), u["match"]["distance_m"], u["au_id"]))
 
 
 # ---------------------------------------------------------------- the optional web services
@@ -1618,6 +1666,7 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
             c["waters_with_units"] += 1
             c["waters_pathogen_listed"] += 1 if s["pathogen_listed"] else 0
             c["waters_sewage_named"] += 1 if s["sewage_named"] else 0
+            c["waters_farm_named"] += 1 if s["farm_named"] else 0
     for st, n in per_state_units.items():
         by_state[st]["units"] = n
     obj = {
@@ -1648,13 +1697,14 @@ def build(states: list[str] | None = None, out: Path = OUT, raw_dir: Path = RAW_
     for st, c in sorted(by_state.items()):
         tot.update(c)
         log(f"attains: {st}: {c['waters_with_units']:,} of {c['waters']:,} waters with units, "
-            f"{c['waters_pathogen_listed']:,} with a pathogen listing, {c['waters_sewage_named']:,} with a sewage source")
+            f"{c['waters_pathogen_listed']:,} with a pathogen listing, {c['waters_sewage_named']:,} with a sewage source, "
+            f"{c['waters_farm_named']:,} with a farming source")
     reasons = Counter(x["reason"] for lst in audit.values() for x in lst)
     log("attains: audit (candidates not taken, units on several waters): "
         + ", ".join(f"{r} {n:,}" for r, n in sorted(reasons.items())))
     log(f"attains: wrote {out.name}: {tot['waters_with_units']:,} of {tot['waters']:,} waters with units, "
         f"{tot['waters_pathogen_listed']:,} with a pathogen listing, {tot['waters_sewage_named']:,} with a sewage "
-        f"source named ({time.monotonic() - t0:.0f} s)")
+        f"source named, {tot['waters_farm_named']:,} with a farming source named ({time.monotonic() - t0:.0f} s)")
     return obj
 
 
