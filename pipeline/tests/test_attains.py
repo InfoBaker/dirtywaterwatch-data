@@ -274,8 +274,10 @@ def test_a_unit_with_farming_sources_only():
 
 def test_a_unit_with_both_families_keeps_each_in_its_list():
     u = rec_of(["SEPTIC SYSTEMS", "LIVESTOCK (GRAZING OR FEEDING OPERATIONS)", "SOURCE UNKNOWN"])
-    assert [s["kind"] for s in u["sewage_sources"]] == ["septic"]
-    assert [s["kind"] for s in u["farm_sources"]] == ["livestock"]
+    assert u["sewage_sources"] == [{"name": "SEPTIC SYSTEMS", "kind": "septic", "confirmed": False, "cause": ECOLI,
+                                    "cycle": 2018}]
+    assert u["farm_sources"] == [{"name": "LIVESTOCK (GRAZING OR FEEDING OPERATIONS)", "kind": "livestock",
+                                  "confirmed": False, "cause": ECOLI, "cycle": 2018}]
     assert (u["source_rows"], u["sources_unknown"], u["sources_cycle"]) == (3, False, 2018)
     assert {s["cycle"] for s in u["sewage_sources"] + u["farm_sources"]} == {2018}
 
@@ -720,7 +722,9 @@ def test_a_web_services_source_with_a_pathogen_cause_is_kept_and_counts_as_sewag
     assert got == [{"name": "SEPTIC SYSTEMS", "cause": "ESCHERICHIA COLI (E. COLI)", "confirmed": None}]
     rec = A.unit_record(("TDECWR", "TN011"), {"au_name": "Unnamed Pond", "cycle": 2026, "kind": "area"},
                         {"method": "geometry_inside", "distance_m": 0}, {"_cycle": 2026, "pathogens": {}}, got, 2026, None)
-    assert [x["kind"] for x in rec["sewage_sources"]] == ["septic"] and A.summary([rec])["sewage_named"] == 1
+    assert rec["sewage_sources"] == [{"name": "SEPTIC SYSTEMS", "kind": "septic", "confirmed": None,
+                                      "cause": "ESCHERICHIA COLI (E. COLI)", "cycle": 2026}]
+    assert rec["farm_sources"] == [] and A.summary([rec])["sewage_named"] == 1
     none = A.unit_record(("TDECWR", "TN011"), {"au_name": "Unnamed Pond", "cycle": 2026, "kind": "area"},
                          {"method": "geometry_inside", "distance_m": 0}, {"_cycle": 2026, "pathogens": {}},
                          api_sources([{"sourceName": "SEPTIC SYSTEMS", "associatedCauseNames": []}]), 2026, None)
@@ -845,7 +849,9 @@ def test_free_text_with_contact_details_is_scrubbed_in_the_cache_the_water_block
     u = obj["waters"]["black-bayou-tn"]["units"][0]
     assert u["location"] == loc
     assert u["org_name"] == f"Tennessee ({MAIL})"
-    assert u["sewage_sources"][0]["kind"] == "sso" and PHONE in u["sewage_sources"][0]["name"]
+    assert u["sewage_sources"] == [{"name": f"SANITARY SEWER OVERFLOWS (COLLECTION SYSTEM FAILURES) (call {PHONE})",
+                                    "kind": "sso", "confirmed": False, "cause": ECOLI, "cycle": 2018}]
+    assert u["farm_sources"] == []
     audit = next(x for x in obj["audit"]["black-bayou-tn"] if x["au_id"] == "TN007")
     assert audit["au_name"] == f"Nonconnah Creek {MAIL}"
     # the export scrubs again (a cache written before this fix, or by hand): the water block and the download
@@ -1053,7 +1059,9 @@ def test_a_cached_web_services_answer_advances_when_a_newer_cycle_shows(tmp_path
                for c in epa.calls)
     u = next(x for x in obj["waters"]["mill-lake-tn"]["units"] if x["au_id"] == "TN011")
     assert u["cycle"] == 2026 and u["from"] == "web services" and u["report_url"].endswith("/TN011/2026")
-    assert u["sewage_sources"][0]["kind"] == "septic"
+    assert u["sewage_sources"] == [{"name": "SEPTIC SYSTEMS", "kind": "septic", "confirmed": None, "cause": ECOLI,
+                                    "cycle": 2026}]
+    assert u["farm_sources"] == []
     saved = json.loads(entry.read_text())
     assert saved["cycle"] == 2026 and saved["fetched_at"] == "2026-11-21T12:00:00Z" and MAIL in entry.read_text()
     assert KEY not in entry.read_text() and "items" not in saved                 # the parsed fields only
@@ -1374,7 +1382,8 @@ def test_farming_sources_and_the_row_count_come_from_the_organizations_latest_so
     u = next(x for x in obj["waters"]["black-bayou-tn"]["units"] if x["au_id"] == "TN001")
     assert u["farm_sources"] == [{"name": "RANGELAND GRAZING", "kind": "grazing", "confirmed": True,
                                   "cause": "ESCHERICHIA COLI (E. COLI)", "cycle": 2018}]
-    assert [s["kind"] for s in u["sewage_sources"]] == ["sso"]
+    assert u["sewage_sources"] == [{"name": "SANITARY SEWER OVERFLOWS (COLLECTION SYSTEM FAILURES)", "kind": "sso",
+                                    "confirmed": False, "cause": ECOLI, "cycle": 2018}]
     assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"], u["sources_cycle"]) == (4, 2018, False, 2018)
     lake = next(x for x in obj["waters"]["mill-lake-tn"]["units"] if x["au_id"] == "TN010")
     assert (lake["source_rows"], lake["sources_unknown"], lake["farm_sources"], lake["sources_cycle"]) == (2, True, [],
@@ -1472,7 +1481,8 @@ def test_the_web_services_route_keeps_its_source_lists_and_takes_the_row_count_f
 def test_a_web_services_unit_of_an_organization_absent_from_the_sources_file(tmp_path, monkeypatch, cycle):
     other = [{**srow(2020, "XX001", "PATHOGENS", ECOLI, "AGRICULTURE"), "ORGANIZATIONID": "OTHERORG"}]
     obj, u = web_unit(tmp_path, monkeypatch, cycle, other)
-    assert [(s["name"], s["cycle"]) for s in u["sewage_sources"]] == [("SEPTIC SYSTEMS", cycle)]
+    assert u["sewage_sources"] == [{"name": "SEPTIC SYSTEMS", "kind": "septic", "confirmed": True, "cause": ECOLI,
+                                    "cycle": cycle}]
     assert u["farm_sources"] == [{"name": "AGRICULTURE", "kind": "agriculture", "confirmed": None, "cause": ECOLI,
                                   "cycle": cycle}]
     assert (u["source_rows"], u["source_rows_cycle"], u["sources_unknown"]) == (0, None, False)

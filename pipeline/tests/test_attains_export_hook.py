@@ -232,7 +232,12 @@ def test_the_farming_sources_go_through_the_export_with_their_counts(tmp_path):
     # a pathogen listing first, then a sewage source named, then a farming source named, then distance
     assert [u["au_id"] for u in block["units"]] == ["MA001", "MA010", "MA011", "MA012"]
     f = block["units"][1]
-    assert f["farm_sources"][0]["kind"] == "livestock" and MAIL in f["farm_sources"][0]["name"]   # the state's words
+    assert f["farm_sources"] == [{"name": f"LIVESTOCK (GRAZING OR FEEDING OPERATIONS) ({MAIL})",   # the state's words
+                                  "kind": "livestock", "confirmed": False, "cause": "ESCHERICHIA COLI (E. COLI)",
+                                  "cycle": 2024}]
+    assert f["sewage_sources"] == [] and block["units"][0]["farm_sources"] == []
+    assert block["units"][0]["sewage_sources"] == [{"name": "COMBINED SEWER OVERFLOWS", "kind": "cso", "confirmed": True,
+                                                    "cause": "ESCHERICHIA COLI (E. COLI)", "cycle": 2024}]
     assert (f["source_rows"], f["source_rows_cycle"], f["sources_unknown"]) == (2, 2024, False)
     assert block["units"][2]["sources_unknown"] is True and block["units"][3]["source_rows"] == 0
     assert block["summary"] == {"units": 4, "pathogen_listed": 3, "sewage_named": 1, "farm_named": 1,
