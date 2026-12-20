@@ -182,3 +182,89 @@ def test_the_export_lists_the_assessment_files_and_scans_them():
     assert not hasattr(X, "PUBLIC_PAYLOADS")  # removal check traverses every file
     assert "assessments.json" in X.__doc__ and "`assessment` in waters/<slug>.json" in X.__doc__
     assert "assessments.csv" in X.__doc__
+
+
+# ---------------------------------------------------------------- the farming sources (docs/attains.md)
+
+OLD_GOLDEN = Path(__file__).resolve().parent / "fixtures" / "attains_cache_before_farm_sources.json"
+
+
+def old_cache_waters() -> dict:
+    """Units as a cache written before the farming sources holds them: no farm_sources, source_rows,
+    source_rows_cycle or sources_unknown (plain location text, so the stored copy holds no contact detail)."""
+    loc = {"location": "Test River from the dam to the mouth"}
+    return {"test-river-ma": {"units": [unit("MA003", listed=False, sewage=True, **loc), unit("MA002", listed=False, **loc),
+                                        unit(sewage=True, **loc), unit("MA004", **loc)]},
+            "other-pond-ma": {"units": [unit("MA005", listed=False, **loc)]}}
+
+
+def test_a_cache_written_before_the_farming_sources_is_published_byte_for_byte_as_before(tmp_path):
+    p = write_cache(tmp_path, old_cache_waters())
+    st, a, out, rows = run_hook(tmp_path, p)
+    golden = json.loads(OLD_GOLDEN.read_text())          # what the export made of this cache before the change
+    for slug in ("test-river-ma", "other-pond-ma"):
+        block = json.dumps(X.assess_mod.water_block(a, slug), ensure_ascii=False, separators=(",", ":"))
+        assert block == golden["blocks"][slug]
+        assert "farm" not in block and "source_rows" not in block and "sources_unknown" not in block
+    assert (out / "assessments.json").read_text() == golden["index"]
+    assert XA.meta(a) == golden["meta"]
+    # the download: the columns before, then the four new ones, empty for such a unit
+    text = (out / "csv" / "assessments.csv").read_text()
+    head, *body = list(csv.reader(io.StringIO(text)))
+    assert head == golden["csv_header"] + ["farm_sources", "farm_kinds", "source_rows", "sources_unknown"]
+    assert [r[:len(golden["csv_header"])] for r in body] == golden["csv_rows"]
+    assert all(r[-4:] == ["", "", "", ""] for r in body) and rows == 5
+
+
+FARM = [{"name": "LIVESTOCK (GRAZING OR FEEDING OPERATIONS)", "kind": "livestock", "confirmed": False,
+         "cause": "ESCHERICHIA COLI (E. COLI)", "cycle": 2024}]
+
+
+def test_the_farming_sources_go_through_the_export_with_their_counts(tmp_path):
+    farm = unit("MA010", farm_sources=[{**FARM[0], "name": f"{FARM[0]['name']} ({MAIL})"}], source_rows=2,
+                source_rows_cycle=2024, sources_unknown=False, sources_cycle=2024)
+    sewage = unit(sewage=True, farm_sources=[], source_rows=1, source_rows_cycle=2024, sources_unknown=False)
+    unknown = unit("MA011", farm_sources=[], source_rows=3, source_rows_cycle=2024, sources_unknown=True)
+    none = unit("MA012", listed=False, farm_sources=[], source_rows=0, source_rows_cycle=None, sources_unknown=False)
+    p = write_cache(tmp_path, {"test-river-ma": {"units": [none, unknown, farm, sewage]}})
+    st, a, out, rows = run_hook(tmp_path, p)
+    block = X.assess_mod.water_block(a, "test-river-ma")
+    # a pathogen listing first, then a sewage source named, then a farming source named, then distance
+    assert [u["au_id"] for u in block["units"]] == ["MA001", "MA010", "MA011", "MA012"]
+    f = block["units"][1]
+    assert f["farm_sources"][0]["kind"] == "livestock" and MAIL in f["farm_sources"][0]["name"]   # the state's words
+    assert (f["source_rows"], f["source_rows_cycle"], f["sources_unknown"]) == (2, 2024, False)
+    assert block["units"][2]["sources_unknown"] is True and block["units"][3]["source_rows"] == 0
+    assert block["summary"] == {"units": 4, "pathogen_listed": 3, "sewage_named": 1, "farm_named": 1,
+                                "latest_cycle": 2024, "states": ["MA"], "units_total": 4, "pathogen_listed_total": 3,
+                                "sewage_named_total": 1, "farm_named_total": 1}
+    index = json.loads((out / "assessments.json").read_text())
+    assert index["waters"]["test-river-ma"]["farm_named_total"] == 1
+    got = {r["au_id"]: r for r in csv.DictReader(io.StringIO((out / "csv" / "assessments.csv").read_text()))}
+    assert (got["MA010"]["farm_sources"], got["MA010"]["farm_kinds"], got["MA010"]["source_rows"],
+            got["MA010"]["sources_unknown"]) == (f"LIVESTOCK (GRAZING OR FEEDING OPERATIONS) ({MAIL})", "livestock",
+                                                 "2", "false")
+    assert (got["MA011"]["source_rows"], got["MA011"]["sources_unknown"]) == ("3", "true")
+    assert (got["MA012"]["source_rows"], got["MA012"]["sources_unknown"]) == ("0", "false")
+
+
+BAD_FARM = {
+    "farm_sources not a list": {"units": [unit(farm_sources="AGRICULTURE")]},
+    "a farming source not an object": {"units": [unit(farm_sources=["AGRICULTURE"])]},
+    "a farming source cycle as text": {"units": [unit(farm_sources=[{**FARM[0], "cycle": "2024"}])]},
+    "a farming source confirmed as text": {"units": [unit(farm_sources=[{**FARM[0], "confirmed": "N"}])]},
+    "source_rows as text": {"units": [unit(source_rows="2")]},
+    "source_rows negative": {"units": [unit(source_rows=-1)]},
+    "source_rows true": {"units": [unit(source_rows=True)]},
+    "source_rows a fraction": {"units": [unit(source_rows=1.5)]},
+    "source_rows_cycle as text": {"units": [unit(source_rows_cycle="2024")]},
+    "sources_unknown as text": {"units": [unit(sources_unknown="Y")]},
+}
+
+
+@pytest.mark.parametrize("bad", list(BAD_FARM), ids=list(BAD_FARM))
+def test_a_farming_field_of_another_type_leaves_every_assessment_null(tmp_path, bad):
+    p = write_cache(tmp_path, {"test-river-ma": BAD_FARM[bad], "other-pond-ma": {"units": [unit("MA005")]}})
+    st, a, out, rows = run_hook(tmp_path, p)
+    assert a["waters"] == {} and a["unavailable"].startswith("the assessment file does not have the expected form")
+    assert rows == 0
