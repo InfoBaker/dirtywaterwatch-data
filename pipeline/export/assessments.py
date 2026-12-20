@@ -12,8 +12,10 @@ shown beside a water's status, never changing it. export/build.py calls these:
                                   block once
   meta(a)                         meta.json's assessments counts (a water counts when any of its units, capped or not,
                                   has the finding)
-A water's block carries at most MAX_UNITS units (a pathogen listing first, then a sewage source named, then distance);
-its summary counts what it carries and, before the cap, units_total, pathogen_listed_total, sewage_named_total.
+A water's block carries at most MAX_UNITS units (a pathogen listing first, then a sewage source named, then a farming
+source named, then distance); its summary counts what it carries and, before the cap, units_total,
+pathogen_listed_total, sewage_named_total (and farm_named, farm_named_total when the cache's units carry
+farm_sources: a cache written before farming sources were kept is published exactly as before).
   write_csv(path, a, names)       the assessment download, out/csv/assessments.csv: one row per tracked water and
                                   matched unit, every unit (CSV_COLUMNS), the conventions of export/csv.py
 
@@ -42,7 +44,8 @@ CSV_COLUMNS = ["water_slug", "water", "org_id", "org_name", "state", "au_id", "a
                "water_type", "size", "size_units", "location", "recreation_support", "recreation_uses",
                "monitoring_start", "monitoring_end", "assessment_date", "pathogen_parameters", "pathogen_statuses",
                "pathogen_ir_categories", "pathogen_listed", "has_tmdl", "sewage_sources", "sewage_kinds",
-               "sources_cycle", "report_url", "latest_url", "match_method", "match_distance_m", "assessment_from"]
+               "sources_cycle", "report_url", "latest_url", "match_method", "match_distance_m", "assessment_from",
+               "farm_sources", "farm_kinds", "source_rows", "sources_unknown"]
 
 # ---------------------------------------------------------------- the cache's form (docs/attains.md, UNIT)
 
@@ -77,7 +80,10 @@ MATCH_TEXT = ("method", "geometry", "name_from")
 def unit_problem(u) -> str | None:
     """What is wrong with one UNIT of the cache (a field named, never its value), or None when every field the export
     reads has its documented type: ids as text, years as integers, the size a finite number, the report addresses on
-    How's My Waterway, `recreation`, `pathogens`, `sewage_sources` and `match` as documented."""
+    How's My Waterway, `recreation`, `pathogens`, `sewage_sources`, `farm_sources` and `match` as documented,
+    `source_rows` a count, `sources_unknown` true or false. The keys added with the farming sources (`farm_sources`,
+    `source_rows`, `source_rows_cycle`, `sources_unknown`) may be absent: a cache written before them stays valid; when
+    present they have their types, null included (only `source_rows_cycle` may be null)."""
     if not isinstance(u, dict):
         return "a unit is not an object"
     for k in ("org_id", "au_id"):
@@ -86,7 +92,7 @@ def unit_problem(u) -> str | None:
     for k in UNIT_TEXT:
         if not _opt_str(u.get(k)):
             return f"a unit's {k} is not text"
-    for k in ("cycle", "sources_cycle"):
+    for k in ("cycle", "sources_cycle", "source_rows_cycle"):
         if not _opt_int(u.get(k)):
             return f"a unit's {k} is not a year"
     if not _opt_num(u.get("size")):
@@ -112,14 +118,23 @@ def unit_problem(u) -> str | None:
                     or not _opt_bool(p.get("delisted")) or not _opt_str_list(p.get("uses"))
                     or not _opt_str_list(p.get("use_groups"))):
                 return "a unit's pathogen fields do not have their types"
-    srcs = u.get("sewage_sources")
-    if srcs is not None:
+    for key, what in (("sewage_sources", "sewage"), ("farm_sources", "farming")):
+        srcs = u.get(key)
+        if key not in u or (key == "sewage_sources" and srcs is None):     # farm_sources: null is not a list
+            continue
         if not isinstance(srcs, list) or not all(isinstance(s, dict) for s in srcs):
-            return "a unit's sewage_sources is not a list of objects"
+            return f"a unit's {key} is not a list of objects"
         for s in srcs:
             if (any(not _opt_str(s.get(k)) for k in SOURCE_TEXT) or not _opt_bool(s.get("confirmed"))
                     or not _opt_int(s.get("cycle"))):
-                return "a unit's sewage source fields do not have their types"
+                return f"a unit's {what} source fields do not have their types"
+    # an absent key keeps a cache written before the farming sources valid; a present one has its type (null is not a
+    # count or true or false; source_rows_cycle may be null, checked with the years above)
+    n = u.get("source_rows")
+    if "source_rows" in u and not (n is not None and _opt_int(n) and n >= 0):
+        return "a unit's source_rows is not a count"
+    if "sources_unknown" in u and not isinstance(u["sources_unknown"], bool):
+        return "a unit's sources_unknown is not true or false"
     m = u.get("match")
     if m is not None:
         if not isinstance(m, dict):
@@ -295,22 +310,29 @@ def _listed(u: dict) -> bool:
 
 
 def sort_units(units: list[dict]) -> list[dict]:
-    """A pathogen listing first, then a sewage source named, then distance (the cache's order, kept here so the cap
-    takes the same units whatever order a cache holds)."""
-    return sorted(units, key=lambda u: (not _listed(u), not u.get("sewage_sources"),
+    """A pathogen listing first, then a sewage source named, then a farming source named, then distance (the cache's
+    order, kept here so the cap takes the same units whatever order a cache holds)."""
+    return sorted(units, key=lambda u: (not _listed(u), not u.get("sewage_sources"), not u.get("farm_sources"),
                                         (u.get("match") or {}).get("distance_m") or 0, str(u.get("au_id"))))
 
 
 def capped_summary(kept: list[dict], units: list[dict]) -> dict:
-    """SUMMARY of what a block carries (units, pathogen_listed, sewage_named, latest_cycle, states) and, before the
-    cap of MAX_UNITS, units_total, pathogen_listed_total and sewage_named_total."""
+    """SUMMARY of what a block carries (units, pathogen_listed, sewage_named, farm_named, latest_cycle, states) and,
+    before the cap of MAX_UNITS, units_total, pathogen_listed_total, sewage_named_total and farm_named_total. The two
+    farming counts are there only when a unit carries `farm_sources`: a cache written before them gives the summary
+    it gave then."""
     cycles = [u["cycle"] for u in kept if isinstance(u.get("cycle"), int)]
-    return {"units": len(kept), "pathogen_listed": sum(1 for u in kept if _listed(u)),
-            "sewage_named": sum(1 for u in kept if u.get("sewage_sources")),
-            "latest_cycle": max(cycles) if cycles else None,
-            "states": sorted({u["state"] for u in kept if u.get("state")}),
-            "units_total": len(units), "pathogen_listed_total": sum(1 for u in units if _listed(u)),
-            "sewage_named_total": sum(1 for u in units if u.get("sewage_sources"))}
+    farm = any("farm_sources" in u for u in units)
+    out = {"units": len(kept), "pathogen_listed": sum(1 for u in kept if _listed(u)),
+           "sewage_named": sum(1 for u in kept if u.get("sewage_sources")),
+           **({"farm_named": sum(1 for u in kept if u.get("farm_sources"))} if farm else {}),
+           "latest_cycle": max(cycles) if cycles else None,
+           "states": sorted({u["state"] for u in kept if u.get("state")}),
+           "units_total": len(units), "pathogen_listed_total": sum(1 for u in units if _listed(u)),
+           "sewage_named_total": sum(1 for u in units if u.get("sewage_sources"))}
+    if farm:
+        out["farm_named_total"] = sum(1 for u in units if u.get("farm_sources"))
+    return out
 
 
 def load(tracked, canon=lambda s: s, path: Path | None = None, now: str | None = None, scrub=None) -> dict:
@@ -361,7 +383,8 @@ def meta(a: dict) -> dict:
 
 def csv_rows(a: dict, names: dict | None = None) -> list[list[str]]:
     """One row per tracked water and matched unit, every unit (no cap), waters by slug, units in the block's order
-    (a pathogen listing first, then a sewage source, then distance). Cell values as export/csv.py writes them."""
+    (a pathogen listing first, then a sewage source, then a farming source, then distance). Cell values as
+    export/csv.py writes them; the four farming columns are empty for a unit of a cache written before them."""
     from export.csv import _number, _text, _url
     names = names or {}
     rows = []
@@ -371,6 +394,8 @@ def csv_rows(a: dict, names: dict | None = None) -> list[list[str]]:
             rec = u.get("recreation") or {}
             pats = u.get("pathogens") or []
             srcs = u.get("sewage_sources") or []
+            farm = u.get("farm_sources") or []
+            unknown = u.get("sources_unknown")
             m = u.get("match") or {}
             listed = any(str(p.get("status")).lower() == "cause" for p in pats)
             rows.append([
@@ -387,7 +412,11 @@ def csv_rows(a: dict, names: dict | None = None) -> list[list[str]]:
                 _text(LIST_SEP.join(str(x.get("name") or "") for x in srcs)),
                 _text(LIST_SEP.join(str(x.get("kind") or "") for x in srcs)),
                 _number(u.get("sources_cycle")), _url(u.get("report_url")), _url(u.get("latest_url")),
-                _text(m.get("method")), _number(m.get("distance_m")), _text(u.get("from"))])
+                _text(m.get("method")), _number(m.get("distance_m")), _text(u.get("from")),
+                _text(LIST_SEP.join(str(x.get("name") or "") for x in farm)),
+                _text(LIST_SEP.join(str(x.get("kind") or "") for x in farm)),
+                _number(u.get("source_rows")),
+                "" if unknown is None else "true" if unknown else "false"])
     return rows
 
 
