@@ -362,10 +362,17 @@ def farm_water(ev: dict) -> str | None:
         return farm["water_reached"]
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
     flag = raw.get("reached_water")
-    return "yes" if flag is True or flag == "text" else "no" if flag is False else "not stated"
+    return "yes" if flag is True else "no" if flag is False else "not stated"
 
 
 FARM_NO_WATER = "the report says the release did not reach a water"
+FARM_NO_WATER_NAMED = "the report names no water"
+FARM_TRACE_DENIED = "the report says no water was reached, or its recovered volume covers the whole release"
+# the unresolved rules' explanations on a farm release's intervals (data/rules.json unresolved has the sewage words)
+FARM_UNKNOWN_STATUS = ("A release record with unclear status shows caution for {days:g} days after its report time. "
+                       "It then follows the rule for unconfirmed records.")
+FARM_END_ASSUMED = ("A report with no end is shown as unresolved for {days:g} days after it began; after that we assume "
+                    "the release ended and the record says the end was never reported.")
 FARM_REACHED = "The source says the release reached water."
 
 
@@ -3329,7 +3336,8 @@ class Resolver:
             return None, None, f"the report names no water and {permit}'s registry outfalls have no mapped water", []
         d = self.discharger_waters.get(ev.get("discharger_id")) or (self.discharger_waters.get(permit) if permit else None)
         if not d:
-            return None, None, "the report names no water and no outfall the registry lists", []
+            return None, None, (FARM_NO_WATER_NAMED if ev.get("event_type") in FARM_TYPES
+                                else "the report names no water and no outfall the registry lists"), []
         known = [s for s in d["slugs"] if s in self.waters]
         # CSO reports only: a plant bypass leaves by the plant's own outfall, not by every water the operator lists
         if (len(d["names"]) > 1 or len(set(known)) > 1) and self.no_outfall_all_waters \
@@ -3526,6 +3534,13 @@ class Resolver:
             said = (f"the notice's description says \"{words}\"; " + basis.split("; ", 1)[1]
                     if words and "; " in basis else basis)
             out["note"] = "; ".join(x for x in (said, out.get("note")) if x)
+        if farm_water(ev) == "no":
+            # a farm release whose answer is no is final: no enrichment above puts it back on a water
+            for k in ("also_named_waters", "extent_parts", "outfalls"):
+                out.pop(k, None)
+            out.pop("unplaced_reason", None)
+            out.update(water_slugs=[], water_match="none", no_receiving_water=out.get("no_receiving_water")
+                       or no_water_flag(ev))
         return out
 
     @staticmethod
@@ -3791,8 +3806,9 @@ TEXT_OVER_FLAG_NOTE = "the notice's description names this water; its form answe
 
 
 def text_over_flag(ev: dict) -> bool:
+    """A water named in the text over the form's no; never a farm release, whose answer is its farm block's."""
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
-    return raw.get("reached_water") == TEXT_OVER_FLAG
+    return raw.get("reached_water") == TEXT_OVER_FLAG and ev.get("event_type") not in FARM_TYPES
 
 
 # A sewage report filed by a member of the public (raw.report_provenance "citizen": the Florida DEP PNP notices a
@@ -4185,8 +4201,8 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     rules = load_rules() if rules is None else rules
     if listed_without_reason(ev, rules):
         return []           # beach_reason: listed, not coloured (decision 40)
-    if farm_complaint(ev):
-        return []           # a farm waste complaint: listed as the source records it, not coloured (rules.json farm)
+    if farm_complaint(ev) or farm_water(ev) == "no":
+        return []           # a farm waste complaint, or a release that reached no water: listed, not coloured
     raw = ev.get("raw") or {}
     periods = raw.get("listed_periods")
     if ev.get("source_id") in POLL_END_HORIZON_SOURCES and isinstance(periods, list) and len(periods) > 1 \
@@ -4353,7 +4369,10 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
     if et in FARM_TYPES and st in ("advisory_active", "advisory_lifted") and not ev.get("_farm_advice_part"):
         # a farm release under an agency's advice: red while the advice stands (the advisory rules below), then, from
         # the release's reported end, its own stated window and our caution for whatever of them runs past the advice
-        out = _event_intervals({**ev, "_farm_advice_part": True}, state, now, water, rules)
+        # an end on a record whose advice still stands (advisory_active) is the release's, not the advice's: the advice
+        # keeps its own clock (aged out on its confirmations) and the release's windows follow whatever outlasts it
+        advice = {**ev, "_farm_advice_part": True, **({"ended_at": None} if st == "advisory_active" else {})}
+        out = _event_intervals(advice, state, now, water, rules)
         return out + farm_after_advice(ev, out, end, red, yellow)
     if et in ADVISORY_TYPES or st in ("advisory_active", "advisory_lifted"):
         rule = "rain_advisory" if et == "rain_advisory" else "advisory_active"
@@ -4482,7 +4501,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                     if note_until > hatch_until:
                         note = _iv(ev, hatch_until, note_until, "end_never_reported", red, yellow)
                         note["rule_applied"] = {"rule": "unresolved.unresolved_yellow_days", "days": days,
-                                                "rationale": u.get("end_assumed_rationale")
+                                                "rationale": FARM_END_ASSUMED.format(days=days)
+                                                if et in FARM_TYPES else u.get("end_assumed_rationale")
                                                 or u.get("unresolved_yellow_rationale"), "source": "data/rules.json"}
                         out.append(note)
                     return out
@@ -4592,14 +4612,16 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                  "source": "data/rules.json"}
                 if first_rule == "ongoing" else
                 {"rule": "unresolved.unknown_status_yellow_days", "days": unknown_days,
-                 "rationale": u.get("unknown_status_rationale"), "source": "data/rules.json"})
+                 "rationale": (FARM_UNKNOWN_STATUS.format(days=unknown_days) if et in FARM_TYPES
+                               else u.get("unknown_status_rationale")), "source": "data/rules.json"})
         if u_until > max(anchor, first_until):
             iv = _iv(ev, max(anchor, first_until), u_until, "unresolved", red, yellow)
             iv["rule_applied"] = unres_rule
             out.append(iv)
         note = _iv(ev, note_from, note_until, "end_never_reported", red, yellow)
         if note["end"] > note["start"]:
-            note["rule_applied"] = {**unres_rule, "rationale": u.get("end_assumed_rationale")
+            note["rule_applied"] = {**unres_rule, "rationale": FARM_END_ASSUMED.format(days=unres_days)
+                                    if et in FARM_TYPES else u.get("end_assumed_rationale")
                                     or u.get("unresolved_yellow_rationale")}
             out.append(note)
         if latest_start != start:
@@ -5176,10 +5198,11 @@ def point_trace_denied(ev: dict, pl: dict) -> str | None:
     if said:
         return said[0]
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
-    if str(raw.get("_water_reach") or "").strip().lower() == "no":
+    farm = ev.get("event_type") in FARM_TYPES       # a farm release: its answer, or a whole recovered volume
+    if not farm and str(raw.get("_water_reach") or "").strip().lower() == "no":
         return "the report says the overflow did not reach a waterway (OVFL_REACH_WW: No)"
     flow = str(raw.get("flow_location") or "")
-    if flow and FLOW_CONTAINED.search(flow) and not FLOW_TO_WATER.search(flow):
+    if not farm and flow and FLOW_CONTAINED.search(flow) and not FLOW_TO_WATER.search(flow):
         return "the report says the overflow was contained (flow location)"
     spilled = _gallons(ev.get("volume_gal"))
     for k in RECOVERED_KEYS:
@@ -6531,7 +6554,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                     if bad and event_state(ev) and event_state(ev) not in state_outlines:
                         outline_missing[event_state(ev)] += 1      # counted at any age: a cached trace is withheld
                 if kind == "denied":
-                    aside = "the source says no water was reached, or the spill was contained or recovered"
+                    aside = (FARM_TRACE_DENIED if ev.get("event_type") in FARM_TYPES else
+                             "the source says no water was reached, or the spill was contained or recovered")
                 elif bad:
                     aside = f"its location cannot be used ({bad})"
                 elif not own:

@@ -280,9 +280,14 @@ TIDAL_RIVER_TEXT = ("Tidal water: the tide moves water back and forth here, and 
 LINE_TEXT = "Modeled downstream path (estimate, not verified by sampling)."
 
 
-def stop_text(r: dict, cap: float) -> str:
-    """The stop wording of a river trace, by its own cut reason and the rule it was traced under."""
-    return STOP_TEXT.get(r.get("cut_reason"), "").format(cap=cap)
+def stop_text(r: dict, cap: float, category: str = "sewage") -> str:
+    """The stop wording of a river trace, by its own cut reason and the rule it was traced under; a farm waste
+    release's stretch (drawn from the report's own location) speaks of the release."""
+    text = STOP_TEXT.get(r.get("cut_reason"), "").format(cap=cap)
+    if category == "farm":
+        text = text.replace("where the discharge goes", "where the release goes").replace(
+            "from the outfall", "from the reported location")
+    return text
 
 
 def tidal_path_props(r: dict) -> dict:
@@ -526,7 +531,7 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                           "properties": {"category": cat, "feature": "stop", "event_id": a["event_id"], "reach": a["reach"],
                                          "status": a["status"], "cut_reason": r.get("cut_reason"),
                                          "km_from_outfall": r.get("length_km"),
-                                         "label": stop_text(r, cap), **basis}})
+                                         "label": stop_text(r, cap, cat), **basis}})
     status_by_reach = st.get("reaches") or {}
     paths = []
     for key, r in sorted(cached.items()):
@@ -552,7 +557,8 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                                      "rain_likely": bool((status_by_reach.get(key) or {}).get("rain_likely"))
                                      and not (status_by_reach.get(key) or {}).get("active"),
                                      "segments_km": [[sg["km_start"], sg["km_end"]] for sg in r["segments"]],
-                                     "stop_label": stop_text(r, cap),
+                                     "stop_label": stop_text(r, cap, (status_by_reach.get(key) or {}).get(
+                                         "category") or "sewage"),
                                      "line_text": LINE_TEXT, **tidal_path_props(r), **shore_path_props(r),
                                      # records drawn here from an outlet they do not name: {event_id: basis, note}
                                      **({"reach_basis_events": (status_by_reach.get(key) or {})["reach_basis_events"]}
@@ -603,10 +609,10 @@ def shore_path_props(r: dict) -> dict:
 
 
 # a farm waste release's shoreline stretch (its own point on a shoreline water): the same model, in words of its own
-FARM_SHORE_LABEL = ("Our estimate of the shore that water from the reported location can reach on {lake}: up to "
-                    "{miles:.1f} miles ({each:g} km) each way along the shore. Wind and currents carry water along "
-                    "the shore in either direction. The distance is the one we use for sewage outlets on large lakes "
-                    "and the ocean shore. This is our estimate, not a measurement of bacteria.")
+FARM_SHORE_LABEL = ("Our estimate of the shore that farm waste from the reported location can reach on {lake}: up to "
+                    "{miles:.1f} miles ({each:g} km) each way. Wind and currents carry water along the shore in either "
+                    "direction. We use the distance set for sewage outlets on large lakes and the ocean shore. The "
+                    "stretch is a model of how the water moves.")
 FARM_SHORE_STOP_TEXT = {
     "shoreline_limit": "Our estimated stretch stops here, {miles:.1f} miles ({each:g} km) along the shore from the "
                        "reported location. Contamination can travel beyond this point.",
