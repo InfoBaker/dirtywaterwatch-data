@@ -378,6 +378,54 @@ def test_an_older_saved_read_gains_the_sites_state_on_its_re_read(tmp_path):
     assert rec_["raw"]["site"]["state"] == "MN" and st["spills"]["219712"]["fields_version"] == S.FIELDS_VERSION
 
 
+# ---------------------------------------------------------------- a drain entered
+
+@pytest.mark.parametrize("text, words", [
+    ("Rolled semi hauling liquid swine manure into road ditch.  Manure entered intake.", "Manure entered intake"),
+    ("The manure headed east down hill and ended up in the waterway and tile intake.",                     # 218609
+     "The manure headed east down hill and ended up in the waterway and tile intake"),
+    ("Some manure went down the storm drain.", "Some manure went down the storm drain"),
+    ("Manure ran into a tile line.", "Manure ran into a tile line"),
+    ("Manure flowed into the storm sewer on Main Street.", "Manure flowed into the storm sewer on Main Street"),
+    ("Manure entered a drain tile.", "Manure entered a drain tile"),
+    ("No fish kill was observed and manure entered the intake.",
+     "No fish kill was observed and manure entered the intake"),
+    # counter-examples: never set
+    ("No tile intakes in the area and no waters of the state impacted.", None),                            # 219133
+    ("Manure was spilled to the road and shoulder but did not reach any surface water or drains.", None),  # 211772
+    ("A tile intake is located about 150 yards away from the tanker. The sheriff stated no manure made it to the "
+     "intake though.", None),                                                                              # 219270
+    ("It was reported an estimated 10 gallons may have entered the intake.", None),                        # 209322
+    ("The intake was plugged before manure reached it.", None),
+    ("Staff placed bales to keep it out of the intake.", None),
+    ("Manure flowed to within 50 feet of an intake.", None),
+    ("The applicator built a berm around the downgradient tile intake.", None),                            # 213088
+    ("Manure spilled in the ditch and an intake was nearby.", None),
+    ("Diesel entered the intake.", None),
+    ("Manure entered the road ditch.", None),
+    ("Manure ran down the road ditch, through a culvert and into a ravine.", None),
+    ("Manure ran into the ditch and to a tile outlet.", None),
+    ("Manure entered the grassed waterway and a dry creek bed.", None),
+    ("Manure entered the intake. No tile intakes were impacted.", None),       # a denial anywhere on the page
+])
+def test_a_drain_entered_by_the_sources_words(text, words):
+    assert S.drain_entered([text]) == words
+
+
+def test_the_drain_words_on_saved_pages_and_never_beside_a_no():
+    r = rec("219712")
+    assert r["farm"]["water_reached"] == "not stated" and r["farm"]["drain_entered_words"] == "Manure entered intake"
+    y = rec("212039")                 # rule 0's example stays yes, its words kept beside it
+    assert y["farm"]["water_reached"] == "yes"
+    assert y["farm"]["drain_entered_words"] == "Manure tank rollover at Vail and 320th, some manure entered intake"
+    f = S.parse_spill(page("210370"))   # a no: the record is final, the words are never written beside it
+    f = dict(f, statement="Manure entered intake. No waterbodies impacted.")
+    n = S.make_record(f, {"sid": "210370"}, AT)
+    assert n["farm"]["water_reached"] == "no" and "drain_entered_words" not in n["farm"]
+    for sid in ("210370", "219092", "193853", "219194", "209322", "218352"):
+        assert "drain_entered_words" not in rec(sid)["farm"]
+
+
 # ---------------------------------------------------------------- the listing and the token flow
 
 def test_the_search_answer_lists_every_2026_manure_spill():

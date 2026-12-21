@@ -42,7 +42,8 @@ Pages read (the budget)
   empty one, a manure line with none, the staff notes with fewer, or an incident statement or a site with none.
   Saved reads: each spill's saved fields carry FIELDS_VERSION; a spill saved under an older one (version 1, before the
   site's state was kept) is read once more at the head of the backlog's share, and keeps its saved fields until that
-  read succeeds. The animal is derived from the saved fields at every run, with no page read.
+  read succeeds. The animal and the drain words are derived from the saved fields at every run, with no page
+  read.
   Cost in requests (meta.requests counts every request attempted: a failed one, each redirect hop of a listing POST,
   followed here, and the transport's further requests for a GET, its redirect hops and proxy tiers included): a run's
   baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 30 page
@@ -162,6 +163,20 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
   Whenever the rules disagree and none of them settles it: not stated. water_reached_words quotes the sentences of a
   yes (with "Medium: Surface Water" first when the medium decided); raw._no_water_reason quotes those of a no; a not
   stated answer keeps the sentences that bear on it in raw._water_words.
+  Drain entered (farm.drain_entered_words): the clauses that say the waste entered a tile intake or inlet, a tile
+  line, a drain tile, an intake, a storm drain or a storm sewer (DRAIN), quoted as the source wrote them, by the
+  clause cutting of rule 1 and the checks of the water rules. The status build traces a record whose water_reached
+  is "not stated" from its own point on these words; with yes the record is traced on its answer already, and with no
+  the record is final, so the field is never written beside a no. Examples: "Manure entered intake" [219712],
+  "Manure tank rollover at Vail and 320th, some manure entered intake" [212039] (medium Surface Water: yes, with
+  these words), "The manure headed east down hill and ended up in the waterway and tile intake" [218609]. Never
+  set: a clause that denies a drain, anywhere on the page ("No tile intakes in the area" [219133], "did not reach any
+  surface water or drains" [211772], "The sheriff stated no manure made it to the intake" [219270]); a hedge ("It was
+  reported an estimated 10 gallons may have entered the intake" [209322]); a purpose ("to keep it out of the
+  intake"); a distance ("flowed to within 50 feet of an intake", "A tile intake is located about 150 yards away"
+  [219270]); a drain named with no entry ("berm around the downgradient tile intake" [213088], "There is a tile intake
+  in the ditch" [218780]); another material's entry ("Diesel entered the intake"); a road or field ditch, a ravine, a
+  culvert, a dry creek bed, a grassed waterway or a tile outlet alone ("Manure entered the road ditch").
   farm.water_reached is the whole answer: common.event sets raw.reached_water from it (yes True, no False, not stated
   absent; this reader never sets the flag), and the status build reads the block, never the page's words. The farm
   block and the medium rule take every active manure or poultry litter line: material_as_written and
@@ -389,6 +404,23 @@ CLAUSE = re.compile(r"[.;\n]+(?:\s|$)|\n")
 GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+state|wos|water\s*bod(?:y|ies)|"
                            r"waterbod(?:y|ies)|waterways?|water\s*ways)$", re.I)
 
+# ---------------------------------------------------------------- a drain entered, by fixed words (Drain entered)
+# the drains whose entry is a basis to trace the record from its point: a tile intake or inlet, a tile line, a drain
+# tile, an intake, a storm drain or storm sewer (a narrowed CONDUIT: never a road or field ditch, a ravine, a culvert, a
+# dry creek bed or a grassed waterway, and never a tile outlet, where a tile empties)
+DRAIN = (r"(?:(?:field\s+|drainage\s+|surface\s+|open\s+)?tile\s+(?:intakes?|inlets?|lines?|drains?)|"
+         r"drain(?:age)?\s+tiles?|field\s+tiles?|tiles?(?!\s+outlets?)|(?:surface\s+|field\s+)?intakes?|"
+         r"storm\s+(?:drains?|sewers?|inlets?))\b")
+# the waste went into one: "Manure entered intake" [219712], "ended up in the waterway and tile intake" [218609]
+DRAIN_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_COORD}"
+                         rf"{_ART}(?P<c>{DRAIN})", re.I)
+# a drain that is the subject of what follows says where it is, not what the waste entered ("... and an intake was
+# nearby")
+DRAIN_SUBJECT = re.compile(r"^\s*(?:was|were|is|are|located|lies|sits|nearby|present)\b", re.I)
+# a denial of a drain in any clause: a negation before a drain or before "drains" ("No tile intakes in the area"
+# [219133], "did not reach any surface water or drains" [211772], "no manure made it to the intake" [219270])
+DRAIN_WORD = re.compile(rf"{DRAIN}|\bdrains?\b", re.I)
+
 
 def clauses(text: str) -> list[str]:
     """The sentences of a text: split at a full stop or semicolon followed by a space or the end, and at line breaks
@@ -615,6 +647,30 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
     if denials:
         return {"answer": "no", "words": words(d["clause"] for d in denials), "waterbody_text": None}
     return {"answer": "not stated", "words": None, "waterbody_text": None}
+
+
+def drain_entered(texts: list[str]) -> str | None:
+    """The clauses of the page's texts (the incident statement, then each staff note) that say the waste entered a
+    drain (DRAIN), quoted, or None: by the rule "Drain entered" of the module docstring. None when any clause denies a
+    drain."""
+    said = []
+    for c in (c for t in texts for c in clauses(t)):
+        for p in parts(c):
+            for m in DRAIN_WORD.finditer(p):
+                if NEGATION.search(p[:m.start()]) and not PURPOSE.search(p[:m.start()]):
+                    return None
+            if HEDGE.search(p):
+                continue
+            for m in DRAIN_ENTRY.finditer(p):
+                before = p[:m.start("c")]
+                if NEGATION.search(before) or PURPOSE.search(before) or _place_subject(p, m.start()):
+                    continue
+                if DISTANCE.search(re.sub(rf"{_ART}$", "", before[-40:], flags=re.I)):
+                    continue
+                if DRAIN_SUBJECT.search(p[m.end("c"):]) or _mover(before) != "farm":
+                    continue
+                said.append(c)
+    return ". ".join(dict.fromkeys(said)) or None
 
 
 def animal_phrases(text: str | None) -> list[tuple[str, str]]:
@@ -955,6 +1011,9 @@ def make_record(f: dict, row: dict, at: str) -> dict | None:
         farm["animal_basis"] = basis
     if w.get("words"):
         farm["water_reached_words"] = w["words"]
+    drain = drain_entered(texts) if w["answer"] != "no" else None
+    if drain:
+        farm["drain_entered_words"] = drain
     if given:
         farm["quantity_as_written"] = "; ".join(" ".join(x for x in (m.get("quantity"), u) if x) for _, u, m in given)
     if f.get("statement"):

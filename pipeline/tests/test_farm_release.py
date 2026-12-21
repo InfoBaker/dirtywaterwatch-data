@@ -259,6 +259,67 @@ def test_words_never_decide_a_farm_records_water_and_a_whole_recovery_is_never_t
     assert not st["placements"]["ma-test:u"].get("no_receiving_water")
 
 
+DRAIN = dict(UNSTATED, drain_entered_words="Manure entered intake")
+
+
+def test_a_drain_entered_with_no_water_named_is_traced_on_the_sources_words():
+    drain = farm("dr", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=DRAIN, **FAR)
+    assert "reached_water" not in drain["raw"] and drain["farm"]["water_reached"] == "not stated"
+    silent = farm("si", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED, **FAR)
+    st, _ = run([drain, silent])
+    q = queued(st)
+    assert q["ma-test:dr"]["basis"] == S.POINT_TRACE_REACHED and q["ma-test:si"]["basis"] == S.POINT_TRACE_NEAR
+    # drawn from its own point, with the source's words quoted and the stretch called ours
+    k, r = point_reach(drain["event_id"])
+    st, _ = run([drain], {k: r})
+    pl = st["placements"][drain["event_id"]]
+    assert pl["reach_basis"] == S.POINT_TRACE_REACHED and pl["water_slugs"] == ["test-river-ma"]
+    assert pl["reach_basis_note"] == ('The report names no water on our map. The report says the waste entered a '
+                                      'drain: "Manure entered intake". We drew the stretch downstream from the '
+                                      "report's own location (our estimate, not the report's).")
+    assert "discharge" not in pl["reach_basis_note"] and "sewage" not in pl["reach_basis_note"]
+    # the far limit of the stated basis: 1.1 km from the point is drawn (a silent record is not), 2.8 km is not
+    mid = farm("mid", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=DRAIN, **FAR)
+    mid_silent = farm("mids", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED, **FAR)
+    far = farm("far", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=DRAIN, **FAR)
+    reaches = {}
+    for e, start in ((mid, (-71.95, 42.07)), (mid_silent, (-71.95, 42.07)), (far, (-71.95, 42.0855))):
+        k, r = point_reach(e["event_id"], start=start)
+        reaches[k] = r
+    st, _ = run([mid, mid_silent, far], reaches)
+    assert st["placements"][mid["event_id"]]["reach_basis"] == S.POINT_TRACE_REACHED
+    assert st["placements"][mid_silent["event_id"]]["point_trace_aside"].startswith("no stated basis")
+    assert st["placements"][far["event_id"]]["point_trace_aside"] == \
+        f"its stretch starts over {S.POINT_TRACE_FAR_M:,} m from its location"
+
+
+def test_a_drain_entered_never_traces_a_no_a_whole_recovery_or_a_complaint():
+    with pytest.raises(ValueError, match="a no is final"):              # the reader must not write it beside a no
+        farm("no", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=dict(DRAIN, water_reached="no"))
+    ok = farm("ok", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[],
+              farm=dict(DRAIN, water_reached="yes"))
+    assert ok["farm"]["drain_entered_words"] == "Manure entered intake"          # beside a yes it is accepted
+    base = farm("nl", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED, **FAR)
+    no = {**base, "event_id": "ma-test:nl", "farm": dict(DRAIN, water_reached="no"),       # a saved record that
+          "raw": {**base["raw"], "reached_water": False}}                                # skipped event()
+    recovered = farm("rv", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=DRAIN, volume_gal=3000,
+                     raw={"volume_recovered_gal": 3000}, **FAR)
+    complaint = farm("cm", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], **FAR,
+                     farm=dict(DRAIN, record_kind="complaint"))
+    reaches = dict(point_reach(e["event_id"]) for e in (no, recovered, complaint))
+    st, _ = run([no, recovered, complaint], reaches)
+    assert st["needs_reach"] == []
+    for e in (no, recovered):
+        assert st["placements"][e["event_id"]]["point_trace_aside"] == S.FARM_TRACE_DENIED
+        assert "reach" not in st["placements"][e["event_id"]]
+    assert "reach" not in st["placements"]["ma-test:cm"] and "point_trace_aside" not in st["placements"]["ma-test:cm"]
+    assert S.farm_drain_entered(no) is None and S.farm_drain_entered(complaint) is None
+    # a yes keeps its own answer as the basis
+    assert S.source_says_water(ok) == S.FARM_REACHED and S.farm_drain_entered(ok) is None
+    # a sewage record carrying the same words in a farm-shaped block is never read for them
+    assert S.farm_drain_entered({"event_type": "sso", "farm": DRAIN}) is None
+
+
 def test_the_two_answers_must_agree_and_event_fills_the_flag():
     for said, flag in (("no", True), ("yes", False), ("not stated", True), ("no", "text"), ("not stated", False)):
         with pytest.raises(ValueError):
@@ -437,13 +498,14 @@ def test_the_public_record_keeps_the_block_and_the_slim_copy_keeps_two_keys():
 def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tmp_path, monkeypatch):
     from export import csv as C
     farm_cols = ["farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity",
-                 "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill"]
+                 "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered"]
     assert C.COLUMNS[-len(farm_cols):] == farm_cols
     assert C.COLUMNS[-len(farm_cols) - 1] == "place_precision_m"
     monkeypatch.setattr(S, "_STATES", {"MA"})
     block = {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "swine",
              "water_reached": "yes", "quantity_as_written": "3,000 gallons", "recovered_as_written": "2,500 gallons",
-             "cause_as_written": "Hose failure", "facility_as_written": "Example Farms", "fish_kill": True}
+             "cause_as_written": "Hose failure", "facility_as_written": "Example Farms", "fish_kill": True,
+             "drain_entered_words": "Manure entered intake"}
     rows = []
     for rid, et, kw in (("1", "sso", {}), ("2", "farm_release", {"farm": block})):
         e = event(source_id="ma-test", source_record_id=rid, event_type=et, status="ended",
@@ -455,7 +517,8 @@ def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tm
         got = {r["record_id"]: r for r in std_csv.DictReader(f)}
     assert got["2"]["category"] == "farm"
     assert [got["2"][c] for c in farm_cols] == ["agency_record", "Manure", "swine", "yes", "3,000 gallons",
-                                                "2,500 gallons", "Hose failure", "Example Farms", "true"]
+                                                "2,500 gallons", "Hose failure", "Example Farms", "true",
+                                                "Manure entered intake"]
     assert [got["1"][c] for c in farm_cols] == [""] * len(farm_cols)
 
 

@@ -83,10 +83,14 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            # a farm waste release's own fields (the record's farm block, the source's words), at the end; empty on every
            # other row
            "farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity", "farm_recovered",
-           "farm_cause", "farm_facility", "farm_fish_kill"]
+           "farm_cause", "farm_facility", "farm_fish_kill",
+           # the source's words saying the waste entered a drain (a tile intake or line, a storm drain), added after
+           # the farm columns so that a reader of the earlier columns by position is not moved
+           "farm_drain_entered"]
 # the farm block's key behind each farm column, in COLUMNS order
 FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
-                    "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill")
+                    "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill",
+                    "drain_entered_words")
 DETAIL_COLUMNS = ("report_kind", "cause", "weather", "rainfall_in", "rainfall_label", "duration_text", "volume_qualifier",
                   "volume_method", "volume_to_water_gal", "overflow_point", "town")
 LATER_DETAIL_COLUMNS = ("resolution", "notes")

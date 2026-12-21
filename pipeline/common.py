@@ -602,11 +602,14 @@ OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source 
 #   water_reached        the source's own answer: yes, no or "not stated"
 #   fish_kill            true or false when the source says, else absent
 #   *_as_written, animal_basis, water_reached_words: the source's words, quoted
+#   drain_entered_words  the source's words saying the waste entered a tile intake or line, a drain tile, an intake, a
+#                        storm drain or a storm sewer, quoted; with water_reached "not stated" the status build traces
+#                        the record from its point on them; never beside water_reached "no" (a no is final)
 FARM_RECORD_KINDS = ("agency_record", "complaint")
 FARM_ANIMALS = ("cattle", "swine", "poultry", "mixed", "not stated")
 FARM_WATER_REACHED = ("yes", "no", "not stated")
 FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", "quantity_as_written",
-                  "recovered_as_written", "cause_as_written", "facility_as_written")
+                  "recovered_as_written", "cause_as_written", "facility_as_written", "drain_entered_words")
 FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_KEYS
 
 
@@ -633,7 +636,8 @@ def farm_reached_flag(farm: dict, raw: dict):
 def check_farm(farm, event_type) -> None:
     """Raise ValueError unless `farm` is a valid farm block for a record of event_type: only farm_release records carry
     one; known keys only; record_kind present and one of FARM_RECORD_KINDS; animal and water_reached from their lists;
-    fish_kill a boolean; every text a string. A null value is the same as an absent key."""
+    fish_kill a boolean; every text a string; drain_entered_words never beside water_reached "no". A null value is
+    the same as an absent key."""
     if event_type != "farm_release":
         raise ValueError(f"a farm block on a {event_type!r} record")
     if not isinstance(farm, dict):
@@ -651,6 +655,8 @@ def check_farm(farm, event_type) -> None:
     for key in FARM_TEXT_KEYS:
         if farm.get(key) is not None and not isinstance(farm[key], str):
             raise ValueError(f"farm.{key} must be text")
+    if farm.get("drain_entered_words") and farm.get("water_reached") == "no":
+        raise ValueError("farm.drain_entered_words beside water_reached 'no': a no is final")
 
 
 def system_wide_advisory(ev: dict) -> bool:
