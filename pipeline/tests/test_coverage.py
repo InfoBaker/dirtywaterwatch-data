@@ -95,7 +95,8 @@ def test_grades_follow_the_plans_thresholds_and_poll_precision_counts_as_dated()
     assert pa["feeds"][0]["precision"] == "poll" and pa["feeds"][0]["precision_text"] == "to the poll (checked through the day)"
     nj = st["NJ"]
     assert nj["grade"] == "Monthly totals only" and nj["dated_share"] == 0.0 and nj["latest_dated"] is None
-    assert "monthly totals, not dated reports" in nj["sentence"]
+    assert nj["sentence"] == ("New Jersey publishes monthly totals and no dated reports, so the map shows no dated "
+                              "discharges there; discharges may still happen.")
     assert st["ME"]["grade"] == "Annual totals only" and st["ME"]["records_12m"] == 1    # counted by its publication
     va = st["VA"]
     assert va["grade"] == "Dated reports, delayed" and va["lag_days"] == 9.0
@@ -213,9 +214,83 @@ def test_a_state_whose_source_refuses_this_site_is_never_told_none_are_reported(
     tn = cov["states"]["TN"]
     assert tn["grade"] == "Dated reports, delayed"
     assert "refuses" in tn["sentence"] and "none are reported" not in tn["sentence"]
-    assert tn["sentence"].startswith("Tennessee publishes dated overflow reports, but its server refuses")
+    # the whole sentence: the access, then what a quiet map leaves open (no contrast frame)
+    assert tn["sentence"] == ("Tennessee publishes dated overflow reports on a server that refuses this site's "
+                              "requests, so the map shows none of those reports yet; discharges may still happen. The "
+                              "advisories and the rain caution this site can read are still shown.")
     # a feed read once keeps the usual rule (its reports are on file); one failing for another reason is not "refused"
     assert C.unreadable([{"ok": False, "last_ok_at": "2026-11-01T00:00:00Z", "error": "403"}]) is None
     assert C.unreadable([{"ok": False, "last_ok_at": None, "error": "ConnectTimeout"}]) == "failing"
     # the other states' grades are unchanged
     assert cov["states"]["CT"]["grade"] == build([])["states"]["CT"]["grade"]
+
+
+# ------------------------------------------------------------------ totals beside dated reports (the mixed forms)
+
+MONTHLY_DATED = ("The reports we read for {} include monthly totals and dated overflow reports, so the map can show "
+                 "dated discharges there; more discharges may have happened.")
+MONTHLY_UNDATED = ("{} publishes monthly totals and no dated reports, so the map shows no dated discharges there; "
+                   "discharges may still happen.")
+ANNUAL_DATED = ("The reports we read for {} include yearly totals and dated overflow reports, so the map can show "
+                "dated discharges there; more discharges may have happened.")
+ANNUAL_UNDATED = ("{} publishes yearly overflow totals without individual dates, so the map shows no dated discharges "
+                  "there; the totals record reported discharges.")
+IN_DATED = ("Overflow reports from sewer operators in Indiana are published by the U.S. Environmental Protection Agency "
+            "as monthly totals and dated reports, so the map shows dated discharges there; more discharges may have "
+            "happened.")
+IN_UNDATED = ("Monthly overflow totals from sewer operators in Indiana are published by the U.S. Environmental "
+              "Protection Agency, with no dated reports, so the map shows no dated discharges there; discharges may "
+              "still happen.")
+
+
+def _fig(share, monthly, annual):
+    return {"records_12m": 1551, "dated_share": share, "monthly_share": monthly, "annual_share": annual,
+            "latest_dated": iso(NOW - 40 * D) if share else None, "lag_days": None}
+
+
+@pytest.mark.parametrize("share", [0.0069, 0.44])
+def test_a_monthly_state_with_some_dated_reports_gets_the_mixed_form(share):
+    f = _fig(share, round(1 - share, 4), 0.0)
+    assert C.grade_of("NJ", f, NOW) == ("Monthly totals only", MONTHLY_DATED.format("New Jersey"))
+    assert C.grade_of("NJ", f, NOW, federal=True) == ("Monthly totals only", MONTHLY_DATED.format("New Jersey"))
+    assert C.grade_of("DC", f, NOW) == ("Monthly totals only", MONTHLY_DATED.format("the District of Columbia"))
+    assert C.grade_of("IN", f, NOW, federal=True) == ("Monthly totals only", IN_DATED)
+
+
+@pytest.mark.parametrize("share", [0, 0.0, None])
+def test_a_monthly_state_with_no_dated_report_gets_the_totals_form(share):
+    f = _fig(share, 1.0, 0.0)
+    assert C.grade_of("NJ", f, NOW) == ("Monthly totals only", MONTHLY_UNDATED.format("New Jersey"))
+    assert C.grade_of("DC", f, NOW) == ("Monthly totals only", MONTHLY_UNDATED.format("The District of Columbia"))
+    assert C.grade_of("IN", f, NOW, federal=True) == ("Monthly totals only", IN_UNDATED)
+
+
+@pytest.mark.parametrize("share", [0.0069, 0.44])
+def test_an_annual_state_with_some_dated_reports_gets_the_mixed_form(share):
+    f = _fig(share, 0.0, round(1 - share, 4))
+    assert C.grade_of("ME", f, NOW) == ("Annual totals only", ANNUAL_DATED.format("Maine"))
+    assert C.grade_of("DC", f, NOW) == ("Annual totals only", ANNUAL_DATED.format("the District of Columbia"))
+    assert C.grade_of("IN", f, NOW, federal=True) == ("Annual totals only", ANNUAL_DATED.format("Indiana"))
+
+
+@pytest.mark.parametrize("share", [0, 0.0, None])
+def test_an_annual_state_with_no_dated_report_gets_the_totals_form(share):
+    f = _fig(share, 0.0, 1.0)
+    assert C.grade_of("ME", f, NOW) == ("Annual totals only", ANNUAL_UNDATED.format("Maine"))
+    assert C.grade_of("DC", f, NOW) == ("Annual totals only", ANNUAL_UNDATED.format("The District of Columbia"))
+    assert C.grade_of("IN", f, NOW, federal=True) == ("Annual totals only", ANNUAL_UNDATED.format("Indiana"))
+
+
+def test_the_two_unreadable_forms_are_emitted_whole():
+    f = {"records_12m": 0, "dated_share": None, "monthly_share": 0, "annual_share": 0, "latest_dated": None,
+         "lag_days": None}
+    assert C.grade_of("TN", f, NOW, unread="refused") == (
+        "Dated reports, delayed",
+        "Tennessee publishes dated overflow reports on a server that refuses this site's requests, so the map shows "
+        "none of those reports yet; discharges may still happen. The advisories and the rain caution this site can "
+        "read are still shown.")
+    assert C.grade_of("TN", f, NOW, unread="failing") == (
+        "Dated reports, delayed",
+        "Tennessee publishes dated overflow reports this site has not yet been able to read, so the map shows none of "
+        "those reports yet; discharges may still happen. The advisories and the rain caution this site can read are "
+        "still shown.")

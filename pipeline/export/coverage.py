@@ -1,5 +1,5 @@
-"""out/coverage.json: what is reported, state by state and water by water (docs/plan.md §2.y; owner, 2026-11-03: a
-quiet map must not read as a clean one).
+"""out/coverage.json: reporting coverage by state and water (docs/plan.md §2.y). A quiet map gives no verdict on
+water safety.
 
     coverage(events, waters, feeds, registry, dischargers, rules, as_of, rain_block, cso_permits) -> dict
 
@@ -142,7 +142,7 @@ REFUSED = re.compile(r"\b403\b|forbidden", re.I)
 # state's own reports. They are counted in the published figures (records_12m, dated_share, the feeds), but the grade
 # and its sentence are worked out without them wherever a state or a water has other sewage reports in the window, so
 # a state whose operators publish dated reports keeps its grade (Ohio: 659 dated reports and about 2,400 monthly
-# figures in the 12 months to 2026-11-21 would otherwise read "Ohio publishes monthly totals, not dated reports").
+# figures in the 12 months to 2026-11-21 would otherwise read "Ohio publishes monthly totals and no dated reports").
 # Where they are the only reports, or the others are not dated reports, the grade counts them (P2-11).
 SUPPLEMENT_SOURCES = frozenset({"oh-echo-dmr-cso", "ky-echo-dmr-cso", "il-echo-dmr-cso", "tn-echo-dmr-cso",
                                 "ks-echo-dmr-cso", "ga-echo-dmr-cso", "ma-echo-dmr-cso-files"})
@@ -182,13 +182,12 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
     by = f"Overflow reports from sewer operators in {in_name} are published by {FEDERAL_PUBLISHER}" if federal else None
     if f["records_12m"] == 0 and unread:
         # the state publishes reports this site cannot read: never "none are reported" (final audit 2026-11-08 P1-2;
-        # owner default: the label of a delayed source)
-        why = ("its server refuses this site's requests" if unread == "refused"
-               else "this site has not yet been able to read them")
-        return "Dated reports, delayed", (f"{Name} publishes dated overflow reports, but {why}, so none are shown here "
-                                          f"yet; a quiet map in {in_name} means those reports cannot be read, not that "
-                                          "none happen. The advisories and the rain caution this site can read are "
-                                          "still shown.")
+        # the label of a delayed source)
+        access = ("on a server that refuses this site's requests" if unread == "refused"
+                  else "this site has not yet been able to read")
+        return "Dated reports, delayed", (f"{Name} publishes dated overflow reports {access}, so the map shows none of "
+                                          "those reports yet; discharges may still happen. The advisories and the rain "
+                                          "caution this site can read are still shown.")
     if by is None and operator:
         who = operator if operator.lower().startswith("the ") else f"the {operator}"
         by = f"In {in_name}, {who} publishes dated reports"     # the operator whose feed is read; not claimed the only one
@@ -197,8 +196,8 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
         # must not be told it publishes nothing readable (SOL review 2026-11-07, site P2-8; the site's coverage.ts
         # gradeOf says the same)
         return "No public reports", (f"{Name} has published no sewage overflow reports we can read in the last 12 "
-                                     "months; the map shows no recent discharges there because none are reported, "
-                                     "not because none happen.")
+                                     "months, so the map shows no recent discharges there; discharges may still "
+                                     "happen.")
     latest = _t(f.get("latest_dated"))
     fresh = latest is not None and as_of - latest <= timedelta(days=FRESH_DAYS)
     lag = f.get("lag_days")
@@ -212,23 +211,30 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
             + (f", {(as_of - latest).days} days before {day_text(as_of)}, as the reports are published in batches months "
                "later" if f.get("published_in_batches") and latest and (as_of - latest).days > LAG_OK_DAYS else "")
             + f"; a quiet map in {in_name} can mean a report has not appeared yet.")
+    dated = (f.get("dated_share") or 0) > 0
     if f["monthly_share"] >= f["annual_share"] and f["monthly_share"] > 0:
         if federal and st == "IN":     # Indiana: the operators' monthly totals reach the public through EPA, not the
             # state; scoped to Indiana so no live state's text changes (integration 2026-11-14, review of state/in)
-            if (f.get("dated_share") or 0) > 0:     # a few dated reports beside them (review 2026-11-14 P2-11)
+            if dated:     # dated reports beside the totals (review 2026-11-14 P2-11)
                 return "Monthly totals only", (f"Overflow reports from sewer operators in {in_name} are published by "
-                                               f"{FEDERAL_PUBLISHER} almost all as monthly totals, with few dated "
-                                               "reports; the map shows few dated discharges there because few are "
-                                               "reported by date, not because few happen.")
+                                               f"{FEDERAL_PUBLISHER} as monthly totals and dated reports, so the map "
+                                               "shows dated discharges there; more discharges may have happened.")
             return "Monthly totals only", (f"Monthly overflow totals from sewer operators in {in_name} are published "
-                                           f"by {FEDERAL_PUBLISHER}, not dated reports; the map shows no dated "
-                                           "discharges there because none are reported by date, not because none "
-                                           "happen.")
-        return "Monthly totals only", (f"{Name} publishes monthly totals, not dated reports; the map shows no dated "
-                                       "discharges there because none are reported by date, not because none happen.")
+                                           f"by {FEDERAL_PUBLISHER}, with no dated reports, so the map shows no dated "
+                                           "discharges there; discharges may still happen.")
+        if dated:     # a mix: any dated report among the totals is on the map
+            return "Monthly totals only", (f"The reports we read for {in_name} include monthly totals and dated "
+                                           "overflow reports, so the map can show dated discharges there; more "
+                                           "discharges may have happened.")
+        return "Monthly totals only", (f"{Name} publishes monthly totals and no dated reports, so the map shows no "
+                                       "dated discharges there; discharges may still happen.")
     if f["annual_share"] > 0:
-        return "Annual totals only", (f"{Name} publishes yearly totals, not dated overflow reports; the map shows no "
-                                      "discharges there because none are reported, not because none happen.")
+        if dated:
+            return "Annual totals only", (f"The reports we read for {in_name} include yearly totals and dated overflow "
+                                          "reports, so the map can show dated discharges there; more discharges may "
+                                          "have happened.")
+        return "Annual totals only", (f"{Name} publishes yearly overflow totals without individual dates, so the map "
+                                      "shows no dated discharges there; the totals record reported discharges.")
     return "Dated reports, delayed", f"Few of the reports in {in_name} carry a date; a quiet map there can mean a report has not appeared yet."
 
 

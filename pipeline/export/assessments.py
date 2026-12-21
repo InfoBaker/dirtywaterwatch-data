@@ -4,8 +4,8 @@ shown beside a water's status, never changing it. export/build.py calls these:
   load(tracked, canon, scrub=)    the cache data/build/attains/attains-waters.json kept to the tracked waters, or nothing
                                   (with the reason) when it is missing, unreadable, not of the expected form
                                   (cache_problem) or older than STALE_DAYS; never an exception. Every free-text field of
-                                  a unit passes through common.scrub_text and then `scrub` (the export's redactor,
-                                  Redactor.note) before anything is written
+                                  a unit passes through common.scrub_text and then `scrub` (the export's
+                                  PublicRecords note); both keep the text as the source wrote it
   water_block(a, slug)            `assessment` in waters/<slug>.json: {"source", "units", "summary"} or None; the source
                                   is the citation (assessment_source)
   write_index(out_dir, a)         out/assessments.json: {"built", "source", "waters": {slug: SUMMARY}}, the whole source
@@ -225,9 +225,9 @@ def scrub_unit(obj, fn):
 
 
 def text_scrubber(scrub=None):
-    """The free-text pass of the export: common.scrub_text (e-mail addresses, phone numbers, staff names, a resident's
-    house number), then `scrub` when given (the export's Redactor.note: names marked as a person, the blocklist),
-    each distinct string once."""
+    """The free-text pass of the export: common.scrub_text, then `scrub` when given (export/build.py passes the
+    PublicRecords note), each distinct string once. Both return the text as the source wrote it: nothing is removed
+    here. Removals on request are applied to the published files by export.removals."""
     seen: dict[str, str] = {}
 
     def fn(t: str) -> str:
@@ -265,7 +265,7 @@ def public(cache: dict | None, tracked, canon=lambda s: s, now: str | None = Non
     "unavailable"}. A cache that is missing, unreadable, not of the expected form (cache_problem) or older than
     STALE_DAYS gives no water anything, with the reason in "unavailable" (the export never fails over it). A slug the
     cache knows under an older name (build/status.py SLUG_ALIASES, through canon) is written under the record's own
-    slug. Every unit's free text passes through text_scrubber(scrub)."""
+    slug. Every unit's free text passes through text_scrubber(scrub), which keeps it as the source wrote it."""
     if cache is None:
         return _empty(why_missing or "no assessment file for this export")
     if why_missing:

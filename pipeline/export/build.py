@@ -1481,7 +1481,8 @@ def public_assessments(st: dict, redactor: Redactor | None = None, out_dir: Path
                        path: Path | None = None, now: str | None = None) -> dict:
     """The state's own Clean Water Act assessments for the tracked waters (export/assessments.py, docs/attains.md):
     the cache kept to st's waters, checked whole and its free text through common.scrub_text and the records'
-    redactor (Redactor.note), out/assessments.json written, and why nothing is shown printed. Beside the status,
+    note (PublicRecords.note), both of which keep it as the source wrote it, out/assessments.json written, and why
+    nothing is shown printed. Beside the status,
     never changing it: st is only read. Never raises over the cache (missing, unreadable, malformed or stale: every
     water's `assessment` is null and meta.json's assessments.unavailable says why)."""
     a = assess_mod.load(set(st["waters"]), canon=lambda s: status_mod.SLUG_ALIASES.get(s, s), path=path, now=now,

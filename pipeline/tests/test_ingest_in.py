@@ -475,7 +475,7 @@ def test_the_rules_row_and_the_missing_waters_list():
     assert all(len(p) == 2 and p == [round(p[0], 3), round(p[1], 3)] for r in miss["rows"] for p in r["points"])
 
 
-def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_before():
+def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_keep_the_general_text():
     from datetime import UTC, datetime
 
     from export import coverage as C
@@ -485,19 +485,29 @@ def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_
     g, s = C.grade_of("IN", f, now, federal=True)
     assert g == "Monthly totals only"
     assert s.startswith("Overflow reports from sewer operators in Indiana are published by the U.S. "
-                        "Environmental Protection Agency almost all as monthly totals, with few dated reports")
+                        "Environmental Protection Agency as monthly totals and dated reports")
+    assert s == ("Overflow reports from sewer operators in Indiana are published by the U.S. Environmental Protection "
+                 "Agency as monthly totals and dated reports, so the map shows dated discharges there; more discharges "
+                 "may have happened.")
     assert "Indiana publishes" not in s and "no dated" not in s
     g0, s0 = C.grade_of("IN", dict(f, dated_share=0.0), now, federal=True)
     assert s0.startswith("Monthly overflow totals from sewer operators in Indiana are published by the U.S.")
+    assert s0 == ("Monthly overflow totals from sewer operators in Indiana are published by the U.S. Environmental "
+                  "Protection Agency, with no dated reports, so the map shows no dated discharges there; discharges "
+                  "may still happen.")
+    # another state with the same figures: the mixed form, its own name, no publisher named
     g2, s2 = C.grade_of("NJ", f, now, federal=False)
-    assert s2 == ("New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there "
-                  "because none are reported by date, not because none happen.")
+    assert s2 == ("The reports we read for New Jersey include monthly totals and dated overflow reports, so the map can "
+                  "show dated discharges there; more discharges may have happened.")
+    g3, s3 = C.grade_of("NJ", dict(f, dated_share=0.0), now, federal=False)
+    assert s3 == ("New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges "
+                  "there; discharges may still happen.")
 
 
 # ------------------------------------------------------------------------------------------------ review 2026-11-14
 
 def test_indiana_name_placement_is_county_aware(monkeypatch):
-    """Astra review 2026-11-14 P2-6: two same-named creeks in different counties; the report's point decides."""
+    """Two same-named creeks in different counties; the report's point decides."""
     from build import status as S
     assert S.COUNTY_STATES["IN"] == "in-counties.json"
     monkeypatch.setattr(S, "_STATES", set(S.states()) | {"IN"})
