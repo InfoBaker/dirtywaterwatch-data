@@ -1,5 +1,5 @@
 {
- "version": "2026-12-21a",
+ "version": "2026-12-21b",
  "live_states": [
   "CT",
   "MA",
@@ -429,6 +429,29 @@
     "hours": 72,
     "rationale": "A notice we cannot fully read is shown with caution when it appears to report a discharge. Check the original notice for details.",
     "source": "DirtyWaterWatch status rules"
+   },
+   "farm_release": {
+    "hours": 72,
+    "rationale": "Manure and other livestock waste carry animal feces. EPA's recreational water criteria say some animal sources, cattle in particular, may pose risks comparable to those from human sources (EPA 2012, pp. 37-38). EPA's 2024 technical support document finds the illness risk from fresh cattle feces not substantially different from that of human sources (EPA 822-R-24-013, p. 65). After a swine manure spill in Iowa, bacteria indicators stood one to two orders of magnitude above earlier levels 12 days later and 2.6 miles (4.2 km) downstream (Haack and others, 2015). The cited studies give no time by which a water recovers from a release. We use our standard caution period of 72 hours after the reported end of the release, the longest period health departments in Vermont, Maryland and Virginia advise after heavy rain (48 to 72 hours). Local conditions can extend contamination beyond this period.",
+    "source": "U.S. EPA, Recreational Water Quality Criteria (2012), pp. 37-38; U.S. EPA 822-R-24-013 (2024), p. 65; Haack and others (2015), swine manure spill, Iowa; Vermont Department of Health (2026), Maryland Department of the Environment, Virginia Department of Health (2024)",
+    "by_animal": {
+     "cattle": {
+      "hours": 72,
+      "rationale": "EPA finds the illness risk from fresh cattle feces not substantially different from that of human sources. We use 72 hours, our standard caution period."
+     },
+     "mixed": {
+      "hours": 72,
+      "rationale": "For mixed animal waste, or waste whose animal the report does not name, we use 72 hours, the period for cattle."
+     },
+     "swine": {
+      "hours": 72,
+      "rationale": "EPA's 2024 document rates the risk from fresh pig feces substantially lower than that of human sources. After a 2015 swine manure spill in Iowa, bacteria indicators stayed high 12 days later and 2.6 miles (4.2 km) downstream. We use 72 hours, our standard caution period."
+     },
+     "poultry": {
+      "hours": 72,
+      "rationale": "EPA's 2024 document rates the risk from fresh chicken feces substantially lower than that of human sources. The cited studies give no time by which a water recovers from a litter or lagoon release. We use 72 hours, our standard caution period."
+     }
+    }
    }
   },
   "by_water_kind": {
@@ -822,6 +845,24 @@
    "rationale": "Some notices say in their description that sewage entered, may have entered or flowed into a named water, while the notice's form answers that no water body was affected. We follow the description, to err on the side of safety: the report is shown on the water its description names, as a caution and never as an advisory, while the discharge is reported as in progress or ongoing (for up to 7 days with no end), and then for our usual caution period after a reported end. A description that says the sewage did not reach the water, or stayed in a drain or on land, keeps the form's answer. The record shows both the form's answer and the description's words.",
    "source": "Florida Department of Environmental Protection, Public Notice of Pollution: each notice's description and its \"Waterbodies Impacted\" answer.",
    "_doc": "build/status.py text_over_flag (rule text_caution, rule_applied placement.text_over_flag); ingest/fl_dep_pnp.py text_reached. Owner, 2026-11-04: the text wins over the form's N, with a note. The site's wording reads this entry (site/src/lib/data.ts textCaution); a source listed here shows the rule on /methods once one of its states is live."
+  }
+ },
+ "farm": {
+  "doc": "How we show reported releases of manure and other livestock waste.",
+  "exemption": {
+   "text": "The Clean Water Act excludes agricultural stormwater runoff from its permit program (33 U.S.C. 1362(14)). The releases listed here are those reported to the state.",
+   "cite": "33 U.S.C. 1362(14)",
+   "source": "Clean Water Act, section 502(14), 33 U.S.C. 1362(14)"
+  },
+  "complaints": {
+   "text": "A complaint is listed as the source records it and colours no water until an agency records the release.",
+   "rationale": "An agency has received the complaint and has not yet confirmed a release. We list it so the report stays on the public record, and we colour a water from an agency's record of the release.",
+   "source": "DirtyWaterWatch status rules"
+  },
+  "placement": {
+   "text": "A farm waste release is shown on the water its report names. When the report names no water, we draw a stretch downstream from the report's location if the report says the waste reached water or the location lies within 1,312 feet (400 m) of a mapped stream (our estimate, not the report's).",
+   "rationale": "We follow the rule we use for sewer overflows and err on the side of safety: a release beside a stream can reach it. A report that says no water was reached, or that the waste was contained or all recovered, is listed with no stretch drawn.",
+   "source": "DirtyWaterWatch status rules"
   }
  },
  "rain_likely": {

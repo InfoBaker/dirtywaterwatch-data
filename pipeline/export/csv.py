@@ -79,7 +79,14 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            # whether the source says the overflow reached a waterway, in its words (export/detail.py)
            "water_reach"] + list(LIFT_DETAIL_COLUMNS) + [
            "toxin", "release_url", "result_source_url", "result_observed_at", "sample_results_json",
-           "place_basis", "place_tier", "place_method", "place_precision_m"]
+           "place_basis", "place_tier", "place_method", "place_precision_m",
+           # a farm waste release's own fields (the record's farm block, the source's words), at the end; empty on every
+           # other row
+           "farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity", "farm_recovered",
+           "farm_cause", "farm_facility", "farm_fish_kill"]
+# the farm block's key behind each farm column, in COLUMNS order
+FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
+                    "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill")
 DETAIL_COLUMNS = ("report_kind", "cause", "weather", "rainfall_in", "rainfall_label", "duration_text", "volume_qualifier",
                   "volume_method", "volume_to_water_gal", "overflow_point", "town")
 LATER_DETAIL_COLUMNS = ("resolution", "notes")
@@ -485,6 +492,9 @@ def event_row(e: dict, ctx: _Context) -> tuple[list[str], list[str]]:
     row.append(json.dumps(results, ensure_ascii=False, separators=(",", ":")) if isinstance(results, list) and results else "")
     row += [_text(e.get("place_basis")), _number(e.get("place_tier")),
             _text(e.get("place_method")), _number(e.get("place_precision_m"))]
+    farm = e.get("farm") if isinstance(e.get("farm"), dict) else {}
+    row += [("true" if farm[k] else "false") if isinstance(farm.get(k), bool) else _text(farm.get(k))
+            for k in FARM_COLUMN_KEYS]
     return row, ops
 
 

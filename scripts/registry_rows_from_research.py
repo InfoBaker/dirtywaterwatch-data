@@ -26,7 +26,7 @@ SOURCES = ROOT / "data" / "sources"
 DATA_ROLES = {"advisories", "events", "monitoring", "outfalls"}
 KIND_ORDER = ["arcgis", "api", "rss", "csv", "html", "pdf", "email", "phone", "social", "map_only"]
 EVENT_TYPES = ["cso", "sso", "bypass", "blended", "plant_bypass", "beach_advisory", "beach_closure", "hab_advisory",
-               "shellfish_closure", "rain_advisory", "annual_total", "cso_likely"]
+               "shellfish_closure", "rain_advisory", "annual_total", "cso_likely", "farm_release"]
 TYPE_MAP = {"dwo": ["cso"], "hab": ["hab_advisory"], "hab_watch": ["hab_advisory"], "hab_warning": ["hab_advisory"],
             "hab_danger": ["hab_advisory"], "unauthorized_discharge": ["sso"], "spill": ["sso"],
             "preemptive_closure": [], "advisory": [], "sample": [], "beach_sample": ["beach_monitoring"]}

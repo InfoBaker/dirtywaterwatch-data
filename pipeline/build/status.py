@@ -178,6 +178,12 @@ NO_OUTFALL_NOTE = "outfall not stated in the report; shown on every water this p
 OUTFALL_POINT_M = 150
 
 DISCHARGE_TYPES = {"cso", "sso", "bypass", "blended", "plant_bypass"}
+# A farm waste release (event type farm_release, category farm) is a release of fecal waste reported on a water. It
+# behaves as a discharge only where RELEASE_TYPES is used: its assumed end (end_assumed), the reach gate and the river
+# point rule (advisory_on_river). DISCHARGE_TYPES stays the sewers' own set: the rain caution, the sewage charts, the
+# coverage grade, operator rows and permit outlets key on it, and a farm release takes none of them.
+FARM_TYPES = {"farm_release"}
+RELEASE_TYPES = DISCHARGE_TYPES | FARM_TYPES
 COARSE_PRECISION = {"month", "year"}
 # docs/plan.md §2.x: a month-precision discharge report marks its outfall and water "monthly" for the reported month
 # (local time) in the history, and on the current map while it is its outfall's latest report and its month ended
@@ -195,7 +201,8 @@ WHOLE_WATER_KINDS = {"lake", "pond", "reservoir"}
 SMALL_WATER_KM2 = 50
 # An advisory_active beach, rain, HAB or shellfish record with no explicit end stops colouring
 # CONFIRM_DAYS after the source last confirmed it (the later of started_at and source_updated_at).
-AGING_TYPES = {"hab_advisory", "beach_advisory", "beach_closure", "rain_advisory", "shellfish_closure"}
+# A farm release under an agency's own advice to stay out (status advisory_active, no end) ages out the same way.
+AGING_TYPES = {"hab_advisory", "beach_advisory", "beach_closure", "rain_advisory", "shellfish_closure", "farm_release"}
 CONFIRM_DAYS = 14
 # advisory feeds whose end is seen only by polling: the colour stops CONFIRM_DAYS after the last read that showed the
 # advisory, however late its end is seen (verify2 P1-1; Delaware's map and DES's beach and bloom layers)
@@ -223,6 +230,8 @@ CHAR = {"red": "r", "yellow": "y", "unresolved": "u", "monthly": "m", "grey": "g
 LEGEND = {"r": "red: advisory in effect", "y": "yellow: caution",
           "u": "unresolved: no end reported (hatched yellow)",
           "m": "monthly report: days with discharge, dates not given (dotted)", "g": "grey: tracked, no current report",
+          "F": "farm waste release reported, no sewage status (red)",
+          "W": "farm waste caution, no sewage status (yellow)",
           "R": "beach advisory in effect, no sewage status (red)", "Y": "beach caution, no sewage status (yellow)",
           "B": "algal bloom advisory, no sewage status"}
 RIVER_KINDS = {"river", "stream", "canal"}
@@ -284,15 +293,22 @@ def load_rules(path: Path | None = None) -> dict:
     return d
 
 
+FARM_RED_NONE = "no authority window on file for farm waste releases"
+
+
 def red_rule_for(ev: dict, state: str | None, rules: dict) -> dict:
     """The authority's window after the end: the event's stated window, else the discharger's entry
-    (rules.red.by_discharger, by discharger_id), else the state's entry."""
+    (rules.red.by_discharger, by discharger_id), else the state's entry. A farm waste release takes its own stated
+    window only: the discharger and state entries quote sewage notice laws, which say nothing of manure."""
     if ev.get("advice_window_hours") is not None:
         return {"rule": "red.event", "hours": float(ev["advice_window_hours"]),
                 "rationale": ev.get("advice_window_basis") or "stated in the source record",
                 "source": ev.get("source_url"),
                 "clock": ("observed_return_to_normal" if ev.get("source_id") == "oh-msdgc-cso-activity-map"
                           else "end_of_discharge")}
+    if ev.get("event_type") in FARM_TYPES:
+        return {"rule": "red.none", "hours": None, "rationale": FARM_RED_NONE, "source": "data/rules.json",
+                "clock": None}
     by_d = (rules.get("red") or {}).get("by_discharger") or {}
     did = ev.get("discharger_id")
     if did not in by_d and ev.get("discharger_id_source") in by_d:    # a rule written under the ingester's id
@@ -309,9 +325,37 @@ def red_rule_for(ev: dict, state: str | None, rules: dict) -> dict:
             "source": "data/rules.json", "clock": None}
 
 
+def farm_animal(ev: dict) -> str:
+    """The farm block's animal (cattle, swine, poultry, mixed); "not stated" or none reads as mixed."""
+    farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
+    a = farm.get("animal")
+    return a if a in ("cattle", "swine", "poultry", "mixed") else "mixed"
+
+
+FARM_COMPLAINT_LABEL = "complaint, not confirmed"
+
+
+def complaint_mark(rules: dict | None) -> dict:
+    """The placement mark of a farm waste complaint: its label, the rule and the rule's text (data/rules.json
+    farm.complaints)."""
+    c = ((rules or {}).get("farm") or {}).get("complaints") or {}
+    return {"label": FARM_COMPLAINT_LABEL, "rule": "farm.complaints", "text": c.get("text"),
+            "source": "data/rules.json"}
+
+
+def farm_complaint(ev: dict) -> bool:
+    """A farm waste complaint (farm.record_kind "complaint": a hotline call, a citizen complaint, an allegation the
+    agency has not confirmed): listed as the source records it, with no interval and no trace (data/rules.json
+    farm.complaints)."""
+    farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
+    return ev.get("event_type") in FARM_TYPES and farm.get("record_kind") == "complaint"
+
+
 def yellow_rule_for(ev: dict, water: dict | None, rules: dict) -> dict:
     """The site's caution window after the end: by_water > by_water_kind > by_event_type > default.
-    Beach, rain, HAB, shellfish and annual records follow the authority (by_event_type only)."""
+    Beach, rain, HAB, shellfish and annual records follow the authority (by_event_type only). A farm waste release
+    takes the line of its animal (by_event_type.farm_release.by_animal, from the record's farm.animal; "not stated" or
+    none reads as mixed) where the entry has one, so every interval cites the line that applied."""
     y = rules.get("yellow") or {}
     et = ev.get("event_type") or "unknown"
     water = water or {}
@@ -329,6 +373,11 @@ def yellow_rule_for(ev: dict, water: dict | None, rules: dict) -> dict:
         if isinstance(r, dict):
             return pack("by_water_kind", kind, r)
     r = (y.get("by_event_type") or {}).get(et)
+    if isinstance(r, dict) and et in FARM_TYPES:
+        animal = farm_animal(ev)
+        a = (r.get("by_animal") or {}).get(animal)
+        if isinstance(a, dict):
+            return pack("by_event_type", f"{et}.by_animal.{animal}", {"source": r.get("source"), **a})
     if isinstance(r, dict):
         return pack("by_event_type", et, r)
     return {"rule": "yellow.default", "hours": y.get("default_hours"), "rationale": y.get("default_rationale"),
@@ -336,27 +385,34 @@ def yellow_rule_for(ev: dict, water: dict | None, rules: dict) -> dict:
 
 
 # docs/plan.md §2.z: every status effect, history hour, map feature, list row and count carries a category
-CATEGORIES = ("sewage", "beach", "bloom")
+# (the order is the precedence: sewage, farm waste, beach advisories, algal bloom advisories)
+CATEGORIES = ("sewage", "farm", "beach", "bloom")
 CATEGORY_OF = {"beach_advisory": "beach", "beach_closure": "beach", "shellfish_closure": "beach",
-               "rain_advisory": "beach", "hab_advisory": "bloom"}           # every other type (discharges): sewage
-CATEGORY_LABEL = {"sewage": "Sewage", "beach": "Beach advisory", "bloom": "Algal bloom advisory"}
-# the history letter of an hour with no sewage status: a beach advisory R (red) or Y (yellow, unresolved), a bloom B
+               "rain_advisory": "beach", "hab_advisory": "bloom",
+               "farm_release": "farm"}           # every other type (discharges): sewage
+CATEGORY_LABEL = {"sewage": "Sewage", "farm": "Farm waste", "beach": "Beach advisory", "bloom": "Algal bloom advisory"}
+# the history letter of an hour with no sewage status: a farm waste release F (red) or W (yellow, unresolved), then a
+# beach advisory R (red) or Y (yellow, unresolved), then a bloom B
+FARM_CHAR = {"red": "F", "yellow": "W", "unresolved": "W"}
 BEACH_CHAR = {"red": "R", "yellow": "Y", "unresolved": "Y"}
 BLOOM_CHAR = "B"
 
 
 def precedence(category, status) -> int:
-    """The site's order of hour letters and headlines (docs/plan.md §2.z): r > y > u > R > Y > B > m > g, i.e. a sewage
-    discharge, caution or unresolved report, then a beach advisory (red, then yellow or unresolved), then a bloom
-    advisory, then the monthly mark (a monthly total is no active status), then nothing. Lower comes first."""
+    """The site's order of hour letters and headlines (docs/plan.md §2.z): r > y > u > F > W > R > Y > B > m > g, i.e. a
+    sewage discharge, caution or unresolved report, then a farm waste release (red, then yellow or unresolved), then a
+    beach advisory (red, then yellow or unresolved), then a bloom advisory, then the monthly mark (a monthly total is
+    no active status), then nothing. Lower comes first."""
     cat = category or "sewage"
     if status == "grey" or status is None:
-        return 7
+        return 9
     if cat == "sewage":
-        return {"red": 0, "yellow": 1, "unresolved": 2, "monthly": 6}.get(status, 7)
-    if cat == "beach":
+        return {"red": 0, "yellow": 1, "unresolved": 2, "monthly": 8}.get(status, 9)
+    if cat == "farm":
         return 3 if status == "red" else 4
-    return 5
+    if cat == "beach":
+        return 5 if status == "red" else 6
+    return 7
 
 
 def _also_categories(ev) -> dict:
@@ -368,8 +424,9 @@ def _also_categories(ev) -> dict:
 
 
 def category_of(event_type) -> str:
-    """sewage (cso, sso, bypass, blended, plant_bypass, unknown, annual totals, the rain-likely caution), beach
-    (beach advisories and closures, shellfish closures, rainfall advisories) or bloom (algal bloom advisories)."""
+    """sewage (cso, sso, bypass, blended, plant_bypass, unknown, annual totals, the rain-likely caution), farm (farm
+    waste releases), beach (beach advisories and closures, shellfish closures, rainfall advisories) or bloom (algal
+    bloom advisories)."""
     return CATEGORY_OF.get(event_type or "", "sewage")
 
 
@@ -406,10 +463,20 @@ RULES = {
     "monthly": ("monthly", "Monthly report: days with discharge, dates not given"),
 }
 
+# a farm waste release's labels where the discharge rules' labels say "discharge" (_iv); every other rule keeps its label
+FARM_LABEL = {
+    "discharge": "Release in progress",
+    "ongoing": "Release ongoing (no end reported yet)",
+    "authority_window": "Within the authority's advice window after the release ended",
+    "caution": "Within our caution window after the release ended",
+    "no_end": "Release record with no status and no reported end",
+}
+
 TYPE_LABEL = {"cso": "CSO", "sso": "Sewer overflow", "bypass": "Bypass", "blended": "Blended discharge",
               "plant_bypass": "Plant bypass", "beach_advisory": "Beach advisory", "beach_closure": "Beach closure",
               "hab_advisory": "Cyanobacteria advisory", "shellfish_closure": "Shellfish closure",
-              "rain_advisory": "Rainfall advisory", "annual_total": "Annual total", "unknown": "Report"}
+              "rain_advisory": "Rainfall advisory", "annual_total": "Annual total", "unknown": "Report",
+              "farm_release": "Farm waste release"}
 
 # Ingester source ids are short ("ma-massdep"); the registry rows are per endpoint. An events
 # file's meta may name its rows ("registry_ids"); otherwise this table does.
@@ -591,7 +658,7 @@ def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
     if monitoring_only(ev):
         return None
     et = ev.get("event_type")
-    if not (et in DISCHARGE_TYPES or (et == "unknown" and ev.get("status") == "ongoing")):
+    if not (et in RELEASE_TYPES or (et == "unknown" and ev.get("status") == "ongoing")):
         return None
     if ev.get("time_precision") in COARSE_PRECISION or (ev_time(ev, "ended_at") is not None
                                                         and not end_not_credible(ev, now, rules)):
@@ -3656,8 +3723,11 @@ def _iv(ev, start, end, rule, red=None, yellow=None):
                "rationale": "Our observation of the county's current advisory; the source gives no issue or lifting time.",
                "source": ev.get("source_url"), "clock": "observation"}
     color, label = RULES[rule]
+    category = category_of(ev.get("event_type"))
+    if category == "farm":
+        label = FARM_LABEL.get(rule, label)
     return {"start": start, "end": end, "color": color, "rule": rule, "label": label,
-            "category": category_of(ev.get("event_type")),
+            "category": category,
             **_also_categories(ev),
             "rule_applied": red if rule in ("advisory_active", "rain_advisory", "advisory_unconfirmed",
                                             "not_reconfirmed") else None,
@@ -4084,6 +4154,8 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
     rules = load_rules() if rules is None else rules
     if listed_without_reason(ev, rules):
         return []           # beach_reason: listed, not coloured (decision 40)
+    if farm_complaint(ev):
+        return []           # a farm waste complaint: listed as the source records it, not coloured (rules.json farm)
     raw = ev.get("raw") or {}
     periods = raw.get("listed_periods")
     if ev.get("source_id") in POLL_END_HORIZON_SOURCES and isinstance(periods, list) and len(periods) > 1 \
@@ -4605,21 +4677,27 @@ def water_rules(reasons: list[dict], w: dict, slug: str, rules: dict) -> dict:
 
 
 def paint(ivs: list[dict], h0: datetime, h_end: datetime, n_hours: int) -> str:
-    """One character per hour, by category (docs/plan.md §2.z), in the site's precedence r > y > u > R > Y > B > m > g:
-    the strictest sewage state; with none, a beach advisory R (red) or Y (yellow or unresolved); then a bloom
-    advisory B; then the monthly mark m; else g. Beach and bloom hours are letters of their own."""
+    """One character per hour, by category (docs/plan.md §2.z), in the site's precedence
+    r > y > u > F > W > R > Y > B > m > g: the strictest sewage state; with none, a farm waste release F (red) or W
+    (yellow or unresolved); then a beach advisory R (red) or Y (yellow or unresolved); then a bloom advisory B; then the
+    monthly mark m; else g. Farm, beach and bloom hours are letters of their own."""
     by = defaultdict(list)
     for iv in ivs:
         by[iv.get("category") or "sewage"].append(iv)
     sew = _paint(by["sewage"], h0, h_end, n_hours)
-    if not by["beach"] and not by["bloom"]:
+    if not by["farm"] and not by["beach"] and not by["bloom"]:
         return sew
+    farm = _paint(by["farm"], h0, h_end, n_hours)
     beach = _paint(by["beach"], h0, h_end, n_hours)
     bloom = _paint(by["bloom"], h0, h_end, n_hours)
     out = []
-    for a, b, c in zip(sew, beach, bloom):
+    for a, f, b, c in zip(sew, farm, beach, bloom):
         if a in "ryu":
             out.append(a)
+        elif f == "r":
+            out.append(FARM_CHAR["red"])
+        elif f in "yu":
+            out.append(FARM_CHAR["yellow"])
         elif b == "r":
             out.append("R")
         elif b in "yu":
@@ -5530,7 +5608,7 @@ def advisory_on_river(ev: dict, w: dict, stretched: bool = False) -> bool:
     (SOL wave2 P1-3)."""
     if stretched or w.get("kind") not in RIVER_KINDS:
         return False
-    if ev.get("event_type") in DISCHARGE_TYPES:
+    if ev.get("event_type") in RELEASE_TYPES:
         return False
     return ev.get("event_type") in ADVISORY_TYPES or str(ev.get("status") or "") in ("advisory_active",
                                                                                     "advisory_lifted")
@@ -6306,7 +6384,10 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         live = eid not in superseded and (eid not in duplicates or eid in water_contributions)
         if live and listed_without_reason(eff, rules):
             placements[eid]["no_stated_reason"] = BR.note(eff, beach_verdict(eff, rules), rules)
-        is_discharge = ev.get("event_type") in DISCHARGE_TYPES or (
+        if live and farm_complaint(eff):
+            placements[eid]["unconfirmed_complaint"] = complaint_mark(rules)
+        # the reach gate: a discharge, or a farm waste release (RELEASE_TYPES) that is not a complaint (never traced)
+        is_discharge = (ev.get("event_type") in RELEASE_TYPES and not farm_complaint(ev)) or (
             ev.get("event_type") == "unknown" and ev.get("status") == "ongoing")
         coarse = ev.get("time_precision") in COARSE_PRECISION     # a monthly or annual total: never a reach
         found = event_reaches(ev, pl, reach_index) if is_discharge and not pl.get("no_receiving_water") \
@@ -6929,7 +7010,12 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                                 "event_type") or "beach_advisory"), "advisory": r.get("advisory"),
                                 "stretch": r.get("stretch"), "rule_applied": r.get("rule"),
                                 "stretch_trace": r.get("stretch_trace"), "state": r.get("state")}
-                               if r.get("kind") == ADVISORY_STRETCH else {})}
+                               if r.get("kind") == ADVISORY_STRETCH else {}),
+                            # a stretch drawn for farm waste releases alone (their own points; a farm release names no
+                            # permit outlet): its category, so the map tells it from a sewer's
+                            **({"category": "farm"} if r.get("kind") != ADVISORY_STRETCH and reach_events[key]
+                               and all(category_of((by_id.get(e) or {}).get("event_type")) == "farm"
+                                       for e in reach_events[key]) else {})}
         # the records drawn on this stretch from an outlet they do not name (PERMIT_OUTLET_BASES), with the note
         based = sorted({iv["event_id"] for iv in ivs if iv.get("reach_basis")})
         if based:
@@ -6989,7 +7075,10 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                         "reach_basis_note": (placements.get(eid) or {}).get("reach_basis_note")}
                        if top.get("reach_basis") else {}),
                     **({"kind": ADVISORY_STRETCH, "category": out_reaches[key]["category"]}
-                       if r.get("kind") == ADVISORY_STRETCH else {})})
+                       if r.get("kind") == ADVISORY_STRETCH else {}),
+                    # a farm waste release's stretch: its category (the export's features and labels say farm waste)
+                    **({"category": top["category"]}
+                       if r.get("kind") != ADVISORY_STRETCH and top.get("category") == "farm" else {})})
 
     point_strips = {}
     for pt in points:
@@ -7063,6 +7152,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                    "duplicates": len(duplicates),
                    "registry_ids_without_row": sum(len(v) for v in no_row.values()),
                    "no_stated_reason": sum(1 for p in placements.values() if p.get("no_stated_reason")),
+                   # farm waste complaints: listed, not coloured (data/rules.json farm.complaints)
+                   "unconfirmed_complaint": sum(1 for p in placements.values() if p.get("unconfirmed_complaint")),
                    # recent reports with a point and no water (POINT_TRACE_BASES): the gap stays measurable
                    "point_trace": {k: dict(sorted(c.items())) for k, c in point_counts.items()}},
         "beach_reason": {**beach_reason, "listed_without_colour": dict(sorted(Counter(

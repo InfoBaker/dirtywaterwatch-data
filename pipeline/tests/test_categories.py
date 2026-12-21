@@ -36,13 +36,33 @@ def test_every_type_has_a_category():
     assert [S.category_of(t) for t in ("beach_advisory", "beach_closure", "shellfish_closure", "rain_advisory")] \
         == ["beach"] * 4
     assert S.category_of("hab_advisory") == "bloom" and S.category_of(None) == "sewage"
+    assert S.category_of("farm_release") == "farm"
+
+
+def test_a_farm_release_heads_a_water_below_sewage_and_above_a_beach_advisory():
+    beach = adv("beach", "beach_advisory", 40)
+    farm = ev("farm", event_type="farm_release", water_slugs=["other-pond-ma"], status="ongoing",
+              started_at=iso(NOW - 30 * H), farm={"record_kind": "agency_record", "animal": "cattle"})
+    st, hist = S.build(now=NOW, write=False, **world(tmp_events([beach, farm])))
+    w = st["waters"]["other-pond-ma"]
+    assert w["status_by_category"] == {"sewage": "grey", "farm": "red", "beach": "red", "bloom": "grey"}
+    assert w["headline"] == {"category": "farm", "status": "red", "label": "Farm waste"}
+    assert [r["category"] for r in w["reasons"]] == ["farm", "beach"]
+    strip = hist["waters"]["other-pond-ma"]
+    assert strip[-41:-31] == "R" * 10 and strip[-31:] == "F" * 31     # farm red over a beach advisory's red
+    assert st["counts"]["events_by_category"] == {"beach": 1, "farm": 1}
+    assert st["counts"]["waters_by_category"]["farm"] == {"red": 1}
+    sewage = ev("cso", water_slugs=["other-pond-ma"], status="ongoing", started_at=iso(NOW - 5 * H))
+    st, hist = S.build(now=NOW, write=False, **world(tmp_events([beach, farm, sewage])))
+    assert st["waters"]["other-pond-ma"]["headline"]["category"] == "sewage"
+    assert hist["waters"]["other-pond-ma"][-6:] == "r" * 6 and hist["waters"]["other-pond-ma"][-7] == "F"
 
 
 def test_a_water_with_only_a_bloom_advisory_reads_algal_bloom_advisory_and_its_hours_are_b():
     bloom = adv("b", "hab_advisory", 30)
     st, hist = S.build(now=NOW, write=False, **world(tmp_events([bloom])))
     w = st["waters"]["other-pond-ma"]
-    assert w["status"] == "red" and w["status_by_category"] == {"sewage": "grey", "beach": "grey", "bloom": "red"}
+    assert w["status"] == "red" and w["status_by_category"] == {"sewage": "grey", "farm": "grey", "beach": "grey", "bloom": "red"}
     assert w["headline"] == {"category": "bloom", "status": "red", "label": "Algal bloom advisory"}
     assert w["reasons"][0]["category"] == "bloom"
     assert hist["waters"]["other-pond-ma"][-31:] == "B" * 31 and hist["waters"]["other-pond-ma"][-32] == "g"   # 30 h + this hour
@@ -59,7 +79,7 @@ def test_sewage_comes_first_in_the_headline_the_card_and_the_hour_letters():
     st, hist = S.build(now=NOW, write=False, **world(tmp_events([beach, bloom, sewage])))
     w = st["waters"]["other-pond-ma"]
     assert w["status"] == "red"                                         # the strictest colour on the water, as before
-    assert w["status_by_category"] == {"sewage": "yellow", "beach": "red", "bloom": "red"}
+    assert w["status_by_category"] == {"sewage": "yellow", "farm": "grey", "beach": "red", "bloom": "red"}
     assert w["headline"] == {"category": "sewage", "status": "yellow", "label": None}
     assert [r["category"] for r in w["reasons"]] == ["sewage", "beach", "bloom"]
     assert w["reason_short"] == w["reasons"][0]["short"]
@@ -90,7 +110,7 @@ def test_effects_points_features_and_records_carry_the_category():
     src = Path(X.__file__).read_text()
     for needle in ('"category": (w.get("headline") or {}).get("category") or "sewage"', '"status_by_category": w.get(',
                    'rec["category"] = status_mod.category_of(', '"events_by_category"', '"waters_by_category"',
-                   '"properties": {"category": "sewage",', 'for frm, until, color, rule, eid, *rest in ivs'):
+                   '"properties": {"category": cat,', 'for frm, until, color, rule, eid, *rest in ivs'):
         assert needle in src, needle
 
 
@@ -126,6 +146,7 @@ def test_a_bloom_advisory_heads_a_water_above_a_monthly_mark():
     assert w["reasons"][0]["category"] == "bloom" and w["reason_short"] == w["reasons"][0]["short"]
     assert hist["waters"]["other-pond-ma"][-1] == "B"
     order = [S.precedence(c, s) for c, s in (("sewage", "red"), ("sewage", "yellow"), ("sewage", "unresolved"),
+                                             ("farm", "red"), ("farm", "yellow"),
                                              ("beach", "red"), ("beach", "yellow"), ("bloom", "red"),
                                              ("sewage", "monthly"), ("sewage", "grey"))]
-    assert order == sorted(order) and len(set(order)) == 8
+    assert order == sorted(order) and len(set(order)) == 10

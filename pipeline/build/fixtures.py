@@ -109,8 +109,13 @@ def iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
 
+FARM_WORDS = re.compile(r"\b(farm|manure|livestock)\b")
+
+
 def map_type(text: str) -> str:
     t = (text or "").lower()
+    if FARM_WORDS.search(t):
+        return "farm_release"           # a farm waste release (manure or other livestock waste)
     if "annual" in t:
         return "annual_total"
     if "shellfish" in t:
@@ -279,6 +284,8 @@ def convert(area: str, r: dict, dischargers: dict, fetched_default: str) -> dict
         advice_window_hours=window, advice_window_basis=basis,
         source_url=url, raw=raw,
         parse_error=None if (started or etype == "annual_total") else "start time not readable from the trace",
+        # a farm waste release's own block (common.FARM_KEYS), when the trace gives one
+        **({"farm": r["farm"]} if etype == "farm_release" and isinstance(r.get("farm"), dict) else {}),
     )
 
 

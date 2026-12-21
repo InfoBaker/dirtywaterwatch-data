@@ -60,7 +60,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 
 from build.status import annotate_beach_reasons
-from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, COARSE_PRECISION, DISCHARGE_TYPES, LOCAL, POINT_ADVISORY_TYPES,
+from build.status import (ADVISORY_TYPES, BEACH_CHAR, BLOOM_CHAR, FARM_CHAR, FARM_TYPES, COARSE_PRECISION, DISCHARGE_TYPES, LOCAL, POINT_ADVISORY_TYPES,
                           colours_whole_water, point_extent_only, end_not_credible, event_intervals, event_state, find_duplicates,
                           future_start, load_events, live_waters, load_registry, load_rules, load_waters, make_resolver, no_release, parse_time,
                           registry_rows, resolve_revisions)
@@ -668,6 +668,8 @@ def gather(data: Data):
             continue
         if ev.get("event_type") not in ADVISORY_TYPES and ev.get("status") not in ("advisory_active", "advisory_lifted"):
             continue
+        if ev.get("event_type") in FARM_TYPES:
+            continue            # a farm waste release under an agency's advice is its own category, not charted here
         eff = data.effective.get(eid, ev)
         for slug in data.slugs(ev):
             w = data.waters[slug]
@@ -1388,8 +1390,9 @@ def strip_records(data: Data, slug: str):
     for x in (h.get("intervals") or {}).get(slug) or []:
         if len(x) < 5 or x[2] not in code or not x[4]:
             continue
-        cat = x[5] if len(x) > 5 else "sewage"            # beach and bloom hours have letters of their own (§2.z)
-        want = code[x[2]] if cat == "sewage" else (BEACH_CHAR.get(x[2]) if cat == "beach" else BLOOM_CHAR)
+        cat = x[5] if len(x) > 5 else "sewage"            # farm, beach and bloom hours have letters of their own (§2.z)
+        want = (code[x[2]] if cat == "sewage" else FARM_CHAR.get(x[2]) if cat == "farm"
+                else BEACH_CHAR.get(x[2]) if cat == "beach" else BLOOM_CHAR)
         a = parse_time(x[0])
         z = parse_time(x[1]) if x[1] else None
         if a is None:
