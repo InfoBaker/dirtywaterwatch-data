@@ -39,13 +39,13 @@
    "CT": {
     "hours": 48,
     "clock": "end_of_discharge",
-    "basis": "Connecticut DEEP's July 7, 2026 guidance describes increased risk during rain and for 48–72 hours afterward on the Connecticut River and Long Island Sound. We use 48 hours after a reported discharge ends. That clock is our interpretation (not the clock in DEEP's guidance).",
+    "basis": "Connecticut DEEP's July 7, 2026 guidance describes increased risk during rain and for 48–72 hours afterward on the Connecticut River and Long Island Sound. We use 48 hours after a reported discharge ends. That clock is our interpretation, not the clock in DEEP's guidance.",
     "source": "Connecticut Department of Energy and Environmental Protection (DEEP), guidance of July 7, 2026"
    },
    "RI": {
     "hours": 48,
     "clock": "end_of_discharge",
-    "basis": "Narragansett Bay Commission describes increased risks during rain and for up to 48 hours after a sewage discharge. We use 48 hours after the reported end. This is the Commission's local guidance (not a statewide swimming rule).",
+    "basis": "Narragansett Bay Commission describes increased risks during rain and for up to 48 hours after a sewage discharge. We use 48 hours after the reported end. This is local guidance, not a statewide swimming rule.",
     "source": "Narragansett Bay Commission, CSO Alarm Map"
    },
    "NH": {
@@ -105,7 +105,7 @@
    "GA": {
     "hours": null,
     "clock": "end_of_discharge",
-    "basis": "Georgia sets no period after a spill during which the public is told to keep out of the water: the operator of a public sewer system must tell EPD immediately, report each spill of raw sewage to local television, radio and print media within 24 hours and to the local health department immediately, and post signs at the spill and at bridges, trails, boat ramps and other public access points downstream that stay up for at least seven days after the spill ends (Ga. Comp. R. & Regs. 391-3-6-.05(3)). A major spill (over 10,000 gallons) also needs a notice in the county's legal newspaper within seven days and notice to public water suppliers within 20 miles downstream. EPD's daily list gives only the day a spill began",
+    "basis": "Georgia sets no period after a spill during which the public is told to keep out of the water: the operator of a public sewer system must tell EPD immediately, report each spill of raw sewage to local television, radio and print media within 24 hours and to the local health department immediately, and post signs at the spill and at bridges, trails, boat ramps and other public access points downstream that stay up for at least seven days after the spill ends (Ga. Comp. R. & Regs. 391-3-6-.05(3)). A major spill (over 10,000 gallons) also needs a notice in the county's legal newspaper within seven days and notice to public water suppliers within 20 miles downstream. EPD's daily list gives the day a spill began; it gives no time of day or end",
     "source": "Ga. Comp. R. & Regs. 391-3-6-.05(3)(a)-(g); O.C.G.A. 12-5-30.1; Georgia EPD Sewage Spills Report"
    },
    "FL": {
@@ -220,7 +220,7 @@
    "OH": {
     "hours": null,
     "clock": "end_of_discharge",
-    "basis": "Ohio sets no period after a sewage discharge during which the water is to be avoided, and no Ohio statute or rule requires the public to be told of a sewer overflow or a bypass: operators report them to Ohio EPA within 24 hours, and those reports are not published. Ohio's permit rule requires a permanent sign at every permitted outfall, combined sewer overflow and bypass outfalls included, and requires a major discharger near a drinking-water intake to notify the water supplier as soon as practicable. Combined sewer operators in the Lake Erie basin must notify the public within four hours of becoming aware of an overflow under their public notification plans (40 CFR 122.38); operators in the Ohio River basin notify under their permits. The Northeast Ohio Regional Sewer District, Akron, Columbus and Bowling Green publish their overflows; the Metropolitan Sewer District of Greater Cincinnati publishes an hourly map of suspected overflows and advises avoiding stream contact for at least 72 hours after rainfall or return to normal water levels. We record its active observations as events and mark an end only when a later reading shows water levels returned to normal. A missing reading marks no end. Ohio EPA's spills layer lists the sewage spills called in to its emergency line, by day, with no end. We mark a reported discharge while it runs and apply our own caution after it ends; a report with only a day is read in Eastern time",
+    "basis": "Ohio sets no period after a sewage discharge during which the water is to be avoided, and no Ohio statute or rule requires the public to be told of a sewer overflow or a bypass: operators report them to Ohio EPA within 24 hours, and those reports are not published. Ohio's permit rule requires a permanent sign at every permitted outfall, combined sewer overflow and bypass outfalls included, and requires a major discharger near a drinking-water intake to notify the water supplier as soon as practicable. Combined sewer operators in the Lake Erie basin must notify the public within four hours of becoming aware of an overflow under their public notification plans (40 CFR 122.38); operators in the Ohio River basin notify under their permits. The Northeast Ohio Regional Sewer District, Akron, Columbus and Bowling Green publish their overflows; the Metropolitan Sewer District of Greater Cincinnati publishes an hourly map of suspected overflows and advises avoiding stream contact for at least 72 hours after rainfall or return to normal water levels. We record its active observations as events and bound the end only when a later reading shows water levels returned to normal. An unavailable reading supplies no end. Ohio EPA's spills layer lists the sewage spills called in to its emergency line, by day, with no end. We mark a reported discharge while it runs and apply our own caution after it ends; a report with only a day is read in Eastern time",
     "source": "OAC 3745-33-08(A)(12) and (F)(1); 40 CFR 122.38; 40 CFR 122.41(l)(6); NEORSD CSO alerts map; City of Akron overflow status map; City of Columbus Sewer Overflow Discharge Information; City of Bowling Green CSO events; Ohio EPA Spills (Office of Emergency Response); MSD of Greater Cincinnati CSO notification program"
    },
    "MN": {
@@ -262,7 +262,7 @@
    "DE": {
     "hours": null,
     "clock": "end_of_discharge",
-    "basis": "Delaware sets no period after a sewage release during which the water is to be avoided. Anyone causing an environmental release, which for sewage means 10,000 gallons or more, must report it to the Department of Natural Resources and Environmental Control as soon as it is known; the Department must post it on its website no later than one business day after the report, and notify the district's legislators and registered neighbours within 12 hours of being informed. Discharges in compliance with a permit are exempt, so Wilmington's combined sewer overflows, the state's only ones, are not reported there: each outfall carries a sign. The Department's release list gives only the release's time and place. The Department's Recreational Water Program posts advisories and closures at monitored beaches with their own start and end dates. We mark a reported release while it runs and apply our own caution after it ends",
+    "basis": "Delaware sets no period after a sewage release during which the water is to be avoided. Anyone causing an environmental release, which for sewage means 10,000 gallons or more, must report it to the Department of Natural Resources and Environmental Control as soon as it is known; the Department must post it on its website no later than one business day after the report, and notify the district's legislators and registered neighbours within 12 hours of being informed. Discharges in compliance with a permit are exempt, so Wilmington's combined sewer overflows, the state's only ones, are not reported there: each outfall carries a sign. The Department's release list gives the release's time and place; it gives no end. The Department's Recreational Water Program posts advisories and closures at monitored beaches with their own start and end dates. We mark a reported release while it runs and apply our own caution after it ends",
     "source": "7 Del. C. 6002(20), 6014(b) and 6028(a); Delaware DNREC Environmental Release Notification System (Recent Releases); DNREC Recreational Water Program"
    },
    "SC": {
@@ -368,7 +368,7 @@
  "yellow": {
   "doc": "We set these caution periods using the studies listed below. Each period counts from the reported discharge end (not from the end of the red period).",
   "default_hours": 72,
-  "default_rationale": "We use 72 hours after the reported discharge end as our standard caution period. The cited studies describe bacteria or illness after rain and sewage exposure in other settings. They do not establish when a particular water becomes safe. Local conditions can extend contamination beyond this period.",
+  "default_rationale": "We use 72 hours after the reported discharge end as our standard caution period. The cited studies describe bacteria or illness after rain and sewage exposure in other settings. They do not establish when a particular New England water becomes safe. Local conditions can extend contamination beyond this period.",
   "by_event_type": {
    "cso": {
     "hours": 72,
@@ -397,7 +397,7 @@
    },
    "beach_advisory": {
     "hours": null,
-    "rationale": "We use the authority's advisory status. The authority decides when a beach reopens.",
+    "rationale": "We use the authority's advisory status. We do not decide when a beach reopens.",
     "source": "The issuing health department's notice"
    },
    "beach_closure": {
@@ -510,7 +510,7 @@
    ],
    "flag": "_agency_label_only",
    "hours": 72,
-   "rationale": "Some agencies label a sample result a health risk but issue no advisory for it. Nebraska's Beach Watch marks E. coli above 235 per 100 mL as an elevated health risk, and no advisory is issued for E. coli. Hawaii's Department of Health posts a notification, not an advisory, while it retests a beach whose routine sample was high. Texas Beach Watch's Medium level is enterococcus from 35 to 104 per 100 mL, at which the program recommends no advisory. The same holds for a bloom reported to the Tennessee Department of Environment and Conservation for which it issued no advisory, confirmed or not yet assessed. The agency's words are quoted, and we show our own caution (not the agency's advisory) for 72 hours from the day of the sample, or until the agency closes its notice when that is later (Hawaii's retest notices stay posted until the retest is done; the Tennessee Department's end date for a bloom it followed up).",
+   "rationale": "Some agencies label a sample result a health risk but issue no advisory for it. Nebraska's Beach Watch marks E. coli above 235 per 100 mL as an elevated health risk, and no advisory is issued for E. coli. Hawaii's Department of Health posts a notification (not an advisory) while it retests a beach whose routine sample was high. Texas Beach Watch's Medium level is enterococcus from 35 to 104 per 100 mL, at which the program recommends no advisory. The same holds for a bloom reported to the Tennessee Department of Environment and Conservation for which it issued no advisory, confirmed or not yet assessed. The agency's words are quoted, and we show our own caution (not the agency's advisory) for 72 hours from the day of the sample, or until the agency closes its notice when that is later (Hawaii's retest notices stay posted until the retest is done; the Tennessee Department's end date for a bloom it followed up).",
    "source": "Nebraska Department of Water, Energy, and Environment, Beach Watch; Hawaii Department of Health, Clean Water Branch; Texas General Land Office, Texas Beach Watch; Tennessee Department of Environment and Conservation, HAB Advisory Status"
   },
   "day_start_caution": {
@@ -705,7 +705,7 @@
   ],
   "source": "U.S. Geological Survey, Network-Linked Data Index (NLDI) and the NHDPlus Version 2 river network; Jobson (1996), U.S. Geological Survey Water-Resources Investigations Report 96-4013",
   "shoreline": {
-   "doc": "The Great Lakes and Lake St. Clair are shown like rivers: a report from an outfall on one of these lakes colours a modeled stretch of shoreline at the outfall, and the lake's outline stays grey. The report still counts on the lake's page. Puget Sound, San Francisco Bay and the open ocean shore are drawn the same way.",
+   "doc": "The Great Lakes and Lake St. Clair are shown like rivers: a report from an outfall on one of these lakes colours a modeled stretch of shoreline at the outfall, and the lake's outline stays grey. The report still counts on the lake's page. Puget Sound is drawn the same way.",
    "lakes": [
     {
      "name": "Lake Superior",
@@ -1032,12 +1032,12 @@
     "kind": "program",
     "basis": "California requires the county health officer to post a beach when bacteria exceed the state standards and to close it after a known untreated sewage release (Health and Safety Code 115885; 17 CCR 7958); each record gives the cause the county entered."
    },
-   "ca-lacounty-beach": {"kind": "fields", "fields": ["cause"], "read": "the county notice's reason and its beach map legend"},
+   "ca-lacounty-beach": {"kind": "fields", "fields": ["cause"], "read": "the county notice's reason and its beach map legend; a closure without a specific water-quality reason is listed only"},
    "ca-long-beach-water-quality": {"kind": "fields", "fields": ["cause"], "read": "the city's condition legend, in which Advisory means bacterial levels outside state standards and Closed gives no specific water-quality reason"},
-   "ca-ventura-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition"},
-   "ca-santa-barbara-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition"},
-   "ca-slo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition"},
-   "ca-san-mateo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition"},
+   "ca-ventura-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition; a status with no stated water-quality reason is listed only"},
+   "ca-santa-barbara-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition; a status with no stated water-quality reason is listed only"},
+   "ca-slo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition; a status with no stated water-quality reason is listed only"},
+   "ca-san-mateo-beach": {"kind": "fields", "fields": ["cause", "bacteria_indicators"], "read": "the county posting reason, reported bacteria indicators or published advisory definition; a status with no stated water-quality reason is listed only"},
    "ca-sdcounty-beachinfo": {
     "kind": "fields",
     "fields": ["row.Event.Reason", "row.Event.DescriptionIssue"],

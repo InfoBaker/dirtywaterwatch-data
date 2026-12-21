@@ -256,7 +256,7 @@ def test_shared_status_change_leaves_other_states_intervals_identical_to_state_i
     now = datetime(2026, 8, 10, tzinfo=UTC)
     ivs = [S.event_intervals(r, None, now, None, RULES) for r in _other_state_records()]
     got = hashlib.sha256(json.dumps(ivs, default=str, sort_keys=True).encode()).hexdigest()
-    assert got == "a2515718c3e7e70d83508c3ce98697d3e3884d4b6cb67672ba937f5b8f590706"
+    assert got == "52e03c086e693c0705f9095c9cf3b15461ae1ca82560c84f50d970b220aaaad2"
 
 
 # ------------------------------------------------------------------ Iowa: Waterloo
