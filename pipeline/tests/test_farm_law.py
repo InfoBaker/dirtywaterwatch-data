@@ -102,6 +102,40 @@ def test_sentences_carry_no_verdict_no_first_person_and_no_citation(st):
             assert part not in (e["duty"] or ""), (st, part)
 
 
+BARE_AGENCY = re.compile(r"\bthe (?:department|commission|agency|board)\b", re.I)
+AGENCY_NAME = re.compile(r"\b(?:Department|Commission|Agency|Board|Division)\b")
+
+
+def printed(e):
+    return " ".join(e[k] for k in PROSE if e[k])
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_the_department_the_board_and_the_like_follow_an_agency_named_in_full(st):
+    text = printed(LAW[st])
+    for m in BARE_AGENCY.finditer(text):
+        assert AGENCY_NAME.search(text[:m.start()]), (st, text[max(0, m.start() - 40):m.end() + 40])
+
+
+def test_the_corrected_facts_stay_corrected():
+    assert LAW["VT"]["duty"].startswith("A medium-farm permit holder must report")
+    assert LAW["AK"]["duty"] is None and LAW["AK"]["duty_cite"] is None
+    assert {"duty", "duty_cite"} <= set(LAW["AK"]["unverified"])
+    assert "The data include a waterbody field." in LAW["NY"]["published_text"]
+    assert "Each record" not in LAW["NY"]["published_text"]
+    assert LAW["KY"]["published_text"] == "A search of the state's animal feeding operation page found no release reports."
+    for st in ("AR", "MS", "RI"):
+        assert "noncompliance that may endanger health or the environment" in LAW[st]["duty"], st
+    assert LAW["FL"]["published_text"].startswith("The Florida Department of Environmental Protection posts")
+    assert LAW["AK"]["published_text"].startswith("The Alaska Department of Environmental Conservation posts")
+
+
+def test_the_agency_check_catches_a_bare_reference():
+    text = "The department posts a spill search."
+    m = BARE_AGENCY.search(text)
+    assert m and not AGENCY_NAME.search(text[:m.start()])
+
+
 def test_the_verdict_mask_still_catches_a_verdict_beside_a_name():
     text = "The Clean Water Branch says the water is clean."
     assert VERDICT.search(NAMES.sub("NAME", text))
