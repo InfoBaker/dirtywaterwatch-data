@@ -22,5 +22,5 @@ Each source's own terms still apply to its records and are quoted in `data/sourc
 The pipeline code is released under the MIT licence (see `LICENSE`). The individual contents of the database
 (a report's wording as published by its agency) are the agency's own public record.
 
-Nothing in this dataset is a safety verdict: a report means a discharge was reported, and a water with no report
-means only that nothing was reported.
+Each record identifies what its source reported. An absence from this dataset describes our records only. The
+dataset gives no verdict on water safety.

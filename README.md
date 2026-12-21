@@ -1,13 +1,15 @@
 # DirtyWaterWatch data
 
-The data collection behind [dirtywaterwatch.org](https://dirtywaterwatch.org): reported sewage discharges into
-public waters in the United States, with the outfalls, operators, water bodies, public-notice channels and
-reporting rules behind them. Public waters. Public record.
+The data collection behind [dirtywaterwatch.org](https://dirtywaterwatch.org): reported discharges into public
+waters in the United States and the advisories that affect swimming and boating (sewage discharges, beach advisories
+and algal bloom advisories), each state's water quality assessment for those waters, and the outfalls, operators,
+water bodies, public-notice channels and reporting rules behind them. Public waters. Public record.
 
 This repository holds the pipeline and the registries. The site (pages, maps, charts) is built elsewhere from the
-files this pipeline publishes. Nothing here is a safety verdict: a report says a discharge was reported, a grey
-water means no report was received, and no colour ever means "clean". How each state reports, and what is not
-reported at all, is described on the site at `/reporting/`.
+files this pipeline publishes. Each record identifies what its source reported: a discharge report or an
+authority's advisory. Grey on the site means no current status is assigned (not a finding that the water is safe),
+and the site has no colour for clean water. This repository gives no verdict on water safety. How each state
+reports, and what is not reported at all, is described on the site at `/reporting/`.
 
 ## What is here
 
