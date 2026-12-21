@@ -230,7 +230,7 @@ CHAR = {"red": "r", "yellow": "y", "unresolved": "u", "monthly": "m", "grey": "g
 LEGEND = {"r": "red: advisory in effect", "y": "yellow: caution",
           "u": "unresolved: no end reported (hatched yellow)",
           "m": "monthly report: days with discharge, dates not given (dotted)", "g": "grey: tracked, no current report",
-          "F": "farm waste release reported, no sewage status (red)",
+          "F": "farm waste release in progress or under an authority's advice, no sewage status (red)",
           "W": "farm waste caution, no sewage status (yellow)",
           "R": "beach advisory in effect, no sewage status (red)", "Y": "beach caution, no sewage status (yellow)",
           "B": "algal bloom advisory, no sewage status"}
@@ -349,6 +349,24 @@ def farm_complaint(ev: dict) -> bool:
     farm.complaints)."""
     farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
     return ev.get("event_type") in FARM_TYPES and farm.get("record_kind") == "complaint"
+
+
+def farm_water(ev: dict) -> str | None:
+    """A farm waste release's answer to whether it reached water: "yes", "no" or "not stated" (farm.water_reached,
+    else the raw flag common.event fills from it), None for any other record. Status reads a farm record's water
+    answer from here alone, never from its words: the reader turns the source's words into the answer."""
+    if ev.get("event_type") not in FARM_TYPES:
+        return None
+    farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
+    if farm.get("water_reached") in ("yes", "no", "not stated"):
+        return farm["water_reached"]
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    flag = raw.get("reached_water")
+    return "yes" if flag is True or flag == "text" else "no" if flag is False else "not stated"
+
+
+FARM_NO_WATER = "the report says the release did not reach a water"
+FARM_REACHED = "The source says the release reached water."
 
 
 def yellow_rule_for(ev: dict, water: dict | None, rules: dict) -> dict:
@@ -660,6 +678,8 @@ def end_assumed(ev: dict, now: datetime, rules: dict) -> datetime | None:
     et = ev.get("event_type")
     if not (et in RELEASE_TYPES or (et == "unknown" and ev.get("status") == "ongoing")):
         return None
+    if et in FARM_TYPES and (farm_complaint(ev) or ev.get("status") in ("advisory_active", "advisory_lifted")):
+        return None     # a complaint sets no window; an agency's advice runs on its own confirmations
     if ev.get("time_precision") in COARSE_PRECISION or (ev_time(ev, "ended_at") is not None
                                                         and not end_not_credible(ev, now, rules)):
         return None
@@ -2151,8 +2171,12 @@ def no_water_text(text) -> str | None:
 
 
 def no_water_flag(ev: dict) -> str | None:
-    """The source's own statement that the discharge reached no water, or None."""
+    """The source's own statement that the discharge reached no water, or None. A farm waste release: its own answer
+    (farm_water) alone."""
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    if ev.get("event_type") in FARM_TYPES:
+        why = raw.get("_no_water_reason")
+        return (why if isinstance(why, str) and why else FARM_NO_WATER) if farm_water(ev) == "no" else None
     for k in REACH_FLAG_KEYS:
         v = raw.get(k)
         if isinstance(v, str) and v.strip().lower() == "no":
@@ -2184,8 +2208,8 @@ def no_receiving_water(ev: dict, mentions_water=None) -> str | None:
     if ev.get("event_type") in NO_WATER_EXEMPT_TYPES:
         return None
     flag = no_water_flag(ev)
-    if flag:
-        return flag
+    if flag or ev.get("event_type") in FARM_TYPES:
+        return flag                 # a farm release: its own answer, never its words
     why = no_water_text(ev.get("waterbody_text"))
     if why and mentions_water and mentions_water(ev.get("waterbody_text")):
         return None
@@ -2307,6 +2331,9 @@ def reached_no_water(ev: dict) -> tuple[str, str | None] | None:
     says so. None for advisories (their water field names a site) and when neither says so."""
     if ev.get("event_type") in NO_WATER_EXEMPT_TYPES:
         return None
+    if ev.get("event_type") in FARM_TYPES:          # a farm release: its own answer, never its words
+        flag = no_water_flag(ev)
+        return (flag, None) if flag else None
     text = ev.get("waterbody_text")
     said = stated_no_water(text)
     statement = quote_text(text, QUOTE_CHARS) if said else None
@@ -3432,6 +3459,10 @@ class Resolver:
         return [], None
 
     def resolve(self, ev: dict) -> dict:
+        if ev.get("event_type") in FARM_TYPES:
+            # a farm release is placed by the water it names or its own point, never by a permit's or operator's
+            # outfall registry, whatever permit, outfall or operator id it carries
+            ev = {**ev, "npdes_permit": None, "outfall_id": None, "discharger_id": None}
         out = self._resolve(ev)
         from build.ca_ciwqs_place import apply as ciwqs_place
         out = ciwqs_place(ev, out, self)
@@ -3575,8 +3606,8 @@ class Resolver:
         # a statement in the text is scoped to the waters its clauses name: "Did not impact Middle Patuxent River;
         # sewage entered Bear Creek" keeps Bear Creek, and a negation on one water never suppresses an explicit
         # placement (the ingester's water, the report's outfall) on another (review 2026-11-03 SOL P1-2)
-        neg = self.negated_waters(ev.get("waterbody_text"), event_state(ev), ev) if PLACE_STEPS["stated_no_water"] \
-            else set()
+        neg = self.negated_waters(ev.get("waterbody_text"), event_state(ev), ev) \
+            if PLACE_STEPS["stated_no_water"] and ev.get("event_type") not in FARM_TYPES else set()
         if PLACE_STEPS["stated_no_water"]:
             said = reached_no_water(ev)
             if said and (no_water_flag(ev) or not neg or not self.placed_elsewhere(ev, known, neg)):
@@ -4319,6 +4350,11 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                 "until": iso(notice_end), "basis": raw.get("_notice_end_basis") or "the agency's notice was still posted",
                 "source": ev.get("source_url")}
         return [iv]
+    if et in FARM_TYPES and st in ("advisory_active", "advisory_lifted") and not ev.get("_farm_advice_part"):
+        # a farm release under an agency's advice: red while the advice stands (the advisory rules below), then, from
+        # the release's reported end, its own stated window and our caution for whatever of them runs past the advice
+        out = _event_intervals({**ev, "_farm_advice_part": True}, state, now, water, rules)
+        return out + farm_after_advice(ev, out, end, red, yellow)
     if et in ADVISORY_TYPES or st in ("advisory_active", "advisory_lifted"):
         rule = "rain_advisory" if et == "rain_advisory" else "advisory_active"
         red = {"rule": "red.authority_advisory", "hours": None, "clock": None, "source": ev.get("source_url"),
@@ -4626,6 +4662,29 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
     return no_end(anchor, max(anchor, latest_start) + timedelta(days=unknown_days), "no_end")
 
 
+def farm_after_advice(ev: dict, out: list[dict], end: datetime | None, red: dict, yellow: dict) -> list[dict]:
+    """The intervals a farm release under an agency's advice adds after the advice's own (out): from the release's
+    reported end, its stated window (red.event) and our caution (yellow), each only where it runs past the last
+    coloured advice interval. None with no reported end, or while an advice interval is still open."""
+    coloured = [iv for iv in out if iv["color"] in ("red", "yellow", "unresolved")]
+    if end is None or any(iv["end"] is None for iv in coloured):
+        return []
+    last = max([end] + [iv["end"] for iv in coloured])
+    after, red_until = [], end
+    if red.get("hours"):
+        red_until = end + timedelta(hours=float(red["hours"]))
+        if red_until > last:
+            after.append(_iv(ev, last, red_until, "authority_window", red, yellow))
+            after[-1]["rule_applied"] = red
+    if yellow.get("hours"):
+        until = end + timedelta(hours=float(yellow["hours"]))
+        frm = max(last, red_until)
+        if until > frm:
+            after.append(_iv(ev, frm, until, "caution", red, yellow))
+            after[-1]["rule_applied"] = yellow
+    return after
+
+
 def resolve_revisions(events: list[dict], by_id: dict) -> tuple[dict, dict]:
     """(superseded {event_id: why}, effective {event_id: record used for the rules}).
 
@@ -4750,6 +4809,11 @@ def event_reaches(ev: dict, pl: dict, reach_index: dict) -> list[tuple[dict, str
                 return False
         return True
 
+    if ev.get("event_type") in FARM_TYPES:
+        # a farm release names no permitted outlet: only the stretch traced from its own point, never a cached
+        # permit or outfall trace, whatever permit or outfall id the record carries
+        r = reach_index.get(("event", ev["event_id"]))
+        return [(r, None)] if r and r.get("model") != "tidal_outfall" else []
     r = reach_index.get(reach_lookup_key(ev))
     if not matches(r):
         r = reach_index.get(("event", ev["event_id"]))
@@ -5165,8 +5229,8 @@ def written_denial(ev: dict) -> str | None:
     "all sewage fully recovered", "cleaned up before reaching the stream"; never a part or its solids:
     _recovered_part). None when the source's own flag or words say it reached a water, or its words are unsure: that
     statement wins over any recovery or denial (err on safety)."""
-    if reach_flag(ev):
-        return None
+    if reach_flag(ev) or ev.get("event_type") in FARM_TYPES:
+        return None                 # a farm release: its own answer decides, never its words (farm_water)
     texts = [ev.get("waterbody_text")] + report_texts(ev)
     # "cleaned up before reaching the stream" is not a statement that it reached one
     if any(UNSURE_REACH.search(str(t or "")) or any(_reached_in(RECOVERED_ALL.sub(" ", c)) for c in clauses(t))
@@ -5188,8 +5252,9 @@ def trace_along_denied(ev: dict, found: list, waters: dict, resolver) -> bool:
     (Resolver.negated_waters), or a segment whose NHDPlus name a negated clause names and no clause saying it reached a
     water names (a water we hold no record of), both normalised as water names are (norm_name_in)."""
     text = ev.get("waterbody_text")
-    if not found or not PLACE_STEPS["stated_no_water"] or not negated_clauses(text):
-        return False
+    if not found or not PLACE_STEPS["stated_no_water"] or ev.get("event_type") in FARM_TYPES \
+            or not negated_clauses(text):
+        return False                # a farm release: its own answer decides, never its words (farm_water)
     st = event_state(ev)
     along = {x for r, _ in found for x in reach_waters(r, waters)} | \
         {r.get("water_slug") for r, _ in found if r.get("water_slug") in waters}
@@ -5224,6 +5289,8 @@ def point_trace_withheld(pl: dict | None, key) -> bool:
 def reach_flag(ev: dict) -> str | None:
     """The source's own flag that the discharge reached water, as the note words it, or None (source_says_water's
     flags; a written recovery or denial never outweighs one: written_denial)."""
+    if ev.get("event_type") in FARM_TYPES:
+        return FARM_REACHED if farm_water(ev) == "yes" else None
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
     for k in REACH_FLAG_KEYS:
         if str(raw.get(k) or "").strip().lower() == "yes":
@@ -5246,8 +5313,8 @@ def reach_flag(ev: dict) -> str | None:
 def source_says_water(ev: dict) -> str | None:
     """What says a report with no water placed reached water (POINT_TRACE_REACHED), as the note words it, or None."""
     flag = reach_flag(ev)
-    if flag:
-        return flag
+    if flag or ev.get("event_type") in FARM_TYPES:
+        return flag                 # a farm release: its own answer ("yes"), never its words
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
     parts = raw.get("receiving_water_parts")
     if isinstance(parts, list) and any(isinstance(p, dict) and p.get("kind") == "conduit" for p in parts):
@@ -6372,6 +6439,12 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             when = f"{assumed.astimezone(LOCAL):%b} {assumed.astimezone(LOCAL).day}, {assumed.astimezone(LOCAL).year}"
             days = int(unresolved_days(rules))
             placements[eid]["note"] = "; ".join(x for x in (placements[eid].get("note"), (
+                (f"the published end ({ev.get('ended_at')}) is not used: we assume the release ended {days} days "
+                 f"after it began ({when}) and it colours nothing since; no usable end was reported"
+                 if ev.get("ended_at") else
+                 f"no end was reported: we assume the release ended {days} days after it began ({when}) and it "
+                 f"colours nothing since; the end was never reported")
+                if ev.get("event_type") in FARM_TYPES else
                 f"the published end ({ev.get('ended_at')}) is not used: this site assumes the discharge ended {days} days "
                 f"after it began ({when}) and it colours nothing since; no usable end was reported"
                 if ev.get("ended_at") else

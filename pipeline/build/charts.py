@@ -691,6 +691,8 @@ def gather(data: Data):
             continue
         if not is_total(ev) or ev["event_id"] in data.superseded:
             continue
+        if ev.get("event_type") in FARM_TYPES:
+            continue            # a farm waste release is no sewage total, whatever its precision
         st = event_state(ev)
         targets = [b("water", s) for s in data.slugs(ev)]
         for t in targets:

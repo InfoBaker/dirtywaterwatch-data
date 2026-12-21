@@ -432,12 +432,12 @@
    },
    "farm_release": {
     "hours": 72,
-    "rationale": "Manure and other livestock waste carry animal feces. EPA's recreational water criteria say some animal sources, cattle in particular, may pose risks comparable to those from human sources (EPA 2012, pp. 37-38). EPA's 2024 technical support document finds the illness risk from fresh cattle feces not substantially different from that of human sources (EPA 822-R-24-013, p. 65). After a swine manure spill in Iowa, bacteria indicators stood one to two orders of magnitude above earlier levels 12 days later and 2.6 miles (4.2 km) downstream (Haack and others, 2015). The cited studies give no time by which a water recovers from a release. We use our standard caution period of 72 hours after the reported end of the release, the longest period health departments in Vermont, Maryland and Virginia advise after heavy rain (48 to 72 hours). Local conditions can extend contamination beyond this period.",
-    "source": "U.S. EPA, Recreational Water Quality Criteria (2012), pp. 37-38; U.S. EPA 822-R-24-013 (2024), p. 65; Haack and others (2015), swine manure spill, Iowa; Vermont Department of Health (2026), Maryland Department of the Environment, Virginia Department of Health (2024)",
+    "rationale": "Manure contains animal feces, and other livestock waste can contain them. EPA's recreational water criteria say some animal fecal sources, cattle in particular, may pose risks comparable to those from human sources (EPA 2012, pp. 38-39). In a modeled scenario of fresh feces deposited in the water, EPA estimates the risk of gastrointestinal illness from cattle feces as not substantially different from that of human sources (EPA 822-R-24-013, p. 65). A study published in 2015 found fecal indicator bacteria at 10 to 100 times their earlier levels 12 days after a 2009 swine manure spill in Iowa, about 2.6 miles (4.2 km) downstream (Haack and others, 2015). The cited research sets no time after which a water has recovered from a release. We keep our standard caution of 72 hours after the reported end of the release. Vermont and Maryland advise staying out of the water for 48 hours after heavy rain, and Virginia advises three days. Local conditions can extend contamination beyond this period.",
+    "source": "U.S. EPA, Recreational Water Quality Criteria (2012), pp. 38-39; U.S. EPA, Technical Support Materials: Developing Alternative Recreational Criteria for Waters Contaminated by Predominantly Non-Human Fecal Sources, EPA 822-R-24-013 (2024), p. 65; Haack and others (2015), Applied and Environmental Microbiology, doi:10.1128/AEM.04195-14; Vermont Department of Health, Stay Safe in a Flood (2026); Maryland Department of the Environment, Healthy Beaches, Tips for Swimmers; Virginia Department of Health, Natural Water Safety (2024)",
     "by_animal": {
      "cattle": {
       "hours": 72,
-      "rationale": "EPA finds the illness risk from fresh cattle feces not substantially different from that of human sources. We use 72 hours, our standard caution period."
+      "rationale": "In EPA's modeled scenario of fresh feces, the risk of illness from cattle feces is not substantially different from that of human sources (EPA 822-R-24-013, p. 65). We use 72 hours, our standard caution."
      },
      "mixed": {
       "hours": 72,
@@ -445,11 +445,11 @@
      },
      "swine": {
       "hours": 72,
-      "rationale": "EPA's 2024 document rates the risk from fresh pig feces substantially lower than that of human sources. After a 2015 swine manure spill in Iowa, bacteria indicators stayed high 12 days later and 2.6 miles (4.2 km) downstream. We use 72 hours, our standard caution period."
+      "rationale": "In EPA's modeled scenario of fresh feces, the risk of illness from pig feces is lower than that of human sources (EPA 822-R-24-013, p. 65). A study of a 2009 swine manure spill in Iowa found fecal indicator bacteria still elevated 12 days later (Haack and others, 2015). We use 72 hours, our standard caution."
      },
      "poultry": {
       "hours": 72,
-      "rationale": "EPA's 2024 document rates the risk from fresh chicken feces substantially lower than that of human sources. The cited studies give no time by which a water recovers from a litter or lagoon release. We use 72 hours, our standard caution period."
+      "rationale": "In EPA's modeled scenario of fresh feces, the risk of illness from chicken feces is lower than that of human sources (EPA 822-R-24-013, p. 65). The cited research sets no time after which a water has recovered from a litter or lagoon release. We use 72 hours, our standard caution."
      }
     }
    }
@@ -850,13 +850,13 @@
  "farm": {
   "doc": "How we show reported releases of manure and other livestock waste.",
   "exemption": {
-   "text": "The Clean Water Act excludes agricultural stormwater runoff from its permit program (33 U.S.C. 1362(14)). The releases listed here are those reported to the state.",
+   "text": "The Clean Water Act requires a permit for a discharge from a point source, and its definition of a point source excludes agricultural stormwater discharges and return flows from irrigated agriculture (33 U.S.C. 1362(14)). The releases listed here are those reported to the state.",
    "cite": "33 U.S.C. 1362(14)",
-   "source": "Clean Water Act, section 502(14), 33 U.S.C. 1362(14)"
+   "source": "Clean Water Act, sections 402 and 502(14), 33 U.S.C. 1342 and 1362(14)"
   },
   "complaints": {
    "text": "A complaint is listed as the source records it and colours no water until an agency records the release.",
-   "rationale": "An agency has received the complaint and has not yet confirmed a release. We list it so the report stays on the public record, and we colour a water from an agency's record of the release.",
+   "rationale": "We treat a complaint as unconfirmed until an agency records the release. We list it so the report stays on the public record.",
    "source": "DirtyWaterWatch status rules"
   },
   "placement": {

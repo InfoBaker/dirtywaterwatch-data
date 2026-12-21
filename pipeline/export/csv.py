@@ -419,7 +419,10 @@ class _Context:
 
     def operators_of(self, e: dict) -> list[str]:
         """The discharger rows an event belongs to (build.events_by_discharger): the row its discharger_id
-        names; with no id, or an id that is no row, the rows holding its npdes_permit as their permit."""
+        names; with no id, or an id that is no row, the rows holding its npdes_permit as their permit. A farm waste
+        release belongs to none, whatever id or permit it carries."""
+        if e.get("event_type") in status_mod.FARM_TYPES:
+            return []
         did = e.get("discharger_id")
         if did in self.dischargers:
             return [did]

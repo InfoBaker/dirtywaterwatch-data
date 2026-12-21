@@ -109,13 +109,18 @@ def iso(dt: datetime | None) -> str | None:
     return dt.isoformat() if dt else None
 
 
-FARM_WORDS = re.compile(r"\b(farm|manure|livestock)\b")
+# a farm waste release: explicit wording for livestock waste, read only when no other type is recognised ("sso (Farm
+# Road)" stays an sso, "beach advisory at Farm Pond" a beach advisory)
+FARM_WORDS = re.compile(r"\b(manure|livestock waste|animal waste|farm waste)\b")
 
 
 def map_type(text: str) -> str:
     t = (text or "").lower()
-    if FARM_WORDS.search(t):
-        return "farm_release"           # a farm waste release (manure or other livestock waste)
+    et = _map_type(t)
+    return "farm_release" if et == "unknown" and FARM_WORDS.search(t) else et
+
+
+def _map_type(t: str) -> str:
     if "annual" in t:
         return "annual_total"
     if "shellfish" in t:

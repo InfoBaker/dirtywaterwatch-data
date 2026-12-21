@@ -86,7 +86,7 @@ def test_the_category_label_and_type_sets():
     for sewer_only in (S.DISCHARGE_TYPES, S.PERMIT_OUTLET_TYPES, rain_likely.DISCHARGE_TYPES,
                        rain_thresholds.DISCHARGE_TYPES, coverage.SEWAGE):
         assert "farm_release" not in sewer_only
-    assert S.LEGEND["F"] == "farm waste release reported, no sewage status (red)"
+    assert S.LEGEND["F"] == "farm waste release in progress or under an authority's advice, no sewage status (red)"
     assert S.LEGEND["W"] == "farm waste caution, no sewage status (yellow)"
 
 
@@ -205,13 +205,26 @@ def test_a_water_named_in_the_text_over_a_no_flag_takes_our_caution_only():
 
 # ---------------------------------------------------------------- placement on a stretch
 
+UNSTATED = {"record_kind": "agency_record", "water_reached": "not stated"}
+
+
 def test_a_point_is_traced_on_the_reached_or_near_basis_and_never_the_outlet_one():
-    said = farm("a", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], raw={"reached_water": True}, **FAR)
-    silent = farm("s", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], **FAR)
-    st, _ = run([said, silent])
+    said = farm("a", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], **FAR)    # the block's yes alone
+    assert said["raw"]["reached_water"] is True                                             # filled by event()
+    silent = farm("s", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED,
+                  waterbody_text="unnamed tributary of Bear Creek", **FAR)          # words are never read for farm
+    assert "reached_water" not in silent["raw"]
+    permit = farm("p", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED,
+                  npdes_permit="MA0101613", **FAR)
+    st, _ = run([said, silent, permit])
     q = queued(st)
     assert q["ma-test:a"]["basis"] == S.POINT_TRACE_REACHED and q["ma-test:s"]["basis"] == S.POINT_TRACE_NEAR
-    near = farm("n", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], **FAR)
+    assert q["ma-test:p"]["basis"] == S.POINT_TRACE_NEAR                                     # never the outlet basis
+    k, r = point_reach(said["event_id"])
+    st, _ = run([said], {k: r})
+    note = st["placements"][said["event_id"]]["reach_basis_note"]
+    assert S.FARM_REACHED in note and "discharge" not in note and "sewage" not in note
+    near = farm("n", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED, **FAR)
     k, r = point_reach(near["event_id"])                     # starts about 55 m from the point
     st, hist = run([near], {k: r})
     pl = st["placements"][near["event_id"]]
@@ -226,13 +239,122 @@ def test_a_point_is_traced_on_the_reached_or_near_basis_and_never_the_outlet_one
     assert active and active[0]["category"] == "farm"
 
 
-def test_a_contained_or_recovered_release_is_never_traced():
+def test_words_never_decide_a_farm_records_water_and_a_whole_recovery_is_never_traced():
     contained = farm("w", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[],
-                     waterbody_text="contained on site", **FAR)
+                     waterbody_text="contained on site", **FAR)                     # the source's answer is yes
+    unsure = farm("u", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED,
+                  waterbody_text="did not reach the creek", **FAR)
     recovered = farm("r", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], volume_gal=3000,
                      raw={"reached_water": True, "volume_recovered_gal": 3000}, **FAR)
-    st, _ = run([contained, recovered])
-    assert st["needs_reach"] == []
+    st, _ = run([contained, unsure, recovered])
+    q = queued(st)
+    assert q["ma-test:w"]["basis"] == S.POINT_TRACE_REACHED and q["ma-test:u"]["basis"] == S.POINT_TRACE_NEAR
+    assert "ma-test:r" not in q
+    assert not st["placements"]["ma-test:w"].get("no_receiving_water")
+    assert not st["placements"]["ma-test:u"].get("no_receiving_water")
+
+
+def test_the_two_answers_must_agree_and_event_fills_the_flag():
+    for said, flag in (("no", True), ("yes", False), ("not stated", True), ("no", "text"), ("not stated", False)):
+        with pytest.raises(ValueError):
+            farm("x", farm={"record_kind": "agency_record", "water_reached": said}, raw={"reached_water": flag})
+    assert farm("y", raw={"reached_water": "text"})["raw"]["reached_water"] == "text"     # text reads as yes
+    assert farm("n", farm={"record_kind": "agency_record", "water_reached": "no"})["raw"]["reached_water"] is False
+    assert "reached_water" not in farm("k", farm={"record_kind": "agency_record"})["raw"]
+
+
+def test_a_named_water_follows_the_records_answer():
+    on = dict(status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"])
+    no = farm("no", farm={"record_kind": "agency_record", "water_reached": "no"}, **on)
+    yes = farm("yes", waterbody_text="Other Pond; spill contained, all manure recovered", **on)
+    unstated = farm("un", farm=UNSTATED, **on)
+    st, hist = run([no])
+    pl = st["placements"]["ma-test:no"]
+    assert pl["no_receiving_water"] == S.FARM_NO_WATER and pl["water_slugs"] == []
+    assert st["waters"].get("other-pond-ma", {}).get("status", "grey") == "grey" and "ma-test:no" in st["no_receiving_water_events"]
+    for e in (yes, unstated):
+        st, hist = run([e])
+        assert st["waters"]["other-pond-ma"]["status_by_category"]["farm"] == "red", e["event_id"]
+        assert hist["waters"]["other-pond-ma"][-1] == "F"
+
+
+def test_a_cached_permit_or_outfall_trace_is_never_a_farm_records():
+    e = farm("po", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["test-river-ma"],
+             npdes_permit="MA0101613", outfall_id="001")
+    outfall_reach = {"key": "MA0101613-001", "permit": "MA0101613", "outfall": "001", "segments": [{"coords": [[0, 0]]}]}
+    index = {("MA0101613", S.oid_key("001")): outfall_reach}
+    assert S.event_reaches(e, {"water_slugs": ["test-river-ma"]}, index) == []
+    own = {"key": "pt-x", "segments": [{"coords": [[0, 0]]}]}
+    index[("event", e["event_id"])] = own
+    assert S.event_reaches(e, {"outfalls": [{"outfall": "001", "water_slug": "test-river-ma"}]}, index) == [(own, None)]
+    sewer = {**e, "event_type": "sso"}
+    assert S.event_reaches(sewer, {}, {("MA0101613", S.oid_key("001")): outfall_reach}) == [(outfall_reach, None)]
+
+
+def test_a_record_with_no_farm_block_behaves_as_a_release_and_reads_its_flag():
+    bare = ev("bare", event_type="farm_release", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], **FAR)
+    flagged = ev("fl", event_type="farm_release", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[],
+                 raw={"reached_water": True}, **FAR)
+    assert S.farm_water(bare) == "not stated" and S.farm_water(flagged) == "yes"
+    st, _ = run([bare, flagged])
+    q = queued(st)
+    assert q["ma-test:bare"]["basis"] == S.POINT_TRACE_NEAR and q["ma-test:fl"]["basis"] == S.POINT_TRACE_REACHED
+    assert S.event_intervals(bare, "MA", NOW)[0]["label"] == "Release ongoing (no end reported yet)"
+    assert "unconfirmed_complaint" not in st["placements"]["ma-test:bare"]
+
+
+def test_an_unknown_animal_on_a_loaded_record_falls_to_mixed():
+    loaded = {"event_type": "farm_release", "farm": {"record_kind": "agency_record", "animal": "goat"}}
+    assert S.farm_animal(loaded) == "mixed"
+    assert S.yellow_rule_for(loaded, None, RULES)["rule"] == "yellow.by_event_type.farm_release.by_animal.mixed"
+
+
+def test_notes_on_a_farm_record_say_release():
+    old = farm("old", status="unknown", started_at=iso(NOW - 40 * D), water_slugs=["other-pond-ma"])
+    st, _ = run([old])
+    note = st["placements"]["ma-test:old"]["note"]
+    assert "we assume the release ended 30 days after it began" in note and "discharge" not in note
+    sewer = ev("sw", status="unknown", started_at=iso(NOW - 40 * D), water_slugs=["other-pond-ma"])
+    st, _ = run([sewer])
+    assert "this site assumes the discharge ended 30 days" in st["placements"]["ma-test:sw"]["note"]
+
+
+def test_no_assumed_end_for_a_complaint_or_an_agencys_advice():
+    old = NOW - 40 * D
+    complaint = farm("c", status="unknown", started_at=iso(old), farm={"record_kind": "complaint"})
+    advice = farm("a", status="advisory_active", started_at=iso(old), source_updated_at=iso(NOW - D))
+    assert S.end_assumed(complaint, NOW, RULES) is None and S.end_assumed(advice, NOW, RULES) is None
+    assert colour(advice, NOW) == ("red", ["advisory_active"])          # reconfirmed yesterday: still red
+
+
+def test_an_agencys_advice_with_a_reported_end_keeps_the_release_windows_after_it():
+    end = NOW - 10 * H
+    lifted = farm("l", status="advisory_lifted", started_at=iso(end - 20 * H), ended_at=iso(end))
+    ivs = S.event_intervals(lifted, "MA", NOW)
+    assert [iv["rule"] for iv in ivs] == ["advisory_active", "caution"]
+    assert ivs[1]["start"] == end and ivs[1]["end"] == end + 72 * H
+    assert ivs[1]["rule_applied"]["rule"] == "yellow.by_event_type.farm_release.by_animal.cattle"
+    windowed = farm("w", status="advisory_active", started_at=iso(end - 20 * H), ended_at=iso(end),
+                    advice_window_hours=24, advice_window_basis="stay out 24 hours")
+    ivs = S.event_intervals(windowed, "MA", NOW)
+    assert [iv["rule"] for iv in ivs] == ["advisory_active", "authority_window", "caution"]
+    assert ivs[1]["end"] == end + 24 * H and ivs[2]["start"] == end + 24 * H and ivs[2]["end"] == end + 72 * H
+    assert colour(windowed, NOW) == ("red", ["authority_window"])
+    standing = farm("s", status="advisory_active", started_at=iso(NOW - 2 * D))
+    assert [iv["rule"] for iv in S.event_intervals(standing, "MA", NOW)] == ["advisory_active", "not_reconfirmed"]
+
+
+def test_farm_records_belong_to_no_operator_row():
+    from export import build as X
+    from export import csv as C
+    e = farm("op", status="ended", started_at=iso(NOW - 3 * H), ended_at=iso(NOW - 2 * H),
+             discharger_id="ma-x", npdes_permit="MA0101613")
+    sewer = ev("sw", discharger_id="ma-x", npdes_permit="MA0101613")
+    dis = [{"id": "ma-x", "npdes_permit": "MA0101613"}]
+    got = X.events_by_discharger(dis, [e, sewer])
+    assert [x["event_id"] for x in got["ma-x"]] == ["ma-test:sw"]
+    ctx = C._Context([], dis, {}, C.SiteLinks([], [], [], [], as_of=iso(NOW)))
+    assert ctx.operators_of(e) == [] and ctx.operators_of(sewer) == ["ma-x"]
 
 
 def test_a_release_on_a_river_is_coloured_on_its_reach_not_a_point():
@@ -280,7 +402,12 @@ def test_reach_features_take_the_events_category_and_say_farm_waste():
     assert seg["label"].startswith("If farm waste entered the river at outfall 001 at ")
     shore = [f["properties"] for f in feats if f["properties"]["reach"] == G.SHORE]
     assert all(p["category"] == "farm" for p in shore)
-    assert "can carry farm waste either way" in next(p for p in shore if p["feature"] == "segment")["label"]
+    label = next(p for p in shore if p["feature"] == "segment")["label"]
+    assert label.startswith("Our estimate of the shore that water from the reported location can reach on "
+                            "Lake Michigan: up to 3.1 miles (5 km) each way") and "sewage" in label
+    assert "outfall" not in label and "not necessarily" not in label
+    stops = [p["label"] for p in shore if p["feature"] == "stop"]
+    assert stops and all(x.startswith("Our estimated stretch stops here, 3.1 miles (5 km)") for x in stops)
     slow = [f["properties"] for f in feats if f["properties"]["reach"] == G.SLOW]
     assert all(p["category"] == "sewage" for p in slow)
     paths = {f["id"]: f["properties"] for f in json.loads(out["reach-paths.geojson"])["features"]}
@@ -344,7 +471,10 @@ def test_farm_releases_stay_out_of_the_sewage_and_advisory_charts():
     from types import SimpleNamespace
     from build import charts as C
     e = farm("ch", status="advisory_active", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"])
-    data = SimpleNamespace(events=[e], superseded={}, duplicates={}, effective={}, dropped={},
+    month = farm("mo", status="ended", started_at="2026-07-01", time_precision="month", discharger_id="ma-x",
+                 npdes_permit="MA0101613", water_slugs=["other-pond-ma"])
+    year = farm("yr", status="ended", started_at="2025-01-01", time_precision="year", water_slugs=["other-pond-ma"])
+    data = SimpleNamespace(events=[e, month, year], superseded={}, duplicates={}, effective={}, dropped={},
                            origin=lambda x: ("MA", None), operator_short=lambda x: None, water_links=lambda x: [],
                            slugs=lambda x: ["other-pond-ma"], status={},
                            waters={"other-pond-ma": {"state": "MA", "kind": "pond", "area_km2": 0.5}})

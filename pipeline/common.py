@@ -610,6 +610,26 @@ FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", 
 FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_KEYS
 
 
+# farm.water_reached and the raw flag every reader of a water answer sets (raw.reached_water): yes is True, no is
+# False; "not stated" leaves the flag absent. event() fills the flag from the block and refuses a record whose two
+# answers differ (a flag of "text", a water named in the text over a form's no, reads as yes).
+FARM_REACHED_FLAG = {"yes": True, "no": False}
+
+
+def farm_reached_flag(farm: dict, raw: dict):
+    """raw.reached_water for a farm block's water_reached: True, False or None (leave absent). ValueError when the raw
+    flag the reader set says otherwise."""
+    said = (farm or {}).get("water_reached")
+    want = FARM_REACHED_FLAG.get(said)
+    if "reached_water" not in (raw or {}) or said is None:
+        return want
+    have = raw["reached_water"]
+    have = True if have == "text" else have
+    if have != want:
+        raise ValueError(f"farm.water_reached {said!r} contradicts raw.reached_water {raw['reached_water']!r}")
+    return want
+
+
 def check_farm(farm, event_type) -> None:
     """Raise ValueError unless `farm` is a valid farm block for a record of event_type: only farm_release records carry
     one; known keys only; record_kind present and one of FARM_RECORD_KINDS; animal and water_reached from their lists;
@@ -689,6 +709,10 @@ def event(**f) -> dict:
     if not rec["event_id"]:
         raise ValueError("event needs event_id or source_id + source_record_id")
     rec["raw"] = strip_personal(rec["raw"] or {})
+    if isinstance(rec.get("farm"), dict):
+        flag = farm_reached_flag(rec["farm"], rec["raw"])      # raises on a contradiction
+        if flag is not None and "reached_water" not in rec["raw"]:
+            rec["raw"] = {**rec["raw"], "reached_water": flag}
     return scrub_discharger(rec)
 
 

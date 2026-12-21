@@ -602,6 +602,19 @@ def shore_path_props(r: dict) -> dict:
                                                   for s in r.get("stops") or [])) or None}
 
 
+# a farm waste release's shoreline stretch (its own point on a shoreline water): the same model, in words of its own
+FARM_SHORE_LABEL = ("Our estimate of the shore that water from the reported location can reach on {lake}: up to "
+                    "{miles:.1f} miles ({each:g} km) each way along the shore. Wind and currents carry water along "
+                    "the shore in either direction. The distance is the one we use for sewage outlets on large lakes "
+                    "and the ocean shore. This is our estimate, not a measurement of bacteria.")
+FARM_SHORE_STOP_TEXT = {
+    "shoreline_limit": "Our estimated stretch stops here, {miles:.1f} miles ({each:g} km) along the shore from the "
+                       "reported location. Contamination can travel beyond this point.",
+    "shoreline_end": "Our estimated stretch stops here, where the mapped shore ends. Contamination can travel beyond "
+                     "this point.",
+}
+
+
 def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> list:
     """An active event's features on a shoreline stretch: one segment per side of the outfall (no travel time: a
     lake shore has no flow to time) and a stop marker at each end, with the lake's states."""
@@ -612,9 +625,10 @@ def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> li
     label = (OCEAN_LABEL if r.get("ocean") else BAY_LABEL if r.get("bay") else SOUND_LABEL if r.get("sound") else
              SHORE_LABEL).format(lake=lake, where_from=where_from, each=each)
     cat = a.get("category") or "sewage"      # a farm waste release's stretch carries its category (status.py)
-    if cat != "sewage":
-        label = label.replace("carry sewage", f"carry {CATEGORY_WASTE.get(cat, 'sewage')}")
     stop_text = shore_stop_text(r)
+    if cat == "farm":           # its own words: our estimate of where the water goes, from the reported location
+        label = FARM_SHORE_LABEL.format(lake=lake, each=each, miles=each * 0.621371)
+        stop_text = FARM_SHORE_STOP_TEXT
     common_props = {"category": cat, "event_id": a["event_id"], "reach": a["reach"], "status": a["status"],
                     "model": SHORELINE, "states": list(r.get("states") or []),
                     "waters": waters_by_reach.get(a["reach"]) or list(r.get("waters") or [r.get("water_slug")])}
@@ -636,7 +650,8 @@ def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> li
         out.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": s["coords"]},
                     "properties": {**common_props, "feature": "stop", "cut_reason": s.get("cut_reason"),
                                    "km_from_outfall": s.get("km_from_outfall"),
-                                   "label": stop_text.get(s.get("cut_reason"), "").format(each=each)}})
+                                   "label": stop_text.get(s.get("cut_reason"), "").format(
+                                       each=each, miles=each * 0.621371)}})
     return out
 
 
@@ -1688,6 +1703,8 @@ def events_by_discharger(dis: list[dict], events: list[dict]) -> dict[str, list[
             rows_of_permit[d["npdes_permit"]].append(d["id"])
     out: dict[str, list[dict]] = defaultdict(list)
     for e in events:
+        if e.get("event_type") in status_mod.FARM_TYPES:
+            continue            # a farm waste release belongs to no operator row, whatever id or permit it carries
         did = e.get("discharger_id")
         for rid in ([did] if did in row_ids else rows_of_permit.get(e.get("npdes_permit"), [])):
             out[rid].append(e)
