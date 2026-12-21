@@ -215,3 +215,40 @@ def test_no_record_cards_whole_with_each_kind_of_state_sentence():
     indiana = C.grade_of("IN", fig(dated=0.07, latest=NOW - 2 * D, monthly=0.93), NOW, federal=True)
     card = C.water_grade(fig(records=0), indiana, NOW)[1]
     assert card == f"{NONE}. {indiana[1]}" and card.count("may have happened") == 1 and "may still happen" not in card
+
+
+def _state_variants():
+    late, recent = NOW - 20 * D, NOW - 2 * D
+    return {
+        "unreadable, failing": C.grade_of("TN", fig(records=0), NOW, unread="failing"),
+        "unreadable, refused": C.grade_of("TN", fig(records=0), NOW, unread="refused"),
+        "dated, federal": C.grade_of("NM", fig(records=5, dated=1.0, latest=recent, lag=1.0), NOW, federal=True),
+        "dated, one operator": C.grade_of("OR", fig(records=5, dated=1.0, latest=recent, lag=1.0), NOW,
+                                          operator="City of Portland"),
+        "delayed, no date": C.grade_of("MA", fig(records=5, dated=1.0), NOW),
+        "delayed, with a lag": C.grade_of("VA", fig(records=5, dated=1.0, latest=late, lag=9.0), NOW),
+        "delayed, in batches": C.grade_of("TX", {**fig(records=5, dated=1.0, latest=NOW - 90 * D),
+                                                 "published_in_batches": True}, NOW),
+        "Indiana, totals only": C.grade_of("IN", fig(dated=0.0, monthly=1.0), NOW, federal=True),
+        "Indiana, mixed": C.grade_of("IN", fig(dated=0.07, latest=recent, monthly=0.93), NOW, federal=True),
+        "no records": state_none(),
+        "dated, fresh": state_fresh(),
+    }
+
+
+@pytest.mark.parametrize("kind", sorted(_state_variants()))
+def test_the_no_record_card_with_every_state_variant_says_the_limit_once(kind):
+    grade, s = _state_variants()[kind]
+    assert s, kind
+    carries = any(x in s for x in LIMITS)
+    card = C.water_grade(fig(records=0), (grade, s), NOW)
+    assert card == (grade, f"{NONE}. {s}" if carries else f"{NONE}; discharges may still happen. {s}")
+    assert sum(card[1].count(x) for x in LIMITS) == 1, card[1]
+
+
+def test_the_state_variants_cover_both_kinds():
+    kinds = {k: any(x in s for x in LIMITS) for k, (_, s) in _state_variants().items()}
+    assert kinds["unreadable, failing"] and kinds["unreadable, refused"] and kinds["Indiana, totals only"]
+    assert kinds["Indiana, mixed"] and kinds["no records"]
+    assert not kinds["dated, federal"] and not kinds["dated, one operator"] and not kinds["delayed, no date"]
+    assert not kinds["delayed, with a lag"] and not kinds["delayed, in batches"] and not kinds["dated, fresh"]
