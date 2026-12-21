@@ -134,3 +134,84 @@ def test_no_output_gives_a_verdict_or_says_the_limit_twice():
             assert bad not in low, s
         assert sum(low.count(x) for x in LIMITS) <= 1, s
     assert len(seen) >= 12
+
+
+NONE = "No report we read names this water in the last 12 months"
+
+
+def test_one_dated_report_among_twenty_thousand_totals_is_still_a_mix():
+    # the share rounds to zero at four places; the count of dated reports decides
+    for branch, grade, mixed, only in (("monthly", "Monthly totals only", MONTHLY_MIXED, MONTHLY_ONLY),
+                                       ("annual", "Annual totals only", ANNUAL_MIXED, ANNUAL_ONLY)):
+        f = fig(records=20001, dated=round(1 / 20001, 4), latest=NOW - 2 * D, **{branch: 1.0})
+        assert f["dated_share"] == 0.0
+        assert C.water_grade({**f, "dated": 1}, None, NOW) == (grade, mixed)
+        assert C.water_grade({**f, "dated": 0}, None, NOW) == (grade, only)
+        assert C.water_grade(f, None, NOW) == (grade, only)     # figures without a count: the share is all there is
+    nj = fig(records=20001, dated=0.0, latest=NOW - 2 * D, monthly=1.0)
+    assert C.grade_of("NJ", {**nj, "dated": 1}, NOW)[1] == (
+        "The reports we read for New Jersey include monthly totals and dated overflow reports, so the map can show "
+        "dated discharges there; more discharges may have happened.")
+    assert C.grade_of("NJ", {**nj, "dated": 0}, NOW)[1] == (
+        "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; "
+        "discharges may still happen.")
+    me = fig(records=20001, dated=0.0, latest=NOW - 2 * D, annual=1.0)
+    assert C.grade_of("ME", {**me, "dated": 1}, NOW)[1] == (
+        "The reports we read for Maine include yearly totals and dated overflow reports, so the map can show dated "
+        "discharges there; more discharges may have happened.")
+    assert C.grade_of("ME", {**me, "dated": 0}, NOW)[1] == (
+        "Maine publishes yearly overflow totals without individual dates, so the map shows no dated discharges "
+        "there; the totals record reported discharges.")
+
+
+def test_the_built_figures_carry_the_count_the_grades_read():
+    evs = [{"source_id": "s", "time_precision": "month"}] * 3
+    f = C._figures(evs, [], {}, {}, {}, ["s"])
+    assert f["dated"] == 0 and f["records_12m"] == 3 and C._any_dated(f) is False
+    assert C._any_dated({"dated": 1, "dated_share": 0.0}) is True
+    assert C._any_dated({"dated_share": 0.0069}) is True and C._any_dated({"dated_share": None}) is False
+
+
+def test_no_record_cards_whole_with_each_kind_of_state_sentence():
+    mixed_nj = C.grade_of("NJ", fig(dated=0.3, latest=NOW - 2 * D, monthly=0.7), NOW)
+    assert C.water_grade(fig(records=0), mixed_nj, NOW) == (
+        "Monthly totals only",
+        "No report we read names this water in the last 12 months. The reports we read for New Jersey include monthly "
+        "totals and dated overflow reports, so the map can show dated discharges there; more discharges may have "
+        "happened.")
+    mixed_me = C.grade_of("ME", fig(dated=0.01, latest=NOW - 2 * D, annual=0.99), NOW)
+    assert C.water_grade(fig(records=0), mixed_me, NOW) == (
+        "Annual totals only",
+        "No report we read names this water in the last 12 months. The reports we read for Maine include yearly totals "
+        "and dated overflow reports, so the map can show dated discharges there; more discharges may have happened.")
+    only_nj = C.grade_of("NJ", fig(dated=0.0, monthly=1.0), NOW)
+    assert C.water_grade(fig(records=0), only_nj, NOW) == (
+        "Monthly totals only",
+        "No report we read names this water in the last 12 months. New Jersey publishes monthly totals and no dated "
+        "reports, so the map shows no dated discharges there; discharges may still happen.")
+    only_me = C.grade_of("ME", fig(dated=0.0, annual=1.0), NOW)
+    assert C.water_grade(fig(records=0), only_me, NOW) == (
+        "Annual totals only",
+        "No report we read names this water in the last 12 months; discharges may still happen. Maine publishes yearly "
+        "overflow totals without individual dates, so the map shows no dated discharges there; the totals record "
+        "reported discharges.")
+    refused_tn = C.grade_of("TN", fig(records=0), NOW, unread="refused")
+    assert C.water_grade(fig(records=0), refused_tn, NOW) == (
+        "Dated reports, delayed",
+        "No report we read names this water in the last 12 months. Tennessee publishes dated overflow reports on a "
+        "server that refuses this site's requests, so the map shows none of those reports yet; discharges may still "
+        "happen. The advisories and the rain caution this site can read are still shown.")
+    delayed_ma = C.grade_of("MA", fig(records=5, dated=1.0, latest=NOW - 20 * D), NOW)
+    assert C.water_grade(fig(records=0), delayed_ma, NOW) == (
+        "Dated reports, delayed",
+        "No report we read names this water in the last 12 months; discharges may still happen. Massachusetts "
+        "publishes dated reports, but the newest is from Oct 14, 2026; a quiet map in Massachusetts can mean a report "
+        "has not appeared yet.")
+    few_ma = C.grade_of("MA", fig(records=5, dated=0.5, latest=NOW - 2 * D), NOW)
+    assert C.water_grade(fig(records=0), few_ma, NOW) == (
+        "Dated reports, delayed",
+        "No report we read names this water in the last 12 months; discharges may still happen. Few of the reports in "
+        "Massachusetts carry a date; a quiet map there can mean a report has not appeared yet.")
+    indiana = C.grade_of("IN", fig(dated=0.07, latest=NOW - 2 * D, monthly=0.93), NOW, federal=True)
+    card = C.water_grade(fig(records=0), indiana, NOW)[1]
+    assert card == f"{NONE}. {indiana[1]}" and card.count("may have happened") == 1 and "may still happen" not in card

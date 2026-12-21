@@ -167,6 +167,13 @@ def unreadable(feeds: list[dict]) -> str | None:
     return "refused" if any(REFUSED.search(str(f.get("error") or "")) for f in bad) else "failing"
 
 
+def _any_dated(f: dict) -> bool:
+    """Whether any report in the window carries a date. The count decides where the figures give one: the share is
+    rounded to four places, so one dated report among twenty thousand totals would round to zero."""
+    n = f.get("dated")
+    return (n if n is not None else (f.get("dated_share") or 0)) > 0
+
+
 def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator: str | None = None,
              unread: str | None = None) -> tuple[str, str]:
     """(grade, sentence) from a state's figures (the site's gradeOf). federal: every dated report of the state comes
@@ -211,7 +218,7 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
             + (f", {(as_of - latest).days} days before {day_text(as_of)}, as the reports are published in batches months "
                "later" if f.get("published_in_batches") and latest and (as_of - latest).days > LAG_OK_DAYS else "")
             + f"; a quiet map in {in_name} can mean a report has not appeared yet.")
-    dated = (f.get("dated_share") or 0) > 0
+    dated = _any_dated(f)
     if f["monthly_share"] >= f["annual_share"] and f["monthly_share"] > 0:
         if federal and st == "IN":     # Indiana: the operators' monthly totals reach the public through EPA, not the
             # state; scoped to Indiana so no live state's text changes (integration 2026-11-14, review of state/in)
@@ -255,7 +262,7 @@ def water_grade(f: dict, state_grade: tuple[str, str] | None, as_of: datetime) -
         return "Dated reports, delayed", ("Dated reports are published for this water"
                                           + (f"; the newest is from {day_text(latest)}" if latest else "")
                                           + ". A quiet map here can mean a report has not appeared yet.")
-    dated = (f.get("dated_share") or 0) > 0
+    dated = _any_dated(f)
     if f["monthly_share"] >= f["annual_share"] and f["monthly_share"] > 0:
         if dated:     # a mix: the dated reports among the totals are on the map
             return "Monthly totals only", ("The reports we read for this water include monthly totals and dated "
