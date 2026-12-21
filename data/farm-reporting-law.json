@@ -28,8 +28,10 @@
         "url": "https://data.ct.gov/api/views/ffju-s5c5.json"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "MA": {
     "duty": "Massachusetts sets no statewide duty to report a manure release.",
@@ -63,6 +65,10 @@
     "checked": "2026-12-21",
     "sources": [
       {
+        "title": "Maine CAFO permit ME0036986",
+        "url": "https://www.epa.gov/system/files/documents/2026-05/finalme0036986permit-2026.pdf"
+      },
+      {
         "title": "Maine DEP HOSS bulk tables",
         "url": "https://mobile.maine.gov/dep/ftp/hoss/"
       },
@@ -71,8 +77,10 @@
         "url": "https://mobile.maine.gov/dep/ftp/hoss/These_files_are_public_information.txt"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "NH": {
     "duty": null,
@@ -102,7 +110,7 @@
     "published": "none",
     "published_text": "A search of the state's agency sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a request under the state's Access to Public Records Act.",
+    "barrier_text": "A copy of a report can be requested under the state's Access to Public Records Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -122,10 +130,14 @@
     "published": "dated_rows",
     "published_text": "The Vermont Department of Environmental Conservation posts its spill database with a search and an export. Manure is among the products it records. The Agency of Agriculture, Food and Markets posts yearly water quality enforcement reports.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
+      {
+        "title": "Vermont Medium Farm Operation General Permit (2024-2029)",
+        "url": "https://agriculture.vermont.gov/sites/agriculture/files/documents/MFO_GP.2024-2029.executed.pdf"
+      },
       {
         "title": "Vermont DEC spill database",
         "url": "https://anrweb.vt.gov/DEC/ERT/Spills.aspx"
@@ -166,10 +178,14 @@
     "published": "dated_rows",
     "published_text": "The department posts its spill incidents on the state's open data site. The data include a waterbody field.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of an operator's written report takes a written request under the state's Freedom of Information Law. The department reviews records before it releases them.",
+    "barrier_text": "An operator's written report can be requested in writing under the state's Freedom of Information Law. The department reviews records before it releases them.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
+      {
+        "title": "New York general permit for concentrated animal feeding operations, GP-0-22-001",
+        "url": "https://extapps.dec.ny.gov/docs/water_pdf/cafopermitgp022001.pdf"
+      },
       {
         "title": "New York DEC Spill Incidents",
         "url": "https://data.ny.gov/resource/u44d-k5fk.json"
@@ -190,7 +206,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no incident database.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a request under the state's Right-to-Know Law.",
+    "barrier_text": "A copy of a report can be requested under the state's Right-to-Know Law.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -210,7 +226,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a request under the Maryland Public Information Act.",
+    "barrier_text": "A copy of a report can be requested under the Maryland Public Information Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -243,8 +259,10 @@
         "url": "https://gisdata.deq.virginia.gov/arcgis/rest/services/public/PREP_REPORT_EXPORTALL/MapServer/0"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "DC": {
     "duty": null,
@@ -254,7 +272,7 @@
     "published": "none",
     "published_text": "A search of the District's agency sites found no posted reports of manure releases. The District's Department of Energy and Environment takes spill reports through an online portal.",
     "barrier": "not_posted",
-    "barrier_text": "A record that is not online takes a request under the District's Freedom of Information Act.",
+    "barrier_text": "A record that is not posted online can be requested under the District's Freedom of Information Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -278,10 +296,10 @@
     "duty_cite": "AWG100000 III.17; 15A NCAC 02T .0108(b)",
     "public_notice": "press_release",
     "public_notice_text": "A release of 1,000 gallons or more requires a press release within 48 hours. A release of 15,000 gallons or more also requires a newspaper notice.",
-    "published": "yearly_totals",
+    "published": "totals_and_complaints",
     "published_text": "The North Carolina Department of Environmental Quality posts yearly counts of discharges from animal waste systems found in state inspections. It also posts quarterly lists of complaints about agricultural operations in which a violation was found. Each row gives the date received, county, address and permit number.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -294,7 +312,7 @@
     "unverified": []
   },
   "GA": {
-    "duty": "Under the state's general permit for animal feeding operations, a permit holder must report a discharge orally to its Georgia Environmental Protection Division compliance office within 24 hours. A written notice follows within five working days.",
+    "duty": "Under the state's general permit for animal feeding operations, a permit holder must immediately report a pollutant discharge to state waters orally to its assigned Georgia Environmental Protection Division compliance office, within 24 hours of becoming aware of it. After hours, the report goes to the Georgia Department of Natural Resources Emergency Operations Center. A written notice follows within five working days.",
     "duty_cite": "General NPDES Permit GAG930000 (Dec. 1, 2022, to Nov. 30, 2027) Part II.B",
     "public_notice": "none",
     "public_notice_text": "Farms have no duty to notify the public.",
@@ -329,10 +347,14 @@
     "published": "none",
     "published_text": "A search of the sites of the Michigan Department of Environment, Great Lakes, and Energy found no posted list of release reports.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a written request under the state's Freedom of Information Act.",
+    "barrier_text": "A copy of a report that is not posted online can be requested under the state's Freedom of Information Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
+      {
+        "title": "Michigan general permit for concentrated animal feeding operations, MIG010000",
+        "url": "https://www.michigan.gov/egle/-/media/Project/Websites/egle/Documents/Programs/WRD/CAFO/MIG010000-General-Permit-2030.pdf"
+      },
       {
         "title": "Michigan EGLE MiEnviro Portal",
         "url": "https://www.michigan.gov/egle/maps-data/mienviroportal"
@@ -346,14 +368,14 @@
     "unverified": []
   },
   "FL": {
-    "duty": "A holder of an individual Florida Department of Environmental Protection wastewater permit must report noncompliance that may endanger health or the environment orally within 24 hours. A release of more than 1,000 gallons of wastewater goes to the State Watch Office within 24 hours. State law also requires notice to the department within 24 hours. A written report follows within five days. The department's rules for feedlots and dairies treat their waste as wastewater.",
+    "duty": "A holder of an individual Florida Department of Environmental Protection wastewater permit must report noncompliance that may endanger health or the environment orally within 24 hours. The permit holder must report an unauthorized wastewater release exceeding 1,000 gallons, or one that endangers health or the environment, orally to the State Watch Office within 24 hours. State law also requires notice to the department within 24 hours. A written report follows within five days. The department's rules for feedlots and dairies treat their waste as wastewater.",
     "duty_cite": "Fla. Admin. Code R. 62-620.610(20); Fla. Stat. 403.077; Fla. Admin. Code ch. 62-670",
     "public_notice": "agency_posts",
-    "public_notice_text": "The department must post notice of a reportable release on a public website within 24 hours. It also sends the notices by email, by region, to local governments, health departments, news media and other subscribers.",
+    "public_notice_text": "The department must post each notice on a public website within 24 hours after receiving it. It also sends the notices by email, by region, to local governments, health departments, news media and other subscribers.",
     "published": "dated_rows",
     "published_text": "The department posts a Public Notice of Pollution list.",
     "barrier": "refuses_reader",
-    "barrier_text": "The list opens only after a CAPTCHA check.",
+    "barrier_text": "The list opens after a CAPTCHA check.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -389,7 +411,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no complete list of releases. The department posts a table of selected spill responses.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -506,7 +528,7 @@
     "unverified": []
   },
   "MS": {
-    "duty": "A holder of the state's general permit for concentrated animal feeding operations must report noncompliance that may endanger health or the environment orally to the Mississippi Department of Environmental Quality within 24 hours. A written report follows within five days. The permit gives Nov. 30, 2026, as its expiration date. The department still posts it as the current general permit.",
+    "duty": "The posted permit required a holder of the state's general permit for concentrated animal feeding operations to report noncompliance that may endanger health or the environment orally to the Mississippi Department of Environmental Quality within 24 hours. A written report was due within five days. The permit gives Nov. 30, 2026, as its expiration date. A search of the permit and the department's permit page found no statement that it continues past that date.",
     "duty_cite": "Multimedia CAFO General Permit MSG22, ACT8 condition S-4(2)",
     "public_notice": "none_found",
     "public_notice_text": "A search of the cited rules found no duty to notify the public.",
@@ -528,6 +550,7 @@
     ],
     "verified": false,
     "unverified": [
+      "duty",
       "barrier"
     ]
   },
@@ -539,7 +562,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "Documents filed since April 2011 can be searched by facility number and program in the state's public records search. Other documents take a request through the department's public records portal.",
+    "barrier_text": "Documents imaged since April 2011 can be searched by facility number and program in the state's public records search. The search returns up to the 500 most recent documents. The department supplies facility numbers by telephone or through its public records request portal. Older or missing documents can be requested through the same portal.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -571,7 +594,8 @@
     "verified": false,
     "unverified": [
       "duty",
-      "duty_cite"
+      "duty_cite",
+      "barrier"
     ]
   },
   "NM": {
@@ -582,7 +606,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -595,10 +619,10 @@
     "unverified": []
   },
   "HI": {
-    "duty": "Hawaii's general wastewater rule requires the owner of a wastewater system to notify the Hawaii Department of Health's Clean Water Branch immediately when wastewater spills into state waters. The rule defines wastewater to include animal and agricultural waste. A written report follows within five working days.",
+    "duty": "Hawaii's general wastewater rule requires the owner of a wastewater system to notify the Hawaii Department of Health's Clean Water Branch immediately when wastewater spills into state waters. After hours, the immediate report goes to the state hospital operator. The Clean Water Branch must then be notified on the next working day. On neighbor islands, the district environmental health program chief must also be notified. The rule defines wastewater to include animal and agricultural waste. A written report follows within five working days.",
     "duty_cite": "HAR 11-62-6(f)(5)-(6), (g); Appendix B §§2, 9 (July 1, 2014)",
     "public_notice": "press_release",
-    "public_notice_text": "The owner must send a press release immediately for a spill of 1,000 gallons or more, or for a smaller spill that presents a substantial threat to public health. The owner must post warning signs where the spill is likely to reach and the public has access.",
+    "public_notice_text": "The owner must send a press release immediately for a spill of 1,000 gallons or more, or for a smaller spill that presents a substantial threat to public health. The owner must immediately post warning signs where the spill is likely to reach and the public has access.",
     "published": "none",
     "published_text": "The Clean Water Branch posts advisories, sewage spills and permit exceedances in an online system. A search of its recent events found none naming a dairy, manure or livestock.",
     "barrier": null,
@@ -621,6 +645,10 @@
       {
         "title": "Hawaii Department of Health Clean Water Branch System",
         "url": "https://eha-cloud.doh.hawaii.gov/cwb/"
+      },
+      {
+        "title": "Hawaii Department of Health Clean Water Branch events",
+        "url": "https://eha-cloud.doh.hawaii.gov/cwb/api/events"
       }
     ],
     "verified": false,
@@ -636,7 +664,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no discharge list. The department's eFile system holds documents by facility, including spill and emergency response documents.",
     "barrier": "partial",
-    "barrier_text": "A reader must search eFile one facility at a time. The department states that eFile does not hold every document. A record outside eFile takes a formal records request.",
+    "barrier_text": "eFile can be searched one facility at a time. The department describes eFile as an incomplete collection. A record outside eFile can be requested through a formal records request to the department.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -677,8 +705,10 @@
         "url": "https://data.texas.gov/resource/xagr-a3x2.json"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "UT": {
     "duty": "Under the state's permit for concentrated animal feeding operations, an operator must report to the Utah Division of Water Quality within 24 hours, and immediately when there is a threat. A written report follows within five days. Utah's general spill statute requires anyone who spills a substance that may pollute to notify the director immediately.",
@@ -705,8 +735,10 @@
         "url": "https://deq.utah.gov/general/environmental-incident-database-user-guide"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "OR": {
     "duty": "Under the state's general permit for concentrated animal feeding operations, an operator must report to the Oregon Department of Agriculture within 24 hours. The Oregon Emergency Response System must also be notified if a water intake may be affected. A written report follows within five days.",
@@ -716,7 +748,7 @@
     "published": "yearly_totals",
     "published_text": "Oregon posts only annual counts of releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -736,7 +768,7 @@
     "published": "none",
     "published_text": "A search of the state's animal feeding operation page found no release reports.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a written request under the Kentucky Open Records Act. Only residents of Kentucky may request to inspect public records.",
+    "barrier_text": "A copy of a report can be requested in writing under the Kentucky Open Records Act. Only residents of Kentucky may request to inspect public records.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -764,7 +796,7 @@
     "published": "none",
     "published_text": "A search of the state's agency sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request to the Tennessee Department of Environment and Conservation.",
+    "barrier_text": "A copy of a report can be requested from the Tennessee Department of Environment and Conservation through its public records process.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -784,7 +816,7 @@
     "published": "dated_rows",
     "published_text": "The Ohio Environmental Protection Agency posts its spill reports as public map layers.",
     "barrier": "not_posted",
-    "barrier_text": "The full investigative report on a spill takes a request under the state's Public Records Act. A report made to the Ohio Department of Agriculture takes the same request.",
+    "barrier_text": "The full investigative report on a spill can be requested under the state's Public Records Act. A report made to the Ohio Department of Agriculture can be requested the same way.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -912,7 +944,8 @@
     ],
     "verified": false,
     "unverified": [
-      "public_notice"
+      "public_notice",
+      "barrier"
     ]
   },
   "IN": {
@@ -947,7 +980,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a written request under the state's Freedom of Information Act.",
+    "barrier_text": "A copy of a report can be requested in writing under the state's Freedom of Information Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -984,12 +1017,14 @@
         "url": "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_viewer_public/MapServer/0"
       }
     ],
-    "verified": true,
-    "unverified": []
+    "verified": false,
+    "unverified": [
+      "barrier"
+    ]
   },
   "AR": {
-    "duty": "Any permit holder must report noncompliance that may endanger health or the environment within 24 hours. The Arkansas Department of Agriculture's rule sets no release reporting duty.",
-    "duty_cite": "Arkansas Division of Environmental Quality, water enforcement page",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none",
     "public_notice_text": "No release notice to the public is required. Adjacent landowners receive notice when a permit is applied for.",
     "published": "dated_rows",
@@ -999,10 +1034,6 @@
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
-      {
-        "title": "Arkansas DEQ water enforcement",
-        "url": "https://www.adeq.state.ar.us/water/enforcement/"
-      },
       {
         "title": "Arkansas DEQ emergency response incidents",
         "url": "https://adeq.state.ar.us/complaints/searches/er_incidents.aspx"
@@ -1022,7 +1053,7 @@
     "published": "none",
     "published_text": "A search of the state's agency sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a written request to the West Virginia Department of Environmental Protection under the state's Freedom of Information Act.",
+    "barrier_text": "A copy of a report can be requested in writing from the West Virginia Department of Environmental Protection under the state's Freedom of Information Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -1045,7 +1076,7 @@
     "published": "none",
     "published_text": "The Louisiana Department of Environmental Quality keeps its official records in an online document system. A search of the department's pages found no posted list of incident reports.",
     "barrier": "partial",
-    "barrier_text": "A report must be found by a document search in the department's online document system. A document not in the system takes a public records request.",
+    "barrier_text": "The public can search the department's online document system for records. Documents outside the system can be requested through the public records process or viewed by appointment at the department's Public Records Center or a regional office.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -1068,7 +1099,7 @@
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -1085,20 +1116,24 @@
     "unverified": []
   },
   "CO": {
-    "duty": "The Colorado Department of Public Health and Environment requires any animal feeding operation to report a discharge to waters of the state to the Colorado Release and Incident Reporting Line within 24 hours of discovery. A permit holder must report noncompliance that may endanger health or the environment orally within 24 hours. A written report follows within five days. A housed commercial swine feeding operation must report a spill to the department immediately. Its written report is due within 24 hours.",
+    "duty": "The Colorado Department of Public Health and Environment requires any animal feeding operation to report a discharge to waters of the state to 1-877-518-5608 within 24 hours of discovery. A permit holder must report noncompliance that may endanger health or the environment orally within 24 hours. A written report follows within five days. A permit holder for a housed commercial swine feeding operation must report a spill or contamination to the department immediately.",
     "duty_cite": "5 CCR 1002-81 §81.5(3); 5 CCR 1002-61 §61.13(4)(i)",
     "public_notice": "local_officials",
-    "public_notice_text": "A housed commercial swine feeding operation must also notify the county health department of any spill.",
+    "public_notice_text": "A permit holder for a housed commercial swine feeding operation must notify the county health department immediately of a spill or contamination. The county health department must receive the written report within 24 hours.",
     "published": "none",
     "published_text": "A search of the agency's sites found no public incident list.",
     "barrier": "not_posted",
-    "barrier_text": "A copy takes a request under the Colorado Open Records Act.",
+    "barrier_text": "A copy can be requested under the Colorado Open Records Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
       {
         "title": "5 CCR 1002-81",
-        "url": null
+        "url": "https://www.coloradosos.gov/CCR/GenerateRulePdf.do?ruleVersionId=7215&fileName=5%20CCR%201002-81"
+      },
+      {
+        "title": "5 CCR 1002-61",
+        "url": "https://www.coloradosos.gov/CCR/GenerateRulePdf.do?ruleVersionId=12289&fileName=5%20CCR%201002-61"
       },
       {
         "title": "Colorado Department of Public Health and Environment, discharge, spill and noncompliance reporting for animal feeding operations",
@@ -1115,11 +1150,15 @@
     "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
     "published_text": "A search of the agency's sites found no posted reports of manure releases.",
-    "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a request through the state's central public information request portal. The portal requires an account.",
+    "barrier": "login",
+    "barrier_text": "A copy of a report can be requested through the state's central public information request portal. The portal requires an account.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
+      {
+        "title": "Montana general permit for concentrated animal feeding operations, MTG010000 (2023)",
+        "url": "https://deq.mt.gov/files/Water/WQInfo/Documents/2023%20Public%20Notices/PN-MT-23-04-MTG010000/FINAL/2023-FPER-MTG010000.pdf"
+      },
       {
         "title": "Montana DEQ public records",
         "url": "https://deq.mt.gov/about/public-records"
@@ -1159,7 +1198,7 @@
     "published": "none",
     "published_text": "A search of the agencies' sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public records request.",
+    "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -1259,7 +1298,7 @@
     "published": "none",
     "published_text": "A search of Puerto Rico's agency sites found no posted reports of manure releases.",
     "barrier": "not_posted",
-    "barrier_text": "A copy of a report takes a public information request to the Puerto Rico Department of Natural and Environmental Resources through the Public Transparency Portal.",
+    "barrier_text": "A copy of a report can be requested from the Puerto Rico Department of Natural and Environmental Resources through the Public Transparency Portal.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
