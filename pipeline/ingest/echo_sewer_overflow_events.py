@@ -136,10 +136,10 @@ Illinois (permits IL...; research/il/report.md section 2.2; not live until data/
     and a plant's own lagoon ('City of ... Lagoon', a bypass from the plant to its lagoon) are read as no water
     (STATE_NO_WATER["IL"]).
   - Free text: the description, the 'Other' structure, cause, action and impact texts carry street addresses of
-    breaks and manholes ('Force main break at <number> <street> Ct.', 'behind <number> <street> Rd.'). For the states
-    in FREE_TEXT_STATES every such field goes through the same scrub as Michigan's list (mi_egle_mienviro.free_text:
-    emails, phones, staff names, an owner's or resident's name, every house number). The point stays: it is the
-    event's own (no Illinois point is shared by many reports of one permit except at a CSO outfall or a plant).
+    breaks and manholes ('Force main break at <number> <street> Ct.', 'behind <number> <street> Rd.'). They are kept
+    as filed, house numbers, names, phones and e-mails included: for the states in FREE_TEXT_STATES each such field
+    passes through scrub_free_text (and the state's person function), which leave the text unchanged; a request to
+    remove a record is applied at export (export/removals.py). The point stays: it is the event's own (no Illinois point is shared by many reports of one permit except at a CSO outfall or a plant).
 
 Arizona (permits AZ..., and the Navajo Nation's NN... where the event's point is in Arizona; research/az/report.md
 section 2.2; not live until data/rules.json says so)
@@ -193,7 +193,7 @@ section 2.2; not live until data/rules.json says so)
     permit with no plant point, is kept with raw.point_note. The descriptions are not compared: an Arizona
     description ('Manhole ID : 112945') carries the report's own form id, not an asset number. Bypasses keep the point.
   - Free text: descriptions give street addresses ('SSO at <number> N <street> Blvd') and 'Other' texts mention
-    private residences: the AZ rows (FREE_TEXT_STATES) get the Illinois scrub (house numbers removed).
+    private residences: the AZ rows (FREE_TEXT_STATES) keep them as filed, as Illinois's do.
 
 South Dakota (permits SD...; research/sd/report.md section 2.2; not live until data/rules.json says so)
   South Dakota has no public-notice law for sewage; its permittees file their 5-day written overflow and bypass reports
@@ -229,7 +229,7 @@ South Dakota (permits SD...; research/sd/report.md section 2.2; not live until d
   - The description's water words: a lagoon system's "emergency pond" is a holding cell of the plant, not a water
     (STATE_NOT_A_WATER_TEXT["SD"]); a detention pond, a creek or a storm drain still counts.
   - Free text: descriptions carry house addresses of backups and breaks ('entered basement of <number> <street>',
-    'SSO - <number> <street> SE'), so SD is in FREE_TEXT_STATES (the Illinois scrub). The points are the events' own
+    'SSO - <number> <street> SE'), so SD is in FREE_TEXT_STATES (kept as filed, as Illinois's are). The points are the events' own
     (no kept point is shared by more than four reports of one permit), so SD is not in REPEATED_POINT_STATES.
 
 Planned bypasses (every state; review 2026-11-07 P2-3)
@@ -250,7 +250,7 @@ Mississippi (permits MS...; research/ms/report.md section 2.2; not live until da
   its own. Three Mississippi habits are handled here, for MS permits only, so the other states' records are unchanged:
   - Time zone: Mississippi is wholly in Central time; STATE_TZ gives America/Chicago, as for Illinois.
   - Free text: descriptions name the manhole's or break's street address ('<number> <street> DR - <manhole no.>'),
-    so MS is in FREE_TEXT_STATES and every free-text field gets the Illinois scrub.
+    so MS is in FREE_TEXT_STATES and every free-text field is kept as filed, as Illinois's are.
   - The City of Jackson's reports (MS0024295, MS0044059, run by JXN Water) give a creek's name without 'Creek'
     ('EUBANKS', 'HANGING MOSS ', 'TOWN', 'CANEY' for GNIS's Cany Creek), and Meridian's (MS0020117) misspell its creeks three times ('OAKTIBEE
     CREEK', 'OKATIBBEE CREED', 'SAWASHEE CREEK'). STATE_WATER_ALIASES reads such a name, for that permit only, as
@@ -295,7 +295,7 @@ Nebraska (permits NE...; research/ne/report.md section 2.2; not live until data/
     zone would mislabel none of them today, a single Mountain zone all 162. The point rule is kept so a report from the
     panhandle (Scottsbluff, Sidney, Ogallala, Alliance, Chadron) is read in its own zone when one is filed.
   - Free text: descriptions carry house addresses of backups ('Sewer Back-up into home located at <number> <street>'),
-    so NE is in FREE_TEXT_STATES (the Illinois scrub). The receiving-water texts name no "none" wordings the generic rule
+    so NE is in FREE_TEXT_STATES (kept as filed, as Illinois's are). The receiving-water texts name no "none" wordings the generic rule
     misses (no STATE_NO_WATER entry). The points are the events' own (no point is shared by
     more than four reports of one permit), so NE is not in REPEATED_POINT_STATES.
   - CSO by structure (CSO_BY_STRUCTURE_STATES; review 2026-11-07 P2-1). EPA's system table registers both Omaha
@@ -368,7 +368,7 @@ section 2.2; not live until data/rules.json says so)
     names the San Juan River is kept on that river although its description says the flow went to the back-up lagoon:
     the permittee named the river (the safe side); raw.kept_note says so (LAGOON_NOTE_STATES).
   - Free text: descriptions give street intersections ('on <street> and <street> Intersection'): the NM rows
-    (FREE_TEXT_STATES) get the Illinois scrub. Points are the event's own; the Shiprock plant's two bypasses give the
+    (FREE_TEXT_STATES) keep them as filed, as Illinois's do. Points are the event's own; the Shiprock plant's two bypasses give the
     plant's point, which bypasses keep.
   - A Navajo Nation report dropped for New Mexico or Arizona carries "state" in the dropped file, so the state scripts
     count it under the state it was placed in.
@@ -418,7 +418,7 @@ Kentucky (permits KY...; research/ky/report.md section 2.2; not live until data/
     permits (Frankfort's plant and a general permit, 2025-12-22) stays two reports, both dropped (ground, no water).
   - Free text: the descriptions name the people who called in, responded and were notified ('Collections operator
     <name> reported', '<name> responded', 'DO notified <name>', 'Duty Officer - <name>') and give phone numbers and
-    house numbers; they are kept as filed (decision 57: ky_scrub_people keeps the text). Known problem: one Louisville MSD report gives an end
+    house numbers; they are kept as filed (ky_scrub_people keeps the text). Known problem: one Louisville MSD report gives an end
     14 minutes before its start (2026-01-01, 'Cause/Duration of Incident: -14'); times are read as filed.
 Puerto Rico (permits PR...; research/pr/profile.json; not live until data/rules.json says so)
   EPA Region 2 writes Puerto Rico's permits, and the Puerto Rico Aqueduct and Sewer Authority (PRASA, the island's
@@ -463,15 +463,16 @@ Puerto Rico (permits PR...; research/pr/profile.json; not live until data/rules.
     its point and onto another water ('QUEBRADA  Y EL RIO APEADERO' is not put on Río Chico, 'CARIBBEAN SEA' not on
     the stream near Culebra); one that names none carries "own_place_only" (the Iowa mechanism, status.own_place_only),
     so it is placed at its own point when that lies on a water and is otherwise listed, never put on its permit's
-    plant river (28 pump-station reports of the 2026-11-13 extract had been tied that way). Points are kept to
-    0.001 degree before anything is saved (ROUND_POINT_STATES: the saved ZIP's PR rows, the record, raw, reported_point).
+    plant river (28 pump-station reports of the 2026-11-13 extract had been tied that way). Points are kept as EPA's
+    file gives them, in the saved ZIP, the record, raw and reported_point (ROUND_POINT_STATES and sanitize_zip no longer
+    change them).
   - Publication (Astra PR review P2-1): the ZIP entry's date is the extract's, not a report's publication, so PR
     records leave published_at empty and carry raw.extract_date and raw.publication_note
     (EXTRACT_DATE_NOT_PUBLICATION_STATES); program_report_received_date is the day EPA received the report.
   - Free text: the 796 distinct free-text values of the extract (descriptions, other structure, cause, action and
     impact texts) name structures, equipment and highways ('Carr. 306, Lajas'), no person and no street address;
-    the text and the points are kept as filed (decision 57: FREE_TEXT_STATES, EXTRA_PERSON_SCRUB and pr_scrub_water
-    now keep the text).
+    the text and the points are kept as filed (FREE_TEXT_STATES, EXTRA_PERSON_SCRUB and pr_scrub_water keep the
+    text).
   - Combined sewer outfalls: the 12 Puerto Nuevo outfalls (PR0021555) are in data/outfalls-pr.json from PRASA's own
     layer; no report in this dataset is typed CSO, so none is matched to them.
 
@@ -483,12 +484,10 @@ Minnesota (permits MN...; research/mn/report.md section 2.2; not live until data
   to "Pike Bay Lake Vermilion Tower Minnesota". Keyed on MN only, so every other state's records are unchanged:
   - Time zone: STATE_TZ gives America/Chicago (Minnesota keeps one zone); MN is in STATE_ZONE_ALWAYS, so every
     Minnesota record carries raw.time_zone.
-  - Free text: MN is in FREE_TEXT_STATES (the Illinois scrub) and STATE_NAME_SCRUB (mn_scrub_people: names by their
-    cues and every house number), though the one report has no description (re-review 2026-11-14 P1-5).
-  - Points kept to 0.001 degree (ROUND_POINT_STATES) in the record and in raw, and in the saved ZIP itself: before a
-    downloaded ZIP (current or all-versions) is saved, sanitize_zip rewrites only the Minnesota rows (points rounded,
-    free text scrubbed as above); every other row keeps its bytes, and a ZIP with nothing to change is saved as
-    downloaded (re-review 2026-11-14 P1-6).
+  - Free text: MN is in FREE_TEXT_STATES and STATE_NAME_SCRUB (mn_scrub_people), which keep the text as filed; the one
+    report has no description.
+  - Points as EPA's file gives them, in the record, in raw and in the saved ZIP: sanitize_zip saves the downloaded ZIP
+    (current or all-versions) byte for byte (ROUND_POINT_STATES no longer changes a row).
 Indiana (permits IN...; research/in/report.md; not live until data/rules.json says so)
   IDEM takes sewer overflow and bypass reports on its own State Form 48373 and says it will move them to EPA's
   NeT-SewerOverflow system; until then almost nothing reaches this dataset. The 2026-11-12 extract (current and
@@ -500,7 +499,7 @@ Indiana (permits IN...; research/in/report.md; not live until data/rules.json sa
     scripts/in_central_time_counties.py, which cites the rule and checks it against the U.S. DOT time-zone layer) is
     read as America/Chicago; any other point as America/New_York (STATE_TZ); raw.timezone_note names the county that
     decided it, and raw.time_zone carries the zone on every Indiana record (ZONE_ALWAYS_STATES).
-  - Free text: IN is in FREE_TEXT_STATES (the Illinois scrub) as a precaution; the one description names no person.
+  - Free text: IN is in FREE_TEXT_STATES, kept as filed; the one description names no person.
   - No plant-point, repeated-point or type rule yet: the one report is a bypass, which keeps its point (the plant's).
     When IDEM's reports arrive in volume, read them before adding any (research/in/expansion-research.md).
 Kansas (permits KS...; research/ks/report.md; not live until data/rules.json says so)
@@ -510,7 +509,7 @@ Kansas (permits KS...; research/ks/report.md; not live until data/rules.json say
     against the outlines of the four Mountain-time counties, Sherman, Wallace, Greeley and Hamilton
     (data/reference/ks-mountain-time-counties.json, cut from data/reference/ks-counties.json), is read as America/Denver;
     any other point as America/Chicago (STATE_TZ); raw.timezone_note names the county that decided it.
-  - Free text: KS is in FREE_TEXT_STATES (the Illinois scrub) as a precaution.
+  - Free text: KS is in FREE_TEXT_STATES, kept as filed.
 Idaho (permits ID...; research/id/report.md; not live until data/rules.json says so)
   The 2026-11-13 file holds one Idaho row, Kamiah's (ID0028002) 2023 sewage backup into a building, which is dropped as
   every state's building backups are; Idaho is read so that a report filed through EPA's system shows when one arrives
@@ -519,7 +518,7 @@ Idaho (permits ID...; research/id/report.md; not live until data/rules.json says
     northern counties and Idaho County's part north of the river. The event's own point is read by zones.idaho_zone
     (data/reference/id-counties.json); a report with no point is read as America/Denver (Mountain, the state's larger
     part). raw.time_zone is on every Idaho record (ZONE_ALWAYS_STATES) and raw.timezone_note says which side decided it.
-  - Free text: ID is in FREE_TEXT_STATES (the Illinois scrub) as a precaution.
+  - Free text: ID is in FREE_TEXT_STATES, kept as filed.
 Clock times of reports filed through EPA's own system (2026-12-06; NET_CLOCK)
   EPA's column metadata gives the start and end as "timestamp without time zone" and says the permittee sends them as
   "CCYY-MM-DDThh:mm:ssZ" (UTC) or with an offset, its example being Eastern Standard Time "-5:00". The reports filed
@@ -606,14 +605,15 @@ ZONE_ALWAYS_STATES = {"KY", "IN", "ID"}
 ZONES_MODULE_STATES = {"ID"}
 # states of one zone whose records carry raw.time_zone (STATE_TZ) whatever their times' precision (Minnesota)
 STATE_ZONE_ALWAYS = {"MN"}
-# states whose event points are kept to 0.001 degree before anything is saved (Minnesota; wave 4 rule 4)
+# states whose event points were kept to 0.001 degree before 2026-11-25 (Minnesota); now only sanitize_zip's default
+# argument, which changes nothing: points are kept as EPA's file gives them
 ROUND_POINT_STATES = {"MN"}
 # states whose sewer overflow at the plant's own point (within REPEATED_POINT_PLANT_M of a point EPA's plant list gives
 # the permit) is the plant's location, not the overflow's, with no count of repeats (module docstring, Kentucky; review
 # 2026-11-08 P2-4): the point goes to raw.reported_point and the report is placed by the water it names or not at all
 PLANT_POINT_STATES = {"KY"}
-# Puerto Rico (module docstring; Astra PR review P1-4 and P1-6): its points kept to 0.001 degree before anything is
-# saved, as Minnesota's (the saved ZIP's PR rows, the record, raw); and a report's point taken as a plant's is never a
+# Puerto Rico (module docstring; Astra PR review P1-4 and P1-6): its points as EPA's file gives them (ROUND_POINT_STATES,
+# as Minnesota's, changes nothing now); and a report's point taken as a plant's is never a
 # discharge point (pr_plant_point): a bypass (a diversion at the treatment plant), a description naming a treatment plant,
 # or a point within REPEATED_POINT_PLANT_M of the permit's plant point; it goes to raw.reported_point and the report is
 # placed by the water it names or not at all (raw._placement "named_water_only": never geolocated from text, never
@@ -651,7 +651,7 @@ def pr_plant_point(etype: str, desc: str, point: tuple[float, float], plants: li
 # Islands west of 169 deg 30 min W are Hawaii-Aleutian time (49 CFR 71.12; the rest of Alaska 71.11); module docstring
 AK_ALEUTIAN_WEST = [(-180.0, -169.5, 51.0, 54.5), (172.0, 180.0, 51.0, 53.5)]
 STATE_TZ_WEST = {"AK": (AK_ALEUTIAN_WEST, "America/Adak")}
-# states whose free-text fields get the full scrub (owners' names, house numbers; module docstring, Illinois)
+# states whose free-text fields pass through scrub_free_text, which keeps them as filed (module docstring, Illinois)
 FREE_TEXT_STATES = {"IL", "AZ", "SD", "MS", "NE", "NM", "KY", "MN", "IN", "KS", "ID"}
 FREE_TEXT_FIELDS = ("sewer_overflow_bypass_description_text", "sewer_overflow_structure_type_code_other_text",
                     "anticipated_bypass_text", "anticipated_bypass_expect_limit_violation_text")
@@ -956,23 +956,22 @@ def type_from_text(ev: dict, t_codes: list[str]) -> tuple[list[str], dict]:
 
 
 def ky_scrub_people(v: str) -> str:
-    """Preserve the source public record (decision 57)."""
+    """Kentucky's free text as filed: names, phones and house numbers are kept."""
     return v
 
 
 def mn_scrub_people(v: str) -> str:
-    """Minnesota's free text with names found by their cues ("reported by ...") and every house number removed
-    (fieldmap.scrub_strict_names; re-review 2026-11-14 P1-5)."""
+    """Minnesota's free text as filed (fieldmap.scrub_strict_names leaves it unchanged)."""
     from ingest.generic.fieldmap import scrub_strict_names
     return scrub_strict_names(v)
 
 
 STATE_PERSON_SCRUB = {"KY": ky_scrub_people}
-# states whose free text also goes through the names scrub before anything is saved (Minnesota; module docstring)
+# states whose free text also passes through a names function, which keeps it as filed (Minnesota; module docstring)
 STATE_NAME_SCRUB = {"MN": mn_scrub_people}
 # Kentucky's form writes durations and computed volumes as bare numbers ('Cause/Duration of Incident: 2615', '290 MIN X
-# 50 GAL = 14500'), which the house-number scrub took for addresses: a number after 'Duration of Incident:' or '=' is
-# kept (review 2026-11-08 P3-1)
+# 50 GAL = 14500'), which the house-number scrub before 2026-11-25 took for addresses: a number after 'Duration of
+# Incident:' or '=' is set aside around scrub_free_text and put back (review 2026-11-08 P3-1); the text is unchanged
 KEEP_NUMBER_STATES = {"KY"}
 KEEP_NUMBER = re.compile(r"((?:Duration of Incident:|=)\s*)(-?[\d,]+(?:\.\d+)?)\b", re.I)
 
@@ -1153,16 +1152,15 @@ PR_DENIED_WATER = re.compile(
     r"sistema\s+pluvial|mangroves?|creeks?|rivers?|streams?|waterways?|water\s*bod(?:y|ies)|bod(?:y|ies)\s+of\s+water|"
     r"surface\s+waters?|storm\s*water\s+drainage|bays?|ocean|beach(?:es)?|lagoons?)\b)")
 STATE_NOT_WATER_TEXT["PR"] = PR_DENIED_WATER
-# a courtesy title before a capitalised name ('Sr. <name>', 'Ing. <name>'): the name is removed (no row of the
-# 2026-11-12 extract has one; the scrub guards the free text of future reports)
+# a courtesy title before a capitalised name ('Sr. <name>', 'Ing. <name>'). This and the patterns below were the Puerto
+# Rico scrub's before 2026-11-25; nothing applies them now (pr_scrub_people and pr_scrub_water keep the text as filed)
 PR_PERSON = re.compile(r"\b(?:Sr|Sra|Srta|Ing|Lcdo|Lcda|Dra?|Don|Doña|Mr|Mrs|Ms)\.?\s+"
                        r"[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+(?:\s+(?:de\s+(?:la\s+)?)?[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+){0,3}")
 
 
-# forms the Illinois scrub does not see (Astra verify P1-4; none on the 2026-11-12 extract): a house number with a
-# letter or a fraction ('123-A Calle Sol', '45 1/2 Calle Luna'), a name after 'contacto' or before a verb of reporting
-# ('Robin Ejemplo reportó'), a name after 'casa de', 'residencia de', 'home of'; a coordinate in the text is kept to 0.001
-# degree like the report's own point
+# forms the earlier scrub looked for (Astra verify P1-4; none on the 2026-11-12 extract; not applied now): a house number
+# with a letter or a fraction ('123-A Calle Sol', '45 1/2 Calle Luna'), a name after 'contacto' or before a verb of
+# reporting ('Robin Ejemplo reportó'), a name after 'casa de', 'residencia de', 'home of'; a coordinate in the text
 PR_HOUSE_NUMBER = re.compile(r"(?:#\s*)?\b\d{1,6}(?:\s*-\s*[A-Za-z]\b|\s+\d/\d\b)")
 _PR_NAME = r"[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+(?:\s+(?:de\s+(?:la\s+)?)?[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+){0,3}"
 PR_NAME_ROLE = re.compile(r"(?i:\b(contacto|contactar\s+a|casa\s+de|residencia\s+de|hogar\s+de|vivienda\s+de|"
@@ -1173,7 +1171,7 @@ PR_TEXT_COORD = re.compile(r"(?<![\d.])(-?\d{1,3}\.\d{4,})(?![\d.])")
 
 
 def pr_scrub_people(v: str) -> str:
-    """Preserve the source public record (decision 57)."""
+    """Puerto Rico's free text as filed: nothing is removed."""
     return v
 
 
@@ -1181,7 +1179,7 @@ WATER_NAME_SCRUB_STATES = {"PR"}
 
 
 def pr_scrub_water(w):
-    """Preserve the source public record (decision 57)."""
+    """A receiving-water text as filed: nothing is removed."""
     return w
 
 
@@ -1388,12 +1386,12 @@ MN_TEXT_COLUMNS = set(FREE_TEXT_FIELDS)
 
 
 def _sanitize_csv(text: str, states: set[str]) -> tuple[str, int]:
-    """Preserve the source public record (decision 57)."""
+    """The table as downloaded, with no row changed (0): points and text are kept as EPA's file gives them."""
     return (text, 0)
 
 
 def sanitize_zip(content: bytes, states: set[str] = ROUND_POINT_STATES) -> bytes:
-    """Preserve the source public record (decision 57)."""
+    """The ZIP as downloaded, byte for byte: points and text are kept as EPA's file gives them."""
     return content
 
 
@@ -1722,12 +1720,12 @@ def end_ahead(end: str, now: str) -> bool:
 
 
 def scrub_free_text(d: dict, keys) -> dict:
-    """Preserve the source public record (decision 57)."""
+    """The fields as filed: house numbers, names, phones and e-mails are kept."""
     return d
 
 
 def address_typos(v: str) -> str:
-    """House numbers the scrub would not see as numbers: a letter o typed for a zero ('near 45o1 24th St') and a range
+    """Not called (kept from the scrub before 2026-11-25). House numbers the scrub would not see as numbers: a letter o typed for a zero ('near 45o1 24th St') and a range
     of numbers ('611-615 Brookside backup', read as its first number)."""
     v = re.sub(r"(?<=\d)[oO]+(?=\d|\b)", lambda m: "0" * len(m.group(0)), v)
     return re.sub(r"(?<![\d/.-])(\d{3,6})-\d{1,6}(?=\s+[A-Za-z])", r"\1", v)

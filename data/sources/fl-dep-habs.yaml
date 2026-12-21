@@ -8,7 +8,7 @@ level: "state"
 # Feed row: the source id written by the ingester pipeline/ingest/fl_dep_habs.py
 #   (data/build/events/fl-dep-habs.json). Bloom records (sampling results, not health advisories): a
 #   visit with a bloom observed or a toxin present opens an episode at the site, the next clear visit
-#   ends it. The Comments and photo fields are not requested.
+#   ends it. Every published field is requested and kept, the Comments and photo fields included.
 cadence: "daily"
 license: "None stated."
 attribution: "Florida Department of Environmental Protection, Algal Bloom Sampling Status"

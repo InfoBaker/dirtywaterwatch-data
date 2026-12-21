@@ -33,9 +33,9 @@ Record rules
     duplicate_of that row (ingest/tx_spill_notice_form.link_tceq), recomputed every run from the current TCEQ file.
 
 Privacy: the release names a press contact and the form a "contact for further information" with a telephone number:
-neither is read into a record (the form's contact field is dropped; the release text is never stored). The location
-keeps the street and drops the house number. The post's text is read in memory; data/raw keeps the parsed safe fields
-only. The feed's dc:creator is never read.
+neither is read into a record (the form's contact field is not returned by form_fields; the release text is never
+stored). The location is kept as the notice writes it, house number included. The post's text is read in memory;
+data/raw keeps the parsed fields only. The feed's dc:creator is never read.
 
 Failures: a feed that cannot be read (main feed or first search page) writes ok=False and keeps the earlier records; a
 feed read with no spill post in it is a healthy run with no new record. A notice PDF that cannot be read leaves the
