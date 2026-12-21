@@ -485,12 +485,22 @@ def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_
     g, s = C.grade_of("IN", f, now, federal=True)
     assert g == "Monthly totals only"
     assert s.startswith("Overflow reports from sewer operators in Indiana are published by the U.S. "
-                        "Environmental Protection Agency almost all as monthly totals, with few dated reports")
+                        "Environmental Protection Agency as monthly totals and dated reports")
+    assert s == ("Overflow reports from sewer operators in Indiana are published by the U.S. Environmental Protection "
+                 "Agency as monthly totals and dated reports, so the map shows dated discharges there; more discharges "
+                 "may have happened.")
     assert "Indiana publishes" not in s and "no dated" not in s
     g0, s0 = C.grade_of("IN", dict(f, dated_share=0.0), now, federal=True)
     assert s0.startswith("Monthly overflow totals from sewer operators in Indiana are published by the U.S.")
+    assert s0 == ("Monthly overflow totals from sewer operators in Indiana are published by the U.S. Environmental "
+                  "Protection Agency, with no dated reports, so the map shows no dated discharges there; discharges "
+                  "may still happen.")
+    # another state with the same figures: the mixed form, its own name, no publisher named
     g2, s2 = C.grade_of("NJ", f, now, federal=False)
-    assert s2 == ("New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges "
+    assert s2 == ("The reports we read for New Jersey include monthly totals and dated overflow reports, so the map can "
+                  "show dated discharges there; more discharges may have happened.")
+    g3, s3 = C.grade_of("NJ", dict(f, dated_share=0.0), now, federal=False)
+    assert s3 == ("New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges "
                   "there; discharges may still happen.")
 
 
