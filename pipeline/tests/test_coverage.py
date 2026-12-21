@@ -110,10 +110,15 @@ def test_grades_follow_the_plans_thresholds_and_poll_precision_counts_as_dated()
                             "latest": None, "lag_days": None}]
     w = cov["waters"]
     assert w["hudson-river-nj"]["grade"] == "Monthly totals only"
-    assert w["hudson-river-nj"]["sentence"].startswith("Only monthly totals are reported for this water")
+    assert w["hudson-river-nj"]["sentence"] == ("Only monthly totals are reported for this water: the number of days "
+                                                "with a discharge, without their dates. A quiet map here means no "
+                                                "dated report on file; discharges may still happen.")
     assert w["test-river-ma"]["grade"] == "Dated reports" and w["test-river-ma"]["records_12m"] == 2
     assert w["quiet-brook-ct"]["records_12m"] == 0 and w["quiet-brook-ct"]["state_grade"] == "No public reports"
-    assert w["quiet-brook-ct"]["sentence"].startswith("No report we read names this water in the last 12 months")
+    assert w["quiet-brook-ct"]["sentence"] == ("No report we read names this water in the last 12 months. Connecticut "
+                                               "has published no sewage overflow reports we can read in the last 12 "
+                                               "months, so the map shows no recent discharges there; discharges may "
+                                               "still happen.")
 
 
 def test_a_mostly_dated_state_whose_newest_report_is_old_is_delayed_and_no_state_code_is_invented():

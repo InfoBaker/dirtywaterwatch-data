@@ -167,6 +167,13 @@ def unreadable(feeds: list[dict]) -> str | None:
     return "refused" if any(REFUSED.search(str(f.get("error") or "")) for f in bad) else "failing"
 
 
+def _any_dated(f: dict) -> bool:
+    """Whether any report in the window carries a date. The count decides where the figures give one: the share is
+    rounded to four places, so one dated report among twenty thousand totals would round to zero."""
+    n = f.get("dated")
+    return (n if n is not None else (f.get("dated_share") or 0)) > 0
+
+
 def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator: str | None = None,
              unread: str | None = None) -> tuple[str, str]:
     """(grade, sentence) from a state's figures (the site's gradeOf). federal: every dated report of the state comes
@@ -211,7 +218,7 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
             + (f", {(as_of - latest).days} days before {day_text(as_of)}, as the reports are published in batches months "
                "later" if f.get("published_in_batches") and latest and (as_of - latest).days > LAG_OK_DAYS else "")
             + f"; a quiet map in {in_name} can mean a report has not appeared yet.")
-    dated = (f.get("dated_share") or 0) > 0
+    dated = _any_dated(f)
     if f["monthly_share"] >= f["annual_share"] and f["monthly_share"] > 0:
         if federal and st == "IN":     # Indiana: the operators' monthly totals reach the public through EPA, not the
             # state; scoped to Indiana so no live state's text changes (integration 2026-11-14, review of state/in)
@@ -239,25 +246,38 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
 
 
 def water_grade(f: dict, state_grade: tuple[str, str] | None, as_of: datetime) -> tuple[str, str]:
-    """(grade, sentence) for a water's status card, from the reports placed on it."""
+    """(grade, sentence) for a water's status card, from the reports placed on it. The limit ("may still happen" /
+    "may have happened") is said once per card: where the state's sentence carries it, the water's part does not."""
     if f["records_12m"] == 0:
         g, s = state_grade or ("No public reports", "")
-        return g, ("No report we read names this water in the last 12 months; that does not mean no discharge."
-                   + (f" {s}" if s else ""))
+        none = "No report we read names this water in the last 12 months"
+        if s and ("may still happen" in s or "may have happened" in s):
+            return g, f"{none}. {s}"
+        return g, f"{none}; discharges may still happen." + (f" {s}" if s else "")
     latest = _t(f.get("latest_dated"))
     fresh = latest is not None and as_of - latest <= timedelta(days=FRESH_DAYS)
     if (f.get("dated_share") or 0) > DATED_OVER:
         if fresh and (f.get("lag_days") is None or f["lag_days"] <= LAG_OK_DAYS):
             return "Dated reports", f"Dated reports are published for this water; the newest is from {day_text(latest)}."
         return "Dated reports, delayed", ("Dated reports are published for this water"
-                                          + (f", but the newest is from {day_text(latest)}" if latest else "")
-                                          + "; a quiet map here can mean a report has not appeared yet.")
+                                          + (f"; the newest is from {day_text(latest)}" if latest else "")
+                                          + ". A quiet map here can mean a report has not appeared yet.")
+    dated = _any_dated(f)
     if f["monthly_share"] >= f["annual_share"] and f["monthly_share"] > 0:
+        if dated:     # a mix: the dated reports among the totals are on the map
+            return "Monthly totals only", ("The reports we read for this water include monthly totals and dated "
+                                           "reports, so the map can show dated discharges here; more discharges may "
+                                           "have happened.")
         return "Monthly totals only", ("Only monthly totals are reported for this water: the number of days with a "
-                                       "discharge, not the dates. A quiet map here means no dated report, not no discharge.")
+                                       "discharge, without their dates. A quiet map here means no dated report on "
+                                       "file; discharges may still happen.")
     if f["annual_share"] > 0:
+        if dated:
+            return "Annual totals only", ("The reports we read for this water include yearly totals and dated "
+                                          "reports, so the map can show dated discharges here; more discharges may "
+                                          "have happened.")
         return "Annual totals only", ("Only yearly totals are reported for this water. A quiet map here means no "
-                                      "dated report, not no discharge.")
+                                      "dated report on file; discharges may still happen.")
     return "Dated reports, delayed", "Few reports for this water carry a date; a quiet map here can mean a report has not appeared yet."
 
 
