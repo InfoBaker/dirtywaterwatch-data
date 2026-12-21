@@ -388,8 +388,8 @@ def retry_wait_h(failures: int) -> float:
 
 def note_failure(r: dict, at: str) -> None:
     """A read of report r failed: its saved fields stay. A report read before is retried with backoff (retry_wait_h)
-    up to MAX_READ_FAILURES times; after that it keeps its saved fields, leaves the retry queue and is listed as not
-    read again (not_reread), so a page that keeps failing cannot hold the report budget."""
+    up to MAX_READ_FAILURES times; after that it keeps its saved fields, is left out of every queue (an open report
+    too) and is listed as not read again (not_reread), so a page that keeps failing cannot hold the report budget."""
     r["failures"] = int(r.get("failures") or 0) + 1
     r["failed_at"] = at
     if r.get("read_at") and r["failures"] >= MAX_READ_FAILURES:
@@ -407,8 +407,8 @@ def note_success(r: dict) -> None:
 def reports_to_read(state: dict, at: str, budget: int) -> list[tuple[str, str]]:
     """[(facility id, report id)], at most budget, from four queues: failed re-reads whose backoff has passed (the
     longest waiting first), unread kept reports (newest listed first), open reports due a re-read, and reports whose
-    saved fields are of an older FIELDS_VERSION (the longest unread first; a report past MAX_READ_FAILURES is left
-    out). Failed re-reads take at most RETRY_SHARE of the budget and the older-version backlog is kept at least
+    saved fields are of an older FIELDS_VERSION, open or closed (the longest unread first). A report read before and
+    past MAX_READ_FAILURES (not_reread) is left out of every queue. Failed re-reads take at most RETRY_SHARE of the budget and the older-version backlog is kept at least
     BACKLOG_SHARE (one or more), so neither failing pages nor steady new traffic can starve the other queues; slots a
     queue leaves unused go to the others in the same order."""
     reps = state.get("reports", {})
@@ -416,16 +416,19 @@ def reports_to_read(state: dict, at: str, budget: int) -> list[tuple[str, str]]:
     for rid, r in reps.items():
         if not KEEP_TYPES.search(r.get("label") or ""):
             continue
+        if r.get("not_reread") and r.get("read_at"):       # past MAX_READ_FAILURES: its saved fields stay, open or not
+            continue
         if r.get("retry") and r.get("read_at"):            # a re-read that failed: retried after its backoff
             if _hours_since(r.get("failed_at"), at) >= retry_wait_h(int(r.get("failures") or 1)):
                 retry.append((r.get("failed_at") or "", r["fac"], rid))
         elif not r.get("read_at"):
             if (r.get("listed") or "9999") >= BACKFILL_FROM:
                 new.append((r.get("listed") or "", r["fac"], rid))
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            # saved under an older FIELDS_VERSION, open or closed: the backlog, whose share of the budget is kept
+            old.append((r["read_at"], r["fac"], rid))
         elif r.get("closed") != "Closed" and _hours_since(r["read_at"], at) >= REREAD_H:
             again.append((r["read_at"], r["fac"], rid))
-        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION and not r.get("not_reread"):
-            old.append((r["read_at"], r["fac"], rid))
     new.sort(reverse=True)
     again.sort()
     retry.sort()

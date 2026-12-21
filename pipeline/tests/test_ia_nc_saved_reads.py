@@ -138,6 +138,36 @@ def _later(at: str, hours: float) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def test_focomp_an_open_report_past_the_retry_bound_is_not_read_again():
+    at = "2026-12-21T00:00:00Z"
+    r = {"fac": "a", "label": "Wet weather bypass", "read_at": "2026-12-01T00:00:00Z", "closed": "Open",
+         "fields": {"x": 1}, "fields_version": F.FIELDS_VERSION}
+    for _ in range(F.MAX_READ_FAILURES):
+        F.note_failure(r, at)
+    assert r["not_reread"] == at and "retry" not in r
+    for later in (1, 24, 48, 1000):                                               # due by REREAD_H, still left out
+        assert F.reports_to_read({"reports": {"1": r}}, _later(at, later), 60) == []
+    old = dict(r, fields_version=None)                                             # an older-version one likewise
+    assert F.reports_to_read({"reports": {"1": old}}, _later(at, 48), 60) == []
+
+
+def test_focomp_old_version_open_reports_are_migrated_under_steady_new_traffic():
+    """Open reports saved under an older FIELDS_VERSION sit in the reserved backlog share, so a budget filled by new
+    reports every run still migrates them all within a bounded number of runs."""
+    at = "2026-12-21T00:00:00Z"
+    reps = dict(_rep(f"o{i:03}", read_at="2026-12-01T00:00:00Z", closed="Open", fields={"x": 1}) for i in range(40))
+    state = {"reports": reps}
+    share = int(F.REPORT_BUDGET * F.BACKLOG_SHARE)
+    for run in range(1, 40 // share + 2):
+        reps.update(_rep(f"n{run:03}-{i:02}", listed="2026-12-20") for i in range(F.REPORT_BUDGET + 10))
+        got = F.reports_to_read(state, at, F.REPORT_BUDGET)
+        for _, rid in got:
+            reps[rid].update(read_at=at, closed=reps[rid].get("closed") or "Closed", fields={"x": 2},
+                             fields_version=F.FIELDS_VERSION)
+        at = _later(at, 1)
+    assert all(reps[f"o{i:03}"].get("fields_version") == F.FIELDS_VERSION for i in range(40))
+
+
 def test_focomp_steady_new_reports_still_drain_the_backlog_to_zero():
     """Each hourly run lists more new reports than the whole budget; the older-version backlog still shrinks every run
     and reaches zero."""
@@ -289,6 +319,14 @@ def test_nc_an_answer_with_far_fewer_reports_than_saved_keeps_the_saved_copy(tmp
     feats = [f for f in _archive_features(True) if f["attributes"].get("category") != "AlgalBloom"] + \
         _archive_features(True)[:1]
     _incomplete(tmp_path, monkeypatch, features=feats, count=len(feats))
+
+
+def test_nc_an_answer_one_row_short_of_the_layer_count_keeps_the_saved_copy(tmp_path, monkeypatch):
+    # every saved bloom report is in the answer; only a fish kill row is missing, so the layer's own count alone
+    # tells the answer is short
+    feats = [f for f in _archive_features(True) if f["attributes"].get("category") == "AlgalBloom"]
+    assert len(feats) == len(_archive_features(True)) - 1
+    _incomplete(tmp_path, monkeypatch, features=feats)
 
 
 def test_nc_archive_shortfall():
