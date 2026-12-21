@@ -83,9 +83,10 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words, never a model
     (animal_of): ANIMAL_WORDS in the material ("Poultry litter" -> poultry), then ANIMAL_PHRASE in the incident
     statement and then the staff notes (an animal word that qualifies the waste or the operation: "liquid swine
-    manure", "hog confinement"), then ANIMAL_WORDS in the responsible party's name, then in the site's name ("Wemark
-    Dairy" -> cattle, "Iowa Select - Union Sow" -> swine); words of two animals in the deciding source -> mixed;
-    none -> "not stated".
+    manure", "hog confinement", "layer manure", "feedlot runoff"; "Hog and cattle manure" names both; an operation
+    the clause places as a neighbour, a landmark or a distance, or says was not involved, names none), then
+    ANIMAL_WORDS in the responsible party's name, then in the site's name ("Wemark Dairy" -> cattle, "Iowa Select -
+    Union Sow" -> swine); words of two animals in the deciding source -> mixed; none -> "not stated".
   - The site the spill is tied to (raw.site): its name, address, city, county and state (the form's State select) as
     the page gives them, and out_of_state true when the page marks the site "Out of State" (a Minnesota hauler's
     site, [219712]: state MN, with the city and county the form holds from Iowa's lists).
@@ -288,11 +289,36 @@ ANIMAL_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _ANIMAL_ALT
 ANIMAL_QUALIFIER = (r"(?:liquid|solid|dry|semi-?solid|wet|raw|fresh|stockpiled|stacked|bedded|bedding|confinement|"
                     r"confined|nursery|finishing|finisher|farrowing|gestation|wean\w*|feeder|feedlot|open\s+lot|lot|"
                     r"deep\s+pit|pit|lagoon|basin|barn|yard|layer|turkey|dairy|beef|swine|hog)")
-ANIMAL_WASTE = r"(?:manure|litter|slurry|effluent|waste(?:water)?)"
+# the waste words of this rule: runoff counts here ("feedlot runoff", "dairy runoff", "hog lot runoff")
+ANIMAL_WASTE = r"(?:manure|litter|slurry|effluent|waste(?:water)?|run-?off)"
 ANIMAL_OPERATION = (r"(?:confinements?|barns?|buildings?|facilit(?:y|ies)|feedlots?|operations?|sites?|units?|"
                     r"farms?)(?!['’]s?\b)(?!\s+(?:Road|Rd|Lane|Ln|Avenue|Ave|Street|St|Drive|Dr|Trail|Blvd)\b)")
-ANIMAL_PHRASE = {a: re.compile(rf"\b(?:{alt})\b(?:(?:\s+{ANIMAL_QUALIFIER}\b){{0,3}}\s+{ANIMAL_WASTE}\b|"
-                               rf"\s+{ANIMAL_OPERATION}\b)", re.I) for a, alt in _ANIMAL_ALT.items()}
+# "layer" is poultry only directly before a waste word ("layer manure", "layer litter"; "a layer of manure" is none)
+_PHRASE_ALT = dict(_ANIMAL_ALT, poultry=_ANIMAL_ALT["poultry"] + rf"|layers?(?=\s+{ANIMAL_WASTE}\b)")
+_PHRASE_TAIL = rf"(?:(?:\s+{ANIMAL_QUALIFIER}\b){{0,3}}\s+(?P<waste>{ANIMAL_WASTE})\b|\s+(?P<op>{ANIMAL_OPERATION})\b)"
+ANIMAL_PHRASE = {a: re.compile(rf"\b(?:{alt})\b{_PHRASE_TAIL}", re.I) for a, alt in _PHRASE_ALT.items()}
+PHRASE_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _PHRASE_ALT.items()}
+# animal words joined by "and", "or", "&", "/" or a comma before one waste or operation word: "Hog and cattle manure",
+# "swine and dairy manure", "hog/cattle manure" (each animal named, the whole phrase quoted)
+_ANY_ANIMAL = "|".join(_PHRASE_ALT.values())
+ANIMAL_COORD = re.compile(rf"\b(?:{_ANY_ANIMAL})\b(?:\s*(?:/|&|,)\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)"
+                          rf"(?:(?:{_ANY_ANIMAL})\b(?:\s*(?:/|&|,)\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+))*"
+                          rf"\b(?:{_ANY_ANIMAL})\b{_PHRASE_TAIL}", re.I)
+# an operation the clause places as a neighbour, a landmark or a distance from the release is not its source:
+# "near the neighbour's dairy farm", "the neighboring hog confinement", "across the road from a turkey barn", "next to
+# the Smith hog site", "500 feet from a hog barn"
+_PLACE_GAP = (r"(?:(?:the|a|an|this|that|its|their)\s+)?(?:(?:[\w.-]+(?:'s|’s|s'|s’)|(?-i:[A-Z][\w.-]*)|"
+              r"neighbo(?:u)?ring|adjacent|nearby|other)\s+){0,3}")
+ANIMAL_PLACED = re.compile(rf"(?:\b(?:neighbo(?:u)?r(?:s|'s|’s|s'|s’|ing)?|adjacent(?:\s+to)?|nearby|next\s+to|near|"
+                           rf"across\s+(?:the\s+(?:road|street|highway|field|ditch)\s+)?from|"
+                           rf"(?:north|south|east|west)(?:east|west)?\s+of|from\s+the|past\s+the)|"
+                           rf"\d[\d,.]*\s*(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?\s+(?:away\s+)?(?:from|of|to))\s+"
+                           rf"{_PLACE_GAP}$", re.I)
+# the clause denies the operation's part ("was not involved") or the waste ("this was not hog manure")
+ANIMAL_UNINVOLVED = re.compile(r"\b(?:(?:was|were|is|are|has|have)\s*(?:not|n't)|not|never)\s+(?:been\s+)?"
+                               r"(?:involved|the\s+source|responsible|related|associated)\b|\buninvolved\b|"
+                               r"\bunrelated\b", re.I)
+ANIMAL_DENIED = re.compile(r"(?:\bnot|\bnever|n't)\s+(?:[\w-]+\s+){0,2}$", re.I)
 
 # ---------------------------------------------------------------- water reached, by fixed words
 # the kinds of water and their spellings in field notes, kept as the source wrote them in the quoted words
@@ -756,17 +782,44 @@ def drain_entered(texts: list[str]) -> str | None:
 
 
 def animal_phrases(text: str | None) -> list[tuple[str, str]]:
-    """[(animal, phrase)] of ANIMAL_PHRASE in a text, in order: "liquid swine manure" -> ("swine", "swine manure").
-    A phrase that starts inside another's is part of it ("swine feedlot manure" is swine, never cattle too)."""
-    found = sorted((m.start(), m.end(), a, m.group(0)) for a, rx in ANIMAL_PHRASE.items()
-                   for m in rx.finditer(str(text or "")))
-    out, end = [], -1
-    for s, e, a, words in found:
-        if s < end:
-            continue
-        out.append((a, re.sub(r"\s+", " ", words)))
-        end = e
+    """[(animal, phrase)] of ANIMAL_PHRASE and ANIMAL_COORD in a text, in order, sentence by sentence (clauses):
+    "liquid swine manure" -> ("swine", "swine manure"); "Hog and cattle manure" -> ("cattle", ...), ("swine", ...),
+    the whole phrase quoted. A phrase that starts inside another's is part of it ("swine feedlot manure" is swine,
+    never cattle too). An operation phrase counts only when the words right before it do not place it as a neighbour,
+    a landmark or a distance (ANIMAL_PLACED) and the rest of its clause (the first of parts) does not deny its part
+    (ANIMAL_UNINVOLVED); a waste phrase counts wherever it stands, unless the words right before it deny it ("this was
+    not hog manure", ANIMAL_DENIED)."""
+    out = []
+    for c in clauses(text):
+        found = [(m.start(), -m.end(), [a], m) for a, rx in ANIMAL_PHRASE.items() for m in rx.finditer(c)]
+        found += [(m.start(), -m.end(), [a for a, rx in PHRASE_WORDS.items() if rx.search(m.group(0))], m)
+                  for m in ANIMAL_COORD.finditer(c)]
+        end = -1
+        for s, neg_e, animals, m in sorted(found, key=lambda x: (x[0], x[1])):
+            if s < end:
+                continue
+            end = -neg_e
+            before = c[:s]
+            if ANIMAL_DENIED.search(before):
+                continue
+            rest = _clause_rest(c, m.end())
+            if m.group("op") and (ANIMAL_PLACED.search(before) or ANIMAL_UNINVOLVED.search(rest)):
+                continue
+            out += [(a, re.sub(r"\s+", " ", m.group(0))) for a in dict.fromkeys(animals)]
     return out
+
+
+def _clause_rest(sentence: str, pos: int) -> str:
+    """The words after pos to the end of the part (parts) that holds the word before pos."""
+    cur = 0
+    for p in parts(sentence):
+        i = sentence.find(p, cur)
+        if i < 0:
+            continue
+        if i < pos <= i + len(p):
+            return p[pos - i:]
+        cur = i + len(p)
+    return sentence[pos:]
 
 
 def animal_of(material: str | None, party: str | None, facility: str | None,
@@ -777,10 +830,20 @@ def animal_of(material: str | None, party: str | None, facility: str | None,
       2. the page's texts (texts: the incident statement, then each staff note in the page's order), by ANIMAL_PHRASE:
          an animal word that qualifies the waste or the operation in its clause ("liquid swine manure" [219712],
          "liquid hog manure" [219133], "confinement cattle manure" [219397], "liquid confinement dairy manure"
-         [219346], "swine manure (nursery)" [218723], "hog confinement" [219092]); the statement first, then the
-         first note that names one. Counter-examples, no animal from the text: "about 500' from the Turkey River", "Hog
-         Hollow Road", "Dairy Lane", "cattle were seen in the creek", "dead fish", "the hog barn's neighbour called"
-         (an operation in the possessive is the neighbour's, not the release's source);
+         [219346], "swine manure (nursery)" [218723], "hog confinement" [219092]); "layer manure", "layer litter",
+         "pullet manure" (poultry; "layer" only directly before a waste word); "feedlot runoff", "dairy runoff", "hog
+         lot runoff" (runoff is a waste word for this rule); animal words joined before one waste or operation word
+         ("Hog and cattle manure", "swine and dairy manure", "hog/cattle manure") name each animal, so mixed, the
+         whole phrase quoted; the statement first, then the first note that names one. Counter-examples, no animal
+         from the text: "about 500' from the Turkey River", "Hog Hollow Road", "Dairy Lane", "cattle were seen in the
+         creek", "dead fish", "a layer of manure", "the hog barn's neighbour called" (an operation in the possessive
+         is the neighbour's, not the release's source); an operation the clause places as a neighbour, a landmark or
+         a distance ("Manure spilled near the neighbour's dairy farm", "across the road from a turkey barn", "next to
+         the Smith hog site", "500 feet from a hog barn"; the words neighbour, neighbouring, adjacent, nearby, next to,
+         near, across from, north, south, east or west of, from the, past the) or whose part the clause denies ("The
+         neighboring hog confinement was not involved"); a waste phrase the clause denies ("this was not hog
+         manure"). A waste phrase counts wherever else it stands ("Hog manure spilled near the neighbour's dairy
+         farm": swine);
       3. the responsible party's name, by ANIMAL_WORDS ("Wemark Dairy" -> cattle);
       4. the site's name, by ANIMAL_WORDS ("Iowa Select - Union Sow" -> swine).
     A statement that names one animal beside a party name that names another: the statement decides (it describes the

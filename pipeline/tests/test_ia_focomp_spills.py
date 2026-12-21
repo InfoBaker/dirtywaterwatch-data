@@ -305,6 +305,46 @@ def test_the_animal_from_a_phrase_of_the_incident_statement(statement, animal, b
     assert S.animal_of("Manure", None, None, [statement]) == (animal, basis)
 
 
+@pytest.mark.parametrize("statement, animal, basis", [
+    # a neighbour's or an uninvolved operation names no animal
+    ("Manure spilled near the neighbour's dairy farm.", "not stated", None),
+    ("Manure spilled near the neighbor's dairy farm.", "not stated", None),
+    ("The neighboring hog confinement was not involved.", "not stated", None),
+    ("The hog confinement was not involved.", "not stated", None),
+    ("Manure spilled across the road from a turkey barn.", "not stated", None),
+    ("The tanker tipped next to the Smith hog site.", "not stated", None),
+    ("Manure spilled 500 feet from a hog barn.", "not stated", None),
+    ("Manure ran onto the road north of the dairy barn.", "not stated", None),
+    ("The tanker tipped past the Jones dairy farm.", "not stated", None),
+    ("Manure pooled on the adjacent hog site.", "not stated", None),
+    # the operation the release came from still counts
+    ("Manure spilled from the tanker at the hog barn.", "swine", 'the incident statement: "hog barn"'),
+    ("A pump failed at the dairy farm.", "cattle", 'the incident statement: "dairy farm"'),
+    ("The hog barn's pit overflowed and the neighbouring dairy farm was not involved.", "not stated", None),
+    ("Manure came out of the hog barn, and the neighboring dairy farm was not involved.", "swine",
+     'the incident statement: "hog barn"'),
+    # a waste phrase counts wherever it stands, unless the clause denies it
+    ("Hog manure spilled near the neighbour's dairy farm.", "swine", 'the incident statement: "Hog manure"'),
+    ("This was not hog manure.", "not stated", None),
+    ("It was not hog manure but dairy manure.", "cattle", 'the incident statement: "dairy manure"'),
+    # coordinated animals, layers, runoff
+    ("Hog and cattle manure spilled.", "mixed", 'the incident statement: "Hog and cattle manure"'),
+    ("swine and dairy manure", "mixed", 'the incident statement: "swine and dairy manure"'),
+    ("hog/cattle manure", "mixed", 'the incident statement: "hog/cattle manure"'),
+    ("hog and swine manure", "swine", 'the incident statement: "hog and swine manure"'),
+    ("layer manure", "poultry", 'the incident statement: "layer manure"'),
+    ("dry layer litter was spread", "poultry", 'the incident statement: "layer litter"'),
+    ("pullet manure", "poultry", 'the incident statement: "pullet manure"'),
+    ("A layer of manure covered the road.", "not stated", None),
+    ("feedlot runoff reached the ditch", "cattle", 'the incident statement: "feedlot runoff"'),
+    ("dairy runoff", "cattle", 'the incident statement: "dairy runoff"'),
+    ("hog lot runoff", "swine", 'the incident statement: "hog lot runoff"'),
+    ("Runoff from the road carried manure.", "not stated", None),
+])
+def test_the_animal_rule_neighbours_coordination_layers_and_runoff(statement, animal, basis):
+    assert S.animal_of("Manure", None, None, [statement]) == (animal, basis)
+
+
 def test_the_statement_comes_after_the_material_and_before_the_names():
     # the statement names one animal and the party's name another: the statement decides
     assert S.animal_of("Manure", "Wemark Dairy", "Example Site", ["liquid hog manure spilled"]) == \
