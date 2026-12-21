@@ -412,7 +412,7 @@ def test_public_text_keeps_the_legal_exception_and_calls_unverified_channels_unv
     assert reg["pr-estuario-bacteria"]["monitored"] is True and "Weekly enterococci results" in \
         reg["pr-estuario-bacteria"]["note"]
     assert "not a current list" not in t and "posts the results each Friday" in t
-    assert "shows grey" not in t and "no beach advisory record" in t
+    assert "shows grey" not in t and "such a beach is grey unless another kind of report applies there" in t
     assert "does not say when each report was published" in t and "reaches that file" not in t
     assert "plant its description names" not in t and "no place is guessed from the text" in t
     assert not __import__("re").search(r"\busually\b", t)

@@ -36,7 +36,7 @@ def test_no_row_says_the_navajo_nation_files_no_reports():
 
 def test_state_text_says_what_is_shown_and_what_was_not_searched():
     t = (ROOT / "research" / "az" / "state-text.md").read_text()
-    assert "counted but not placed" not in t and "We leave out a report that says the sewage stayed on land" in t
+    assert "counted but not placed" not in t and "We leave out a report that names no water and gives no sign that one was reached, including one that says the sewage stayed on land" in t
     assert "No operator or agency in Arizona offers" not in t and "not searched one by one" in t
     assert "Navajo" in t and "asset number" not in t
 
