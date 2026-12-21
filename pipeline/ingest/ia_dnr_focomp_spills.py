@@ -167,20 +167,34 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
   Whenever the rules disagree and none of them settles it: not stated. water_reached_words quotes the sentences of a
   yes (with "Medium: Surface Water" first when the medium decided); raw._no_water_reason quotes those of a no; a not
   stated answer keeps the sentences that bear on it in raw._water_words.
-  Drain entered (farm.drain_entered_words): the clauses that say the waste entered a tile intake or inlet, a tile
-  line, a drain tile, an intake, a storm drain or a storm sewer (DRAIN), quoted as the source wrote them, by the
-  clause cutting of rule 1 and the checks of the water rules. The status build traces a record whose water_reached
+  Drain entered (farm.drain_entered_words): the clauses that say the waste entered, or was found in, a tile intake or
+  inlet, a tile line, a drain tile, an intake, a storm drain or a storm sewer (DRAIN), quoted as the source wrote them,
+  by the clause cutting of rule 1 and the checks of the water rules. The status build traces a record whose water_reached
   is "not stated" from its own point on these words; with yes the record is traced on its answer already, and with no
   the record is final, so the field is never written beside a no. Examples: "Manure entered intake" [219712],
   "Manure tank rollover at Vail and 320th, some manure entered intake" [212039] (medium Surface Water: yes, with
-  these words), "The manure headed east down hill and ended up in the waterway and tile intake" [218609]. Never
-  set: a clause that denies a drain, anywhere on the page ("No tile intakes in the area" [219133], "did not reach any
-  surface water or drains" [211772], "The sheriff stated no manure made it to the intake" [219270]); a hedge ("It was
-  reported an estimated 10 gallons may have entered the intake" [209322]); a purpose ("to keep it out of the
-  intake"); a distance ("flowed to within 50 feet of an intake", "A tile intake is located about 150 yards away"
-  [219270]); a drain named with no entry ("berm around the downgradient tile intake" [213088], "There is a tile intake
-  in the ditch" [218780]); another material's entry ("Diesel entered the intake"); a road or field ditch, a ravine, a
-  culvert, a dry creek bed, a grassed waterway or a tile outlet alone ("Manure entered the road ditch").
+  these words), "The manure headed east down hill and ended up in the waterway and tile intake" [218609], "Manure was
+  found in the tile" (the waste found in a drain is in it, as rule 1 reads a water). A predicate joined by "and" or
+  "and then" keeps its clause's subject: "Manure spilled and then entered the intake" is an entry; in "No manure
+  entered the ditch and then entered the tile" the "no" holds for both predicates; in "Diesel entered the ditch and
+  then entered the intake" diesel is what entered. Never set from a clause:
+  - that denies the entry: a negation before the drain in its own clause, or a finding after the drain ("Manure entered
+    the intake: not confirmed", "Manure reached the intake? No.");
+  - that hedges ("It was reported an estimated 10 gallons may have entered the intake" [209322]), states a purpose ("to
+    keep it out of the intake") or a distance ("flowed to within 50 feet of an intake", "A tile intake is located about
+    150 yards away" [219270]), or names a drain with no entry ("berm around the downgradient tile intake" [213088],
+    "There is a tile intake in the ditch" [218780]);
+  - whose mover is not the waste: another material (rule 4: "Diesel entered the intake") or water with no waste named
+    ("Storm water entered the intake", "Rain water ran into the tile", "Runoff from the road entered the intake"); a
+    waste named with the water keeps the entry the waste's ("Manure mixed with rain water ran into the tile");
+  - that names a road or field ditch, a ravine, a culvert, a dry creek bed, a grassed waterway, or a tile's outlet,
+    where a tile empties ("field tile outlet", "tile line outlet", "the outlet of the tile").
+  A denial of something else leaves an entry in another clause standing ("No fish were seen near the intake. Manure
+  entered the tile intake." is an entry). A clause that plainly denies waste reaching or entering a drain (DRAIN_NONE:
+  "No waterbodies or tile intakes impacted" [210370], "did not reach any surface water or drains" [211772], "The
+  sheriff stated no manure made it to the intake" [219270], "the intake was not reached", "No manure was found in the
+  tile") wins over an entry anywhere on the page: a page that holds both gets no words, and its record is traced only
+  by the distance rule (a point within 400 m of a mapped stream), as a record that names no water is.
   farm.water_reached is the whole answer: common.event sets raw.reached_water from it (yes True, no False, not stated
   absent; this reader never sets the flag), and the status build reads the block, never the page's words. The farm
   block and the medium rule take every active manure or poultry litter line: material_as_written and
@@ -413,18 +427,51 @@ GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+
 # the drains whose entry is a basis to trace the record from its point: a tile intake or inlet, a tile line, a drain
 # tile, an intake, a storm drain or storm sewer (a narrowed CONDUIT: never a road or field ditch, a ravine, a culvert, a
 # dry creek bed or a grassed waterway, and never a tile outlet, where a tile empties)
-DRAIN = (r"(?:(?:field\s+|drainage\s+|surface\s+|open\s+)?tile\s+(?:intakes?|inlets?|lines?|drains?)|"
-         r"drain(?:age)?\s+tiles?|field\s+tiles?|tiles?(?!\s+outlets?)|(?:surface\s+|field\s+)?intakes?|"
-         r"storm\s+(?:drains?|sewers?|inlets?))\b")
+DRAIN = (r"(?:(?:(?:field\s+|drainage\s+|surface\s+|open\s+)?tile\s+(?:intakes?|inlets?|lines?|drains?)|"
+         r"drain(?:age)?\s+tiles?|field\s+tiles?|tiles?|(?:surface\s+|field\s+)?intakes?|"
+         r"storm\s+(?:drains?|sewers?|inlets?))\b(?!\s+(?:lines?\s+)?outlets?\b))")
 # the waste went into one: "Manure entered intake" [219712], "ended up in the waterway and tile intake" [218609]
 DRAIN_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_COORD}"
                          rf"{_ART}(?P<c>{DRAIN})", re.I)
+# the waste found in one: "Manure was found in the tile", "manure observed in the intake" (the water rules' REACH_SEEN)
+DRAIN_SEEN = re.compile(rf"\b(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within)\s+{_ART}"
+                        rf"(?P<c>{DRAIN})", re.I)
 # a drain that is the subject of what follows says where it is, not what the waste entered ("... and an intake was
 # nearby")
 DRAIN_SUBJECT = re.compile(r"^\s*(?:was|were|is|are|located|lies|sits|nearby|present)\b", re.I)
-# a denial of a drain in any clause: a negation before a drain or before "drains" ("No tile intakes in the area"
-# [219133], "did not reach any surface water or drains" [211772], "no manure made it to the intake" [219270])
-DRAIN_WORD = re.compile(rf"{DRAIN}|\bdrains?\b", re.I)
+# a finding after the drain that denies the entry: the water rules' NOT_SEEN, a bare answer "No" ("Manure reached
+# the intake? No.") and "not reached" ("the intake was not reached")
+DRAIN_AFTER = re.compile(rf"{NOT_SEEN.pattern}|^\W*\?\s*(?:no|none)\b|^\W*(?:-|:)\s*(?:no|none)\b|"
+                         r"\b(?:not|never)\s+(?:been\s+)?(?:reached|entered|impacted|affected)\b", re.I)
+_DRAINS = rf"(?:{DRAIN}|drains?\b)"
+# the plain denials of waste reaching or entering a drain, in any clause; one wins over an entry anywhere on the page
+# (the water rules' STATED_NONE with a drain for the water)
+DRAIN_NONE = [re.compile(p, re.I) for p in (
+    # "No waterbodies or tile intakes impacted" [210370], "No tile intakes were impacted"
+    rf"\bno\s+(?:(?:[\w,]+\s+){{1,2}}(?:or|and|nor)\s+)?(?:other\s+|direct\s+)*{_DRAINS}[^.;\n]{{0,50}}?"
+    r"\b(?:impacted|affected|involved|reached|entered|threatened)\b",
+    # "The sheriff stated no manure made it to the intake" [219270], "No manure entered the ditch and then entered
+    # the tile", "No manure was found in the tile"
+    rf"\b(?:no|none\s+of)\s+(?:[\w-]+\s+){{0,6}}?(?:entered|reached|impacted|affected|made\s+(?:it|its\s+way)\s+"
+    rf"(?:in)?to|got\s+(?:in)?to|went\s+(?:in)?to|ran\s+(?:in)?to|flowed\s+(?:in)?to|(?:was|were)\s+(?:observed|"
+    rf"found|seen|present|visible|detected|noted)\s+(?:in|within))\s+{_ART}{_DRAINS}",
+    # "did not reach any surface water or drains" [211772], "was contained before it reached the intake"
+    rf"\b(?:did\s*n[o']?t|does\s*n[o']?t|was\s+not|were\s+not|has\s+not|have\s+not|never|not|before\s+(?:it\s+|in\s+)?)"
+    rf"\s*(?:\w+\s+){{0,2}}?(?:reach|enter|impact|affect|get|go|flow|make\s+it)\w*\b[^.;\n]{{0,25}}?{_DRAINS}",
+    # "the intake was not reached", "Tile intakes were not impacted"
+    rf"{_DRAINS}\s+(?:was|were|has|have|had|is|are)\s+(?:not|never)\s+(?:been\s+)?"
+    r"(?:impacted|affected|reached|entered)\b",
+    # "Manure was stopped short of the intake", "Staff prevented manure from entering the intake"
+    rf"\bstopped\s+short\s+of\s+{_ART}{_DRAINS}",
+    rf"\bprevented\s+(?:[\w-]+\s+){{0,4}}?from\s+(?:entering|reaching|getting\s+(?:in)?to|flowing\s+(?:in)?to|"
+    rf"going\s+(?:in)?to)\s+{_ART}{_DRAINS}",
+)]
+# what is not the waste when it is what entered a drain and no waste is named with it (_mover's water): storm water,
+# rain, runoff that no animal or lot word qualifies ("Storm water entered the intake", "Runoff from the road ...")
+WATER_MOVER = re.compile(r"\b(?:(?:storm|rain|flood|surface)\s*-?\s*waters?|stormwater|rainwater|rain(?:fall)?|"
+                         r"snow\s*melt|waters?|(?P<runoff>run-?off))\b", re.I)
+# runoff that an animal or a lot names is the waste's ("feedlot runoff", "dairy runoff", "hog lot runoff")
+RUNOFF_OF = re.compile(rf"\b(?:{'|'.join(_ANIMAL_ALT.values())}|lots?|yards?|barnyards?|manure)\s+$", re.I)
 
 
 def clauses(text: str) -> list[str]:
@@ -506,12 +553,28 @@ def _same(a: tuple, b: tuple) -> bool:
     return a[1] == b[1]
 
 
-def _mover(before: str) -> str:
-    """'farm' or 'other': the last material named before the water (rule 4); 'farm' when none is named."""
+def _mover(before: str, water: bool = False) -> str:
+    """'farm' or 'other': the last material named before the water (rule 4); 'farm' when none is named. With water
+    (the drain rule), water that is the clause's subject with no waste named is 'other' too: storm water, rain, runoff
+    that no animal or lot word qualifies (WATER_MOVER: "Storm water entered the intake"; never "The tanker rolled near
+    the water and ..."); a waste or another material named anywhere before decides as rule 4 does."""
     last = None
     for m in MATERIAL_WORD.finditer(before):
         last = "farm" if m.group("farm") else "other"
+    if last is None and water:
+        subject = _subject(before)
+        for m in WATER_MOVER.finditer(subject):
+            if not (m.group("runoff") and RUNOFF_OF.search(subject[:m.start()])):
+                return "other"
     return last or "farm"
+
+
+def _subject(part: str) -> str:
+    """The words of a clause before its first verb (CLAUSE_VERB or a release verb): its subject ("No manure" of "No
+    manure entered the ditch", "Storm water" of "Storm water entered the intake"); the whole part when it has no
+    verb."""
+    m = re.search(rf"{CLAUSE_VERB.pattern}|\b{RELEASE}\b", part, re.I)
+    return part[:m.start()] if m else part
 
 
 def _place_subject(part: str, start: int) -> bool:
@@ -656,25 +719,39 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
 
 def drain_entered(texts: list[str]) -> str | None:
     """The clauses of the page's texts (the incident statement, then each staff note) that say the waste entered a
-    drain (DRAIN), quoted, or None: by the rule "Drain entered" of the module docstring. None when any clause denies a
-    drain."""
+    drain (DRAIN), quoted, or None: by the rule "Drain entered" of the module docstring. A part that opens with a bare
+    predicate ("and then entered the intake") is read with the subject of the part before it, so its "no" and its
+    mover hold for both. None when any clause plainly denies waste reaching or entering a drain (DRAIN_NONE): the
+    denial wins over an entry elsewhere on the page."""
     said = []
     for c in (c for t in texts for c in clauses(t)):
+        subject = ""
         for p in parts(c):
-            for m in DRAIN_WORD.finditer(p):
-                if NEGATION.search(p[:m.start()]) and not PURPOSE.search(p[:m.start()]):
-                    return None
-            if HEDGE.search(p):
+            head = re.sub(r"^(?:then|also|eventually|subsequently|later)\s+", "", p, flags=re.I)
+            verb = re.match(rf"\s*(?:{CLAUSE_VERB.pattern}|\b{RELEASE}\b)", head, re.I)
+            q = f"{subject} {p}" if verb and subject else p        # the shared subject carried to a bare predicate
+            if not verb:
+                subject = _subject(p)
+            if not HEDGE.search(q) and not PURPOSE.search(q):
+                for rx in DRAIN_NONE:
+                    if rx.search(q):
+                        return None
+            if HEDGE.search(q):
                 continue
-            for m in DRAIN_ENTRY.finditer(p):
-                before = p[:m.start("c")]
-                if NEGATION.search(before) or PURPOSE.search(before) or _place_subject(p, m.start()):
-                    continue
-                if DISTANCE.search(re.sub(rf"{_ART}$", "", before[-40:], flags=re.I)):
-                    continue
-                if DRAIN_SUBJECT.search(p[m.end("c"):]) or _mover(before) != "farm":
-                    continue
-                said.append(c)
+            for rx in (DRAIN_ENTRY, DRAIN_SEEN):
+                for m in rx.finditer(q):
+                    before = q[:m.start("c")]
+                    if NEGATION.search(before) or PURPOSE.search(before) or _place_subject(q, m.start()):
+                        continue
+                    if rx is DRAIN_SEEN and not (MATERIAL_WORD.search(before) or re.search(r"\bwaste\b", before, re.I)):
+                        continue
+                    if DISTANCE.search(re.sub(rf"{_ART}$", "", before[-40:], flags=re.I)):
+                        continue
+                    if DRAIN_SUBJECT.search(q[m.end("c"):]) or DRAIN_AFTER.search(q[m.end("c"):]):
+                        continue
+                    if _mover(before, water=True) != "farm":
+                        continue
+                    said.append(c)
     return ". ".join(dict.fromkeys(said)) or None
 
 

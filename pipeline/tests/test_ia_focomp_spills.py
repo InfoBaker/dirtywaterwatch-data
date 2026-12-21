@@ -413,6 +413,67 @@ def test_a_drain_entered_by_the_sources_words(text, words):
     assert S.drain_entered([text]) == words
 
 
+@pytest.mark.parametrize("text, words", [
+    # a negation covers the drain entries of its own clause, shared predicates included
+    ("No manure entered the ditch and then entered the tile.", None),
+    ("No manure entered the ditch and entered the tile.", None),
+    ("Manure spilled and then entered the intake.", "Manure spilled and then entered the intake"),
+    # a denial of something else leaves a confirmed entry elsewhere standing
+    ("No fish were seen near the intake. Manure entered the tile intake.", "Manure entered the tile intake"),
+    ("No fish kill was observed. Manure entered the intake.", "Manure entered the intake"),
+    # a denial after the drain denies it
+    ("Manure entered the intake: not confirmed.", None),
+    ("Manure flowed toward the intake; the intake was not reached.", None),
+    ("The intake was not reached.", None),
+    ("Manure reached the intake? No.", None),
+    ("Manure entered the intake, not observed in the tile line.", None),
+    # a plain denial of waste reaching or entering a drain wins over an entry anywhere on the page
+    ("No waterbodies or tile intakes impacted. Manure entered the intake.", None),
+    ("Manure entered the intake. The sheriff stated no manure made it to the intake.", None),
+    ("Manure entered the intake. Manure did not reach any surface water or drains.", None),
+    ("Manure entered the tile. Tile intakes were not impacted.", None),
+    # the mover must be the waste; the subject carries across "and then"
+    ("Storm water entered the intake.", None),
+    ("Rain water ran into the tile.", None),
+    ("Runoff from the road entered the intake.", None),
+    ("Diesel entered the ditch and then entered the intake.", None),
+    ("Fuel ran into the tile line.", None),
+    ("Milk entered the intake.", None),
+    ("Silage leachate entered the intake.", None),
+    ("Feedlot runoff entered the intake.", "Feedlot runoff entered the intake"),
+    ("Manure mixed with rain water ran into the tile.", "Manure mixed with rain water ran into the tile"),
+    ("The tanker rolled near the water and spilled into the intake.",
+     "The tanker rolled near the water and spilled into the intake"),
+    ("The spill entered the intake.", "The spill entered the intake"),
+    # a tile's outlet is never an entry basis, for every tile word
+    ("Manure entered the field tile outlet.", None),
+    ("Manure entered the drain tile outlet.", None),
+    ("Manure entered the tile line outlet.", None),
+    ("Manure entered the outlet of the tile.", None),
+    ("Manure flowed to the outlet of the tile.", None),
+    ("Manure ran to the tile outlet.", None),
+    ("Manure entered the tile line.", "Manure entered the tile line"),
+    # the waste found in a drain is in it, under the same checks
+    ("Manure was found in the tile.", "Manure was found in the tile"),
+    ("manure observed in the intake", "manure observed in the intake"),
+    ("Manure present in the tile line.", "Manure present in the tile line"),
+    ("No manure was found in the tile.", None),
+    ("Manure entered the tile. No manure was found in the tile.", None),
+    ("Manure may have been found in the tile.", None),
+    ("Dead fish were found in the tile.", None),
+    ("Diesel was found in the intake.", None),
+    ("Staff checked to keep manure found in the ditch out of the intake.", None),
+])
+def test_the_drain_rule_scope_mover_outlet_and_presence(text, words):
+    assert S.drain_entered([text]) == words
+
+
+def test_a_drain_denial_in_a_staff_note_wins_over_the_statements_entry():
+    assert S.drain_entered(["Manure entered the intake.", "No tile intakes impacted."]) is None
+    assert S.drain_entered(["Manure entered the intake.", "No fish were seen near the intake."]) == \
+        "Manure entered the intake"
+
+
 def test_the_drain_words_on_saved_pages_and_never_beside_a_no():
     r = rec("219712")
     assert r["farm"]["water_reached"] == "not stated" and r["farm"]["drain_entered_words"] == "Manure entered intake"
