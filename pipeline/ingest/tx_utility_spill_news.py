@@ -35,8 +35,8 @@ Record rules (rules only; the text of a release is read in memory and never stor
     data gets duplicate_of that row (ingest/tx_spill_notice_form.link_tceq), recomputed every run.
 
 Privacy: releases name staff (quoted officials, a division manager with a telephone number) and a media line: none is
-read into a record. The location comes from the title with house numbers dropped; the text's street addresses are not
-kept. data/raw keeps the parsed list items only (title, slug, date).
+read into a record. The location comes from the title as written, house number included; the advice sentence is
+quoted as written. data/raw keeps the parsed list items only (title, slug, date).
 
 Failures: a list page that cannot be read, or that lists no release, writes ok=False for that utility and keeps its
 earlier records; a list read with no spill release is a healthy run. A release page that cannot be read is tried on the
@@ -362,7 +362,7 @@ def run_site(name: str, pages: list[str], prev: list[dict], at: str, get_release
 
 
 def safe_list(pages: list[str], site: dict) -> str:
-    """What data/raw keeps of the list pages: the spill releases only, titles without house numbers."""
+    """What data/raw keeps of the list pages: the spill releases only, titles as written."""
     keep = [{"title": F.street_place(it["title"]), "url": it["url"]} for p in pages for it in list_items(p, site)
             if NOTICE_TITLE.search(it["title"])]
     return json.dumps(keep, ensure_ascii=False)

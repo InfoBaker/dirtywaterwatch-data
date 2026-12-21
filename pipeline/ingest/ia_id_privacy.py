@@ -1,11 +1,17 @@
-"""Compatibility helpers for Iowa and Idaho: preserve public-record text and source points.
-Legacy detectors remain available for parsing; default scrub and home-place suppression are disabled.
-Requested removals are applied at export."""
+"""Iowa and Idaho text helpers. The readers (ia_dnr_focomp, ia_waterloo_sso, ia_dnr_news, id_deq_cyanohab) keep text
+and points as the source gives them: scrub, scrub_sentences and home_place change nothing and are kept for their
+callers. A request to remove a record is applied at export (export/removals.py).
+
+The detectors below (ADDRESS_RE with _house, COORD_RE with _round_coord, the person and home patterns) serve only to
+keep record ids as they were made before 2026-11-25 (KEY ONLY); no published field passes through them. Two callers use
+them: ingest/identity_compat.ia_text, which rebuilds the text those ids were made from, and
+ingest/ia_waterloo_sso.id_location, which reads HOME_RE and HOME_OF_RE to give a notice describing a home the empty
+location its id was made with.
+"""
 from __future__ import annotations
 
 import re
 
-from common import scrub_text, strip_house_numbers
 from ingest.wv_la_privacy import ADDRESS_RE, HOUSE_NUMBER, names_a_person
 
 WITHHELD = "[withheld: the text may name a person]"
@@ -31,20 +37,21 @@ def _house(m: re.Match) -> str:
 
 
 def _round_coord(m: re.Match) -> str:
+    """KEY ONLY (identity_compat.ia_text): a coordinate in text as the id keys wrote it, three decimals."""
     v = float(m.group(1))
     return f"{round(v, 3):.3f}" if abs(v) <= 180 else m.group(1)
 
 
 def scrub(text: str | None) -> str | None:
-    """Preserve the source public record (decision 57)."""
+    """The text as the source wrote it."""
     return text
 
 
 def home_place(*texts: str | None) -> bool:
-    """Preserve the source public record (decision 57)."""
+    """Always False: a place described as a home keeps its point and street."""
     return False
 
 
 def scrub_sentences(text: str | None) -> str | None:
-    """Preserve the source public record (decision 57)."""
+    """The text as the source wrote it."""
     return text

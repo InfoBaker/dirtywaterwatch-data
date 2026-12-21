@@ -19,7 +19,9 @@ Which facilities (data/reference/ia-focomp-facilities.json, scripts/ia_focomp_fa
   semi-public facilities (about 930 more) are not read yet. Each run reads at most FACILITY_BUDGET facility pages, the
   ones read longest ago first (a full pass about every five hours at the hourly refresh), and at most REPORT_BUDGET
   report pages: a report of a kept type it has not read, then an open report read more than REREAD_H hours ago (its
-  end and gallons are often added later). The first pass reads reports listed from BACKFILL_FROM on.
+  end and gallons are often added later), then a report whose saved fields are of an older FIELDS_VERSION (see Saved
+  reads); failed re-reads come first but take at most RETRY_SHARE of the budget, and the older-version reports keep at
+  least BACKLOG_SHARE of it. The first pass reads reports listed from BACKFILL_FROM on.
 
 Records (one per bypass report)
   - Kept: the report types naming a bypass or a sewer overflow (KEEP_TYPES); a report whose bypass type is "Basement
@@ -33,7 +35,7 @@ Records (one per bypass report)
     reported_at DNR's Date and Time Received. No end: status unknown (never ongoing: the report does not say it is);
     an end: ended. An incident start after the report's receipt is kept as given (an anticipated bypass).
   - Water: waterbody_text the Receiving Stream as typed (none when blank or marked not applicable); a point only when
-    the field office entered the incident's own point (rounded to 0.001 degree); the plant's point is never the
+    the field office entered the incident's own point (kept at the precision entered); the plant's point is never the
     report's. A report with no stream and no point is kept and listed with its county and operator, placed nowhere.
   - Volume: Estimated Gallons unless "Amount Unknown" is checked (estimate_flag estimated).
   - Operator: npdes_permit by the facility's own point against EPA's plant outfalls of Iowa permits
@@ -44,12 +46,19 @@ Records (one per bypass report)
   - Identity: source_record_id the Incoming Report ID; source_url the report's page. A report that leaves the facility
     page keeps its record (raw._unlisted_since). A report re-read later replaces its fields (raw._read_at) only when
     the page carries every control of the form (REQUIRED_INPUTS and the rest) and loses no readable date the earlier
-    read had; otherwise the earlier fields stay, the report is retried first next run, and the feed's health is false.
-  Privacy: the facility page names DNR staff and the report page the person who reported and the staff member who
-  received it: none of those fields is read. Only the report's safe fields are kept; the details text goes through the
-  strict scrub (common.scrub_text and every house number, before anything is saved) and the incident address keeps its
-  street only. A place described as a private home is found on the text as typed, before the scrub can withhold it,
-  and loses its point and street (private_home); a carried place description that was withheld loses them too. data/raw/ keeps the parsed safe fields of each report read, never a page.
+    read had; otherwise the earlier fields stay, the report is retried with backoff (at most RETRY_SHARE of the report
+    budget, up to MAX_READ_FAILURES times, then listed in meta.not_reread with its saved fields), and the feed's health
+    is false while a retry is pending.
+  Fields kept: the report's details, steps taken, receiving stream, incident location and address (house number
+  included) and point are kept as the field office entered them; a request to remove a record is applied at export
+  (export/removals.py), not here. The facility page's staff column and the report page's reporter and receiving staff
+  member are not read. data/raw/ keeps the parsed fields of each report read, never a page.
+  Saved reads: each report's saved fields carry FIELDS_VERSION. Fields saved before 2026-11-25 (no version) had their
+  text scrubbed (house numbers, names, text withheld whole), their point rounded to 0.001 degree, and a place described
+  as a private home stored with no point or street; such a report is read once more from its page, within
+  REPORT_BUDGET, after the new and due reports but with BACKLOG_SHARE of the budget kept for them, so its fields
+  become the page's own. The record id (the Incoming
+  Report ID) does not change.
 
 Run from pipeline/: python -m ingest.ia_dnr_focomp [--facility-budget N] [--report-budget N]
                     [--facility-file ID=page.html ...] [--report-file ID=page.html ...] [--at ISO]
@@ -70,8 +79,6 @@ import requests
 from common import http_get
 from common import BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events, write_json
 from common import error_text
-from ingest.ia_id_privacy import home_place
-from ingest.ia_id_privacy import scrub as strict_scrub
 
 SOURCE_ID = "ia-dnr-focomp-incoming-reports"
 BASE = "https://programs.iowadnr.gov/focomp"
@@ -86,6 +93,16 @@ FACILITY_BUDGET = 20
 REPORT_BUDGET = 60
 FACILITY_INTERVAL_H = 5
 REREAD_H = 24
+# the report budget's queues (reports_to_read): failed re-reads take at most RETRY_SHARE of it, the reports saved under
+# an older FIELDS_VERSION keep at least BACKLOG_SHARE (one or more); a re-read that fails MAX_READ_FAILURES times keeps
+# its saved fields and is listed as not read again
+RETRY_SHARE = 0.25
+BACKLOG_SHARE = 1 / 6
+MAX_READ_FAILURES = 5
+# the version of the fields saved for each report (state reports[rid].fields_version): 2, the page's text and point as
+# the field office entered them; a report saved with none (version 1: scrubbed text, a point rounded to 0.001 degree, a
+# private home's point and street dropped) is read again once (reports_to_read)
+FIELDS_VERSION = 2
 BACKFILL_FROM = "2025-01-01"
 PERMIT_MATCH_M = 3000
 KEEP_TYPES = re.compile(r"bypass|overflow|\bSSO\b|\bCSO\b", re.I)
@@ -156,12 +173,6 @@ def _textarea(seg: str, name: str) -> str:
     return _clean(m.group(1)) if m else ""
 
 
-def scrub(text: str) -> str:
-    """The strict free-text scrub (ingest/ia_id_privacy.py): emails, phones, names, every street address's house
-    number with its suffix or fraction, coordinates rounded; text that may name a person is withheld whole."""
-    return strict_scrub(text or "") or ""
-
-
 # the form's controls a report page must carry for its fields to replace an earlier read (Astra 2026-11-15 P1-3): a
 # page that keeps the labels but renames or drops one of these is a failed read, never a record of nulls
 REQUIRED_INPUTS = ("IncomingReportID", "DateReceived", "ReceivedTime", "ReceivingStream", "IncidentStart",
@@ -205,9 +216,9 @@ def check_against(fields: dict, prev: dict | None) -> None:
 
 
 def parse_report(page: str) -> dict:
-    """The report's safe fields; ValueError when the page is not an incoming report or its form is incomplete. The
-    reporter and the staff member who received it are not read. A place the report describes as a private home is
-    found before any text is withheld: its point and street are dropped (private_home)."""
+    """The report's fields as the field office entered them (text as typed, the point at the precision entered);
+    ValueError when the page is not an incoming report or its form is incomplete. The reporter and the staff member who
+    received it are not read."""
     i = (page or "").find('name="IncomingReportID"')
     if i < 0 or "Incident Start" not in page:
         raise ValueError("not a FOCOMP incoming report page")
@@ -216,31 +227,24 @@ def parse_report(page: str) -> dict:
     num = lambda v: float(v) if v not in (None, "") and re.fullmatch(r"-?[\d.]+", v) else None  # noqa: E731
     lat, lon = num(_input(seg, "Latitude")), num(_input(seg, "Longitude"))
     gal = num(_input(seg, "EstimatedGallons"))
-    # the private-home test runs on the text as typed, before the scrub can withhold it (Astra 2026-11-15 P1-5)
-    home = home_place(_textarea(seg, "ReportDetails"), _input(seg, "Location"), _input(seg, "Address"),
-                      _textarea(seg, "StepsTaken"))
-    if home:
-        lat = lon = None
     return {
-        "private_home": bool(home),
         "report_id": _input(seg, "IncomingReportID"),
         "closed": _selected(seg, "IsClosed"),
         "date_received": _input(seg, "DateReceived"), "time_received": _input(seg, "ReceivedTime"),
         "bypass_type": _selected(seg, "ByPassType"), "location_type": _selected(seg, "ByPassLocationType"),
-        # free text typed by the reporter: the strict scrub before any save (Astra verification 2026-11-15)
-        "receiving_stream": scrub(_input(seg, "ReceivingStream") or "") or None,
+        "receiving_stream": _input(seg, "ReceivingStream") or None,
         "receiving_stream_na": _checked(seg, "ReceivingStreamNA"),
         "incident_start": _input(seg, "IncidentStart"), "incident_start_time": _input(seg, "IncidentStartTime"),
         "incident_end": _input(seg, "IncidentEnd"), "incident_end_time": _input(seg, "IncidentEndTime"),
         "estimated_gallons": gal, "amount_unknown": _checked(seg, "AmountUnknown"),
-        "location": None if home else (scrub(_input(seg, "Location") or "") or None),
-        "address": None if home else (scrub(_input(seg, "Address") or "") or None),
+        "location": _input(seg, "Location") or None,
+        "address": _input(seg, "Address") or None,
         "city": _selected(seg, "CityID"), "county": _selected(seg, "CountyID"),
         "lat": lat if lat else None, "lon": lon if lon else None,
         "written_report_received": _input(seg, "WrittenDateReceived") or None,
         "written_report_not_received": _checked(seg, "NotReceived"),
-        "details": scrub(_textarea(seg, "ReportDetails")) or None,
-        "steps_taken": scrub(_textarea(seg, "StepsTaken")) or None,
+        "details": _textarea(seg, "ReportDetails") or None,
+        "steps_taken": _textarea(seg, "StepsTaken") or None,
     }
 
 
@@ -311,11 +315,10 @@ def operators() -> dict[str, tuple[str, str]]:
 def make_record(rep: dict, fac: dict, listed: dict, permit: tuple, at: str, ops: dict | None = None) -> dict | None:
     if (rep.get("bypass_type") or "").lower() == "basement backup":
         return None
-    # the scrub again on every field carried from earlier state (a stricter scrub reaches old reads too)
-    home = False
     start, sp = local_time(rep["incident_start"], rep["incident_start_time"])
     end, ep = local_time(rep["incident_end"], rep["incident_end_time"])
     recd, _ = local_time(rep["date_received"], rep["time_received"])
+    # "[withheld ...": a stream saved before 2026-11-25, until the report is read again (FIELDS_VERSION)
     water = None if rep["receiving_stream_na"] or not rep["receiving_stream"] or \
         rep["receiving_stream"].startswith("[withheld") or \
         NO_WATER.fullmatch(rep["receiving_stream"].strip()) else rep["receiving_stream"].strip()
@@ -340,8 +343,6 @@ def make_record(rep: dict, fac: dict, listed: dict, permit: tuple, at: str, ops:
         raw["ended_at_precision"] = ep
     if permit[0]:
         raw["permit_basis"] = permit[1]
-    if home:
-        raw["privacy_cut"] = "the report describes a private home: its point and street are not kept"
     op = (operators() if ops is None else ops).get(permit[0]) if permit[0] else None
     if op:
         raw["_discharger_basis"] = f"the operator row holding permit {permit[0]}"
@@ -354,7 +355,9 @@ def make_record(rep: dict, fac: dict, listed: dict, permit: tuple, at: str, ops:
                  discharger_id=op[0] if op else None, npdes_permit=permit[0],
                  waterbody_text=water, lat=rep["lat"], lon=rep["lon"],
                  coord_source="source" if rep["lat"] is not None else None,
-                 coord_precision_m=150 if rep["lat"] is not None else None,
+                 # a point saved before FIELDS_VERSION 2 was rounded to 0.001 degree; a current one is as entered
+                 coord_precision_m=(150 if (listed.get("fields_version") or 1) < FIELDS_VERSION else None)
+                 if rep["lat"] is not None else None,
                  started_at=start, ended_at=end, time_precision=sp, reported_at=recd, published_at=None,
                  source_updated_at=None, fetched_at=at, material="sewage", volume_gal=gal,
                  volume_text=(f"{int(gal):,} gallons (estimated)" if gal is not None else "unknown"),
@@ -378,24 +381,72 @@ def due_facilities(facs: list[dict], state: dict, at: str, budget: int) -> list[
     return due[:budget]
 
 
+def retry_wait_h(failures: int) -> float:
+    """Hours a failed re-read waits before it is tried again: 1, 2, 4, 8, then 24."""
+    return float(min(2 ** max(failures - 1, 0), 24))
+
+
+def note_failure(r: dict, at: str) -> None:
+    """A read of report r failed: its saved fields stay. A report read before is retried with backoff (retry_wait_h)
+    up to MAX_READ_FAILURES times; after that it keeps its saved fields, is left out of every queue (an open report
+    too) and is listed as not read again (not_reread), so a page that keeps failing cannot hold the report budget."""
+    r["failures"] = int(r.get("failures") or 0) + 1
+    r["failed_at"] = at
+    if r.get("read_at") and r["failures"] >= MAX_READ_FAILURES:
+        r.pop("retry", None)
+        r["not_reread"] = at
+    else:
+        r["retry"] = True
+
+
+def note_success(r: dict) -> None:
+    for k in ("retry", "failures", "failed_at", "not_reread"):
+        r.pop(k, None)
+
+
 def reports_to_read(state: dict, at: str, budget: int) -> list[tuple[str, str]]:
-    """[(facility id, report id)]: unread kept reports first (newest listed first), then open reports due a re-read."""
+    """[(facility id, report id)], at most budget, from four queues: failed re-reads whose backoff has passed (the
+    longest waiting first), unread kept reports (newest listed first), open reports due a re-read, and reports whose
+    saved fields are of an older FIELDS_VERSION, open or closed (the longest unread first). A report read before and
+    past MAX_READ_FAILURES (not_reread) is left out of every queue. Failed re-reads take at most RETRY_SHARE of the budget and the older-version backlog is kept at least
+    BACKLOG_SHARE (one or more), so neither failing pages nor steady new traffic can starve the other queues; slots a
+    queue leaves unused go to the others in the same order."""
     reps = state.get("reports", {})
-    new, again, retry = [], [], []
+    new, again, retry, old = [], [], [], []
     for rid, r in reps.items():
         if not KEEP_TYPES.search(r.get("label") or ""):
             continue
-        if r.get("retry") and r.get("read_at"):            # a re-read that failed: first in line (lessons 5)
-            retry.append((r["read_at"], r["fac"], rid))
+        if r.get("not_reread") and r.get("read_at"):       # past MAX_READ_FAILURES: its saved fields stay, open or not
+            continue
+        if r.get("retry") and r.get("read_at"):            # a re-read that failed: retried after its backoff
+            if _hours_since(r.get("failed_at"), at) >= retry_wait_h(int(r.get("failures") or 1)):
+                retry.append((r.get("failed_at") or "", r["fac"], rid))
         elif not r.get("read_at"):
             if (r.get("listed") or "9999") >= BACKFILL_FROM:
                 new.append((r.get("listed") or "", r["fac"], rid))
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            # saved under an older FIELDS_VERSION, open or closed: the backlog, whose share of the budget is kept
+            old.append((r["read_at"], r["fac"], rid))
         elif r.get("closed") != "Closed" and _hours_since(r["read_at"], at) >= REREAD_H:
             again.append((r["read_at"], r["fac"], rid))
     new.sort(reverse=True)
     again.sort()
     retry.sort()
-    return [(f, rid) for _, f, rid in retry + new + again][:budget]
+    old.sort()
+    budget = max(budget, 0)
+    retry_cap = max(1, int(budget * RETRY_SHARE)) if budget else 0
+    backlog_min = min(len(old), max(1, int(budget * BACKLOG_SHARE)) if budget >= 2 else 0)
+    take_retry = retry[:retry_cap]
+    fresh = new + again
+    take_fresh = fresh[:max(budget - len(take_retry) - backlog_min, 0)]
+    take_old = old[:max(budget - len(take_retry) - len(take_fresh), 0)]
+    # slots left over (a short queue) go to what is still waiting, in the same order
+    room = budget - len(take_retry) - len(take_fresh) - len(take_old)
+    extra_retry = retry[len(take_retry):][:max(room, 0)]
+    room -= len(extra_retry)
+    extra_fresh = fresh[len(take_fresh):][:max(room, 0)]
+    picked = take_retry + extra_retry + take_fresh + extra_fresh + take_old
+    return [(f, rid) for _, f, rid in picked][:budget]
 
 
 def fold_facility(state: dict, fac: dict, parsed: dict, at: str) -> None:
@@ -413,7 +464,7 @@ def fold_facility(state: dict, fac: dict, parsed: dict, at: str) -> None:
 
 
 def scrub_state(state: dict) -> dict:
-    """Keep the public source fields already stored in state."""
+    """The state as stored: nothing is cut (a report saved under older rules is read again, FIELDS_VERSION)."""
     return state
 
 
@@ -489,14 +540,14 @@ def main(argv=None) -> int:
             fields = parse_report(page)
             r = state["reports"][rid]
             check_against(fields, r.get("fields"))
-            r.update(fields=fields, read_at=at, closed=fields["closed"])
-            r.pop("retry", None)
+            r.update(fields=fields, read_at=at, closed=fields["closed"], fields_version=FIELDS_VERSION)
+            note_success(r)
             saved.append({"report_id": rid, "facility": fid, **fields})
             read_r += 1
         except (requests.RequestException, ValueError) as e:
             # the earlier fields stay; the report is read again first next run, and the feed is not healthy until then
             if rid in state.get("reports", {}):
-                state["reports"][rid]["retry"] = True
+                note_failure(state["reports"][rid], at)
             errors.append(f"report {rid}: {error_text(e)}")
     for rid, r in sorted((state.get("reports") or {}).items()):
         if r.get("retry") and not any(e.startswith(f"report {rid}:") for e in errors):
@@ -511,7 +562,8 @@ def main(argv=None) -> int:
     meta = {"registry_ids": [SOURCE_ID], "url": BASE, "facilities_listed": len(facs), "facilities_read": read_f,
             "reports_read": read_r, "reports_known": len(state.get("reports", {})),
             "basement_backups_not_records": dropped, "errors": errors[:20], "backfill_from": BACKFILL_FROM,
-            "cadence": f"{fb} facility pages and {rb} report pages a run, the oldest first"}
+            "cadence": f"{fb} facility pages and {rb} report pages a run, the oldest first",
+            "not_reread": sorted(rid for rid, r in (state.get("reports") or {}).items() if r.get("not_reread"))}
     if not ok:
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]), meta=meta)
         print(f"{SOURCE_ID}: FAILED {errors[:3]}", file=sys.stderr)
