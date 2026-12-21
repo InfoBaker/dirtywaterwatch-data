@@ -160,6 +160,9 @@ def linked_notices_cell(v):
         return None
     out = [{k: n.get(k) for k in LINKED_NOTICE_CELL if n.get(k) is not None} for n in v if isinstance(n, dict)]
     return out or None
+
+
+SLIM_FARM = ("record_kind", "water_reached")      # the farm block's keys events.json keeps (slim_event)
 SLIM_KEEP = {"event_id", "source_id", "event_type", "status", "water_slugs", "started_at", "ended_at", "sampled_at", "fixture", "file"}
 
 
@@ -192,6 +195,12 @@ def slim_event(rec: dict) -> dict:
             out["detail"] = cell
         else:
             del out["detail"]
+    if isinstance(out.get("farm"), dict):
+        # a farm waste release: the report tables need its kind and whether the source says it reached water; the
+        # event's own file has the whole block
+        out["farm"] = {k: out["farm"][k] for k in SLIM_FARM if out["farm"].get(k) is not None}
+        if not out["farm"]:
+            del out["farm"]
     if "linked_notices" in out:
         out["linked_notices"] = linked_notices_cell(out["linked_notices"])
         if not out["linked_notices"]:
@@ -271,9 +280,14 @@ TIDAL_RIVER_TEXT = ("Tidal water: the tide moves water back and forth here, and 
 LINE_TEXT = "Modeled downstream path (estimate, not verified by sampling)."
 
 
-def stop_text(r: dict, cap: float) -> str:
-    """The stop wording of a river trace, by its own cut reason and the rule it was traced under."""
-    return STOP_TEXT.get(r.get("cut_reason"), "").format(cap=cap)
+def stop_text(r: dict, cap: float, category: str = "sewage") -> str:
+    """The stop wording of a river trace, by its own cut reason and the rule it was traced under; a farm waste
+    release's stretch (drawn from the report's own location) speaks of the release."""
+    text = STOP_TEXT.get(r.get("cut_reason"), "").format(cap=cap)
+    if category == "farm":
+        text = text.replace("where the discharge goes", "where the release goes").replace(
+            "from the outfall", "from the reported location")
+    return text
 
 
 def tidal_path_props(r: dict) -> dict:
@@ -428,6 +442,10 @@ def reach_waters(st: dict) -> dict[str, list[str]]:
     return {k: ([own[k]] if own.get(k) else []) + sorted(s - {own.get(k)}) for k, s in out.items()}
 
 
+# what entered the river, in a stretch's words, by the event's category (a sewer's discharge unless it says otherwise)
+CATEGORY_WASTE = {"sewage": "sewage", "farm": "farm waste"}
+
+
 def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tuple[list, list]:
     """(active event x segment features plus stop markers, one path feature per traced outfall). cached: the trace
     records (build/reaches.load_reaches()), read here when not given."""
@@ -453,6 +471,7 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                     f"at {a.get('flow_time')}" if a.get("gauge") else
                     "at the river's average flow (NHDPlus mean annual; no current gauge reading)")
         below_tide = False
+        cat = a.get("category") or "sewage"      # a farm waste release's stretch carries its category (status.py)
         # a report naming no outlet, drawn from its permit's most upstream registered outlet (status.PERMIT_OUTLET_BASIS)
         basis = ({"reach_basis": a["reach_basis"], "reach_basis_note": a.get("reach_basis_note")}
                  if a.get("reach_basis") else {})
@@ -474,15 +493,15 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                          f"attributes it needs (drainage area, mean flow) are missing for this stretch. The river is "
                          f"not necessarily unsafe here, and it is not necessarily safe outside the line.")
             else:
-                label = (f"If sewage entered the river at {where_from} at {start_txt}, water from that point "
-                         f"would typically reach here in {hours_text(band['hours_typical'])} (it could be as soon as "
+                label = (f"If {CATEGORY_WASTE.get(cat, 'sewage')} entered the river at {where_from} at {start_txt}, "
+                         f"water from that point would typically reach here in {hours_text(band['hours_typical'])} (it could be as soon as "
                          f"{hours_text(band['hours_fast'])}) {flow_txt}. This is a calculation from published USGS "
                          f"methods, not a measurement of bacteria. The river is not necessarily unsafe here, and it "
                          f"is not necessarily safe outside the line.")
             if basis.get("reach_basis_note"):
                 label = f"{label} {basis['reach_basis_note']}"
             feats.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": sg["coords"]},
-                          "properties": {"category": "sewage",
+                          "properties": {"category": cat,
                               "feature": "segment", "event_id": a["event_id"], "reach": a["reach"], "status": a["status"],
                               "rule": a["rule"], "short": a["short"], "outfall": r["outfall"], "permit": r["permit"],
                               "river": r.get("river"), "waters": waters_by_reach.get(a["reach"]) or [r.get("water_slug")],
@@ -503,16 +522,16 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
         if r.get("model") == "tidal_outfall":
             for stop in tidal_path_props(r)["stops"]:
                 feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": stop["coordinates"]},
-                              "properties": {"category": "sewage", "feature": "stop", "event_id": a["event_id"],
+                              "properties": {"category": cat, "feature": "stop", "event_id": a["event_id"],
                                   "reach": a["reach"], "status": a["status"], "model": "tidal_outfall",
                                   **{k: v for k, v in stop.items() if k != "coordinates"}, **basis}})
         else:
             last = r["segments"][-1]["coords"][-1]
             feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": last},
-                          "properties": {"category": "sewage", "feature": "stop", "event_id": a["event_id"], "reach": a["reach"],
+                          "properties": {"category": cat, "feature": "stop", "event_id": a["event_id"], "reach": a["reach"],
                                          "status": a["status"], "cut_reason": r.get("cut_reason"),
                                          "km_from_outfall": r.get("length_km"),
-                                         "label": stop_text(r, cap), **basis}})
+                                         "label": stop_text(r, cap, cat), **basis}})
     status_by_reach = st.get("reaches") or {}
     paths = []
     for key, r in sorted(cached.items()):
@@ -525,7 +544,8 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
             continue
         paths.append({"type": "Feature", "id": key,
                       "geometry": {"type": "MultiLineString", "coordinates": [sg["coords"] for sg in r["segments"]]},
-                      "properties": {"category": "sewage", "reach": key, "permit": r.get("permit"), "outfall": r.get("outfall"),
+                      "properties": {"category": (status_by_reach.get(key) or {}).get("category") or "sewage",
+                                     "reach": key, "permit": r.get("permit"), "outfall": r.get("outfall"),
                                      "water_slug": r.get("water_slug"), "river": r.get("river"),
                                      # every water record the modeled stretch runs through (the status build's
                                      # per-water reach list, inverted), the outfall's own water first: a reach
@@ -537,7 +557,8 @@ def reach_features(st: dict, by_event: dict, cached: dict | None = None) -> tupl
                                      "rain_likely": bool((status_by_reach.get(key) or {}).get("rain_likely"))
                                      and not (status_by_reach.get(key) or {}).get("active"),
                                      "segments_km": [[sg["km_start"], sg["km_end"]] for sg in r["segments"]],
-                                     "stop_label": stop_text(r, cap),
+                                     "stop_label": stop_text(r, cap, (status_by_reach.get(key) or {}).get(
+                                         "category") or "sewage"),
                                      "line_text": LINE_TEXT, **tidal_path_props(r), **shore_path_props(r),
                                      # records drawn here from an outlet they do not name: {event_id: basis, note}
                                      **({"reach_basis_events": (status_by_reach.get(key) or {})["reach_basis_events"]}
@@ -587,6 +608,19 @@ def shore_path_props(r: dict) -> dict:
                                                   for s in r.get("stops") or [])) or None}
 
 
+# a farm waste release's shoreline stretch (its own point on a shoreline water): the same model, in words of its own
+FARM_SHORE_LABEL = ("Our estimate of the shore that farm waste from the reported location can reach on {lake}: up to "
+                    "{miles:.1f} miles ({each:g} km) each way. Wind and currents carry water along the shore in either "
+                    "direction. We use the distance set for sewage outlets on large lakes and the ocean shore. The "
+                    "stretch is a model of how the water moves.")
+FARM_SHORE_STOP_TEXT = {
+    "shoreline_limit": "Our estimated stretch stops here, {miles:.1f} miles ({each:g} km) along the shore from the "
+                       "reported location. Contamination can travel beyond this point.",
+    "shoreline_end": "Our estimated stretch stops here, where the mapped shore ends. Contamination can travel beyond "
+                     "this point.",
+}
+
+
 def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> list:
     """An active event's features on a shoreline stretch: one segment per side of the outfall (no travel time: a
     lake shore has no flow to time) and a stop marker at each end, with the lake's states."""
@@ -596,8 +630,12 @@ def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> li
                                                "the sound" if r.get("sound") else "the lake")
     label = (OCEAN_LABEL if r.get("ocean") else BAY_LABEL if r.get("bay") else SOUND_LABEL if r.get("sound") else
              SHORE_LABEL).format(lake=lake, where_from=where_from, each=each)
+    cat = a.get("category") or "sewage"      # a farm waste release's stretch carries its category (status.py)
     stop_text = shore_stop_text(r)
-    common_props = {"category": "sewage", "event_id": a["event_id"], "reach": a["reach"], "status": a["status"],
+    if cat == "farm":           # its own words: our estimate of where the water goes, from the reported location
+        label = FARM_SHORE_LABEL.format(lake=lake, each=each, miles=each * 0.621371)
+        stop_text = FARM_SHORE_STOP_TEXT
+    common_props = {"category": cat, "event_id": a["event_id"], "reach": a["reach"], "status": a["status"],
                     "model": SHORELINE, "states": list(r.get("states") or []),
                     "waters": waters_by_reach.get(a["reach"]) or list(r.get("waters") or [r.get("water_slug")])}
     out = []
@@ -618,7 +656,8 @@ def shore_event_features(a: dict, r: dict, e: dict, waters_by_reach: dict) -> li
         out.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": s["coords"]},
                     "properties": {**common_props, "feature": "stop", "cut_reason": s.get("cut_reason"),
                                    "km_from_outfall": s.get("km_from_outfall"),
-                                   "label": stop_text.get(s.get("cut_reason"), "").format(each=each)}})
+                                   "label": stop_text.get(s.get("cut_reason"), "").format(
+                                       each=each, miles=each * 0.621371)}})
     return out
 
 
@@ -862,7 +901,7 @@ def public_record(e: dict, pl: dict, r: Redactor, swaps=()) -> dict:
     rec = {k: v for k, v in e.items() if not k.startswith("_")}
     rec["fixture"] = bool(e.get("_fixture"))
     rec["state"] = status_mod.event_state(e)
-    rec["category"] = status_mod.category_of(e.get("event_type"))       # sewage, beach or bloom (§2.z)
+    rec["category"] = status_mod.category_of(e.get("event_type"))       # sewage, farm, beach or bloom (§2.z)
     # Our conversion of the operator's reported point, separate from source detail.
     operator_place = (e.get("raw") or {}).get("_place_from_operator_coords")
     if isinstance(operator_place, dict) and e.get("lat") is not None and e.get("lon") is not None:
@@ -889,6 +928,8 @@ def public_record(e: dict, pl: dict, r: Redactor, swaps=()) -> dict:
         rec.update({k: pl.get(k) for k in ("reach_basis", "reach_basis_outfalls", "reach_basis_note")})
     if pl.get("no_stated_reason"):          # a beach closure whose source gives no reason: listed, not coloured
         rec["no_stated_reason"] = pl["no_stated_reason"]        # (data/rules.json beach_reason; build.beach_reason)
+    if pl.get("unconfirmed_complaint"):     # a farm waste complaint: listed, not coloured (data/rules.json farm)
+        rec["unconfirmed_complaint"] = pl["unconfirmed_complaint"]
     if pl.get("future_start"):              # a start in the future as published: page and archive row, no status
         rec["future_start"] = True
     rec["file"] = f"events/{event_file_name(e['event_id'])}"
@@ -1668,6 +1709,8 @@ def events_by_discharger(dis: list[dict], events: list[dict]) -> dict[str, list[
             rows_of_permit[d["npdes_permit"]].append(d["id"])
     out: dict[str, list[dict]] = defaultdict(list)
     for e in events:
+        if e.get("event_type") in status_mod.FARM_TYPES:
+            continue            # a farm waste release belongs to no operator row, whatever id or permit it carries
         did = e.get("discharger_id")
         for rid in ([did] if did in row_ids else rows_of_permit.get(e.get("npdes_permit"), [])):
             out[rid].append(e)
@@ -2183,6 +2226,8 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
             "events": len(counted), "events_with_duplicates": len(out_events),
             "events_by_type": dict(Counter(e["event_type"] for e in counted)),
             "events_by_category": dict(Counter(e.get("category") or status_mod.category_of(e["event_type"]) for e in counted)),
+            # farm waste complaints: listed, not coloured (data/rules.json farm.complaints)
+            "events_unconfirmed_complaint": sum(1 for e in counted if e.get("unconfirmed_complaint")),
             "waters_by_category": {c: dict(Counter((w.get("status_by_category") or {}).get(c, "grey") for w in tracked))
                                    for c in status_mod.CATEGORIES},
             "events_by_state": dict(ev_state), "events_by_source": dict(Counter(e["source_id"] for e in counted)),

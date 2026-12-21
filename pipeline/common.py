@@ -40,7 +40,8 @@ BROWSER_HEADERS = {  # some state hosts (maine.gov, des.nh.gov) answer only a br
 }
 
 EVENT_TYPES = {"cso", "sso", "bypass", "blended", "plant_bypass", "beach_advisory", "beach_closure",
-               "hab_advisory", "shellfish_closure", "rain_advisory", "annual_total", "unknown"}
+               "hab_advisory", "shellfish_closure", "rain_advisory", "annual_total", "unknown",
+               "farm_release"}   # a reported release of manure or other livestock waste (category farm; FARM_KEYS)
 STATUSES = {"ongoing", "ended", "unknown", "advisory_active", "advisory_lifted"}
 _BY = r"[\s_-]?by"
 PERSONAL_KEYS = re.compile(rf"(reporter|contact|created{_BY}|submitted{_BY}|modified{_BY}|uploaded{_BY}|updated{_BY}|operator|phone|"
@@ -589,7 +590,67 @@ def scrub_discharger(rec: dict) -> dict:
 #   stretch  an advisory that names a stretch of a river by its two ends, each end with a public point:
 #            {"water": name, "start": {name, lat, lon, basis, source, url}, "end": {...}}. build/reaches.py traces the
 #            stretch from start to end (reach kind "advisory_stretch") and build/status.py colours only that stretch.
-OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at"}  # source sample date, never an advisory issue/lift time
+#   farm     a farm waste release (event_type farm_release): what the source records beyond the common fields, in its
+#            own words (FARM_KEYS); validated by check_farm. Unknown is absent or null, never invented.
+OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source sample date, never an advisory issue/lift time
+
+# the farm block: its keys, and the values its closed keys take
+#   record_kind          agency_record (an agency's spill record, a permittee's report the agency logged, an agency
+#                        finding) or complaint (a hotline call, a citizen complaint, an allegation not yet confirmed);
+#                        set from the source's own field, never guessed from text
+#   animal               cattle, swine, poultry, mixed or "not stated", read from the material or facility words
+#   water_reached        the source's own answer: yes, no or "not stated"
+#   fish_kill            true or false when the source says, else absent
+#   *_as_written, animal_basis, water_reached_words: the source's words, quoted
+FARM_RECORD_KINDS = ("agency_record", "complaint")
+FARM_ANIMALS = ("cattle", "swine", "poultry", "mixed", "not stated")
+FARM_WATER_REACHED = ("yes", "no", "not stated")
+FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", "quantity_as_written",
+                  "recovered_as_written", "cause_as_written", "facility_as_written")
+FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_KEYS
+
+
+# farm.water_reached and the raw flag every reader of a water answer sets (raw.reached_water): yes is True, no is
+# False; "not stated" leaves the flag absent. event() fills the flag from the block and refuses a record whose two
+# answers differ. A farm record never carries the flag "text" (a water named in the words over a form's no): its
+# reader settles the words into the block's answer.
+FARM_REACHED_FLAG = {"yes": True, "no": False}
+
+
+def farm_reached_flag(farm: dict, raw: dict):
+    """raw.reached_water for a farm block's water_reached: True, False or None (leave absent). ValueError when the raw
+    flag the reader set says otherwise."""
+    said = (farm or {}).get("water_reached")
+    want = FARM_REACHED_FLAG.get(said)
+    if "reached_water" not in (raw or {}) or said is None:
+        return want
+    have = raw["reached_water"]
+    if have != want:
+        raise ValueError(f"farm.water_reached {said!r} contradicts raw.reached_water {raw['reached_water']!r}")
+    return want
+
+
+def check_farm(farm, event_type) -> None:
+    """Raise ValueError unless `farm` is a valid farm block for a record of event_type: only farm_release records carry
+    one; known keys only; record_kind present and one of FARM_RECORD_KINDS; animal and water_reached from their lists;
+    fish_kill a boolean; every text a string. A null value is the same as an absent key."""
+    if event_type != "farm_release":
+        raise ValueError(f"a farm block on a {event_type!r} record")
+    if not isinstance(farm, dict):
+        raise ValueError("farm must be an object")
+    unknown = set(farm) - set(FARM_KEYS)
+    if unknown:
+        raise ValueError(f"unknown farm fields: {sorted(unknown)}")
+    if farm.get("record_kind") not in FARM_RECORD_KINDS:
+        raise ValueError(f"bad farm.record_kind {farm.get('record_kind')!r}")
+    for key, allowed in (("animal", FARM_ANIMALS), ("water_reached", FARM_WATER_REACHED)):
+        if farm.get(key) is not None and farm[key] not in allowed:
+            raise ValueError(f"bad farm.{key} {farm[key]!r}")
+    if farm.get("fish_kill") is not None and not isinstance(farm["fish_kill"], bool):
+        raise ValueError(f"bad farm.fish_kill {farm['fish_kill']!r}")
+    for key in FARM_TEXT_KEYS:
+        if farm.get(key) is not None and not isinstance(farm[key], str):
+            raise ValueError(f"farm.{key} must be text")
 
 
 def system_wide_advisory(ev: dict) -> bool:
@@ -641,11 +702,19 @@ def event(**f) -> dict:
         raise ValueError(f"bad event_type {rec['event_type']!r}")
     if rec["status"] not in STATUSES:
         raise ValueError(f"bad status {rec['status']!r}")
+    if "farm" in rec:
+        check_farm(rec["farm"], rec["event_type"])
     if rec["event_id"] is None and rec["source_id"] and rec["source_record_id"] is not None:
         rec["event_id"] = f"{rec['source_id']}:{rec['source_record_id']}"
     if not rec["event_id"]:
         raise ValueError("event needs event_id or source_id + source_record_id")
     rec["raw"] = strip_personal(rec["raw"] or {})
+    if rec["event_type"] == "farm_release" and rec["raw"].get("reached_water") == "text":
+        raise ValueError("a farm release carries no raw.reached_water \"text\": set farm.water_reached")
+    if isinstance(rec.get("farm"), dict):
+        flag = farm_reached_flag(rec["farm"], rec["raw"])      # raises on a contradiction
+        if flag is not None and "reached_water" not in rec["raw"]:
+            rec["raw"] = {**rec["raw"], "reached_water": flag}
     return scrub_discharger(rec)
 
 
