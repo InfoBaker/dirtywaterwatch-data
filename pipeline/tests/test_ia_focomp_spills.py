@@ -329,6 +329,15 @@ def test_the_animal_from_a_phrase_of_the_incident_statement(statement, animal, b
     ("Manure spilled half a mile from the dairy farm.", "not stated", None),
     ("Manure spilled north of the hog site.", "not stated", None),
     ("Manure pooled downhill from the hog site.", "not stated", None),
+    # a placement word covers the operations joined to the one it places, whatever the capitals
+    ("Manure spilled near the dairy barn and hog barn.", "not stated", None),
+    ("MANURE SPILLED NEAR THE DAIRY BARN AND HOG BARN.", "not stated", None),
+    ("Manure spilled near the Dairy Barn and Hog Barn.", "not stated", None),
+    ("Manure spilled near the dairy barn, hog barn and turkey barn.", "not stated", None),
+    ("Manure spilled near the dairy barn, and the hog barn overflowed.", "swine", 'the incident statement: "hog barn"'),
+    ("MANURE SPILLED NEAR THE DAIRY BARN, AND THE HOG BARN OVERFLOWED.", "swine",
+     'the incident statement: "HOG BARN"'),
+    ("THE TANKER TIPPED NEXT TO THE SMITH HOG SITE.", "not stated", None),
     ("The hog barn's pit overflowed and the neighbouring dairy farm was not involved.", "not stated", None),
     ("Manure came out of the hog barn, and the neighboring dairy farm was not involved.", "swine",
      'the incident statement: "hog barn"'),
@@ -446,11 +455,17 @@ def test_a_re_read_keeps_each_emptied_site_control_and_takes_a_changed_one():
     S.keep_saved_site(f, saved)
     assert {k: f["site"][k] for k in S.SITE_CONTROLS} == {k: saved["site"][k] for k in S.SITE_CONTROLS}
     assert sorted(f["kept_fields"]) == ["site.address", "site.city", "site.county", "site.name", "site.state"]
-    # a page that reads fully and really changed a value is taken
-    f = S.parse_spill(page("212039"))
-    f["site"]["city"] = "Ellsworth"
+    # a page that reads fully and really changed a value is taken: the City select's chosen option moved in the HTML
+
+    def moved(s):
+        s = re.sub(r'(<select\b[^>]*\bname="CityID"[^>]*>.*?)\bselected="selected"\s*', r"\1", s, flags=re.S)
+        return s.replace('<option value="5273">Ellsworth</option>', '<option selected="selected" value="5273">Ellsworth'
+                         '</option>', 1)
+    f = S.parse_spill(_site_page("212039", moved))
+    assert f["site"]["city"] == "Ellsworth"
+    S.check_against(f, saved)
     S.keep_saved_site(f, saved)
-    assert f["site"]["city"] == "Ellsworth" and "kept_fields" not in f
+    assert f["site"]["city"] == "Ellsworth" and f["site"]["county"] == "Hamilton" and "kept_fields" not in f
 
 
 def test_a_run_whose_re_read_drops_the_state_keeps_the_saved_state(tmp_path):
@@ -581,6 +596,53 @@ def test_a_drain_entered_by_the_sources_words(text, words):
 ])
 def test_the_drain_rule_scope_mover_outlet_and_presence(text, words):
     assert S.drain_entered([text]) == words
+
+
+@pytest.mark.parametrize("texts, words", [
+    # a negation or a modal travels with the subject across coordinated predicates
+    (["Manure has not spilled and entered the intake."], None),
+    (["Manure did not leave the field and enter the tile."], None),
+    (["Manure was not spilled and then entered the tile."], None),
+    (["Manure may have overflowed and entered the intake."], None),
+    (["Manure has spilled and entered the intake."], "Manure has spilled and entered the intake"),
+    (["Manure spilled and entered the intake."], "Manure spilled and entered the intake"),
+    # a qualification of the entry after it withdraws it; a finding about another place does not
+    (["Manure entered the intake but this was not confirmed."], None),
+    (["Manure entered the tile, although that could not be verified."], None),
+    (["Manure entered the intake. This was not confirmed."], None),
+    (["Manure entered the intake but did not reach the creek."], "Manure entered the intake but did not reach the creek"),
+    (["Manure entered the intake but it was not observed in the creek."],
+     "Manure entered the intake but it was not observed in the creek"),
+    (["Manure entered the intake. It reached the creek."], "Manure entered the intake"),
+    # a negated presence of the waste anywhere on the page denies; one about something else denies nothing
+    (["Manure entered the intake.", "Manure was not found in the tile."], None),
+    (["Manure entered the intake.", "no manure observed in the intake"], None),
+    (["Manure entered the intake.", "Manure wasn't observed in the tile line."], None),
+    (["Manure entered the intake.", "No fish were found in the tile."], "Manure entered the intake"),
+    (["No fish were found in the tile. Manure entered the intake."], "Manure entered the intake"),
+    (["Manure entered the intake.", "No dead fish entered the intake."], "Manure entered the intake"),
+    (["Manure entered the intake. No tile intakes impacted."], None),
+    (["Manure entered the intake. No manure made it to the intake."], None),
+    (["Manure entered the intake. Did not reach any surface water or drains."], None),
+    # an outlet, the whole phrase, is never a basis; the drain itself is
+    (["Manure entered the tile drain outlet."], None),
+    (["Manure entered the tile's outlet."], None),
+    (["Manure entered the outlet of the drain tile."], None),
+    (["Manure entered the tile line outlet."], None),
+    (["Manure ran into the storm drain outlet."], None),
+    (["Manure entered the tile drain."], "Manure entered the tile drain"),
+    # the sentences that passed before still pass
+    (["Manure entered intake"], "Manure entered intake"),
+    (["The manure headed east down hill and ended up in the waterway and tile intake."],
+     "The manure headed east down hill and ended up in the waterway and tile intake"),
+    (["Manure tank rollover at Vail and 320th, some manure entered intake"],
+     "Manure tank rollover at Vail and 320th, some manure entered intake"),
+    (["Manure was found in the tile."], "Manure was found in the tile"),
+    (["No fish were seen near the intake. Manure entered the tile intake."], "Manure entered the tile intake"),
+    (["Storm water entered the intake."], None),
+])
+def test_the_drain_rule_shared_negation_qualification_presence_and_outlets(texts, words):
+    assert S.drain_entered(texts) == words
 
 
 def test_a_drain_denial_in_a_staff_note_wins_over_the_statements_entry():
