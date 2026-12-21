@@ -29,5 +29,5 @@ def test_a_read_string_fits_the_sentence_it_is_printed_in():
 def test_the_california_county_readers_and_the_park_notice_read_as_one_phrase():
     r = reads()
     assert r["ca-ventura-beach"] == ("the county posting reason, reported bacteria indicators or published advisory "
-                                     "definition; a status with no stated water-quality reason is listed only")
+                                     "definition (a status with no stated water-quality reason is listed only)")
     assert r["pa-dcnr-swimming"].startswith("the park notice's stated reason")
