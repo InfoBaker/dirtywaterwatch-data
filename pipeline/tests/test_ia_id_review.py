@@ -249,12 +249,14 @@ def test_shared_status_change_leaves_other_states_intervals_identical_to_state_i
     """The intervals of invented records of every other poll-period source, hashed at state/ia-id (6110a7f) before
     Idaho joined POLL_END_HORIZON_SOURCES: byte for byte the same. Pinned again on 2026-11-15 when the rules file's
     prose took the "we" voice: against the earlier hash (d0f223a7...) only four `rationale` strings differ, the
-    sample caution's ("the site shows its own caution" is now "we show our own caution"); no time, status or rule."""
+    sample caution's ("the site shows its own caution" is now "we show our own caution"); no time, status or rule.
+    Pinned once more on 2026-12-21 when that rationale's long parenthesis became sentences: against the hash before
+    it (5ef92850...) the same four `rationale` strings differ and nothing else."""
     from build import status as S
     now = datetime(2026, 8, 10, tzinfo=UTC)
     ivs = [S.event_intervals(r, None, now, None, RULES) for r in _other_state_records()]
     got = hashlib.sha256(json.dumps(ivs, default=str, sort_keys=True).encode()).hexdigest()
-    assert got == "5ef92850eaf4ace0473c8db38de7952879ec56cb78df6ffea5e74a5a01b0483b"
+    assert got == "a2515718c3e7e70d83508c3ce98697d3e3884d4b6cb67672ba937f5b8f590706"
 
 
 # ------------------------------------------------------------------ Iowa: Waterloo
