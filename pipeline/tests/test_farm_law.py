@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -26,7 +27,8 @@ KEYS = {"duty", "duty_cite", "public_notice", "public_notice_text", "published",
         "barrier_text", "read_by_site", "checked", "sources", "verified", "unverified"}
 PUBLIC_NOTICE = {"none_found", "none", "press_release", "downstream_users", "local_officials", "public_alert",
                  "agency_posts", "landowners"}
-PUBLISHED = {"dated_rows", "undated_rows", "complaints_only", "enforcement_only", "yearly_totals", "none"}
+PUBLISHED = {"dated_rows", "undated_rows", "complaints_only", "enforcement_only", "yearly_totals",
+             "totals_and_complaints", "none"}
 BARRIER = {"none", "not_posted", "no_duty", "confidential", "refuses_reader", "login", "print_only", "partial",
            "no_dates", "no_bulk_download", "fields_withheld"}
 UNVERIFIED_GROUPS = {"duty", "duty_cite", "public_notice", "published", "barrier"}
@@ -124,10 +126,63 @@ def test_the_corrected_facts_stay_corrected():
     assert "The data include a waterbody field." in LAW["NY"]["published_text"]
     assert "Each record" not in LAW["NY"]["published_text"]
     assert LAW["KY"]["published_text"] == "A search of the state's animal feeding operation page found no release reports."
-    for st in ("AR", "MS", "RI"):
+    for st in ("MS", "RI"):              # Arkansas prints no duty (see the permit-status test)
         assert "noncompliance that may endanger health or the environment" in LAW[st]["duty"], st
-    assert LAW["FL"]["published_text"].startswith("The Florida Department of Environmental Protection posts")
+    assert "Florida Department of Environmental Protection" in LAW["FL"]["duty"]
+    assert LAW["FL"]["published_text"] == "The department posts a Public Notice of Pollution list."
     assert LAW["AK"]["published_text"].startswith("The Alaska Department of Environmental Conservation posts")
+
+
+def test_the_facts_corrected_from_the_primary_sources_stay_corrected():
+    # District of Columbia: D.C. Code 8-103.08(a)(1) is a general rule naming agricultural wastes; its reach to
+    # manure is open, so no duty is printed, and the barrier is a records request, not the absence of a duty.
+    dc = LAW["DC"]
+    assert dc["duty"] is None and dc["duty_cite"] is None and {"duty", "duty_cite"} <= set(dc["unverified"])
+    assert "sets no duty" not in printed(dc)
+    assert dc["barrier"] == "not_posted"
+    assert "Freedom of Information Act" in dc["barrier_text"]
+    # North Carolina posts dated complaint lists beside its yearly counts.
+    nc = LAW["NC"]["published_text"]
+    assert "only annual counts" not in nc
+    assert "yearly counts" in nc and "quarterly lists of complaints" in nc
+    # South Dakota: the continuation clause is item 5 of section 1.2.2, in permit SDG-100000.
+    sd = LAW["SD"]["duty_cite"]
+    assert "§1.6" in sd and "§1.2.2 item 5" in sd and "SDG-100000" in sd and "by §5" not in sd
+    # Colorado: Regulation 81's reporting section, the housed-swine section, and the county health department.
+    co = LAW["CO"]
+    assert "§81.5(3)" in co["duty_cite"] and "§61.13(4)(i)" in co["duty_cite"] and "61.8(5)(d)" not in co["duty_cite"]
+    assert co["public_notice"] == "local_officials"
+    assert "county health department" in co["public_notice_text"]
+    assert "No notice to the public is required." not in printed(co)
+    # Nebraska's agency is the Department of Water, Energy, and Environment; the old name is printed nowhere.
+    assert "Nebraska Department of Water, Energy, and Environment" in LAW["NE"]["duty"]
+    for st, e in LAW.items():
+        assert "Department of Environment and Energy" not in printed(e), st
+    # West Virginia's spill rule is a general rule whose reach to manure is open: no duty printed.
+    assert LAW["WV"]["duty"] is None and "duty" in LAW["WV"]["unverified"]
+    # Florida's duty is a permit holder's; Hawaii's general rule reaches manure on the agency's own record.
+    assert LAW["FL"]["duty"].startswith("A holder of an individual Florida Department of Environmental Protection")
+    assert LAW["HI"]["duty"].startswith("Hawaii's general wastewater rule requires")
+    assert any("18-095" in s["title"] for s in LAW["HI"]["sources"])
+    # A fact read only in a secondary copy stays out: Puerto Rico's Reglamento 7656, Massachusetts' 313 CMR 11.09.
+    assert LAW["PR"]["duty"] is None and "duty_cite" in LAW["PR"]["unverified"]
+    assert LAW["MA"]["duty_cite"] is None and "duty_cite" in LAW["MA"]["unverified"]
+
+
+SOURCE_IDS = {m.group(1) for p in (DATA_DIR / "sources").glob("*.yaml")
+              for m in [re.search(r"^id:\s*\"?([^\"\n]+?)\"?\s*$", p.read_text(encoding="utf-8"), re.M)] if m}
+
+
+def test_iowa_names_the_reader_the_site_runs_and_no_other_entry_names_one():
+    assert LAW["IA"]["read_by_site"] == ["ia-dnr-focomp-spills"]
+    assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA"}
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_every_source_named_in_read_by_site_exists(st):
+    assert "ia-dnr-focomp-spills" in SOURCE_IDS
+    for sid in LAW[st]["read_by_site"]:
+        assert sid in SOURCE_IDS, (st, sid)
 
 
 def test_the_agency_check_catches_a_bare_reference():
@@ -236,3 +291,168 @@ def test_a_state_the_file_does_not_hold_has_no_key_and_a_state_with_no_row_gets_
     assert cov["states"]["MA"]["farm_law"] == LAW["MA"]
     assert "farm_law" not in cov["states"]["IA"]
     assert "ZZ" not in cov["states"]
+
+
+def test_north_carolinas_class_says_both_counts_and_complaints():
+    assert LAW["NC"]["published"] == "totals_and_complaints"
+    assert "totals_and_complaints" in PUBLISHED
+    assert sum(e["published"] == "totals_and_complaints" for e in LAW.values()) == 1
+
+
+def test_permit_status_is_stated_and_open_where_the_permit_may_have_lapsed():
+    ms = LAW["MS"]
+    assert ms["duty"].startswith("The posted permit required a holder of the state's general permit")
+    assert "A written report was due within five days." in ms["duty"]
+    assert "The permit gives Nov. 30, 2026, as its expiration date." in ms["duty"]
+    assert ("A search of the permit and the department's permit page found no statement that it continues past that "
+            "date.") in ms["duty"]
+    assert "duty" in ms["unverified"] and not ms["verified"]
+    # Arkansas: the CAFO general permit was not renewed and no farm permit text was read: nothing printed.
+    ar = LAW["AR"]
+    assert ar["duty"] is None and ar["duty_cite"] is None
+    assert {"duty", "duty_cite"} <= set(ar["unverified"])
+    assert not any(s["title"] == "Arkansas DEQ water enforcement" for s in ar["sources"])
+
+
+def test_deadlines_and_qualifiers_from_the_sources_are_kept():
+    assert ("The permit holder must report an unauthorized wastewater release exceeding 1,000 gallons, or one that "
+            "endangers health or the environment, orally to the State Watch Office within 24 hours.") in LAW["FL"]["duty"]
+    assert "within 24 hours after receiving it." in LAW["FL"]["public_notice_text"]
+    ga = LAW["GA"]["duty"]
+    assert "must immediately report a pollutant discharge to state waters orally" in ga
+    assert "within 24 hours of becoming aware of it." in ga
+    assert "Georgia Department of Natural Resources Emergency Operations Center" in ga
+    assert "Rule .05" not in ga and "391-3-6" not in (LAW["GA"]["duty_cite"] or "")
+    hi = LAW["HI"]
+    assert "After hours, the immediate report goes to the state hospital operator." in hi["duty"]
+    assert "On neighbor islands, the district environmental health program chief must also be notified." in hi["duty"]
+    assert "The owner must immediately post warning signs" in hi["public_notice_text"]
+    co = LAW["CO"]
+    assert "to waters of the state to 1-877-518-5608 within 24 hours of discovery." in co["duty"]
+    assert "must notify the county health department immediately of a spill or contamination." in co["public_notice_text"]
+    assert "The county health department must receive the written report within 24 hours." in co["public_notice_text"]
+    assert LAW["NE"]["barrier_text"].startswith("Documents imaged since April 2011")
+    assert "up to the 500 most recent documents" in LAW["NE"]["barrier_text"]
+    assert "by telephone or through its public records request portal" in LAW["NE"]["barrier_text"]
+    assert LAW["MI"]["barrier_text"] == ("A copy of a report that is not posted online can be requested under the "
+                                         "state's Freedom of Information Act. The request must be in writing and "
+                                         "describe the records in enough detail for the department to identify and "
+                                         "locate them.")
+    assert "The Clean Water Branch must then be notified on the next working day." in LAW["HI"]["duty"]
+    assert LAW["TN"]["barrier_text"] == ("A copy of a report can be requested from the Tennessee Department of "
+                                         "Environment and Conservation through its public records process.")
+    assert "viewed by appointment" in LAW["LA"]["barrier_text"]
+    assert "The department describes eFile as an incomplete collection." in LAW["AL"]["barrier_text"]
+    assert LAW["MT"]["barrier"] == "login" and "requires an account" in LAW["MT"]["barrier_text"]
+
+
+# a sentence about access names a route the source gives; "only" stands where the source says it
+ONLY_ROUTE = re.compile(r"\btakes (?:a|the same) (?:written |public )?(?:request|records)|\bmust (?:search|be found)\b|"
+                        r"\bonly\b", re.I)
+ONLY_QUOTED = {"KY": "Only residents of Kentucky may request to inspect public records.",
+               "WY": "Reports reach the state through an intake system only."}
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_an_access_sentence_names_a_route_and_never_the_only_one(st):
+    text = LAW[st]["barrier_text"] or ""
+    if st in ONLY_QUOTED:
+        text = text.replace(ONLY_QUOTED[st], "")
+    assert not ONLY_ROUTE.search(text), (st, LAW[st]["barrier_text"])
+
+
+def test_the_access_check_catches_an_exclusive_route():
+    for text in ("A copy of a report takes a public records request.", "A reader must search eFile.",
+                 "The list opens only after a check."):
+        assert ONLY_ROUTE.search(text)
+
+
+POSTED_ONLY = {
+    "CT": "The spill log is open data with no sign-in. The department updates the open data copy about once a month.",
+    "ME": "The bulk tables are open to the public with no sign-in.",
+    "VA": "The map layer of pollution reports is open to the public with no sign-in.",
+    "TX": "The spill dataset is open to the public with no sign-in.",
+    "KS": "The map layer is open to the public with no sign-in. The department updates it nightly.",
+    "UT": "The database's public portal opens a PDF report for each incident.",
+    "AK": "The spill search is open to the public with no sign-in. The department calls its data provisional.",
+    "DE": "The list is open to the public with no sign-in. It holds releases reported to the Department of Natural "
+          "Resources and Environmental Control.",
+}
+
+
+@pytest.mark.parametrize("st", sorted(POSTED_ONLY))
+def test_access_to_posted_data_alone_leaves_the_barrier_open_and_partial(st):
+    e = LAW[st]
+    assert "barrier" in e["unverified"] and not e["verified"]
+    assert e["barrier"] == "partial"
+    assert e["barrier_text"] == POSTED_ONLY[st]      # the sentence names the posted data, not every report
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_an_unverified_barrier_never_carries_the_class_for_no_barrier(st):
+    e = LAW[st]
+    if "barrier" in e["unverified"]:
+        assert e["barrier"] in (None, "partial", "refuses_reader", "login"), (st, e["barrier"])
+
+
+SENTENCE = re.compile(r"[^.]+\.(?:\")?")
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_no_sentence_is_repeated_across_two_fields_of_one_entry(st):
+    seen = {}
+    for k in PROSE:
+        for sent in SENTENCE.findall(LAW[st][k] or ""):
+            sent = sent.strip()
+            assert sent not in seen or seen[sent] == k, (st, sent, seen.get(sent), k)
+            seen[sent] = k
+
+
+def test_the_repeat_check_catches_a_sentence_in_two_fields():
+    e = dict(LAW["CO"])
+    e["duty"] = (e["duty"] or "") + " The county health department must receive the written report within 24 hours."
+    sents = [s.strip() for k in PROSE for s in SENTENCE.findall(e[k] or "")]
+    assert len(sents) != len(set(sents))
+
+
+def test_the_sources_the_readers_and_the_table_recorded_are_listed():
+    urls = {st: {s["url"] for s in e["sources"]} for st, e in LAW.items()}
+    expect = {
+        "CO": ["https://www.coloradosos.gov/CCR/GenerateRulePdf.do?ruleVersionId=12289&fileName=5%20CCR%201002-61",
+               "https://www.coloradosos.gov/CCR/GenerateRulePdf.do?ruleVersionId=7215&fileName=5%20CCR%201002-81"],
+        "HI": ["https://eha-cloud.doh.hawaii.gov/cwb/api/events", "https://eha-cloud.doh.hawaii.gov/cwb/"],
+        "ME": ["https://www.epa.gov/system/files/documents/2026-05/finalme0036986permit-2026.pdf"],
+        "VT": ["https://agriculture.vermont.gov/sites/agriculture/files/documents/MFO_GP.2024-2029.executed.pdf"],
+        "NY": ["https://extapps.dec.ny.gov/docs/water_pdf/cafopermitgp022001.pdf"],
+        "MI": ["https://www.michigan.gov/egle/-/media/Project/Websites/egle/Documents/Programs/WRD/CAFO/"
+               "MIG010000-General-Permit-2030.pdf"],
+        "MT": ["https://deq.mt.gov/files/Water/WQInfo/Documents/2023%20Public%20Notices/PN-MT-23-04-MTG010000/FINAL/"
+               "2023-FPER-MTG010000.pdf"],
+    }
+    for st, want in expect.items():
+        for u in want:
+            assert u in urls[st], (st, u)
+
+
+def _published():
+    try:
+        out = subprocess.run(["git", "-C", str(DATA_DIR), "show", "origin/main:data/farm-reporting-law.json"],
+                             capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError):
+        return None
+
+
+def test_checked_moves_only_on_an_entry_whose_content_changed():
+    prev = _published()
+    if not prev:
+        pytest.skip("no published copy of the file to compare with")
+    for st, e in LAW.items():
+        old = prev.get(st)
+        if old is None:
+            continue
+        same = {k: v for k, v in old.items() if k != "checked"} == {k: v for k, v in e.items() if k != "checked"}
+        if same:
+            assert e["checked"] == old["checked"], st
+        else:
+            assert e["checked"] >= old["checked"], st
