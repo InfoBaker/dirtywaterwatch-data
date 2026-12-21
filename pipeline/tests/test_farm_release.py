@@ -196,11 +196,16 @@ def test_a_report_that_says_no_water_was_reached_is_listed_and_colours_nothing()
     assert e["event_id"] in st["no_receiving_water_events"]
 
 
-def test_a_water_named_in_the_text_over_a_no_flag_takes_our_caution_only():
-    e = farm("t", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"],
+def test_the_text_over_a_flag_rule_never_applies_to_a_farm_record():
+    with pytest.raises(ValueError):
+        farm("t", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"],
              raw={"reached_water": "text"})
-    c, rules = colour(e, NOW)
-    assert (c, rules) == ("yellow", ["text_caution"])
+    with pytest.raises(ValueError):
+        ev("t2", event_type="farm_release", raw={"reached_water": "text"})
+    e = farm("t", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"])
+    loaded = {**e, "raw": {**e["raw"], "reached_water": "text"}}      # a saved record that skipped event()
+    assert S.text_over_flag(loaded) is False
+    assert colour(loaded, NOW) == ("red", ["ongoing"])
 
 
 # ---------------------------------------------------------------- placement on a stretch
@@ -258,7 +263,6 @@ def test_the_two_answers_must_agree_and_event_fills_the_flag():
     for said, flag in (("no", True), ("yes", False), ("not stated", True), ("no", "text"), ("not stated", False)):
         with pytest.raises(ValueError):
             farm("x", farm={"record_kind": "agency_record", "water_reached": said}, raw={"reached_water": flag})
-    assert farm("y", raw={"reached_water": "text"})["raw"]["reached_water"] == "text"     # text reads as yes
     assert farm("n", farm={"record_kind": "agency_record", "water_reached": "no"})["raw"]["reached_water"] is False
     assert "reached_water" not in farm("k", farm={"record_kind": "agency_record"})["raw"]
 
@@ -334,7 +338,7 @@ def test_an_agencys_advice_with_a_reported_end_keeps_the_release_windows_after_i
     assert [iv["rule"] for iv in ivs] == ["advisory_active", "caution"]
     assert ivs[1]["start"] == end and ivs[1]["end"] == end + 72 * H
     assert ivs[1]["rule_applied"]["rule"] == "yellow.by_event_type.farm_release.by_animal.cattle"
-    windowed = farm("w", status="advisory_active", started_at=iso(end - 20 * H), ended_at=iso(end),
+    windowed = farm("w", status="advisory_lifted", started_at=iso(end - 20 * H), ended_at=iso(end),
                     advice_window_hours=24, advice_window_basis="stay out 24 hours")
     ivs = S.event_intervals(windowed, "MA", NOW)
     assert [iv["rule"] for iv in ivs] == ["advisory_active", "authority_window", "caution"]
@@ -403,9 +407,10 @@ def test_reach_features_take_the_events_category_and_say_farm_waste():
     shore = [f["properties"] for f in feats if f["properties"]["reach"] == G.SHORE]
     assert all(p["category"] == "farm" for p in shore)
     label = next(p for p in shore if p["feature"] == "segment")["label"]
-    assert label.startswith("Our estimate of the shore that water from the reported location can reach on "
-                            "Lake Michigan: up to 3.1 miles (5 km) each way") and "sewage" in label
-    assert "outfall" not in label and "not necessarily" not in label
+    assert label == ("Our estimate of the shore that farm waste from the reported location can reach on Lake "
+                     "Michigan: up to 3.1 miles (5 km) each way. Wind and currents carry water along the shore in "
+                     "either direction. We use the distance set for sewage outlets on large lakes and the ocean "
+                     "shore. The stretch is a model of how the water moves.")
     stops = [p["label"] for p in shore if p["feature"] == "stop"]
     assert stops and all(x.startswith("Our estimated stretch stops here, 3.1 miles (5 km)") for x in stops)
     slow = [f["properties"] for f in feats if f["properties"]["reach"] == G.SLOW]
@@ -515,3 +520,122 @@ def test_a_research_trace_of_a_farm_release_becomes_a_farm_record():
     e = F.convert("ia", r, {}, "2026-10-10T00:00:00Z")
     assert e["event_type"] == "farm_release" and e["farm"]["animal"] == "swine" and e["status"] == "unknown"
     assert "farm" not in F.convert("ia", {**r, "event_type": "sso"}, {}, "2026-10-10T00:00:00Z")
+
+
+# ---------------------------------------------------------------- the second round
+
+def test_an_ended_release_under_standing_advice_stays_red_then_takes_the_caution_left():
+    start = NOW - 5 * D
+    advice = farm("adv", status="advisory_active", started_at=iso(start), ended_at=iso(start + 3 * H),
+                  source_updated_at=iso(NOW - D))
+    ivs = S.event_intervals(advice, "MA", NOW)
+    assert [iv["rule"] for iv in ivs] == ["advisory_active", "not_reconfirmed"]   # 72 h after the end lies inside it
+    assert ivs[0]["end"] == NOW - D + 14 * D and colour(advice, NOW) == ("red", ["advisory_active"])
+    short = farm("sh", status="advisory_active", started_at=iso(NOW - 20 * D), ended_at=iso(NOW - 20 * D + 3 * H),
+                 source_updated_at=iso(NOW - 20 * D + 12 * H))
+    ivs = S.event_intervals(short, "MA", NOW - 20 * D)
+    adv_end = NOW - 20 * D + 12 * H + 14 * D
+    assert [iv["rule"] for iv in ivs][0] == "advisory_active" and ivs[0]["end"] == adv_end
+    assert all(iv["rule"] != "caution" for iv in ivs)          # the release's 72 hours ended inside the advice
+    late = farm("la", status="advisory_active", started_at=iso(NOW - 3 * D), ended_at=iso(NOW - 2 * D),
+                source_updated_at=iso(NOW - 3 * D), raw={"_last_seen_in_source": iso(NOW - 3 * D)})
+    rules = copy.deepcopy(RULES)
+    rules["yellow"]["by_event_type"]["farm_release"]["by_animal"]["cattle"]["hours"] = 24 * 20
+    ivs = S._event_intervals(late, "MA", NOW, None, rules)
+    cau = [iv for iv in ivs if iv["rule"] == "caution"]
+    assert len(cau) == 1 and cau[0]["start"] == NOW - 3 * D + 14 * D and cau[0]["end"] == NOW - 2 * D + 20 * D
+
+
+def test_no_is_final_even_with_a_second_named_water():
+    e = farm("no2", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"],
+             farm={"record_kind": "agency_record", "water_reached": "no"}, raw={"_also_named_waters": ["Test River"]})
+    st, hist = run([e])
+    pl = st["placements"]["ma-test:no2"]
+    assert pl["water_slugs"] == [] and "also_named_waters" not in pl and pl["no_receiving_water"] == S.FARM_NO_WATER
+    assert set(hist["waters"].get("test-river-ma", "g")) == {"g"} and S.event_intervals(e, "MA", NOW) == []
+
+
+def test_unknown_status_and_assumed_end_explanations_say_release():
+    start = NOW - 40 * D
+    ivs = S.event_intervals(farm("u", status="unknown", started_at=iso(start)), "MA", NOW)
+    assert ivs[0]["rule_applied"]["rationale"] == ("A release record with unclear status shows caution for 14 days "
+                                                    "after its report time. It then follows the rule for unconfirmed "
+                                                    "records.")
+    assert ivs[-1]["rule_applied"]["rationale"] == ("A report with no end is shown as unresolved for 30 days after it "
+                                                     "began; after that we assume the release ended and the record says "
+                                                     "the end was never reported.")
+    real = copy.deepcopy(RULES)
+    real["unresolved"] = REAL["unresolved"]
+    sewer = S._event_intervals(ev("s", status="unknown", started_at=iso(start)), "MA", NOW, None, real)
+    assert sewer[0]["rule_applied"]["rationale"] == REAL["unresolved"]["unknown_status_rationale"]
+    assert sewer[-1]["rule_applied"]["rationale"] == REAL["unresolved"]["end_assumed_rationale"]
+
+
+def test_a_named_water_rule_still_overrides_the_farm_entry():
+    rules = copy.deepcopy(RULES)
+    rules["yellow"]["by_water"]["other-pond-ma"] = {"hours": 120, "rationale": "a slow pond", "source": "s"}
+    e = farm("bw", status="ended", started_at=iso(NOW - 5 * H), ended_at=iso(NOW - 4 * H))
+    y = S.yellow_rule_for(e, {"slug": "other-pond-ma", "kind": "pond"}, rules)
+    assert (y["rule"], y["hours"]) == ("yellow.by_water.other-pond-ma", 120)
+
+
+def test_a_permit_alone_joins_no_operator_row():
+    from export import build as X
+    from export import csv as C
+    e = farm("pp", status="ended", started_at=iso(NOW - 3 * H), ended_at=iso(NOW - 2 * H), npdes_permit="MA0101613")
+    dis = [{"id": "ma-x", "npdes_permit": "MA0101613"}]
+    assert X.events_by_discharger(dis, [e]) == {}
+    assert C._Context([], dis, {}, C.SiteLinks([], [], [], [], as_of=iso(NOW))).operators_of(e) == []
+
+
+def test_an_older_farm_record_moves_no_sewage_coverage_span():
+    from types import SimpleNamespace
+    from build import charts as C
+    sewer = ev("s", status="ended", started_at="2026-06-01T10:00:00Z", ended_at="2026-06-01T12:00:00Z",
+               discharger_id="ma-x")
+    old = farm("o", source_id="ma-test", status="ended", started_at="2025-01-01T10:00:00Z",
+               ended_at="2025-01-01T12:00:00Z", discharger_id="ma-x")
+    data = SimpleNamespace(events=[sewer, old], files={"ma-test": {"last_ok_at": iso(NOW)}}, now=NOW)
+    spans, per = C.source_spans(data)
+    assert spans == {"ma-test": (datetime(2026, 6, 1, 10, tzinfo=UTC), NOW)}
+    assert per == {("ma-test", "ma-x"): (datetime(2026, 6, 1, 10, tzinfo=UTC), NOW)}
+
+
+def test_the_public_record_of_a_release_with_no_location_or_no_water():
+    from export import build as X
+    nowhere = farm("nl", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED)
+    dry = farm("nw", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=["other-pond-ma"],
+               farm={"record_kind": "agency_record", "water_reached": "no"})
+    st, _ = run([nowhere, dry])
+    a = X.public_record(nowhere, st["placements"]["ma-test:nl"], PublicRecords())
+    b = X.public_record(dry, st["placements"]["ma-test:nw"], PublicRecords())
+    assert (a["category"], a["water_slugs"], a["no_receiving_water"], a["reach"]) == ("farm", [], None, None)
+    assert a["unplaced_reason"] and "ma-test:nl" in st["unplaced_events"] and st["needs_reach"] == []
+    assert (b["water_slugs"], b["no_receiving_water"], b["reach"]) == ([], S.FARM_NO_WATER, None)
+    assert b["farm"]["water_reached"] == "no" and "ma-test:nw" in st["no_receiving_water_events"]
+
+
+def test_reasons_and_stops_on_a_farm_record_speak_of_the_release():
+    nowhere = farm("f2", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[], farm=UNSTATED)
+    sewer = ev("s2", event_type="sso", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[])
+    dry = farm("f3", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[],
+               farm={"record_kind": "agency_record", "water_reached": "no"}, **FAR)
+    st, _ = run([nowhere, sewer, dry])
+    assert st["placements"]["ma-test:f2"]["unplaced_reason"] == "the report names no water"
+    assert st["placements"]["ma-test:s2"]["unplaced_reason"] == \
+        "the report names no water and no outfall the registry lists"
+    assert st["placements"]["ma-test:f3"]["point_trace_aside"] == \
+        "the report says no water was reached, or its recovered volume covers the whole release"
+    sewer_dry = ev("sd", event_type="sso", status="ongoing", started_at=iso(NOW - 2 * H), water_slugs=[],
+                   raw={"reached_water": False}, **FAR)
+    st, _ = run([sewer_dry])
+    assert st["placements"]["ma-test:sd"]["point_trace_aside"] == \
+        "the source says no water was reached, or the spill was contained or recovered"
+    from export import build as X
+    for cut, farm_words in (("cap_km", "Model stops here (40 km from the reported location): the cap is a product "
+                                       "decision, not a sign the water is clean below this point."),
+                            ("tidal", "Below this point the river is tidal. Water moves back and forth with the tide "
+                                      "and wind, so we do not model where the release goes. See the official notice "
+                                      "and local beach or shellfish advisories.")):
+        assert X.stop_text({"cut_reason": cut}, 40.0, "farm") == farm_words
+        assert X.stop_text({"cut_reason": cut}, 40.0) == X.STOP_TEXT[cut].format(cap=40.0)

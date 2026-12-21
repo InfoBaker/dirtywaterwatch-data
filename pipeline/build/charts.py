@@ -507,6 +507,8 @@ def source_spans(data: Data) -> tuple[dict, dict]:
     first, last = {}, {}
     pfirst, plast = {}, {}
     for ev in data.events:
+        if ev.get("event_type") in FARM_TYPES:
+            continue            # a farm waste release extends no sewage source's or operator's coverage
         sid = ev.get("source_id")
         t = when(ev)
         if t is None:
@@ -590,6 +592,8 @@ def gather(data: Data):
     # 2. notices versus verified reports, per discharger-month
     classes_by_source = defaultdict(set)
     for ev in data.events:
+        if ev.get("event_type") in FARM_TYPES:
+            continue
         c, _ = report_class(ev)
         if c:
             classes_by_source[family(ev)].add(c)

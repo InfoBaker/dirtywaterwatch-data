@@ -612,7 +612,8 @@ FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_
 
 # farm.water_reached and the raw flag every reader of a water answer sets (raw.reached_water): yes is True, no is
 # False; "not stated" leaves the flag absent. event() fills the flag from the block and refuses a record whose two
-# answers differ (a flag of "text", a water named in the text over a form's no, reads as yes).
+# answers differ. A farm record never carries the flag "text" (a water named in the words over a form's no): its
+# reader settles the words into the block's answer.
 FARM_REACHED_FLAG = {"yes": True, "no": False}
 
 
@@ -624,7 +625,6 @@ def farm_reached_flag(farm: dict, raw: dict):
     if "reached_water" not in (raw or {}) or said is None:
         return want
     have = raw["reached_water"]
-    have = True if have == "text" else have
     if have != want:
         raise ValueError(f"farm.water_reached {said!r} contradicts raw.reached_water {raw['reached_water']!r}")
     return want
@@ -709,6 +709,8 @@ def event(**f) -> dict:
     if not rec["event_id"]:
         raise ValueError("event needs event_id or source_id + source_record_id")
     rec["raw"] = strip_personal(rec["raw"] or {})
+    if rec["event_type"] == "farm_release" and rec["raw"].get("reached_water") == "text":
+        raise ValueError("a farm release carries no raw.reached_water \"text\": set farm.water_reached")
     if isinstance(rec.get("farm"), dict):
         flag = farm_reached_flag(rec["farm"], rec["raw"])      # raises on a contradiction
         if flag is not None and "reached_water" not in rec["raw"]:
