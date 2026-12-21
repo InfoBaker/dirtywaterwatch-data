@@ -20,7 +20,8 @@ Which facilities (data/reference/ia-focomp-facilities.json, scripts/ia_focomp_fa
   ones read longest ago first (a full pass about every five hours at the hourly refresh), and at most REPORT_BUDGET
   report pages: a report of a kept type it has not read, then an open report read more than REREAD_H hours ago (its
   end and gallons are often added later), then a report whose saved fields are of an older FIELDS_VERSION (see Saved
-  reads). The first pass reads reports listed from BACKFILL_FROM on.
+  reads); failed re-reads come first but take at most RETRY_SHARE of the budget, and the older-version reports keep at
+  least BACKLOG_SHARE of it. The first pass reads reports listed from BACKFILL_FROM on.
 
 Records (one per bypass report)
   - Kept: the report types naming a bypass or a sewer overflow (KEEP_TYPES); a report whose bypass type is "Basement
@@ -45,7 +46,9 @@ Records (one per bypass report)
   - Identity: source_record_id the Incoming Report ID; source_url the report's page. A report that leaves the facility
     page keeps its record (raw._unlisted_since). A report re-read later replaces its fields (raw._read_at) only when
     the page carries every control of the form (REQUIRED_INPUTS and the rest) and loses no readable date the earlier
-    read had; otherwise the earlier fields stay, the report is retried first next run, and the feed's health is false.
+    read had; otherwise the earlier fields stay, the report is retried with backoff (at most RETRY_SHARE of the report
+    budget, up to MAX_READ_FAILURES times, then listed in meta.not_reread with its saved fields), and the feed's health
+    is false while a retry is pending.
   Fields kept: the report's details, steps taken, receiving stream, incident location and address (house number
   included) and point are kept as the field office entered them; a request to remove a record is applied at export
   (export/removals.py), not here. The facility page's staff column and the report page's reporter and receiving staff
@@ -53,7 +56,8 @@ Records (one per bypass report)
   Saved reads: each report's saved fields carry FIELDS_VERSION. Fields saved before 2026-11-25 (no version) had their
   text scrubbed (house numbers, names, text withheld whole), their point rounded to 0.001 degree, and a place described
   as a private home stored with no point or street; such a report is read once more from its page, within
-  REPORT_BUDGET, after the new and due reports, so its fields become the page's own. The record id (the Incoming
+  REPORT_BUDGET, after the new and due reports but with BACKLOG_SHARE of the budget kept for them, so its fields
+  become the page's own. The record id (the Incoming
   Report ID) does not change.
 
 Run from pipeline/: python -m ingest.ia_dnr_focomp [--facility-budget N] [--report-budget N]
@@ -89,6 +93,12 @@ FACILITY_BUDGET = 20
 REPORT_BUDGET = 60
 FACILITY_INTERVAL_H = 5
 REREAD_H = 24
+# the report budget's queues (reports_to_read): failed re-reads take at most RETRY_SHARE of it, the reports saved under
+# an older FIELDS_VERSION keep at least BACKLOG_SHARE (one or more); a re-read that fails MAX_READ_FAILURES times keeps
+# its saved fields and is listed as not read again
+RETRY_SHARE = 0.25
+BACKLOG_SHARE = 1 / 6
+MAX_READ_FAILURES = 5
 # the version of the fields saved for each report (state reports[rid].fields_version): 2, the page's text and point as
 # the field office entered them; a report saved with none (version 1: scrubbed text, a point rounded to 0.001 degree, a
 # private home's point and street dropped) is read again once (reports_to_read)
@@ -371,28 +381,69 @@ def due_facilities(facs: list[dict], state: dict, at: str, budget: int) -> list[
     return due[:budget]
 
 
+def retry_wait_h(failures: int) -> float:
+    """Hours a failed re-read waits before it is tried again: 1, 2, 4, 8, then 24."""
+    return float(min(2 ** max(failures - 1, 0), 24))
+
+
+def note_failure(r: dict, at: str) -> None:
+    """A read of report r failed: its saved fields stay. A report read before is retried with backoff (retry_wait_h)
+    up to MAX_READ_FAILURES times; after that it keeps its saved fields, leaves the retry queue and is listed as not
+    read again (not_reread), so a page that keeps failing cannot hold the report budget."""
+    r["failures"] = int(r.get("failures") or 0) + 1
+    r["failed_at"] = at
+    if r.get("read_at") and r["failures"] >= MAX_READ_FAILURES:
+        r.pop("retry", None)
+        r["not_reread"] = at
+    else:
+        r["retry"] = True
+
+
+def note_success(r: dict) -> None:
+    for k in ("retry", "failures", "failed_at", "not_reread"):
+        r.pop(k, None)
+
+
 def reports_to_read(state: dict, at: str, budget: int) -> list[tuple[str, str]]:
-    """[(facility id, report id)]: a failed re-read first, then unread kept reports (newest listed first), then open
-    reports due a re-read, then reports whose saved fields are of an older FIELDS_VERSION (the longest unread first)."""
+    """[(facility id, report id)], at most budget, from four queues: failed re-reads whose backoff has passed (the
+    longest waiting first), unread kept reports (newest listed first), open reports due a re-read, and reports whose
+    saved fields are of an older FIELDS_VERSION (the longest unread first; a report past MAX_READ_FAILURES is left
+    out). Failed re-reads take at most RETRY_SHARE of the budget and the older-version backlog is kept at least
+    BACKLOG_SHARE (one or more), so neither failing pages nor steady new traffic can starve the other queues; slots a
+    queue leaves unused go to the others in the same order."""
     reps = state.get("reports", {})
     new, again, retry, old = [], [], [], []
     for rid, r in reps.items():
         if not KEEP_TYPES.search(r.get("label") or ""):
             continue
-        if r.get("retry") and r.get("read_at"):            # a re-read that failed: first in line (lessons 5)
-            retry.append((r["read_at"], r["fac"], rid))
+        if r.get("retry") and r.get("read_at"):            # a re-read that failed: retried after its backoff
+            if _hours_since(r.get("failed_at"), at) >= retry_wait_h(int(r.get("failures") or 1)):
+                retry.append((r.get("failed_at") or "", r["fac"], rid))
         elif not r.get("read_at"):
             if (r.get("listed") or "9999") >= BACKFILL_FROM:
                 new.append((r.get("listed") or "", r["fac"], rid))
         elif r.get("closed") != "Closed" and _hours_since(r["read_at"], at) >= REREAD_H:
             again.append((r["read_at"], r["fac"], rid))
-        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION and not r.get("not_reread"):
             old.append((r["read_at"], r["fac"], rid))
     new.sort(reverse=True)
     again.sort()
     retry.sort()
     old.sort()
-    return [(f, rid) for _, f, rid in retry + new + again + old][:budget]
+    budget = max(budget, 0)
+    retry_cap = max(1, int(budget * RETRY_SHARE)) if budget else 0
+    backlog_min = min(len(old), max(1, int(budget * BACKLOG_SHARE)) if budget >= 2 else 0)
+    take_retry = retry[:retry_cap]
+    fresh = new + again
+    take_fresh = fresh[:max(budget - len(take_retry) - backlog_min, 0)]
+    take_old = old[:max(budget - len(take_retry) - len(take_fresh), 0)]
+    # slots left over (a short queue) go to what is still waiting, in the same order
+    room = budget - len(take_retry) - len(take_fresh) - len(take_old)
+    extra_retry = retry[len(take_retry):][:max(room, 0)]
+    room -= len(extra_retry)
+    extra_fresh = fresh[len(take_fresh):][:max(room, 0)]
+    picked = take_retry + extra_retry + take_fresh + extra_fresh + take_old
+    return [(f, rid) for _, f, rid in picked][:budget]
 
 
 def fold_facility(state: dict, fac: dict, parsed: dict, at: str) -> None:
@@ -487,13 +538,13 @@ def main(argv=None) -> int:
             r = state["reports"][rid]
             check_against(fields, r.get("fields"))
             r.update(fields=fields, read_at=at, closed=fields["closed"], fields_version=FIELDS_VERSION)
-            r.pop("retry", None)
+            note_success(r)
             saved.append({"report_id": rid, "facility": fid, **fields})
             read_r += 1
         except (requests.RequestException, ValueError) as e:
             # the earlier fields stay; the report is read again first next run, and the feed is not healthy until then
             if rid in state.get("reports", {}):
-                state["reports"][rid]["retry"] = True
+                note_failure(state["reports"][rid], at)
             errors.append(f"report {rid}: {error_text(e)}")
     for rid, r in sorted((state.get("reports") or {}).items()):
         if r.get("retry") and not any(e.startswith(f"report {rid}:") for e in errors):
@@ -508,7 +559,8 @@ def main(argv=None) -> int:
     meta = {"registry_ids": [SOURCE_ID], "url": BASE, "facilities_listed": len(facs), "facilities_read": read_f,
             "reports_read": read_r, "reports_known": len(state.get("reports", {})),
             "basement_backups_not_records": dropped, "errors": errors[:20], "backfill_from": BACKFILL_FROM,
-            "cadence": f"{fb} facility pages and {rb} report pages a run, the oldest first"}
+            "cadence": f"{fb} facility pages and {rb} report pages a run, the oldest first",
+            "not_reread": sorted(rid for rid, r in (state.get("reports") or {}).items() if r.get("not_reread"))}
     if not ok:
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]), meta=meta)
         print(f"{SOURCE_ID}: FAILED {errors[:3]}", file=sys.stderr)

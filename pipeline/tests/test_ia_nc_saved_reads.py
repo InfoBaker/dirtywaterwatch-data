@@ -92,7 +92,73 @@ def test_focomp_old_reports_wait_behind_new_due_and_retried_ones():
               "fields": {"x": 1}},                                                  # not a kept type
     }
     assert [rid for _, rid in F.reports_to_read({"reports": reps}, at, 60)] == ["4", "2", "3", "5", "1"]
-    assert [rid for _, rid in F.reports_to_read({"reports": reps}, at, 3)] == ["4", "2", "3"]
+    # a budget of three: one failed re-read, one new report, and one slot kept for the older-version backlog
+    assert [rid for _, rid in F.reports_to_read({"reports": reps}, at, 3)] == ["4", "2", "5"]
+
+
+def _rep(rid: str, **kw) -> tuple[str, dict]:
+    return rid, {"fac": "a", "label": "Wet weather bypass", **kw}
+
+
+def test_focomp_failing_rereads_cannot_take_the_whole_budget():
+    at = "2026-12-21T12:00:00Z"
+    reps = dict(_rep(f"r{i:03}", read_at="2026-12-01T00:00:00Z", closed="Closed", fields={"x": 1},
+                     fields_version=F.FIELDS_VERSION, retry=True, failures=1, failed_at="2026-12-21T10:00:00Z")
+                for i in range(80))
+    reps.update(_rep(f"n{i:02}", listed="2026-12-20") for i in range(10))
+    got = [rid for _, rid in F.reports_to_read({"reports": reps}, at, 60)]
+    assert len(got) == 60 and {f"n{i:02}" for i in range(10)} <= set(got)
+    assert sum(rid.startswith("r") for rid in got) == 50                           # the rest of the budget, unused else
+    reps.update(_rep(f"m{i:03}", listed="2026-12-19") for i in range(100))
+    got = [rid for _, rid in F.reports_to_read({"reports": reps}, at, 60)]
+    assert sum(rid.startswith("r") for rid in got) == int(60 * F.RETRY_SHARE)       # retries capped
+    assert sum(not rid.startswith("r") for rid in got) == 60 - int(60 * F.RETRY_SHARE)
+
+
+def test_focomp_a_failed_reread_backs_off_and_stops_after_the_bound():
+    r = {"fac": "a", "label": "Wet weather bypass", "read_at": "2026-10-01T00:00:00Z", "closed": "Closed",
+         "fields": {"x": 1}}                                                        # an older-version backlog report
+    at = "2026-12-21T00:00:00Z"
+    for n in range(1, F.MAX_READ_FAILURES):
+        F.note_failure(r, at)
+        assert r["retry"] is True and r["failures"] == n and "not_reread" not in r
+        wait = F.retry_wait_h(n)
+        assert F.reports_to_read({"reports": {"1": r}}, at, 60) == []                 # not before its backoff
+        at = _later(at, wait)
+        assert F.reports_to_read({"reports": {"1": r}}, at, 60) == [("a", "1")]
+    F.note_failure(r, at)
+    assert "retry" not in r and r["not_reread"] == at and r["fields"] == {"x": 1}  # saved fields kept
+    assert F.reports_to_read({"reports": {"1": r}}, _later(at, 1000), 60) == []      # left out from now on
+    assert [F.retry_wait_h(n) for n in range(1, 8)] == [1, 2, 4, 8, 16, 24, 24]
+
+
+def _later(at: str, hours: float) -> str:
+    from datetime import datetime, timedelta
+    t = datetime.fromisoformat(at.replace("Z", "+00:00")) + timedelta(hours=hours)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_focomp_steady_new_reports_still_drain_the_backlog_to_zero():
+    """Each hourly run lists more new reports than the whole budget; the older-version backlog still shrinks every run
+    and reaches zero."""
+    at = "2026-12-21T00:00:00Z"
+    reps = dict(_rep(f"o{i:03}", read_at="2026-10-01T00:00:00Z", closed="Closed", fields={"x": 1})
+                for i in range(95))
+    state = {"reports": reps}
+    left, runs = 95, 0
+    while left:
+        runs += 1
+        reps.update(_rep(f"n{runs:03}-{i:02}", listed="2026-12-20") for i in range(70))
+        got = F.reports_to_read(state, at, F.REPORT_BUDGET)
+        assert len(got) == F.REPORT_BUDGET
+        olds = [rid for _, rid in got if rid.startswith("o")]
+        assert len(olds) == min(left, int(F.REPORT_BUDGET * F.BACKLOG_SHARE))
+        for _, rid in got:                                                         # every read succeeds
+            reps[rid].update(read_at=at, closed="Closed", fields={"x": 2}, fields_version=F.FIELDS_VERSION)
+        left -= len(olds)
+        at = _later(at, 1)
+        assert runs < 20
+    assert not [r for r in reps.values() if r.get("fields") and (r.get("fields_version") or 1) < F.FIELDS_VERSION]
 
 
 # ------------------------------------------------------------------ North Carolina bloom archive
@@ -111,14 +177,24 @@ def _nc_env(tmp_path, monkeypatch, calls):
     monkeypatch.setattr(B, "EVENTS_DIR", ev)
     monkeypatch.setattr(B, "save_raw", lambda *a, **k: None)
 
-    def query(sess, url, fields, oid, source):
+    answer = {"features": None, "count": None, "exceeded": False}
+
+    def query(sess, url, fields, oid, source, info=None):
         calls.append(url)
         if url == B.ARCHIVE_LAYER:
             if calls and isinstance(calls[0], Exception):
                 raise calls[0]
-            return _archive_features(True)
+            if info is not None:
+                info["exceeded_transfer_limit"] = answer["exceeded"]
+            return _archive_features(True) if answer["features"] is None else answer["features"]
         raise AssertionError("the current layer is read from --file here")
+
+    def layer_count(sess, url):
+        assert url == B.ARCHIVE_LAYER
+        return len(_archive_features(True)) if answer["count"] is None else answer["count"]
     monkeypatch.setattr(B, "query", query)
+    monkeypatch.setattr(B, "layer_count", layer_count)
+    _nc_env.answer = answer
     return ev
 
 
@@ -174,3 +250,72 @@ def test_nc_an_asked_backfill_that_fails_still_fails_the_run(tmp_path, monkeypat
     calls = [B.requests.ConnectionError("refused")]
     _nc_env(tmp_path, monkeypatch, calls)
     assert B.main(["--file", str(FIX / "nc_blooms_current.json"), *argv]) == 1
+
+
+def _incomplete(tmp_path, monkeypatch, **answer):
+    calls = []
+    ev = _nc_env(tmp_path, monkeypatch, calls)
+    _nc_env.answer.update(answer)
+    old = _save_old_archive(ev)
+    before = json.loads((ev / f"{B.ARCHIVE_ID}.json").read_text())
+    assert B.main(["--file", str(FIX / "nc_blooms_current.json")]) == 0            # the current layer's run stands
+    doc = json.loads((ev / f"{B.ARCHIVE_ID}.json").read_text())
+    assert doc["ok"] is False and doc["error"]
+    assert doc["records"] == before["records"] and set(old) == {r["event_id"] for r in doc["records"]}
+    assert "archive_version" not in doc["meta"]                                     # the old version stays
+    assert B.archive_due(ev / f"{B.ARCHIVE_ID}.json") is True                      # read again next run
+    _nc_env.answer.update(features=None, count=None, exceeded=False)
+    assert B.main(["--file", str(FIX / "nc_blooms_current.json")]) == 0             # the next run completes it
+    doc = json.loads((ev / f"{B.ARCHIVE_ID}.json").read_text())
+    assert doc["ok"] is True and doc["meta"]["archive_version"] == B.ARCHIVE_VERSION
+    assert {r["event_id"] for r in doc["records"]} == set(old)
+    return doc
+
+
+def test_nc_an_empty_archive_answer_keeps_the_saved_copy(tmp_path, monkeypatch):
+    _incomplete(tmp_path, monkeypatch, features=[])
+
+
+def test_nc_a_partial_archive_answer_keeps_the_saved_copy(tmp_path, monkeypatch):
+    _incomplete(tmp_path, monkeypatch, features=_archive_features(True)[:1])     # one of the three rows it counts
+
+
+def test_nc_an_answer_cut_at_the_transfer_limit_keeps_the_saved_copy(tmp_path, monkeypatch):
+    _incomplete(tmp_path, monkeypatch, exceeded=True)
+
+
+def test_nc_an_answer_with_far_fewer_reports_than_saved_keeps_the_saved_copy(tmp_path, monkeypatch):
+    # the layer's own count agrees with its short answer, but the saved archive holds more bloom reports
+    feats = [f for f in _archive_features(True) if f["attributes"].get("category") != "AlgalBloom"] + \
+        _archive_features(True)[:1]
+    _incomplete(tmp_path, monkeypatch, features=feats, count=len(feats))
+
+
+def test_nc_archive_shortfall():
+    assert B.archive_shortfall(0, 0, 0, False, 5)
+    assert B.archive_shortfall(1364, 900, 1364, True, 900)
+    assert B.archive_shortfall(1000, 700, 1364, False, 900)
+    assert B.archive_shortfall(1364, 500, 1364, False, 900)
+    assert B.archive_shortfall(1364, 900, 1364, False, 900) is None                 # complete
+    assert B.archive_shortfall(3, 2, None, False, 0) is None                        # a saved file, nothing saved yet
+
+
+def test_nc_query_reports_an_answer_cut_short(monkeypatch):
+    class R:
+        def __init__(self, d):
+            self.d = d
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.d
+    pages = [{"features": [{"attributes": {"OBJECTID": 1}}], "exceededTransferLimit": True},
+             {"features": [], "exceededTransferLimit": True}]
+    monkeypatch.setattr(B, "http_get", lambda url, **kw: R(pages.pop(0)))
+    monkeypatch.setattr(B, "save_raw", lambda *a, **k: None)
+    info = {}
+    assert len(B.query(B.requests.Session(), "u", [], "OBJECTID", "s", info=info)) == 1
+    assert info["exceeded_transfer_limit"] is True
+    monkeypatch.setattr(B, "http_get", lambda url, **kw: R({"count": 1364}))
+    assert B.layer_count(B.requests.Session(), "u") == 1364

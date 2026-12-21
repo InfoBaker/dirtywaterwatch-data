@@ -612,7 +612,7 @@ ROUND_POINT_STATES = {"MN"}
 # the permit) is the plant's location, not the overflow's, with no count of repeats (module docstring, Kentucky; review
 # 2026-11-08 P2-4): the point goes to raw.reported_point and the report is placed by the water it names or not at all
 PLANT_POINT_STATES = {"KY"}
-# Puerto Rico (module docstring; Astra PR review P1-4 and P1-6): its points as EPA's file gives them (ROUND_POINT_STATES,
+# Puerto Rico (module docstring, Points): its points as EPA's file gives them (ROUND_POINT_STATES,
 # as Minnesota's, changes nothing now); and a report's point taken as a plant's is never a
 # discharge point (pr_plant_point): a bypass (a diversion at the treatment plant), a description naming a treatment plant,
 # or a point within REPEATED_POINT_PLANT_M of the permit's plant point; it goes to raw.reported_point and the report is
@@ -971,7 +971,7 @@ STATE_PERSON_SCRUB = {"KY": ky_scrub_people}
 STATE_NAME_SCRUB = {"MN": mn_scrub_people}
 # Kentucky's form writes durations and computed volumes as bare numbers ('Cause/Duration of Incident: 2615', '290 MIN X
 # 50 GAL = 14500'), which the house-number scrub before 2026-11-25 took for addresses: a number after 'Duration of
-# Incident:' or '=' is set aside around scrub_free_text and put back (review 2026-11-08 P3-1); the text is unchanged
+# Incident:' or '=' is set aside around scrub_free_text and put back (module docstring, Kentucky); the text is unchanged
 KEEP_NUMBER_STATES = {"KY"}
 KEEP_NUMBER = re.compile(r"((?:Duration of Incident:|=)\s*)(-?[\d,]+(?:\.\d+)?)\b", re.I)
 
@@ -1158,7 +1158,7 @@ PR_PERSON = re.compile(r"\b(?:Sr|Sra|Srta|Ing|Lcdo|Lcda|Dra?|Don|Doña|Mr|Mrs|Ms
                        r"[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+(?:\s+(?:de\s+(?:la\s+)?)?[A-ZÁÉÍÓÚÑ][\wáéíóúñü'-]+){0,3}")
 
 
-# forms the earlier scrub looked for (Astra verify P1-4; none on the 2026-11-12 extract; not applied now): a house number
+# forms the earlier scrub looked for (none on the 2026-11-12 extract; not applied now): a house number
 # with a letter or a fraction ('123-A Calle Sol', '45 1/2 Calle Luna'), a name after 'contacto' or before a verb of
 # reporting ('Robin Ejemplo reportó'), a name after 'casa de', 'residencia de', 'home of'; a coordinate in the text
 PR_HOUSE_NUMBER = re.compile(r"(?:#\s*)?\b\d{1,6}(?:\s*-\s*[A-Za-z]\b|\s+\d/\d\b)")

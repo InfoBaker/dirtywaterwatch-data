@@ -2,9 +2,11 @@
 and points as the source gives them: scrub, scrub_sentences and home_place change nothing and are kept for their
 callers. A request to remove a record is applied at export (export/removals.py).
 
-The detectors below (ADDRESS_RE with _house, COORD_RE with _round_coord, the person and home patterns) are used only by
-ingest/identity_compat.ia_text, which rebuilds the text that record ids were made from before 2026-11-25 so that those
-ids stay the same (KEY ONLY): no published field passes through them.
+The detectors below (ADDRESS_RE with _house, COORD_RE with _round_coord, the person and home patterns) serve only to
+keep record ids as they were made before 2026-11-25 (KEY ONLY); no published field passes through them. Two callers use
+them: ingest/identity_compat.ia_text, which rebuilds the text those ids were made from, and
+ingest/ia_waterloo_sso.id_location, which reads HOME_RE and HOME_OF_RE to give a notice describing a home the empty
+location its id was made with.
 """
 from __future__ import annotations
 
