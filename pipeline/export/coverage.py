@@ -142,7 +142,7 @@ REFUSED = re.compile(r"\b403\b|forbidden", re.I)
 # state's own reports. They are counted in the published figures (records_12m, dated_share, the feeds), but the grade
 # and its sentence are worked out without them wherever a state or a water has other sewage reports in the window, so
 # a state whose operators publish dated reports keeps its grade (Ohio: 659 dated reports and about 2,400 monthly
-# figures in the 12 months to 2026-11-21 would otherwise read "Ohio publishes monthly totals, not dated reports").
+# figures in the 12 months to 2026-11-21 would otherwise read "Ohio publishes monthly totals and no dated reports").
 # Where they are the only reports, or the others are not dated reports, the grade counts them (P2-11).
 SUPPLEMENT_SOURCES = frozenset({"oh-echo-dmr-cso", "ky-echo-dmr-cso", "il-echo-dmr-cso", "tn-echo-dmr-cso",
                                 "ks-echo-dmr-cso", "ga-echo-dmr-cso", "ma-echo-dmr-cso-files"})
