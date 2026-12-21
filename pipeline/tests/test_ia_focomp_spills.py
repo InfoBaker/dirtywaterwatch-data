@@ -79,7 +79,7 @@ def test_a_named_creek_is_the_water_and_the_clause_is_quoted():
                                                 "amount entered into the Unnamed Tributary to Roberts Creek")
     assert r["started_at"] == "2026-11-10T08:00:00-06:00" and r["reported_at"] == "2026-11-10T11:15:00-06:00"
     assert r["time_precision"] == "minute" and r["raw"]["time_zone"] == "America/Chicago"
-    assert r["farm"]["animal"] == "not stated" and "animal_basis" not in r["farm"]
+    assert r["farm"]["animal"] == "swine"          # "hog confinement" in the statement
     assert r["source_url"] == "https://programs.iowadnr.gov/focomp/Detail/Spill?staffActionId=219092&stFacID=" + \
         r["raw"]["st_fac_id"]
 
@@ -266,6 +266,64 @@ def test_the_animal_by_fixed_words_in_the_material_party_and_site():
     assert S.animal_of("Manure", "Hog and Dairy Farms", None)[0] == "mixed"
     assert S.animal_of("Manure", "Double H Ag Services", "Hogan Pumping") == ("not stated", None)
     assert S.animal_of("Manure", "Swanson Customs", None) == ("not stated", None)
+
+
+@pytest.mark.parametrize("statement, animal, basis", [
+    # the live statements that printed "Animal: not stated" (staffActionId in the comment)
+    ("Rolled semi hauling liquid swine manure into road ditch.", "swine",
+     'the incident statement: "swine manure"'),                                                    # 219712
+    ("While hauling liquid hog manure, the driver of the tanker lost control.", "swine",
+     'the incident statement: "hog manure"'),                                                      # 219133
+    ("Approximately 4,000 gallons of confinement cattle manure released into the road ditch.", "cattle",
+     'the incident statement: "cattle manure"'),                                                   # 219397
+    ("approximately 1,500 gallons of liquid confinement dairy manure was discharged", "cattle",
+     'the incident statement: "dairy manure"'),                                                    # 219346
+    ("approximately 4,000 gallons of swine manure (nursery) was pumped out", "swine",
+     'the incident statement: "swine manure"'),                                                    # 218723
+    ("During land application activities at Landsgard Brothers (68531) hog confinement a manure release occurred.",
+     "swine", 'the incident statement: "hog confinement"'),                                        # 219092
+    ("A tanker of dairy finishing lagoon manure tipped", "cattle",
+     'the incident statement: "dairy finishing lagoon manure"'),                                   # three qualifiers
+    ("Liquid swine manure and dairy manure were spilled.", "mixed",
+     'the incident statement: "swine manure", "dairy manure"'),                                    # two animals
+    ("Swine feedlot manure entered the ditch.", "swine", 'the incident statement: "Swine feedlot manure"'),
+    # counter-examples: no animal from the statement
+    ("Manure stopped approximately 500' from the Turkey River.", "not stated", None),
+    ("Manure spilled on Hog Hollow Road near the bridge.", "not stated", None),
+    ("The tanker overturned on Dairy Lane.", "not stated", None),
+    ("Pumper Dan Farmer reported the spill; John Bull was driving.", "not stated", None),
+    ("Cattle were seen in the creek below the spill.", "not stated", None),
+    ("Dead fish were found in the creek.", "not stated", None),
+    ("The hog barn's neighbour called to report manure on the road.", "not stated", None),
+    ("Manure spilled at the corner of Pork Farm Road and 120th St.", "not stated", None),
+    ("A tanker of swine, liquid manure and diesel", "not stated", None),                       # another clause part
+    ("The swine liquid solid dry confinement manure", "not stated", None),                     # four words between
+])
+def test_the_animal_from_a_phrase_of_the_incident_statement(statement, animal, basis):
+    assert S.animal_of("Manure", None, None, [statement]) == (animal, basis)
+
+
+def test_the_statement_comes_after_the_material_and_before_the_names():
+    # the statement names one animal and the party's name another: the statement decides
+    assert S.animal_of("Manure", "Wemark Dairy", "Example Site", ["liquid hog manure spilled"]) == \
+        ("swine", 'the incident statement: "hog manure"')
+    # the material decides over the statement
+    assert S.animal_of("Poultry litter", None, None, ["liquid hog manure"]) == \
+        ("poultry", 'the material: "Poultry litter"')
+    # a statement with no phrase: a staff note, then the names, as before
+    assert S.animal_of("Manure", None, None, ["Manure spilled.", "The cattle feedlot was inspected."]) == \
+        ("cattle", 'a staff note: "cattle feedlot"')
+    assert S.animal_of("Manure", "Wemark Dairy", None, ["Cattle were seen in the creek."]) == \
+        ("cattle", 'the responsible party: "Wemark Dairy"')
+    # the statement decides over a later note naming another animal
+    assert S.animal_of("Manure", None, None, ["hog manure", "dairy manure"])[0] == "swine"
+    # the call with three arguments (another reader imports it) reads the material and the names only
+    assert S.animal_of("Manure", None, None) == ("not stated", None)
+
+
+def test_a_saved_page_takes_its_animal_from_the_statement():
+    r = rec("219092")      # "... Landsgard Brothers (68531) hog confinement a manure release occurred ..."
+    assert (r["farm"]["animal"], r["farm"]["animal_basis"]) == ("swine", 'the incident statement: "hog confinement"')
 
 
 # ---------------------------------------------------------------- the listing and the token flow

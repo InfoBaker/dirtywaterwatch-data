@@ -72,10 +72,12 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     a separate search, /focomp/Search/Complaints, not read here). material_as_written the line's material;
     quantity_as_written its quantity and unit as the page gives them ("1500.00 gal"); cause_as_written the incident
     statement; facility_as_written the name of the site the spill is tied to; fish_kill the page's Fish Kill box
-    (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words (ANIMAL_WORDS) in
-    the material, then the responsible party's name, then the site's name ("Wemark Dairy" -> cattle, "Iowa Select -
-    Union Sow" -> swine, "Poultry litter" -> poultry); words of two animals -> mixed; none -> "not stated". The
-    narrative is not read for the animal.
+    (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words, never a model
+    (animal_of): ANIMAL_WORDS in the material ("Poultry litter" -> poultry), then ANIMAL_PHRASE in the incident
+    statement and then the staff notes (an animal word that qualifies the waste or the operation: "liquid swine
+    manure", "hog confinement"), then ANIMAL_WORDS in the responsible party's name, then in the site's name ("Wemark
+    Dairy" -> cattle, "Iowa Select - Union Sow" -> swine); words of two animals in the deciding source -> mixed;
+    none -> "not stated".
   - Responsible party (company or person), the reporter (name, company, title, telephone, e-mail), the staff who
     received and handled it, the staff notes with their dates and senders: in raw, as the page gives them.
 
@@ -228,11 +230,26 @@ UNIT_WORDS = {"gal": ("gallon", "gallons"), "lbs": ("pound", "pounds"), "ton": (
               "qt": ("quart", "quarts")}
 
 # ---------------------------------------------------------------- the animal, by fixed words
-ANIMAL_WORDS = {
-    "cattle": re.compile(r"\b(?:dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?)\b", re.I),
-    "swine": re.compile(r"\b(?:hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher)\b", re.I),
-    "poultry": re.compile(r"\b(?:poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?)\b", re.I),
+_ANIMAL_ALT = {
+    "cattle": r"dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?",
+    "swine": r"hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher",
+    "poultry": r"poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?",
 }
+ANIMAL_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _ANIMAL_ALT.items()}
+# the animal in the incident statement or a staff note: an animal word that qualifies the waste or the operation in
+# the same clause ("liquid swine manure", "confinement cattle manure", "liquid confinement dairy manure", "swine
+# manure (nursery)", "hog confinement"): the animal word, then at most three qualifying words (ANIMAL_QUALIFIER), then
+# a waste word; or the animal word directly before an operation word. Never an animal word that names a place ("Turkey
+# River", "Hog Hollow Road", "Dairy Lane"), a person, or animals seen ("cattle were seen in the creek"); an operation
+# word in the possessive names a neighbour of the release, not its source ("the hog barn's neighbour called")
+ANIMAL_QUALIFIER = (r"(?:liquid|solid|dry|semi-?solid|wet|raw|fresh|stockpiled|stacked|bedded|bedding|confinement|"
+                    r"confined|nursery|finishing|finisher|farrowing|gestation|wean\w*|feeder|feedlot|open\s+lot|lot|"
+                    r"deep\s+pit|pit|lagoon|basin|barn|yard|layer|turkey|dairy|beef|swine|hog)")
+ANIMAL_WASTE = r"(?:manure|litter|slurry|effluent|waste(?:water)?)"
+ANIMAL_OPERATION = (r"(?:confinements?|barns?|buildings?|facilit(?:y|ies)|feedlots?|operations?|sites?|units?|"
+                    r"farms?)(?!['’]s?\b)(?!\s+(?:Road|Rd|Lane|Ln|Avenue|Ave|Street|St|Drive|Dr|Trail|Blvd)\b)")
+ANIMAL_PHRASE = {a: re.compile(rf"\b(?:{alt})\b(?:(?:\s+{ANIMAL_QUALIFIER}\b){{0,3}}\s+{ANIMAL_WASTE}\b|"
+                               rf"\s+{ANIMAL_OPERATION}\b)", re.I) for a, alt in _ANIMAL_ALT.items()}
 
 # ---------------------------------------------------------------- water reached, by fixed words
 # the kinds of water and their spellings in field notes, kept as the source wrote them in the quoted words
@@ -591,10 +608,49 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
     return {"answer": "not stated", "words": None, "waterbody_text": None}
 
 
-def animal_of(material: str | None, party: str | None, facility: str | None) -> tuple[str, str | None]:
-    """(animal, basis) by ANIMAL_WORDS in the material, then the responsible party's name, then the site's name: the
-    first of them that names an animal decides; two animals in it -> mixed; none -> ("not stated", None)."""
-    for label, text in (("the material", material), ("the responsible party", party), ("the site's name", facility)):
+def animal_phrases(text: str | None) -> list[tuple[str, str]]:
+    """[(animal, phrase)] of ANIMAL_PHRASE in a text, in order: "liquid swine manure" -> ("swine", "swine manure").
+    A phrase that starts inside another's is part of it ("swine feedlot manure" is swine, never cattle too)."""
+    found = sorted((m.start(), m.end(), a, m.group(0)) for a, rx in ANIMAL_PHRASE.items()
+                   for m in rx.finditer(str(text or "")))
+    out, end = [], -1
+    for s, e, a, words in found:
+        if s < end:
+            continue
+        out.append((a, re.sub(r"\s+", " ", words)))
+        end = e
+    return out
+
+
+def animal_of(material: str | None, party: str | None, facility: str | None,
+              texts: list[str] | None = None) -> tuple[str, str | None]:
+    """(animal, basis) by fixed words, never a model, from four sources in order; the first that names an animal
+    decides, words of two animals in it -> mixed, none -> ("not stated", None):
+      1. the material, by ANIMAL_WORDS ("Poultry litter" -> poultry);
+      2. the page's texts (texts: the incident statement, then each staff note in the page's order), by ANIMAL_PHRASE:
+         an animal word that qualifies the waste or the operation in its clause ("liquid swine manure" [219712],
+         "liquid hog manure" [219133], "confinement cattle manure" [219397], "liquid confinement dairy manure"
+         [219346], "swine manure (nursery)" [218723], "hog confinement" [219092]); the statement first, then the
+         first note that names one. Counter-examples, no animal from the text: "about 500' from the Turkey River", "Hog
+         Hollow Road", "Dairy Lane", "cattle were seen in the creek", "dead fish", "the hog barn's neighbour called"
+         (an operation in the possessive is the neighbour's, not the release's source);
+      3. the responsible party's name, by ANIMAL_WORDS ("Wemark Dairy" -> cattle);
+      4. the site's name, by ANIMAL_WORDS ("Iowa Select - Union Sow" -> swine).
+    A statement that names one animal beside a party name that names another: the statement decides (it describes the
+    waste released; a party's name describes the business). texts is optional, so a call with three arguments reads
+    the material and the names only. The basis names the source and quotes its words: 'the material: "Manure"',
+    'the incident statement: "swine manure"', 'a staff note: "hog confinement"'."""
+    material_found = [a for a, rx in ANIMAL_WORDS.items() if material and rx.search(material)]
+    if material_found:
+        return ("mixed" if len(material_found) > 1 else material_found[0]), f'the material: "{material}"'
+    for i, text in enumerate(texts or []):
+        found = animal_phrases(text)
+        if found:
+            animals = list(dict.fromkeys(a for a, _ in found))
+            quoted = ", ".join(f'"{w}"' for w in dict.fromkeys(w for _, w in found))
+            label = "the incident statement" if i == 0 else "a staff note"
+            return ("mixed" if len(animals) > 1 else animals[0]), f"{label}: {quoted}"
+    for label, text in (("the responsible party", party), ("the site's name", facility)):
         if not text:
             continue
         found = [a for a, rx in ANIMAL_WORDS.items() if rx.search(text)]
@@ -861,7 +917,7 @@ def make_record(f: dict, row: dict, at: str) -> dict | None:
     site = f.get("site") or {}
     facility = site.get("name")
     names = "; ".join(dict.fromkeys(m.get("name") for m in lines if m.get("name")))
-    animal, basis = animal_of(names, party, facility)
+    animal, basis = animal_of(names, party, facility, texts)
     farm = {"record_kind": "agency_record", "material_as_written": names, "animal": animal,
             "water_reached": w["answer"], "fish_kill": bool(f.get("fish_kill"))}
     if basis:
