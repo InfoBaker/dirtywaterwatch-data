@@ -8,6 +8,7 @@ open spill, a fish kill, an anonymous report). Run from pipeline/: python -m pyt
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -407,17 +408,22 @@ def test_the_queue_order_and_shares():
     assert len(S.spills_to_read(_state(), AT, 200)) == 55 and S.spills_to_read(_state(), AT, 0) == []
 
 
-def test_the_budget_takes_what_the_bypass_reader_left_this_hour(tmp_path):
-    f = tmp_path / "bypass.json"
-    f.write_text(json.dumps({"fetched_at": "2026-12-21T14:40:00Z", "meta": {"reports_read": 0}}))
-    # while the history is unread: 30 pages, with or without the bypass reader's leftovers
-    assert S.page_budget(AT, f, state=_state()) == (30, 0) == (S.PAGE_BUDGET, 0)
-    assert S.page_budget(AT, f, state={"spills": {"1": {"read_at": AT}, "2": {"unread_failing": AT}}})[0] > 30
-    f.write_text(json.dumps({"fetched_at": "2026-12-21T14:40:00Z", "meta": {"reports_read": 12}}))
-    assert S.page_budget(AT, f) == (S.PAGE_BUDGET + F.REPORT_BUDGET - 12, F.REPORT_BUDGET - 12)
-    f.write_text(json.dumps({"fetched_at": "2026-12-21T11:00:00Z", "meta": {"reports_read": 0}}))   # an older run
-    assert S.page_budget(AT, f) == (S.PAGE_BUDGET, 0)
-    assert S.page_budget(AT, tmp_path / "none.json") == (S.PAGE_BUDGET, 0)
+def test_never_more_than_30_pages_a_run_whatever_the_queue_holds(tmp_path, monkeypatch):
+    assert S.page_budget() == S.PAGE_BUDGET == 30
+    # an unread page that keeps failing, a read history, a large queue: 30 pages at most
+    state = _state(200)
+    state["spills"]["1"] = {"row": {"received": "2010-01-01"}, "unread_failing": "2026-12-01T00:00:00Z", "failures": 5,
+                            "failed_at": "2026-12-01T00:00:00Z"}
+    (tmp_path / "state.json").write_text(json.dumps(state))
+    asked = []
+    monkeypatch.setattr(S, "spills_to_read", lambda st, at, budget: asked.append(budget) or [])
+    monkeypatch.setattr(S, "listing", lambda *a, **k: ([], 0))
+    args = ["--at", AT, "--state", str(tmp_path / "state.json"), "--out", str(tmp_path / "events.json"),
+            "--raw-dir", str(tmp_path / "raw")]
+    S.main(args)
+    S.main(args + ["--budget", "90"])
+    S.main(args + ["--budget", "12"])
+    assert asked == [30, 30, 12]
 
 
 def test_a_changed_listing_row_marks_a_reread_and_a_whole_listing_marks_the_unlisted():
@@ -472,7 +478,7 @@ def test_a_listing_with_attributes_reads_and_one_missing_its_body_or_rows_fails(
     assert len(S.parse_listing(text.replace("<tbody>", '<tbody class="rows">').replace("<thead>", '<thead class="h">'))) == 34
     with pytest.raises(ValueError, match="no table body"):
         S.parse_listing(text.replace("<tbody>", "<tb>"))
-    extra = text.replace("</table>", '<a href="/focomp/Detail/Spill?staffActionId=999999">View</a></table>', 1)
+    extra = text.replace("</table>", '</table><a href="/focomp/Detail/Spill?staffActionId=999999">View</a>', 1)
     with pytest.raises(ValueError, match="links 35 spills"):
         S.parse_listing(extra)
     broken = tmp_path / "broken.html"
@@ -538,3 +544,225 @@ def test_a_discovery_after_the_receipt_is_kept_as_given():
     f = S.parse_spill(page("219092"))
     r = S.make_record(dict(f, discovered_date="11/12/2026", discovered_time="09:00"), {"sid": "219092"}, AT)
     assert r["started_at"] == "2026-11-12T09:00:00-06:00" and r["reported_at"] == "2026-11-10T11:15:00-06:00"
+
+
+# ---------------------------------------------------------------- the water rules, clause by clause (rules 1 to 9)
+
+@pytest.mark.parametrize("text,answer,water", [
+    # rule 1: a denial covers its own clause; an entry in another clause is yes for that water
+    ("Manure did not enter Mud Creek and instead reached Bear Creek.", "yes", "Bear Creek"),
+    ("No fish kill was observed and manure reached Bear Creek.", "yes", "Bear Creek"),
+    ("There was no impact to wells and manure entered Bear Creek.", "yes", "Bear Creek"),
+    ("Manure did not reach Mud Creek but entered Bear Creek", "yes", "Bear Creek"),
+    ("No fish kill, but manure reached Bear Creek", "yes", "Bear Creek"),
+    ("Manure entered Bear Creek and no fish kill was observed.", "yes", "Bear Creek"),
+    ("No manure entered the ditch and reached the creek.", "no", None),        # one clause: its "no" holds for both
+    # rule 2: a plain denial, or stopped short of or prevented from entering; never what was or was not observed
+    ("No surface waters were observed to be impacted.", "not stated", None),
+    ("No manure was found in Bear Creek.", "not stated", None),
+    ("Manure was stopped short of Bear Creek.", "no", None),
+    ("Staff prevented manure from entering Bear Creek.", "no", None),
+    ("Bear Creek was not impacted.", "no", None),
+    ("They damned the ditch to prevent manure from entering a dry creek nearby", "not stated", None),       # 206110
+    ("No waters were impacted. Manure may have entered the creek.", "not stated", None),
+    # rule 3: a hedge makes its clause not stated
+    ("Manure cannot be ruled out as having entered Bear Creek.", "not stated", "Bear Creek"),
+    ("It appears manure reached Bear Creek.", "not stated", "Bear Creek"),
+    ("Manure may not have reached Bear Creek", "not stated", None),
+    ("Manure did not reach Mud Creek. It may have reached Bear Creek.", "not stated", "Bear Creek"),
+    ("Pond was likley impacted, but not confirmed.", "not stated", None),                                  # 193280
+    ("An unknown amount entered Coon Creek directly", "yes", "Coon Creek"),                                # 168125
+    ("On May 5 manure entered Bear Creek.", "yes", "Bear Creek"),
+    # rule 4: another material named as what entered
+    ("The diesel spill entered Bear Creek. Manure was contained on land.", "not stated", None),
+    ("Manure was contained on land and diesel entered Bear Creek.", "not stated", None),
+    ("Diesel entered Bear Creek. Manure was contained on land.", "not stated", None),
+    ("Manure tanker leaked diesel into the creek", "not stated", None),
+    ("Diesel and manure entered Bear Creek", "yes", "Bear Creek"),
+    # rule 5: a conduit the record says leads to a named water
+    ("Manure entered the road ditch which drains into Bear Creek.", "yes", "Bear Creek"),
+    ("Manure entered the ditch. The ditch drains to Bear Creek.", "yes", "Bear Creek"),
+    ("Manure entered the road ditch.", "not stated", None),
+    ("The ditch drains into Bear Creek.", "not stated", None),
+    ("No waters of the state were impacted; however, manure reached the ditch which flows to Bear Creek.",
+     "not stated", "Bear Creek"),
+    # rule 6: a tributary is a water of its own
+    ("Manure entered a tributary of Bear Creek. Manure did not reach Bear Creek.", "yes", "tributary of Bear Creek"),
+    # rule 7: tense and spellings, kept as written
+    ("Manure reaches Bear Creek through the tile line.", "yes", "Bear Creek"),
+    ("Manure enters Bear Creek at the tile outlet.", "yes", "Bear Creek"),
+    ("Manure reached Bear Creeek.", "yes", "Bear Creeek"),
+    ("Manure entered a tribuary of Bear Creek.", "yes", "tribuary of Bear Creek"),
+    ("Manure did not reach Bear Creeek.", "no", None),
+    # rule 8: two waters, one denied: yes for the other; a denial that may be of the water entered: not stated
+    ("Manure entered Mud Creek and Bear Creek. Manure did not reach Mud Creek.", "yes", "Bear Creek"),
+    ("Manure entered Bear Creek. Manure did not reach Bear Creeek.", "not stated", None),
+    ("Manure entered the creek. Manure did not reach Bear Creek.", "not stated", None),
+    ("Bear Creek was not impacted. Mud Creek was impacted.", "yes", "Mud Creek"),
+    ("Manure did not reach the creek, however some entered the pond.", "yes", None),
+    # other entries and non-entries
+    ("Manure was found in Bear Creek.", "yes", "Bear Creek"),
+    ("Dead fish were found in Bear Creek.", "not stated", None),
+    ("Manure in the ditch flowed into Bear Creek.", "yes", "Bear Creek"),
+    ("Manure ran into the field next to Bear Creek.", "not stated", None),
+])
+def test_water_rules_clause_by_clause(text, answer, water):
+    w = S.water_reached([], [text])
+    assert (w["answer"], w["waterbody_text"]) == (answer, water), w
+
+
+def test_water_rules_on_real_pages_sentences():
+    # 183825: a release into the storm drains, which drain into Linn Creek (rule 5, two sentences quoted)
+    w = S.water_reached([], ["(06/05/2023) While washing/cleaning out the pens in the hog barn on site, a pump failure "
+                             "occurred from 3:00 am to 7:00 am, which caused a release of up to 2,000-gallons of a "
+                             "water/manure mixture in to the storm drains on the north side of Marion Street, north of "
+                             "the facility. The storm drains into Linn Creek, to the southeast.",
+                             "JBS was instructed to flush the storm drains along Marion Street that  drain to Linn "
+                             "Creek and capture the water."])
+    assert (w["answer"], w["waterbody_text"]) == ("yes", "Linn Creek")
+    assert w["words"].endswith("north of the facility. The storm drains into Linn Creek, to the southeast")
+    # 218711: the medium decides; the ravine that leads to a tributary names it (rule 5)
+    w = S.water_reached([{"medium": "Surface Water", "farm": True}],
+                        ["An estimated 6500 gallons of manure was then released into a small ravine that then leads to "
+                         "a tributary to Pee Dee Creek."])
+    assert (w["answer"], w["waterbody_text"]) == ("yes", "tributary to Pee Dee Creek")
+    # 192932: a question whether any reached the river beside a finding that none did: not stated (rule 2)
+    w = S.water_reached([], ["It was determined that none of the floodwater from the facility made its way to a water "
+                             "of the state.", "Brett Pickar was asked to follow the path of contaminated floodwaters "
+                             "and determine if any was reaching the Des Moines River."])
+    assert (w["answer"], w["waterbody_text"]) == ("not stated", "Des Moines River")
+    # 200400: a dam stopped the flow twenty feet from the creek: a distance, not stated
+    w = S.water_reached([], ["A dam was placed, effectively stopping the flow, approximately twenty feet from the "
+                             "creek."])
+    assert w["answer"] == "not stated"
+    # 213088, 219133, 210799: the 2026 denials, each in its own clause
+    for text in ("No water was impacted, and they got lucky because the two culverts where the manure stopped flowing "
+                 "are essentially plugged, berming up the product.",
+                 "Approximately 1/2 of the manure was spilled into the field edge and road ditch. No tile intakes in "
+                 "the area and no waters of the state impacted.",
+                 "No manure entered a water of the state and no tile intakes were present."):
+        assert S.water_reached([], [text])["answer"] == "no", text
+    # 219092: the "and" that opens "an unknown amount entered" is a clause; the whole sentence is quoted
+    w = S.water_reached([], ["Manure ran from the facility grounds into a road ditch and an unknown amount entered into "
+                             "the Unnamed Tributary to Roberts Creek."])
+    assert (w["answer"], w["waterbody_text"]) == ("yes", "Unnamed Tributary to Roberts Creek")
+    assert S.parts("Manure entered Mud Creek and Bear Creek") == ["Manure entered Mud Creek and Bear Creek"]
+    assert S.parts("Manure did not enter Mud Creek and instead reached Bear Creek") == \
+        ["Manure did not enter Mud Creek", "reached Bear Creek"]
+
+
+def test_the_saved_2026_pages_keep_their_answers():
+    """The fixtures among the 34 spills of 2026: each answer as read by hand."""
+    assert rec("212039")["farm"]["water_reached"] == "yes"
+    assert rec("210370")["farm"]["water_reached"] == "no"
+    assert (rec("219092")["farm"]["water_reached"], rec("219092")["waterbody_text"]) == \
+        ("yes", "Unnamed Tributary to Roberts Creek")
+    assert (rec("219194")["farm"]["water_reached"], rec("219194")["waterbody_text"]) == ("not stated", "Richland Creek")
+    assert rec("218352")["farm"]["water_reached"] == "not stated"
+
+
+# ---------------------------------------------------------------- failed reads, redirects, health
+
+def test_a_note_or_material_control_without_its_value_is_a_failed_read(tmp_path):
+    text = page("218352")
+    note = re.search(r'<input[^>]*name="ActionComments\[0\]\.Note"[^>]*>', text).group(0)
+    with pytest.raises(ValueError, match="partial read"):
+        S.parse_spill(text.replace(note, note.replace(' value="', ' data-note="')))
+    qty = re.search(r'<input[^>]*name="Materials\[0\]\.Quantity"[^>]*>', text).group(0)
+    with pytest.raises(ValueError, match="partial read"):
+        S.parse_spill(text.replace(qty, qty.replace(' value="', ' data-value="')))
+    sel = re.search(r'(<select name="Materials\[0\]\.MediumTypeID"[^>]*>)(.*?)(</select>)', text, re.S)
+    with pytest.raises(ValueError, match="partial read"):
+        S.parse_spill(text.replace(sel.group(0), sel.group(1) + sel.group(3)))
+    run(tmp_path, "218352")
+    bad = tmp_path / "bad.html"
+    bad.write_text(text.replace(note, note.replace(' value="', ' data-note="')), encoding="utf-8")
+    code, out, state = run(tmp_path, extra=["--spill-file", f"218352={bad}"])
+    r = next(r for r in out["records"] if r["source_record_id"] == "218352")
+    assert all(n["note"] for n in r["raw"]["notes_dated"]) and len(r["raw"]["notes_dated"]) == 6
+    assert out["ok"] is False and out["meta"]["pages_failed"] == 1
+
+
+def test_a_cut_or_short_listing_is_a_failed_read_that_marks_nothing_unlisted(tmp_path):
+    text = (FIX / "search-manure-2026.html").read_text(encoding="utf-8")
+    cut = text[:text.index("<tbody>") + len("<tbody>")]
+    with pytest.raises(ValueError, match="not complete"):
+        S.parse_listing(cut)
+    with pytest.raises(ValueError, match="not complete"):
+        S.parse_listing(text.replace("</tbody>", ""))
+    run(tmp_path, "219092")                                       # 40 spills saved, 34 of them manure
+    cut_file = tmp_path / "cut.html"
+    cut_file.write_text(cut, encoding="utf-8")
+    code, out, state = run(tmp_path, listing=(), extra=["--listing-file", f"{S.MANURE}={cut_file}",
+                                                        "--listing-file", f"{S.POULTRY_LITTER}={FIX / 'search-poultry.html'}"])
+    assert out["meta"]["listing_failed"] is True and out["ok"] is False
+    assert not any(r.get("unlisted_since") for r in state["spills"].values())
+    # a whole, well-formed listing that holds fewer than half the saved spills: failed, nothing marked unlisted
+    rows = S.parse_listing(text)
+    few = re.sub(r"<tr\b(?:(?!</tr>).)*staffActionId=(?:218|219)\d{3}(?:(?!</tr>).)*</tr>",
+                 "", text, flags=re.S)
+    assert len(S.parse_listing(few)) * 2 < len(rows)
+    few_file = tmp_path / "few.html"
+    few_file.write_text(few, encoding="utf-8")
+    saved = json.loads((tmp_path / "state.json").read_text())
+    saved.pop("listing")                                          # the whole listing is due: unlisted would be marked
+    (tmp_path / "state.json").write_text(json.dumps(saved))
+    code, out, state = run(tmp_path, listing=(), extra=["--listing-file", f"{S.MANURE}={few_file}",
+                                                        "--listing-file", f"{S.POULTRY_LITTER}={FIX / 'search-poultry.html'}"])
+    assert out["meta"]["listing"] == "whole" and out["meta"]["listing_failed"] is True
+    assert "lists 19 spills where 40 are saved" in out["error"]
+    assert not any(r.get("unlisted_since") for r in state["spills"].values())
+    with pytest.raises(ValueError, match="short answer"):
+        S.check_listing_size(state, [], None, {S.MANURE})
+    S.check_listing_size(state, rows[:17], None, {S.MANURE})        # half of the 34 manure spills is enough
+    S.check_listing_size(state, [], "2027-01-01", {S.MANURE})       # none saved for that search
+
+
+class RedirectSession(Session):
+    """The search page for the GET; each POST answers a redirect hop first, then the recorded answer."""
+    def __init__(self, answers, hops):
+        super().__init__(answers)
+        self.hops = hops
+
+    def _hop(self, url, n):
+        r = self._resp(url, "")
+        r.status_code, r.headers["location"] = 302, f"/focomp/Search/SpillSearch?hop={n}"
+        return r
+
+    def post(self, url, data=None, headers=None, **kw):
+        self.calls.append(("POST", url, data, headers))
+        self.last = data["MaterialId"]
+        return self._hop(url, 1) if self.hops else self._resp(url, self.answers[data["MaterialId"]])
+
+    def get(self, url, **kw):
+        if "hop=" not in url:
+            return super().get(url, **kw)
+        self.calls.append(("GET", url, None, kw.get("headers")))
+        n = int(url.rsplit("=", 1)[1])
+        return self._hop(url, n + 1) if n < self.hops else self._resp(url, self.answers[self.last])
+
+
+def test_every_redirect_hop_of_a_listing_post_is_counted(monkeypatch):
+    monkeypatch.setattr(S, "http_get", lambda url, get=None, request_budget=None, **kw: get(url, **kw))
+    answers = {S.MANURE: (FIX / "search-manure-2026.html").read_text(encoding="utf-8"),
+               S.POULTRY_LITTER: (FIX / "search-poultry.html").read_text(encoding="utf-8")}
+    counter = S.Requests(None)
+    rows, n = S.listing(RedirectSession(answers, 1), list(S.MATERIALS), "01/01/2026", counter)
+    assert len(rows) == 40 and n == counter.made == 5               # GET, and POST + one hop for each material
+    counter = S.Requests(None)
+    with pytest.raises(requests.TooManyRedirects):
+        S.listing(RedirectSession(answers, S.MAX_REDIRECTS + 1), [S.MANURE], None, counter)
+    assert counter.made == 2 + S.MAX_REDIRECTS                      # every hop sent is counted, the failed read too
+
+
+def test_a_page_that_keeps_failing_keeps_the_feed_marked_until_it_is_read(tmp_path):
+    run(tmp_path, "219092")
+    state = json.loads((tmp_path / "state.json").read_text())
+    state["spills"]["219194"].update(unread_failing="2026-12-20T00:00:00Z", failures=5,
+                                     failed_at="2026-12-20T00:00:00Z")
+    (tmp_path / "state.json").write_text(json.dumps(state))
+    code, out, state = run(tmp_path)                              # within its week: not tried, still marked
+    assert out["ok"] is False and any(e.startswith("spill 219194:") for e in out["meta"]["errors"])
+    assert out["meta"]["unread_failing"] == ["219194"]
+    code, out, state = run(tmp_path, "219194")                    # read at last: the mark goes
+    assert out["ok"] is True and "unread_failing" not in state["spills"]["219194"]
