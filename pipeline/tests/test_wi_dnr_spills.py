@@ -293,6 +293,7 @@ def test_times_from_the_page_and_from_the_file(bulk):
     f = rec(bulk, "600046", with_page=False)              # the file writes the date at midnight: a day
     assert f["started_at"] == "2026-08-11T00:00:00-05:00" and f["time_precision"] == "day"
     assert f["raw"]["fields_from"]["started_at"] == "file"
+    assert (r["raw"]["started_basis"], f["raw"]["started_basis"]) == ("occurred", "occurred")
 
 
 def test_an_activity_with_no_spilldetails_row(bulk):
@@ -353,6 +354,7 @@ def test_an_open_row_is_a_record_with_no_point_no_water_and_its_county():
     assert r["event_id"] == "wi-dnr-open-spills-manure:20260507NO03-1" and r["status"] == "unknown"
     assert r["started_at"] == "2026-05-07T00:00:00-05:00" and r["time_precision"] == "day" and r["reported_at"] is None
     assert r["lat"] is None and r["waterbody_text"] is None and r["volume_gal"] is None
+    assert r["raw"]["started_basis"] == "incident"                       # the open list's Incident Date
     assert r["raw"]["county"] == "Barron County" and r["raw"]["municipality"] == "MAPLE GROVE, TOWNSHIP OF"
     assert r["farm"] == {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "not stated",
                          "water_reached": "not stated", "cause_as_written": "Equipment Failure"}

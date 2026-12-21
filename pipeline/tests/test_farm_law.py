@@ -173,10 +173,11 @@ SOURCE_IDS = {m.group(1) for p in (DATA_DIR / "sources").glob("*.yaml")
               for m in [re.search(r"^id:\s*\"?([^\"\n]+?)\"?\s*$", p.read_text(encoding="utf-8"), re.M)] if m}
 
 
-def test_iowa_and_wisconsin_name_the_readers_the_site_runs_and_no_other_entry_names_one():
+def test_iowa_wisconsin_and_missouri_name_the_readers_the_site_runs_and_no_other_entry_names_one():
     assert LAW["IA"]["read_by_site"] == ["ia-dnr-focomp-spills"]
     assert LAW["WI"]["read_by_site"] == ["wi-dnr-brrts-manure-spills", "wi-dnr-open-spills-manure"]
-    assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI"}
+    assert LAW["MO"]["read_by_site"] == ["mo-dnr-merlin-animal-waste"]
+    assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO"}
 
 
 @pytest.mark.parametrize("st", LIVE)

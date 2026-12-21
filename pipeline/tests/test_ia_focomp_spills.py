@@ -81,6 +81,7 @@ def test_a_named_creek_is_the_water_and_the_clause_is_quoted():
                                                 "amount entered into the Unnamed Tributary to Roberts Creek")
     assert r["started_at"] == "2026-11-10T08:00:00-06:00" and r["reported_at"] == "2026-11-10T11:15:00-06:00"
     assert r["time_precision"] == "minute" and r["raw"]["time_zone"] == "America/Chicago"
+    assert r["raw"]["started_basis"] == "discovered"
     assert r["farm"]["animal"] == "swine"          # "hog confinement" in the statement
     assert r["source_url"] == "https://programs.iowadnr.gov/focomp/Detail/Spill?staffActionId=219092&stFacID=" + \
         r["raw"]["st_fac_id"]
