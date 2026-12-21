@@ -1,0 +1,30 @@
+raw_fields: {reporter_contact: [reporter, responsible, responsible_party, received_by, assigned_to, notes_dated.sender], customer_identifier: [], description: [narrative, staff_notes, notes_dated.note]}
+id: "ia-dnr-focomp-spills"
+name: "Iowa DNR Field Office Compliance: spill records of manure and poultry litter"
+url: "https://programs.iowadnr.gov/focomp/Search/Spills"
+homepage: "https://programs.iowadnr.gov/focomp/"
+kind: "html"
+level: "state"
+# Read by ingest/ia_dnr_focomp_spills.py: the spill search (one GET for the session token, one POST per material:
+#   Manure 3869 and Poultry litter 4148; the whole history at most once in 20 hours, else the last 120 days), then each
+#   spill's page (/focomp/Detail/Spill?staffActionId=..&stFacID=..): received and discovered date and time, the spill's
+#   point, PLSS place and HUC-12, each material line with its medium (Land, Surface Water, Groundwater), quantity and
+#   unit, the incident statement, the dated staff notes, the case state (Open or Closed), the Fish Kill, Transportation
+#   and Continuous Release boxes, the responsible party, the reporter and the staff, as the field office entered them.
+# Measured 2026-12-21: 1,091 spills with manure among the materials (received 2000-02-28 to 2026-12-05; 1,082 closed,
+#   9 open; 11 with other materials too), 6 with poultry litter; per year 2023 30, 2024 24, 2025 20, 2026 34. Of 108
+#   pages read (2023 to 2026): a point on 107, the medium Surface Water on 11, the Fish Kill box on 2. No receiving-water
+#   field: the reader reads the water reached from the medium and the page's own words by fixed rules (module docstring).
+#   The page's Excel export leaves out open spills and is not used.
+cadence: "the spill search each run; new spills' pages once, open spills' every 24 hours, 30 pages a run or more"
+license: "none stated (public records)"
+attribution: "Iowa Department of Natural Resources, field office records"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["IA"]
+access: ["html"]
+access_detail: "Public pages, no login: a search form answered by POST (session cookie and the form's token in the XSRF-TOKEN header) listing every match in one HTML table, and a page per spill record. No download that keeps open spills, no feed."
+machine_readable: false
+legal_basis: "567 IAC 65.2 (anyone handling manure from an animal feeding operation reports a release to DNR within six hours; a written report within 30 days if DNR asks for one)"
+checked: "2026-12-21"
