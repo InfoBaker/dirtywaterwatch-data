@@ -790,7 +790,14 @@ def public_feed_meta(meta: dict) -> dict:
     return out
 
 
-INTERNAL_WORDING = re.compile(r"\bowner(?:'s|s)?\b|\bdocs/|(?<![\w.-])research/|\bfixture|\bcoordinator", re.I)  # "ownership" in a quoted term is fine
+# the project's own words in a published text: its owner ("the owner's call", "Owner's safety principle"), its docs,
+# research folders, fixtures and coordinator ("ownership" in a quoted term is fine). An owner of a named thing is the
+# source's word, not ours: "An animal feeding operation's owner must notify ..." (a state's law), "Cherokee Ridge
+# Property Owners Association" and its id (an operator); the possessive or "property" right before it marks it. Our
+# own possessive stays caught: "the site's owner", "the project's owner"
+INTERNAL_WORDING = re.compile(r"(?<!['’]s\s)(?<!property[\s-])\bowner(?:'s|s)?\b|"
+                              r"\b(?:site|website|project|tracker|dirtywaterwatch)['’]s\s+owners?\b|"
+                              r"\bdocs/|(?<![\w.-])research/|\bfixture|\bcoordinator", re.I)
 ARCGIS_OWNER = re.compile(r"\s*\((?:[^()]*\bArcGIS\b[^()]*\bowner\b[^()]*)\)", re.I)
 
 
