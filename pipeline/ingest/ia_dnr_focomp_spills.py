@@ -23,13 +23,15 @@ Listing (the spill search; established 2026-12-21)
 
 Pages read (the budget)
   Each new spill's page is read once, each open spill's again every REREAD_H hours, and a closed spill's again when
-  its listing row changes (status, completed date, materials, quantities). Pages a run: PAGE_BUDGET (30), never
-  more, whatever the queue holds (--budget may lower it). Within the budget, four queues as in the field-office bypass
+  its listing row changes (status, completed date, materials, quantities). Pages a run: HISTORY_BUDGET (90)
+  while the backlog remains (a spill received more than NEW_DAYS days ago that was never read, or one saved under an
+  older FIELDS_VERSION: backlog_left), else PAGE_BUDGET (30); never more, whatever the queue holds (--budget may lower
+  it). Within the budget, four queues as in the field-office bypass
   reader (ingest/ia_dnr_focomp.py, same host), with its retry and backoff helpers and shares: failed re-reads after
   their backoff (retry_wait_h; at most RETRY_SHARE of the budget, at most MAX_READ_FAILURES times, then kept as saved
   and listed in meta.not_reread), new spills received in the last NEW_DAYS days (newest first), open or changed spills
-  due a re-read (the longest unread first), and the history from BACKFILL_FROM, newest first, which keeps at least
-  BACKLOG_SHARE of the budget. A page never read that fails MAX_READ_FAILURES times is unread_failing: tried again
+  due a re-read (the longest unread first), and the backlog, which keeps at least BACKLOG_SHARE of the budget: the
+  spills saved under an older FIELDS_VERSION, then the history from BACKFILL_FROM, newest first. A page never read that fails MAX_READ_FAILURES times is unread_failing: tried again
   once in SLOW_RETRY_H hours, last, and listed in meta.unread_failing. A run stops reading pages after WALL_S seconds.
   Failed reads: a page whose expected structure is missing or cannot be read in its expected form (a control of the
   form, a material line's or a staff note's control: an input without its value, a select without its options) is a
@@ -46,10 +48,12 @@ Pages read (the budget)
   read.
   Cost in requests (meta.requests counts every request attempted: a failed one, each redirect hop of a listing POST,
   followed here, and the transport's further requests for a GET, its redirect hops and proxy tiers included): a run's
-  baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 30 page
-  requests, 33 in all (1,097 spills at 30 a run: about 37 hourly runs to read the history); a normal run after that
-  makes 3 listing requests and the pages of new and open spills (about 10), and once a day the whole listing (3.7 MB)
-  instead of the last 120 days.
+  baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 90 page
+  requests while the backlog remains, 93 in all (1,037 spill pages unread on 2026-12-21, after the new and open
+  spills each run reads first: about 12 hourly runs to read the history; at the one-second pause and about a second
+  a page, 90 pages take about three minutes, inside WALL_S); a normal run after that makes 3 listing requests and up
+  to 30 page requests, in practice the pages of new and open spills (about 10), and once a day the whole listing
+  (3.7 MB) instead of the last 120 days.
 
 Records (one per spill record, source_record_id the staffActionId; event_id ia-dnr-focomp-spills:<staffActionId>)
   - event_type farm_release; the record is kept when an active material line is Manure or Poultry litter (by material
@@ -222,7 +226,8 @@ MATERIALS = {MANURE: "Manure", POULTRY_LITTER: "Poultry litter"}
 STATE_PATH = BUILD_DIR / "ia-dnr-focomp-spills-state.json"
 TZ_NAME = F.TZ_NAME
 AUTHORITY = "Iowa Department of Natural Resources, field office spill records"
-PAGE_BUDGET = 30            # spill pages a run, never more, whatever the queue holds
+PAGE_BUDGET = 30            # spill pages a normal run, never more, whatever the queue holds
+HISTORY_BUDGET = 90         # spill pages a run while the backlog remains (page_budget), never more
 MAX_REDIRECTS = 5           # redirect hops a listing POST may follow, each one counted as a request
 FULL_LIST_H = 20
 RECENT_DAYS = 120
@@ -1143,9 +1148,25 @@ def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
     return [sid for _, sid in picked][:budget]
 
 
-def page_budget() -> int:
-    """Spill pages this run: PAGE_BUDGET, whatever the queue holds."""
-    return PAGE_BUDGET
+def backlog_left(state: dict | None, at: str | None) -> bool:
+    """Whether the backlog remains: a spill received from BACKFILL_FROM and more than NEW_DAYS days before `at` that
+    has never been read (an unread page that keeps failing aside), or a spill saved under an older FIELDS_VERSION."""
+    for r in ((state or {}).get("spills") or {}).values():
+        if r.get("unread_failing") or (r.get("not_reread") and r.get("read_at")):
+            continue
+        received = (r.get("row") or {}).get("received") or ""
+        if not r.get("read_at"):
+            if (not received or received >= BACKFILL_FROM) and (at is None or _days_before(received, at) > NEW_DAYS):
+                return True
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            return True
+    return False
+
+
+def page_budget(state: dict | None = None, at: str | None = None) -> int:
+    """Spill pages this run: HISTORY_BUDGET while the backlog remains (backlog_left), else PAGE_BUDGET, whatever the
+    queue holds. New and open spills come first either way (spills_to_read)."""
+    return HISTORY_BUDGET if backlog_left(state, at) else PAGE_BUDGET
 
 
 def check_listing_size(state: dict, rows: list[dict], since_day: str | None, materials: set) -> None:
@@ -1310,7 +1331,8 @@ def main(argv=None, session=None) -> int:
     if listed_ok:
         state.setdefault("listing", {})["full_at" if whole else "short_at"] = at
     budget_arg = _arg(argv, "--budget")
-    budget = min(int(budget_arg), PAGE_BUDGET) if budget_arg else page_budget()
+    cap = page_budget(state, at)
+    budget = min(int(budget_arg), cap) if budget_arg else cap
     if offline:
         todo = [sid for sid in spill_files if sid in state.get("spills", {})]
     else:

@@ -8,6 +8,7 @@ telephone numbers and e-mail addresses. Run from pipeline/: python -m pytest tes
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
@@ -566,22 +567,39 @@ def test_the_queue_order_and_shares():
     assert len(S.spills_to_read(_state(), AT, 200)) == 55 and S.spills_to_read(_state(), AT, 0) == []
 
 
-def test_never_more_than_30_pages_a_run_whatever_the_queue_holds(tmp_path, monkeypatch):
-    assert S.page_budget() == S.PAGE_BUDGET == 30
-    # an unread page that keeps failing, a read history, a large queue: 30 pages at most
+def test_90_pages_while_the_backlog_remains_else_30_never_more(tmp_path, monkeypatch):
+    assert S.page_budget() == S.PAGE_BUDGET == 30 and S.HISTORY_BUDGET == 90
+    assert S.WALL_S == 420 and S.PAUSE_S == 1.0                      # the wall limit and the pause stay
+    # unread history, an unread page that keeps failing, a large queue: 90 pages at most
     state = _state(200)
     state["spills"]["1"] = {"row": {"received": "2010-01-01"}, "unread_failing": "2026-12-01T00:00:00Z", "failures": 5,
                             "failed_at": "2026-12-01T00:00:00Z"}
-    (tmp_path / "state.json").write_text(json.dumps(state))
     asked = []
     monkeypatch.setattr(S, "spills_to_read", lambda st, at, budget: asked.append(budget) or [])
     monkeypatch.setattr(S, "listing", lambda *a, **k: ([], 0))
     args = ["--at", AT, "--state", str(tmp_path / "state.json"), "--out", str(tmp_path / "events.json"),
             "--raw-dir", str(tmp_path / "raw")]
-    S.main(args)
-    S.main(args + ["--budget", "90"])
-    S.main(args + ["--budget", "12"])
-    assert asked == [30, 30, 12]
+
+    def budgets(st):
+        asked.clear()
+        for extra in ([], ["--budget", "200"], ["--budget", "12"]):
+            (tmp_path / "state.json").write_text(json.dumps(st))
+            S.main(args + extra)
+        return list(asked)
+
+    assert budgets(state) == [90, 90, 12]
+    assert budgets({"spills": {"900001": state["spills"]["900001"]}}) == [30, 30, 12]     # only a new spill unread
+    # the history read: new and open spills, an unread page that keeps failing, a closed spill: a normal run
+    done = {sid: dict(r, read_at=AT, fields={"x": 1}, fields_version=S.FIELDS_VERSION, closed="Closed")
+            for sid, r in state["spills"].items() if (r["row"]["received"] or "") < "2026-11-25"}
+    normal = {"spills": {**state["spills"], **done}}
+    assert not S.backlog_left(normal, AT) and S.page_budget(normal, AT) == 30
+    # one spill saved under an older FIELDS_VERSION is backlog too
+    old = copy.deepcopy(normal)
+    old["spills"]["100003"]["fields_version"] = 1
+    assert S.backlog_left(old, AT) and S.page_budget(old, AT) == 90
+    # a spill received in the last NEW_DAYS days is new, not history
+    assert all(not r.get("read_at") for sid, r in normal["spills"].items() if sid in ("900001", "900002"))
 
 
 def test_a_changed_listing_row_marks_a_reread_and_a_whole_listing_marks_the_unlisted():
