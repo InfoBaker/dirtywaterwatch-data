@@ -22,6 +22,10 @@ so the pages, the /reporting/ table and the CSV agree:
                data/notice-channels/<st>.json): the page-health table of ingest/notification_pages.py
                (data/build/notice-pages/health.json): {built, counts, operators, channels}, each channel and operator
                with its one public line (`wording`); absent where the register has no rows for the state
+  farm_law     the state's law on reporting a release of manure or other animal waste, as data/farm-reporting-law.json
+               holds it (who must report, to whom, within what time, the citation, notice to the public, what the
+               state posts, the barrier, `verified` and the fields still `unverified`); absent where the file or the
+               state's entry is missing
 
 Per water: the same figures over the reports placed on the water, its grade and a sentence for the status card
 ("Only monthly totals are reported for this water ..."). Never a safety verdict.
@@ -414,10 +418,29 @@ def load_notification_pages(path=None) -> dict | None:
         return None
 
 
+FARM_LAW_FILE = "farm-reporting-law.json"
+
+
+def load_farm_law(path=None) -> dict:
+    """data/farm-reporting-law.json: {ST: entry} for each jurisdiction whose farm release reporting law is recorded.
+    Keys starting with "_" are the file's own notes, not states. An absent or unreadable file gives {}."""
+    import json
+    from common import DATA_DIR
+    p = path if path is not None else DATA_DIR / FARM_LAW_FILE
+    try:
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k).upper(): v for k, v in data.items() if not str(k).startswith("_") and isinstance(v, dict)}
+
+
 def coverage(events: list[dict], waters, feeds: list[dict], registry: list[dict], dischargers: list[dict], rules: dict,
              as_of, rain_states: dict | None = None, source_names: dict | None = None,
              notification_pages: dict | None = None, register: dict | None = None,
-             source_levels: dict | None = None, live=None) -> dict:
+             source_levels: dict | None = None, live=None, farm_law_path=None) -> dict:
     """out/coverage.json: {built_from, as_of, definitions, states: {ST: {...}}, waters: {slug: {...}},
     rain_caution_states}. events: the public records (with `state`, `superseded`, `duplicate_of`); waters: the tracked
     water rows (slug, state, events); feeds and registry: out/sources.json's; rain_states: rain_caution_states;
@@ -501,6 +524,11 @@ def coverage(events: list[dict], waters, feeds: list[dict], registry: list[dict]
     for st, block in ((notification_pages or {}).get("states") or {}).items():
         if st in states and isinstance(block, dict):
             states[st]["notification_pages"] = {"built": (notification_pages or {}).get("built"), **block}
+    # each state's law on reporting a farm waste release (data/farm-reporting-law.json); a state the file does not
+    # hold, or a missing file, leaves the key out
+    for st, entry in load_farm_law(farm_law_path).items():
+        if st in states:
+            states[st]["farm_law"] = entry
     # per water: the reports placed on it (or listed on its page) in the same 12 months
     water_out = {}
     for w in rows:

@@ -33,10 +33,10 @@ The table is refreshed in batches months apart.
     water): unknown, with the label in raw._source_type. status: ended with an end date, else unknown (TCEQ's OPEN,
     CLOSED and REFERRED are the incident file's, kept in raw.row.status_code). A volume in gallons is volume_gal; any
     other unit (pounds, cubic yards, barrels) stays text.
-  - Privacy: only the safe fields are requested; customer_number, incident_action and incident_comment are not. The free
-    text (source, receiving_water_body, incident_description) gets the strict scrub (free_text_scrub: strict): emails,
-    phones, staff and residents' names, owners' names and every house number cut; the name redactor and the blocklist run
-    over every record.
+  - Fields: every field the table gives is requested ($select *) and kept with the record (its fields and raw.row),
+    customer_number, incident_action and incident_comment included (declared under raw_fields); the free text (source,
+    receiving_water_body, incident_description) is kept as TCEQ wrote it, house numbers and names included. A request
+    to remove a record is applied at export (export/removals.py).
 
 tx_beachwatch_record: Texas Beach Watch (data/sources/tx-glo-beach-watch.yaml), the Texas General Land Office's layer of
 coastal monitoring stations, each with its latest enterococcus result and the program's level: Low, Medium or High.

@@ -66,7 +66,8 @@ One event, one record (link_tceq, the shape of tx_spill_notice_form.link_tceq an
   start day is within a day of the row's local start day, the volume is consistent (the same figure; within a factor
   of 2; TCEQ's 0 or 1 gallon placeholder beside the City's "0" or, at the same street, any figure), and both give the
   same street (street_key_of: the name without its type, and the same direction where both give one; TCEQ's street
-  is the words after the house number its scrub removed). With no street on either side only the same permit, the
+  is the words after the house number, or after the "[house number removed]" a read before 2026-11-25 saved in its
+  place). With no street on either side only the same permit, the
   same day and the same figure above 1 gallon link; a TCEQ address whose street cannot be read never does. Pairs are
   ranked by street, day, permit and volume and taken in rounds: a row and a record each other's best link; n rows and
   n alike records at one street that day are paired in order; any other tie links none. Never linked: records that
@@ -734,7 +735,8 @@ def retained(prev: dict, state: dict, recs: list[dict], voided: dict) -> list[di
 
 # ---------------------------------------------------------------- one event, one record
 
-# the words after a house number TCEQ's scrub removed; never after "SSO ID#" (the City's id, scrubbed as a number)
+# the words after a house number in TCEQ's text (or after the marker a read before 2026-11-25 saved in its place); never
+# after "SSO ID#" (the City's id, which that scrub took for a number)
 AFTER_NUMBER = re.compile(r"(?<!#)(?<!# )(?<!ID )" + r"(?:" + re.escape(common.HOUSE_NUMBER_REMOVED) + r"|\b\d{1,6}(?:-[A-Z])?)\s+([^(/,;:]*)")
 # a street ends where a sentence goes on ("TARTAN was caused by", "Sage Park Ln had a discharge")
 SENTENCE_WORDS = {"was", "were", "is", "had", "has", "caused", "discharged", "discharge", "overflowed", "on", "in", "at",
@@ -750,8 +752,9 @@ SEGMENT_TEXT = re.compile(r"(?i)^\W*(?:no\.?\s*)?(?:segment\s*(?:no\.?|number|#)
 
 def tceq_street(t: dict) -> tuple[tuple | None, bool]:
     """(the street TCEQ's record gives as street_key_of's key, whether it gives an address at all): the words after the
-    house number its scrub removed, in its source ("Manhole at [house number removed] Kenwood Ln", "[house number
-    removed] LEELAND STREET, HOUSTON, TX ...", "[house number removed] SAM HOUSTON 77... (...)/Manhole"), else in its
+    house number (or the marker saved in its place before 2026-11-25), in its source ("Manhole at 448 Kenwood Ln",
+    "[house number removed] LEELAND STREET, HOUSTON, TX ...", "[house number removed] SAM HOUSTON 77... (...)/Manhole"),
+    else in its
     description; up to a ZIP code, a parenthesis, a slash, a comma or a sentence word, in any case (review 2026-11-17
     P1-2: "alpine st"). An address whose street cannot be read gives (None, True): never the weaker match."""
     raw = t.get("raw") or {}

@@ -19,8 +19,8 @@ This module holds what the Texas notice feeds share:
     "approximately 560,000 gallons" is 560,000, estimated). A volume is never computed.
   - water_of(area): the water the "area potentially affected" names, or None for an unnamed or intermittent creek,
     a storm drain, a pond, the ground or a plant's property: such a notice is listed with its city and county, unplaced.
-  - street_place(text): a location with every house number dropped ("14819 Jones Maltsberger Rd near ..." becomes
-    "Jones Maltsberger Rd near ...").
+  - street_place(text): a location as the notice writes it, house number included ("14819 Jones Maltsberger Rd near
+    ..." stays so).
   - precautions(text): the precautions the form marks, only where the marks can be read (a form whose unmarked boxes
     print as a box glyph); "Don't swim in affected area streams, ponds or lakes." is then the advice, quoted. The form
     states no window: the site's caution applies by the existing rules.
@@ -207,12 +207,12 @@ def water_of(area: str | None) -> str | None:
 
 
 def street_place(text: str | None) -> str | None:
-    """Preserve the source public record (decision 57)."""
+    """A location as the notice writes it: nothing is dropped."""
     return text
 
 
 def safe_free_text(text: str | None) -> str | None:
-    """Free text of a notice (area, cause) with house numbers dropped and contacts scrubbed."""
+    """Free text of a notice (area, cause) as written, house numbers included (street_place)."""
     return street_place(text) if text else None
 
 

@@ -9,9 +9,10 @@ Source
       report_type (Algal Bloom / Fish Kill / Fish Kill and Algal Bloom), observation_date ("Date Incident First
       Observed"), waterbody, county, regional_office, area_impacted and units, investigation_status (Received /
       In Progress / Completed), final_investigation_comments ("Final Investigation Public Comments"), lab_id.
-    - archive (--backfill, once): Fish_Kill_Algal_Bloom_Public_View/FeatureServer/0 (1,364 reports, 2020 to
-      2026-03-10, no longer edited): probid, category (AlgalBloom / FishKill / BothFKAB), EventDate, Waterbody,
-      County, RO, Confirmed (Yes / No / blank), CreationDate ("Submitted On").
+    - archive (--backfill, or once more when the saved copy is of an older ARCHIVE_VERSION):
+      Fish_Kill_Algal_Bloom_Public_View/FeatureServer/0 (1,364 reports, 2020 to 2026-03-10, no longer edited): probid,
+      category (AlgalBloom / FishKill / BothFKAB), EventDate, Waterbody, County, RO, Confirmed (Yes / No / blank),
+      CreationDate ("Submitted On").
   These are reports to DWR (many from the public) and DWR's findings, not advisories: DWR posts no advisory
   status. No licence; credit NC DEQ Division of Water Resources.
 
@@ -35,6 +36,14 @@ Record rules
 Published fields
   All returned attributes and source coordinates are retained. Reporter contact keys are declared per source
   for omission from the site's Record details, while remaining in downloads.
+
+Saved archive
+  The archive's events file carries meta.archive_version (ARCHIVE_VERSION). A copy read before 2026-11-25 (no version)
+  has its points rounded to three decimals (about 100 m); when the saved copy is older, the next run reads the archive
+  layer once more (one query of its 1,364 rows) and writes it again with DWR's own points. Record ids (probid, else the
+  GlobalID) do not change. A failed or incomplete read (no rows, the transfer limit still exceeded, fewer rows
+  than the layer's own count, or far fewer bloom reports than are saved) keeps the saved copy and its version and
+  is tried again at the next run.
 
 Cadence: daily (reports arrive a few a week in season). Run from pipeline/:
   python -m ingest.nc_algal_blooms [--file layer.json] [--backfill [--backfill-file archive.json]]
@@ -71,6 +80,9 @@ ARCHIVE_FIELDS = ["OBJECTID", "probid", "category", "GlobalID", "CreationDate", 
                   "AreaUnits", "Duration", "EventDate", "RO", "Confirmed", "fkCount", "SubmitDate"]
 BASIS = ("A report to NC DEQ of an algal bloom, with DWR's investigation status and public comment; not an advisory. "
          "The point is as published by DWR.")
+# the saved archive's version (meta.archive_version): 2, the points as DWR gives them; a copy with none (1: points
+# rounded to three decimals) is read again once by the next run (archive_due)
+ARCHIVE_VERSION = 2
 ADVICE_RE = re.compile(r"[^.\n]*\b(avoid contact|stay out|keep (children|pets)|prevent children)[^.\n]*\.", re.I)
 
 # Only complete, affirmative incident findings can suppress a report. Every sentence must
@@ -151,7 +163,10 @@ def point(g: dict) -> tuple[float | None, float | None]:
         return None, None
 
 
-def query(sess: requests.Session, url: str, fields: list[str], oid: str, source: str) -> list[dict]:
+def query(sess: requests.Session, url: str, fields: list[str], oid: str, source: str,
+          info: dict | None = None) -> list[dict]:
+    """Every feature of the layer, page by page. info (optional) receives exceeded_transfer_limit: True when the last
+    page still said the layer holds more rows than were returned (an answer cut short)."""
     feats, offset = [], 0
     while True:
         r = http_get(f"{url}/query", get=sess.get, params={"where": "1=1", "outFields": "*", "outSR": 4326, "f": "json",
@@ -164,6 +179,8 @@ def query(sess: requests.Session, url: str, fields: list[str], oid: str, source:
         got = d.get("features") or []
         feats += got
         if not d.get("exceededTransferLimit") or not got:
+            if info is not None:
+                info["exceeded_transfer_limit"] = bool(d.get("exceededTransferLimit"))
             break
         offset += len(got)
     save_raw(source, json.dumps({"layer": url, "features": feats}, ensure_ascii=False), "json")
@@ -264,6 +281,45 @@ def mark_duplicates(archive: list[dict], current: list[dict]) -> int:
     return n
 
 
+def archive_due(path: Path | None = None) -> bool:
+    """True when a saved copy of the archive exists and is of an older ARCHIVE_VERSION (its points rounded): the run
+    reads the archive layer once more. No saved copy: the archive is read only with --backfill."""
+    doc = read_json(path or EVENTS_DIR / f"{ARCHIVE_ID}.json", {}) or {}
+    if not doc.get("records"):
+        return False
+    return ((doc.get("meta") or {}).get("archive_version") or 1) < ARCHIVE_VERSION
+
+
+def layer_count(sess: requests.Session, url: str) -> int:
+    """The number of rows the layer holds, by its own count (returnCountOnly)."""
+    r = http_get(f"{url}/query", get=sess.get, params={"where": "1=1", "returnCountOnly": "true", "f": "json"},
+                 timeout=(15, 90))
+    r.raise_for_status()
+    d = r.json()
+    if "error" in d or not isinstance(d.get("count"), int):
+        raise RuntimeError(f"ArcGIS count: {d.get('error') or 'no count in the answer'}")
+    return d["count"]
+
+
+# a re-read that returns fewer than this share of the saved archive's records is not a complete answer
+SAVED_SHARE = 0.95
+
+
+def archive_shortfall(rows: int, records: int, layer_rows: int | None, exceeded: bool, saved: int) -> str | None:
+    """Why an answer from the archive layer is not complete enough to replace the saved copy, else None: no rows, the
+    transfer limit still exceeded, fewer rows than the layer's own count (layer_rows; None for a saved file), or far
+    fewer bloom records than are saved (a frozen archive does not shrink)."""
+    if rows == 0:
+        return "the archive layer returned no rows"
+    if exceeded:
+        return f"the archive layer returned {rows} rows and still reported more (transfer limit exceeded)"
+    if layer_rows is not None and rows < layer_rows:
+        return f"the archive layer returned {rows} of the {layer_rows} rows it counts"
+    if saved and records < saved * SAVED_SHARE:
+        return f"the archive layer gave {records} bloom reports where {saved} are saved"
+    return None
+
+
 def _features(path: str) -> list[dict]:
     d = json.loads(Path(path).read_text())
     return d.get("features") or []
@@ -294,18 +350,34 @@ def main(argv=None) -> int:
     path = write_events(SOURCE_ID, records, ok=True, meta=meta)
     print(f"{SOURCE_ID}: {stats['bloom_reports']} bloom reports, {stats['fish_kill_reports']} fish kill only, "
           f"{stats['kept_from_earlier_runs']} kept -> {path}")
-    if args.backfill or args.backfill_file:
+    asked = bool(args.backfill or args.backfill_file)
+    if asked or archive_due():
+        info: dict = {}
         try:
-            af = _features(args.backfill_file) if args.backfill_file else \
-                query(sess, ARCHIVE_LAYER, ARCHIVE_FIELDS, "OBJECTID", ARCHIVE_ID)
+            if args.backfill_file:
+                af, counted = _features(args.backfill_file), None
+            else:
+                counted = layer_count(sess, ARCHIVE_LAYER)
+                af = query(sess, ARCHIVE_LAYER, ARCHIVE_FIELDS, "OBJECTID", ARCHIVE_ID, info=info)
         except Exception as e:  # noqa: BLE001
             write_events(ARCHIVE_ID, [], ok=False, error=f"{error_text(e)}")
             print(f"{ARCHIVE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
-            return 1
+            # the saved copy stays (write_events keeps it on a failed read); a re-read the run made by itself is tried
+            # again next run and does not fail the current layer's run
+            return 1 if asked else 0
         arecs, astats = build(af, fetched_at, [], archive=True)
+        saved = len((read_json(EVENTS_DIR / f"{ARCHIVE_ID}.json", {}) or {}).get("records") or [])
+        short = archive_shortfall(len(af), len(arecs), counted, bool(info.get("exceeded_transfer_limit")), saved)
+        if short:
+            # an incomplete answer never replaces the saved copy: the saved records and their version stay, the read
+            # is marked failed, and the archive is read again at the next run
+            write_events(ARCHIVE_ID, [], ok=False, error=short)
+            print(f"{ARCHIVE_ID}: FAILED {short}", file=sys.stderr)
+            return 1 if asked else 0
         astats["duplicate_of_current"] = mark_duplicates(arecs, records)
         arecs = redact.redact_events(arecs)
         ameta = {**astats, "layer": ARCHIVE_LAYER, "page": PAGE_URL, "frozen": True, "statewide": True,
+                 "archive_version": ARCHIVE_VERSION,
                  "registry_ids": [ARCHIVE_ID], "credit": "NC DEQ Division of Water Resources, fish kill and algal bloom reports"}
         path_notes_to_meta(arecs, ameta)
         ap_ = write_events(ARCHIVE_ID, arecs, ok=True, meta=ameta)
