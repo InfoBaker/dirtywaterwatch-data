@@ -126,8 +126,61 @@ def test_the_corrected_facts_stay_corrected():
     assert LAW["KY"]["published_text"] == "A search of the state's animal feeding operation page found no release reports."
     for st in ("AR", "MS", "RI"):
         assert "noncompliance that may endanger health or the environment" in LAW[st]["duty"], st
-    assert LAW["FL"]["published_text"].startswith("The Florida Department of Environmental Protection posts")
+    assert "Florida Department of Environmental Protection" in LAW["FL"]["duty"]
+    assert LAW["FL"]["published_text"] == "The department posts a Public Notice of Pollution list."
     assert LAW["AK"]["published_text"].startswith("The Alaska Department of Environmental Conservation posts")
+
+
+def test_the_facts_corrected_from_the_primary_sources_stay_corrected():
+    # District of Columbia: D.C. Code 8-103.08(a)(1) is a general rule naming agricultural wastes; its reach to
+    # manure is open, so no duty is printed, and the barrier is a records request, not the absence of a duty.
+    dc = LAW["DC"]
+    assert dc["duty"] is None and dc["duty_cite"] is None and {"duty", "duty_cite"} <= set(dc["unverified"])
+    assert "sets no duty" not in printed(dc)
+    assert dc["barrier"] == "not_posted"
+    assert "Freedom of Information Act" in dc["barrier_text"]
+    # North Carolina posts dated complaint lists beside its yearly counts.
+    nc = LAW["NC"]["published_text"]
+    assert "only annual counts" not in nc
+    assert "yearly counts" in nc and "quarterly lists of complaints" in nc
+    # South Dakota: the continuation clause is item 5 of section 1.2.2, in permit SDG-100000.
+    sd = LAW["SD"]["duty_cite"]
+    assert "§1.6" in sd and "§1.2.2 item 5" in sd and "SDG-100000" in sd and "by §5" not in sd
+    # Colorado: Regulation 81's reporting section, the housed-swine section, and the county health department.
+    co = LAW["CO"]
+    assert "§81.5(3)" in co["duty_cite"] and "§61.13(4)(i)" in co["duty_cite"] and "61.8(5)(d)" not in co["duty_cite"]
+    assert co["public_notice"] == "local_officials"
+    assert "county health department" in co["public_notice_text"]
+    assert "No notice to the public is required." not in printed(co)
+    # Nebraska's agency is the Department of Water, Energy, and Environment; the old name is printed nowhere.
+    assert "Nebraska Department of Water, Energy, and Environment" in LAW["NE"]["duty"]
+    for st, e in LAW.items():
+        assert "Department of Environment and Energy" not in printed(e), st
+    # West Virginia's spill rule is a general rule whose reach to manure is open: no duty printed.
+    assert LAW["WV"]["duty"] is None and "duty" in LAW["WV"]["unverified"]
+    # Florida's duty is a permit holder's; Hawaii's general rule reaches manure on the agency's own record.
+    assert LAW["FL"]["duty"].startswith("A holder of an individual Florida Department of Environmental Protection")
+    assert LAW["HI"]["duty"].startswith("Hawaii's general wastewater rule requires")
+    assert any("18-095" in s["title"] for s in LAW["HI"]["sources"])
+    # A fact read only in a secondary copy stays out: Puerto Rico's Reglamento 7656, Massachusetts' 313 CMR 11.09.
+    assert LAW["PR"]["duty"] is None and "duty_cite" in LAW["PR"]["unverified"]
+    assert LAW["MA"]["duty_cite"] is None and "duty_cite" in LAW["MA"]["unverified"]
+
+
+SOURCE_IDS = {m.group(1) for p in (DATA_DIR / "sources").glob("*.yaml")
+              for m in [re.search(r"^id:\s*\"?([^\"\n]+?)\"?\s*$", p.read_text(encoding="utf-8"), re.M)] if m}
+
+
+def test_iowa_names_the_reader_the_site_runs_and_no_other_entry_names_one():
+    assert LAW["IA"]["read_by_site"] == ["ia-dnr-focomp-spills"]
+    assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA"}
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_every_source_named_in_read_by_site_exists(st):
+    assert "ia-dnr-focomp-spills" in SOURCE_IDS
+    for sid in LAW[st]["read_by_site"]:
+        assert sid in SOURCE_IDS, (st, sid)
 
 
 def test_the_agency_check_catches_a_bare_reference():
