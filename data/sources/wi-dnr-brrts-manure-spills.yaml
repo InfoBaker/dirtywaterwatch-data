@@ -1,0 +1,33 @@
+raw_fields: {reporter_contact: [parties, page.program_specialist], customer_identifier: [], description: [narrative, spill, activity.activity_comment, impacts.impact_comment]}
+id: "wi-dnr-brrts-manure-spills"
+name: "Wisconsin DNR BRRTS database: closed spill records of manure"
+url: "https://apps.dnr.wi.gov/rrbotw/sp-bulk-data-download"
+homepage: "https://apps.dnr.wi.gov/rrbotw/botw-search"
+kind: "csv"
+level: "state"
+# Read by ingest/wi_dnr_spills.py (with wi-dnr-open-spills-manure): the quarterly BRRTS bulk ZIP (tab-delimited
+#   members joined on detail_seq_no; substances.txt, facility-activity.txt, spilldetails.txt, impacts.txt, who.txt;
+#   actions.txt never opened) and each activity's page (/rrbotw/botw-activity-detail?dsn=<detail_seq_no>): SERTS Spill
+#   ID, Spill Occurred and Spill Reported with the clock, the descriptions of the incident, cause, environmental impact
+#   and cleanup, the substance table, the point (WGS84).
+# Measured 2026-12-21 (file of 12/1/2026 8:40:18 AM, 36,426,972 bytes): 1,607 activities with a Manure substance line,
+#   all closed; spill occurred 1981-01-15 to 2026-11-09; per year 2023 82, 2024 90, 2025 79, 2026 81; 64 before 2000
+#   left out. Of 2026's 81: a point on 81, a Surface Water Contamination impact marked actual on 7 and potential on 1, no
+#   spilldetails row on 6. The bulk file writes occurred and reported times as dates at midnight; the page gives the
+#   clock. Free-text fields hold CRLF line breaks: a record is read from its key fields to the next record's.
+# Cost: the bulk page once in 20 hours (1 request), the ZIP when its Update Date changes (1 request, 36 MB, about four
+#   times a year), activity pages for the spills of the last 400 days and those with no spilldetails row, at most 30 a
+#   run (89 queued on 2026-12-21, then 20 to 25 a quarter). The live BRRTS search keeps its results in a session
+#   across a redirect and is not read.
+cadence: "the bulk file's page daily and the file when DNR updates it (every three months); up to 30 activity pages a run"
+license: "none stated (public records)"
+attribution: "Wisconsin Department of Natural Resources, BRRTS"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["WI"]
+access: ["csv", "html"]
+access_detail: "DNR posts a ZIP of its closed spill records every three months and a page for each record, with no sign-in. A spill enters the file after DNR closes the case, so a spill closed since the last file appears with the next one."
+machine_readable: true
+legal_basis: "Wis. Stat. 292.11 (a person who possesses or controls a hazardous substance that is discharged reports it to DNR immediately)"
+checked: "2026-12-21"

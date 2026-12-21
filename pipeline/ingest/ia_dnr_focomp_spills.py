@@ -129,11 +129,23 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      [210370], "did not reach any surface water or drains" [211772], "The spilled manure was contained before in
      reached any surface water" [217634], "Manure was stopped short of Bear Creek", "Staff prevented manure from
      entering Bear Creek", "Bear Creek was not impacted"), and no clause anywhere that says or hedges an entry to any
-     water. Counter-examples, not stated: what was or was not observed ("No surface waters were observed to be
+     water. The denial forms "no impact(s) to|on <water>" and "no <water> impact(s)", where <water> is a water as rule
+     1 defines it, are plain denials ("NO IMPACTS TO WATERWAYS AS EVERYTHING WAS CONTAINED ON THE ROAD", "NO IMPACT TO
+     SURFACE WATER", "no impacts to waters of the state", "no waterway impacts", "no surface water impacts").
+     Counter-examples, not stated: what was or was not observed ("No surface waters were observed to be
      impacted", "no visible manure was seen in the creek" [207699], "I didn't note any evidence that the spill had
      entered the the creek" [206583]); what was meant to be done ("to prevent manure from entering a dry creek"
      [206110]); where water is ("No water or tile intakes nearby" [209490]); that the spill was contained or cleaned
-     up, with nothing about water ([219274]); a denial of other things ("There was no impact to wells").
+     up, with nothing about water ([219274]); a denial of other things ("There was no impact to wells", "no impacts to
+     the road", "no impact to groundwater"); the impact form in a clause that holds a qualifier of knowledge,
+     expectation or time anywhere ("no known impacts to waterways", "no impacts to waterways expected", "...
+     anticipated", "... observed", "... apparent", "... at this time", "At this time no impacts to waterways",
+     "Currently no impacts to surface water", "NO KNOWN BEAR CREEK IMPACTS", "no apparent waterway impacts":
+     IMPACT_QUALIFIER), in a question ("No impacts to waterways?"), or negated ("It is not true that there were no
+     impacts to waterways"). A farm-waste entry to a water in any clause or sentence wins over the impact form: "No
+     impacts to waterways. Manure entered Bear Creek." is yes, Bear Creek (the other plain denials of water in general
+     beside an entry leave it not stated, rule 8). A question ends at its mark: what follows it is read on its own.
+     A text in capitals is read through its reading copy ("Texts in capitals", above water_reached).
   3. A hedge in a clause makes that clause not stated: may, might, could, possibly, potentially, likely, probably,
      appears, apparently, seems, believed, thought, suspected, unclear, unknown, unconfirmed, whether, "cannot be
      ruled out", "could not determine". "It appears manure reached Bear Creek", "Manure may not have reached Bear
@@ -436,8 +448,15 @@ MATERIAL_WORD = re.compile(r"\b(?:(?P<farm>manure|litter|slurry|effluent|lagoon|
 DISTANCE = re.compile(r"(?:\d[\d,.]*\s*(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?(?:\s+(?:to|from|of))?|\bnear(?:by)?|"
                       r"\bfrom|\bof|\bdry|\b(?:due|next|close|adjacent|up|according)\s+to|"
                       r"\btoward(?:s)?|\balong|\bbeside|\babove|\bbelow|\bupstream|\bdownstream)\s*$", re.I)
+# rule 2: a qualifier of knowledge, expectation or time anywhere in its clause makes "no impacts to <water>" no denial
+# ("no impacts to waterways expected", "... anticipated", "... observed", "... apparent", "At this time no impacts to
+# waterways", "Currently no impacts to surface water", "no known Bear Creek impacts")
+IMPACT_QUALIFIER = re.compile(r"\b(?:expected|anticipated|foreseen|predicted|observed|apparent(?:ly)?|evident|known|"
+                              r"noted|identified|reported|documented|detected|seen|found|visible|yet|so\s+far|"
+                              r"current(?:ly)?|present(?:ly)?|now|today|initial(?:ly)?|preliminary|"
+                              r"at\s+(?:this|that|the|present)(?:\s+(?:time|moment|point))?)\b", re.I)
 # rule 2: the plain denials; the water denied is the group w
-STATED_NONE = [re.compile(p, re.I) for p in (
+STATED_NONE =[re.compile(p, re.I) for p in (
     # "No waterbodies or tile intakes impacted", "No intakes or other waters of the state were reportedly impacted",
     # "No direct surface waters impacted"; never "No water or tile intakes nearby" (where water is, not what it got)
     rf"\bno\s+(?:(?:[\w,]+\s+){{1,2}}(?:or|and|nor)\s+)?(?:other\s+|direct\s+)*(?P<w>{WATER_NOUN})[^.;\n]{{0,50}}?"
@@ -462,7 +481,18 @@ STATED_NONE = [re.compile(p, re.I) for p in (
     rf"\bprevented\s+(?:[\w-]+\s+){{0,4}}?from\s+(?:entering|reaching|getting\s+(?:in)?to|flowing\s+(?:in)?to|"
     rf"going\s+(?:in)?to)\s+{_ART}(?P<w>{WATER})",
 )]
-CLAUSE = re.compile(r"[.;\n]+(?:\s|$)|\n")
+# rule 2: the impact denials, read strictly (denials_in): "No impacts to waterways", "NO IMPACT TO SURFACE WATER", "no
+# impact on Bear Creek" ("no" right before the impact; never "no impact to wells", not a water), "no waterway impacts",
+# "no surface water impacts"; none in a clause that holds a qualifier of knowledge, expectation or time anywhere
+# (IMPACT_QUALIFIER: "At this time no impacts to waterways", "NO KNOWN BEAR CREEK IMPACTS"), that asks ("No impacts to
+# waterways?") or that negates the denial ("It is not true that there were no impacts to waterways": IMPACT_NEGATED);
+# and a farm-waste entry to a water anywhere in the record wins over it (water_reached)
+IMPACT_NONE = [re.compile(p, re.I) for p in (
+    rf"\bno\s+impacts?\s+(?:to|on)\s+{_ART}(?P<w>{WATER})",
+    rf"\bno\s+{_ART}(?P<w>{WATER})\s+impacts?\b",
+)]
+IMPACT_NEGATED = re.compile(r"\b(?:not|never|untrue|false|nor)\b|n't", re.I)
+CLAUSE =re.compile(r"[.;\n]+(?:\s|$)|\n")
 GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+state|wos|water\s*bod(?:y|ies)|"
                            r"waterbod(?:y|ies)|waterways?|water\s*ways)$", re.I)
 
@@ -733,20 +763,134 @@ def denials_in(part: str) -> list[dict]:
             general = not name and (kind == "water" or not definite)
             out.append({"name": name, "kind": kind, "general": general,
                         "other": bool(re.search(r"\bother\b", m.group(0), re.I))})
+    if "?" in part or IMPACT_QUALIFIER.search(part):
+        return out
+    for rx in IMPACT_NONE:
+        for m in rx.finditer(part):
+            if IMPACT_NEGATED.search(part[:m.start()]) or PURPOSE.search(part[:m.start()]):
+                continue
+            w = m.group("w")
+            name, kind = _named(w), _head(w)
+            definite = re.search(r"\b(?:the|that|this)\s+(?:\w+\s+)?$", part[:m.start("w")], re.I)
+            out.append({"name": name, "kind": kind, "general": not name and (kind == "water" or not definite),
+                        "other": False, "impact": True})
     return out
+
+
+# ---------------------------------------------------------------- texts in capitals
+# The water rules find a named water by its capitals ("Bear Creek"). A text written all in capitals ("NO IMPACTS TO
+# WATERWAYS AS EVERYTHING WAS CONTAINED ON THE ROAD", nearly every Wisconsin narrative, some Iowa statements) is read
+# through a copy of the same length in which the letters are lower case and a water's name is capitalised: a kind of
+# water (NAME_KIND, the shared NAMED_KIND: Creek, River, Lake, Pond, Branch, Run, Fork ...) and the one to four words
+# before it, separated by any horizontal white space (a tab too), up to a word of NAME_STOP or another mark ("INTO
+# WHITE CREEK (WBIC 1691700)" -> "into White Creek (wbic 1691700)", "TO THE CREEK" -> "to the creek", "ENTERED BEAR
+# RUN" -> "entered Bear Run"). "UT" and "WOS" keep their capitals (an unnamed tributary, waters of the state). The
+# rules' answer is then mapped back to the source's own words: every quoted sentence and every water name as the
+# source wrote it (_restore, _restore_names). A text in mixed case is read as it is.
+NAME_KIND = re.compile(rf"\b(?i:{NAMED_KIND})\b")
+NAME_GAP = r"[^\S\r\n]+"
+NAME_STOP = set("""a an the to into in onto on at of off from by with for near nearby and or nor but not no toward towards
+that which where this these those it its their his her our them they he she we via through thru over under along across
+within around behind beside past then than as is was were are be been being has have had did does do will would may might
+could can should entered enter enters entering reached reach reaches reaching flowed flow flows flowing ran run runs
+running went go goes going spilled spill spills spilling leaked leaking released discharged drained draining impacted
+impacting affected washed carried carry carries traveled travelled made got manure waters water runoff unnamed un-named
+unamed small large little-known local adjacent private farm same tributary tributaries trib side bank banks area edge
+also eventually then directly confirmed unconfirmed unknown dried intermittent overflow retention detention sediment
+settling storage holding fed waste wastewater lagoon surface""".split())
+
+
+def caps_text(text: str | None) -> bool:
+    """Whether a text is written in capitals: at least 8 letters, 80 per cent or more of them upper case."""
+    letters = [c for c in str(text or "") if c.isalpha()]
+    return len(letters) >= 8 and sum(c.isupper() for c in letters) >= 0.8 * len(letters)
+
+
+def normalise_caps(text: str | None) -> str:
+    """The reading copy of a text in capitals (module comment above), the same length as the text; any other text as it
+    is."""
+    text = str(text or "")
+    if not caps_text(text):
+        return text
+    low = text.lower()
+    if len(low) != len(text):
+        return text
+    chars = list(low)
+    for m in re.finditer(r"\b(?:UT|WOS)\b", text):
+        chars[m.start():m.end()] = list(m.group(0))
+    for m in NAME_KIND.finditer(low):
+        words, pos = [], m.start()
+        for _ in range(4):
+            w = re.search(rf"([a-z][\w'’.-]*)({NAME_GAP})$", low[:pos])
+            if not w or w.group(1).endswith("-") or w.group(1).rstrip(".'’") in NAME_STOP:
+                break
+            words.append(w.start(1))
+            pos = w.start(1)
+        if not words:
+            continue
+        for i in words + [m.start()]:
+            chars[i] = chars[i].upper()
+    return "".join(chars)
+
+
+def _restore(value: str | None, pairs: list[tuple[str, str]]) -> str | None:
+    """value (a quote built from reading copies) in the source's own words: each copied sentence replaced by the
+    sentence it was copied from."""
+    if not value:
+        return value
+    for n, o in sorted(set(pairs), key=lambda x: -len(x[0])):
+        if n != o and n:
+            value = value.replace(n, o)
+    return value
+
+
+def _restore_names(names: str | None, texts: list[tuple[str, str]]) -> str | None:
+    """'; '-joined water names found in reading copies, each as the source wrote it."""
+    if not names:
+        return names
+    out = []
+    for name in names.split("; "):
+        rx = re.compile(r"\s+".join(re.escape(x) for x in name.split()))
+        for n, o in texts:
+            m = rx.search(n)
+            if m:
+                name = o[m.start():m.end()]
+                break
+        out.append(name)
+    return "; ".join(dict.fromkeys(out))
 
 
 def water_reached(materials: list[dict], texts: list[str]) -> dict:
     """{answer: yes | no | not stated, words, waterbody_text, hedged_words} by the fixed rules of the module docstring,
-    from the material lines and the page's texts (the incident statement, then each staff note)."""
+    from the material lines and the page's texts (the incident statement, then each staff note). A text in capitals is
+    read through its reading copy (normalise_caps) and the answer quoted in the source's own words."""
+    pairs = [(normalise_caps(t), str(t or "")) for t in texts]
+    w = _water_reached(materials, [n for n, _ in pairs])
+    if all(n == o for n, o in pairs):
+        return w
+    sentences = [(a, b) for n, o in pairs for a, b in zip(clauses(n), clauses(o))]
+    out = dict(w)
+    for k in ("words", "hedged_words"):
+        if out.get(k):
+            out[k] = _restore(out[k], sentences)
+    out["waterbody_text"] = _restore_names(w.get("waterbody_text"), pairs)
+    return out
+
+
+def _water_reached(materials: list[dict], texts: list[str]) -> dict:
+    """water_reached on texts already in reading form."""
     entries, denials, got, links = [], [], [], []
     for c in (c for t in texts for c in clauses(t)):
-        for p in parts(c):
-            entries += [dict(e, clause=c) for e in entries_in(p)]
-            denials += [dict(d, clause=c) for d in denials_in(p)]
-            g, lk = conduits_in(p)
-            got += [dict(x, clause=c) for x in g]
-            links += [dict(x, clause=c) for x in lk]
+        # a question ends where its mark is: it denies nothing, and what follows it is read on its own ("No impacts to
+        # waterways? Manure entered Bear Creek.")
+        for q in re.split(r"(?<=\?)\s+", c):
+            asked = q.rstrip().endswith("?")
+            for p in parts(q):
+                entries += [dict(e, clause=c) for e in entries_in(p)]
+                denials += [] if asked else [dict(d, clause=c) for d in denials_in(p)]
+                g, lk = conduits_in(p)
+                got += [dict(x, clause=c) for x in g]
+                links += [dict(x, clause=c) for x in lk]
     # rule 5: a conduit the waste entered that the record says leads to a named water is an entry to that water
     for g in got:
         for lk in links:
@@ -754,6 +898,8 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
                 said = g["clause"] if g["clause"] == lk["clause"] else f"{g['clause']}. {lk['clause']}"
                 entries.append({"w": lk["w"], "name": lk["name"], "kind": _head(lk["w"]),
                                 "hedged": g["hedged"] or lk["hedged"], "farm": g["farm"], "clause": said})
+    if any(e["farm"] for e in entries):
+        denials = [d for d in denials if not d.get("impact")]     # an entry wins over an impact denial (rule 2)
     medium = any(m.get("medium") == "Surface Water" for m in materials if m.get("farm"))
     general = [d for d in denials if d["general"] and not d["other"]]
     named = [d for d in denials if not d["general"] and not d["other"]]

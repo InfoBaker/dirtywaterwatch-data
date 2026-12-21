@@ -192,6 +192,10 @@
 #                  the overflows it reports to the DNR, dated by the post, two list pages a run; the DNR publishes none)
 #                  and wi_dnr_beach_health (DNR's Beach Health map layer: the advisories and closures in effect, algae
 #                  as blooms, dated by the Department's Date of Advisory; state data/build/wi-dnr-beach-health-state.json)
+#                  and wi_dnr_spills (DNR's spill records of manure: farm waste releases; the BRRTS bulk file's page once
+#                  a day and the quarterly ZIP when it changes, the open spill list each run, then up to 30 activity
+#                  pages a run, newest first; events wi-dnr-brrts-manure-spills and wi-dnr-open-spills-manure; state
+#                  data/build/wi-dnr-spills-state.json)
 #                  Delaware: de_dnrec_derns (DNREC's DERNS Recent Releases: the sewage and sanitary-wastewater
 #                  releases by rule, a few detail pages a run; state data/build/de-dnrec-derns-state.json) and
 #                  de_dnrec_recwater (DNREC's beach advisory history on data.delaware.gov and the FirstMap stations)

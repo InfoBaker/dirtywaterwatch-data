@@ -1,0 +1,26 @@
+raw_fields: {reporter_contact: [spill_coordinator, row.Spill Coordinator], customer_identifier: [], description: []}
+id: "wi-dnr-open-spills-manure"
+name: "Wisconsin DNR open spill incidents: manure"
+url: "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents"
+homepage: "https://apps.dnr.wi.gov/rrbotw/sp-openspillincidents"
+kind: "csv"
+level: "state"
+# Read by ingest/wi_dnr_spills.py (with wi-dnr-brrts-manure-spills): the list's CSV (POST sender=download_csv): SERTS
+#   ID, Incident Date (or "UNKNOWN"), County, Municipality, Substance(s), Cause, Spill Coordinator. Rows whose
+#   Substance(s) list names Manure are kept.
+# Measured 2026-12-21: 278 open incidents, 17 naming Manure (incident dates 2025-09-02 to 2026-12-12, three
+#   "UNKNOWN"). No point, no water, no quantity, no operation name. A closed incident moves to BRRTS; when a closed
+#   activity carries the row's SERTS ID, this record is its duplicate.
+# Cost: one POST a run.
+cadence: "the list each run (one request)"
+license: "none stated (public records)"
+attribution: "Wisconsin Department of Natural Resources, spill incidents"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["WI"]
+access: ["csv"]
+access_detail: "DNR lists the spill incidents it is still evaluating, with a CSV export and no sign-in. Each row gives the incident date, county, municipality, substances and cause. A spill leaves the list when DNR closes it and moves to the BRRTS database."
+machine_readable: true
+legal_basis: "Wis. Stat. 292.11 (a person who possesses or controls a hazardous substance that is discharged reports it to DNR immediately)"
+checked: "2026-12-21"

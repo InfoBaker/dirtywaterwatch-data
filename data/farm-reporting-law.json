@@ -1241,7 +1241,10 @@
     "published_text": "The department posts a list of open spill incidents with an export.",
     "barrier": "partial",
     "barrier_text": "The list of open incidents needs no sign-in. A spill moves to a separate database when it closes. The department updates the bulk file of closed records every three months.",
-    "read_by_site": [],
+    "read_by_site": [
+      "wi-dnr-brrts-manure-spills",
+      "wi-dnr-open-spills-manure"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
