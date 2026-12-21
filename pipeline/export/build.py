@@ -791,12 +791,28 @@ def public_feed_meta(meta: dict) -> dict:
 
 
 # the project's own words in a published text: its owner ("the owner's call", "Owner's safety principle"), its docs,
-# research folders, fixtures and coordinator ("ownership" in a quoted term is fine). An owner of a named thing is the
-# source's word, not ours: "An animal feeding operation's owner must notify ..." (a state's law), "Cherokee Ridge
-# Property Owners Association" and its id (an operator); the possessive or "property" right before it marks it. Our
-# own possessive stays caught: "the site's owner", "the project's owner"
-INTERNAL_WORDING = re.compile(r"(?<!['’]s\s)(?<!property[\s-])\bowner(?:'s|s)?\b|"
-                              r"\b(?:site|website|project|tracker|dirtywaterwatch)['’]s\s+owners?\b|"
+# research folders, fixtures and coordinator ("ownership" in a quoted term is fine). Two forms of "owner" are a law's
+# or a source's word and pass: "owner" right after the possessive of a thing a law or a source speaks of
+# (OWNED_THINGS: "An animal feeding operation's owner must notify ..." in a state's law), and "property owner(s)" in
+# any form ("Cherokee Ridge Property Owners Association" and its id, an operator). Every other owner is caught, our own
+# possessives included: "the repository's owner decided", "the pipeline's owner", "this page's owner", "the site's
+# owner"
+OWNED_THINGS = ("operation", "facility", "system", "plant", "works", "farm", "feedlot", "property", "land", "parcel",
+                "well", "tank", "vessel", "vehicle", "truck", "lagoon", "dam", "business", "company", "animal",
+                "livestock", "sewer", "lateral", "building", "home", "house", "residence")
+
+
+def _possessives(noun: str) -> list[str]:
+    """The possessive forms of a noun as a source writes them: "facility's", "facility’s", "facilities'"."""
+    plural = noun if noun in ("works", "livestock") else (
+        noun[:-1] + "ies" if noun.endswith("y") and noun[-2] not in "aeiou" else
+        noun + "es" if noun.endswith(("s", "sh", "ch", "x")) else noun + "s")
+    forms = [noun + "'s", noun + "’s"] if noun != "works" else []
+    return forms + [plural + "'", plural + "’"]
+
+
+_OWNED = "".join(rf"(?<!\b{re.escape(p)}\s)" for n in OWNED_THINGS for p in _possessives(n))
+INTERNAL_WORDING = re.compile(rf"{_OWNED}(?<!property[\s-])\bowner(?:'s|s)?\b|"
                               r"\bdocs/|(?<![\w.-])research/|\bfixture|\bcoordinator", re.I)
 ARCGIS_OWNER = re.compile(r"\s*\((?:[^()]*\bArcGIS\b[^()]*\bowner\b[^()]*)\)", re.I)
 

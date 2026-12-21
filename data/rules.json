@@ -1,5 +1,5 @@
 {
- "version": "2026-12-21c",
+ "version": "2026-12-21d",
  "live_states": [
   "CT",
   "MA",
@@ -860,7 +860,7 @@
    "source": "DirtyWaterWatch status rules"
   },
   "placement": {
-   "text": "A farm waste release is shown on the water its report names. When the report names no water, we draw a stretch downstream from the report's location if the report says the waste reached water or the location lies within 1,312 feet (400 m) of a mapped stream (our estimate, not the report's). We draw the same stretch when the report says the waste entered a tile line, a tile intake or a storm drain.",
+   "text": "A farm waste release is shown on the water its report names. When the report names no water, we draw a stretch downstream from the report's location if the report says the waste reached water or entered a tile line, a tile intake or a storm drain, or the location lies within 1,312 feet (400 m) of a mapped stream (our estimate, not the report's).",
    "rationale": "We follow the rule we use for sewer overflows and err on the side of safety: a release beside a stream can reach it. A report that says no water was reached is listed with no stretch drawn. A report whose recovered volume covers the whole release gets no stretch from its location.",
    "source": "DirtyWaterWatch status rules"
   }
