@@ -898,7 +898,9 @@
     "published_text": "Missouri posts its MERLIN search, which has the substance category \"Water Pollutant-Animal Waste.\"",
     "barrier": "no_bulk_download",
     "barrier_text": "The search page offers no bulk download.",
-    "read_by_site": [],
+    "read_by_site": [
+      "mo-dnr-merlin-animal-waste"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {

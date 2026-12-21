@@ -1,0 +1,955 @@
+
+
+
+<!DOCTYPE html >
+
+<html class="no-js" lang="en">
+ 
+    <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+		<meta charset="UTF-8">
+        <title>Missouri Environmental Record Logging Index</title>
+		<script type="text/javascript" src="/merlin/ruxitagentjs_ICA7NVfqrux_10349261110171039.js" data-dtconfig="app=d8f15b92c0d7ebb7|srtbv=4|owasp=1|featureHash=ICA7NVfqrux|rdnt=1|uxrgce=1|cuc=nuvz9kpf|mel=100000|expw=1|dpvc=1|lastModification=1797365240014|tp=500,50,0|srbbv=3|agentUri=/merlin/ruxitagentjs_ICA7NVfqrux_10349261110171039.js|reportUrl=/merlin/rb_55eaf2f6-986f-4e73-8fc2-ea2e17ce5637|rid=RID_0|rpid=0|domain=mo.gov"></script><link rel="stylesheet" href="/merlin/theme/bootstrap.css?d=1797022483136" media="all">
+		<link rel="stylesheet" href="/merlin/theme/dnr.css?d=1797022483136" media="all">
+		<link rel="stylesheet" href="/merlin/theme/mogov.css?d=1797022483136" media="all">
+		<link rel="stylesheet" href="/merlin/theme/jquery-ui.css?d=1797022483136" media="all">
+		<script src="/merlin/javascript/jquery-3.7.1.min.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/responsiveDesign.js?d=1797022483136"></script>
+		
+	</head>
+	<body>	
+	<div class="skipnav"><a href ="#main-content">skip to main content</a><a href="#footer">Skip to footer content</a></div>
+		<header>
+	    	<div id="header-region" class="container-fluid container-md ">
+	  	      <div id="header">
+
+
+
+
+<div class="container">
+	<div class="row mt-0 justify-content-center">
+		<div class="col-5">
+			<img src="/merlin/theme/images/dnr_header_logo.png"
+				alt="Missouri Environmental Record logging Index" />
+		</div>
+
+		<div class="col-1 align-self-center text-center">
+			<strong class="badge badge-pill badge-warning enviro-text"></strong>
+		</div>
+
+		<div class="col-4 align-self-center">
+			<h1 style="width: fit-content; font-size: 1.55vmax;">Missouri
+				Environmental Record Logging Index</h1>
+		</div>
+	</div>
+</div></div>
+		  	      <div id="agencyLogoWrapper" class="col-md-5 pl-0 pr-0 align-self-center">
+			  	      <button class="navbar-toggler w-100" type="button" data-toggle="collapse" data-target="#menuNav" aria-controls="menuNav" aria-expanded="false" aria-label="Toggle navigation">
+		                    <i class="fas fa-bars"></i> Menu
+		                </button>
+		        </div>     
+	        </div>
+	   </header>
+	   <div id="menu">
+		<div class="container-fluid container-md">
+						
+		</div>		
+	</div>
+	  
+		
+		<div class="container">
+			<div class="row">
+				<div id="main-content" tabindex="-1" class="col-12">
+					
+
+
+<form id="publicSearch" name="publicSearch" action="/merlin/publicSearch.action" method="post"> 	
+				
+	<input type="hidden" name="changeFocus" value="false" id="publicSearch_changeFocus"/>	
+		
+<h1>Environmental Incident Search</h1>
+ 
+
+<span class="infoMsg" role="status" aria-live="assertive"
+	aria-atomic="true"> 
+</span>
+<span id="errorSummary" tabindex="-1" role="alert" aria-live="assertive"
+	aria-atomic="true">  
+</span>
+				 
+
+			<div class="bordersingle">
+				<div class = "row">		    
+					<div class="col-lg-3 col-md-2 col-sm-2 text-right"><label for="datepickerIcon3" class="pull-right">Incident Date From:</label></div>
+					<div class="col-lg-3 col-md-3 col-sm-3 top-margin-sm"><input type="text" name="incidentDateFrom" size="10" maxlength="10" value="" id="datepickerIcon3" onblur="return checkdate(this);" class="dataEntry"/></div>					
+					<div class="col-lg-3 col-md-2 col-sm-2 text-right"><label for="datepickerIcon4" class="pull-right">Incident Date To:</label></div>
+					<div class="col-lg-3 col-md-3 col-sm-3 top-margin-sm"><input type="text" name="incidentDateTo" size="10" maxlength="10" value="" id="datepickerIcon4" onblur="return checkdate(this);" class="dataEntry"/></div>
+		        </div>
+		        
+		        <div class="row">		    
+					<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12 text-right"><label for="datepickerIcon5" class="pull-right">Report Date From:</label></div>
+					<div class="col-lg-3 col-md-7 col-sm-3 col-xs-12 top-margin-sm"><input type="text" name="reportDateFrom" size="10" maxlength="10" value="" id="datepickerIcon5" onblur="return checkdate(this);" class="dataEntry"/></div>					
+			    	<div class="col-lg-3 col-md-3 col-sm-3 col-xs-12 text-right"><label for="datepickerIcon6" class="pull-right">Report Date To:</label></div>
+					<div class="col-lg-3 col-md-7 col-sm-3 col-xs-12 top-margin-sm"><input type="text" name="reportDateTo" size="10" maxlength="10" value="" id="datepickerIcon6" onblur="return checkdate(this);" class="dataEntry"/></div>		    	
+		        </div>	
+			 
+			    <div class = "row">		
+			    	<div class="col-lg-3 col-md-2 col-sm-2 text-right"><label class="pull-right" for=countyId>County/Region:</label></div>
+					<div class="col-lg-3 col-md-3 col-sm-3 top-margin-sm"> 
+						<select name="countyId" id="countyId" class="form-control">
+    <option value=""    >--Select Search Criteria--</option>
+    <option value="1">Adair / NERO</option>
+    <option value="2">Andrew / KCRO</option>
+    <option value="3">Atchison / KCRO</option>
+    <option value="4">Audrain / NERO</option>
+    <option value="5">Barry / SWRO</option>
+    <option value="6">Barton / SWRO</option>
+    <option value="7">Bates / KCRO</option>
+    <option value="8">Benton / KCRO</option>
+    <option value="9">Bollinger / SERO</option>
+    <option value="10">Boone / NERO</option>
+    <option value="11">Buchanan / KCRO</option>
+    <option value="12">Butler / SERO</option>
+    <option value="13">Caldwell / NERO</option>
+    <option value="14">Callaway / NERO</option>
+    <option value="15">Camden / SWRO</option>
+    <option value="16">Cape Girardeau / SERO</option>
+    <option value="17">Carroll / NERO</option>
+    <option value="18">Carter / SERO</option>
+    <option value="19">Cass / KCRO</option>
+    <option value="20">Cedar / SWRO</option>
+    <option value="21">Chariton / NERO</option>
+    <option value="22">Christian / SWRO</option>
+    <option value="23">Clark / NERO</option>
+    <option value="24">Clay / KCRO</option>
+    <option value="25">Clinton / KCRO</option>
+    <option value="26">Cole / NERO</option>
+    <option value="27">Cooper / NERO</option>
+    <option value="28">Crawford / SERO</option>
+    <option value="29">Dade / SWRO</option>
+    <option value="30">Dallas / SWRO</option>
+    <option value="31">Daviess / NERO</option>
+    <option value="32">Dekalb / KCRO</option>
+    <option value="33">Dent / SERO</option>
+    <option value="34">Douglas / SWRO</option>
+    <option value="35">Dunklin / SERO</option>
+    <option value="36">Franklin / SLRO</option>
+    <option value="37">Gasconade / SLRO</option>
+    <option value="38">Gentry / KCRO</option>
+    <option value="39">Greene / SWRO</option>
+    <option value="40">Grundy / NERO</option>
+    <option value="41">Harrison / NERO</option>
+    <option value="42">Henry / KCRO</option>
+    <option value="43">Hickory / SWRO</option>
+    <option value="44">Holt / KCRO</option>
+    <option value="45">Howard / NERO</option>
+    <option value="46">Howell / SERO</option>
+    <option value="47">Iron / SERO</option>
+    <option value="48">Jackson / KCRO</option>
+    <option value="49">Jasper / SWRO</option>
+    <option value="50">Jefferson / SLRO</option>
+    <option value="51">Johnson / KCRO</option>
+    <option value="52">Knox / NERO</option>
+    <option value="53">Laclede / SWRO</option>
+    <option value="54">Lafayette / KCRO</option>
+    <option value="55">Lawrence / SWRO</option>
+    <option value="56">Lewis / NERO</option>
+    <option value="57">Lincoln / SLRO</option>
+    <option value="58">Linn / NERO</option>
+    <option value="59">Livingston / NERO</option>
+    <option value="60">McDonald / SWRO</option>
+    <option value="61">Macon / NERO</option>
+    <option value="62">Madison / SERO</option>
+    <option value="63">Maries / SERO</option>
+    <option value="64">Marion / NERO</option>
+    <option value="65">Mercer / NERO</option>
+    <option value="66">Miller / SWRO</option>
+    <option value="67">Mississippi / SERO</option>
+    <option value="68">Moniteau / NERO</option>
+    <option value="69">Monroe / NERO</option>
+    <option value="70">Montgomery / SLRO</option>
+    <option value="71">Morgan / SWRO</option>
+    <option value="72">New Madrid / SERO</option>
+    <option value="73">Newton / SWRO</option>
+    <option value="74">Nodaway / KCRO</option>
+    <option value="75">Oregon / SERO</option>
+    <option value="76">Osage / NERO</option>
+    <option value="77">Ozark / SWRO</option>
+    <option value="78">Pemiscot / SERO</option>
+    <option value="79">Perry / SERO</option>
+    <option value="80">Pettis / NERO</option>
+    <option value="81">Phelps / SERO</option>
+    <option value="82">Pike / NERO</option>
+    <option value="83">Platte / KCRO</option>
+    <option value="84">Polk / SWRO</option>
+    <option value="85">Pulaski / SERO</option>
+    <option value="86">Putnam / NERO</option>
+    <option value="87">Ralls / NERO</option>
+    <option value="88">Randolph / NERO</option>
+    <option value="89">Ray / KCRO</option>
+    <option value="90">Reynolds / SERO</option>
+    <option value="91">Ripley / SERO</option>
+    <option value="92">St. Charles / SLRO</option>
+    <option value="93">St. Clair / SWRO</option>
+    <option value="94">Ste. Genevieve / SERO</option>
+    <option value="95">St. Francois / SERO</option>
+    <option value="96">St. Louis / SLRO</option>
+    <option value="97">St. Louis City / SLRO</option>
+    <option value="98">Saline / NERO</option>
+    <option value="99">Schuyler / NERO</option>
+    <option value="100">Scotland / NERO</option>
+    <option value="101">Scott / SERO</option>
+    <option value="102">Shannon / SERO</option>
+    <option value="103">Shelby / NERO</option>
+    <option value="104">Stoddard / SERO</option>
+    <option value="105">Stone / SWRO</option>
+    <option value="106">Sullivan / NERO</option>
+    <option value="107">Taney / SWRO</option>
+    <option value="108">Texas / SERO</option>
+    <option value="109">Vernon / SWRO</option>
+    <option value="110">Warren / SLRO</option>
+    <option value="111">Washington / SERO</option>
+    <option value="112">Wayne / SERO</option>
+    <option value="113">Webster / SWRO</option>
+    <option value="114">Worth / KCRO</option>
+    <option value="115">Wright / SWRO</option>
+    <option value="116">Unknown / UNK</option>
+    <option value="117">State of Illinois / NERO</option>
+    <option value="118">State of Illinois / SLRO</option>
+    <option value="119">State of Illinois / SERO</option>
+    <option value="120">State of Kentucky / SERO</option>
+    <option value="121">State of Tennessee / SERO</option>
+    <option value="122">State of Arkansas / SERO</option>
+    <option value="123">State of Arkansas / SWRO</option>
+    <option value="124">State of Oklahoma / SWRO</option>
+    <option value="125">State of Kansas / SWRO</option>
+    <option value="126">State of Kansas / KCRO</option>
+    <option value="127">State of Nebraska / KCRO</option>
+    <option value="128">State of Iowa / KCRO</option>
+    <option value="129">State of Iowa / NERO</option>
+</select>
+
+
+					</div>				
+		        </div>
+		        
+				<div class = "row">
+				    <div class="col-lg-3 col-md-2 col-sm-2 text-right"><label for="city" class="pull-right ">City :</label></div>
+					<div class="col-lg-3 col-md-3 col-sm-3 top-margin-sm"><input type="text" name="city" value="" id="city" class="form-control"/></div>		
+				</div>
+				
+		       <div class = "row">		    			
+					<div class="col-lg-3 col-md-2 col-sm-12 text-right"><label class="pull-right" for="streetAddress">Street Address:</label></div>
+					<div class="col-lg-8 col-md-8 col-sm-12"><input type="text" name="streetAddress" value="" id="streetAddress" class="form-control"/></div>							
+			   </div>
+			  
+		        <div class = "row">	    
+					<div class="col-lg-3 col-md-2 col-sm-2 text-right"><label class="pull-right" for="incidentCauseList">Incident Cause:</label></div>
+					<div class="col-lg-4 col-md-5 col-sm-3 top-margin-sm">
+				   		<select name="incidentCauseId" id="incidentCauseList" class="form-control">
+    <option value=""    >--Select Search Criteria--</option>
+    <option value="363">Abandoned Container</option>
+    <option value="100">Aircraft Accident-Commercial</option>
+    <option value="101">Aircraft Accident-Private</option>
+    <option value="359">Algal Bloom</option>
+    <option value="102">Blockage/Bypass</option>
+    <option value="103">Equipment Malfunction/Failure</option>
+    <option value="104">Fire/Explosion</option>
+    <option value="381">Historic Release</option>
+    <option value="105">Homeland Security Threat</option>
+    <option value="106">* Improper Disposal</option>
+    <option value="383">Improper Disposal/Storage</option>
+    <option value="107">* Mercury Recovery</option>
+    <option value="382">Mercury Pickup</option>
+    <option value="108">* Natural Disaster/Weather</option>
+    <option value="378">Mercury Spill</option>
+    <option value="380">No Release</option>
+    <option value="379">Open/Illegal Burning</option>
+    <option value="109">Operator Error</option>
+    <option value="110">Ordinance Destroyed</option>
+    <option value="111">Other</option>
+    <option value="112">Railroad Accident</option>
+    <option value="113">Unknown/Undetermined</option>
+    <option value="114">Vandalism</option>
+    <option value="115">Vehicular Accident-Commercial</option>
+    <option value="116">Vehicular Accident-Private</option>
+    <option value="117">Watercraft Accident-Commercial</option>
+    <option value="118">Watercraft Accident-Private</option>
+    <option value="384">Weather Related/Natural Disaster</option>
+</select>
+
+
+				   </div> 
+				</div>
+				<div class = "row">
+					<div class="col-lg-3 col-md-2 col-sm-2 text-right"><label class="pull-right" for="materialCodeList">Material:</label></div>
+					<div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 top-margin-sm"> 
+						<select name="materialId" id="materialCodeList" class="form-control">
+    <option value=""    >--Select Search Criteria--</option>
+    <option value="214">Air Pollutant-Asbestos</option>
+    <option value="215">Air Pollutant-Other</option>
+    <option value="216">Air Pollutant-Smoke</option>
+    <option value="217">Combustible Liquid-Diesel Fuel</option>
+    <option value="218">Combustible Liquid-Other</option>
+    <option value="219">Corrosive-Acid</option>
+    <option value="220">Corrosive-Basic</option>
+    <option value="221">Dangerous When Wet</option>
+    <option value="222">Explosives-Commercial</option>
+    <option value="223">Explosives-Military</option>
+    <option value="224">Explosives-Other</option>
+    <option value="225">Flammable Gas-Other</option>
+    <option value="226">Flammable Gas-Propane</option>
+    <option value="227">Flammable Liquid-Ethanol E85 or Higher</option>
+    <option value="228">Flammable Liquid-Gasoline</option>
+    <option value="229">Flammable Liquid-Other</option>
+    <option value="230">Flammable Solid</option>
+    <option value="233">Hazardous Waste-Clandestine Lab</option>
+    <option value="231">Hazardous Waste-Household</option>
+    <option value="232">Hazardous Waste-Regulated</option>
+    <option value="234">Hazardous Waste-School Lab</option>
+    <option value="235">Inhalation Hazard-Other</option>
+    <option value="357">No Release</option>
+    <option value="236">Non-Flammable Gas-Anhydrous Ammonia</option>
+    <option value="237">Non-Flammable Gas-Refrigerant</option>
+    <option value="238">Oil-Food Grade Products</option>
+    <option value="239">Oil-Used</option>
+    <option value="240">Oil-Virgin</option>
+    <option value="241">Organic Peroxide</option>
+    <option value="242">Oxidizer</option>
+    <option value="243">PCB Containing Material</option>
+    <option value="244">Poison-Mercury</option>
+    <option value="245">Poison-Other</option>
+    <option value="246">Poison-Pesticide/Herbicide/Fungicide Agriculture</option>
+    <option value="247">Poison-Pesticide/Herbicide/Fungicide Non Agriculture</option>
+    <option value="248">Radioactive Material</option>
+    <option value="249">Solid Waste-Medical/Infectious Waste</option>
+    <option value="250">Solid Waste-Other</option>
+    <option value="251">Solid Waste-Tires</option>
+    <option value="252">Spontaneously Combustible</option>
+    <option value="358">Unknown</option>
+    <option value="253" selected="selected">Water Pollutant-Animal Waste</option>
+    <option value="254">Water Pollutant-Domestic Sewage</option>
+    <option value="255">Water Pollutant-Dye Trace Material</option>
+    <option value="256">Water Pollutant-Fire Water Runoff</option>
+    <option value="257">Water Pollutant-Other</option>
+</select>
+
+
+					</div>
+				</div>
+
+   				<br>
+    
+				<div class="row">
+					<div class="col-sm-12 col-xs-12 text-right">
+						<input type="submit" value="Search" id="publicSearch_button_search" name="action:publicSearch_search" onclick="clearDirtyFlag(); storeFoucs('searchResults');" class="btn btn-primary"/>
+
+						<input type="submit" value="Clear" id="publicSearch_button_clear" name="action:publicSearch_clear" onclick="clearDirtyFlag();" class="btn btn-primary"/>
+
+					</div>
+				</div> 
+			</div>
+	
+	
+		<br>
+		<div class="text-right">
+		        <input type="submit" value="Export Results" id="publicSearch_button_exportResults" name="action:publicSearch_exportIncidents" onclick="clearDirtyFlag();" class="btn btn-primary btn-sm" aria-label="Export Results, exports to excel file"/>
+
+		</div>
+		<br>
+		    <div class="text-center">
+		        <div class="subHeading">Search Results</div>
+		    </div>
+		    
+		<table class="table table-responsive-cards" id="searchResults" tabindex="-1" aria-live="assertive">
+			<thead class="rowsecthead">
+				<tr>
+					<th scope="col">Incident Number</th>
+					<th scope="col">Address, City, State, Zip, County</th>
+					<th scope="col">Incident Cause</th>
+					<th scope="col">Report Date</th>
+				</tr>
+			</thead>
+			<tbody>
+			
+				
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=106" aria-label="to navigate incident number 211223-0831-TGR">211223-0831-TGR</a></td>
+						<td>35710 East 161st Street, Pleasant Hill, MO, 64080, Cass</td>
+						<td>Other</td>
+						<td>12/23/21</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=114" aria-label="to navigate incident number 211228-1752-RDH">211228-1752-RDH</a></td>
+						<td>14149 S Sam Moore Road, Lonejack, MO, 64070, Johnson</td>
+						<td>* Improper Disposal</td>
+						<td>12/28/21</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=433" aria-label="to navigate incident number 220511-1110-RSM">220511-1110-RSM</a></td>
+						<td>State Route F and Shoemaker Road, Owensville, MO, 65066, Crawford</td>
+						<td>Unknown/Undetermined</td>
+						<td>5/11/22</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=542" aria-label="to navigate incident number 220621-1735-ADC">220621-1735-ADC</a></td>
+						<td>7246 Coffey Hollow Road, Macks Creek, MO, Camden</td>
+						<td>* Improper Disposal</td>
+						<td>6/21/22</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=881" aria-label="to navigate incident number 221101-1522-ADC">221101-1522-ADC</a></td>
+						<td>24923 South Groh Road, Cleveland, MO, Cass</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>11/1/22</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=992" aria-label="to navigate incident number 221229-0734-LDH">221229-0734-LDH</a></td>
+						<td>33130 Cord Avenue, Trenton, MO, 64683, Daviess</td>
+						<td>* Improper Disposal</td>
+						<td>12/29/22</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1000" aria-label="to navigate incident number 221230-1429-LDH">221230-1429-LDH</a></td>
+						<td>635 Route D, Longview, MO, 64861, McDonald</td>
+						<td>Equipment Malfunction/Failure</td>
+						<td>12/30/22</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1038" aria-label="to navigate incident number 230125-1104-BPA">230125-1104-BPA</a></td>
+						<td>State Highway 76, Shell Knob, MO, 65747, Barry</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>1/25/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1074" aria-label="to navigate incident number 230210-1722-ADC">230210-1722-ADC</a></td>
+						<td>1918 East 505 Road, Halfway, MO, Polk</td>
+						<td>* Improper Disposal</td>
+						<td>2/10/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1088" aria-label="to navigate incident number 230218-1900-ADC">230218-1900-ADC</a></td>
+						<td>East 505th Road and Weatherly Drive, Halfway, MO, Polk</td>
+						<td>* Improper Disposal</td>
+						<td>2/18/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1192" aria-label="to navigate incident number 230414-1649-KAH">230414-1649-KAH</a></td>
+						<td>County Road 505 and Route H, Halfway, MO, Polk</td>
+						<td>* Improper Disposal</td>
+						<td>4/14/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1229" aria-label="to navigate incident number 230504-1530-TGR">230504-1530-TGR</a></td>
+						<td>5305 State Route H to 1918 East 505th Road, Pleasant Hope, MO, 65725, Polk</td>
+						<td>Unknown/Undetermined</td>
+						<td>5/4/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1276" aria-label="to navigate incident number 230521-1400-BPA">230521-1400-BPA</a></td>
+						<td>1955 Route KK, Pleasant Hope, MO, 65725, Polk</td>
+						<td>* Improper Disposal</td>
+						<td>5/21/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1323" aria-label="to navigate incident number 230612-1232-SEH">230612-1232-SEH</a></td>
+						<td>Junction of Route DD and Route EE, Noel, MO, McDonald</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>6/12/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1482" aria-label="to navigate incident number 230803-1155-CMH">230803-1155-CMH</a></td>
+						<td>21000 State Highway 97, Jerico Springs, MO, 64756, Cedar</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>8/3/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1490" aria-label="to navigate incident number 230806-0921-SEH">230806-0921-SEH</a></td>
+						<td>Lagoon on Wolfe Road, Fairview, MO, Newton</td>
+						<td>Unknown/Undetermined</td>
+						<td>8/6/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1524" aria-label="to navigate incident number 230817-0708-TGR">230817-0708-TGR</a></td>
+						<td>307 East Goggin Street, Macon, MO, Macon</td>
+						<td>Unknown/Undetermined</td>
+						<td>8/17/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1545" aria-label="to navigate incident number 230830-0617-BPA">230830-0617-BPA</a></td>
+						<td>502 North Weber Avenue, Salisbury, MO, 65281, Chariton</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>8/30/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1679" aria-label="to navigate incident number 231105-0937-WMH">231105-0937-WMH</a></td>
+						<td>Route F, 500 feet north of Junction Route F and County Road 239, Paris, MO, 65275, Monroe</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>11/5/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=1744" aria-label="to navigate incident number 231207-0931-BPA">231207-0931-BPA</a></td>
+						<td>1 Tysons Drive, Noel, MO, 64854, McDonald</td>
+						<td>* Improper Disposal</td>
+						<td>12/7/23</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2023" aria-label="to navigate incident number 240416-0730-TGR">240416-0730-TGR</a></td>
+						<td>27395 East State Route UU, Blythedale, MO, 64426, Harrison</td>
+						<td>Equipment Malfunction/Failure</td>
+						<td>4/16/24</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2202" aria-label="to navigate incident number 240618-1218-LDH">240618-1218-LDH</a></td>
+						<td>2204 Route MM, Southwest City, MO, 64863, McDonald</td>
+						<td>Operator Error</td>
+						<td>6/18/24</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2225" aria-label="to navigate incident number 240626-1530-TGR">240626-1530-TGR</a></td>
+						<td>Highway 43 from Simmons facility to Highway 90, Southwest City, MO, McDonald</td>
+						<td>Other</td>
+						<td>6/26/24</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2305" aria-label="to navigate incident number 240727-1200-CCG">240727-1200-CCG</a></td>
+						<td>3176 Wilson Road, Republic, MO, 65738, Christian</td>
+						<td>* Improper Disposal</td>
+						<td>7/27/24</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2792" aria-label="to navigate incident number 250311-1000-JAB">250311-1000-JAB</a></td>
+						<td>One mile north of Missouri Highway 6 and Northeast 20th Street intersection, Galt, MO, 64641, Grundy</td>
+						<td>Equipment Malfunction/Failure</td>
+						<td>3/11/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=2839" aria-label="to navigate incident number 250326-1422-TGR">250326-1422-TGR</a></td>
+						<td>29250 State Route U, Crocker, MO, 65452, Pulaski</td>
+						<td>Blockage/Bypass</td>
+						<td>3/26/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3071" aria-label="to navigate incident number 250621-0354-KAH">250621-0354-KAH</a></td>
+						<td>29807 South Zelmer Road, Archie, MO, Cass</td>
+						<td>Improper Disposal/Storage</td>
+						<td>6/21/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3153" aria-label="to navigate incident number 250722-1830-TGR">250722-1830-TGR</a></td>
+						<td>Off of Henry Acres Lane, Clover Bottom, MO, Franklin</td>
+						<td>Other</td>
+						<td>7/22/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3185" aria-label="to navigate incident number 250729-0800-IML">250729-0800-IML</a></td>
+						<td>6300 Southeast Rockwood Creek Road, Cameron, MO, 64429, Dekalb</td>
+						<td>Unknown/Undetermined</td>
+						<td>7/29/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3249" aria-label="to navigate incident number 250821-1545-JDC">250821-1545-JDC</a></td>
+						<td>21067 Route Y, Linneus, MO, 64653, Linn</td>
+						<td>Unknown/Undetermined</td>
+						<td>8/21/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3290" aria-label="to navigate incident number 250909-1810-JDC">250909-1810-JDC</a></td>
+						<td>9137 County Road 625, Laddonia, MO, 63352, Audrain</td>
+						<td>Unknown/Undetermined</td>
+						<td>9/9/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3495" aria-label="to navigate incident number 251205-1808-JAB">251205-1808-JAB</a></td>
+						<td>Interstate 49 northbound at mile marker 117, Arthur, MO, Vernon</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>12/5/25</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3621" aria-label="to navigate incident number 260214-1040-CDW">260214-1040-CDW</a></td>
+						<td>23393 Highway 24, Paris, MO, 65275, Monroe</td>
+						<td>Improper Disposal/Storage</td>
+						<td>2/14/26</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=3783" aria-label="to navigate incident number 260426-1603-TGR">260426-1603-TGR</a></td>
+						<td>30430 Highway 37, Seligman, MO, Barry</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>4/26/26</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=4188" aria-label="to navigate incident number 260910-1330-TGR">260910-1330-TGR</a></td>
+						<td>Interstate 29 near the 80.4 mile marker, Mound City, MO, Holt</td>
+						<td>Vehicular Accident-Commercial</td>
+						<td>9/10/26</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=4212" aria-label="to navigate incident number 260920-1500-CDW">260920-1500-CDW</a></td>
+						<td>13134 Poinsettia Trail, Livonia, MO, 63551, Putnam</td>
+						<td>Blockage/Bypass</td>
+						<td>9/20/26</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=4222" aria-label="to navigate incident number 260924-1409-TGR">260924-1409-TGR</a></td>
+						<td>5305 State Route H, Pleasant Hope, MO, Polk</td>
+						<td>Blockage/Bypass</td>
+						<td>9/24/26</td>
+					</tr>  		
+				
+					
+						
+					
+					
+							    		
+					<tr class="rowaltcolor" id="resultRow">
+						<td><a href="/merlin/publicIncidentDetails_find.action?incidentId=4282" aria-label="to navigate incident number 261013-1244-MES">261013-1244-MES</a></td>
+						<td>19571 Whitfield Road, Sedalia, MO, Pettis</td>
+						<td>Equipment Malfunction/Failure</td>
+						<td>10/13/26</td>
+					</tr>  		
+				    
+			</tbody>
+		</table>
+  </form>
+
+
+ 
+ 
+    	
+    	
+    	
+    				
+				</div>		
+			</div>
+		</div>
+	
+		<footer>
+			<div class="container">
+		    	<div id="footer" tabindex="-1" class="row">
+
+
+<link rel="stylesheet" href="/merlin/theme/dnr.css?d=1797022483136"
+	media="all">
+
+<div class="container">
+	<div class="row">
+		<div class="col-sm-1">
+			<a href="http://dnr.mo.gov/"> <img
+				src="/merlin/theme/images/dnr_footer_logo.png"
+				alt="Missouri Department of Natural Resources" width="60"
+				height="60" />
+			</a>
+		</div>
+		<div class="col-sm-10 text-center">
+			
+			<br> <br> MoDNR Help Desk: 573-555-0100 / 573-555-0101<br />
+			MoDNR 24-Hour Spill Line: 573-555-0102 <br> <br>
+			<div class="merlinLogo">
+				<img id="merlinLogo" src="/merlin/theme/images/MerlinLogo.jpg"
+					alt="Missouri Environmental Record logging Index Logo" width="300px"
+					height="100px" />
+			</div>
+		</div>
+
+		<div class="col-sm-1">
+			<a href="http://mo.gov"> <img
+				src="/merlin/theme/images/mogov_logo_footer.png"
+				alt="Official State of Missouri Website"
+				title="Mo.gov | Official State of Missouri Website" />
+			</a>
+		</div>
+	</div>
+</div>
+
+<script async
+	src="https://www.googletagmanager.com/gtag/js?id=G-FKCRTH16RR"></script>
+<script>
+	window.dataLayer = window.dataLayer || [];
+	function gtag() {
+		dataLayer.push(arguments);
+	}
+	gtag('js', new Date());
+
+	gtag('config', 'G-FKCRTH16RR');
+</script>
+<!-- End Google Analytics --></div>
+		    </div>
+	    </footer>		  
+	 
+		
+		<script src="/merlin/javascript/bootstrap.min.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/javaScriptUtils.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/formatdate.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/jquery-ui-1.13.3.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/dnrdatepicker.js?d=1797022483136"></script>
+		<script src="/merlin/javascript/nameSearch.js?d=1797022483136"  type="text/javascript"></script>		
+		<script src="https://js.arcgis.com/4.20/"></script>
+		<script type='text/Javascript'>
+<!-- Original:  Cyanide_7 (person01@example.org) -->
+
+<!-- This script and many more are available free online at -->
+<!-- The JavaScript Source!! http://javascript.internet.com -->
+
+<!-- Begin
+
+var isNN = (navigator.appName.indexOf("Netscape")!=-1);
+ 
+	function autoTab(input,len, e) {
+  var keyCode = (isNN) ? e.which : e.keyCode; 
+  var filter = (isNN) ? [0,8,9] : [0,8,9,16,17,18,37,38,39,40,46];
+  if(input.value.length >= len && !containsElement(filter,keyCode)) {
+    input.value = input.value.slice(0, len);
+    input.form[(getIndex(input)+1) % input.form.length].focus();
+  }
+
+  function containsElement(arr, ele) {
+    var found = false, index = 0;
+    while(!found && index < arr.length)
+    if(arr[index] == ele)
+    found = true;
+    else
+    index++;
+    return found;
+  }
+
+  function getIndex(input) {
+    var index = -1, i = 0, found = false;
+    while (i < input.form.length && index == -1)
+    if (input.form[i] == input)index = i;
+    else i++;
+    return index;
+  }
+  return true;
+}
+
+//  End -->
+
+</script>	
+		
+	
+	<script type="text/javascript" src="/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3&ns=2&cb=683202444" async></script></body>	
+	
+</html>	

@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [responsible_party, responsible_party_contact, field_data.contacts], customer_identifier: [], description: [narrative, texts, field_data.observations, field_data.materials.comments]}
+id: "mo-dnr-merlin-animal-waste"
+name: "Missouri DNR environmental incident search (MERLIN): animal waste incidents"
+url: "https://apps5.mo.gov/merlin/publicSearch.action"
+homepage: "https://apps5.mo.gov/merlin/publicSearch.action"
+kind: "html"
+level: "state"
+# Read by ingest/mo_dnr_merlin.py: one POST of the search with material 253, "Water Pollutant-Animal Waste" (every
+#   incident in one table, no paging, no session needed), then each new incident's page
+#   (/merlin/publicIncidentDetails_find.action?incidentId=<id>), each one whose listing row changed and each page again
+#   on a schedule, at most 20 a run: discovery, report and incident dates and times, address, county, the potential
+#   responsible party, the incident cause, the Property Use, latitude and longitude, the narrative texts, the field
+#   data (material lines with quantity and units, observations, on-scene contacts) and the documents' names, as the
+#   department entered them.
+# Measured 2026-12-21: 38 incidents reported 2021-12-23 to 2026-10-13 (2021 2, 2022 5, 2023 13, 2024 4, 2025 8, 2026 6);
+#   a point on 38; an incident date on 34. The material class also holds meat-packing and food-processing waste,
+#   rendering grease, hide fleshings and carcasses: by fixed rules 18 incidents are livestock waste and kept, 20 are
+#   not (module docstring). No receiving-water field: the reader reads the water reached from the narrative by the
+#   shared clause rules.
+# Cost: 1 request a run (the search), plus one per page read (at most 20); the first two runs read the 38 pages (21 and
+#   19 requests). Pages are read again daily for 30 days after the Report Date and weekly to 180 days, because a page
+#   gains texts while its listing row stays the same: at about eight incidents a year, about 1 to 2 pages a day (some
+#   450 requests a year beyond the hourly search).
+cadence: "the search each run (1 request); each new or changed incident's page, and each page again daily for 30 days after its report and weekly to 180 days; at most 20 pages a run"
+license: "none stated (public records)"
+attribution: "Missouri Department of Natural Resources, Environmental Emergency Response"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MO"]
+access: ["html"]
+access_detail: "The department's public search of the incidents reported to its 24-hour spill line, from December 2021, with a page for each incident. No sign-in. Each record is the department's log of a call: the caller's report, the department's follow-up and, for some, a site visit. We publish the incidents filed as animal waste whose words name livestock manure or a farm's waste. Meat-packing and food-processing waste, carcasses and incidents named only by the material class are left out."
+machine_readable: false
+legal_basis: "10 CSR 20-6.300; MOG010000 (a concentrated animal feeding operation reports a release to a regional office or the state's 24-hour line within 24 hours)"
+checked: "2026-12-21"

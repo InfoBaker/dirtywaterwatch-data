@@ -66,7 +66,8 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     paragraph), and raw.materials keeps every line with its medium, quantity and unit.
   - Times (America/Chicago, the field office's clock; raw.time_zone): started_at the Discovered date and time (minute
     precision; with no time, time_precision "day" and the day's start, 00:00, which marks the day only),
-    reported_at the Received date and time; a discovery after the receipt is kept as given. A clock the spring change
+    reported_at the Received date and time; a discovery after the receipt is kept as given (raw.started_basis
+    "discovered"). A clock the spring change
     skips (2:30 on the second Sunday of March) keeps the standard offset as typed; a clock the fall change repeats
     (1:30 on the first Sunday of November) is read as the first one. No end: the page has no end field and a closed
     case is not the end of a release (raw.closed, raw.completed_date keep DNR's case state). status
@@ -105,8 +106,9 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      "Manure tank rollover at Vail and 320th, some manure entered intake", medium Surface Water: yes;
      water_reached_words "Medium: Surface Water"). A Surface Water line of another material (a fuel line) is not.
   1. Clauses (parts). The text is cut into sentences (a full stop or semicolon before a space or the end, a line
-     break), each sentence at its contrast words (but, however, although, though, whereas, yet, instead) and at each
-     "and" that opens a clause of its own (a verb follows it before any relative word). A denial covers only the water
+     break; never the full stop of an abbreviation: "Mr.", "St.", "Hwy.", "Co.", "approx.", "No. 4", "J. Smith"),
+     each sentence at its contrast words (but, however, although, though, whereas, yet, instead) and at each "and" that
+     opens a clause of its own (a verb follows it before any relative word). A denial covers only the water
      or thing named in its own clause; an entry to a water in any clause is yes for that water unless rule 3 or 4
      removes it. "Manure did not enter Mud Creek and instead reached Bear Creek": yes, Bear Creek. "No fish kill was
      observed and manure reached Bear Creek": yes. Counter-example: "Mud Creek and Bear Creek" and "into a ditch, and an
@@ -572,10 +574,78 @@ WATER_MOVER = re.compile(r"\b(?:(?:storm|rain|flood|surface)\s*-?\s*waters?|stor
 RUNOFF_OF = re.compile(rf"\b(?:{'|'.join(_ANIMAL_ALT.values())}|lots?|yards?|barnyards?|manure)\s+$", re.I)
 
 
+# A full stop after an abbreviation joins the words after it only where the abbreviation plainly belongs to them
+# (abbreviation_joins); anywhere else it ends the sentence, because a sentence joined to the next one wrongly carries
+# its negation over ("No water was impacted on Main St. Manure entered Bear Creek." is two sentences, the second an
+# entry). The joins:
+#   - a title before a capitalised name: "Mr.", "Mrs.", "Ms." ("Mr. Smith reported ...");
+#   - "St." as Saint and "Dr." as the title: before a capitalised name and not after a capitalised word or a number
+#     ("reached St. Mary's Creek", "Dr. Smith reported ..."); after a capitalised word or a number they are Street and
+#     Drive ("on Main St. Manure ...", "at 100 5th St. No ...", "near Oak Dr. Manure ...", "at 12 Mill Dr. No ...");
+#   - "No." before a digit ("Lagoon No. 2"); "approx." and "est." before a digit or a lower-case word;
+#   - a single capital initial before a capitalised surname ("J. Smith"), unless words come before the initial in its
+#     sentence and the capitalised word opens a clause of its own, a verb within the three words after it ("reported
+#     by J. Manure entered the creek" is two sentences);
+#   - "Rd.", "Ave.", "Hwy.", "Co.", "Inc.", "Jr.", "Sr." before a lower-case word or a digit ("Hwy. 20", "Smith Farms
+#     Inc. of Ames"); before a capitalised word they end the sentence ("owned by Smith Farms Inc. No water was
+#     impacted." is two sentences).
+# The case is read as the source wrote it: a reading copy of a text in capitals (normalise_caps) is cut where the text
+# itself is, so the two always cut alike; in a text in capitals every word is capitalised and no word is lower case.
+TITLE = re.compile(r"\b(?:mr|mrs|ms)$", re.I)
+SAINT = re.compile(r"\b(?:st|dr)$", re.I)        # Saint or Street, Doctor or Drive
+NUMBER_MARK = re.compile(r"\bno$", re.I)
+ABOUT = re.compile(r"\b(?:approx|est)$", re.I)
+ADDRESS = re.compile(r"\b(?:rd|ave|hwy|co|inc|jr|sr)$", re.I)
+INITIAL = re.compile(r"(?<![\w'’.-])[A-Z]$")
+NEXT_WORD = re.compile(r"\S+")
+
+
+def abbreviation_joins(before: str, after: str) -> bool:
+    """Whether a full stop between before (the sentence so far, up to the stop) and after (the rest of the line)
+    joins them (the rules in the comment above); False cuts."""
+    nxt = NEXT_WORD.match(after)
+    if not nxt:
+        return False
+    first = nxt.group(0)[0]
+    upper, lower, digit = first.isupper(), first.islower(), first.isdigit()
+    if TITLE.search(before):
+        return upper
+    if SAINT.search(before):
+        prev = re.search(r"(\S+)\s+(?:st|dr)$", before, re.I)
+        return upper and not (prev and (prev.group(1)[0].isupper() or re.search(r"\d", prev.group(1))))
+    if NUMBER_MARK.search(before):
+        return digit
+    if ABOUT.search(before):
+        return digit or lower
+    if ADDRESS.search(before):
+        return digit or lower
+    if INITIAL.search(before):
+        if not upper:
+            return False
+        opens = re.match(rf"\S+\s+(?:\S+\s+){{0,2}}?(?:{CLAUSE_VERB.pattern}|{RELEASE})\b", after, re.I)
+        return not (before[:-1].strip() and opens)
+    return False
+
+
 def clauses(text: str) -> list[str]:
     """The sentences of a text: split at a full stop or semicolon followed by a space or the end, and at line breaks
-    ("Hwy 92 & 1" and "U.S. 30" stay whole)."""
-    return [c.strip() for c in CLAUSE.split(str(text or "")) if c and c.strip()]
+    ("Hwy 92 & 1" stays whole). A full stop after an abbreviation followed by a space on the same line ends no
+    sentence where abbreviation_joins says the abbreviation belongs to the words after it: "Manure from Mr. Jones'
+    farm entered Bear Creek." is one sentence, "No water was impacted on Main St. Manure entered Bear Creek." two. A
+    reading copy (normalise_caps) is cut where the text it was copied from is."""
+    t, out, cur = str(text or ""), [], 0
+    src = getattr(text, "source", None)
+    ref = src if isinstance(src, str) and len(src) == len(t) else t
+    for m in CLAUSE.finditer(t):
+        cut = m.group(0)
+        if cut[0] == "." and len(cut) == 2 and cut[1] in " \t":
+            line_end = ref.find("\n", m.end())
+            if abbreviation_joins(ref[cur:m.start()], ref[m.end():] if line_end < 0 else ref[m.end():line_end]):
+                continue
+        out.append(t[cur:m.start()])
+        cur = m.end()
+    out.append(t[cur:])
+    return [c.strip() for c in out if c and c.strip()]
 
 
 def parts(sentence: str) -> list[str]:
@@ -806,9 +876,17 @@ def caps_text(text: str | None) -> bool:
     return len(letters) >= 8 and sum(c.isupper() for c in letters) >= 0.8 * len(letters)
 
 
+class ReadingCopy(str):
+    """The reading copy of a text in capitals (normalise_caps), a string like any other that keeps the text it was
+    copied from (source), so that clauses cuts it where that text is cut."""
+    source: str
+
+
 def normalise_caps(text: str | None) -> str:
-    """The reading copy of a text in capitals (module comment above), the same length as the text; any other text as it
-    is."""
+    """The reading copy of a text in capitals (module comment above), the same length as the text, as a ReadingCopy
+    that keeps the text; any other text (a reading copy too) as it is."""
+    if isinstance(text, ReadingCopy):
+        return text
     text = str(text or "")
     if not caps_text(text):
         return text
@@ -830,7 +908,9 @@ def normalise_caps(text: str | None) -> str:
             continue
         for i in words + [m.start()]:
             chars[i] = chars[i].upper()
-    return "".join(chars)
+    copy = ReadingCopy("".join(chars))
+    copy.source = text
+    return copy
 
 
 def _restore(value: str | None, pairs: list[tuple[str, str]]) -> str | None:
@@ -1415,6 +1495,8 @@ def make_record(f: dict, row: dict, at: str) -> dict | None:
            "date_basis": ("Discovered date and time as the field office entered them; Received date and time is when "
                           "DNR received the report; the record gives no end of the release"),
            "_read_at": at}
+    if start:
+        raw["started_basis"] = "discovered"         # the source's word for the time used as the start
     if w["answer"] == "no":
         raw["_no_water_reason"] = f'the report says: "{w["words"]}"'
     if w.get("hedged_words"):

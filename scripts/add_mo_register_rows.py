@@ -79,10 +79,11 @@ AGENCY = [
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
      "publishes": "notices", "records": False, "every_hours": 24, "availability_only": True,
      "noun": "Voluntary page",
-     "note": ("The public search of the Department's environmental emergency response incidents since November 2021 "
-              "(spill line and National Response Center calls). A search form with no export; no sewage query was "
-              "verified, so its records are not read. Watched for availability."),
-     "sources": ["mo-dnr-merlin-search"]},
+     "note": ("The public search of the Department's environmental emergency response incidents since December 2021 "
+              "(spill line and National Response Center calls), with an Excel export of the listing. We read each "
+              "incident filed as animal waste and publish those whose words name livestock manure or a farm's "
+              "waste. Its other incidents are watched for availability."),
+     "sources": ["mo-dnr-merlin-search", "mo-dnr-merlin-animal-waste"]},
     {"id": "mo-dnr-meerts-search", "agency": "Missouri Department of Natural Resources",
      "name": "Missouri Department of Natural Resources (MEERTS historical incident search)",
      "channel_kind": "state_alert_page", "urls": ["https://dnrservices.mo.gov/env/esp/meerts/search"], "method": "html",

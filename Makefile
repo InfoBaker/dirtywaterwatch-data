@@ -176,8 +176,12 @@
 #                  overflow alerts and releases through its WordPress API; `--backfill` for 2013-) and mo_dnr_concerns
 #                  (DNR's monthly Water Pollution Control concern reports, the sewer overflow concerns with the allegation
 #                  filter; each PDF read once), mo_dnr_hab (DNR's public HAB map layer: the waters it shows with a
-#                  bloom present or closed, standing advisories dated to the reads); data/outfalls-mo.json is DNR's
-#                  outfall layer (scripts/mo_outfall_layer.py)
+#                  bloom present or closed, standing advisories dated to the reads) and mo_dnr_merlin (DNR's
+#                  environmental incident search, material Water Pollutant-Animal Waste: farm waste releases; the
+#                  search each run, then each new or changed incident's page and each page again daily to 30
+#                  days after its report and weekly to 180 days, at most 20 a run; event
+#                  mo-dnr-merlin-animal-waste; state data/build/mo-dnr-merlin-animal-waste-state.json);
+#                  data/outfalls-mo.json is DNR's outfall layer (scripts/mo_outfall_layer.py)
 #                  Kansas: ks_leavenworth_sso (Leavenworth's Sanitary Sewer Overflow Transparency Reports: the index, the
 #                  last two years' pages and new overflow pages; `--backfill` for 2020-), ks_kdhe_stream_advisories (KDHE's
 #                  news flash feed: stream advisories issued and rescinded; the feed holds about a month) and ks_kdhe_hab

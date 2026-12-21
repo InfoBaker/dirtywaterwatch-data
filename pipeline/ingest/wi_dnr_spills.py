@@ -58,9 +58,9 @@ What a run costs (meta.requests counts each request, a proxy tier or redirect ho
 Records (event_type farm_release, status "unknown", no end; authority Wisconsin DNR)
   Closed activities (event id wi-dnr-brrts-manure-spills:<detail_seq_no>), one per activity:
   - Times (America/Chicago): started_at the page's Spill Occurred ("2026-04-11 1515") where the page was read and gives
-    one, else the file's incident_time; reported_at the page's Spill Reported, else the file's reported_time. The file
-    writes these as dates at midnight ("4/11/2026 00:00:00": time_precision day) where the page gives the clock. With
-    no reported time, the day DNR was notified (the activity's Start Date) is reported_at, at day precision
+    one, else the file's incident_time (raw.started_basis "occurred"); reported_at the page's Spill Reported, else
+    the file's reported_time. The file writes these as dates at midnight ("4/11/2026 00:00:00": time_precision day)
+    where the page gives the clock. With no reported time, the day DNR was notified (the activity's Start Date) is reported_at, at day precision
     (raw.reported_basis); a spill with no occurred time has no start. The activity's End Date is the day DNR closed the
     case (raw.case_closed), never ended_at. A clock is read by the Iowa readers' helper (ia_dnr_focomp.local_time) and
     its rule: a clock the spring change skips keeps the standard offset as typed, a clock the fall change repeats is
@@ -78,8 +78,8 @@ Records (event_type farm_release, status "unknown", no end; authority Wisconsin 
   - Parties (who.txt: the responsible party, DNR's project manager and file contact, with addresses and e-mail), the
     page's fields and the file's rows: in raw, as the source gives them.
   Open incidents (event id wi-dnr-open-spills-manure:<SERTS ID>), one per row: started_at the Incident Date at day
-  precision; "UNKNOWN" gives no start and no other time (raw.date_note): the record is listed and colours nothing. No
-  point: raw.county and raw.municipality as written place it. A row the list no longer shows keeps its record
+  precision (raw.started_basis "incident"); "UNKNOWN" gives no start and no other time (raw.date_note): the record
+  is listed and colours nothing. No point: raw.county and raw.municipality as written place it. A row the list no longer shows keeps its record
   (raw._off_list_since; raw._last_seen_in_source the last read that listed it): leaving the list is never an end.
   When exactly one closed activity carries the SERTS ID of an open row (the page's, or the file's activity comment,
   compared as written with its trailing "+" or "*"), the open row's record is duplicate_of the activity's, whichever
@@ -1128,6 +1128,8 @@ def brrts_record(dsn: str, r: dict, at: str) -> dict:
                           "end of the release"), "_read_at": r.get("page_read_at") or r.get("file_read_at") or at}
     if reported_basis:
         raw["reported_basis"] = reported_basis
+    if occ[0]:
+        raw["started_basis"] = "occurred"           # the source's word for the time used as the start
     if w["answer"] == "no":
         raw["_no_water_reason"] = f'the report says: "{w["words"]}"'
     if w.get("hedged_words"):
@@ -1169,6 +1171,8 @@ def open_record(sid: str, r: dict, at: str, duplicate_of: str | None) -> dict:
            "time_zone": TZ_NAME,
            "date_basis": "Incident Date as the open list gives it, a date; the list gives no time and no end",
            "_read_at": r.get("last_listed_at") or at}
+    if started:
+        raw["started_basis"] = "incident"           # the open list's word: its Incident Date
     if not started:
         raw["date_note"] = f'the list gives the Incident Date as "{when}": the record has no start'
     if r.get("off_list_since"):
