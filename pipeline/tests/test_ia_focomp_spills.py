@@ -320,6 +320,15 @@ def test_the_animal_from_a_phrase_of_the_incident_statement(statement, animal, b
     # the operation the release came from still counts
     ("Manure spilled from the tanker at the hog barn.", "swine", 'the incident statement: "hog barn"'),
     ("A pump failed at the dairy farm.", "cattle", 'the incident statement: "dairy farm"'),
+    # "from the" names the source; only a distance or a direction before it makes the operation a landmark
+    ("Manure from the hog barn overflowed.", "swine", 'the incident statement: "hog barn"'),
+    ("Runoff from the dairy lot reached the ditch.", "cattle", 'the incident statement: "dairy lot"'),
+    ("Manure from the turkey building spilled.", "poultry", 'the incident statement: "turkey building"'),
+    ("Manure spilled 200 feet from the hog barn.", "not stated", None),
+    ("Manure spilled a quarter mile from the dairy barn.", "not stated", None),
+    ("Manure spilled half a mile from the dairy farm.", "not stated", None),
+    ("Manure spilled north of the hog site.", "not stated", None),
+    ("Manure pooled downhill from the hog site.", "not stated", None),
     ("The hog barn's pit overflowed and the neighbouring dairy farm was not involved.", "not stated", None),
     ("Manure came out of the hog barn, and the neighboring dairy farm was not involved.", "swine",
      'the incident statement: "hog barn"'),

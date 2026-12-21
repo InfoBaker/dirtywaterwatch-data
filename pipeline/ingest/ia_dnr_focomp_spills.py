@@ -295,7 +295,7 @@ ANIMAL_QUALIFIER = (r"(?:liquid|solid|dry|semi-?solid|wet|raw|fresh|stockpiled|s
 # the waste words of this rule: runoff counts here ("feedlot runoff", "dairy runoff", "hog lot runoff")
 ANIMAL_WASTE = r"(?:manure|litter|slurry|effluent|waste(?:water)?|run-?off)"
 ANIMAL_OPERATION = (r"(?:confinements?|barns?|buildings?|facilit(?:y|ies)|feedlots?|operations?|sites?|units?|"
-                    r"farms?)(?!['’]s?\b)(?!\s+(?:Road|Rd|Lane|Ln|Avenue|Ave|Street|St|Drive|Dr|Trail|Blvd)\b)")
+                    r"farms?|lots?)(?!['’]s?\b)(?!\s+(?:Road|Rd|Lane|Ln|Avenue|Ave|Street|St|Drive|Dr|Trail|Blvd)\b)")
 # "layer" is poultry only directly before a waste word ("layer manure", "layer litter"; "a layer of manure" is none)
 _PHRASE_ALT = dict(_ANIMAL_ALT, poultry=_ANIMAL_ALT["poultry"] + rf"|layers?(?=\s+{ANIMAL_WASTE}\b)")
 _PHRASE_TAIL = rf"(?:(?:\s+{ANIMAL_QUALIFIER}\b){{0,3}}\s+(?P<waste>{ANIMAL_WASTE})\b|\s+(?P<op>{ANIMAL_OPERATION})\b)"
@@ -314,8 +314,10 @@ _PLACE_GAP = (r"(?:(?:the|a|an|this|that|its|their)\s+)?(?:(?:[\w.-]+(?:'s|’s|
               r"neighbo(?:u)?ring|adjacent|nearby|other)\s+){0,3}")
 ANIMAL_PLACED = re.compile(rf"(?:\b(?:neighbo(?:u)?r(?:s|'s|’s|s'|s’|ing)?|adjacent(?:\s+to)?|nearby|next\s+to|near|"
                            rf"across\s+(?:the\s+(?:road|street|highway|field|ditch)\s+)?from|"
-                           rf"(?:north|south|east|west)(?:east|west)?\s+of|from\s+the|past\s+the)|"
-                           rf"\d[\d,.]*\s*(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?\s+(?:away\s+)?(?:from|of|to))\s+"
+                           rf"(?:north|south|east|west)(?:east|west)?(?:ward)?\s+(?:of|from)|past\s+the|"
+                           rf"(?:down|up)(?:hill|stream|slope)\s+(?:of|from))|"
+                           rf"(?:\d[\d,.]*\s*|\b(?:a|an|one|two|three|half\s+a)\s+(?:(?:quarter|half)\s+)?)"
+                           rf"(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?\s+(?:away\s+)?(?:from|of|to))\s+"
                            rf"{_PLACE_GAP}$", re.I)
 # the clause denies the operation's part ("was not involved") or the waste ("this was not hog manure")
 ANIMAL_UNINVOLVED = re.compile(r"\b(?:(?:was|were|is|are|has|have)\s*(?:not|n't)|not|never)\s+(?:been\s+)?"
@@ -843,9 +845,10 @@ def animal_of(material: str | None, party: str | None, facility: str | None,
          is the neighbour's, not the release's source); an operation the clause places as a neighbour, a landmark or
          a distance ("Manure spilled near the neighbour's dairy farm", "across the road from a turkey barn", "next to
          the Smith hog site", "500 feet from a hog barn"; the words neighbour, neighbouring, adjacent, nearby, next to,
-         near, across from, north, south, east or west of, from the, past the) or whose part the clause denies ("The
-         neighboring hog confinement was not involved"); a waste phrase the clause denies ("this was not hog
-         manure"). A waste phrase counts wherever else it stands ("Hog manure spilled near the neighbour's dairy
+         near, across from, north, south, east or west of, downhill or upstream from, past the; "from the" only after
+         a distance or a direction, so "Manure from the hog barn overflowed" names its source) or whose part the
+         clause denies ("The neighboring hog confinement was not involved"); a waste phrase the clause denies ("this
+         was not hog manure"). A waste phrase counts wherever else it stands ("Hog manure spilled near the neighbour's dairy
          farm": swine);
       3. the responsible party's name, by ANIMAL_WORDS ("Wemark Dairy" -> cattle);
       4. the site's name, by ANIMAL_WORDS ("Iowa Select - Union Sow" -> swine).
