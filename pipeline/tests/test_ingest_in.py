@@ -507,7 +507,7 @@ def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_
 # ------------------------------------------------------------------------------------------------ review 2026-11-14
 
 def test_indiana_name_placement_is_county_aware(monkeypatch):
-    """Astra review 2026-11-14 P2-6: two same-named creeks in different counties; the report's point decides."""
+    """Two same-named creeks in different counties; the report's point decides."""
     from build import status as S
     assert S.COUNTY_STATES["IN"] == "in-counties.json"
     monkeypatch.setattr(S, "_STATES", set(S.states()) | {"IN"})

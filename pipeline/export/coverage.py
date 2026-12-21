@@ -1,5 +1,5 @@
-"""out/coverage.json: what is reported, state by state and water by water (docs/plan.md §2.y; owner, 2026-11-03: a
-quiet map must not read as a clean one).
+"""out/coverage.json: reporting coverage by state and water (docs/plan.md §2.y). A quiet map gives no verdict on
+water safety.
 
     coverage(events, waters, feeds, registry, dischargers, rules, as_of, rain_block, cso_permits) -> dict
 
@@ -182,7 +182,7 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
     by = f"Overflow reports from sewer operators in {in_name} are published by {FEDERAL_PUBLISHER}" if federal else None
     if f["records_12m"] == 0 and unread:
         # the state publishes reports this site cannot read: never "none are reported" (final audit 2026-11-08 P1-2;
-        # owner default: the label of a delayed source)
+        # the label of a delayed source)
         access = ("on a server that refuses this site's requests" if unread == "refused"
                   else "this site has not yet been able to read")
         return "Dated reports, delayed", (f"{Name} publishes dated overflow reports {access}, so the map shows none of "
