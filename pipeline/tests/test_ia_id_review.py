@@ -502,7 +502,7 @@ def test_p1_5_focomp_a_home_is_found_before_the_text_is_withheld_and_never_saved
     page = _re.sub(r'name="Latitude"[^>]*value="[^"]*"', 'name="Latitude" value="41.51234"', page)
     page = _re.sub(r'name="Longitude"[^>]*value="[^"]*"', 'name="Longitude" value="-93.49876"', page)
     rep = F.parse_report(page)
-    assert rep["private_home"] is False and rep["lat"] == 41.51234 and rep["details"] == "Overflow at the home of Example Person on Sample Ln."
+    assert "private_home" not in rep and rep["lat"] == 41.51234 and rep["details"] == "Overflow at the home of Example Person on Sample Ln."
     saves = []
     rc, out, recs = _focomp_run(tmp_path, monkeypatch, {"900002": page}, "2026-09-26T12:00:00Z", saves)
     r = recs["900002"]
