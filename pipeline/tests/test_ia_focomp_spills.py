@@ -1,9 +1,9 @@
 """Iowa DNR field-office spill records of manure and poultry litter (ingest/ia_dnr_focomp_spills.py): farm waste
-releases. The pages in fixtures/ia_focomp_spills/ are real reads of programs.iowadnr.gov (2026-12-21), kept whole: the
-spill search page, the search answers for Manure (received in 2026) and Poultry litter (all years, and the empty answer
-for 2026), and seven spill pages (the
-medium Surface Water, a narrative that denies any water, a named creek, two materials, an open spill, a fish kill, an
-anonymous report). Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
+releases. The pages in fixtures/ia_focomp_spills/ are real reads of programs.iowadnr.gov (2026-12-21), kept whole but
+for the form's anti-forgery token, replaced in each by the fixed value DUMMY-FORM-TOKEN-FOR-TESTS: the spill search
+page, the search answers for Manure (received in 2026) and Poultry litter (all years, and the empty answer for 2026),
+and seven spill pages (the medium Surface Water, a narrative that denies any water, a named creek, two materials, an
+open spill, a fish kill, an anonymous report). Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from ingest import ia_dnr_focomp_spills as S  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "ia_focomp_spills"
 AT = "2026-12-21T15:00:00Z"
+GET_PAGE = S.get_page          # the real getter, for the request count (the network is refused in every test)
 SPILLS = ("212039", "210370", "219092", "193853", "219194", "209322", "218352")
 
 
@@ -98,6 +99,7 @@ def test_an_open_spill_is_no_end_and_a_hedged_creek_is_named_but_not_stated():
     assert r["farm"]["water_reached"] == "not stated" and "reached_water" not in r["raw"]
     assert r["waterbody_text"] == "Richland Creek"
     assert r["raw"]["_water_words"] == "Hog manure in adjacent road ditch and may have reached Richland Creek"
+    assert "reached_water" not in r["raw"]          # not stated: common.event leaves the flag absent
 
 
 def test_the_fish_kill_box_and_a_staff_note_saying_water_was_reached():
@@ -175,8 +177,13 @@ def test_a_page_missing_a_form_control_is_a_failed_read():
     ("No drains, or water ways were located near by", "not stated", None),                                  # 219089
     ("The spilled manure was contained before in reached any surface water or intakes", "no", None),        # 217634
     ("It was determined that none of the floodwater from the facility made its way to a water of the state", "no", None),
-    ("I didn't note any evidence that the spill had entered the the creek", "no", None),                    # 206583
+    ("I didn't note any evidence that the spill had entered the the creek", "not stated", None),                    # 206583
     ("There were no tile intakes or surface waters impacted", "no", None),                                  # 194065
+    ("no visible manure was seen in the creek (likely an unnamed tributary of old mans creek)", "not stated", None),
+    ("An unknown amount entered Coon Creek directly. Although she did not observe manure entering Coon Creek, the "
+     "fire department had photographs", "yes", "Coon Creek"),                                               # 168125
+    ("Manure flowed into a small creek. Two dams were built across the creek to contain manure before it reached the "
+     "pond", "yes", None),                                                                                  # 199579
     ("No water was impacted, and they got lucky because the two culverts are essentially plugged", "no", None),  # 213088
     ("Brent reported that no waters involved, no tile intakes", "no", None),                                # 219378
     ("There is some water in the ditch with manure in it", "not stated", None),                             # 218780
@@ -200,14 +207,54 @@ def test_water_reached_by_fixed_phrases(text, answer, water):
     assert (w["answer"], w["waterbody_text"]) == (answer, water), w
 
 
-def test_a_yes_wins_over_a_no_and_names_only_the_water_reached():
-    w = S.water_reached([], ["Manure entered Bear Creek. No other waters impacted."])
-    assert w["answer"] == "yes" and w["waterbody_text"] == "Bear Creek"
-    w = S.water_reached([], ["The waste did not reach Mud Creek; manure entered Bear Creek"])
-    assert w["answer"] == "yes" and w["waterbody_text"] == "Bear Creek"
-    medium = [{"medium": "Surface Water", "farm": True}]
-    assert S.water_reached(medium, ["No waterways were impacted."])["answer"] == "yes"
-    assert S.water_reached([{"medium": "Surface Water", "farm": False}], ["x"])["answer"] == "not stated"  # fuel line
+@pytest.mark.parametrize("text,answer,water", [
+    # rule 4 (a): a denial holds for the water it names; an entry to another water is yes for that water
+    ("Manure did not reach Mud Creek but entered Bear Creek", "yes", "Bear Creek"),
+    ("The waste did not reach Mud Creek; manure entered Bear Creek", "yes", "Bear Creek"),
+    ("Manure entered Bear Creek. No other waters impacted.", "yes", "Bear Creek"),
+    ("Manure did not reach Bear Creek", "no", None),
+    ("Manure entered Bear Creek. Manure did not reach Bear Creek.", "not stated", None),
+    # rule 4 (b): a denial of something else says nothing about water
+    ("No fish kill, but manure reached Bear Creek", "yes", "Bear Creek"),
+    ("No fish kill was observed", "not stated", None),
+    ("There was no impact to wells", "not stated", None),
+    ("No impact to wells. Manure entered a tributary of Bear Creek.", "yes", "tributary of Bear Creek"),
+    # rule 4 (c): a hedge either way is not stated
+    ("Manure may not have reached Bear Creek", "not stated", None),
+    ("Manure may have reached Bear Creek", "not stated", "Bear Creek"),
+    ("It is unknown whether manure entered the creek", "not stated", None),
+    ("Staff could not determine if manure reached the river", "not stated", None),
+    ("Manure possibly entered a tributary", "not stated", None),
+    ("No waters of the state or tiles appeared to be impacted", "not stated", None),            # 211408
+    # rule 4 (d): an entry of another material is not a farm-waste entry
+    ("Diesel entered Bear Creek. Manure was contained on land.", "not stated", None),
+    ("Hydraulic oil leaked into the creek", "not stated", None),
+    ("Diesel and manure entered Bear Creek", "yes", "Bear Creek"),
+    ("The spill entered Bear Creek", "yes", "Bear Creek"),
+    # rule 4 (e): an entry and a plain no disagree
+    ("Manure entered the creek. No waters of the state were impacted.", "not stated", None),
+])
+def test_scoped_negation_hedges_materials_and_disagreement(text, answer, water):
+    w = S.water_reached([], [text])
+    assert (w["answer"], w["waterbody_text"]) == (answer, water), w
+
+
+def test_the_medium_rule_on_every_farm_line_and_against_a_plain_no():
+    sw = {"medium": "Surface Water", "farm": True}
+    assert S.water_reached([sw], ["Manure tank rollover"])["answer"] == "yes"
+    assert S.water_reached([sw], ["No waterways were impacted."])["answer"] == "not stated"    # rule 4 (e)
+    assert S.water_reached([dict(sw, farm=False)], ["x"])["answer"] == "not stated"          # a fuel line
+    f = S.parse_spill(page("193853"))
+    second = dict(f["materials"][0], medium="Surface Water", quantity="2000.00")
+    lines = [dict(f["materials"][0], medium="Land"), second, f["materials"][1]]
+    r = S.make_record(dict(f, materials=lines, statement="Tanker rolled.", notes=[]), {"sid": "193853"}, AT)
+    assert r["farm"]["water_reached"] == "yes" and r["farm"]["water_reached_words"] == "Medium: Surface Water"
+    assert r["farm"]["material_as_written"] == "Manure"
+    assert r["farm"]["quantity_as_written"] == "5000.00 gal; 2000.00 gal" and r["volume_gal"] == 7000
+    litter = dict(second, name="Poultry litter", material_id=S.POULTRY_LITTER, quantity="3.00", unit="ton")
+    r = S.make_record(dict(f, materials=[lines[0], litter], statement="x", notes=[]), {"sid": "193853"}, AT)
+    assert r["farm"]["material_as_written"] == "Manure; Poultry litter" and r["volume_gal"] is None
+    assert r["volume_text"] == "5,000 gallons; 3 tons" and r["farm"]["animal"] == "poultry"
 
 
 def test_the_animal_by_fixed_words_in_the_material_party_and_site():
@@ -268,7 +315,7 @@ def test_the_token_flow_against_a_recorded_answer():
     sess = Session(answers)
     rows, n = S.listing(sess, list(S.MATERIALS), "01/01/2026")
     token = S.form_token((FIX / "search-page.html").read_text(encoding="utf-8"))
-    assert token.startswith("CfDJ8") and n == 3
+    assert token == "DUMMY-FORM-TOKEN-FOR-TESTS" and n == 3       # the captured tokens were replaced
     assert [c[0] for c in sess.calls] == ["GET", "POST", "POST"]
     assert sess.calls[0][1] == "https://programs.iowadnr.gov/focomp/Search/Spills"
     for (_, url, data, headers), mid in zip(sess.calls[1:], (S.MANURE, S.POULTRY_LITTER)):
@@ -362,6 +409,10 @@ def test_the_queue_order_and_shares():
 
 def test_the_budget_takes_what_the_bypass_reader_left_this_hour(tmp_path):
     f = tmp_path / "bypass.json"
+    f.write_text(json.dumps({"fetched_at": "2026-12-21T14:40:00Z", "meta": {"reports_read": 0}}))
+    # while the history is unread: 30 pages, with or without the bypass reader's leftovers
+    assert S.page_budget(AT, f, state=_state()) == (30, 0) == (S.PAGE_BUDGET, 0)
+    assert S.page_budget(AT, f, state={"spills": {"1": {"read_at": AT}, "2": {"unread_failing": AT}}})[0] > 30
     f.write_text(json.dumps({"fetched_at": "2026-12-21T14:40:00Z", "meta": {"reports_read": 12}}))
     assert S.page_budget(AT, f) == (S.PAGE_BUDGET + F.REPORT_BUDGET - 12, F.REPORT_BUDGET - 12)
     f.write_text(json.dumps({"fetched_at": "2026-12-21T11:00:00Z", "meta": {"reports_read": 0}}))   # an older run
@@ -392,3 +443,98 @@ def test_ids_never_meet_the_bypass_readers_and_it_follows_no_spill_link():
     src = Path(F.__file__).read_text()
     assert "Detail/Spill" not in src and "staffActionId" not in src
     assert "IncomingReport" not in Path(S.__file__).read_text().replace("Incoming Report pages", "")
+
+
+# ---------------------------------------------------------------- structure, failures, requests, dates
+
+def test_a_renamed_material_or_note_control_is_a_failed_read_that_keeps_the_saved_fields(tmp_path):
+    for old, new in (('name="Materials[0].IsActive"', 'name="Materials[0].Active"'),
+                     ('name="ActionComments[0].Note"', 'name="ActionComments[0].Text"'),
+                     ('name="Materials[0].MediumTypeID"', 'name="Materials[0].Medium"')):
+        with pytest.raises(ValueError, match="partial read"):
+            S.parse_spill(page("218352").replace(old, new))
+    run(tmp_path, "218352")
+    bad = tmp_path / "bad.html"
+    bad.write_text(page("218352").replace('name="ActionComments[0].Note"', 'name="ActionComments[0].Text"'),
+                   encoding="utf-8")
+    code, out, state = run(tmp_path, extra=["--spill-file", f"218352={bad}"])
+    r = next(r for r in out["records"] if r["source_record_id"] == "218352")
+    assert len(r["raw"]["notes_dated"]) == 6 and out["ok"] is False and out["meta"]["pages_failed"] == 1
+    prev = S.parse_spill(page("218352"))
+    with pytest.raises(ValueError, match="fewer staff notes"):
+        S.check_against(dict(prev, notes=prev["notes"][:2]), prev)
+    with pytest.raises(ValueError, match="no manure or poultry litter line"):
+        S.check_against(dict(prev, materials=[dict(prev["materials"][0], active=False)]), prev)
+
+
+def test_a_listing_with_attributes_reads_and_one_missing_its_body_or_rows_fails(tmp_path):
+    text = (FIX / "search-manure-2026.html").read_text(encoding="utf-8")
+    assert len(S.parse_listing(text.replace("<tbody>", '<tbody class="rows">').replace("<thead>", '<thead class="h">'))) == 34
+    with pytest.raises(ValueError, match="no table body"):
+        S.parse_listing(text.replace("<tbody>", "<tb>"))
+    extra = text.replace("</table>", '<a href="/focomp/Detail/Spill?staffActionId=999999">View</a></table>', 1)
+    with pytest.raises(ValueError, match="links 35 spills"):
+        S.parse_listing(extra)
+    broken = tmp_path / "broken.html"
+    broken.write_text(text.replace("<tbody>", "<tb>"), encoding="utf-8")
+    run(tmp_path, "219092")
+    code, out, state = run(tmp_path, listing=(), extra=["--listing-file", f"{S.MANURE}={broken}"])
+    assert out["ok"] is False and out["meta"]["listing_failed"] is True and len(state["spills"]) == 40
+    assert any(r["source_record_id"] == "219092" for r in out["records"])          # the saved record stays
+
+
+def test_a_page_never_read_that_keeps_failing_is_bounded_and_reported():
+    r = {"row": {"received": "2010-01-01"}}
+    for i in range(S.MAX_READ_FAILURES):
+        S.note_failure(r, f"2026-12-{10 + i:02d}T00:00:00Z")
+    assert r["unread_failing"] == "2026-12-14T00:00:00Z" and "retry" not in r and r["failures"] == 5
+    state = {"spills": {"1": r}}
+    assert S.spills_to_read(state, "2026-12-20T00:00:00Z", 30) == []             # within the week
+    assert S.spills_to_read(state, "2026-12-21T01:00:00Z", 30) == ["1"]          # once a week, last
+    S.note_success(r)
+    assert not any(k in r for k in ("unread_failing", "failures", "retry"))
+    read = {"row": {}, "read_at": AT, "fields": {}, "closed": "Open"}
+    for i in range(S.MAX_READ_FAILURES):
+        S.note_failure(read, AT)
+    assert read["not_reread"] == AT and "unread_failing" not in read             # the bypass reader's bound
+
+
+def test_requests_are_counted_when_attempted_failures_included(monkeypatch):
+    calls = []
+
+    def fake_http_get(url, get=None, request_budget=None, **kw):
+        calls.append(url)
+        request_budget.take()                                   # the transport's own further request (a retry)
+        raise requests.ConnectionError("refused")
+    monkeypatch.setattr(S, "http_get", fake_http_get)
+    counter = S.Requests(None)
+    with pytest.raises(requests.ConnectionError):
+        GET_PAGE(S.detail_url("1", None), counter)
+    assert counter.made == 2 and calls == ["https://programs.iowadnr.gov/focomp/Detail/Spill?staffActionId=1"]
+    sess = Session({S.MANURE: "<html>error</html>"})
+    monkeypatch.setattr(S, "http_get", lambda url, get=None, request_budget=None, **kw: get(url, **kw))
+    counter = S.Requests(None)
+    with pytest.raises(ValueError):
+        S.listing(sess, [S.MANURE, S.POULTRY_LITTER], None, counter)
+    assert counter.made == 2                                    # the GET and the POST whose answer failed
+
+
+@pytest.mark.parametrize("d,t,iso,precision,utc", [
+    ("11/10/2026", "", "2026-11-10T00:00:00-06:00", "day", "2026-11-10T06:00:00+00:00"),   # no time: day precision
+    ("3/8/2026", "02:30", "2026-03-08T02:30:00-06:00", "minute", "2026-03-08T08:30:00+00:00"),  # a clock that skips
+    ("3/8/2026", "03:30", "2026-03-08T03:30:00-05:00", "minute", "2026-03-08T08:30:00+00:00"),
+    ("11/1/2026", "01:30", "2026-11-01T01:30:00-05:00", "minute", "2026-11-01T06:30:00+00:00"),  # repeated: first
+    ("11/1/2026", "02:30", "2026-11-01T02:30:00-06:00", "minute", "2026-11-01T08:30:00+00:00"),
+])
+def test_times_are_iowa_local_with_the_precision_given(d, t, iso, precision, utc):
+    from datetime import UTC, datetime
+    f = S.parse_spill(page("219092"))
+    r = S.make_record(dict(f, discovered_date=d, discovered_time=t), {"sid": "219092"}, AT)
+    assert (r["started_at"], r["time_precision"]) == (iso, precision)
+    assert datetime.fromisoformat(r["started_at"]).astimezone(UTC).isoformat() == utc
+
+
+def test_a_discovery_after_the_receipt_is_kept_as_given():
+    f = S.parse_spill(page("219092"))
+    r = S.make_record(dict(f, discovered_date="11/12/2026", discovered_time="09:00"), {"sid": "219092"}, AT)
+    assert r["started_at"] == "2026-11-12T09:00:00-06:00" and r["reported_at"] == "2026-11-10T11:15:00-06:00"

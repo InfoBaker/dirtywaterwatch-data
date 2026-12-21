@@ -16,7 +16,7 @@ level: "state"
 #   pages read (2023 to 2026): a point on 107, the medium Surface Water on 11, the Fish Kill box on 2. No receiving-water
 #   field: the reader reads the water reached from the medium and the page's own words by fixed rules (module docstring).
 #   The page's Excel export leaves out open spills and is not used.
-cadence: "the spill search each run; new spills' pages once, open spills' every 24 hours, 30 pages a run or more"
+cadence: "the spill search each run (3 requests) and up to 30 spill pages a run while the history is read (33 requests a run, about 37 runs); then the new spills' pages once and open spills' every 24 hours"
 license: "none stated (public records)"
 attribution: "Iowa Department of Natural Resources, field office records"
 enabled: true
