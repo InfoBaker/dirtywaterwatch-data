@@ -214,6 +214,10 @@ def test_a_state_whose_source_refuses_this_site_is_never_told_none_are_reported(
     assert tn["grade"] == "Dated reports, delayed"
     assert "refuses" in tn["sentence"] and "none are reported" not in tn["sentence"]
     assert tn["sentence"].startswith("Tennessee publishes dated overflow reports, but its server refuses")
+    # the whole sentence: the reason, then what a quiet map leaves open (no contrast frame)
+    assert tn["sentence"] == ("Tennessee publishes dated overflow reports, but its server refuses this site's requests, "
+                              "so none are shown here yet; discharges may still happen. The advisories and the rain "
+                              "caution this site can read are still shown.")
     # a feed read once keeps the usual rule (its reports are on file); one failing for another reason is not "refused"
     assert C.unreadable([{"ok": False, "last_ok_at": "2026-11-01T00:00:00Z", "error": "403"}]) is None
     assert C.unreadable([{"ok": False, "last_ok_at": None, "error": "ConnectTimeout"}]) == "failing"

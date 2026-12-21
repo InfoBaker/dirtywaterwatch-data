@@ -186,9 +186,8 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
         why = ("its server refuses this site's requests" if unread == "refused"
                else "this site has not yet been able to read them")
         return "Dated reports, delayed", (f"{Name} publishes dated overflow reports, but {why}, so none are shown here "
-                                          f"yet; a quiet map in {in_name} means those reports cannot be read, not that "
-                                          "none happen. The advisories and the rain caution this site can read are "
-                                          "still shown.")
+                                          "yet; discharges may still happen. The advisories and the rain caution this "
+                                          "site can read are still shown.")
     if by is None and operator:
         who = operator if operator.lower().startswith("the ") else f"the {operator}"
         by = f"In {in_name}, {who} publishes dated reports"     # the operator whose feed is read; not claimed the only one
