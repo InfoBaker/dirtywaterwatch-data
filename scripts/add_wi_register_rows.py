@@ -198,22 +198,21 @@ AGENCY = [
      "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": True,
      "unmonitored_reason": None, "publishes": "notices", "records": False, "availability_only": True, "every_hours": 24,
      "noun": "Voluntary page",
-     "note": ("The DNR's list of open spill incidents of every substance, with CSV and Excel buttons: 271 open on "
-              "2026-11-09, among them a sewage spill at Ashland (incident date, county, municipality, substance, "
-              "cause, the coordinator's name). Closed incidents move to the BRRTS search, so a row that leaves the list "
-              "has not ended. It answered GitHub's runner on 2026-11-16. Not ingested yet: its export, paging and the "
-              "share of sewage overflows it holds were not tested, and the coordinator's name must be dropped before "
-              "anything is saved." + NOT_WATCHED_TEXT),
-     "sources": ["wi-wdnr-serts-open-spills"]},
+     "note": ("We read this list's CSV export each hour and publish each open incident whose substances "
+              "include manure, with its incident date, county, municipality and cause. Incidents of other "
+              "substances are left out, and a closed incident reaches us with DNR's next quarterly BRRTS "
+              "file."),
+     "sources": ["wi-wdnr-serts-open-spills", "wi-dnr-open-spills-manure"]},
     {"id": "wi-dnr-brrts-search", "agency": "Wisconsin Department of Natural Resources",
      "name": "Wisconsin Department of Natural Resources (BRRTS on the Web search)",
      "channel_kind": "state_alert_page", "urls": ["https://apps.dnr.wi.gov/rrbotw/botw-search"], "method": "html",
      "legal_basis": None, "basis_kind": "voluntary", "monitored": True, "unmonitored_reason": None,
      "publishes": "notices", "records": False, "availability_only": True, "every_hours": 24,
      "noun": "Voluntary page",
-     "note": ("The search form for closed spill and cleanup cases, where SERTS incidents go when they close; no "
-              "closed sewage query was tested. It answered GitHub's runner on 2026-11-16." + NOT_WATCHED_TEXT),
-     "sources": ["wi-wdnr-brrts-closed-spills"]},
+     "note": ("We read DNR's quarterly BRRTS bulk file and each recent manure spill's activity page, and "
+              "publish every closed manure spill since 2000. Spills DNR closed after the last quarterly file "
+              "appear only in this search and reach us with the next file."),
+     "sources": ["wi-wdnr-brrts-closed-spills", "wi-dnr-brrts-manure-spills"]},
     {"id": "wi-dnr-beach-health", "agency": "Wisconsin Department of Natural Resources",
      "name": "Wisconsin Department of Natural Resources (Wisconsin Beach Health)", "channel_kind": "state_alert_page",
      "urls": ["https://apps.dnr.wi.gov/beachhealth/"], "method": "html", "legal_basis": None,

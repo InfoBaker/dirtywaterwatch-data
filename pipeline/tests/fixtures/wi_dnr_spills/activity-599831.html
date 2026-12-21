@@ -1,0 +1,499 @@
+
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css?family=Audiowide" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Fira+Sans" rel="stylesheet">
+    <link rel="stylesheet" href="https://apps.dnr.wi.gov/dnrexternalbranding/one.css?latest" />
+
+    <link href="/rrbotw/Content/css/web.material.css" rel="stylesheet"/>
+
+    <link href="/rrbotw/WebResources/Styles/BootstrapStyle?v=yJzeBar1MCl2K0rafm7OaqrC_qpkAq4gjH_hge_oD2M1" rel="stylesheet"/>
+<link href="/rrbotw/WebResources/Styles/WebStyle?v=witoPp4cL45Q6tDJo1TA5hOrkSqpkDdM0yo-4jZ32wc1" rel="stylesheet"/>
+
+    <link href="/rrbotw/bundles/Styles/webCss?v=U-b-F9J0Cy04khIxklY1_3rQupz5ZWDVg5zlvfiYcEM1" rel="stylesheet"/>
+
+    <link href="/rrbotw/bundles/Styles/webLess?v=9IAeuhKhh1LSrAXq2RQSwgcoea2fpG-MWzmHiisrk_w1" rel="stylesheet"/>
+
+    
+
+
+    
+    <link rel="shortcut icon" href="https://apps.dnr.wi.gov/dnrexternalbranding/assets/dnr-logo.webp" type="image/webp" />
+    <title>RR BOTW | Wisconsin DNR</title>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-EHDMSRCYK1"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-EHDMSRCYK1');
+    </script>
+</head>
+
+<body class="outline-form-input dnr-footer" data-dnr-env="" data-dnr-search="" style="padding: 0px 0 0 0;">
+    <div class="vh-100 d-flex flex-column flex-grow-1">
+        <div class="body-wrapper d-flex flex-column flex-grow-1">
+            <header id="dnr_topheader" aria-label="Site header">
+                <div id="dnr_primary">
+                    <div id="dnr_logo"></div>
+                    <div id="dnr_app_header">BRRTS Database</div>
+                    <div class="flex-grow-1"></div>
+
+                    <div class="d-none d-flex">
+                        <marquee behavior="scroll" direction="left" scrollamount="5">
+                            <span style="color:red">
+                                <strong></strong>
+                            </span>
+                        </marquee>
+                    </div>
+                    <div class="flex-grow-1"></div>
+                    <nav id="dnr_header_primary_nav" aria-label="Primary navigation">
+                        <ul>
+                            <li><a href="https://dnr.wisconsin.gov/topic/Brownfields/botw.html" rel="noopener noreferrer" target="_blank">Help</a></li>
+                            <li><a href="https://dnrmaps.wi.gov/H5/?viewer=rrsites" rel="noopener noreferrer" target="_blank">RR Sites Map</a></li>
+                            <li><a title="Login to BRRTS" href="/rrbotw/secured/brrts-search">Staff Login</a></li>
+                        </ul>
+                    </nav>
+                </div>
+                <script src="https://apps.dnr.wi.gov/dnrexternalbranding/one.js?latest"></script>
+                <meta name="format-detection" content="telephone=no" />
+            </header>
+            <main id="dnr_main" aria-label="Main content">
+                <div class="body-content">
+                    
+                        <div class="container-fluid master-container">
+                            
+
+
+
+
+<style>
+    .font-bold {
+        font-weight: bold;
+    }
+
+    #scrollDownButton {
+        position: fixed;
+        top: 100px;
+        right: 50px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    #scrollUpButton {
+        position: fixed;
+        bottom: 160px;
+        right: 50px;
+        display: flex;
+        flex-direction: column;
+    }
+
+
+    .expandable-textarea {
+        resize: both;
+    }
+
+    .expandable-textarea-submitted {
+        height: 200px !important;
+    }
+</style>
+
+<form method="post" id="main-form">
+    <div id="scrollDownButton">
+        <button class="mdl-button mdl-js-button mdl-button--raised text-white mdl-color--primary mx-1" title="Scroll To Bottom"
+                id="scrollDownBtn" type="button" value="locate" style="margin-top:5px; font-size:xx-large" onclick="scrollDown()">
+            <i class="fa fa-angle-double-down"></i>
+        </button>
+    </div>
+    <div id="scrollUpButton">
+        <button class="mdl-button mdl-js-button mdl-button--raised text-white mdl-color--primary mx-1" title="Scroll To Top"
+                id="scrollUpBtn" type="button" value="locate" style="margin-top: 5px; font-size: xx-large" onclick="scrollUp()">
+            <i class="fa fa-angle-double-up"></i>
+        </button>
+    </div>
+    <div id="divActivityDetailPage">
+        <header>
+            <div class="px-4 ez-3 d-flex flex-row align-items-center">
+                <div class="p-0 m-0 h3 text-decoration-none mdl-color-text--primary" style="line-height:40px;font-size:1.1rem;">
+                    <div class="title-text">
+                        <a class="mdl-color-text--primary" href="https://dnr.wisconsin.gov/" rel="noopener noreferrer" target="_blank"><b>DNR HOME</b></a>
+                        <span class="fa fa-arrow-right mx-2"></span>
+                        <a class="mdl-color-text--primary" href="https://dnr.wisconsin.gov/topic" rel="noopener noreferrer" target="_blank"><b>TOPICS</b></a>
+                        <span class="fa fa-arrow-right mx-2"></span>
+                        <a class="mdl-color-text--primary" href="https://dnr.wisconsin.gov/topic/Brownfields" rel="noopener noreferrer" target="_blank"><b>BROWNFIELDS</b></a>
+                        <span class="fa fa-arrow-right mx-2"></span>
+                        <a class="mdl-color-text--primary" href="#" onclick="document.getElementById('btnSearch').click();"><b>SEARCH</b></a>
+                        <span class="fa fa-arrow-right mx-2"></span>
+                        <a class="mdl-color-text--primary" href="#" onclick="document.getElementById('btnResult').click();"><b>RESULTS</b></a>
+                        <span class="fa fa-arrow-right mx-2"></span>
+                        <a class="mdl-color-text--primary"><b>ACTIVITY</b></a>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <div class="card title-card">
+            <div class="card-header">
+                <h1 style="color:#3f51b5">
+                    <b>
+                        REMEDIATION AND REDEVELOPMENT DATABASE - BRRTS
+                    </b>
+                </h1>
+                <br />
+                <p style="font-size:17px;">
+                    The Wisconsin Department of Natural Resources (DNR) maintains a searchable database of information on activities related to
+                    property assessments and investigations, contamination, cleanup or redevelopment activities.
+                </p>
+                <p style="font-size:17px;">
+                    Records associated with the Activity may be available below. Records from the DNR’s historical paper file are included
+                    in the Site File as they are digitized. All other activity records are in the Actions and Documents section. Records
+                    that are confidential, attorney-client privileged or sensitive in nature are not always included. Additional documents
+                    may be available through an open records request submitted to the program contact listed at the bottom of this webpage.
+                </p>
+                <p style="font-size:17px;">
+                    If additional Activities, documents or other details are present at this location, they may be accessed from the Location Details button below.
+                </p>
+                <div>
+                    <h3 class="font-weight-bolder" style="color:#3f51b5">ACTIVITY DETAILS</h3>
+                </div>
+            </div>
+        </div>
+            <button id="btnSearch" class="hidden" type="submit" name="sender" value="search">Search</button>
+            <button id="btnResult" class="hidden" type="submit" name="sender" value="result">Result</button>
+            <div class="card title-card">
+                
+                                                                                                                                                                                            </div>
+            <div class="card title-card">
+                <div class="col-lg-12 text-center" style="background: #003349;border-radius: 8px">
+                    <div class="mb-0" style="margin-top:7px;">
+                        <h3 class="font-weight-bolder mdl-color-text--white">04-59-599831 EVERGREEN DAIRY RESORT LLC SPILL</h3>
+                    </div>
+                </div>
+                <br />
+                <div class="card-body pt-0">
+                    
+                    <div class="row mx-0">
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="ActivityType">Activity Type</label><input class=" form-control textbox " disabled="disabled" id="ActivityType" name="ActivityType" type="text" value="SPILL" /><span class="field-validation-valid" data-valmsg-for="ActivityType" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="Status">Status</label><input class=" form-control textbox " disabled="disabled" id="Status" name="Status" type="text" value="CLOSED" /><span class="field-validation-valid" data-valmsg-for="Status" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="JurisdictionDisplayName">Jurisdiction</label><input class=" form-control textbox " disabled="disabled" id="JurisdictionDisplayName" name="JurisdictionDisplayName" type="text" value="DNR RR" /><span class="field-validation-valid" data-valmsg-for="JurisdictionDisplayName" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="RegionName">DNR Region</label><input class=" form-control textbox " disabled="disabled" id="RegionName" name="RegionName" type="text" value="NORTHEAST" /><span class="field-validation-valid" data-valmsg-for="RegionName" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-3 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="CountyName">County</label><input class=" form-control textbox " disabled="disabled" id="CountyName" name="CountyName" type="text" value="SHAWANO" /><span class="field-validation-valid" data-valmsg-for="CountyName" data-valmsg-replace="true"></span></div></div>
+
+                        <div class="col-lg-4 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="LocationName">Location Name</label><input class=" form-control textbox " disabled="disabled" id="LocationName" name="LocationName" type="text" value="CHERRY RD AND DOVE LN" /><span class="field-validation-valid" data-valmsg-for="LocationName" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-6 col-sm-6 px-2">
+                            <button id="btnLocation" class="mdl-button mdl-js-button mdl-button--raised text-white mdl-color--primary mx-1" type="submit" name="sender" value="loc:50231794" style="margin-top:13px" title="Click to view any additional activities, details or documents associated with this site.">Location Details</button>
+                        </div>
+                        <div class="col-lg-4 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="Address">Address</label><input class=" form-control textbox " disabled="disabled" id="Address" name="Address" type="text" value="CHERRY RD AND DOVE LN" /><span class="field-validation-valid" data-valmsg-for="Address" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="MunicipalityName">Municipality</label><input class=" form-control textbox " disabled="disabled" id="MunicipalityName" name="MunicipalityName" type="text" value="ANIWA" /><span class="field-validation-valid" data-valmsg-for="MunicipalityName" data-valmsg-replace="true"></span></div></div>
+
+                        <div class="col-lg-5 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="PLSS">PLSS Description</label><input class=" form-control textbox " disabled="disabled" id="PLSS" name="PLSS" type="text" value="NE 1/4 of the NE 1/4 of Sec 14, T29N, R11E" /><span class="field-validation-valid" data-valmsg-for="PLSS" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="Latitude">Latitude (WGS84)</label><input class=" form-control textbox " data-val="true" data-val-number="The field Latitude (WGS84) must be a number." disabled="disabled" id="Latitude" name="Latitude" type="text" value="44.9993381" /><span class="field-validation-valid" data-valmsg-for="Latitude" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-6 col-sm-6 px-2"><div class="form-group  disabled"><label for="Longitude">Longitude (WGS84)</label><input class=" form-control textbox " data-val="true" data-val-number="The field Longitude (WGS84) must be a number." disabled="disabled" id="Longitude" name="Longitude" type="text" value="-89.1259354" /><span class="field-validation-valid" data-valmsg-for="Longitude" data-valmsg-replace="true"></span></div></div>
+
+                        <button id="btnGoogleSearch" class="mdl-button mdl-js-button mdl-button--raised text-white mdl-color--primary mx-1" type="button" value="google" style="margin-top:13px" title="Click to view on Google Maps [Exit DNR]">Google Maps</button>
+                        &nbsp;&nbsp;&nbsp;
+                            <button id="btnRRSitesDisabled" class="mdl-button mdl-js-button mdl-button--raised mdl-button--disabled" type="button" style="margin-top:13px" title="Interactive map that shows contaminated properties and other activities related &#10; to the investigation and cleanup of contaminated soil or groundwater in Wisconsin.">RR Sites Map</button>
+
+                    </div>
+
+
+                    <div class="row mx-0">
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="Acres">Acres</label><input class=" form-control textbox " disabled="disabled" id="Acres" name="Acres" type="text" value="UNKNOWN" /><span class="field-validation-valid" data-valmsg-for="Acres" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="FID">Facility ID</label><input class=" form-control textbox " disabled="disabled" id="FID" name="FID" type="text" value="   " /><span class="field-validation-valid" data-valmsg-for="FID" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="PECFANumber">PECFA Number</label><input class=" form-control textbox " disabled="disabled" id="PECFANumber" name="PECFANumber" type="text" value="NONE" /><span class="field-validation-valid" data-valmsg-for="PECFANumber" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="EPACerclisId">EPA ID</label><input class=" form-control textbox " disabled="disabled" id="EPACerclisId" name="EPACerclisId" type="text" value=" " /><span class="field-validation-valid" data-valmsg-for="EPACerclisId" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="DisplayStartDate">Start Date</label><input class=" form-control textbox " disabled="disabled" id="DisplayStartDate" name="DisplayStartDate" type="text" value="2026-08-24" /><span class="field-validation-valid" data-valmsg-for="DisplayStartDate" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="DisplayEndDate">End Date</label><input class=" form-control textbox " disabled="disabled" id="DisplayEndDate" name="DisplayEndDate" type="text" value="2026-08-31" /><span class="field-validation-valid" data-valmsg-for="DisplayEndDate" data-valmsg-replace="true"></span></div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card title-card">
+                <div class="col-lg-12 text-center" style="background: #003349;border-radius: 8px">
+                    <div class="mb-0" style="margin-top:7px;">
+                        <h5 class="font-weight-normal mdl-color-text--white">Characteristics</h5>
+                    </div>
+                </div>
+                <br />
+                <div class="card-body pt-0">
+                    <div class="row mx-0">
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="AstFlag">Above Ground Petrol Tank</label><input class=" form-control textbox " disabled="disabled" id="AstFlag" name="AstFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="AstFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="DryCleanerFlag">Dry Cleaner</label><input class=" form-control textbox " disabled="disabled" id="DryCleanerFlag" name="DryCleanerFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="DryCleanerFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="NPLFlag">EPA NPL Site</label><input class=" form-control textbox " disabled="disabled" id="NPLFlag" name="NPLFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="NPLFlag" data-valmsg-replace="true"></span></div></div>
+                        
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="PECFAEligableFlag">PECFA Funds Eligible</label><input class=" form-control textbox " disabled="disabled" id="PECFAEligableFlag" name="PECFAEligableFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="PECFAEligableFlag" data-valmsg-replace="true"></span></div></div>
+
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="PFASFlag">PFAS</label><input class=" form-control textbox " disabled="disabled" id="PFASFlag" name="PFASFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="PFASFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-3 col-sm-3 px-2"><div class="form-group  disabled"><label for="RowImpactFlag">ROW Impact</label><input class=" form-control textbox " disabled="disabled" id="RowImpactFlag" name="RowImpactFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="RowImpactFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-2 col-sm-2 px-2"><div class="form-group  disabled"><label for="SedimentsFlag">Sediments</label><input class=" form-control textbox " disabled="disabled" id="SedimentsFlag" name="SedimentsFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="SedimentsFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-2 col-md-3 col-sm-3 px-2"><div class="form-group  disabled"><label for="WDOTFlag">WI DOT Site</label><input class=" form-control textbox " disabled="disabled" id="WDOTFlag" name="WDOTFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="WDOTFlag" data-valmsg-replace="true"></span></div></div>
+                        <div class="col-lg-3 col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="PetrolUSTFlag">Underground Petrol Tank</label><input class=" form-control textbox " disabled="disabled" id="PetrolUSTFlag" name="PetrolUSTFlag" type="text" value="No" /><span class="field-validation-valid" data-valmsg-for="PetrolUSTFlag" data-valmsg-replace="true"></span></div></div>
+                    </div>
+                </div>
+            </div>
+    </div>
+</form>
+    <div id="addtionalURLsDocs"></div>
+    <div id="siteFilesSection"></div>
+    <div id="actionsSection"></div>
+    <div id="relationshipsSection"></div>
+        <div class="card title-card">
+            <div class="col-md-12 col-sm-12 text-center" style="background: #003349;border-radius: 8px">
+                <div class="mb-0" style="margin-top:7px;">
+                    <h5 class="font-weight-normal mdl-color-text--white">Spill Details</h5>
+                </div>
+            </div>
+            <br />
+            <div class="card-body pt-0">
+                <div class="row mx-0">
+                    <div class="col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="SpillDetail_SpillId">SERTS Spill ID</label><input class=" form-control textbox " disabled="disabled" id="SpillDetail_SpillId" name="SpillDetail.SpillId" type="text" value="20260824NE59-1" /><span class="field-validation-valid" data-valmsg-for="SpillDetail.SpillId" data-valmsg-replace="true"></span></div></div>
+                    <div class="col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="SpillDetail_SpillOccurredDateTime">Spill Occurred Date/Time</label><input class=" form-control textbox " disabled="disabled" id="SpillDetail_SpillOccurredDateTime" name="SpillDetail.SpillOccurredDateTime" type="text" value="2026-08-24 1200" /><span class="field-validation-valid" data-valmsg-for="SpillDetail.SpillOccurredDateTime" data-valmsg-replace="true"></span></div></div>
+                    <div class="col-md-4 col-sm-4 px-2"><div class="form-group  disabled"><label for="SpillDetail_SpillReportedDateTime">Spill Reported Date/Time</label><input class=" form-control textbox " disabled="disabled" id="SpillDetail_SpillReportedDateTime" name="SpillDetail.SpillReportedDateTime" type="text" value="2026-08-24 1217" /><span class="field-validation-valid" data-valmsg-for="SpillDetail.SpillReportedDateTime" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12  col-lg-12 col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_IncidentComment">Description of Incident/General Comments</label><div class="textarea-holder"><textarea class="expandable-textarea form-control textarea" cols="20" data-val="true" data-val-length="Description of Incident/General Comments length must be less than 4000 characters." data-val-length-max="4000" disabled="disabled" id="SpillDetail_IncidentComment" name="SpillDetail.IncidentComment" rows="4">
+CALL TO SHERIFF:
+- HAULER - WSC TRUCKING BONDUEL
+- NO MANURE SPILLED 
+- MAYBE UP TO 2 GALLONS OF DIESEL RELEASED
+
+UPDATE FROM CAFO STAFF:
+- WASTE CONTROL SERVICES USES SEALED TANKERS AND THE MAJORITY OF THE MANURE WAS ABLE TO BE PUMPED INTO A SEPTIC TRUCK BEFORE THEY TIPPED THE SEMI BACK OVER
+- LESS THAN 5 GALLONS OF MANURE WAS SPILLED AS THEY ROTATED THE TRUCK BACK ONTO ITS WHEELS
+
+NO CLEAN-UP ACTION TAKEN</textarea></div><span class="field-validation-valid" data-valmsg-for="SpillDetail.IncidentComment" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12 col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_SpillSourceDescription">Type of Location</label><input class=" form-control textbox " disabled="disabled" id="SpillDetail_SpillSourceDescription" name="SpillDetail.SpillSourceDescription" type="text" value="FARMSTEAD/FARM FIELD/OPEN RURAL UPLAND" /><span class="field-validation-valid" data-valmsg-for="SpillDetail.SpillSourceDescription" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12 col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_CauseDescription">Spill Cause</label><input class=" form-control textbox " disabled="disabled" id="SpillDetail_CauseDescription" name="SpillDetail.CauseDescription" type="text" value="VEHICLE OR VESSEL DERAILMENT, ROLLOVER OR CAPSIZING" /><span class="field-validation-valid" data-valmsg-for="SpillDetail.CauseDescription" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12  col-lg-12  col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_CauseComment">Description of Cause or Additional Details</label><div class="textarea-holder"><textarea class="expandable-textarea form-control textarea" cols="20" data-val="true" data-val-length="Description of Cause or Additional Details length must be less than 2000 characters." data-val-length-max="2000" disabled="disabled" id="SpillDetail_CauseComment" name="SpillDetail.CauseComment" rows="4">
+TRUCK TIPPED WHILE TURNING</textarea></div><span class="field-validation-valid" data-valmsg-for="SpillDetail.CauseComment" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12  col-lg-12 col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_ImpactCauseDescription">Description of Environmental Impact</label><div class="textarea-holder"><textarea class="expandable-textarea form-control textarea" cols="20" data-val="true" data-val-length="Description of Environmental Impact length must be less than 2000 characters." data-val-length-max="2000" disabled="disabled" id="SpillDetail_ImpactCauseDescription" name="SpillDetail.ImpactCauseDescription" rows="4">
+NOT PROVIDED</textarea></div><span class="field-validation-valid" data-valmsg-for="SpillDetail.ImpactCauseDescription" data-valmsg-replace="true"></span></div></div>
+                </div>
+                <div class="row mx-0">
+                    <div class="col-md-12  col-lg-12 col-sm-12 px-2"><div class="form-group  disabled"><label for="SpillDetail_CleanupComment">Description of Cleanup</label><div class="textarea-holder"><textarea class="expandable-textarea form-control textarea" cols="20" data-val="true" data-val-length="Description of Cleanup length must be less than 2000 characters." data-val-length-max="2000" disabled="disabled" id="SpillDetail_CleanupComment" name="SpillDetail.CleanupComment" rows="4">
+NO CLEAN-UP ACTION TAKEN</textarea></div><span class="field-validation-valid" data-valmsg-for="SpillDetail.CleanupComment" data-valmsg-replace="true"></span></div></div>
+                </div>
+            </div>
+        </div>
+        <div id="spillerActionSection"></div>
+    <div class="card title-card">
+        <div class="col-md-12 col-sm-12 text-center" style="background: #003349;border-radius: 8px">
+            <div class="mb-0" style="margin-top:7px;">
+                <h5 class="font-weight-normal mdl-color-text--white">Reported Substance(s)</h5>
+            </div>
+        </div>
+        <div class="card-body pt-2">
+            <p>
+                The hazardous substance(s) reported as present or previously present at an Activity. Other hazardous substances may be present that have not been identified.  Substances can be added or removed through ongoing investigations.
+            </p>
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered mb-0" style="overflow-y:hidden;">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width:30%; color:black;">Reported Substance(s)</th>
+                            <th scope="col" style="width:30%; color:black;">Comments</th>
+                            <th scope="col" style="width:15%; color:black;">Type</th>
+                                <th scope="col" style="width:15%; color:black;">Amt Released</th>
+                                <th scope="col" style="width:10%; color:black;">Units</th>
+                        </tr>
+                    </thead>
+                        <tbody>
+                                <tr>
+                                    <td>Dairy Products</td>
+                                    <td></td>
+                                    <td>Animal Products</td>
+                                        <td>           2</td>
+                                        <td>Gal</td>
+                                </tr>
+                                <tr>
+                                    <td>Manure</td>
+                                    <td></td>
+                                    <td>Manure</td>
+                                        <td>           5</td>
+                                        <td>Gal</td>
+                                </tr>
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+        <div class="card title-card">
+            <div class="col-md-12 col-sm-12 text-center" style="background: #003349;border-radius: 8px">
+                <div class="mb-0" style="margin-top:7px;">
+                    <h5 class="font-weight-normal mdl-color-text--white">For more information on this Activity</h5>
+                </div>
+            </div>
+            <div class="card-body pt-2">
+                <div class="table-responsive">
+                    <table class="table table-striped table-bordered mb-0" style="overflow-y:hidden;">
+                        <tbody>
+                                <tr>
+                                        <td>
+                                            <b>Program Specialist</b>
+                                        </td>
+                                                                            <td>
+                                            <a href="https://apps.dnr.wi.gov/staffdir/ContactSearchResultsExt.aspx?cno=2267&cSrc=EMPLOYEE" rel="noopener noreferrer" target="_blank">DENISE DANELSKI</a>
+                                        </td>
+                                        <td>
+                                            <a target="_top" href="mailTo:person01@example.org?subject=BRRTS Activity 04-59-599831">person01@example.org</a>
+                                        </td>
+                                </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+
+
+                            <br />
+                                <p>
+                                    BRRTS data comes from various sources, both internal and external to the DNR. There may be omissions and errors in the data and delays in updating new information.
+                                </p>
+                        </div>
+                </div>
+            </main>
+
+            <div class="d-flex flex-column flex-grow-1"></div>
+            <footer id="dnr_footer" aria-label="Site footer"></footer>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/rrbotw/WebResources/Scripts/JQueryJs?v=s1ca-s9dqjrO091K8DDB4RtgLe49CH8ByR8BkTcHH401"></script>
+<script src="/rrbotw/WebResources/Scripts/BootstrapJs?v=cSGTlkDZCZRWISoswsoHy5NnEcUhmaQ6S-gjc7elC0g1"></script>
+<script src="/rrbotw/WebResources/Scripts/WebJs?v=olUhnweIqLe0Etz2AE6c62wEHOd3oPquEVqxzukV1E41"></script>
+
+    
+    
+    <script type="text/javascript">
+
+        $(document).ready(function () {
+        var googleLink = 'https://www.google.com/maps/search/?api=1&amp;query=44.9993381%2c-89.1259354&amp;z=12';
+        var siteLink = '';
+            $('#divCounty :input').attr('readonly', 'readonly');
+
+        //$(".btnDownload").on("click", function (e) {
+        //    var key = $(this).val();
+        //    var btnValue = "download: " + key;
+        //    $('<button class="d-none" name="sender" value="' + btnValue + '" type="submit">').appendTo($('#main-form')).trigger('click');
+        //});
+
+        document.getElementById('btnGoogleSearch').addEventListener('click', function () {
+            if (googleLink) {
+                var url = googleLink.replace(/&amp;/g, "&");
+                window.open(url, '_blank');
+            }
+            else {
+                alert('Location details are not available.');
+            }
+        });
+
+        if (siteLink.length > 0) {
+        document.getElementById('btnRRSitesSearch').addEventListener('click', function () {
+        var url = siteLink.replace(/&amp;/g, "&");
+        window.open(url, '_blank');
+        });
+        }
+
+        loadPartialView();
+        });
+
+        function loadPartialView() {
+        var wizAddtionalURLsDocs = $('#addtionalURLsDocs');
+        var wizActions = $('#actionsSection');
+        var wizSiteFiles = $('#siteFilesSection');
+        var wizRelationships = $('#relationshipsSection');
+        var wizSpillerActions = $('#spillerActionSection');
+
+        $.ajax({
+        cache: false,
+        type: "GET",
+        url: "/rrbotw/BrrtsOnTheWeb/WizSiteFiles",
+        data: { dsn: 599831 },
+        success: function (result) {
+        wizSiteFiles.html(result);
+        }
+        });
+
+        $.ajax({
+        cache: false,
+        type: "GET",
+        url: "/rrbotw/BrrtsOnTheWeb/WizAddtionalURLsDocs",
+        data: { dsn: 599831 },
+        success: function (result) {
+        wizAddtionalURLsDocs.html(result);
+        }
+        });
+
+
+        $.ajax({
+        cache: false,
+        type: "GET",
+        url: "/rrbotw/BrrtsOnTheWeb/WizActions",
+        data: { dsn: 599831 },
+        success: function (result) {
+        wizActions.html(result);
+        }
+        });
+
+        $.ajax({
+        cache: false,
+        type: "GET",
+        url: "/rrbotw/BrrtsOnTheWeb/WizRelationships",
+        data: { dsn: 599831, activityCode: 350},
+        success: function (result) {
+        wizRelationships.html(result);
+        }
+        });
+
+        $.ajax({
+        cache: false,
+        type: "GET",
+        url: "/rrbotw/BrrtsOnTheWeb/WizSpillerActions",
+        data: { dsn: 599831 },
+        success: function (result) {
+        wizSpillerActions.html(result);
+        }
+        });
+        }
+
+        function scrollUp() {
+        window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+        });
+        }
+
+        function scrollDown() {
+        window.scrollTo({
+        top: document.body.scrollHeight,
+        behavior: 'smooth'
+        });
+        }
+
+        function downloadFile(key) {
+        btnValue = "download: " + key;
+        $('<button class="d-none" name="sender" value="' + btnValue + '" type="submit"> target="_blank"').appendTo($('#main-form')).trigger('click');
+        }
+
+    </script>
+
+    <script src="/rrbotw/bundles/webRender?v=Mr5dS80PjINxradM-F2c3l47zXfhBbo_5Di2yfmKZWg1"></script>
+
+
+
+</body>
+</html>

@@ -242,6 +242,46 @@ def test_scoped_negation_hedges_materials_and_disagreement(text, answer, water):
     assert (w["answer"], w["waterbody_text"]) == (answer, water), w
 
 
+@pytest.mark.parametrize("text,answer,water", [
+    # rule 2: "no impact(s) to|on <water>" and "no <water> impact(s)" are plain denials, in any case
+    ("NO IMPACTS TO WATERWAYS AS EVERYTHING WAS CONTAINED ON THE ROAD", "no", None),
+    ("No impacts to waterways as everything was contained on the road.", "no", None),
+    ("NO IMPACT TO SURFACE WATER", "no", None),
+    ("There were no impacts to waters of the state.", "no", None),
+    ("No waterway impacts.", "no", None),
+    ("The spill was cleaned up; no surface water impacts.", "no", None),
+    ("No impact on Bear Creek.", "no", None),
+    ("No impact to the creek", "no", None),
+    # a qualifier of knowledge or expectation, before or after: not stated
+    ("No known impacts to waterways", "not stated", None),
+    ("No impacts to waterways expected", "not stated", None),
+    ("No impacts to waterways are anticipated.", "not stated", None),
+    ("No impacts to waterways observed", "not stated", None),
+    ("No impacts to waterways apparent", "not stated", None),
+    ("No impacts to waterways at this time", "not stated", None),
+    ("No known surface water impacts", "not stated", None),
+    ("No surface water impacts expected", "not stated", None),
+    ("No apparent impacts to waterways", "not stated", None),
+    # about something that is not a water: not stated
+    ("No impact to wells", "not stated", None),
+    ("No impacts to the road", "not stated", None),
+    ("No impact to groundwater", "not stated", None),
+    # the precedence holds: an entry beats a denial of another water; a general denial beside an entry is no "no"
+    ("No impact to Mud Creek. Manure entered Bear Creek.", "yes", "Bear Creek"),
+    ("Manure entered Bear Creek. No impacts to waterways.", "yes", "Bear Creek"),
+    ("Manure may have reached Bear Creek. No surface water impacts.", "not stated", "Bear Creek"),
+])
+def test_no_impacts_to_a_water_is_a_plain_denial(text, answer, water):
+    w = S.water_reached([], [text])
+    assert (w["answer"], w["waterbody_text"]) == (answer, water), w
+
+
+def test_no_impacts_to_waterways_beside_the_surface_water_medium_is_not_stated():
+    sw = {"medium": "Surface Water", "farm": True}
+    assert S.water_reached([sw], ["No impacts to waterways."])["answer"] == "not stated"
+    assert S.water_reached([sw], ["No impact to wells."])["answer"] == "yes"
+
+
 def test_the_medium_rule_on_every_farm_line_and_against_a_plain_no():
     sw = {"medium": "Surface Water", "farm": True}
     assert S.water_reached([sw], ["Manure tank rollover"])["answer"] == "yes"
@@ -1180,3 +1220,40 @@ def test_a_page_that_keeps_failing_keeps_the_feed_marked_until_it_is_read(tmp_pa
     assert out["meta"]["unread_failing"] == ["219194"]
     code, out, state = run(tmp_path, "219194")                    # read at last: the mark goes
     assert out["ok"] is True and "unread_failing" not in state["spills"]["219194"]
+
+
+@pytest.mark.parametrize("text,answer,water", [
+    # a question denies nothing, and what follows it is read on its own
+    ("No impacts to waterways? Manure entered Bear Creek.", "yes", "Bear Creek"),
+    ("No impacts to waterways?", "not stated", None),
+    # a negated denial is no denial
+    ("It is not true that there were no impacts to waterways.", "not stated", None),
+    ("Staff did not confirm the statement of no impacts to waterways", "not stated", None),
+    # a qualifier of knowledge, expectation or time anywhere in the clause
+    ("At this time no impacts to waterways.", "not stated", None),
+    ("Currently no impacts to surface water.", "not stated", None),
+    ("No known Bear Creek impacts.", "not stated", None),
+    ("No apparent waterway impacts.", "not stated", None),
+    ("There are presently no impacts to the creek.", "not stated", None),
+    # an entry in another clause or sentence wins over the impact denial
+    ("No impacts to waterways. Manure entered Bear Creek.", "yes", "Bear Creek"),
+    ("Manure flowed into Mud Creek; there were no surface water impacts.", "yes", "Mud Creek"),
+    # the plain form stays a denial
+    ("No impacts to waterways.", "no", None),
+])
+def test_the_impact_denial_is_read_strictly(text, answer, water):
+    w = S.water_reached([], [text])
+    assert (w["answer"], w["waterbody_text"]) == (answer, water), w
+
+
+@pytest.mark.parametrize("text,answer,water,words", [
+    ("NO IMPACTS TO WATERWAYS. MANURE ENTERED BEAR CREEK.", "yes", "BEAR CREEK", "MANURE ENTERED BEAR CREEK"),
+    ("MANURE DID NOT REACH MUD CREEK. MANURE ENTERED BEAR RUN.", "yes", "BEAR RUN", "MANURE ENTERED BEAR RUN"),
+    ("NO KNOWN BEAR CREEK IMPACTS.", "not stated", None, None),
+    ("MANURE DID NOT REACH BEAR CREEK.", "no", None, "MANURE DID NOT REACH BEAR CREEK"),
+])
+def test_a_statement_in_capitals_is_read_through_its_reading_copy(text, answer, water, words):
+    w = S.water_reached([], [text])
+    assert (w["answer"], w["waterbody_text"], w["words"]) == (answer, water, words), w
+    assert S.normalise_caps(text).lower() == text.lower() and len(S.normalise_caps(text)) == len(text)
+    assert S.normalise_caps("Manure entered Bear Creek") == "Manure entered Bear Creek"     # mixed case as it is
