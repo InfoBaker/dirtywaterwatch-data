@@ -389,6 +389,72 @@ def test_a_re_read_keeps_a_saved_statement_and_site():
     S.check_against(saved, dict(saved, site=None, statement=None))        # gaining one is a read
 
 
+def _site_page(sid: str, edit) -> str:
+    text = page(sid)
+    i = text.rfind("<input", 0, text.find('name="SpillID"'))
+    return edit(text[:i]) + text[i:]
+
+
+def test_a_re_read_with_no_state_select_keeps_the_saved_state():
+    saved = S.parse_spill(page("219712"))
+    for edit in (lambda s: re.sub(r'<select\b[^>]*\bname="StateID".*?</select>', "", s, flags=re.S),       # missing
+                 lambda s: re.sub(r'(<select\b[^>]*\bname="StateID"[^>]*>).*?(</select>)', r"\1\2", s,
+                                  flags=re.S),                                                              # no options
+                 lambda s: re.sub(r'(<select\b[^>]*\bname="StateID"[^>]*>.*?)\bselected="selected"\s*', r"\1", s,
+                                  flags=re.S)):                                                             # none chosen
+        f = S.parse_spill(_site_page("219712", edit))
+        assert f["site"]["state"] is None
+        S.check_against(f, saved)
+        S.keep_saved_site(f, saved)
+        assert f["site"]["state"] == "MN" and "StateID" in f["kept_fields"]["site.state"]
+
+
+def test_a_re_read_whose_header_mark_cannot_be_read_keeps_out_of_state():
+    saved = S.parse_spill(page("219712"))
+    f = S.parse_spill(_site_page("219712", lambda s: S.SITE_MARK.sub("", s)))
+    assert f["site_mark"] is None and "out_of_state" not in f["site"]
+    S.keep_saved_site(f, saved)
+    assert f["site"]["out_of_state"] is True and "header mark" in f["kept_fields"]["site.out_of_state"]
+    # a mark that reads and says otherwise is taken: the site is no longer marked out of state
+    f = S.parse_spill(_site_page("219712", lambda s: s.replace(">Out of State<", ">FO 2<")))
+    assert f["site_mark"] == "FO 2"
+    S.keep_saved_site(f, saved)
+    assert "out_of_state" not in f["site"] and "kept_fields" not in f
+
+
+def test_a_re_read_keeps_each_emptied_site_control_and_takes_a_changed_one():
+    saved = S.parse_spill(page("212039"))
+    assert saved["site"]["city"] == "Story City"
+
+    def emptied(s):
+        s = re.sub(r'(<input\b[^>]*\bname="Name"[^>]*\bvalue=")[^"]*"', r'\1"', s)
+        s = re.sub(r'(<input\b[^>]*\bname="Address"[^>]*\bvalue=")[^"]*"', r'\1"', s)
+        for sel in ("CityID", "CountyID", "StateID"):
+            s = re.sub(rf'(<select\b[^>]*\bname="{sel}"[^>]*>.*?)\bselected="selected"\s*', r"\1", s, flags=re.S)
+        return s
+    f = S.parse_spill(_site_page("212039", emptied))
+    assert all(f["site"][k] is None for k in ("name", "address", "city", "county", "state"))
+    S.keep_saved_site(f, saved)
+    assert {k: f["site"][k] for k in S.SITE_CONTROLS} == {k: saved["site"][k] for k in S.SITE_CONTROLS}
+    assert sorted(f["kept_fields"]) == ["site.address", "site.city", "site.county", "site.name", "site.state"]
+    # a page that reads fully and really changed a value is taken
+    f = S.parse_spill(page("212039"))
+    f["site"]["city"] = "Ellsworth"
+    S.keep_saved_site(f, saved)
+    assert f["site"]["city"] == "Ellsworth" and "kept_fields" not in f
+
+
+def test_a_run_whose_re_read_drops_the_state_keeps_the_saved_state(tmp_path):
+    run(tmp_path, "219712")
+    broken = _site_page("219712", lambda s: re.sub(r'<select\b[^>]*\bname="StateID".*?</select>', "", s, flags=re.S))
+    (tmp_path / "spill-219712-broken.html").write_text(broken, encoding="utf-8")
+    code, out, st = run(tmp_path, extra=["--spill-file", f"219712={tmp_path / 'spill-219712-broken.html'}"])
+    assert code == 0 and st["spills"]["219712"]["read_at"] == AT
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert rec_["raw"]["site"]["state"] == "MN" and rec_["raw"]["site"]["out_of_state"] is True
+    assert "site.state" in st["spills"]["219712"]["fields"]["kept_fields"]
+
+
 def test_a_spill_saved_under_an_older_fields_version_is_read_once_more_in_the_backlog():
     assert S.FIELDS_VERSION == 2
     st = _state(5)

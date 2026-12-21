@@ -41,7 +41,10 @@ Pages read (the budget)
   no spill unlisted, the failure is counted in meta (pages_failed, listing_failed, errors) and the feed's health is
   false until the page or the listing reads again: a failed re-read waiting for its retry and an unread_failing page
   keep it marked in every run until they are read. A re-read never replaces a readable date with an unreadable or
-  empty one, a manure line with none, the staff notes with fewer, or an incident statement or a site with none.
+  empty one, a manure line with none, the staff notes with fewer, or an incident statement or a site with none; and a
+  site control (name, address, city, county, state) that comes back empty or unreadable, or a header mark that cannot
+  be read, keeps the earlier read's value, listed in the saved fields' kept_fields with the reason (keep_saved_site).
+  A control that reads a new value is taken.
   Saved reads: each spill's saved fields carry FIELDS_VERSION; a spill saved under an older one (version 1, before the
   site's state was kept) is read once more at the head of the backlog's share, and keeps its saved fields until that
   read succeeds. The animal and the drain words are derived from the saved fields at every run, with no page
@@ -1042,6 +1045,7 @@ def parse_spill(page: str) -> dict:
         "spill_id": _in(seg, "SpillID"), "spill_number": _in(seg, "SpillNumber"),
         "staff_action_id": _in(seg, "StaffActionID"), "st_fac_id": _in(seg, "StFacID") or None,
         "site": site_fields(site) if _in(site, "StFacID") else None,
+        "site_mark": (F._clean(mark.group(1)) or None) if (mark := SITE_MARK.search(site)) else None,
         "location": {"address": _in(seg, "SpillLocation.Address") or None,
                      "township": _in(seg, "SpillLocation.TownshipName") or None,
                      "zip": _in(seg, "SpillLocation.Zip") or None,
@@ -1107,6 +1111,30 @@ def check_against(fields: dict, prev: dict | None) -> None:
             raise ValueError(f"unreadable {t}: a malformed read, the earlier fields are kept")
         if prev and F._clock(prev.get(t)) and not clock:
             raise ValueError(f"{t} emptied where the earlier read had one: the earlier fields are kept")
+
+
+SITE_CONTROLS = {"name": "Name", "address": "Address", "city": "CityID", "county": "CountyID", "state": "StateID"}
+
+
+def keep_saved_site(fields: dict, prev: dict | None) -> None:
+    """A re-read never loses the site's saved values: each site control (name, address, city, county, state) that
+    comes back empty, missing or unreadable where the earlier read had a value keeps the earlier value, and an
+    unreadable header mark (site_mark None) keeps the earlier out_of_state. Each kept value is listed with its reason
+    in fields["kept_fields"]. A control that reads a new value is taken (a corrected city)."""
+    old, new = (prev or {}).get("site") or {}, fields.get("site")
+    if not old or not new:
+        return
+    kept = {}
+    for key, control in SITE_CONTROLS.items():
+        if old.get(key) and not new.get(key):
+            new[key] = old[key]
+            kept[f"site.{key}"] = (f"the re-read's {control} control was empty, missing or unreadable: the earlier "
+                                   "read's value is kept")
+    if old.get("out_of_state") and not new.get("out_of_state") and not fields.get("site_mark"):
+        new["out_of_state"] = True
+        kept["site.out_of_state"] = "the re-read's site header mark could not be read: the earlier read's mark is kept"
+    if kept:
+        fields["kept_fields"] = kept
 
 
 # ---------------------------------------------------------------- the record
@@ -1492,6 +1520,7 @@ def main(argv=None, session=None) -> int:
             if fields.get("staff_action_id") not in (None, "", sid):
                 raise ValueError(f"the page is spill {fields.get('staff_action_id')}, not {sid}")
             check_against(fields, r.get("fields"))
+            keep_saved_site(fields, r.get("fields"))
             r.update(fields=fields, read_at=at, closed=fields["closed"], fields_version=FIELDS_VERSION)
             note_success(r)
             saved.append({"staff_action_id": sid, **fields})
