@@ -123,8 +123,8 @@ def test_the_beach_text_says_what_the_colour_does():
     # and the public text says exactly that, never the 14 days after the last listing it once promised
     text = (ROOT / "research" / "pr" / "state-text.md").read_text()
     basis = json.loads((ROOT / "data" / "rules.json").read_text())["red"]["by_state"]["PR"]["basis"]
-    assert ("the advisory is shown until that notice, for no more than 14 days after the last notice that listed it, "
-            "and its end is marked as first seen there, not as lifted") in text
+    assert ("DRNA states no lift when a later notice simply omits the beach: we show the advisory until that notice, "
+            "for at most 14 days after the last notice that listed it, and mark its end as first seen there") in text
     assert ("the advisory is shown until that notice, its end marked as first seen there, and for no more than 14 days "
             "after the last notice that listed it") in basis
     for said in (text, basis):
