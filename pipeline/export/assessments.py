@@ -4,8 +4,8 @@ shown beside a water's status, never changing it. export/build.py calls these:
   load(tracked, canon, scrub=)    the cache data/build/attains/attains-waters.json kept to the tracked waters, or nothing
                                   (with the reason) when it is missing, unreadable, not of the expected form
                                   (cache_problem) or older than STALE_DAYS; never an exception. Every free-text field of
-                                  a unit passes through common.scrub_text and then `scrub` (the export's redactor,
-                                  Redactor.note) before anything is written
+                                  a unit passes through common.scrub_text and then `scrub` (the export's
+                                  PublicRecords note); both keep the text as the source wrote it
   water_block(a, slug)            `assessment` in waters/<slug>.json: {"source", "units", "summary"} or None; the source
                                   is the citation (assessment_source)
   write_index(out_dir, a)         out/assessments.json: {"built", "source", "waters": {slug: SUMMARY}}, the whole source
