@@ -512,9 +512,9 @@ def test_legal_forms_from_the_census_class_and_a_reason_where_none():
 
 def test_public_wording_says_what_was_read():
     text = (ROOT / "research" / "ne" / "state-text.md").read_text()
-    assert "kept but not placed" not in text and "are not shown on this site" in text
+    assert "kept but not placed" not in text and "we leave out reports that say the sewage stayed out of the water, or entered a building" in text
     assert "must notify the public" not in text and "could not be read" in text
-    assert "were not searched one by one" in text and "issued by the federal agency" in text
+    assert "were not searched one by one" in text and "The federal agency issues nine permits in Indian country" in text
     basis = json.loads((ROOT / "data" / "rules.json").read_text())["red"]["by_state"]["NE"]["basis"]
     assert "notifies the public under its permit" not in basis and "could not be read" in basis
     reg = {r["id"]: r for r in json.loads((ROOT / "data" / "notice-channels" / "ne.json").read_text())["channels"]}

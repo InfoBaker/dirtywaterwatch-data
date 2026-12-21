@@ -215,8 +215,8 @@ def test_an_unknown_label_is_our_caution_while_listed_and_never_red_after_it_end
 def test_the_texts_say_missing_sample_data_does_not_cancel_a_listed_advisory():
     t = (ROOT / "research" / "wi" / "state-text.md").read_text()
     y = (ROOT / "data" / "sources" / "wi-dnr-beach-health.yaml").read_text()
-    for s in (t, y.replace("\n#   ", " ")):
-        assert "does not cancel an advisory or closure the Department lists" in s
+    assert "does not cancel an advisory or closure the Department lists" in y.replace("\n#   ", " ")
+    assert "We keep showing an advisory or closure the Department lists when recent sample data are lacking." in t
     assert "without recent data has no report here" not in t
     recs, _, _ = W.records(feats(), {}, T0)                              # both carry "No Data Available"
     assert {r["raw"]["map_status"] for r in recs} == {"No Data Available"} and len(recs) == 2

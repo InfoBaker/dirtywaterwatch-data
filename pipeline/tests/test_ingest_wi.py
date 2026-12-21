@@ -525,7 +525,7 @@ def test_r2_p2_10_a_timed_start_with_no_end_gets_14_days_from_its_report_as_the_
     assert "one with a time but no end, or with only the storm's dates and none of its own, shows caution for 14 days from its report" in \
         rules["red"]["by_state"]["WI"]["basis"]
     t = (ROOT / "research" / "wi" / "state-text.md").read_text()
-    assert "one with a time but no end shows caution for 14 days from its report" in t
+    assert "One with a time but no end shows our caution for 14 days from its report" in t
     assert "under a Wisconsin permit" in t and "tribal land" in t
 
 

@@ -90,7 +90,7 @@ def test_state_text_is_in_the_page_shape_and_says_what_the_site_does():
         assert f"**{h}.**" in t
     assert "{{share_line}}" in t and "{{dated_share}}" in t and "{{latest_dated}}" in t and "{{grade}}" in t
     assert not re.search(r"\b(safe|clean)\b", t, re.I) and ".json" not in t and ".py" not in t
-    assert "is not shown on this site" in t and "not searched one by one" in t and "Central time" in t
+    assert "is not shown on this site" in t and "We have not searched the other operators' own pages one by one" in t and "Central time" in t
     assert not re.search(r"\b\d{3}[-.]\d{3}[-.]\d{4}\b", t)
 
 
@@ -143,13 +143,13 @@ def test_each_cso_permittee_has_a_permit_row_that_says_the_clause_was_not_read()
         row = reg[f"{r['id']}-cso-permit-notice"]
         assert row["basis_kind"] == "permit" and "not read" in row["legal_basis"] and row["barrier"] == "not_verified"
     t = (ROOT / "research" / "ky" / "state-text.md").read_text()
-    assert "under their consent decrees" not in t and "terms were not read" in t
+    assert "under their consent decrees" not in t and "we have not read the Kentucky permits' own terms" in t
 
 
 def test_state_text_says_what_the_data_shows():
     """Review 2026-11-08 P2-8 and P1-1."""
     t = (ROOT / "research" / "ky" / "state-text.md").read_text()
-    assert "a report that names no water and does not say one was reached" in t
+    assert "A report that names no water and does not say one was reached" in t
     assert "289 open outfalls in the U.S. Environmental Protection Agency's national inventory (October 31, 2026" in t
     assert "standing swimming advisories are shown as the agencies' own" in t
 

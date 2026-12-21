@@ -190,7 +190,7 @@ def test_nevada_rules_row_and_text():
         assert f"**{h}.**" in t
     assert "{{share_line}}" in t and "{{dated_share}}" in t and "{{latest_dated}}" in t and "{{grade}}" in t
     assert not re.search(r"\b(safe|clean)\b", t, re.I) and ".json" not in t
-    assert "NRS 445A.467" in t and "West Wendover" in t and "No published sewage discharge report was found" in t
+    assert "NRS 445A.467" in t and "West Wendover" in t and "We found no published sewage discharge report for Nevada" in t
 
 
 def test_nevada_missing_waters_list():
@@ -387,7 +387,7 @@ def test_audit_2026_11_16_the_state_list_is_read_and_no_text_calls_the_dashboard
     # drawn, never said to be clear
     for w in ("Lake Mohave", "Walker Lake", "Virginia Lake", "Mountain View Pond", "South Meadows Community Pond"):
         assert w in t, w
-    assert "not shown on its map" not in t and "are not drawn on the map" in t
+    assert "not shown on its map" not in t and "and do not draw them on the map" in t
 
 
 def test_p2_5_a_same_day_reopening_keeps_both_episodes():
@@ -444,7 +444,7 @@ def test_p2_12_nevada_texts_state_what_the_evidence_supports():
     assert [k for k, t in texts.items() if OVERCLAIMS.search(t)] == []
     assert bad_citations(texts) == []
     t = texts["state-text"]
-    assert "operators' own websites were not searched one by one" in t and "November 9, 2026" in t
+    assert "we have not searched the operators' own websites one by one" in t and "November 9, 2026" in t
     c = counts("NV")
     assert c == {"plant_permits": 16, "operators": 13, "operator_permits": 15, "permit_only_rows": 1,
                  "permit_only_permits": 1, "points": 35, "other_permits": 1}
