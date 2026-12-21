@@ -737,7 +737,7 @@ def test_public_bloom_descriptions_match_the_placement_rules():
     rule = meta["placement_rule"]
     assert "part of a lake" in rule and "never colours a whole water" in rule and "parent lake" in rule
     text = (R.ROOT / "research" / "ar" / "state-text.md").read_text()
-    assert "never colours the whole lake" in text and "coordinates the Division gives" in text
+    assert "and colours no whole lake; without coordinates it is listed but not drawn" in text and "coordinates the Division gives" in text
     # the code paths the words describe
     rec = {"waterbody": "Lake Specimen - Example Bay", "county": "Sample County", "date": "July 1, 2026", "lifted": ""}
     assert T.hab_water(rec["waterbody"]) == ("Lake Specimen", "Example Bay")

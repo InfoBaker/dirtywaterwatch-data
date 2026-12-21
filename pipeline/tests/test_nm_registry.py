@@ -83,7 +83,7 @@ def test_state_text_is_in_the_page_shape_and_says_what_the_site_does():
         assert f"**{h}.**" in t
     assert "{{share_line}}" in t and "{{dated_share}}" in t and "{{latest_dated}}" in t and "{{grade}}" in t
     assert not re.search(r"\b(safe|clean|counted but not placed)\b", t, re.I) and ".json" not in t
-    assert "is not shown on this site" in t and "Navajo" in t and "not searched one by one" in t
+    assert "We leave out a report that says the sewage stayed on land, reached no water or went only to the plant's own lagoon" in t and "Navajo" in t and "not searched one by one" in t
 
 
 def test_missing_waters_list_leaves_out_what_the_national_list_holds():

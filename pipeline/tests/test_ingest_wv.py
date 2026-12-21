@@ -436,7 +436,7 @@ def test_absence_statements_keep_their_scope_and_dates():
     t = (ROOT / "research" / "wv" / "state-text.md").read_text()
     para = re.search(r"\*\*What is not published\.\*\*(.+)", t).group(1)
     assert "not from the operators" not in para and "exists in West Virginia" not in para
-    assert "not searched one by one" in para and "November 3, 2026" in para
+    assert "We did not search most operators' own sites one by one" in para and "November 3, 2026" in para
     assert "January 2025 to November 15, 2026" in para
     src = json.loads((ROOT / "research" / "wv" / "sources.json").read_text())
     dmr = [s for s in (src if isinstance(src, list) else src.get("sources") or []) if "59 permits file no line" in

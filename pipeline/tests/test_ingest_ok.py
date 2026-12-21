@@ -175,7 +175,7 @@ def test_oklahoma_rules_row_and_text():
         assert f"**{h}.**" in t
     assert "{{share_line}}" in t and "{{dated_share}}" in t and "{{latest_dated}}" in t and "{{grade}}" in t
     assert not re.search(r"\b(safe|clean)\b", t, re.I) and ".json" not in t
-    assert "48 hours" in t and "No published sewage discharge report was found" in t and "never as the park's own notice" in t
+    assert "48 hours" in t and "We found no published sewage discharge report for Oklahoma" in t and "never as the park's own notice" in t
 
 
 def test_oklahoma_missing_waters_list():
