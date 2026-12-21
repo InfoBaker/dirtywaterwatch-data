@@ -1,0 +1,1230 @@
+"""Iowa DNR Field Office Compliance (FOCOMP): the spill records whose material is manure or poultry litter, as reported
+farm waste releases -> data/build/events/ia-dnr-focomp-spills.json.
+
+Source
+  https://programs.iowadnr.gov/focomp/ (registry ia-dnr-focomp-spills): Iowa DNR's public Field Office Compliance
+  application, which "tracks the major actions of FO staff since approximately 2009" (rows from 2000 on are carried
+  in). A field office logs each spill reported to it (by the operator or the manure applicator under 567 IAC 65 and
+  Iowa Code 455B.386, by a sheriff, a fire department, an anonymous caller or DNR's own staff) as a spill record: one
+  page per record (/focomp/Detail/Spill?staffActionId=<id>&stFacID=<site>, stFacID absent when no site is tied), a
+  read-only form. No sign-in.
+
+Listing (the spill search; established 2026-12-21)
+  GET /focomp/Search/Spills gives the session cookie and the form's hidden __RequestVerificationToken; POST
+  /focomp/Search/SpillSearch with that token in the header XSRF-TOKEN (the header RequestVerificationToken answers
+  400), the header X-Requested-With: XMLHttpRequest, and the form body MaterialId=<id>&Status=&TransferredToCS=false&
+  IsTransportation=false&IsFishKill=false&IsContinuesRelease=false (a false checkbox means "not filtered"). The search
+  does filter by material: every row it returns lists that material among its materials. The answer is one HTML table
+  with every match, no paging (1,091 manure spills received 2000-02-28 to 2026-12-05, 3.7 MB, on 2026-12-21);
+  ReceivedDateStart=MM/DD/YYYY shortens it. The page's Excel export leaves out the open spills and is not used.
+  Materials read (MATERIALS): Manure (3869) and Poultry litter (4148). One GET and one POST per material a run: the
+  whole history when the last whole listing is FULL_LIST_H hours old or more, else the spills received in the last
+  RECENT_DAYS days. A spill a whole listing no longer shows keeps its record (raw._unlisted_since).
+
+Pages read (the budget)
+  Each new spill's page is read once, each open spill's again every REREAD_H hours, and a closed spill's again when
+  its listing row changes (status, completed date, materials, quantities). Pages a run: PAGE_BUDGET (30), never
+  more, whatever the queue holds (--budget may lower it). Within the budget, four queues as in the field-office bypass
+  reader (ingest/ia_dnr_focomp.py, same host), with its retry and backoff helpers and shares: failed re-reads after
+  their backoff (retry_wait_h; at most RETRY_SHARE of the budget, at most MAX_READ_FAILURES times, then kept as saved
+  and listed in meta.not_reread), new spills received in the last NEW_DAYS days (newest first), open or changed spills
+  due a re-read (the longest unread first), and the history from BACKFILL_FROM, newest first, which keeps at least
+  BACKLOG_SHARE of the budget. A page never read that fails MAX_READ_FAILURES times is unread_failing: tried again
+  once in SLOW_RETRY_H hours, last, and listed in meta.unread_failing. A run stops reading pages after WALL_S seconds.
+  Failed reads: a page whose expected structure is missing or cannot be read in its expected form (a control of the
+  form, a material line's or a staff note's control: an input without its value, a select without its options) is a
+  failed read, never an empty success; so is a listing whose results table is not complete (its head, its body and
+  the table closed), a spill link the rows do not account for, or a listing that holds fewer than half the spills
+  already saved for the same search (check_listing_size). The saved record and its notes stay, a failed listing marks
+  no spill unlisted, the failure is counted in meta (pages_failed, listing_failed, errors) and the feed's health is
+  false until the page or the listing reads again: a failed re-read waiting for its retry and an unread_failing page
+  keep it marked in every run until they are read. A re-read never replaces a readable date with an unreadable or
+  empty one, a manure line with none, or the staff notes with fewer.
+  Cost in requests (meta.requests counts every request attempted: a failed one, each redirect hop of a listing POST,
+  followed here, and the transport's further requests for a GET, its redirect hops and proxy tiers included): a run's
+  baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 30 page
+  requests, 33 in all (1,097 spills at 30 a run: about 37 hourly runs to read the history); a normal run after that
+  makes 3 listing requests and the pages of new and open spills (about 10), and once a day the whole listing (3.7 MB)
+  instead of the last 120 days.
+
+Records (one per spill record, source_record_id the staffActionId; event_id ia-dnr-focomp-spills:<staffActionId>)
+  - event_type farm_release; the record is kept when an active material line is Manure or Poultry litter (by material
+    id), else not (counted in meta.not_animal_waste). A spill with several materials (manure and diesel, silage or a
+    second manure line) is one record: `material` lists every active line as written ("Manure; Hydraulic Fluid"), the
+    farm block and the volume describe every active manure and poultry litter line (Water reached, the last
+    paragraph), and raw.materials keeps every line with its medium, quantity and unit.
+  - Times (America/Chicago, the field office's clock; raw.time_zone): started_at the Discovered date and time (minute
+    precision; with no time, time_precision "day" and the day's start, 00:00, which marks the day only),
+    reported_at the Received date and time; a discovery after the receipt is kept as given. A clock the spring change
+    skips (2:30 on the second Sunday of March) keeps the standard offset as typed; a clock the fall change repeats
+    (1:30 on the first Sunday of November) is read as the first one. No end: the page has no end field and a closed
+    case is not the end of a release (raw.closed, raw.completed_date keep DNR's case state). status
+    "ongoing" when the field office checked "Continuous Release" (IsContinuesRelease), else "unknown".
+  - Point: SpillLocation latitude and longitude as given (coord_source source); the page does not say whether the
+    point is the spill's or the farm's (raw.point_basis). Address, township, PLSS section and HUC-12 in raw.
+  - Volume: volume_gal the farm lines' quantity when their unit is gal and it is above zero; volume_text the quantity
+    in words for gal, lbs, ton and qt; a quantity of 0.00 or blank is not given. estimate_flag unknown (the page does
+    not say whether the quantity is an estimate).
+  - authority Iowa DNR; source_url the spill's page.
+  - farm block: record_kind agency_record. A spill record is the field office's own log of a release reported to it
+    and, for most, investigated: that holds for a report from an anonymous caller (IsAnonymous), from DNR staff
+    (IsDNRObserver) or a record that names no responsible party, so none of them is a complaint (DNR's complaints are
+    a separate search, /focomp/Search/Complaints, not read here). material_as_written the line's material;
+    quantity_as_written its quantity and unit as the page gives them ("1500.00 gal"); cause_as_written the incident
+    statement; facility_as_written the name of the site the spill is tied to; fish_kill the page's Fish Kill box
+    (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words (ANIMAL_WORDS) in
+    the material, then the responsible party's name, then the site's name ("Wemark Dairy" -> cattle, "Iowa Select -
+    Union Sow" -> swine, "Poultry litter" -> poultry); words of two animals -> mixed; none -> "not stated". The
+    narrative is not read for the animal.
+  - Responsible party (company or person), the reporter (name, company, title, telephone, e-mail), the staff who
+    received and handled it, the staff notes with their dates and senders: in raw, as the page gives them.
+
+Water reached (farm.water_reached), by fixed rules on the page's own words, never by a model
+  The answer is yes, no or not stated. The pipeline obeys it: no lists the record with no colour even when it names a
+  water, so a wrong no hides a release that reached water; not stated is the answer whenever the words do not settle
+  it. Read on the material lines' medium, the incident statement and the dated staff notes. Each rule below has an
+  example and its counter-example (the number in brackets is a staffActionId).
+  0. The medium: a manure or poultry litter line whose medium is "Surface Water" is an entry to a water ([212039]:
+     "Manure tank rollover at Vail and 320th, some manure entered intake", medium Surface Water: yes;
+     water_reached_words "Medium: Surface Water"). A Surface Water line of another material (a fuel line) is not.
+  1. Clauses (parts). The text is cut into sentences (a full stop or semicolon before a space or the end, a line
+     break), each sentence at its contrast words (but, however, although, though, whereas, yet, instead) and at each
+     "and" that opens a clause of its own (a verb follows it before any relative word). A denial covers only the water
+     or thing named in its own clause; an entry to a water in any clause is yes for that water unless rule 3 or 4
+     removes it. "Manure did not enter Mud Creek and instead reached Bear Creek": yes, Bear Creek. "No fish kill was
+     observed and manure reached Bear Creek": yes. Counter-example: "Mud Creek and Bear Creek" and "into a ditch, and an
+     unnamed tributary to the Rock River" ([195859]) stay one clause; "No manure entered the ditch and reached the
+     creek" stays one clause, its "no" holding for both: no.
+     An entry is a release verb then "into" or "to" and a water ("release to Four Mile Creek" [216613], "eventually
+     into Buffalo Creek" [218499]); reached, entered, impacted, affected or held in a water, in any tense ("Manure
+     reached a water of the state" [209322], "Manure reaches Bear Creek through the tile line", "The manure is contained
+     in the farm pond" [180912]); a water said to be impacted ("Bear Creek was impacted"); or the waste found or seen in
+     a water ("Manure was found in Bear Creek"). Counter-examples: a negation before the water ("before it reached the
+     pond"); a distance ("stopped approximately 500' from the Turkey River" [209953], "about 100 yards south of Tipton
+     Creek" [219510]); a finding after the water that it was not seen there ("Impact to Richland Creek not observed"
+     [219194]); a verb whose subject is a water or a conduit ("The tributary flows into a private farm pond" [218723]);
+     "Dead fish were found in Bear Creek" (no waste named). A water is a creek, river, stream, brook, slough,
+     tributary, lake, pond, reservoir, wetland, marsh, "surface water", "water(s) of the state" ("WOS"), a water body, a
+     waterway that is not a grassed waterway, or a named Branch, Run or Fork; a ditch, a tile line or intake, a drain,
+     a culvert, a ravine, a dry creek bed and a grassed waterway are not ("Manure entered intake" [219712]: not stated).
+  2. No needs a clause that plainly says no water, no surface water or the named water was reached or affected, or
+     that the waste was stopped short of or prevented from entering it ("No waterbodies or tile intakes impacted"
+     [210370], "did not reach any surface water or drains" [211772], "The spilled manure was contained before in
+     reached any surface water" [217634], "Manure was stopped short of Bear Creek", "Staff prevented manure from
+     entering Bear Creek", "Bear Creek was not impacted"), and no clause anywhere that says or hedges an entry to any
+     water. Counter-examples, not stated: what was or was not observed ("No surface waters were observed to be
+     impacted", "no visible manure was seen in the creek" [207699], "I didn't note any evidence that the spill had
+     entered the the creek" [206583]); what was meant to be done ("to prevent manure from entering a dry creek"
+     [206110]); where water is ("No water or tile intakes nearby" [209490]); that the spill was contained or cleaned
+     up, with nothing about water ([219274]); a denial of other things ("There was no impact to wells").
+  3. A hedge in a clause makes that clause not stated: may, might, could, possibly, potentially, likely, probably,
+     appears, apparently, seems, believed, thought, suspected, unclear, unknown, unconfirmed, whether, "cannot be
+     ruled out", "could not determine". "It appears manure reached Bear Creek", "Manure may not have reached Bear
+     Creek", "No waters of the state or tiles appeared to be impacted" [211408]: not stated. A hedged entry to one water
+     beside a denial of another is not stated: "Manure did not reach Mud Creek. It may have reached Bear Creek." keeps
+     Bear Creek in waterbody_text. Counter-example: "An unknown amount entered Coon Creek directly" [168125] is yes
+     (the amount is unknown, not the entry); "On May 5" is a date.
+  4. Another material: an entry whose own clause names another material as what entered (the last material named
+     before the water: diesel, fuel, oil, milk, hydraulic fluid, silage ...) is not a farm-waste entry, wherever manure
+     is mentioned: "The diesel spill entered Bear Creek. Manure was contained on land." and "Manure was contained on
+     land and diesel entered Bear Creek": not stated. Counter-example: "Diesel and manure entered Bear Creek" and "The
+     spill entered Bear Creek" (no material named, the spill holds manure): yes.
+  5. A conduit: manure that entered a ditch, tile line, intake, drain or storm sewer, culvert, grassed waterway, ravine,
+     gully or swale that the record says leads, drains, flows or went to a named water is an entry to that water, in
+     the same sentence or another, its words quoted: "released manure to the road ditch that went to a un-named
+     tributary of Roff Creek" [206517], "a release ... in to the storm drains ... The storm drains into Linn Creek"
+     [183825], "Manure entered the road ditch which drains into Bear Creek": yes. Counter-examples: "Manure entered the
+     road ditch" with no stated connection, "into a ditch which leads to a small private farm pond" (no named water),
+     and "The ditch drains into Bear Creek" with no waste said to enter it: not stated.
+  6. A tributary is a water of its own: "Manure entered a tributary of Bear Creek. Manure did not reach Bear Creek." is
+     yes, tributary of Bear Creek. Counter-example: "Manure entered Bear Creek. Manure did not reach Bear Creek." is not
+     stated.
+  7. Tense and spelling: present and past ("reaches", "enters", "reached", "entered"), and the field notes' spellings
+     of the water words (creek, creeek, crick, tributary, tribuary, trib, stream, river, lake, pond, slough, waterway,
+     wetland) are kept as the source wrote them in the quoted words: "Manure reached Bear Creeek" is yes, "Bear
+     Creeek"; "Manure did not reach Bear Creeek" is no.
+  8. Two waters said to be reached, one of them denied elsewhere: yes for the one not denied ("Manure entered Mud Creek
+     and Bear Creek. Manure did not reach Mud Creek.": yes, Bear Creek); a denial that may be of the water entered
+     ("Manure entered the creek. Manure did not reach Bear Creek.") or of every water ("Manure entered the creek. No
+     waters of the state were impacted."; the medium Surface Water with "No waterways were impacted.") leaves it not
+     stated, never no. "No other waters impacted" denies none of the waters entered.
+  9. waterbody_text holds only the named waters the words say were reached (yes) or may have been reached (not
+     stated: "may have reached Richland Creek" [219194], err on the side of safety); a water the record says was not
+     reached is never put there.
+  Whenever the rules disagree and none of them settles it: not stated. water_reached_words quotes the sentences of a
+  yes (with "Medium: Surface Water" first when the medium decided); raw._no_water_reason quotes those of a no; a not
+  stated answer keeps the sentences that bear on it in raw._water_words.
+  farm.water_reached is the whole answer: common.event sets raw.reached_water from it (yes True, no False, not stated
+  absent; this reader never sets the flag), and the status build reads the block, never the page's words. The farm
+  block and the medium rule take every active manure or poultry litter line: material_as_written and
+  quantity_as_written list them all ("Manure; Poultry litter", "5000.00 gal; 3.00 ton"); volume_gal is their sum when
+  every one is in gallons, volume_text their sum in one unit, else each line's quantity listed.
+
+Identity and the other Iowa reader
+  The bypass reader (ingest/ia_dnr_focomp.py, source ia-dnr-focomp-incoming-reports) reads facility pages and their
+  Incoming Report pages only (keyed on incomingReportID) and follows no spill link; this reader reads spill pages
+  only (keyed on staffActionId). Their event ids carry their own source ids and never meet.
+
+Run from pipeline/: python -m ingest.ia_dnr_focomp_spills [--budget N] [--since MM/DD/YYYY] [--at ISO]
+    [--listing-file MATERIAL_ID=answer.html ...] [--spill-file STAFF_ACTION_ID=page.html ...]
+    [--state PATH] [--out PATH] [--raw-dir DIR]
+  --since asks for the spills received on or after that day only (a short listing: none is marked unlisted);
+  --listing-file and --spill-file read saved answers and pages instead of the network (tests, replays).
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+from urllib.parse import urljoin
+
+import requests
+
+from common import BUILD_DIR, EVENTS_DIR, HEADERS, RAW_DIR, error_text, event, http_get, now_iso, read_json
+from common import stamp, write_events, write_json
+from ingest import ia_dnr_focomp as F
+from ingest.echo_pacing import Requests
+
+SOURCE_ID = "ia-dnr-focomp-spills"
+BASE = F.BASE
+SEARCH_PAGE = BASE + "/Search/Spills"
+SEARCH_POST = BASE + "/Search/SpillSearch"
+DETAIL_URL = BASE + "/Detail/Spill?staffActionId={sid}"
+MANURE, POULTRY_LITTER = "3869", "4148"
+MATERIALS = {MANURE: "Manure", POULTRY_LITTER: "Poultry litter"}
+STATE_PATH = BUILD_DIR / "ia-dnr-focomp-spills-state.json"
+TZ_NAME = F.TZ_NAME
+AUTHORITY = "Iowa Department of Natural Resources, field office spill records"
+PAGE_BUDGET = 30            # spill pages a run, never more, whatever the queue holds
+MAX_REDIRECTS = 5           # redirect hops a listing POST may follow, each one counted as a request
+FULL_LIST_H = 20
+RECENT_DAYS = 120
+NEW_DAYS = 30
+REREAD_H = F.REREAD_H
+BACKFILL_FROM = "2000-01-01"
+# the queues' shares and the retry bound: the bypass reader's own (ingest/ia_dnr_focomp.py)
+RETRY_SHARE = F.RETRY_SHARE
+BACKLOG_SHARE = F.BACKLOG_SHARE
+MAX_READ_FAILURES = F.MAX_READ_FAILURES
+retry_wait_h = F.retry_wait_h
+SLOW_RETRY_H = 7 * 24       # a spill never read that failed MAX_READ_FAILURES times is tried again once a week
+WALL_S = 420                # page reads stop after this many seconds of the run (the feed's cap is 600)
+PAUSE_S = 1.0               # between two requests to the host
+FIELDS_VERSION = 1
+LIST_HEADER = ["View", "Spill Number", "Spill Location", "County", "Responsible Party", "Staff", "Received Date",
+               "Status", "Completed Date", "Material", "Quantity"]
+# the spill form's controls a page must carry for its fields to replace an earlier read: a page that drops or renames
+# one is a failed read, never a record of nulls
+REQUIRED_INPUTS = ("SpillID", "SpillNumber", "StaffActionID", "ReceivedDate", "ReceivedTime", "DiscoveredDate",
+                   "DiscoveredTime", "SpillLocation.Latitude", "SpillLocation.Longitude", "Materials[0].MaterialName",
+                   "Materials[0].materialID", "Materials[0].Quantity")
+REQUIRED_SELECTS = ("IsClosed", "Materials[0].MediumTypeID", "Materials[0].UnitTypeID")
+REQUIRED_TEXTAREAS = ("IncidentStatement",)
+UNIT_WORDS = {"gal": ("gallon", "gallons"), "lbs": ("pound", "pounds"), "ton": ("ton", "tons"),
+              "qt": ("quart", "quarts")}
+
+# ---------------------------------------------------------------- the animal, by fixed words
+ANIMAL_WORDS = {
+    "cattle": re.compile(r"\b(?:dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?)\b", re.I),
+    "swine": re.compile(r"\b(?:hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher)\b", re.I),
+    "poultry": re.compile(r"\b(?:poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?)\b", re.I),
+}
+
+# ---------------------------------------------------------------- water reached, by fixed words
+# the kinds of water and their spellings in field notes, kept as the source wrote them in the quoted words
+NAMED_KIND = r"(?:Creek|Creeek|Crick|River|Lake|Pond|Branch|Run|Slough|Reservoir|Brook|Fork|Marsh)"
+# a named water: capitalised words and a capitalised kind ("Four Mile Creek", "Turkey River", "UT Buck Creek"), with a
+# tributary before it in any case ("Unnamed Tributary to Roberts Creek", "a un-named tributary of Roff Creek", "a UT to
+# Jones Creek"); the name part is matched case-sensitively, so "going to run" or "the creek" names no water
+_NAME = rf"(?-i:(?:[A-Z][\w'’.-]*\s+){{1,4}}{NAMED_KIND})\b"
+_TRIB = r"(?:(?:un-?named\s+)?(?:tributary|tribuary|trib\.?|(?-i:UT))\s+(?:of|to)\s+(?:the\s+)?)"
+NAMED_WATER = rf"(?:{_TRIB}?{_NAME})"
+NAMED_CASE = re.compile(NAMED_WATER, re.I)
+# a water with no name; "run" and "branch" count only in a name, a grassed waterway is a field's, not a water
+WATER_NOUN = (r"(?:(?:un-?named\s+)?(?:creeks?|creeeks?|cricks?|rivers?|streams?|brooks?|sloughs?|tributar(?:y|ies)|"
+              r"tribuar(?:y|ies)|tribs?\.?|lakes?|ponds?|reservoirs?|wetlands?|marsh|surface\s+waters?|"
+              r"waters?\s+of\s+the\s+state|(?-i:WOS)|(?<!grassed\s)(?<!grass\s)waterways?|water\s*ways|"
+              r"water\s*bod(?:y|ies)|waterbod(?:y|ies)))\b")
+WATER = rf"(?:{NAMED_WATER}|{WATER_NOUN})"
+# a place that carries water on to a water: a ditch, a tile line or intake, a drain or storm sewer, a culvert, a grassed
+# waterway, a ravine, a gully, a swale (rule 5)
+CONDUIT = (r"(?:(?:road\s*|roadside\s+|road-side\s+|field\s+|drainage\s+|storm\s+)?ditch(?:es)?|"
+           r"(?:tile\s+)?(?:intakes?|inlets?)|tile(?:\s+lines?|\s+outlets?|s)?|(?:storm\s+)?drains?\b(?!\s+(?:in)?to)|"
+           r"storm(?:\s+sewers?)?\b|sewers?|culverts?|grass(?:ed)?\s+waterways?|ravines?|gull(?:y|ies)|swales?)")
+_ART = r"(?:(?:the|a|an|another|other|any|nearby|adjacent|small|private|farm|neighboring|neighbouring)\s+)*"
+# "into a ditch, and an unnamed tributary to the Rock River": a place and then the water, both reached
+_COORD = r"(?:(?:[\w'-]+[\s,]+){1,3}?(?:and|then)\s+)?"
+RELEASE = (r"(?:entered|enter(?:s|ing)?|reached|reach(?:es|ing)?|impacted|flow(?:ed|s|ing)?|ran|run(?:s|ning)?|went|"
+           r"go(?:es|ing)?|drain(?:ed|s|ing)?|discharg(?:ed|es|ing)|released?|releasing|spill(?:ed|s|ing)?|wash(?:ed|es)|"
+           r"seep(?:ed|s|ing)|emptied|pump(?:ed|ing)|leak(?:ed|ing)|travel(?:l?ed|l?ing)|roll(?:ed|ing)|"
+           r"ended\s+up|got|made\s+(?:it|its\s+way)|eventually|overflow(?:ed|ing))")
+# the words between the release and the water may not pass to another place that leads on ("into a ditch which
+# leads to a small private farm pond", "a dry ravine that feeds a UT to Jones Creek"): that is rule 5's, not a reach
+_GAP = r"(?:(?!\b(?:which|that|leads?|leading|feeds?|feeding|toward|towards|where)\b)[^.;\n]){0,80}?"
+# "release to Four Mile Creek", "eventually into Buffalo Creek", "entered into the Unnamed Tributary to Roberts Creek"
+REACH_INTO = re.compile(rf"\b{RELEASE}\b{_GAP}\b(?:into|in\s+to|to)\s+{_COORD}{_ART}(?P<w>{WATER})", re.I)
+# "Manure reached a water of the state", "reaches Bear Creek", "enters Bear Creek", "impacted Bear Creek", "The manure
+# is contained in the farm pond" (held in a water is in it)
+REACH_VERB = re.compile(rf"\b(?:reached|reach(?:es|ing)?|entered|enter(?:s|ing)?|impacted|affected|"
+                        rf"contained\s+(?:in|within)|impacts?\s+(?:in|to|on))\s+{_ART}(?P<w>{WATER})", re.I)
+# "Manure was found in Bear Creek", "manure was observed in the creek": what is seen in a water is in it, when the
+# words before name the waste (dead fish found in a creek say nothing of what entered it)
+REACH_SEEN = re.compile(rf"\b(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within)\s+{_ART}"
+                        rf"(?P<w>{WATER})", re.I)
+# "Bear Creek was impacted", "The pond was likley impacted"
+REACH_PASSIVE = re.compile(rf"(?P<w>{WATER})\s+(?:was|were|is|are|has\s+been|have\s+been|had\s+been)\s+(?:\w+\s+)?"
+                           r"(?:impacted|affected|reached|entered|contaminated)\b", re.I)
+# rule 5: the waste went into a conduit ("released manure to the road ditch", "Manure entered the tile line") ...
+CONDUIT_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_ART}"
+                           rf"(?P<c>{CONDUIT})", re.I)
+# ... and the record says the conduit leads, drains, flows or went to a named water ("the road ditch that went to a
+# un-named tributary of Roff Creek", "The ditch drains into Bear Creek")
+CONDUIT_LINK = re.compile(rf"(?P<c>{CONDUIT})\s*,?\s*(?:(?:which|that|where)\s+)?(?:then\s+|eventually\s+|also\s+)?"
+                          r"(?:leads?|led|leading|drains?|drained|draining|flows?|flowed|flowing|goes|went|runs?|ran|"
+                          r"empties|emptied|feeds?|fed|discharges?|discharged|outlets?)\s+(?:directly\s+|eventually\s+)?"
+                          rf"(?:into|in\s+to|to)\s+{_ART}(?P<w>{NAMED_WATER})", re.I)
+# a verb whose subject is a water or a conduit says where that place drains, not what the waste reached: at the start
+# of the clause ("The tributary flows into a private farm pond") or through a relative word ("a small creek that
+# leads to a farm pond")
+PLACE_SUBJECT = re.compile(rf"^\W*(?:(?:the|this|that|a|an)\s+)?(?:[\w-]+\s+){{0,2}}?(?:{WATER_NOUN}|{CONDUIT}|"
+                           rf"{NAMED_WATER})\s*$", re.I)
+PLACE_RELATIVE = re.compile(rf"(?:{WATER_NOUN}|{CONDUIT}|{NAMED_WATER})[^\w]*(?:[\w-]+\s+){{0,4}}?"
+                            r"(?:which|that|where)\s+(?:then\s+|eventually\s+|also\s+)?$", re.I)
+# a finding after the water that it was not seen there ("Impact to Richland Creek not observed in this area")
+NOT_SEEN = re.compile(r"\b(?:not|never)\s+(?:been\s+)?(?:observed|confirmed|found|seen|noted|documented)\b|"
+                      r"\bunconfirmed\b", re.I)
+NEGATION = re.compile(r"\b(?:no|not|never|nor|none|before|prevent\w*|without|avoid\w*|keep|kept)\b|n't", re.I)
+# rule 3: a hedge or an uncertainty either way; such a clause says neither yes nor no ("An unknown amount entered Coon
+# Creek" is no hedge: the amount is unknown, not the entry; "May 5" is a date)
+HEDGE = re.compile(r"\b(?:may(?!\s+\d)|might|could|can(?:not|'t|\s+not)\s+be\s+ruled\s+out|ruled\s+out|possibl[ey]|"
+                   r"potential(?:ly)?|likely|likley|probabl[ey]|appear\w*|apparent(?:ly)?|seem\w*|thought|believed?|"
+                   r"suspect\w*|(?:unknown|unclear|uncertain|undetermined)(?!\s+(?:amount|quantity|volume|number|"
+                   r"gallons?|of\s+manure))|not\s+(?:sure|known|clear|certain|confirmed)|unconfirmed|if\s+any|whether|"
+                   r"check(?:ed|ing)?\s+for|to\s+(?:verify|determine|confirm|see\s+if)|threat)\b", re.I)
+# rule 2: a statement of what was or was not observed is no denial ("No surface waters were observed to be impacted",
+# "no visible manure was seen in the creek"); nor is what was meant to be done ("to contain manure before it reached
+# the pond", "to prevent manure from entering a dry creek")
+OBSERVED = re.compile(r"\b(?:observ\w*|seen|see|saw|notic\w*|not(?:e|ed|ing)|visibl[ey]|evidence|evident|detect\w*|"
+                      r"witness\w*|found|indications?|signs?\s+of)\b", re.I)
+PURPOSE = re.compile(r"\bto\s+(?:contain|prevent|keep|stop|block|avoid|protect|catch)\b", re.I)
+# rule 1: a clause is cut at its contrast words (CONTRAST) and at an "and" that opens a clause of its own (a verb
+# follows before any relative word): "did not enter Mud Creek and instead reached Bear Creek", "No fish kill was
+# observed and manure reached Bear Creek"; "Mud Creek and Bear Creek" or "into a ditch, and an unnamed tributary to
+# the Rock River" stay whole
+CONTRAST = re.compile(r"\s*,?\s*\b(?:but|however|although|though|whereas|(?<!not\s)yet|instead(?!\s+of))\b\s*,?\s*",
+                      re.I)
+AND = re.compile(r"\s*,?\s*\band\b\s*", re.I)
+CLAUSE_VERB = re.compile(r"\b(?:was|were|is|are|has|have|had|did|does|will|would|may|might|could|can|should|"
+                         r"entered|enters|reached|reaches|flowed|ran|went|goes|made|got|impacted|affected|spilled|"
+                         r"leaked|released|discharged|drained|seeped|traveled|travelled|washed|ended|appeared|appears|"
+                         r"seemed|seems|observed|stated|reported|said|indicated|resulted|caused|contained|remained|"
+                         r"pooled|stopped|confirmed|found|noted)\b", re.I)
+RELATIVE = re.compile(r"\b(?:which|that|where|who)\b", re.I)
+# rule 4: the material that entered: the last material named before the water ("Diesel entered Bear Creek", "The diesel
+# spill entered Bear Creek", "Manure tanker leaked diesel into the creek" are another material's; "Diesel and manure
+# entered Bear Creek" is manure's); words that name no material count when the spill holds manure
+MATERIAL_WORD = re.compile(r"\b(?:(?P<farm>manure|litter|slurry|effluent|lagoon|feces)|(?P<other>diesel|fuel|gasoline|"
+                           r"gas|oil|hydraulic|antifreeze|coolant|milk|whey|silage|fertili[sz]er|anhydrous|ammonia|"
+                           r"pesticides?|herbicides?|chemicals?))\b", re.I)
+DISTANCE = re.compile(r"(?:\d[\d,.]*\s*(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?(?:\s+(?:to|from|of))?|\bnear(?:by)?|"
+                      r"\bfrom|\bof|\bdry|\b(?:due|next|close|adjacent|up|according)\s+to|"
+                      r"\btoward(?:s)?|\balong|\bbeside|\babove|\bbelow|\bupstream|\bdownstream)\s*$", re.I)
+# rule 2: the plain denials; the water denied is the group w
+STATED_NONE = [re.compile(p, re.I) for p in (
+    # "No waterbodies or tile intakes impacted", "No intakes or other waters of the state were reportedly impacted",
+    # "No direct surface waters impacted"; never "No water or tile intakes nearby" (where water is, not what it got)
+    rf"\bno\s+(?:(?:[\w,]+\s+){{1,2}}(?:or|and|nor)\s+)?(?:other\s+|direct\s+)*(?P<w>{WATER_NOUN})[^.;\n]{{0,50}}?"
+    r"\b(?:impacted|affected|involved|reached|entered|threatened)\b",
+    # "No water was impacted", "no waters involved": a bare "water" only with the verb right after it ("no water in the
+    # ditch" says nothing about a water reached)
+    r"\bno\s+(?:(?:[\w,]+\s+){1,2}(?:or|and|nor)\s+)?(?:other\s+|direct\s+)*(?P<w>waters?)\s+(?:(?:was|were|or|and|nor)\s+"
+    r"(?:[\w ]{0,25}?\s)?)?(?:impacted|affected|involved|reached|threatened)\b",
+    # "No manure entered a water of the state", "No manure reached a water of the state"
+    rf"\b(?:no|none\s+of)\s+(?:\w+\s+){{0,6}}?(?:entered|reached|impacted|affected|made\s+(?:it|its\s+way)\s+(?:in)?to|"
+    rf"got\s+(?:in)?to|went\s+(?:in)?to|flowed\s+(?:in)?to)\s+{_ART}(?P<w>{WATER})",
+    # "did not reach any surface water or drains", "did not reach Bear Creeek", "was contained before in reached any
+    # surface water", "bermed ravine before getting to river"
+    rf"\b(?:did\s*n[o']?t|does\s*n[o']?t|was\s+not|were\s+not|has\s+not|have\s+not|never|not|before\s+(?:it\s+|in\s+)?)"
+    rf"\s*(?:\w+\s+){{0,2}}?(?:reach|enter|impact|affect|get|go|flow|make\s+it)\w*\b[^.;\n]{{0,25}}?(?P<w>{WATER})",
+    # "Bear Creek was not impacted", "The pond was never reached"
+    rf"(?P<w>{WATER})\s+(?:was|were|has|have|had|is|are)\s+(?:not|never)\s+(?:been\s+)?"
+    r"(?:impacted|affected|reached|entered)\b",
+    # "Manure was stopped short of Bear Creek"
+    rf"\bstopped\s+short\s+of\s+{_ART}(?P<w>{WATER})",
+    # "Staff prevented manure from entering Bear Creek" (done, not meant: "to prevent" is PURPOSE)
+    rf"\bprevented\s+(?:[\w-]+\s+){{0,4}}?from\s+(?:entering|reaching|getting\s+(?:in)?to|flowing\s+(?:in)?to|"
+    rf"going\s+(?:in)?to)\s+{_ART}(?P<w>{WATER})",
+)]
+CLAUSE = re.compile(r"[.;\n]+(?:\s|$)|\n")
+GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+state|wos|water\s*bod(?:y|ies)|"
+                           r"waterbod(?:y|ies)|waterways?|water\s*ways)$", re.I)
+
+
+def clauses(text: str) -> list[str]:
+    """The sentences of a text: split at a full stop or semicolon followed by a space or the end, and at line breaks
+    ("Hwy 92 & 1" and "U.S. 30" stay whole)."""
+    return [c.strip() for c in CLAUSE.split(str(text or "")) if c and c.strip()]
+
+
+def parts(sentence: str) -> list[str]:
+    """Rule 1: a sentence cut at its contrast words and at each "and" that opens a clause of its own: a verb follows
+    it before any relative word. An "and" after a clause that opens with "no" and before a bare verb stays ("No manure
+    entered the ditch and reached the creek": the "no" holds for both)."""
+    out = []
+    for piece in CONTRAST.split(sentence):
+        cur, pos = 0, 0
+        for m in AND.finditer(piece):
+            if m.start() < pos:
+                continue
+            nxt = piece[m.end():]
+            stop = AND.search(nxt)
+            head = nxt[:stop.start()] if stop else nxt
+            rel = RELATIVE.search(head)
+            head = head[:rel.start()] if rel else head
+            verb = CLAUSE_VERB.search(head)
+            bare = bool(verb) and not head[:verb.start()].strip(" ,")
+            if verb and not (bare and re.match(r"^\W*(?:no|none)\b", piece[cur:m.start()], re.I)):
+                out.append(piece[cur:m.start()])
+                cur = m.end()
+            pos = m.end()
+        out.append(piece[cur:])
+    out = [re.sub(r"^(?:and\s+)+|(?:\s*,?\s*\band)+$", "", p.strip(" ,"), flags=re.I) for p in out]
+    return [p for p in out if p]
+
+
+def _named(w: str) -> str | None:
+    """The named water of a matched water text ("Four Mile Creek", "Unnamed Tributary to Roberts Creek"), or None for
+    a water with no name ("a water of the state", "the creek")."""
+    m = NAMED_CASE.search(w)
+    if not m:
+        return None
+    return re.sub(r"^(?:the|a|an)\s+", "", m.group(0).strip(), flags=re.I)
+
+
+def _head(w: str) -> str:
+    """The kind of water a water text is, spellings joined: "Bear Creek" and "the creek" -> creek, "tributary of Bear
+    Creek" and "a trib" -> tributary, "a water of the state" -> water."""
+    t = re.sub(r"^(?:the|a|an)\s+", "", w.strip().lower())
+    if re.match(r"^(?:un-?named\s+)?(?:tributar|tribuar|trib\b|trib\.|ut\b)", t):
+        return "tributary"
+    if GENERIC_WATER.match(t) or re.search(r"\bwaters?\b", t):
+        return "water"
+    last = re.findall(r"[a-z]+", t)[-1]
+    last = {"creeek": "creek", "crick": "creek", "creeeks": "creek", "cricks": "creek"}.get(last, last)
+    return re.sub(r"(?<!s)s$", "", last)
+
+
+def _conduit(c: str) -> str:
+    """The kind of conduit: ditch, intake, tile, drain (a storm drain or sewer), culvert, waterway, ravine, gully,
+    swale."""
+    t = c.lower()
+    for k in ("ditch", "intake", "inlet", "tile", "drain", "storm", "sewer", "culvert", "waterway", "ravine", "gull",
+              "swale"):
+        if k in t:
+            return {"inlet": "intake", "gull": "gully", "storm": "drain", "sewer": "drain"}.get(k, k)
+    return t
+
+
+def _norm(name: str) -> str:
+    """A name for comparing: no article, one case, the field notes' spellings joined ("Bear Creeek" is "Bear Creek")."""
+    t = re.sub(r"[\s-]+", " ", re.sub(r"^(?:the|a|an)\s+", "", name.strip().lower()))
+    return re.sub(r"\b(?:creeek|crick)\b", "creek", re.sub(r"\btribuary\b", "tributary", t))
+
+
+def _same(a: tuple, b: tuple) -> bool:
+    """Whether two waters (name or None, kind) may be the same water: the same name, or the same kind where either
+    has no name. A tributary is a water of its own: "tributary of Bear Creek" is never "Bear Creek" (rule 6)."""
+    if a[0] and b[0]:
+        return _norm(a[0]) == _norm(b[0])
+    return a[1] == b[1]
+
+
+def _mover(before: str) -> str:
+    """'farm' or 'other': the last material named before the water (rule 4); 'farm' when none is named."""
+    last = None
+    for m in MATERIAL_WORD.finditer(before):
+        last = "farm" if m.group("farm") else "other"
+    return last or "farm"
+
+
+def _place_subject(part: str, start: int) -> bool:
+    """Whether the verb at start has a water or a conduit as its subject (it says where a place drains): "The
+    tributary flows into ...", "a small creek that leads to ..."; never "Manure in the ditch flowed into ..."."""
+    before = part[:start]
+    if PLACE_RELATIVE.search(before):
+        return True
+    return bool(PLACE_SUBJECT.search(before)) and not MATERIAL_WORD.search(before) and \
+        not re.search(r"\b(?:in|on|from|with|of)\b", before, re.I)
+
+
+def entries_in(part: str) -> list[dict]:
+    """The waters the part says the waste went into, reached or is held in: {w, name, kind, hedged, farm}. Not a water
+    after a negation, a distance word right before it, a finding after it that it was not seen there, or a verb whose
+    subject is a water or a conduit. hedged when the part hedges (rule 3); farm False when another material is what
+    entered (rule 4). "Mud Creek and Bear Creek": both."""
+    out, hedged = [], bool(HEDGE.search(part))
+    for rx in (REACH_INTO, REACH_VERB, REACH_SEEN, REACH_PASSIVE):
+        for m in rx.finditer(part):
+            ws = m.start("w")
+            before = part[:ws] if rx is not REACH_PASSIVE else part[:m.end()]
+            if NEGATION.search(before):
+                continue
+            if rx is REACH_SEEN and not (MATERIAL_WORD.search(before) or re.search(r"\bwaste\b", before, re.I)):
+                continue
+            if rx is not REACH_PASSIVE:
+                if _place_subject(part, m.start()):
+                    continue
+                if DISTANCE.search(re.sub(rf"{_ART}$", "", part[max(0, ws - 40):ws], flags=re.I)):
+                    continue
+            if NOT_SEEN.search(part[m.end("w"):]):
+                continue
+            farm = _mover(before if rx is not REACH_PASSIVE else part) == "farm"
+            waters = [m.group("w")]
+            tail = part[m.end("w"):]
+            while True:
+                c = re.match(rf"(?:\s*,\s*(?:and\s+)?|\s+and\s+){_ART}(?P<w>{WATER})", tail, re.I)
+                if not c:
+                    break
+                waters.append(c.group("w"))
+                tail = tail[c.end():]
+            for w in waters:
+                out.append({"w": w, "name": _named(w), "kind": _head(w), "hedged": hedged, "farm": farm})
+    seen, uniq = set(), []
+    for e in out:
+        key = (_norm(e["name"]) if e["name"] else None, e["kind"])
+        if key not in seen:
+            seen.add(key)
+            uniq.append(e)
+    return uniq
+
+
+def conduits_in(part: str) -> tuple[list[dict], list[dict]]:
+    """Rule 5: ([conduit the waste entered: {kind, hedged, farm}], [conduit the record says leads to a named water:
+    {kind, w, name, hedged}])."""
+    hedged = bool(HEDGE.search(part))
+    got, links = [], []
+    for m in CONDUIT_ENTRY.finditer(part):
+        before = part[:m.start("c")]
+        if NEGATION.search(before) or _place_subject(part, m.start()):
+            continue
+        got.append({"kind": _conduit(m.group("c")), "hedged": hedged, "farm": _mover(before) == "farm"})
+    for m in CONDUIT_LINK.finditer(part):
+        if NEGATION.search(part[m.start():m.start("w")]):
+            continue
+        links.append({"kind": _conduit(m.group("c")), "w": m.group("w"), "name": _named(m.group("w")),
+                      "hedged": hedged})
+    return got, links
+
+
+def denials_in(part: str) -> list[dict]:
+    """Rule 2: the waters the part plainly says were not reached or affected, or the waste was stopped short of or
+    prevented from entering: {name, kind, general, other}. general for water in general ("No waterways were
+    impacted"), other for "no other waters". None in a part that hedges, that tells what was or was not observed, or
+    where the denial is what was meant to be done ("to contain manure before it reached the pond")."""
+    if HEDGE.search(part) or OBSERVED.search(part):
+        return []
+    out = []
+    for rx in STATED_NONE:
+        for m in rx.finditer(part):
+            if PURPOSE.search(part[:m.start("w")]):
+                continue
+            w = m.group("w")
+            name = _named(w)
+            definite = re.search(r"\b(?:the|that|this)\s+(?:\w+\s+)?$", part[:m.start("w")], re.I)
+            kind = _head(w)
+            general = not name and (kind == "water" or not definite)
+            out.append({"name": name, "kind": kind, "general": general,
+                        "other": bool(re.search(r"\bother\b", m.group(0), re.I))})
+    return out
+
+
+def water_reached(materials: list[dict], texts: list[str]) -> dict:
+    """{answer: yes | no | not stated, words, waterbody_text, hedged_words} by the fixed rules of the module docstring,
+    from the material lines and the page's texts (the incident statement, then each staff note)."""
+    entries, denials, got, links = [], [], [], []
+    for c in (c for t in texts for c in clauses(t)):
+        for p in parts(c):
+            entries += [dict(e, clause=c) for e in entries_in(p)]
+            denials += [dict(d, clause=c) for d in denials_in(p)]
+            g, lk = conduits_in(p)
+            got += [dict(x, clause=c) for x in g]
+            links += [dict(x, clause=c) for x in lk]
+    # rule 5: a conduit the waste entered that the record says leads to a named water is an entry to that water
+    for g in got:
+        for lk in links:
+            if g["kind"] == lk["kind"]:
+                said = g["clause"] if g["clause"] == lk["clause"] else f"{g['clause']}. {lk['clause']}"
+                entries.append({"w": lk["w"], "name": lk["name"], "kind": _head(lk["w"]),
+                                "hedged": g["hedged"] or lk["hedged"], "farm": g["farm"], "clause": said})
+    medium = any(m.get("medium") == "Surface Water" for m in materials if m.get("farm"))
+    general = [d for d in denials if d["general"] and not d["other"]]
+    named = [d for d in denials if not d["general"] and not d["other"]]
+
+    def denied(e):
+        return any(_same((e["name"], e["kind"]), (d["name"], d["kind"])) for d in named)
+
+    farm = [e for e in entries if e["farm"] and not e["hedged"]]
+    kept = [e for e in farm if not denied(e)]                      # rule 8: the waters entered and not denied
+    maybe = [e for e in entries if e["farm"] and e["hedged"] and not denied(e)]
+    names = lambda es: "; ".join(dict.fromkeys(e["name"] for e in es if e["name"])) or None  # noqa: E731
+    words = lambda xs: ". ".join(dict.fromkeys(xs))  # noqa: E731
+    if (kept or medium) and not general:
+        said = (["Medium: Surface Water"] if medium else []) + [e["clause"] for e in kept]
+        return {"answer": "yes", "words": words(said), "waterbody_text": names(kept)}
+    if kept or medium or farm:
+        # an entry and a denial disagree (a plain "no water" beside an entry, or every water entered also denied):
+        # not stated (rules 8 and the last); the waters named are those said reached and not denied by name (rule 9)
+        said = (["Medium: Surface Water"] if medium else []) + [e["clause"] for e in farm + maybe] + \
+            [d["clause"] for d in denials]
+        return {"answer": "not stated", "words": None, "waterbody_text": names(kept + maybe),
+                "hedged_words": words(said)}
+    if entries:
+        # a hedged entry, or another material's entry: never a no (rules 2, 3, 4)
+        return {"answer": "not stated", "words": None, "waterbody_text": names(maybe),
+                "hedged_words": words([e["clause"] for e in entries])}
+    if denials:
+        return {"answer": "no", "words": words(d["clause"] for d in denials), "waterbody_text": None}
+    return {"answer": "not stated", "words": None, "waterbody_text": None}
+
+
+def animal_of(material: str | None, party: str | None, facility: str | None) -> tuple[str, str | None]:
+    """(animal, basis) by ANIMAL_WORDS in the material, then the responsible party's name, then the site's name: the
+    first of them that names an animal decides; two animals in it -> mixed; none -> ("not stated", None)."""
+    for label, text in (("the material", material), ("the responsible party", party), ("the site's name", facility)):
+        if not text:
+            continue
+        found = [a for a, rx in ANIMAL_WORDS.items() if rx.search(text)]
+        if found:
+            return ("mixed" if len(found) > 1 else found[0]), f'{label}: "{text}"'
+    return "not stated", None
+
+
+# ---------------------------------------------------------------- the listing
+
+def form_token(page: str) -> str:
+    m = re.search(r'name="__RequestVerificationToken"[^>]*\bvalue="([^"]+)"', page or "") or \
+        re.search(r'value="([^"]+)"[^>]*name="__RequestVerificationToken"', page or "")
+    if not m:
+        raise ValueError("the spill search page carries no request token")
+    return m.group(1)
+
+
+def search_body(material_id: str, since: str | None) -> dict:
+    body = {"MaterialId": material_id, "Status": "", "TransferredToCS": "false", "IsTransportation": "false",
+            "IsFishKill": "false", "IsContinuesRelease": "false"}
+    if since:
+        body["ReceivedDateStart"] = since
+    return body
+
+
+def _cell(td: str) -> list[str]:
+    return [F._clean(x) for x in re.split(r"<br\s*/?>", td) if F._clean(x)]
+
+
+def parse_listing(page: str) -> list[dict]:
+    """The rows of a spill search answer; ValueError when it is not one: no results table, other columns, no table body,
+    a table not closed (its head, its body and the table itself), or a spill link the rows do not account for (tags may
+    carry attributes)."""
+    if not re.search(r'\bid\s*=\s*"ResultsTable"', page or ""):
+        raise ValueError("not a spill search answer (no results table)")
+    head = re.search(r"<thead\b[^>]*>(.*?)</thead>", page, re.S | re.I)
+    cols = [F._clean(x) for x in re.findall(r"<th\b[^>]*>(.*?)</th>", head.group(1) if head else "", re.S | re.I)]
+    if cols != LIST_HEADER:
+        raise ValueError(f"the spill search answer's columns changed: {cols}")
+    tb = re.search(r"<tbody\b[^>]*>", page, re.I)
+    if not tb:
+        raise ValueError("the spill search answer has no table body")
+    end = re.search(r"</tbody\s*>\s*</table\s*>", page[tb.end():], re.I)
+    if not end or not re.search(r"</thead\s*>", page[:tb.start()], re.I):
+        raise ValueError("the spill search answer's table is not complete (a cut answer)")
+    body = page[tb.end():tb.end() + end.start()]
+    rows = []
+    for tr in re.findall(r"<tr\b.*?</tr>", body, re.S | re.I):
+        tds = re.findall(r"<td\b[^>]*>(.*?)</td>", tr, re.S | re.I)
+        href = re.search(r'href="([^"]*staffActionId=(\d+)[^"]*)"', tr, re.I)
+        if len(tds) != len(LIST_HEADER) or not href:
+            raise ValueError("a spill search row the reader cannot read")
+        fac = re.search(r"stFacID=(\d+)", html.unescape(href.group(1)), re.I)
+        c = [_cell(td) for td in tds]
+        one = lambda i: c[i][0] if c[i] else None  # noqa: E731
+        rows.append({"sid": href.group(2), "fac": fac.group(1) if fac else None, "spill_number": one(1),
+                     "location": one(2), "county": one(3), "responsible_party": one(4), "staff": one(5),
+                     "received": F._us_date(one(6) or ""), "status": one(7),
+                     "completed": F._us_date(one(8) or ""), "materials": c[9], "quantities": c[10]})
+    links = set(re.findall(r"staffActionId=(\d+)", page, re.I))
+    if links != {r["sid"] for r in rows}:
+        raise ValueError(f"the spill search answer links {len(links)} spills and the reader read {len(rows)} rows")
+    return rows
+
+
+# ---------------------------------------------------------------- a spill's page
+
+def _esc(name: str) -> str:
+    return re.escape(name)
+
+
+def _in(seg: str, name: str) -> str | None:
+    return F._input(seg, _esc(name))
+
+
+def _sel(seg: str, name: str) -> str | None:
+    return F._selected(seg, _esc(name))
+
+
+def _box(seg: str, name: str) -> bool:
+    return F._checked(seg, _esc(name))
+
+
+def _ta(seg: str, name: str) -> str:
+    return F._textarea(seg, _esc(name))
+
+
+def readable(seg: str, name: str) -> bool:
+    """Whether the control named name is on the page in its expected form: an input with its value attribute (DNR's
+    form writes value="" for an empty field), a select with its options, or a textarea with its closing tag."""
+    n = _esc(name)
+    tag = re.search(rf'<input\b[^>]*\bname="{n}"[^>]*>', seg)
+    if tag:
+        return bool(re.search(r'(?<![\w-])value="[^"]*"', tag.group(0)))
+    sel = re.search(rf'<select\b[^>]*\bname="{n}"[^>]*>(.*?)</select>', seg, re.S)
+    if sel:
+        return "<option" in sel.group(1)
+    return bool(re.search(rf'<textarea\b[^>]*\bname="{n}"[^>]*>.*?</textarea>', seg, re.S))
+
+
+def check_form(seg: str) -> None:
+    missing = [n for n in REQUIRED_INPUTS + REQUIRED_SELECTS + REQUIRED_TEXTAREAS if not readable(seg, n)]
+    if missing:
+        raise ValueError(f"the spill form lacks {', '.join(missing)}: a partial read, the earlier fields are kept")
+
+
+# every material line and every staff note must carry these controls; a row that lacks one (a renamed or dropped
+# control) is a failed read that keeps the saved fields, never a line or a note silently left out
+MATERIAL_CONTROLS = ("MaterialName", "materialID", "MediumTypeID", "Quantity", "UnitTypeID", "IsActive")
+NOTE_CONTROLS = ("Note", "NoteDate")
+
+
+def check_rows(seg: str, prefix: str, controls: tuple[str, ...]) -> None:
+    """ValueError unless each row index of prefix[n].* on the page carries every control in its expected form
+    (readable), and the indexes run 0..n-1."""
+    found: dict[int, set] = {}
+    for m in re.finditer(rf'\bname="{prefix}\[(\d+)\]\.(\w+)"', seg):
+        found.setdefault(int(m.group(1)), set()).add(m.group(2))
+    if sorted(found) != list(range(len(found))):
+        raise ValueError(f"the spill form's {prefix} rows are not numbered 0..n: a partial read")
+    for i, names in found.items():
+        lack = [c for c in controls if c not in names or not readable(seg, f"{prefix}[{i}].{c}")]
+        if lack:
+            raise ValueError(f"the spill form's {prefix}[{i}] lacks {', '.join(lack)}: a partial read, the earlier "
+                             "fields are kept")
+    if prefix == "ActionComments" and re.search(r"ActionComments\[", seg) and not found:
+        raise ValueError("the spill form's staff notes cannot be read: a partial read, the earlier fields are kept")
+
+
+def _num(v: str | None) -> float | None:
+    return float(v) if v not in (None, "") and re.fullmatch(r"-?\d+(?:\.\d+)?", v.strip()) else None
+
+
+def parse_spill(page: str) -> dict:
+    """A spill page's fields as the field office entered them; ValueError when the page is not a spill record or its
+    form is incomplete. The site block (the facility the spill is tied to) precedes the spill's own form."""
+    i = (page or "").find('name="SpillID"')
+    if i < 0:
+        raise ValueError("not a FOCOMP spill page")
+    i = page.rfind("<input", 0, i)
+    site, seg = page[:i], page[i:]
+    check_form(seg)
+    check_rows(seg, "Materials", MATERIAL_CONTROLS)
+    check_rows(seg, "ActionComments", NOTE_CONTROLS)
+    mats, k = [], 0
+    while _in(seg, f"Materials[{k}].MaterialName") is not None:
+        p = f"Materials[{k}]."
+        mats.append({"name": _in(seg, p + "MaterialName") or None, "material_id": _in(seg, p + "materialID") or None,
+                     "medium": _sel(seg, p + "MediumTypeID"), "quantity": _in(seg, p + "Quantity") or None,
+                     "unit": _sel(seg, p + "UnitTypeID"), "active": _box(seg, p + "IsActive")})
+        k += 1
+    notes, k = [], 0
+    while _in(seg, f"ActionComments[{k}].Note") is not None:
+        p = f"ActionComments[{k}]."
+        notes.append({"date": _in(seg, p + "NoteDate") or None, "note": _in(seg, p + "Note") or None,
+                      "sender": _in(seg, p + "NoteSender") or None})
+        k += 1
+    person = lambda pre: " ".join(x for x in (_in(seg, pre + "FirstName"), _in(seg, pre + "LastName")) if x) or None  # noqa: E731
+    return {
+        "spill_id": _in(seg, "SpillID"), "spill_number": _in(seg, "SpillNumber"),
+        "staff_action_id": _in(seg, "StaffActionID"), "st_fac_id": _in(seg, "StFacID") or None,
+        "site": {"name": _in(site, "Name") or None, "address": _in(site, "Address") or None,
+                 "city": _sel(site, "CityID"), "county": _sel(site, "CountyID")} if _in(site, "StFacID") else None,
+        "location": {"address": _in(seg, "SpillLocation.Address") or None,
+                     "township": _in(seg, "SpillLocation.TownshipName") or None,
+                     "zip": _in(seg, "SpillLocation.Zip") or None,
+                     "section": _in(seg, "SpillLocation.Sec") or None, "tier": _in(seg, "SpillLocation.Tier") or None,
+                     "range": _in(seg, "SpillLocation.Range") or None,
+                     "range_dir": _in(seg, "SpillLocation.RangeDir") or None,
+                     "huc12": _in(seg, "SpillLocation.HucCode") or None},
+        "lat": _num(_in(seg, "SpillLocation.Latitude")), "lon": _num(_in(seg, "SpillLocation.Longitude")),
+        "received_date": _in(seg, "ReceivedDate"), "received_time": _in(seg, "ReceivedTime"),
+        "discovered_date": _in(seg, "DiscoveredDate"), "discovered_time": _in(seg, "DiscoveredTime"),
+        "received_by": _sel(seg, "ReceivedByStaffId"), "assigned_to": _sel(seg, "AssignedToStaffId"),
+        "anonymous": _box(seg, "IsAnonymous"), "dnr_observer": _box(seg, "IsDNRObserver"),
+        "reporter": {"individual": _box(seg, "ReporterContact.IsIndividual"),
+                     "company": _in(seg, "ReporterContact.Company") or None, "name": person("ReporterContact."),
+                     "title": _in(seg, "ReporterContact.Title") or None,
+                     "phone": _in(seg, "ReporterContact.PhoneNumber") or None,
+                     "phone_ext": _in(seg, "ReporterContact.PhoneExt") or None,
+                     "email": _in(seg, "ReporterContact.Email") or None},
+        "responsible": {"unknown": _box(seg, "IsUnknown"), "individual": _box(seg, "IndividualIsResponsible"),
+                        "company": _in(seg, "ResponsibleOrg.Company") or None,
+                        "address": _in(seg, "ResponsibleOrg.Address") or None,
+                        "city": _in(seg, "ResponsibleOrg.City") or None,
+                        "state": _sel(seg, "ResponsibleOrg.StateId"),
+                        "zip": (_in(seg, "ResponsibleOrg.ZipCode") or "").strip() or None,
+                        "phone": _in(seg, "ResponsibleOrg.PhoneNumber") or None,
+                        "email": _in(seg, "ResponsibleOrg.Email") or None,
+                        "contact": person("ResponsibleContact."),
+                        "contact_title": _in(seg, "ResponsibleContact.Title") or None,
+                        "contact_phone": _in(seg, "ResponsibleContact.PhoneNumber") or None,
+                        "contact_email": _in(seg, "ResponsibleContact.Email") or None},
+        "statement": _ta(seg, "IncidentStatement") or None,
+        "materials": mats,
+        "transportation": _box(seg, "IsTransportation"), "fish_kill": _box(seg, "IsFishKill"),
+        "continuing": _box(seg, "IsContinuesRelease"),
+        "staff_action_date": _in(seg, "StaffActionDate") or None, "investigated": _sel(seg, "Investigated"),
+        "closed": _sel(seg, "IsClosed"), "action_taken": _sel(seg, "ActionTakenID"),
+        "report_not_expected": _box(seg, "ReportIsNotExpected"), "transferred_to_cs": _box(seg, "TransferredToCS"),
+        "notes": notes,
+    }
+
+
+def check_against(fields: dict, prev: dict | None) -> None:
+    """ValueError when a read carries a date or clock it cannot read, or a re-read would lose a readable one, its
+    manure or poultry litter line, or staff notes the earlier read had."""
+    if prev and farm_lines(prev.get("materials") or []) and not farm_lines(fields.get("materials") or []):
+        raise ValueError("the re-read has no manure or poultry litter line where the earlier read had one: the earlier "
+                         "fields are kept")
+    if prev and len(fields.get("notes") or []) < len(prev.get("notes") or []):
+        raise ValueError("the re-read has fewer staff notes than the earlier read: the earlier fields are kept")
+    for d, t in (("received_date", "received_time"), ("discovered_date", "discovered_time")):
+        new = fields.get(d)
+        if new and not F._us_date(new):
+            raise ValueError(f"unreadable {d}: a malformed read, the earlier fields are kept")
+        if prev and F._us_date(prev.get(d) or "") and not F._us_date(new or ""):
+            raise ValueError(f"{d} emptied where the earlier read had one: the earlier fields are kept")
+        clock = (fields.get(t) or "").strip()
+        if clock and not F._clock(clock):
+            raise ValueError(f"unreadable {t}: a malformed read, the earlier fields are kept")
+        if prev and F._clock(prev.get(t)) and not clock:
+            raise ValueError(f"{t} emptied where the earlier read had one: the earlier fields are kept")
+
+
+# ---------------------------------------------------------------- the record
+
+def farm_lines(materials: list[dict]) -> list[dict]:
+    """The lines the farm block describes: every active manure or poultry litter line, in the page's order."""
+    return [m for m in materials if m.get("active", True) and (m.get("material_id") or "") in MATERIALS]
+
+
+def _qty_words(qty: float, unit: str | None) -> str | None:
+    words = UNIT_WORDS.get((unit or "").strip().lower())
+    if not words:
+        return None
+    n = f"{qty:,.2f}".rstrip("0").rstrip(".")
+    return f"{n} {words[0] if qty == 1 else words[1]}"
+
+
+def make_record(f: dict, row: dict, at: str) -> dict | None:
+    """The farm_release record of a spill's fields (f, parse_spill) and its listing row; None when no active line is
+    manure or poultry litter."""
+    lines = farm_lines(f["materials"])
+    if not lines:
+        return None
+    mats = [dict(m, farm=any(m is x for x in lines)) for m in f["materials"]]
+    texts = [f.get("statement") or ""] + [n.get("note") or "" for n in f.get("notes") or []]
+    w = water_reached(mats, texts)
+    start, sp = F.local_time(f["discovered_date"], f["discovered_time"])
+    recd, _ = F.local_time(f["received_date"], f["received_time"])
+    given = [(q, (m.get("unit") or "").strip(), m) for m in lines for q in [_num(m.get("quantity"))] if q and q > 0]
+    units = {u.lower() for _, u, _ in given}
+    # one unit on every farm line: their sum; lines in different units are listed, never added
+    qty = sum(q for q, _, _ in given) if given and len(units) == 1 else None
+    unit = given[0][1] if qty is not None else ""
+    gal = qty if qty is not None and unit.lower() == "gal" else None
+    volume_text = _qty_words(qty, unit) if qty is not None else \
+        ("; ".join(w for w in (_qty_words(q, u) for q, u, _ in given) if w) or None)
+    resp = f.get("responsible") or {}
+    party = (resp.get("contact") if resp.get("individual") else resp.get("company")) or resp.get("company") or \
+        resp.get("contact")
+    site = f.get("site") or {}
+    facility = site.get("name")
+    names = "; ".join(dict.fromkeys(m.get("name") for m in lines if m.get("name")))
+    animal, basis = animal_of(names, party, facility)
+    farm = {"record_kind": "agency_record", "material_as_written": names, "animal": animal,
+            "water_reached": w["answer"], "fish_kill": bool(f.get("fish_kill"))}
+    if basis:
+        farm["animal_basis"] = basis
+    if w.get("words"):
+        farm["water_reached_words"] = w["words"]
+    if given:
+        farm["quantity_as_written"] = "; ".join(" ".join(x for x in (m.get("quantity"), u) if x) for _, u, m in given)
+    if f.get("statement"):
+        farm["cause_as_written"] = f["statement"]
+    if facility:
+        farm["facility_as_written"] = facility
+    notes = [n for n in f.get("notes") or [] if n.get("note")]
+    raw = {"spill_number": f.get("spill_number"), "spill_id": f.get("spill_id"), "st_fac_id": f.get("st_fac_id"),
+           "county": f"{row['county']} County" if row.get("county") else None, "state": "IA",
+           "location": f.get("location"), "site": f.get("site"),
+           "point_basis": ("SpillLocation latitude and longitude as DNR entered them; the page does not say whether the "
+                           "point is the spill's or the farm's"),
+           "materials": [{k: v for k, v in m.items()} for m in f["materials"]],
+           "narrative": f.get("statement"),
+           "staff_notes": "\n".join(f"{n.get('date') or ''}: {n['note']}" for n in notes) or None,
+           "notes_dated": f.get("notes") or [],
+           "responsible_party": party, "responsible": resp, "reporter": f.get("reporter"),
+           "anonymous": f.get("anonymous"), "dnr_observer": f.get("dnr_observer"),
+           "received_by": f.get("received_by"), "assigned_to": f.get("assigned_to"),
+           "transportation": f.get("transportation"), "continuing_release": f.get("continuing"),
+           "fish_kill": f.get("fish_kill"), "closed": f.get("closed"), "completed_date": row.get("completed"),
+           "action_taken": f.get("action_taken"), "investigated": f.get("investigated"),
+           "staff_action_date": f.get("staff_action_date"),
+           "time_zone": TZ_NAME, "timezone_note": "Central time: DNR's field office records are Iowa local times",
+           "date_basis": ("Discovered date and time as the field office entered them; Received date and time is when "
+                          "DNR received the report; the record gives no end of the release"),
+           "_read_at": at}
+    if w["answer"] == "no":
+        raw["_no_water_reason"] = f'the report says: "{w["words"]}"'
+    if w.get("hedged_words"):
+        raw["_water_words"] = w["hedged_words"]
+    if row.get("unlisted_since"):
+        raw["_unlisted_since"] = row["unlisted_since"]
+    perr = None if start else "no Discovered date the reader can read"
+    return event(source_id=SOURCE_ID, source_record_id=f.get("staff_action_id") or row["sid"],
+                 event_type="farm_release", status="ongoing" if f.get("continuing") else "unknown",
+                 waterbody_text=w.get("waterbody_text"), lat=f["lat"] or None, lon=f["lon"] or None,
+                 coord_source="source" if f["lat"] else None, started_at=start, ended_at=None,
+                 time_precision=sp, reported_at=recd, published_at=None, source_updated_at=None, fetched_at=at,
+                 material="; ".join(m["name"] for m in f["materials"] if m.get("name") and m.get("active", True)),
+                 volume_gal=gal, volume_text=volume_text,
+                 estimate_flag="unknown", authority=AUTHORITY,
+                 source_url=detail_url(row["sid"], f.get("st_fac_id") or row.get("fac")), raw=raw,
+                 parse_error=perr, farm=farm)
+
+
+def detail_url(sid: str, fac: str | None) -> str:
+    return DETAIL_URL.format(sid=sid) + (f"&stFacID={fac}" if fac else "")
+
+
+# ---------------------------------------------------------------- the queue and the budget
+
+def note_failure(r: dict, at: str) -> None:
+    """A read of spill r failed: its saved fields stay (the bypass reader's note_failure: backoff, and a spill read
+    before is left out after MAX_READ_FAILURES). A spill never read that fails MAX_READ_FAILURES times is marked
+    unread_failing: it is tried again only every SLOW_RETRY_H hours, last, and listed in meta.unread_failing."""
+    F.note_failure(r, at)
+    if not r.get("read_at") and int(r.get("failures") or 0) >= MAX_READ_FAILURES:
+        r.pop("retry", None)
+        r["unread_failing"] = at
+
+
+def note_success(r: dict) -> None:
+    F.note_success(r)
+    for k in ("changed", "unread_failing"):
+        r.pop(k, None)
+
+
+def _days_before(day: str | None, at: str) -> float:
+    if not day:
+        return float("inf")
+    a = datetime.fromisoformat(at.replace("Z", "+00:00")).date()
+    return (a - datetime.fromisoformat(day).date()).days
+
+
+def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
+    """[staffActionId], at most budget, from four queues: failed re-reads past their backoff (the longest waiting
+    first; at most RETRY_SHARE of the budget), unread spills received in the last NEW_DAYS days (newest first), open
+    or changed spills due a re-read (the longest unread first), and the unread history from BACKFILL_FROM (newest
+    first; kept at least BACKLOG_SHARE; unread pages that keep failing come last, once a week). Slots a queue leaves
+    unused go to the others in the same order."""
+    retry, new, due, old, slow = [], [], [], [], []
+    for sid, r in (state.get("spills") or {}).items():
+        if r.get("not_reread") and r.get("read_at"):
+            continue
+        received = (r.get("row") or {}).get("received") or ""
+        if r.get("unread_failing"):
+            if F._hours_since(r.get("failed_at"), at) >= SLOW_RETRY_H:
+                slow.append((r.get("failed_at") or "", sid))
+            continue
+        if r.get("retry") or (r.get("failures") and not r.get("read_at")):
+            if F._hours_since(r.get("failed_at"), at) < retry_wait_h(int(r.get("failures") or 1)):
+                continue
+            if r.get("read_at"):
+                retry.append((r.get("failed_at") or "", sid))
+                continue
+        if not r.get("read_at"):
+            if received and received < BACKFILL_FROM:
+                continue
+            (new if _days_before(received, at) <= NEW_DAYS else old).append((received, sid))
+        elif r.get("changed") or (r.get("closed") != "Closed" and F._hours_since(r["read_at"], at) >= REREAD_H):
+            due.append((r["read_at"], sid))
+    retry.sort()
+    new.sort(reverse=True)
+    due.sort()
+    old.sort(reverse=True)
+    slow.sort()
+    old += slow                 # the unread pages that keep failing: tried again last, once a week
+    budget = max(budget, 0)
+    retry_cap = max(1, int(budget * RETRY_SHARE)) if budget else 0
+    backlog_min = min(len(old), max(1, int(budget * BACKLOG_SHARE)) if budget >= 2 else 0)
+    take_retry = retry[:retry_cap]
+    fresh = new + due
+    take_fresh = fresh[:max(budget - len(take_retry) - backlog_min, 0)]
+    take_old = old[:max(budget - len(take_retry) - len(take_fresh), 0)]
+    room = budget - len(take_retry) - len(take_fresh) - len(take_old)
+    extra_retry = retry[len(take_retry):][:max(room, 0)]
+    room -= len(extra_retry)
+    extra_fresh = fresh[len(take_fresh):][:max(room, 0)]
+    picked = take_retry + extra_retry + take_fresh + extra_fresh + take_old
+    return [sid for _, sid in picked][:budget]
+
+
+def page_budget() -> int:
+    """Spill pages this run: PAGE_BUDGET, whatever the queue holds."""
+    return PAGE_BUDGET
+
+
+def check_listing_size(state: dict, rows: list[dict], since_day: str | None, materials: set) -> None:
+    """ValueError when a listing holds fewer than half the spills already saved for the same search (the same
+    materials, received on or after since_day): a short answer is a failed read, never a reason to mark saved spills
+    unlisted."""
+    saved = [r for r in (state.get("spills") or {}).values()
+             if set((r.get("row") or {}).get("material_ids") or []) & materials
+             and (not since_day or ((r.get("row") or {}).get("received") or "") >= since_day)]
+    if saved and len(rows) * 2 < len(saved):
+        raise ValueError(f"the spill search answer lists {len(rows)} spills where {len(saved)} are saved for the same "
+                         "search: a short answer, the saved spills stay")
+
+
+def fold_listing(state: dict, rows: list[dict], at: str, whole: bool) -> int:
+    """Merge a listing's rows into state: a new spill is queued, a changed row marks a read spill for a re-read, and
+    with a whole listing a spill no longer shown is marked unlisted. Returns the new spills."""
+    spills = state.setdefault("spills", {})
+    added, seen = 0, set()
+    for row in rows:
+        seen.add(row["sid"])
+        cur = spills.get(row["sid"])
+        if cur is None:
+            spills[row["sid"]] = {"row": row, "listed_at": at}
+            added += 1
+            continue
+        old = cur.get("row") or {}
+        keys = ("status", "completed", "materials", "quantities")
+        if cur.get("read_at") and any(old.get(k) != row.get(k) for k in keys):
+            cur["changed"] = True
+        if old.get("material_ids"):
+            row = dict(row, material_ids=sorted(set(old["material_ids"]) | set(row.get("material_ids") or [])))
+        cur["row"] = row
+        cur["listed_at"] = at
+        cur.pop("unlisted_since", None)
+    if whole:
+        for sid, r in spills.items():
+            if sid not in seen and not r.get("unlisted_since"):
+                r["unlisted_since"] = at
+    return added
+
+
+def records(state: dict) -> tuple[list[dict], int]:
+    out, not_farm = [], 0
+    for sid, r in sorted((state.get("spills") or {}).items(), key=lambda kv: int(kv[0])):
+        f = r.get("fields")
+        if not f:
+            continue
+        rec = make_record(f, dict(r.get("row") or {"sid": sid}, unlisted_since=r.get("unlisted_since")),
+                          r.get("read_at"))
+        if rec is None:
+            not_farm += 1
+            continue
+        out.append(rec)
+    return out, not_farm
+
+
+# ---------------------------------------------------------------- the network
+
+def get_page(url: str, counter=None) -> str:
+    """A spill page by the shared transport (the bypass reader's getter's, common.http_get), counted: one request is
+    taken before it is sent and the transport takes one for each further request (a proxy tier, a redirect hop)."""
+    time.sleep(PAUSE_S)
+    if counter is not None:
+        counter.take()
+    r = http_get(url, get=requests.get, source_id=SOURCE_ID, headers=HEADERS, timeout=(20, 120),
+                 request_budget=counter)
+    r.raise_for_status()
+    return r.text
+
+
+def post(sess, url: str, data: dict, headers: dict, counter) -> requests.Response:
+    """A listing POST, its redirects followed here so that each hop is counted as a request before it is sent (a
+    failed hop included): 307 and 308 post again, others get; more than MAX_REDIRECTS hops is a failed read."""
+    counter.take()
+    a = sess.post(url, data=data, timeout=(20, 300), headers=headers, allow_redirects=False)
+    for _ in range(MAX_REDIRECTS):
+        if not a.is_redirect:
+            break
+        url = urljoin(a.url or url, a.headers["location"])
+        counter.take()
+        if a.status_code in (307, 308):
+            a = sess.post(url, data=data, timeout=(20, 300), headers=headers, allow_redirects=False)
+        else:
+            a = sess.get(url, timeout=(20, 300), headers=headers, allow_redirects=False)
+    if a.is_redirect:
+        raise requests.TooManyRedirects(f"the spill search answered with more than {MAX_REDIRECTS} redirects")
+    a.raise_for_status()
+    return a
+
+
+def listing(sess, materials: list[str], since: str | None, counter=None) -> tuple[list[dict], int]:
+    """The rows of the spill search for each material (one GET for the token, one POST per material) and the requests
+    attempted (a failed one and each redirect hop included). A row listed under both materials is one row."""
+    counter = counter or Requests(None)
+    counter.take()
+    r = http_get(SEARCH_PAGE, get=sess.get, source_id=SOURCE_ID, headers=HEADERS, timeout=(20, 120),
+                 request_budget=counter)
+    r.raise_for_status()
+    token = form_token(r.text)
+    rows = {}
+    for mid in materials:
+        time.sleep(PAUSE_S)
+        a = post(sess, SEARCH_POST, search_body(mid, since), {**HEADERS, "XSRF-TOKEN": token,
+                                                               "X-Requested-With": "XMLHttpRequest",
+                                                               "Referer": SEARCH_PAGE}, counter)
+        for row in parse_listing(a.text):
+            cur = rows.setdefault(row["sid"], dict(row, material_ids=[]))
+            cur["material_ids"] = sorted(set(cur["material_ids"]) | {mid})
+    return list(rows.values()), counter.made
+
+
+def _files(argv, flag) -> dict[str, str]:
+    out = {}
+    for i, a in enumerate(argv):
+        if a == flag and i + 1 < len(argv):
+            k, _, v = argv[i + 1].partition("=")
+            out[k] = Path(v).read_text(encoding="utf-8")
+    return out
+
+
+def _arg(argv, flag, default=None):
+    return argv[argv.index(flag) + 1] if flag in argv else default
+
+
+def main(argv=None, session=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    at = _arg(argv, "--at") or now_iso()
+    since = _arg(argv, "--since")
+    state_path = Path(_arg(argv, "--state") or STATE_PATH)
+    out_path = Path(_arg(argv, "--out") or EVENTS_DIR / f"{SOURCE_ID}.json")
+    raw_dir = Path(_arg(argv, "--raw-dir") or RAW_DIR / SOURCE_ID)
+    list_files, spill_files = _files(argv, "--listing-file"), _files(argv, "--spill-file")
+    offline = bool(list_files or spill_files)
+    state = read_json(state_path, {}) or {}
+    t0 = time.monotonic()
+    errors, counter = [], Requests(None)
+    last_full = (state.get("listing") or {}).get("full_at")
+    whole = not since and F._hours_since(last_full, at) >= FULL_LIST_H
+    ask_since = since or (None if whole else
+                          (datetime.fromisoformat(at.replace("Z", "+00:00")) - timedelta(days=RECENT_DAYS))
+                          .strftime("%m/%d/%Y"))
+    rows, listed_ok = [], False
+    try:
+        if offline:
+            for mid, text in list_files.items():
+                for row in parse_listing(text):
+                    row["material_ids"] = [mid]
+                    rows.append(row)
+            whole = whole and set(list_files) >= set(MATERIALS)
+        else:
+            rows, _ = listing(session or requests.Session(), list(MATERIALS), ask_since, counter)
+        if since:
+            rows = [r for r in rows if (r.get("received") or "") >= (F._us_date(since) or "")]
+        check_listing_size(state, rows, None if whole else F._us_date(ask_since),
+                           set(list_files) if offline else set(MATERIALS))
+        listed_ok = True
+    except (requests.RequestException, ValueError) as e:
+        errors.append(f"listing: {error_text(e)}")
+        rows = []
+    added = fold_listing(state, rows, at, whole) if listed_ok else 0
+    if listed_ok:
+        state.setdefault("listing", {})["full_at" if whole else "short_at"] = at
+    budget_arg = _arg(argv, "--budget")
+    budget = min(int(budget_arg), PAGE_BUDGET) if budget_arg else page_budget()
+    if offline:
+        todo = [sid for sid in spill_files if sid in state.get("spills", {})]
+    else:
+        todo = spills_to_read(state, at, budget)
+        if since:
+            todo = [s for s in todo if ((state["spills"][s].get("row") or {}).get("received") or "")
+                    >= (F._us_date(since) or "")]
+    read, saved, failed = 0, [], 0
+    for sid in todo:
+        if not offline and time.monotonic() - t0 > WALL_S:
+            errors.append(f"spill {sid}: not read this run (time limit), queued")
+            break
+        r = state["spills"][sid]
+        try:
+            page = spill_files[sid] if offline else get_page(detail_url(sid, (r.get("row") or {}).get("fac")), counter)
+            fields = parse_spill(page)
+            if fields.get("staff_action_id") not in (None, "", sid):
+                raise ValueError(f"the page is spill {fields.get('staff_action_id')}, not {sid}")
+            check_against(fields, r.get("fields"))
+            r.update(fields=fields, read_at=at, closed=fields["closed"], fields_version=FIELDS_VERSION)
+            note_success(r)
+            saved.append({"staff_action_id": sid, **fields})
+            read += 1
+        except (requests.RequestException, ValueError) as e:
+            note_failure(r, at)
+            failed += 1
+            errors.append(f"spill {sid}: {error_text(e)}")
+    for sid, r in sorted((state.get("spills") or {}).items()):
+        # a failed re-read waiting for its retry, or a page never read that keeps failing (tried once a week): the
+        # feed's health stays marked until the page is read
+        if (r.get("retry") or r.get("unread_failing")) and not any(e.startswith(f"spill {sid}:") for e in errors):
+            errors.append(f"spill {sid}: an earlier read failed and it has not been read again yet")
+    if saved and not offline:
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        (raw_dir / f"{stamp()}.json").write_text(json.dumps({"fetched_at": at, "spills": saved}, indent=1))
+    write_json(state_path, state)
+    recs, not_farm = records(state)
+    spills = state.get("spills") or {}
+    unread = sum(1 for r in spills.values() if not r.get("read_at"))
+    meta = {"registry_ids": [SOURCE_ID], "url": SEARCH_PAGE, "materials": MATERIALS,
+            "listing": "whole" if whole else ("saved answers" if offline else f"received from {ask_since}"),
+            "listed_rows": len(rows),
+            "new_spills": added, "spills_known": len(spills), "spills_unread": unread, "pages_read": read,
+            "page_budget": budget, "requests": counter.made,
+            "pages_failed": failed, "listing_failed": not listed_ok,
+            "unread_failing": sorted(sid for sid, r in spills.items() if r.get("unread_failing")),
+            "not_animal_waste": not_farm, "backfill_from": BACKFILL_FROM, "errors": errors[:20],
+            "not_reread": sorted(sid for sid, r in spills.items() if r.get("not_reread")),
+            "cadence": f"the spill search each run; {budget} spill pages a run, new and open spills first"}
+    ok = listed_ok or read > 0
+    if not ok:
+        write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]), meta=meta, path=out_path)
+        print(f"{SOURCE_ID}: FAILED {errors[:3]}", file=sys.stderr)
+        return 1
+    if errors:
+        meta["unread"] = errors[:50]
+        path = write_events(SOURCE_ID, recs, ok=False, partial=True, error="; ".join(errors[:5]), meta=meta,
+                            path=out_path)
+        print(f"{SOURCE_ID}: {len(rows)} listed, {read} spill pages read; {len(errors)} unread; {len(recs)} records "
+              f"-> {path}")
+        return 0
+    path = write_events(SOURCE_ID, recs, meta=meta, path=out_path)
+    print(f"{SOURCE_ID}: {len(rows)} listed ({added} new), {read} spill pages read, {unread} unread; {len(recs)} "
+          f"records -> {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
