@@ -7,14 +7,14 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common import DATA_DIR  # noqa: E402
+from common import DATA_DIR, event  # noqa: E402
 from export import coverage as C  # noqa: E402
 
 LAW_FILE = DATA_DIR / "farm-reporting-law.json"
@@ -35,6 +35,8 @@ PROSE = ("duty", "public_notice_text", "published_text", "barrier_text")
 NAMES = re.compile(r"Clean Water (?:Branch|Act)", re.I)
 VERDICT = re.compile(r"\b(?:safe|safely|safety|unsafe|clean|cleaner)\b", re.I)
 FIRST_PERSON = re.compile(r"\b(?:we|our|ours|us|i|my|me)\b", re.I)
+# contrast frames and filler (the style guide's list of tells)
+TELLS = re.compile(r"\b(?:while|however|notably|importantly|rather than)\b|\bnot\b[^.]*\bbut\b", re.I)
 
 
 def test_every_live_jurisdiction_has_one_entry_and_nothing_else():
@@ -57,7 +59,9 @@ def test_shape_and_allowed_values(st):
         if e[enum] is None:                  # no class without a fact to rest on
             assert e[text] is None and enum in e["unverified"]
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", e["checked"])
-    assert e["read_by_site"] == [] or all(isinstance(s, str) and s for s in e["read_by_site"])
+    date.fromisoformat(e["checked"])
+    assert isinstance(e["read_by_site"], list) and all(isinstance(s, str) and s for s in e["read_by_site"])
+    assert isinstance(e["sources"], list)
     assert isinstance(e["verified"], bool)
     assert isinstance(e["unverified"], list) and set(e["unverified"]) <= UNVERIFIED_GROUPS
     assert len(set(e["unverified"])) == len(e["unverified"])
@@ -70,7 +74,9 @@ def test_shape_and_allowed_values(st):
 def test_verified_means_duty_and_cite_present_and_nothing_under_review(st):
     e = LAW[st]
     if e["verified"]:
-        assert e["duty"] and e["duty_cite"] and e["unverified"] == []
+        assert e["unverified"] == []
+        for k in PROSE + ("duty_cite", "public_notice", "published", "barrier"):
+            assert e[k], (st, k)
     else:
         assert e["unverified"] or not e["duty"] or not e["duty_cite"]
     if e["duty"] is None:
@@ -89,6 +95,7 @@ def test_sentences_carry_no_verdict_no_first_person_and_no_citation(st):
         masked = NAMES.sub("NAME", text)
         assert not VERDICT.search(masked), (st, k, text)
         assert not FIRST_PERSON.search(masked), (st, k, text)
+        assert not TELLS.search(masked), (st, k, text)
         assert text.endswith((".", ".\"")), (st, k, text)
     for part in (e["duty_cite"] or "").split("; "):
         if part:
@@ -100,11 +107,24 @@ def test_the_verdict_mask_still_catches_a_verdict_beside_a_name():
     assert VERDICT.search(NAMES.sub("NAME", text))
 
 
+@pytest.mark.parametrize("text", ["Reports go to the state, while copies stay local.", "However, a report follows.",
+                                  "Notably, the state posts a list.", "Importantly, the operator reports.",
+                                  "The state posts counts rather than records.",
+                                  "The rule is not a farm rule but a general one."])
+def test_the_wording_check_rejects_contrast_frames_and_filler(text):
+    assert TELLS.search(text)
+
+
 def test_the_loader_skips_notes_and_reads_nothing_from_a_missing_or_broken_file(tmp_path):
     assert C.load_farm_law(tmp_path / "absent.json") == {}
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
     assert C.load_farm_law(bad) == {}
+    for shape in ("[]", "null", "\"text\"", "3"):
+        bad.write_text(shape, encoding="utf-8")
+        assert C.load_farm_law(bad) == {}
+    bad.write_text(json.dumps({"MA": "text", "IA": [1], "PR": None, "NH": {"duty": "d"}}), encoding="utf-8")
+    assert C.load_farm_law(bad) == {"NH": {"duty": "d"}}
     f = tmp_path / "law.json"
     f.write_text(json.dumps({"_about": {"x": 1}, "ma": {"duty": "d"}}), encoding="utf-8")
     assert C.load_farm_law(f) == {"MA": {"duty": "d"}}
@@ -133,6 +153,46 @@ def test_a_missing_file_leaves_the_key_out_and_changes_nothing_else(tmp_path):
     stripped = {st: {k: v for k, v in row.items() if k != "farm_law"} for st, row in with_law["states"].items()}
     assert stripped == without["states"]
     assert {k: v for k, v in with_law.items() if k != "states"} == {k: v for k, v in without.items() if k != "states"}
+
+
+NOW_DT = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
+FEEDS = [{"source_id": "ma-massdep", "registry_ids": ["r-ma"], "expected_cadence_hours": 6}]
+REGISTRY = [{"id": "r-ma", "name": "MassDEP sewage notifications", "states": ["MA"], "event_types": ["cso"]}]
+WATERS = [{"slug": "test-river-ma", "state": "MA", "events": ["ma-massdep:1"]}]
+
+
+def _events():
+    out = []
+    for i, days in ((1, 2), (2, 5)):
+        t = NOW_DT - timedelta(days=days)
+        e = event(source_id="ma-massdep", source_record_id=str(i), event_type="cso", status="ended",
+                  started_at=t.isoformat().replace("+00:00", "Z"), time_precision="minute",
+                  reported_at=(t + timedelta(hours=3)).isoformat().replace("+00:00", "Z"),
+                  water_slugs=["test-river-ma"] if i == 1 else [])
+        e["state"] = "MA"
+        out.append(e)
+    return out
+
+
+def _full(path=None):
+    return C.coverage(_events(), WATERS, FEEDS, REGISTRY, [], {}, NOW, live=["MA", "IA"], farm_law_path=path)
+
+
+def test_with_reports_and_waters_the_law_is_the_only_difference(tmp_path):
+    without, with_law = _full(tmp_path / "absent.json"), _full(LAW_FILE)
+    assert with_law["states"]["MA"]["records_12m"] == 2         # the fixture's reports are counted
+    assert with_law["waters"] == without["waters"] and with_law["waters"]
+    for st in ("MA", "IA"):
+        assert with_law["states"][st]["farm_law"] == LAW[st]
+        assert {k: v for k, v in with_law["states"][st].items() if k != "farm_law"} == without["states"][st]
+
+
+@pytest.mark.parametrize("where", ["root", "pipeline", "elsewhere"])
+def test_the_default_file_is_found_from_any_working_directory(where, monkeypatch, tmp_path):
+    root = DATA_DIR.parent
+    monkeypatch.chdir({"root": root, "pipeline": root / "pipeline", "elsewhere": tmp_path}[where])
+    cov = _full()
+    assert cov["states"]["MA"]["farm_law"] == LAW["MA"]
 
 
 def test_a_state_the_file_does_not_hold_has_no_key_and_a_state_with_no_row_gets_none(tmp_path):

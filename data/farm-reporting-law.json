@@ -3,9 +3,9 @@
     "duty": "Any reportable material that reaches water must be reported to the Connecticut Department of Energy and Environmental Protection within one hour. Under the state's general permit for concentrated animal feeding operations, a spill of agricultural wastes goes to the department's 24-hour spill line. A permit holder must report any noncompliance within two hours. A written report follows within five days.",
     "duty_cite": "RCSA 22a-450-1 to -6; General Permit DEEP-WPED-GP-030 (effective Jan. 1, 2023, to Dec. 31, 2027) §5(g), §6(c)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
-    "published_text": "The department posts its spill log on the state's open data site from July 2022 on. A second file covers 1996 to June 2022 and names the waterbody.",
+    "published_text": "The department posts its spill log on the state's open data site from July 2022 on. An earlier log covers 1996 through June 2022. It includes a waterbody field.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -33,10 +33,10 @@
     "duty": "Massachusetts sets no statewide duty to report a manure release.",
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Massachusetts posts no manure release reports.",
-    "barrier": "no_duty",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
+    "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
     "checked": "2026-12-21",
@@ -52,7 +52,7 @@
     "duty": "A permit holder for a concentrated animal feeding operation must report verbally within 24 hours to the Maine Department of Environmental Protection and the Maine Department of Agriculture, Conservation and Forestry. A written report follows within five days.",
     "duty_cite": "MEPDES CAFO permit ME0036986 Special Condition I.2; 06-096 CMR 523",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The Maine Department of Environmental Protection posts its HOSS incident tables for bulk download.",
     "barrier": null,
@@ -71,25 +71,21 @@
     ]
   },
   "NH": {
-    "duty": "A responsible party must notify the New Hampshire Department of Environmental Services within one hour when any regulated contaminant reaches surface water or groundwater. The rule defines a regulated contaminant to include biological substances. The chapter holds no agricultural exemption.",
-    "duty_cite": "Env-Or 604.06, 602.31",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "New Hampshire posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
     "checked": "2026-12-21",
-    "sources": [
-      {
-        "title": "New Hampshire Code of Administrative Rules, Env-Or 600",
-        "url": "https://gc.nh.gov/rules/state_agencies/env-or600.html"
-      }
-    ],
+    "sources": [],
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
       "published",
       "barrier"
     ]
@@ -98,9 +94,9 @@
     "duty": "A Rhode Island Pollutant Discharge Elimination System permit holder must report orally and immediately any noncompliance that may endanger health. A written report follows within five days. Rhode Island has no permit for concentrated animal feeding operations.",
     "duty_cite": "250-RICR-150-10-1 §1.14(R)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Rhode Island posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a request under the state's Access to Public Records Act.",
     "read_by_site": [],
@@ -115,10 +111,10 @@
     "unverified": []
   },
   "VT": {
-    "duty": "A medium farm must report to the Vermont Agency of Agriculture, Food and Markets within 24 hours. A written report follows within five days.",
+    "duty": "A medium-farm permit holder must report to the Vermont Agency of Agriculture, Food and Markets within 24 hours. A written report follows within five days.",
     "duty_cite": "Medium Farm Operation General Permit (2024-2029)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": null,
     "published_text": null,
     "barrier": "not_posted",
@@ -132,10 +128,10 @@
     ]
   },
   "NJ": {
-    "duty": "A New Jersey Pollutant Discharge Elimination System permit holder must report listed events within two hours and other events within 24 hours.",
-    "duty_cite": "N.J.A.C. 7:14A-6.10",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": null,
     "published_text": null,
     "barrier": null,
@@ -146,6 +142,7 @@
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
       "published",
       "barrier"
     ]
@@ -154,9 +151,9 @@
     "duty": "Under the state's general permit for concentrated animal feeding operations, an operator must report orally to the regional office of the New York State Department of Environmental Conservation within 24 hours. A written report follows within five business days.",
     "duty_cite": "GP-0-22-001 Part IV.B; 6 NYCRR 750-2.7",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
-    "published_text": "The department posts its spill incidents on the state's open data site. Each record has a waterbody field.",
+    "published_text": "The department posts its spill incidents on the state's open data site. The data include a waterbody field.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -178,7 +175,7 @@
     "public_notice": "downstream_users",
     "public_notice_text": "Known downstream users must be notified if reasonably possible.",
     "published": "none",
-    "published_text": "Pennsylvania posts no incident database.",
+    "published_text": "A search of the agency's sites found no incident database.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a request under the state's Right-to-Know Law.",
     "read_by_site": [],
@@ -193,12 +190,12 @@
     "unverified": []
   },
   "MD": {
-    "duty": "A discharge must be reported to the Maryland Department of the Environment by telephone within 24 hours of discovery. A written report follows within five calendar days.",
+    "duty": "A holder of the state's animal feeding operation permit must report a discharge to the Maryland Department of the Environment by telephone within 24 hours of discovery. A written report follows within five calendar days.",
     "duty_cite": "25AF / MDG01 (effective May 8, 2026) Part V.E",
     "public_notice": "local_officials",
     "public_notice_text": "When liquid manure threatens a drinking water supply, the county Environmental Health Director must be notified within 24 hours.",
     "published": "none",
-    "published_text": "Maryland posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a request under the Maryland Public Information Act.",
     "read_by_site": [],
@@ -213,10 +210,10 @@
     "unverified": []
   },
   "VA": {
-    "duty": "An animal feeding operation under a Virginia Pollution Abatement permit must report to the Virginia Department of Environmental Quality within 24 hours. A written report follows within five days and gives the date, volume and cause.",
+    "duty": "An animal feeding operation under a Virginia Pollution Abatement permit must report to the Virginia Department of Environmental Quality within 24 hours. A written report follows within five days. It gives the date, volume and cause.",
     "duty_cite": "9VAC25-192-70",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The department posts its pollution reports as a public map layer.",
     "barrier": null,
@@ -242,9 +239,9 @@
     "duty": "The District of Columbia sets no duty to report an animal waste release.",
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "The District posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "no_duty",
     "barrier_text": null,
     "read_by_site": [],
@@ -301,7 +298,7 @@
     "public_notice": "local_officials",
     "public_notice_text": "The local clerk and the county health department must be notified within 24 hours.",
     "published": "none",
-    "published_text": "Michigan posts no spill list.",
+    "published_text": "A search of the agency's sites found no spill list.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -314,10 +311,10 @@
     ]
   },
   "FL": {
-    "duty": "The owner of an installation must notify the Florida Department of Environmental Protection within 24 hours of a reportable release.",
-    "duty_cite": "Fla. Stat. 403.077",
-    "public_notice": "agency_posts",
-    "public_notice_text": "The department must post notice of a reportable release on a public website within 24 hours.",
+    "duty": null,
+    "duty_cite": null,
+    "public_notice": null,
+    "public_notice_text": null,
     "published": "dated_rows",
     "published_text": "The department posts a Public Notice of Pollution list.",
     "barrier": null,
@@ -326,10 +323,6 @@
     "checked": "2026-12-21",
     "sources": [
       {
-        "title": "Fla. Stat. 403.077",
-        "url": null
-      },
-      {
         "title": "Florida DEP Public Notice of Pollution",
         "url": "https://prodenv.dep.state.fl.us/DepPNP/reports/viewIncidentDetails?page=1"
       }
@@ -337,6 +330,8 @@
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
+      "public_notice",
       "barrier"
     ]
   },
@@ -344,9 +339,9 @@
     "duty": "Under the state's general permit for concentrated animal feeding operations, an operator must report to the regional office of the Washington State Department of Ecology within 24 hours. A written report follows within five days.",
     "duty_cite": "CAFO General Permit (2023) S5.E, S7.E",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Washington posts no complete list of releases.",
+    "published_text": "A search of the agency's sites found no complete list of releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a public records request.",
     "read_by_site": [],
@@ -386,14 +381,14 @@
     "unverified": []
   },
   "CA": {
-    "duty": "A Central Valley dairy must report a release within 24 hours to the Central Valley Regional Water Quality Control Board, local environmental health officials and the California Governor's Office of Emergency Services. A written report follows within two weeks. A State Water Resources Control Board order of Sept. 16, 2026, directs the Central Valley board to revise its dairy requirements.",
+    "duty": "A Central Valley dairy must report a release within 24 hours to the Central Valley Regional Water Quality Control Board and the California Governor's Office of Emergency Services. A written report follows within two weeks. A State Water Resources Control Board order of Sept. 16, 2026, directs the Central Valley board to revise its dairy requirements.",
     "duty_cite": "Order R5-2013-0122, Monitoring and Reporting Program §C",
     "public_notice": "local_officials",
     "public_notice_text": "Local environmental health officials receive the report. No notice to the public is required.",
     "published": "dated_rows",
     "published_text": "The California Governor's Office of Emergency Services posts a spill dashboard. It also posts yearly spreadsheets for 1993 to 2024.",
     "barrier": "not_posted",
-    "barrier_text": "The Central Valley board posts none of the written reports.",
+    "barrier_text": "A search of the Central Valley board's site found no posted written reports.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -417,9 +412,9 @@
     "duty": "Arizona sets no farm-specific reporting deadline.",
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Arizona posts no current list of releases.",
+    "published_text": "A search of the agency's sites found no current list of releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -461,12 +456,12 @@
     ]
   },
   "MS": {
-    "duty": "A permit holder must report noncompliance that may endanger health orally within 24 hours. A written report follows within five days.",
+    "duty": "A permit holder must report noncompliance that may endanger health or the environment orally within 24 hours. A written report follows within five days.",
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Mississippi posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -482,9 +477,9 @@
     "duty": "A livestock waste discharge must be reported to the Nebraska Department of Environment and Energy within 24 hours. A written report follows within five days.",
     "duty_cite": "NAC Title 130; form 00-049",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Nebraska posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -496,10 +491,10 @@
     ]
   },
   "AK": {
-    "duty": "Alaska's general hazardous-substance rule requires a report to the Alaska Department of Environmental Conservation as soon as a release is known.",
-    "duty_cite": "18 AAC 75.300; AS 46.03.826",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The department posts a spill search from July 1, 1995, on. The search has a facility type named \"Farm/Agriculture/Aquaculture.\"",
     "barrier": null,
@@ -508,14 +503,6 @@
     "checked": "2026-12-21",
     "sources": [
       {
-        "title": "18 AAC 75.300",
-        "url": null
-      },
-      {
-        "title": "AS 46.03.826",
-        "url": null
-      },
-      {
         "title": "Alaska DEC spill search",
         "url": "https://dec.alaska.gov/Applications/SPAR/PublicMVC/PERP/SpillSearch"
       }
@@ -523,6 +510,7 @@
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
       "barrier"
     ]
   },
@@ -530,9 +518,9 @@
     "duty": "A release must be reported orally to the New Mexico Environment Department within 24 hours. A written report follows within one week.",
     "duty_cite": "20.6.2.1203 NMAC",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "New Mexico posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a public records request.",
     "read_by_site": [],
@@ -547,29 +535,22 @@
     "unverified": []
   },
   "HI": {
-    "duty": "The owner of a wastewater system must notify the Hawaii Department of Health's Clean Water Branch immediately when wastewater reaches state waters. The rule defines wastewater to include animal and agricultural waste.",
-    "duty_cite": "HAR 11-62-06(g), Appendix B §2 (July 1, 2014)",
-    "public_notice": "press_release",
-    "public_notice_text": "A spill of 1,000 gallons or more requires a press release. Warning signs go up where the public has access.",
+    "duty": null,
+    "duty_cite": null,
+    "public_notice": null,
+    "public_notice_text": null,
     "published": null,
     "published_text": null,
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
     "checked": "2026-12-21",
-    "sources": [
-      {
-        "title": "Hawaii Administrative Rules 11-62, Appendices",
-        "url": "https://health.hawaii.gov/wastewater/files/2025/10/Appendices.pdf"
-      },
-      {
-        "title": "Hawaii Department of Health, wastewater rules",
-        "url": "https://health.hawaii.gov/wastewater/home/rule/"
-      }
-    ],
+    "sources": [],
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
+      "public_notice",
       "published",
       "barrier"
     ]
@@ -578,9 +559,9 @@
     "duty": "An animal feeding operation's owner must notify the Alabama Department of Environmental Management within 24 hours of becoming aware of a release. A written report follows within five days.",
     "duty_cite": "Ala. Admin. Code r. 335-6-7-.31",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "The Alabama Department of Environmental Management posts no list of releases.",
+    "published_text": "A search of the agency's sites found no discharge list.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -627,7 +608,7 @@
     "duty": "Under the state's permit for concentrated animal feeding operations, an operator must report to the Utah Division of Water Quality within 24 hours, and immediately when there is a threat. A written report follows within five days. State law requires anyone who spills a substance that may pollute to notify the director immediately.",
     "duty_cite": "UTG080000; Utah Code 19-5-114",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The Utah Department of Environmental Quality posts its Environmental Incident Database, online since August 2024.",
     "barrier": null,
@@ -673,9 +654,9 @@
     "duty": "A release from a source without a Kentucky Pollutant Discharge Elimination System permit must be reported immediately to the state's 24-hour line. A permit holder must also report immediately.",
     "duty_cite": "401 KAR 5:015 §2; 401 KAR 5:065 §3(5)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "The state's animal feeding operation page posts no release reports.",
+    "published_text": "The state's animal feeding operation page lists no release reports.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -696,12 +677,12 @@
     ]
   },
   "TN": {
-    "duty": "An operation must file an annual summary of discharges. A standard permit condition requires a report within 24 hours.",
+    "duty": "A permit holder must file an annual summary of discharges. A standard permit condition requires a report within 24 hours.",
     "duty_cite": "0400-40-05-.14(11)(c)(6); 0400-40-05-.07(2)(o)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Tennessee posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -744,7 +725,7 @@
     "public_notice": "none",
     "public_notice_text": "Farms have no duty to notify the public.",
     "published": "none",
-    "published_text": "Minnesota posts no current list of releases.",
+    "published_text": "A search of the agency's sites found no current list of releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -791,11 +772,11 @@
     "duty": "A concentrated animal feeding operation must report to a regional office or the state's 24-hour line within 24 hours. A written report follows within five business days.",
     "duty_cite": "MOG010000; 10 CSR 20-6.300",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "Missouri posts its MERLIN search, which has the substance category \"Water Pollutant-Animal Waste.\"",
     "barrier": "no_bulk_download",
-    "barrier_text": "The search offers no bulk download.",
+    "barrier_text": "The search page offers no bulk download.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -845,7 +826,7 @@
     "public_notice": "downstream_users",
     "public_notice_text": "The nearest affected downstream water user within 10 miles must be notified. Affected property owners must be notified.",
     "published": "dated_rows",
-    "published_text": "The department posts its spills data in two spreadsheets, one before and one after Dec. 3, 2010.",
+    "published_text": "The department posts spill spreadsheets covering periods before and after Dec. 3, 2010.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -871,7 +852,7 @@
     "public_notice": "local_officials",
     "public_notice_text": "After a lagoon breach, local government officials and downstream treatment plants that draw drinking water from surface water must be notified.",
     "published": "none",
-    "published_text": "South Carolina posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -891,7 +872,7 @@
     "duty": "An animal waste discharge must be reported to the Kansas Department of Health and Environment by telephone within two hours. A written report follows within three days.",
     "duty_cite": "K.A.R. 28-18-8(c)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The department posts a public map layer of spills.",
     "barrier": null,
@@ -914,7 +895,7 @@
     ]
   },
   "AR": {
-    "duty": "Any permit holder must report noncompliance that may endanger health within 24 hours. The Arkansas Department of Agriculture's rule sets no release reporting duty.",
+    "duty": "Any permit holder must report noncompliance that may endanger health or the environment within 24 hours. The Arkansas Department of Agriculture's rule sets no release reporting duty.",
     "duty_cite": "Arkansas Division of Environmental Quality, water enforcement page",
     "public_notice": "none",
     "public_notice_text": "No release notice to the public is required. Adjacent landowners receive notice when a permit is applied for.",
@@ -944,9 +925,9 @@
     "duty": "A spill must be reported to the West Virginia Department of Environmental Protection immediately by telephone.",
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "West Virginia posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -959,25 +940,21 @@
     ]
   },
   "LA": {
-    "duty": "An emergency release must be reported within one hour. A nonemergency release above a reportable quantity must be reported within 24 hours. A written report follows within seven days.",
-    "duty_cite": "LAC 33:I.3915, .3917, .3925",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": null,
     "published_text": null,
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
     "checked": "2026-12-21",
-    "sources": [
-      {
-        "title": "LAC 33:I.3915, .3917, .3925",
-        "url": null
-      }
-    ],
+    "sources": [],
     "verified": false,
     "unverified": [
       "duty",
+      "duty_cite",
       "published",
       "barrier"
     ]
@@ -986,9 +963,9 @@
     "duty": "A licensed concentrated animal feeding operation must report to the Oklahoma Department of Agriculture, Food and Forestry within 24 hours.",
     "duty_cite": "OAC 35:17-4-9",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Oklahoma posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a public records request.",
     "read_by_site": [],
@@ -1010,9 +987,9 @@
     "public_notice": "none",
     "public_notice_text": "No notice to the public is required.",
     "published": "none",
-    "published_text": "Colorado posts no public incident list.",
+    "published_text": "A search of the agency's sites found no public incident list.",
     "barrier": "not_posted",
-    "barrier_text": "Reports go to a state hotline. A copy takes a request under the Colorado Open Records Act.",
+    "barrier_text": "A copy takes a request under the Colorado Open Records Act.",
     "read_by_site": [],
     "checked": "2026-12-21",
     "sources": [
@@ -1032,9 +1009,9 @@
     "duty": "Under the state's general permit for concentrated animal feeding operations, an operator must report orally to the Montana Department of Environmental Quality within 24 hours. A written report follows within five days.",
     "duty_cite": "MTG010000 (2023)",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Montana posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
@@ -1046,22 +1023,17 @@
     ]
   },
   "WY": {
-    "duty": "Under chapter 4 of the state's Water Quality Rules, oil or a hazardous substance that reaches water must be reported immediately. A written report follows within 15 business days. The chapter does not name manure.",
-    "duty_cite": "Water Quality Rules ch. 4 §§3-4 (ARR25-085)",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Wyoming posts no public incident search.",
+    "published_text": "A search of the agency's sites found no public search for releases.",
     "barrier": "not_posted",
     "barrier_text": "Reports reach the state through an intake system only.",
     "read_by_site": [],
     "checked": "2026-12-21",
-    "sources": [
-      {
-        "title": "Wyoming Water Quality Rules, chapter 4 (ARR25-085)",
-        "url": "https://wyoleg.gov/AgencyRules/ARR25-085.pdf"
-      }
-    ],
+    "sources": [],
     "verified": false,
     "unverified": [
       "duty",
@@ -1070,12 +1042,12 @@
     ]
   },
   "ID": {
-    "duty": "A beef animal feeding operation must report verbally to the Idaho State Department of Agriculture within 24 hours. Under the general permit for concentrated animal feeding operations, an operator must report orally to the U.S. Environmental Protection Agency within 24 hours. A written report goes to the Idaho State Department of Agriculture, the Idaho Department of Environmental Quality and the county within five working days. The general permit expired June 14, 2025, and continues for covered operations until it is replaced.",
+    "duty": "A beef animal feeding operation must report verbally to the Idaho State Department of Agriculture within 24 hours. Under the general permit for concentrated animal feeding operations, an operator must report orally to the U.S. Environmental Protection Agency within 24 hours. A written report goes to the Idaho State Department of Agriculture and the Idaho Department of Environmental Quality within five working days. The general permit expired June 14, 2025. It continues for covered operations until replaced.",
     "duty_cite": "IDAPA 02.04.15; IDG010000 Part IV.C",
     "public_notice": "local_officials",
     "public_notice_text": "The county receives the written report.",
     "published": "none",
-    "published_text": "Idaho posts no release reports.",
+    "published_text": "A search of the agencies' sites found no posted reports of manure releases.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report takes a public records request.",
     "read_by_site": [],
@@ -1094,36 +1066,28 @@
     "unverified": []
   },
   "NV": {
-    "duty": "Nevada's general rule requires a report as soon as practicable when a substance reaches surface water.",
-    "duty_cite": "NAC 445A.347 ff.; NRS 445A.400",
+    "duty": null,
+    "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Nevada posts no public spill search.",
+    "published_text": "A search of the agency's sites found no public search for releases.",
     "barrier": "login",
     "barrier_text": "Cleanup case records require an account.",
     "read_by_site": [],
     "checked": "2026-12-21",
-    "sources": [
-      {
-        "title": "NAC 445A",
-        "url": null
-      },
-      {
-        "title": "NRS 445A.400",
-        "url": null
-      }
-    ],
+    "sources": [],
     "verified": false,
     "unverified": [
-      "duty"
+      "duty",
+      "duty_cite"
     ]
   },
   "WI": {
     "duty": "Anyone must report a manure spill that may affect water to the Wisconsin Department of Natural Resources hotline immediately.",
     "duty_cite": "Wis. Stat. 292.11; NR 706",
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
     "published_text": "The department posts a list of open spill incidents with an export.",
     "barrier": null,
@@ -1179,9 +1143,9 @@
     "duty": null,
     "duty_cite": null,
     "public_notice": "none_found",
-    "public_notice_text": "No duty to notify the public was found.",
+    "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "none",
-    "published_text": "Puerto Rico posts no release reports.",
+    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
     "barrier": null,
     "barrier_text": null,
     "read_by_site": [],
