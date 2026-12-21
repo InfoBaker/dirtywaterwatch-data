@@ -46,8 +46,8 @@ def test_a_live_state_with_a_feed_and_no_record_gets_a_no_public_reports_row(mon
     assert ok is not None, "a live state with no report must still have a coverage row"
     assert ok["code"] == "OK" and ok["name"] == "Oklahoma"
     assert ok["grade"] == "No public reports"
-    assert ok["sentence"] == ("Oklahoma has published no sewage overflow reports we can read in the last 12 months; the "
-                              "map shows no recent discharges there because none are reported, not because none happen.")
+    assert ok["sentence"] == ("Oklahoma has published no sewage overflow reports we can read in the last 12 months, so the "
+                              "map shows no recent discharges there; discharges may still happen.")
     assert ok["records_12m"] == 0 and ok["dated"] == 0
     # none, not zero percent of zero, and no made-up date
     assert ok["dated_share"] is None and ok["latest_dated"] is None and ok["lag_days"] is None

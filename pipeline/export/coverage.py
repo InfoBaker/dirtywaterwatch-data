@@ -197,8 +197,8 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
         # must not be told it publishes nothing readable (SOL review 2026-11-07, site P2-8; the site's coverage.ts
         # gradeOf says the same)
         return "No public reports", (f"{Name} has published no sewage overflow reports we can read in the last 12 "
-                                     "months; the map shows no recent discharges there because none are reported, "
-                                     "not because none happen.")
+                                     "months, so the map shows no recent discharges there; discharges may still "
+                                     "happen.")
     latest = _t(f.get("latest_dated"))
     fresh = latest is not None and as_of - latest <= timedelta(days=FRESH_DAYS)
     lag = f.get("lag_days")
@@ -218,17 +218,16 @@ def grade_of(st: str, f: dict, as_of: datetime, federal: bool = False, operator:
             if (f.get("dated_share") or 0) > 0:     # a few dated reports beside them (review 2026-11-14 P2-11)
                 return "Monthly totals only", (f"Overflow reports from sewer operators in {in_name} are published by "
                                                f"{FEDERAL_PUBLISHER} almost all as monthly totals, with few dated "
-                                               "reports; the map shows few dated discharges there because few are "
-                                               "reported by date, not because few happen.")
+                                               "reports, so the map shows few dated discharges there; more "
+                                               "discharges may have happened.")
             return "Monthly totals only", (f"Monthly overflow totals from sewer operators in {in_name} are published "
-                                           f"by {FEDERAL_PUBLISHER}, not dated reports; the map shows no dated "
-                                           "discharges there because none are reported by date, not because none "
-                                           "happen.")
-        return "Monthly totals only", (f"{Name} publishes monthly totals, not dated reports; the map shows no dated "
-                                       "discharges there because none are reported by date, not because none happen.")
+                                           f"by {FEDERAL_PUBLISHER}, with no dated reports, so the map shows no dated "
+                                           "discharges there; discharges may still happen.")
+        return "Monthly totals only", (f"{Name} publishes monthly totals and no dated reports, so the map shows no "
+                                       "dated discharges there; discharges may still happen.")
     if f["annual_share"] > 0:
-        return "Annual totals only", (f"{Name} publishes yearly totals, not dated overflow reports; the map shows no "
-                                      "discharges there because none are reported, not because none happen.")
+        return "Annual totals only", (f"{Name} publishes yearly totals and no dated overflow reports, so the map shows "
+                                      "no discharges there; discharges may still happen.")
     return "Dated reports, delayed", f"Few of the reports in {in_name} carry a date; a quiet map there can mean a report has not appeared yet."
 
 

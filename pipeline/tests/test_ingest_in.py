@@ -490,8 +490,8 @@ def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_
     g0, s0 = C.grade_of("IN", dict(f, dated_share=0.0), now, federal=True)
     assert s0.startswith("Monthly overflow totals from sewer operators in Indiana are published by the U.S.")
     g2, s2 = C.grade_of("NJ", f, now, federal=False)
-    assert s2 == ("New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there "
-                  "because none are reported by date, not because none happen.")
+    assert s2 == ("New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges "
+                  "there; discharges may still happen.")
 
 
 # ------------------------------------------------------------------------------------------------ review 2026-11-14

@@ -54,15 +54,15 @@
  "texts": {
   "CT|0|monthly": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|0|mixed": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|0|mixed_half": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|0|dated": [
    "Dated reports",
@@ -74,19 +74,19 @@
   ],
   "CT|0|annual": [
    "Annual totals only",
-   "Connecticut publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Connecticut publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "CT|1|monthly": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|1|mixed": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|1|mixed_half": [
    "Monthly totals only",
-   "Connecticut publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Connecticut publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CT|1|dated": [
    "Dated reports",
@@ -98,19 +98,19 @@
   ],
   "CT|1|annual": [
    "Annual totals only",
-   "Connecticut publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Connecticut publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MA|0|monthly": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|0|mixed": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|0|mixed_half": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|0|dated": [
    "Dated reports",
@@ -122,19 +122,19 @@
   ],
   "MA|0|annual": [
    "Annual totals only",
-   "Massachusetts publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Massachusetts publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MA|1|monthly": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|1|mixed": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|1|mixed_half": [
    "Monthly totals only",
-   "Massachusetts publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Massachusetts publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MA|1|dated": [
    "Dated reports",
@@ -146,19 +146,19 @@
   ],
   "MA|1|annual": [
    "Annual totals only",
-   "Massachusetts publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Massachusetts publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "ME|0|monthly": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|0|mixed": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|0|mixed_half": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|0|dated": [
    "Dated reports",
@@ -170,19 +170,19 @@
   ],
   "ME|0|annual": [
    "Annual totals only",
-   "Maine publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Maine publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "ME|1|monthly": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|1|mixed": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|1|mixed_half": [
    "Monthly totals only",
-   "Maine publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maine publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "ME|1|dated": [
    "Dated reports",
@@ -194,19 +194,19 @@
   ],
   "ME|1|annual": [
    "Annual totals only",
-   "Maine publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Maine publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NH|0|monthly": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|0|mixed": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|0|mixed_half": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|0|dated": [
    "Dated reports",
@@ -218,19 +218,19 @@
   ],
   "NH|0|annual": [
    "Annual totals only",
-   "New Hampshire publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Hampshire publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NH|1|monthly": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|1|mixed": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|1|mixed_half": [
    "Monthly totals only",
-   "New Hampshire publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Hampshire publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NH|1|dated": [
    "Dated reports",
@@ -242,19 +242,19 @@
   ],
   "NH|1|annual": [
    "Annual totals only",
-   "New Hampshire publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Hampshire publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "RI|0|monthly": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|0|mixed": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|0|mixed_half": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|0|dated": [
    "Dated reports",
@@ -266,19 +266,19 @@
   ],
   "RI|0|annual": [
    "Annual totals only",
-   "Rhode Island publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Rhode Island publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "RI|1|monthly": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|1|mixed": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|1|mixed_half": [
    "Monthly totals only",
-   "Rhode Island publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Rhode Island publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "RI|1|dated": [
    "Dated reports",
@@ -290,19 +290,19 @@
   ],
   "RI|1|annual": [
    "Annual totals only",
-   "Rhode Island publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Rhode Island publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "VT|0|monthly": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|0|mixed": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|0|mixed_half": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|0|dated": [
    "Dated reports",
@@ -314,19 +314,19 @@
   ],
   "VT|0|annual": [
    "Annual totals only",
-   "Vermont publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Vermont publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "VT|1|monthly": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|1|mixed": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|1|mixed_half": [
    "Monthly totals only",
-   "Vermont publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Vermont publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VT|1|dated": [
    "Dated reports",
@@ -338,19 +338,19 @@
   ],
   "VT|1|annual": [
    "Annual totals only",
-   "Vermont publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Vermont publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NJ|0|monthly": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|0|mixed": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|0|mixed_half": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|0|dated": [
    "Dated reports",
@@ -362,19 +362,19 @@
   ],
   "NJ|0|annual": [
    "Annual totals only",
-   "New Jersey publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Jersey publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NJ|1|monthly": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|1|mixed": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|1|mixed_half": [
    "Monthly totals only",
-   "New Jersey publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Jersey publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NJ|1|dated": [
    "Dated reports",
@@ -386,19 +386,19 @@
   ],
   "NJ|1|annual": [
    "Annual totals only",
-   "New Jersey publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Jersey publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NY|0|monthly": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|0|mixed": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|0|mixed_half": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|0|dated": [
    "Dated reports",
@@ -410,19 +410,19 @@
   ],
   "NY|0|annual": [
    "Annual totals only",
-   "New York publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New York publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NY|1|monthly": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|1|mixed": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|1|mixed_half": [
    "Monthly totals only",
-   "New York publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New York publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NY|1|dated": [
    "Dated reports",
@@ -434,19 +434,19 @@
   ],
   "NY|1|annual": [
    "Annual totals only",
-   "New York publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New York publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "PA|0|monthly": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|0|mixed": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|0|mixed_half": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|0|dated": [
    "Dated reports",
@@ -458,19 +458,19 @@
   ],
   "PA|0|annual": [
    "Annual totals only",
-   "Pennsylvania publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Pennsylvania publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "PA|1|monthly": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|1|mixed": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|1|mixed_half": [
    "Monthly totals only",
-   "Pennsylvania publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Pennsylvania publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "PA|1|dated": [
    "Dated reports",
@@ -482,19 +482,19 @@
   ],
   "PA|1|annual": [
    "Annual totals only",
-   "Pennsylvania publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Pennsylvania publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MD|0|monthly": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|0|mixed": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|0|mixed_half": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|0|dated": [
    "Dated reports",
@@ -506,19 +506,19 @@
   ],
   "MD|0|annual": [
    "Annual totals only",
-   "Maryland publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Maryland publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MD|1|monthly": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|1|mixed": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|1|mixed_half": [
    "Monthly totals only",
-   "Maryland publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Maryland publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MD|1|dated": [
    "Dated reports",
@@ -530,19 +530,19 @@
   ],
   "MD|1|annual": [
    "Annual totals only",
-   "Maryland publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Maryland publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "VA|0|monthly": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|0|mixed": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|0|mixed_half": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|0|dated": [
    "Dated reports",
@@ -554,19 +554,19 @@
   ],
   "VA|0|annual": [
    "Annual totals only",
-   "Virginia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Virginia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "VA|1|monthly": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|1|mixed": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|1|mixed_half": [
    "Monthly totals only",
-   "Virginia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Virginia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "VA|1|dated": [
    "Dated reports",
@@ -578,19 +578,19 @@
   ],
   "VA|1|annual": [
    "Annual totals only",
-   "Virginia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Virginia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "DC|0|monthly": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|0|mixed": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|0|mixed_half": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|0|dated": [
    "Dated reports",
@@ -602,19 +602,19 @@
   ],
   "DC|0|annual": [
    "Annual totals only",
-   "The District of Columbia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "The District of Columbia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "DC|1|monthly": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|1|mixed": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|1|mixed_half": [
    "Monthly totals only",
-   "The District of Columbia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "The District of Columbia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "DC|1|dated": [
    "Dated reports",
@@ -626,19 +626,19 @@
   ],
   "DC|1|annual": [
    "Annual totals only",
-   "The District of Columbia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "The District of Columbia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NC|0|monthly": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|0|mixed": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|0|mixed_half": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|0|dated": [
    "Dated reports",
@@ -650,19 +650,19 @@
   ],
   "NC|0|annual": [
    "Annual totals only",
-   "North Carolina publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "North Carolina publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NC|1|monthly": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|1|mixed": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|1|mixed_half": [
    "Monthly totals only",
-   "North Carolina publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "North Carolina publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NC|1|dated": [
    "Dated reports",
@@ -674,19 +674,19 @@
   ],
   "NC|1|annual": [
    "Annual totals only",
-   "North Carolina publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "North Carolina publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "GA|0|monthly": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|0|mixed": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|0|mixed_half": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|0|dated": [
    "Dated reports",
@@ -698,19 +698,19 @@
   ],
   "GA|0|annual": [
    "Annual totals only",
-   "Georgia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Georgia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "GA|1|monthly": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|1|mixed": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|1|mixed_half": [
    "Monthly totals only",
-   "Georgia publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Georgia publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "GA|1|dated": [
    "Dated reports",
@@ -722,19 +722,19 @@
   ],
   "GA|1|annual": [
    "Annual totals only",
-   "Georgia publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Georgia publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MI|0|monthly": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|0|mixed": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|0|mixed_half": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|0|dated": [
    "Dated reports",
@@ -746,19 +746,19 @@
   ],
   "MI|0|annual": [
    "Annual totals only",
-   "Michigan publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Michigan publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MI|1|monthly": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|1|mixed": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|1|mixed_half": [
    "Monthly totals only",
-   "Michigan publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Michigan publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MI|1|dated": [
    "Dated reports",
@@ -770,19 +770,19 @@
   ],
   "MI|1|annual": [
    "Annual totals only",
-   "Michigan publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Michigan publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "FL|0|monthly": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|0|mixed": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|0|mixed_half": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|0|dated": [
    "Dated reports",
@@ -794,19 +794,19 @@
   ],
   "FL|0|annual": [
    "Annual totals only",
-   "Florida publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Florida publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "FL|1|monthly": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|1|mixed": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|1|mixed_half": [
    "Monthly totals only",
-   "Florida publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Florida publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "FL|1|dated": [
    "Dated reports",
@@ -818,19 +818,19 @@
   ],
   "FL|1|annual": [
    "Annual totals only",
-   "Florida publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Florida publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "WA|0|monthly": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|0|mixed": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|0|mixed_half": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|0|dated": [
    "Dated reports",
@@ -842,19 +842,19 @@
   ],
   "WA|0|annual": [
    "Annual totals only",
-   "Washington publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Washington publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "WA|1|monthly": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|1|mixed": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|1|mixed_half": [
    "Monthly totals only",
-   "Washington publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Washington publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "WA|1|dated": [
    "Dated reports",
@@ -866,19 +866,19 @@
   ],
   "WA|1|annual": [
    "Annual totals only",
-   "Washington publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Washington publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "IL|0|monthly": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|0|mixed": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|0|mixed_half": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|0|dated": [
    "Dated reports",
@@ -890,19 +890,19 @@
   ],
   "IL|0|annual": [
    "Annual totals only",
-   "Illinois publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Illinois publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "IL|1|monthly": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|1|mixed": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|1|mixed_half": [
    "Monthly totals only",
-   "Illinois publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Illinois publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "IL|1|dated": [
    "Dated reports",
@@ -914,19 +914,19 @@
   ],
   "IL|1|annual": [
    "Annual totals only",
-   "Illinois publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Illinois publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "CA|0|monthly": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|0|mixed": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|0|mixed_half": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|0|dated": [
    "Dated reports",
@@ -938,19 +938,19 @@
   ],
   "CA|0|annual": [
    "Annual totals only",
-   "California publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "California publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "CA|1|monthly": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|1|mixed": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|1|mixed_half": [
    "Monthly totals only",
-   "California publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "California publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "CA|1|dated": [
    "Dated reports",
@@ -962,19 +962,19 @@
   ],
   "CA|1|annual": [
    "Annual totals only",
-   "California publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "California publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AZ|0|monthly": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|0|mixed": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|0|mixed_half": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|0|dated": [
    "Dated reports",
@@ -986,19 +986,19 @@
   ],
   "AZ|0|annual": [
    "Annual totals only",
-   "Arizona publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Arizona publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AZ|1|monthly": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|1|mixed": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|1|mixed_half": [
    "Monthly totals only",
-   "Arizona publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Arizona publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AZ|1|dated": [
    "Dated reports",
@@ -1010,19 +1010,19 @@
   ],
   "AZ|1|annual": [
    "Annual totals only",
-   "Arizona publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Arizona publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "SD|0|monthly": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|0|mixed": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|0|mixed_half": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|0|dated": [
    "Dated reports",
@@ -1034,19 +1034,19 @@
   ],
   "SD|0|annual": [
    "Annual totals only",
-   "South Dakota publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "South Dakota publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "SD|1|monthly": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|1|mixed": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|1|mixed_half": [
    "Monthly totals only",
-   "South Dakota publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "South Dakota publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "SD|1|dated": [
    "Dated reports",
@@ -1058,19 +1058,19 @@
   ],
   "SD|1|annual": [
    "Annual totals only",
-   "South Dakota publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "South Dakota publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MS|0|monthly": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|0|mixed": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|0|mixed_half": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|0|dated": [
    "Dated reports",
@@ -1082,19 +1082,19 @@
   ],
   "MS|0|annual": [
    "Annual totals only",
-   "Mississippi publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Mississippi publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "MS|1|monthly": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|1|mixed": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|1|mixed_half": [
    "Monthly totals only",
-   "Mississippi publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Mississippi publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "MS|1|dated": [
    "Dated reports",
@@ -1106,19 +1106,19 @@
   ],
   "MS|1|annual": [
    "Annual totals only",
-   "Mississippi publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Mississippi publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NE|0|monthly": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|0|mixed": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|0|mixed_half": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|0|dated": [
    "Dated reports",
@@ -1130,19 +1130,19 @@
   ],
   "NE|0|annual": [
    "Annual totals only",
-   "Nebraska publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Nebraska publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NE|1|monthly": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|1|mixed": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|1|mixed_half": [
    "Monthly totals only",
-   "Nebraska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Nebraska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NE|1|dated": [
    "Dated reports",
@@ -1154,19 +1154,19 @@
   ],
   "NE|1|annual": [
    "Annual totals only",
-   "Nebraska publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Nebraska publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AK|0|monthly": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|0|mixed": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|0|mixed_half": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|0|dated": [
    "Dated reports",
@@ -1178,19 +1178,19 @@
   ],
   "AK|0|annual": [
    "Annual totals only",
-   "Alaska publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Alaska publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AK|1|monthly": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|1|mixed": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|1|mixed_half": [
    "Monthly totals only",
-   "Alaska publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alaska publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AK|1|dated": [
    "Dated reports",
@@ -1202,19 +1202,19 @@
   ],
   "AK|1|annual": [
    "Annual totals only",
-   "Alaska publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Alaska publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NM|0|monthly": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|0|mixed": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|0|mixed_half": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|0|dated": [
    "Dated reports",
@@ -1226,19 +1226,19 @@
   ],
   "NM|0|annual": [
    "Annual totals only",
-   "New Mexico publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Mexico publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "NM|1|monthly": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|1|mixed": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|1|mixed_half": [
    "Monthly totals only",
-   "New Mexico publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "New Mexico publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "NM|1|dated": [
    "Dated reports",
@@ -1250,19 +1250,19 @@
   ],
   "NM|1|annual": [
    "Annual totals only",
-   "New Mexico publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "New Mexico publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "HI|0|monthly": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|0|mixed": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|0|mixed_half": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|0|dated": [
    "Dated reports",
@@ -1274,19 +1274,19 @@
   ],
   "HI|0|annual": [
    "Annual totals only",
-   "Hawaii publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Hawaii publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "HI|1|monthly": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|1|mixed": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|1|mixed_half": [
    "Monthly totals only",
-   "Hawaii publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Hawaii publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "HI|1|dated": [
    "Dated reports",
@@ -1298,19 +1298,19 @@
   ],
   "HI|1|annual": [
    "Annual totals only",
-   "Hawaii publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Hawaii publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AL|0|monthly": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|0|mixed": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|0|mixed_half": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|0|dated": [
    "Dated reports",
@@ -1322,19 +1322,19 @@
   ],
   "AL|0|annual": [
    "Annual totals only",
-   "Alabama publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Alabama publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "AL|1|monthly": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|1|mixed": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|1|mixed_half": [
    "Monthly totals only",
-   "Alabama publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Alabama publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "AL|1|dated": [
    "Dated reports",
@@ -1346,19 +1346,19 @@
   ],
   "AL|1|annual": [
    "Annual totals only",
-   "Alabama publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Alabama publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "TX|0|monthly": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|0|mixed": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|0|mixed_half": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|0|dated": [
    "Dated reports",
@@ -1370,19 +1370,19 @@
   ],
   "TX|0|annual": [
    "Annual totals only",
-   "Texas publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Texas publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "TX|1|monthly": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|1|mixed": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|1|mixed_half": [
    "Monthly totals only",
-   "Texas publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Texas publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TX|1|dated": [
    "Dated reports",
@@ -1394,19 +1394,19 @@
   ],
   "TX|1|annual": [
    "Annual totals only",
-   "Texas publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Texas publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "UT|0|monthly": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|0|mixed": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|0|mixed_half": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|0|dated": [
    "Dated reports",
@@ -1418,19 +1418,19 @@
   ],
   "UT|0|annual": [
    "Annual totals only",
-   "Utah publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Utah publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "UT|1|monthly": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|1|mixed": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|1|mixed_half": [
    "Monthly totals only",
-   "Utah publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Utah publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "UT|1|dated": [
    "Dated reports",
@@ -1442,19 +1442,19 @@
   ],
   "UT|1|annual": [
    "Annual totals only",
-   "Utah publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Utah publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "OR|0|monthly": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|0|mixed": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|0|mixed_half": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|0|dated": [
    "Dated reports",
@@ -1466,19 +1466,19 @@
   ],
   "OR|0|annual": [
    "Annual totals only",
-   "Oregon publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Oregon publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "OR|1|monthly": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|1|mixed": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|1|mixed_half": [
    "Monthly totals only",
-   "Oregon publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Oregon publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OR|1|dated": [
    "Dated reports",
@@ -1490,19 +1490,19 @@
   ],
   "OR|1|annual": [
    "Annual totals only",
-   "Oregon publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Oregon publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "KY|0|monthly": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|0|mixed": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|0|mixed_half": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|0|dated": [
    "Dated reports",
@@ -1514,19 +1514,19 @@
   ],
   "KY|0|annual": [
    "Annual totals only",
-   "Kentucky publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Kentucky publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "KY|1|monthly": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|1|mixed": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|1|mixed_half": [
    "Monthly totals only",
-   "Kentucky publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Kentucky publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "KY|1|dated": [
    "Dated reports",
@@ -1538,19 +1538,19 @@
   ],
   "KY|1|annual": [
    "Annual totals only",
-   "Kentucky publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Kentucky publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "TN|0|monthly": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|0|mixed": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|0|mixed_half": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|0|dated": [
    "Dated reports",
@@ -1562,19 +1562,19 @@
   ],
   "TN|0|annual": [
    "Annual totals only",
-   "Tennessee publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Tennessee publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "TN|1|monthly": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|1|mixed": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|1|mixed_half": [
    "Monthly totals only",
-   "Tennessee publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Tennessee publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "TN|1|dated": [
    "Dated reports",
@@ -1586,19 +1586,19 @@
   ],
   "TN|1|annual": [
    "Annual totals only",
-   "Tennessee publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Tennessee publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "OH|0|monthly": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|0|mixed": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|0|mixed_half": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|0|dated": [
    "Dated reports",
@@ -1610,19 +1610,19 @@
   ],
   "OH|0|annual": [
    "Annual totals only",
-   "Ohio publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Ohio publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ],
   "OH|1|monthly": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|1|mixed": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|1|mixed_half": [
    "Monthly totals only",
-   "Ohio publishes monthly totals, not dated reports; the map shows no dated discharges there because none are reported by date, not because none happen."
+   "Ohio publishes monthly totals and no dated reports, so the map shows no dated discharges there; discharges may still happen."
   ],
   "OH|1|dated": [
    "Dated reports",
@@ -1634,7 +1634,7 @@
   ],
   "OH|1|annual": [
    "Annual totals only",
-   "Ohio publishes yearly totals, not dated overflow reports; the map shows no discharges there because none are reported, not because none happen."
+   "Ohio publishes yearly totals and no dated overflow reports, so the map shows no discharges there; discharges may still happen."
   ]
  }
 }

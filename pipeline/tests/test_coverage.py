@@ -95,7 +95,7 @@ def test_grades_follow_the_plans_thresholds_and_poll_precision_counts_as_dated()
     assert pa["feeds"][0]["precision"] == "poll" and pa["feeds"][0]["precision_text"] == "to the poll (checked through the day)"
     nj = st["NJ"]
     assert nj["grade"] == "Monthly totals only" and nj["dated_share"] == 0.0 and nj["latest_dated"] is None
-    assert "monthly totals, not dated reports" in nj["sentence"]
+    assert "monthly totals and no dated reports" in nj["sentence"]
     assert st["ME"]["grade"] == "Annual totals only" and st["ME"]["records_12m"] == 1    # counted by its publication
     va = st["VA"]
     assert va["grade"] == "Dated reports, delayed" and va["lag_days"] == 9.0
