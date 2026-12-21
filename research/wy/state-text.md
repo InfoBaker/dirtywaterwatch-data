@@ -18,4 +18,4 @@ updated: 2026-12-07
 
 {{share_line}}
 
-The Department's spill list is read for sewage here. It holds only the overflows reported to the Department's spill line; operators' reports under the sewer overflow rule extend beyond it. Of this state's reports on this site, {{dated_share}} are dated to the day or better; the newest dated report is from {{latest_dated}}. Coverage: {{grade}}.
+We read the Department's spill list for sewage. It holds only the overflows reported to the Department's spill line; operators' reports under the sewer overflow rule extend beyond it. Of this state's reports on this site, {{dated_share}} are dated to the day or better; the newest dated report is from {{latest_dated}}. Coverage: {{grade}}.

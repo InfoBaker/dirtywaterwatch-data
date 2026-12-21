@@ -1,7 +1,7 @@
 ---
 state: KY
 name: Kentucky
-updated: 2026-12-07
+updated: 2026-12-21
 ---
 
 **What the law requires.** Kentucky's regulation on discharge permits (401 KAR 5:065, Section 2(5)) requires a permittee to tell the Division of Water immediately, by telephone, of a spill, bypass, overflow or other event that may present an imminent or substantial danger to public health or the environment, and to follow with the federal written reports. No Kentucky statute or rule requires the public to be told when sewage is discharged, and the law sets no period after a discharge during which the water is to be avoided. Kentucky has 13 combined sewer systems (sewage and rainwater in one pipe) with 289 open outfalls in the U.S. Environmental Protection Agency's national inventory (October 31, 2026; the Division of Water's own map lists 286 on November 7, 2026), most of them Louisville's and Northern Kentucky's. Federal policy expects combined sewer permits to require public notification of overflows; we have not read the Kentucky permits' own terms for this page. Two operators publish notices: the Louisville and Jefferson County Metropolitan Sewer District (MSD) and Sanitation District No. 1 of Northern Kentucky (SD1).

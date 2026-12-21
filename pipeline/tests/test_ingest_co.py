@@ -445,7 +445,9 @@ def test_review_listed_absent_relisted_is_two_records_and_the_gap_stays_uncolour
 
 def test_review_the_state_text_matches_the_retained_record_behaviour():
     t = (ROOT / "research" / "co" / "state-text.md").read_text()
-    assert "kept only while" not in t and "kept as it was" in t and "never dropped" in t
+    assert "kept only while" not in t and "kept as it was" in t
+    assert ("We read each official notice again at every refresh against the sentences it rests on; a notice whose "
+            "page drops or changes them is kept as it was and checked again.") in t
     first, _ = NS.build(C.SOURCE_ID, C.NOTICES, T0, [], getter=getter(), save=False)
     q = C.NOTICES[0]["records"][0]["quotes"]                # every sentence of the dated notice changed
     second, _ = NS.build(C.SOURCE_ID, C.NOTICES, T1, first, getter=getter(drop=q), save=False)
