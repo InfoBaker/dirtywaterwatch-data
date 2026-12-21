@@ -335,7 +335,10 @@ def test_deadlines_and_qualifiers_from_the_sources_are_kept():
     assert "up to the 500 most recent documents" in LAW["NE"]["barrier_text"]
     assert "by telephone or through its public records request portal" in LAW["NE"]["barrier_text"]
     assert LAW["MI"]["barrier_text"] == ("A copy of a report that is not posted online can be requested under the "
-                                         "state's Freedom of Information Act.")
+                                         "state's Freedom of Information Act. The request must be in writing and "
+                                         "describe the records in enough detail for the department to identify and "
+                                         "locate them.")
+    assert "The Clean Water Branch must then be notified on the next working day." in LAW["HI"]["duty"]
     assert LAW["TN"]["barrier_text"] == ("A copy of a report can be requested from the Tennessee Department of "
                                          "Environment and Conservation through its public records process.")
     assert "viewed by appointment" in LAW["LA"]["barrier_text"]
@@ -364,11 +367,52 @@ def test_the_access_check_catches_an_exclusive_route():
         assert ONLY_ROUTE.search(text)
 
 
-@pytest.mark.parametrize("st", ["CT", "ME", "VA", "DE", "TX", "KS", "UT", "AK"])
-def test_access_to_posted_data_alone_leaves_the_barrier_open(st):
+POSTED_ONLY = {
+    "CT": "The spill log is open data with no sign-in. The department updates the open data copy about once a month.",
+    "ME": "The bulk tables are open to the public with no sign-in.",
+    "VA": "The map layer of pollution reports is open to the public with no sign-in.",
+    "TX": "The spill dataset is open to the public with no sign-in.",
+    "KS": "The map layer is open to the public with no sign-in. The department updates it nightly.",
+    "UT": "The database's public portal opens a PDF report for each incident.",
+    "AK": "The spill search is open to the public with no sign-in. The department calls its data provisional.",
+    "DE": "The list is open to the public with no sign-in. It holds releases reported to the Department of Natural "
+          "Resources and Environmental Control.",
+}
+
+
+@pytest.mark.parametrize("st", sorted(POSTED_ONLY))
+def test_access_to_posted_data_alone_leaves_the_barrier_open_and_partial(st):
     e = LAW[st]
     assert "barrier" in e["unverified"] and not e["verified"]
-    assert e["barrier_text"]
+    assert e["barrier"] == "partial"
+    assert e["barrier_text"] == POSTED_ONLY[st]      # the sentence names the posted data, not every report
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_an_unverified_barrier_never_carries_the_class_for_no_barrier(st):
+    e = LAW[st]
+    if "barrier" in e["unverified"]:
+        assert e["barrier"] in (None, "partial", "refuses_reader", "login"), (st, e["barrier"])
+
+
+SENTENCE = re.compile(r"[^.]+\.(?:\")?")
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_no_sentence_is_repeated_across_two_fields_of_one_entry(st):
+    seen = {}
+    for k in PROSE:
+        for sent in SENTENCE.findall(LAW[st][k] or ""):
+            sent = sent.strip()
+            assert sent not in seen or seen[sent] == k, (st, sent, seen.get(sent), k)
+            seen[sent] = k
+
+
+def test_the_repeat_check_catches_a_sentence_in_two_fields():
+    e = dict(LAW["CO"])
+    e["duty"] = (e["duty"] or "") + " The county health department must receive the written report within 24 hours."
+    sents = [s.strip() for k in PROSE for s in SENTENCE.findall(e[k] or "")]
+    assert len(sents) != len(set(sents))
 
 
 def test_the_sources_the_readers_and_the_table_recorded_are_listed():
