@@ -2,8 +2,9 @@
 releases. The pages in fixtures/ia_focomp_spills/ are real reads of programs.iowadnr.gov (2026-12-21), kept whole but
 for the form's anti-forgery token, replaced in each by the fixed value DUMMY-FORM-TOKEN-FOR-TESTS: the spill search
 page, the search answers for Manure (received in 2026) and Poultry litter (all years, and the empty answer for 2026),
-and seven spill pages (the medium Surface Water, a narrative that denies any water, a named creek, two materials, an
-open spill, a fish kill, an anonymous report). Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
+and eight spill pages (the medium Surface Water, a narrative that denies any water, a named creek, two materials, an
+open spill, a fish kill, an anonymous report, a site out of state whose manure entered an intake), with dummy
+telephone numbers and e-mail addresses. Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ from ingest import ia_dnr_focomp_spills as S  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures" / "ia_focomp_spills"
 AT = "2026-12-21T15:00:00Z"
 GET_PAGE = S.get_page          # the real getter, for the request count (the network is refused in every test)
-SPILLS = ("212039", "210370", "219092", "193853", "219194", "209322", "218352")
+SPILLS = ("212039", "210370", "219092", "193853", "219194", "209322", "218352", "219712")
 
 
 def page(sid: str) -> str:
@@ -324,6 +325,57 @@ def test_the_statement_comes_after_the_material_and_before_the_names():
 def test_a_saved_page_takes_its_animal_from_the_statement():
     r = rec("219092")      # "... Landsgard Brothers (68531) hog confinement a manure release occurred ..."
     assert (r["farm"]["animal"], r["farm"]["animal_basis"]) == ("swine", 'the incident statement: "hog confinement"')
+
+
+def test_the_sites_state_and_its_out_of_state_mark_as_the_page_gives_them():
+    # "Double H Ag Services - 434468821, 11628 320th Ave, Coalville, MN, Out of State"
+    site = rec("219712")["raw"]["site"]
+    assert site == {"name": "Double H Ag Services", "address": "11628 320th Ave", "city": "Coalville",
+                    "county": "Madison", "state": "MN", "out_of_state": True}
+    iowa = rec("212039")["raw"]["site"]
+    assert iowa["state"] == "IA" and "out_of_state" not in iowa and iowa["city"] == "Story City"
+    road = S.parse_spill(page("193853"))["site"]          # "Road Ditch", Out of State, no state chosen
+    assert road["state"] is None and road["out_of_state"] is True
+    assert rec("219712")["raw"]["responsible"]["state"] == "MN"      # the party's state, kept as before
+
+
+def test_a_re_read_keeps_a_saved_statement_and_site():
+    saved = S.parse_spill(page("219712"))
+    with pytest.raises(ValueError, match="incident statement"):
+        S.check_against(dict(saved, statement=None), saved)
+    with pytest.raises(ValueError, match="no site"):
+        S.check_against(dict(saved, site=None), saved)
+    S.check_against(saved, dict(saved, site=None, statement=None))        # gaining one is a read
+
+
+def test_a_spill_saved_under_an_older_fields_version_is_read_once_more_in_the_backlog():
+    assert S.FIELDS_VERSION == 2
+    st = _state(5)
+    old = {"row": {"received": "2026-06-01"}, "read_at": "2026-12-21T10:00:00Z", "closed": "Closed", "fields": {"x": 1}}
+    st["spills"]["800001"] = dict(old, fields_version=1)
+    st["spills"]["800002"] = dict(old, read_at="2026-12-20T10:00:00Z")               # no version: version 1
+    st["spills"]["800003"] = dict(old, fields_version=S.FIELDS_VERSION)              # current: never
+    todo = S.spills_to_read(st, AT, 40)
+    hist = [str(100000 + i) for i in range(4, -1, -1)]
+    # after retry, new and due: the older-version spills (the longest unread first), then the history
+    assert todo[5:] == ["800002", "800001"] + hist and "800003" not in todo
+    assert S.spills_to_read(st, AT, 6)[-1] == "800002"                     # the backlog's share goes to them first
+
+
+def test_an_older_saved_read_gains_the_sites_state_on_its_re_read(tmp_path):
+    run(tmp_path, "219712")
+    st = json.loads((tmp_path / "state.json").read_text())
+    r = st["spills"]["219712"]
+    r["fields"]["site"] = {k: v for k, v in r["fields"]["site"].items() if k not in ("state", "out_of_state")}
+    r["fields_version"] = 1
+    (tmp_path / "state.json").write_text(json.dumps(st))
+    code, out, st = run(tmp_path)
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert "state" not in rec_["raw"]["site"]                               # kept as saved until read again
+    assert "219712" in S.spills_to_read(st, AT, 30)
+    code, out, st = run(tmp_path, "219712")
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert rec_["raw"]["site"]["state"] == "MN" and st["spills"]["219712"]["fields_version"] == S.FIELDS_VERSION
 
 
 # ---------------------------------------------------------------- the listing and the token flow

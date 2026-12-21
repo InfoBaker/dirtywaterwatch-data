@@ -39,7 +39,10 @@ Pages read (the budget)
   no spill unlisted, the failure is counted in meta (pages_failed, listing_failed, errors) and the feed's health is
   false until the page or the listing reads again: a failed re-read waiting for its retry and an unread_failing page
   keep it marked in every run until they are read. A re-read never replaces a readable date with an unreadable or
-  empty one, a manure line with none, or the staff notes with fewer.
+  empty one, a manure line with none, the staff notes with fewer, or an incident statement or a site with none.
+  Saved reads: each spill's saved fields carry FIELDS_VERSION; a spill saved under an older one (version 1, before the
+  site's state was kept) is read once more at the head of the backlog's share, and keeps its saved fields until that
+  read succeeds. The animal is derived from the saved fields at every run, with no page read.
   Cost in requests (meta.requests counts every request attempted: a failed one, each redirect hop of a listing POST,
   followed here, and the transport's further requests for a GET, its redirect hops and proxy tiers included): a run's
   baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 30 page
@@ -78,6 +81,9 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     manure", "hog confinement"), then ANIMAL_WORDS in the responsible party's name, then in the site's name ("Wemark
     Dairy" -> cattle, "Iowa Select - Union Sow" -> swine); words of two animals in the deciding source -> mixed;
     none -> "not stated".
+  - The site the spill is tied to (raw.site): its name, address, city, county and state (the form's State select) as
+    the page gives them, and out_of_state true when the page marks the site "Out of State" (a Minnesota hauler's
+    site, [219712]: state MN, with the city and county the form holds from Iowa's lists).
   - Responsible party (company or person), the reporter (name, company, title, telephone, e-mail), the staff who
     received and handled it, the staff notes with their dates and senders: in raw, as the page gives them.
 
@@ -216,7 +222,10 @@ retry_wait_h = F.retry_wait_h
 SLOW_RETRY_H = 7 * 24       # a spill never read that failed MAX_READ_FAILURES times is tried again once a week
 WALL_S = 420                # page reads stop after this many seconds of the run (the feed's cap is 600)
 PAUSE_S = 1.0               # between two requests to the host
-FIELDS_VERSION = 1
+# the version of the fields saved for each spill (state spills[sid].fields_version): 2 adds the site's state and its
+# "Out of State" mark (raw.site.state, raw.site.out_of_state); a spill saved under an older version is read again once,
+# in the history's share of the budget (spills_to_read), its saved fields kept until a read succeeds
+FIELDS_VERSION = 2
 LIST_HEADER = ["View", "Spill Number", "Spill Location", "County", "Responsible Party", "Staff", "Received Date",
                "Status", "Completed Date", "Material", "Quantity"]
 # the spill form's controls a page must carry for its fields to replace an earlier read: a page that drops or renames
@@ -785,6 +794,24 @@ def _num(v: str | None) -> float | None:
     return float(v) if v not in (None, "") and re.fullmatch(r"-?\d+(?:\.\d+)?", v.strip()) else None
 
 
+# the site header's mark beside the site's name and address: the field office ("FO 2"), or "Out of State" for a site
+# outside Iowa ("Double H Ag Services - 434468821, 11628 320th Ave Coalville, MN", Out of State [219712])
+SITE_MARK = re.compile(r'class="[^"]*\bcard-title\b[^"]*\btext-end\b[^"]*"[^>]*>\s*<h4\b[^>]*>(.*?)</h4>',
+                       re.S | re.I)
+
+
+def site_fields(site: str) -> dict:
+    """The site block's fields as the page gives them: name, address, city, county, the state (the StateID select:
+    "MN" for a Minnesota hauler's site, whose city and county the form may still hold from Iowa's lists) and
+    out_of_state True when the site header prints "Out of State" (absent otherwise)."""
+    out = {"name": _in(site, "Name") or None, "address": _in(site, "Address") or None,
+           "city": _sel(site, "CityID"), "county": _sel(site, "CountyID"), "state": _sel(site, "StateID")}
+    mark = SITE_MARK.search(site)
+    if mark and F._clean(mark.group(1)).lower() == "out of state":
+        out["out_of_state"] = True
+    return out
+
+
 def parse_spill(page: str) -> dict:
     """A spill page's fields as the field office entered them; ValueError when the page is not a spill record or its
     form is incomplete. The site block (the facility the spill is tied to) precedes the spill's own form."""
@@ -813,8 +840,7 @@ def parse_spill(page: str) -> dict:
     return {
         "spill_id": _in(seg, "SpillID"), "spill_number": _in(seg, "SpillNumber"),
         "staff_action_id": _in(seg, "StaffActionID"), "st_fac_id": _in(seg, "StFacID") or None,
-        "site": {"name": _in(site, "Name") or None, "address": _in(site, "Address") or None,
-                 "city": _sel(site, "CityID"), "county": _sel(site, "CountyID")} if _in(site, "StFacID") else None,
+        "site": site_fields(site) if _in(site, "StFacID") else None,
         "location": {"address": _in(seg, "SpillLocation.Address") or None,
                      "township": _in(seg, "SpillLocation.TownshipName") or None,
                      "zip": _in(seg, "SpillLocation.Zip") or None,
@@ -858,7 +884,12 @@ def parse_spill(page: str) -> dict:
 
 def check_against(fields: dict, prev: dict | None) -> None:
     """ValueError when a read carries a date or clock it cannot read, or a re-read would lose a readable one, its
-    manure or poultry litter line, or staff notes the earlier read had."""
+    manure or poultry litter line, staff notes, the incident statement or the site block the earlier read had."""
+    if prev and (prev.get("statement") or "").strip() and not (fields.get("statement") or "").strip():
+        raise ValueError("the re-read has no incident statement where the earlier read had one: the earlier fields "
+                         "are kept")
+    if prev and prev.get("site") and not fields.get("site"):
+        raise ValueError("the re-read has no site where the earlier read had one: the earlier fields are kept")
     if prev and farm_lines(prev.get("materials") or []) and not farm_lines(fields.get("materials") or []):
         raise ValueError("the re-read has no manure or poultry litter line where the earlier read had one: the earlier "
                          "fields are kept")
@@ -1002,10 +1033,11 @@ def _days_before(day: str | None, at: str) -> float:
 def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
     """[staffActionId], at most budget, from four queues: failed re-reads past their backoff (the longest waiting
     first; at most RETRY_SHARE of the budget), unread spills received in the last NEW_DAYS days (newest first), open
-    or changed spills due a re-read (the longest unread first), and the unread history from BACKFILL_FROM (newest
-    first; kept at least BACKLOG_SHARE; unread pages that keep failing come last, once a week). Slots a queue leaves
-    unused go to the others in the same order."""
-    retry, new, due, old, slow = [], [], [], [], []
+    or changed spills due a re-read (the longest unread first), and the backlog (kept at least BACKLOG_SHARE): spills
+    saved under an older FIELDS_VERSION (the longest unread first), then the unread history from BACKFILL_FROM (newest
+    first), then unread pages that keep failing (last, once a week). Slots a queue leaves unused go to the others in
+    the same order."""
+    retry, new, due, old, stale, slow = [], [], [], [], [], []
     for sid, r in (state.get("spills") or {}).items():
         if r.get("not_reread") and r.get("read_at"):
             continue
@@ -1026,12 +1058,17 @@ def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
             (new if _days_before(received, at) <= NEW_DAYS else old).append((received, sid))
         elif r.get("changed") or (r.get("closed") != "Closed" and F._hours_since(r["read_at"], at) >= REREAD_H):
             due.append((r["read_at"], sid))
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            stale.append((r["read_at"], sid))       # saved under an older FIELDS_VERSION: read once more
     retry.sort()
     new.sort(reverse=True)
     due.sort()
     old.sort(reverse=True)
+    stale.sort()
     slow.sort()
-    old += slow                 # the unread pages that keep failing: tried again last, once a week
+    # the backlog: the spills saved under an older FIELDS_VERSION (the longest unread first), then the unread history
+    # (newest first), then the unread pages that keep failing (tried again last, once a week)
+    old = stale + old + slow
     budget = max(budget, 0)
     retry_cap = max(1, int(budget * RETRY_SHARE)) if budget else 0
     backlog_min = min(len(old), max(1, int(budget * BACKLOG_SHARE)) if budget >= 2 else 0)
