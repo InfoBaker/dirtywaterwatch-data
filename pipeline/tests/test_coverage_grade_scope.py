@@ -1,7 +1,8 @@
 """Indiana's coverage wording (its operators' monthly totals published by EPA) is Indiana's alone: for every state live
-before Indiana, grade_of returns the text origin/main 76c4655 returned, under both federal settings and monthly, mixed
+before Indiana, grade_of returns the general text held in the fixture, under both federal settings and monthly, mixed
 and dated figures (integration review of state/in, 2026-11-14: the unscoped change altered every live state's text when
-federal=True and the figures were predominantly monthly)."""
+federal=True and the figures were predominantly monthly). The fixture was first taken from main at 76c4655; its
+sentences have followed the coverage wording since, so the last test reads the Indiana forms out of it directly."""
 from __future__ import annotations
 
 import json
@@ -39,3 +40,11 @@ def test_indiana_alone_gets_the_federal_monthly_wording():
         _, s = C.grade_of("IN", dict(FIXTURE["figures"][fig]), AS_OF, federal=True)
         assert "Indiana are published by the U.S. Environmental Protection Agency" in s
         assert "Indiana publishes" not in s
+
+
+def test_no_other_state_holds_an_indiana_form_in_the_fixture():
+    # read from the stored texts themselves, so the scope holds however the fixture was last written
+    indiana_forms = ("as monthly totals and dated reports", "Monthly overflow totals from sewer operators")
+    for key, (grade, sentence) in FIXTURE["texts"].items():
+        assert not key.startswith("IN|")
+        assert not any(form in sentence for form in indiana_forms), key

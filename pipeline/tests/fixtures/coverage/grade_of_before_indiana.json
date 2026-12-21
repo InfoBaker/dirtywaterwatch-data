@@ -1,5 +1,5 @@
 {
- "_doc": "grade_of(state, figures, as_of, federal) as origin/main 76c4655 returned it, before the Indiana wording, for every state live then (33), both federal settings and six coverage figures. pipeline/tests/test_coverage_grade_scope.py holds the current grade_of to it.",
+ "_doc": "grade_of(state, figures, as_of, federal) for every state live before Indiana (33), both federal settings and six coverage figures: the general text each of them gets, so that the Indiana wording stays with Indiana. First taken from main at 76c4655, before the Indiana wording; the sentences have followed the coverage wording since. pipeline/tests/test_coverage_grade_scope.py holds the current grade_of to it.",
  "as_of": "2026-11-14T00:00:00+00:00",
  "figures": {
   "monthly": {

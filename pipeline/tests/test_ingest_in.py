@@ -475,7 +475,7 @@ def test_the_rules_row_and_the_missing_waters_list():
     assert all(len(p) == 2 and p == [round(p[0], 3), round(p[1], 3)] for r in miss["rows"] for p in r["points"])
 
 
-def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_read_as_before():
+def test_a_monthly_grade_from_epas_reports_credits_epa_and_other_states_keep_the_general_text():
     from datetime import UTC, datetime
 
     from export import coverage as C
