@@ -47,6 +47,26 @@ def test_internal_wording_check_and_scrubs():
                                "e": "sample data from the fixture set", "f": "ask the coordinator"}) == \
         [".a", ".b[]", ".c", ".e", ".f"]
     assert X.ARCGIS_OWNER.sub("", "US EPA Office of Water (ArcGIS owner skocher_EPA2)") == "US EPA Office of Water"
+    # an owner of a named thing is the source's word: a state's law about a facility's owner, an operator's name and id
+    law = ("An animal feeding operation's owner must notify the Alabama Department of Environmental Management of a "
+           "discharge.")
+    assert X.internal_wording({"states": {"AL": {"farm_law": {"duty": law}, "notification_pages": {"channels": [
+        {"id": "al-cherokee-ridge-property-owners-association-overflow-report",
+         "name": "Cherokee Ridge Property Owners Association",
+         "operator_id": "al-cherokee-ridge-property-owners-association"}]}}}}) == []
+    # the project's own owner is still caught, whatever the case or form
+    for said in ("decided by the owner", "the owner's call", "Owner's safety principle", "(owner, 2026-11-04)",
+                 "the owners asked", "the site's owner decided", "this project’s owner", "OWNER",
+                 "the repository's owner decided", "the pipeline's owner", "this page's owner", "the data's owner",
+                 "the tracker’s owners", "the map's owner", "the rule's owner", "the farmer's owner"):
+        assert X.internal_wording({"t": said}) == [".t"], said
+    # the positive list: an owner of a thing a law or a source speaks of, and property owners in any form
+    for said in ("the facility's owner must report", "a farm’s owner", "the operations' owners", "the facilities’ owners",
+                 "the vessel's owner", "the works' owner", "the livestock's owner", "a business's owner",
+                 "each property owner", "property-owners", "Cross Creek Property Owners' Association",
+                 "the sewer lateral's owner"):
+        assert X.internal_wording({"t": said}) == [], said
+    assert X.internal_wording({"t": "the facility's owner; see docs/plan.md"}) == [".t"]
     c = X.public_constants({"history_days": 90, "confirm_days": 14, "advisory_no_end_days": 7,
                             "unresolved": {"ongoing_red_days": 7, "ongoing_red_rationale": "Owner's ...",
                                            "unresolved_yellow_days": 30, "unknown_status_yellow_days": 14},

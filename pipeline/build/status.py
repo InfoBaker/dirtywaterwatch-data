@@ -367,6 +367,10 @@ def farm_water(ev: dict) -> str | None:
 
 FARM_NO_WATER = "the report says the release did not reach a water"
 FARM_NO_WATER_NAMED = "the report names no water"
+# a farm release whose water answer is "not stated" and whose report says the waste entered a drain (a tile intake or
+# line, a drain tile, a storm drain or sewer: farm.drain_entered_words): traced from its point on basis (a), with
+# the source's words quoted (farm_drain_entered)
+FARM_DRAIN_ENTERED = 'The report says the waste entered a drain: "{words}".'
 FARM_TRACE_DENIED = "the report says no water was reached, or its recovered volume covers the whole release"
 # the unresolved rules' explanations on a farm release's intervals (data/rules.json unresolved has the sewage words)
 FARM_UNKNOWN_STATUS = ("A release record with unclear status shows caution for {days:g} days after its report time. "
@@ -5097,8 +5101,10 @@ def permit_outlet_reaches(ev: dict, named: list[str], index: dict, waters: dict,
 #   POINT_TRACE_REACHED (a): the source says it reached water: its own flag (raw.reached_water true or "text", Reach
 #       Waterbody Yes, surfaceWater Yes, isImpactThreatWaterbody Y, Baltimore's OVFL_REACH_WW Yes, an EPA sewer
 #       overflow report kept because it reached a water), a storm drain or ditch named as the receiving water (ADEM's
-#       conduit, Houston's "Storm Sewer (not contained)" or "Bayou/surface water/drainage ditch"), or a receiving-water
-#       text that names a water we hold no record of (a water word, or words saying it entered one);
+#       conduit, Houston's "Storm Sewer (not contained)" or "Bayou/surface water/drainage ditch"), a receiving-water
+#       text that names a water we hold no record of (a water word, or words saying it entered one), or a farm
+#       release's answer: yes, or "not stated" with the source's words that the waste entered a drain (a tile intake or
+#       line, a drain tile, a storm drain or sewer: farm.drain_entered_words, farm_drain_entered);
 #   POINT_TRACE_OUTLET (b): a report of a kind that leaves through an outlet to water by definition (PERMIT_OUTLET_TYPES:
 #       a combined sewer overflow, a treatment plant bypass or blend);
 #   POINT_TRACE_NEAR (c): neither, and the start of its trace (the point snapped to the NHDPlus flowline of its
@@ -5333,11 +5339,25 @@ def reach_flag(ev: dict) -> str | None:
     return None
 
 
+def farm_drain_entered(ev: dict) -> str | None:
+    """The note's statement for a farm release whose answer is "not stated" and whose reader quoted the source saying
+    the waste entered a drain (farm.drain_entered_words), or None: for any other record, a yes (its answer is the
+    basis), a no (final) or a complaint (never traced)."""
+    farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
+    words = str(farm.get("drain_entered_words") or "").strip()
+    if not words or farm_water(ev) != "not stated" or farm_complaint(ev):
+        return None
+    return FARM_DRAIN_ENTERED.format(words=quote_text(words, QUOTE_CHARS))
+
+
 def source_says_water(ev: dict) -> str | None:
     """What says a report with no water placed reached water (POINT_TRACE_REACHED), as the note words it, or None."""
     flag = reach_flag(ev)
     if flag or ev.get("event_type") in FARM_TYPES:
-        return flag                 # a farm release: its own answer ("yes"), never its words
+        # a farm release: its own answer ("yes"); with "not stated", the reader's quote of the source saying the waste
+        # entered a drain (farm.drain_entered_words, parallel to a storm drain named as a sewage report's receiving
+        # water); never its other words
+        return flag or farm_drain_entered(ev)
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
     parts = raw.get("receiving_water_parts")
     if isinstance(parts, list) and any(isinstance(p, dict) and p.get("kind") == "conduit" for p in parts):

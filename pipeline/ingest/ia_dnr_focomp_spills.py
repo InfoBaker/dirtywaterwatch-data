@@ -23,13 +23,15 @@ Listing (the spill search; established 2026-12-21)
 
 Pages read (the budget)
   Each new spill's page is read once, each open spill's again every REREAD_H hours, and a closed spill's again when
-  its listing row changes (status, completed date, materials, quantities). Pages a run: PAGE_BUDGET (30), never
-  more, whatever the queue holds (--budget may lower it). Within the budget, four queues as in the field-office bypass
+  its listing row changes (status, completed date, materials, quantities). Pages a run: HISTORY_BUDGET (90)
+  while the backlog remains (a spill received more than NEW_DAYS days ago that was never read, or one saved under an
+  older FIELDS_VERSION: backlog_left), else PAGE_BUDGET (30); never more, whatever the queue holds (--budget may lower
+  it). Within the budget, four queues as in the field-office bypass
   reader (ingest/ia_dnr_focomp.py, same host), with its retry and backoff helpers and shares: failed re-reads after
   their backoff (retry_wait_h; at most RETRY_SHARE of the budget, at most MAX_READ_FAILURES times, then kept as saved
   and listed in meta.not_reread), new spills received in the last NEW_DAYS days (newest first), open or changed spills
-  due a re-read (the longest unread first), and the history from BACKFILL_FROM, newest first, which keeps at least
-  BACKLOG_SHARE of the budget. A page never read that fails MAX_READ_FAILURES times is unread_failing: tried again
+  due a re-read (the longest unread first), and the backlog, which keeps at least BACKLOG_SHARE of the budget: the
+  spills saved under an older FIELDS_VERSION, then the history from BACKFILL_FROM, newest first. A page never read that fails MAX_READ_FAILURES times is unread_failing: tried again
   once in SLOW_RETRY_H hours, last, and listed in meta.unread_failing. A run stops reading pages after WALL_S seconds.
   Failed reads: a page whose expected structure is missing or cannot be read in its expected form (a control of the
   form, a material line's or a staff note's control: an input without its value, a select without its options) is a
@@ -39,13 +41,22 @@ Pages read (the budget)
   no spill unlisted, the failure is counted in meta (pages_failed, listing_failed, errors) and the feed's health is
   false until the page or the listing reads again: a failed re-read waiting for its retry and an unread_failing page
   keep it marked in every run until they are read. A re-read never replaces a readable date with an unreadable or
-  empty one, a manure line with none, or the staff notes with fewer.
+  empty one, a manure line with none, the staff notes with fewer, or an incident statement or a site with none; and a
+  site control (name, address, city, county, state) that comes back empty or unreadable, or a header mark that cannot
+  be read, keeps the earlier read's value, listed in the saved fields' kept_fields with the reason (keep_saved_site).
+  A control that reads a new value is taken.
+  Saved reads: each spill's saved fields carry FIELDS_VERSION; a spill saved under an older one (version 1, before the
+  site's state was kept) is read once more at the head of the backlog's share, and keeps its saved fields until that
+  read succeeds. The animal and the drain words are derived from the saved fields at every run, with no page
+  read.
   Cost in requests (meta.requests counts every request attempted: a failed one, each redirect hop of a listing POST,
   followed here, and the transport's further requests for a GET, its redirect hops and proxy tiers included): a run's
-  baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 30 page
-  requests, 33 in all (1,097 spills at 30 a run: about 37 hourly runs to read the history); a normal run after that
-  makes 3 listing requests and the pages of new and open spills (about 10), and once a day the whole listing (3.7 MB)
-  instead of the last 120 days.
+  baseline, before any retry or redirect, is 3 listing requests (one GET, one POST per material) and up to 90 page
+  requests while the backlog remains, 93 in all (1,037 spill pages unread on 2026-12-21, after the new and open
+  spills each run reads first: about 12 hourly runs to read the history; at the one-second pause and about a second
+  a page, 90 pages take about three minutes, inside WALL_S); a normal run after that makes 3 listing requests and up
+  to 30 page requests, in practice the pages of new and open spills (about 10), and once a day the whole listing
+  (3.7 MB) instead of the last 120 days.
 
 Records (one per spill record, source_record_id the staffActionId; event_id ia-dnr-focomp-spills:<staffActionId>)
   - event_type farm_release; the record is kept when an active material line is Manure or Poultry litter (by material
@@ -72,10 +83,16 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     a separate search, /focomp/Search/Complaints, not read here). material_as_written the line's material;
     quantity_as_written its quantity and unit as the page gives them ("1500.00 gal"); cause_as_written the incident
     statement; facility_as_written the name of the site the spill is tied to; fish_kill the page's Fish Kill box
-    (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words (ANIMAL_WORDS) in
-    the material, then the responsible party's name, then the site's name ("Wemark Dairy" -> cattle, "Iowa Select -
-    Union Sow" -> swine, "Poultry litter" -> poultry); words of two animals -> mixed; none -> "not stated". The
-    narrative is not read for the animal.
+    (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words, never a model
+    (animal_of): ANIMAL_WORDS in the material ("Poultry litter" -> poultry), then ANIMAL_PHRASE in the incident
+    statement and then the staff notes (an animal word that qualifies the waste or the operation: "liquid swine
+    manure", "hog confinement", "layer manure", "feedlot runoff"; "Hog and cattle manure" names both; an operation
+    the clause places as a neighbour, a landmark or a distance, or says was not involved, names none), then
+    ANIMAL_WORDS in the responsible party's name, then in the site's name ("Wemark Dairy" -> cattle, "Iowa Select -
+    Union Sow" -> swine); words of two animals in the deciding source -> mixed; none -> "not stated".
+  - The site the spill is tied to (raw.site): its name, address, city, county and state (the form's State select) as
+    the page gives them, and out_of_state true when the page marks the site "Out of State" (a Minnesota hauler's
+    site, [219712]: state MN, with the city and county the form holds from Iowa's lists).
   - Responsible party (company or person), the reporter (name, company, title, telephone, e-mail), the staff who
     received and handled it, the staff notes with their dates and senders: in raw, as the page gives them.
 
@@ -154,6 +171,40 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
   Whenever the rules disagree and none of them settles it: not stated. water_reached_words quotes the sentences of a
   yes (with "Medium: Surface Water" first when the medium decided); raw._no_water_reason quotes those of a no; a not
   stated answer keeps the sentences that bear on it in raw._water_words.
+  Drain entered (farm.drain_entered_words): the clauses that say the waste entered, or was found in, a tile intake or
+  inlet, a tile line, a drain tile, an intake, a storm drain or a storm sewer (DRAIN), quoted as the source wrote them,
+  by the clause cutting of rule 1 and the checks of the water rules. The status build traces a record whose water_reached
+  is "not stated" from its own point on these words; with yes the record is traced on its answer already, and with no
+  the record is final, so the field is never written beside a no. Examples: "Manure entered intake" [219712],
+  "Manure tank rollover at Vail and 320th, some manure entered intake" [212039] (medium Surface Water: yes, with
+  these words), "The manure headed east down hill and ended up in the waterway and tile intake" [218609], "Manure was
+  found in the tile" (the waste found in a drain is in it, as rule 1 reads a water). A predicate joined by "and" or
+  "and then" keeps its clause's subject with its auxiliaries, negation and modal: "Manure spilled and then entered the
+  intake" is an entry; in "No manure entered the ditch and then entered the tile" and "Manure has not spilled and
+  entered the intake" the negation holds for both predicates, in "Manure may have overflowed and entered the intake"
+  the hedge does; in "Diesel entered the ditch and then entered the intake" diesel is what entered. Never set from a
+  clause:
+  - that denies the entry: a negation before the drain in its own clause, or a finding after the drain ("Manure entered
+    the intake: not confirmed", "Manure reached the intake? No."), or a later part or the next sentence that withdraws
+    it ("Manure entered the intake but this was not confirmed", "although that could not be verified"; never "but did
+    not reach the creek", a finding about another place);
+  - that hedges ("It was reported an estimated 10 gallons may have entered the intake" [209322]), states a purpose ("to
+    keep it out of the intake") or a distance ("flowed to within 50 feet of an intake", "A tile intake is located about
+    150 yards away" [219270]), or names a drain with no entry ("berm around the downgradient tile intake" [213088],
+    "There is a tile intake in the ditch" [218780]);
+  - whose mover is not the waste: another material (rule 4: "Diesel entered the intake") or water with no waste named
+    ("Storm water entered the intake", "Rain water ran into the tile", "Runoff from the road entered the intake"); a
+    waste named with the water keeps the entry the waste's ("Manure mixed with rain water ran into the tile");
+  - that names a road or field ditch, a ravine, a culvert, a dry creek bed, a grassed waterway, or a tile's outlet,
+    where a tile empties, the whole outlet phrase set aside before any drain is matched ("field tile outlet", "tile
+    drain outlet", "tile's outlet", "tile line outlet", "the outlet of the drain tile").
+  A denial of something else leaves an entry in another clause standing ("No fish were seen near the intake. Manure
+  entered the tile intake." is an entry). A clause that plainly denies waste reaching or entering a drain (DRAIN_NONE:
+  "No waterbodies or tile intakes impacted" [210370], "did not reach any surface water or drains" [211772], "The
+  sheriff stated no manure made it to the intake" [219270], "the intake was not reached", "No manure was found in the
+  tile", "Manure was not found in the tile") wins over an entry anywhere on the page; a denial about something else
+  ("No fish were found in the tile") denies nothing: a page that holds both gets no words, and its record is traced only
+  by the distance rule (a point within 400 m of a mapped stream), as a record that names no water is.
   farm.water_reached is the whole answer: common.event sets raw.reached_water from it (yes True, no False, not stated
   absent; this reader never sets the flag), and the status build reads the block, never the page's words. The farm
   block and the medium rule take every active manure or poultry litter line: material_as_written and
@@ -199,7 +250,8 @@ MATERIALS = {MANURE: "Manure", POULTRY_LITTER: "Poultry litter"}
 STATE_PATH = BUILD_DIR / "ia-dnr-focomp-spills-state.json"
 TZ_NAME = F.TZ_NAME
 AUTHORITY = "Iowa Department of Natural Resources, field office spill records"
-PAGE_BUDGET = 30            # spill pages a run, never more, whatever the queue holds
+PAGE_BUDGET = 30            # spill pages a normal run, never more, whatever the queue holds
+HISTORY_BUDGET = 90         # spill pages a run while the backlog remains (page_budget), never more
 MAX_REDIRECTS = 5           # redirect hops a listing POST may follow, each one counted as a request
 FULL_LIST_H = 20
 RECENT_DAYS = 120
@@ -214,7 +266,10 @@ retry_wait_h = F.retry_wait_h
 SLOW_RETRY_H = 7 * 24       # a spill never read that failed MAX_READ_FAILURES times is tried again once a week
 WALL_S = 420                # page reads stop after this many seconds of the run (the feed's cap is 600)
 PAUSE_S = 1.0               # between two requests to the host
-FIELDS_VERSION = 1
+# the version of the fields saved for each spill (state spills[sid].fields_version): 2 adds the site's state and its
+# "Out of State" mark (raw.site.state, raw.site.out_of_state); a spill saved under an older version is read again once,
+# in the history's share of the budget (spills_to_read), its saved fields kept until a read succeeds
+FIELDS_VERSION = 2
 LIST_HEADER = ["View", "Spill Number", "Spill Location", "County", "Responsible Party", "Staff", "Received Date",
                "Status", "Completed Date", "Material", "Quantity"]
 # the spill form's controls a page must carry for its fields to replace an earlier read: a page that drops or renames
@@ -228,11 +283,59 @@ UNIT_WORDS = {"gal": ("gallon", "gallons"), "lbs": ("pound", "pounds"), "ton": (
               "qt": ("quart", "quarts")}
 
 # ---------------------------------------------------------------- the animal, by fixed words
-ANIMAL_WORDS = {
-    "cattle": re.compile(r"\b(?:dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?)\b", re.I),
-    "swine": re.compile(r"\b(?:hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher)\b", re.I),
-    "poultry": re.compile(r"\b(?:poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?)\b", re.I),
+_ANIMAL_ALT = {
+    "cattle": r"dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?",
+    "swine": r"hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher",
+    "poultry": r"poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?",
 }
+ANIMAL_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _ANIMAL_ALT.items()}
+# the animal in the incident statement or a staff note: an animal word that qualifies the waste or the operation in
+# the same clause ("liquid swine manure", "confinement cattle manure", "liquid confinement dairy manure", "swine
+# manure (nursery)", "hog confinement"): the animal word, then at most three qualifying words (ANIMAL_QUALIFIER), then
+# a waste word; or the animal word directly before an operation word. Never an animal word that names a place ("Turkey
+# River", "Hog Hollow Road", "Dairy Lane"), a person, or animals seen ("cattle were seen in the creek"); an operation
+# word in the possessive names a neighbour of the release, not its source ("the hog barn's neighbour called")
+ANIMAL_QUALIFIER = (r"(?:liquid|solid|dry|semi-?solid|wet|raw|fresh|stockpiled|stacked|bedded|bedding|confinement|"
+                    r"confined|nursery|finishing|finisher|farrowing|gestation|wean\w*|feeder|feedlot|open\s+lot|lot|"
+                    r"deep\s+pit|pit|lagoon|basin|barn|yard|layer|turkey|dairy|beef|swine|hog)")
+# the waste words of this rule: runoff counts here ("feedlot runoff", "dairy runoff", "hog lot runoff")
+ANIMAL_WASTE = r"(?:manure|litter|slurry|effluent|waste(?:water)?|run-?off)"
+ANIMAL_OPERATION = (r"(?:confinements?|barns?|buildings?|facilit(?:y|ies)|feedlots?|operations?|sites?|units?|"
+                    r"farms?|lots?)(?!['’]s?\b)(?!\s+(?:Road|Rd|Lane|Ln|Avenue|Ave|Street|St|Drive|Dr|Trail|Blvd)\b)")
+# "layer" is poultry only directly before a waste word ("layer manure", "layer litter"; "a layer of manure" is none)
+_PHRASE_ALT = dict(_ANIMAL_ALT, poultry=_ANIMAL_ALT["poultry"] + rf"|layers?(?=\s+{ANIMAL_WASTE}\b)")
+_PHRASE_TAIL = rf"(?:(?:\s+{ANIMAL_QUALIFIER}\b){{0,3}}\s+(?P<waste>{ANIMAL_WASTE})\b|\s+(?P<op>{ANIMAL_OPERATION})\b)"
+ANIMAL_PHRASE = {a: re.compile(rf"\b(?:{alt})\b{_PHRASE_TAIL}", re.I) for a, alt in _PHRASE_ALT.items()}
+PHRASE_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _PHRASE_ALT.items()}
+# animal words joined by "and", "or", "&", "/" or a comma before one waste or operation word: "Hog and cattle manure",
+# "swine and dairy manure", "hog/cattle manure" (each animal named, the whole phrase quoted)
+_ANY_ANIMAL = "|".join(_PHRASE_ALT.values())
+ANIMAL_COORD = re.compile(rf"\b(?:{_ANY_ANIMAL})\b(?:\s*(?:/|&|,)\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)"
+                          rf"(?:(?:{_ANY_ANIMAL})\b(?:\s*(?:/|&|,)\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+))*"
+                          rf"\b(?:{_ANY_ANIMAL})\b{_PHRASE_TAIL}", re.I)
+# an operation the clause places as a neighbour, a landmark or a distance from the release is not its source:
+# "near the neighbour's dairy farm", "the neighboring hog confinement", "across the road from a turkey barn", "next to
+# the Smith hog site", "500 feet from a hog barn"
+# a name in the gap is a capitalised word that is not a joining or place word ("the Smith hog site"; in "NEAR THE DAIRY
+# BARN AND HOG BARN" the capital AND is no name)
+_PLACE_GAP = (r"(?:(?:the|a|an|this|that|its|their)\s+)?(?:(?:[\w.-]+(?:'s|’s|s'|s’)|"
+              r"(?-i:(?!(?:AND|OR|NOR|THE|AN?|AT|ON|IN|OF|BY|TO|FROM|NEAR|WITH)\b)[A-Z][\w.-]*)|"
+              r"neighbo(?:u)?ring|adjacent|nearby|other)\s+){0,3}")
+ANIMAL_PLACED = re.compile(rf"(?:\b(?:neighbo(?:u)?r(?:s|'s|’s|s'|s’|ing)?|adjacent(?:\s+to)?|nearby|next\s+to|near|"
+                           rf"across\s+(?:the\s+(?:road|street|highway|field|ditch)\s+)?from|"
+                           rf"(?:north|south|east|west)(?:east|west)?(?:ward)?\s+(?:of|from)|past\s+the|"
+                           rf"(?:down|up)(?:hill|stream|slope)\s+(?:of|from))|"
+                           rf"(?:\d[\d,.]*\s*|\b(?:a|an|one|two|three|half\s+a)\s+(?:(?:quarter|half)\s+)?)"
+                           rf"(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?\s+(?:away\s+)?(?:from|of|to))\s+"
+                           rf"{_PLACE_GAP}$", re.I)
+# an operation joined to one already placed, in the same part, with no verb after it: "near the dairy barn and hog
+# barn" places both
+ANIMAL_JOINED = re.compile(r"\s*(?:,\s*)?(?:(?:and|or|&)\s+)?(?:(?:the|a|an)\s+)?", re.I)
+# the clause denies the operation's part ("was not involved") or the waste ("this was not hog manure")
+ANIMAL_UNINVOLVED = re.compile(r"\b(?:(?:was|were|is|are|has|have)\s*(?:not|n't)|not|never)\s+(?:been\s+)?"
+                               r"(?:involved|the\s+source|responsible|related|associated)\b|\buninvolved\b|"
+                               r"\bunrelated\b", re.I)
+ANIMAL_DENIED = re.compile(r"(?:\bnot|\bnever|n't)\s+(?:[\w-]+\s+){0,2}$", re.I)
 
 # ---------------------------------------------------------------- water reached, by fixed words
 # the kinds of water and their spellings in field notes, kept as the source wrote them in the quoted words
@@ -363,6 +466,81 @@ CLAUSE = re.compile(r"[.;\n]+(?:\s|$)|\n")
 GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+state|wos|water\s*bod(?:y|ies)|"
                            r"waterbod(?:y|ies)|waterways?|water\s*ways)$", re.I)
 
+# ---------------------------------------------------------------- a drain entered, by fixed words (Drain entered)
+# the drains whose entry is a basis to trace the record from its point: a tile intake or inlet, a tile line, a drain
+# tile, an intake, a storm drain or storm sewer (a narrowed CONDUIT: never a road or field ditch, a ravine, a culvert, a
+# dry creek bed or a grassed waterway, and never a tile outlet, where a tile empties)
+DRAIN = (r"(?:(?:(?:field\s+|drainage\s+|surface\s+|open\s+)?tile\s+(?:intakes?|inlets?|lines?|drains?)|"
+         r"drain(?:age)?\s+tiles?|field\s+tiles?|tiles?|(?:surface\s+|field\s+)?intakes?|"
+         r"storm\s+(?:drains?|sewers?|inlets?))\b(?!\s+(?:lines?\s+)?outlets?\b))")
+# the waste went into one: "Manure entered intake" [219712], "ended up in the waterway and tile intake" [218609]
+DRAIN_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_COORD}"
+                         rf"{_ART}(?P<c>{DRAIN})", re.I)
+# the waste found in one: "Manure was found in the tile", "manure observed in the intake" (the water rules' REACH_SEEN)
+DRAIN_SEEN = re.compile(rf"\b(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within)\s+{_ART}"
+                        rf"(?P<c>{DRAIN})", re.I)
+# a drain that is the subject of what follows says where it is, not what the waste entered ("... and an intake was
+# nearby")
+DRAIN_SUBJECT = re.compile(r"^\s*(?:was|were|is|are|located|lies|sits|nearby|present)\b", re.I)
+# a finding after the drain that denies the entry: the water rules' NOT_SEEN, a bare answer "No" ("Manure reached
+# the intake? No.") and "not reached" ("the intake was not reached")
+DRAIN_AFTER = re.compile(rf"{NOT_SEEN.pattern}|^\W*\?\s*(?:no|none)\b|^\W*(?:-|:)\s*(?:no|none)\b|"
+                         r"\b(?:not|never)\s+(?:been\s+)?(?:reached|entered|impacted|affected)\b", re.I)
+_DRAINS = rf"(?:{DRAIN}|drains?\b)"
+# the words that name the waste in a denial (a DRAIN_NONE group x must hold one)
+_WASTE_WORDS = r"manure|litter|slurry|effluent|lagoon|feces|waste\w*|spill\w*|release[sd]?|discharge[sd]?|material"
+DRAIN_WASTE = re.compile(rf"\b(?:{_WASTE_WORDS})\b", re.I)
+# a tile's or a drain's outlet, the whole phrase, masked before any drain is matched (where a tile empties, never an
+# entry): "tile drain outlet", "tile's outlet", "tile line outlet", "field tile outlet", "outlet of the drain tile"
+DRAIN_OUTLET = re.compile(r"\b(?:(?:field|drain(?:age)?|surface|storm)\s+)?(?:tiles?|drains?|sewers?)"
+                          r"(?:\s+(?:lines?|drains?|mains?|tiles?))?(?:['’]s?)?\s+outlets?\b|"
+                          r"\boutlets?\s+(?:of|from)\s+(?:(?:the|a|an)\s+)?(?:(?:field|drain(?:age)?|storm)\s+)?"
+                          r"(?:tiles?|drains?|sewers?)(?:\s+(?:lines?|drains?|mains?|tiles?))?\b", re.I)
+# a later part or the next sentence that withdraws an entry, its subject the entry itself: "but this was not
+# confirmed", "although that could not be verified", "This was not confirmed." (never "but it was not observed in the
+# creek", a finding about another place)
+DRAIN_QUALIFIED = re.compile(r"^\W*(?:this|that|which|it|the\s+(?:entry|report|claim))\s+(?:[\w']+\s+){0,3}?"
+                             r"(?:not|n't|never)\s+(?:been\s+|be\s+)?(?:confirmed|verified|substantiated|established|"
+                             r"observed|seen|documented)\b(?!\s+(?:in|at|on|near|within)\b)|"
+                             r"^\W*(?:this|that|which|it)\s+(?:[\w']+\s+){0,2}?un(?:confirmed|verified|substantiated)\b",
+                             re.I)
+# the auxiliaries, negations and modals after a clause's subject, carried with it to a shared predicate ("Manure has
+# not spilled and entered the intake", "Manure may have overflowed and entered the intake")
+AUX_CHAIN = re.compile(r"(?:(?:has|have|had|did|does|do|was|were|is|are|will|would|shall|should|may|might|could|can|"
+                       r"must|not|never)\b\s*|n't\s*)+", re.I)
+# the plain denials of waste reaching or entering a drain, in any clause; one wins over an entry anywhere on the page
+# (the water rules' STATED_NONE with a drain for the water)
+DRAIN_NONE = [re.compile(p, re.I) for p in (
+    # "No waterbodies or tile intakes impacted" [210370], "No tile intakes were impacted"
+    rf"\bno\s+(?:(?:[\w,]+\s+){{1,2}}(?:or|and|nor)\s+)?(?:other\s+|direct\s+)*{_DRAINS}[^.;\n]{{0,50}}?"
+    r"\b(?:impacted|affected|involved|reached|entered|threatened)\b",
+    # "The sheriff stated no manure made it to the intake" [219270], "No manure entered the ditch and then entered
+    # the tile", "No manure was found in the tile", "no manure observed in the intake" (the words after "no" name the
+    # waste, DRAIN_WASTE: "No fish were found in the tile" denies nothing)
+    rf"\b(?:no|none\s+of)\s+(?P<x>(?:[\w-]+\s+){{0,6}}?)(?:entered|reached|impacted|affected|made\s+(?:it|its\s+way)"
+    rf"\s+(?:in)?to|got\s+(?:in)?to|went\s+(?:in)?to|ran\s+(?:in)?to|flowed\s+(?:in)?to|(?:(?:was|were)\s+)?"
+    rf"(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within))\s+{_ART}{_DRAINS}",
+    # "Manure was not found in the tile", "manure wasn't observed in the intake"
+    rf"(?P<x>\b(?:{_WASTE_WORDS})\b[^.;\n]{{0,40}}?)\b(?:was|were|is|are|has|have|had)\s*(?:not|never|n't)\s+"
+    rf"(?:been\s+)?(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within)\s+{_ART}{_DRAINS}",
+    # "did not reach any surface water or drains" [211772], "was contained before it reached the intake"
+    rf"\b(?:did\s*n[o']?t|does\s*n[o']?t|was\s+not|were\s+not|has\s+not|have\s+not|never|not|before\s+(?:it\s+|in\s+)?)"
+    rf"\s*(?:\w+\s+){{0,2}}?(?:reach|enter|impact|affect|get|go|flow|make\s+it)\w*\b[^.;\n]{{0,25}}?{_DRAINS}",
+    # "the intake was not reached", "Tile intakes were not impacted"
+    rf"{_DRAINS}\s+(?:was|were|has|have|had|is|are)\s+(?:not|never)\s+(?:been\s+)?"
+    r"(?:impacted|affected|reached|entered)\b",
+    # "Manure was stopped short of the intake", "Staff prevented manure from entering the intake"
+    rf"\bstopped\s+short\s+of\s+{_ART}{_DRAINS}",
+    rf"\bprevented\s+(?:[\w-]+\s+){{0,4}}?from\s+(?:entering|reaching|getting\s+(?:in)?to|flowing\s+(?:in)?to|"
+    rf"going\s+(?:in)?to)\s+{_ART}{_DRAINS}",
+)]
+# what is not the waste when it is what entered a drain and no waste is named with it (_mover's water): storm water,
+# rain, runoff that no animal or lot word qualifies ("Storm water entered the intake", "Runoff from the road ...")
+WATER_MOVER = re.compile(r"\b(?:(?:storm|rain|flood|surface)\s*-?\s*waters?|stormwater|rainwater|rain(?:fall)?|"
+                         r"snow\s*melt|waters?|(?P<runoff>run-?off))\b", re.I)
+# runoff that an animal or a lot names is the waste's ("feedlot runoff", "dairy runoff", "hog lot runoff")
+RUNOFF_OF = re.compile(rf"\b(?:{'|'.join(_ANIMAL_ALT.values())}|lots?|yards?|barnyards?|manure)\s+$", re.I)
+
 
 def clauses(text: str) -> list[str]:
     """The sentences of a text: split at a full stop or semicolon followed by a space or the end, and at line breaks
@@ -443,12 +621,28 @@ def _same(a: tuple, b: tuple) -> bool:
     return a[1] == b[1]
 
 
-def _mover(before: str) -> str:
-    """'farm' or 'other': the last material named before the water (rule 4); 'farm' when none is named."""
+def _mover(before: str, water: bool = False) -> str:
+    """'farm' or 'other': the last material named before the water (rule 4); 'farm' when none is named. With water
+    (the drain rule), water that is the clause's subject with no waste named is 'other' too: storm water, rain, runoff
+    that no animal or lot word qualifies (WATER_MOVER: "Storm water entered the intake"; never "The tanker rolled near
+    the water and ..."); a waste or another material named anywhere before decides as rule 4 does."""
     last = None
     for m in MATERIAL_WORD.finditer(before):
         last = "farm" if m.group("farm") else "other"
+    if last is None and water:
+        subject = _subject(before)
+        for m in WATER_MOVER.finditer(subject):
+            if not (m.group("runoff") and RUNOFF_OF.search(subject[:m.start()])):
+                return "other"
     return last or "farm"
+
+
+def _subject(part: str) -> str:
+    """The words of a clause before its first verb (CLAUSE_VERB or a release verb): its subject ("No manure" of "No
+    manure entered the ditch", "Storm water" of "Storm water entered the intake"); the whole part when it has no
+    verb."""
+    m = re.search(rf"{CLAUSE_VERB.pattern}|\b{RELEASE}\b", part, re.I)
+    return part[:m.start()] if m else part
 
 
 def _place_subject(part: str, start: int) -> bool:
@@ -591,10 +785,140 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
     return {"answer": "not stated", "words": None, "waterbody_text": None}
 
 
-def animal_of(material: str | None, party: str | None, facility: str | None) -> tuple[str, str | None]:
-    """(animal, basis) by ANIMAL_WORDS in the material, then the responsible party's name, then the site's name: the
-    first of them that names an animal decides; two animals in it -> mixed; none -> ("not stated", None)."""
-    for label, text in (("the material", material), ("the responsible party", party), ("the site's name", facility)):
+def drain_entered(texts: list[str]) -> str | None:
+    """The clauses of the page's texts (the incident statement, then each staff note) that say the waste entered a
+    drain (DRAIN), quoted, or None: by the rule "Drain entered" of the module docstring. A part that opens with a bare
+    predicate ("and then entered the intake") is read with the subject of the part before it, so its "no" and its
+    mover hold for both. None when any clause plainly denies waste reaching or entering a drain (DRAIN_NONE): the
+    denial wins over an entry elsewhere on the page."""
+    said = []
+    sentences = [c for t in texts for c in clauses(t)]
+    for i, c in enumerate(sentences):
+        subject, ps = "", parts(c)
+        nxt = (parts(sentences[i + 1]) or [""])[0] if i + 1 < len(sentences) else ""
+        for k, p in enumerate(ps):
+            head = re.sub(r"^(?:then|also|eventually|subsequently|later)\s+", "", p, flags=re.I)
+            verb = re.match(rf"\s*(?:{CLAUSE_VERB.pattern}|\b{RELEASE}\b)", head, re.I)
+            q = f"{subject} {p}" if verb and subject else p        # the shared subject carried to a bare predicate
+            if not verb:
+                subject = _subject(p)
+                aux = AUX_CHAIN.match(p[len(subject):])
+                subject += aux.group(0) if aux else ""
+            q = DRAIN_OUTLET.sub("outlet", q)                       # a tile's outlet is never a drain entered
+            if not HEDGE.search(q) and not PURPOSE.search(q):
+                for rx in DRAIN_NONE:
+                    for m in rx.finditer(q):
+                        if "x" not in rx.groupindex or DRAIN_WASTE.search(m.group("x")):
+                            return None
+            if HEDGE.search(q):
+                continue
+            if any(DRAIN_QUALIFIED.search(x) for x in ps[k + 1:] + [nxt]):
+                continue                                            # withdrawn by what follows it
+            for rx in (DRAIN_ENTRY, DRAIN_SEEN):
+                for m in rx.finditer(q):
+                    before = q[:m.start("c")]
+                    if NEGATION.search(before) or PURPOSE.search(before) or _place_subject(q, m.start()):
+                        continue
+                    if rx is DRAIN_SEEN and not (MATERIAL_WORD.search(before) or re.search(r"\bwaste\b", before, re.I)):
+                        continue
+                    if DISTANCE.search(re.sub(rf"{_ART}$", "", before[-40:], flags=re.I)):
+                        continue
+                    if DRAIN_SUBJECT.search(q[m.end("c"):]) or DRAIN_AFTER.search(q[m.end("c"):]):
+                        continue
+                    if _mover(before, water=True) != "farm":
+                        continue
+                    said.append(c)
+    return ". ".join(dict.fromkeys(said)) or None
+
+
+def animal_phrases(text: str | None) -> list[tuple[str, str]]:
+    """[(animal, phrase)] of ANIMAL_PHRASE and ANIMAL_COORD in a text, in order, sentence by sentence (clauses):
+    "liquid swine manure" -> ("swine", "swine manure"); "Hog and cattle manure" -> ("cattle", ...), ("swine", ...),
+    the whole phrase quoted. A phrase that starts inside another's is part of it ("swine feedlot manure" is swine,
+    never cattle too). An operation phrase counts only when the words right before it do not place it as a neighbour,
+    a landmark or a distance (ANIMAL_PLACED), is not joined to one so placed ("near the dairy barn and hog barn",
+    ANIMAL_JOINED) and the rest of its clause (the first of parts) does not deny its part
+    (ANIMAL_UNINVOLVED); a waste phrase counts wherever it stands, unless the words right before it deny it ("this was
+    not hog manure", ANIMAL_DENIED)."""
+    out = []
+    for c in clauses(text):
+        found = [(m.start(), -m.end(), [a], m) for a, rx in ANIMAL_PHRASE.items() for m in rx.finditer(c)]
+        found += [(m.start(), -m.end(), [a for a, rx in PHRASE_WORDS.items() if rx.search(m.group(0))], m)
+                  for m in ANIMAL_COORD.finditer(c)]
+        end, placed = -1, -1
+        for s, neg_e, animals, m in sorted(found, key=lambda x: (x[0], x[1])):
+            if s < end:
+                continue
+            end = -neg_e
+            before = c[:s]
+            if ANIMAL_DENIED.search(before):
+                continue
+            rest = _clause_rest(c, m.end())
+            joined = placed >= 0 and ANIMAL_JOINED.fullmatch(c[placed:s]) and \
+                len(_clause_rest(c, placed)) >= m.end() - placed and \
+                not re.match(rf"\s*(?:{CLAUSE_VERB.pattern}|\b{RELEASE}\b)", rest, re.I)
+            if m.group("op") and (ANIMAL_PLACED.search(before) or joined):
+                placed = m.end()
+                continue
+            if m.group("op") and ANIMAL_UNINVOLVED.search(rest):
+                continue
+            out += [(a, re.sub(r"\s+", " ", m.group(0))) for a in dict.fromkeys(animals)]
+    return out
+
+
+def _clause_rest(sentence: str, pos: int) -> str:
+    """The words after pos to the end of the part (parts) that holds the word before pos."""
+    cur = 0
+    for p in parts(sentence):
+        i = sentence.find(p, cur)
+        if i < 0:
+            continue
+        if i < pos <= i + len(p):
+            return p[pos - i:]
+        cur = i + len(p)
+    return sentence[pos:]
+
+
+def animal_of(material: str | None, party: str | None, facility: str | None,
+              texts: list[str] | None = None) -> tuple[str, str | None]:
+    """(animal, basis) by fixed words, never a model, from four sources in order; the first that names an animal
+    decides, words of two animals in it -> mixed, none -> ("not stated", None):
+      1. the material, by ANIMAL_WORDS ("Poultry litter" -> poultry);
+      2. the page's texts (texts: the incident statement, then each staff note in the page's order), by ANIMAL_PHRASE:
+         an animal word that qualifies the waste or the operation in its clause ("liquid swine manure" [219712],
+         "liquid hog manure" [219133], "confinement cattle manure" [219397], "liquid confinement dairy manure"
+         [219346], "swine manure (nursery)" [218723], "hog confinement" [219092]); "layer manure", "layer litter",
+         "pullet manure" (poultry; "layer" only directly before a waste word); "feedlot runoff", "dairy runoff", "hog
+         lot runoff" (runoff is a waste word for this rule); animal words joined before one waste or operation word
+         ("Hog and cattle manure", "swine and dairy manure", "hog/cattle manure") name each animal, so mixed, the
+         whole phrase quoted; the statement first, then the first note that names one. Counter-examples, no animal
+         from the text: "about 500' from the Turkey River", "Hog Hollow Road", "Dairy Lane", "cattle were seen in the
+         creek", "dead fish", "a layer of manure", "the hog barn's neighbour called" (an operation in the possessive
+         is the neighbour's, not the release's source); an operation the clause places as a neighbour, a landmark or
+         a distance ("Manure spilled near the neighbour's dairy farm", "across the road from a turkey barn", "next to
+         the Smith hog site", "500 feet from a hog barn"; the words neighbour, neighbouring, adjacent, nearby, next to,
+         near, across from, north, south, east or west of, downhill or upstream from, past the; "from the" only after
+         a distance or a direction, so "Manure from the hog barn overflowed" names its source) or whose part the
+         clause denies ("The neighboring hog confinement was not involved"); a waste phrase the clause denies ("this
+         was not hog manure"). A waste phrase counts wherever else it stands ("Hog manure spilled near the neighbour's dairy
+         farm": swine);
+      3. the responsible party's name, by ANIMAL_WORDS ("Wemark Dairy" -> cattle);
+      4. the site's name, by ANIMAL_WORDS ("Iowa Select - Union Sow" -> swine).
+    A statement that names one animal beside a party name that names another: the statement decides (it describes the
+    waste released; a party's name describes the business). texts is optional, so a call with three arguments reads
+    the material and the names only. The basis names the source and quotes its words: 'the material: "Manure"',
+    'the incident statement: "swine manure"', 'a staff note: "hog confinement"'."""
+    material_found = [a for a, rx in ANIMAL_WORDS.items() if material and rx.search(material)]
+    if material_found:
+        return ("mixed" if len(material_found) > 1 else material_found[0]), f'the material: "{material}"'
+    for i, text in enumerate(texts or []):
+        found = animal_phrases(text)
+        if found:
+            animals = list(dict.fromkeys(a for a, _ in found))
+            quoted = ", ".join(f'"{w}"' for w in dict.fromkeys(w for _, w in found))
+            label = "the incident statement" if i == 0 else "a staff note"
+            return ("mixed" if len(animals) > 1 else animals[0]), f"{label}: {quoted}"
+    for label, text in (("the responsible party", party), ("the site's name", facility)):
         if not text:
             continue
         found = [a for a, rx in ANIMAL_WORDS.items() if rx.search(text)]
@@ -729,6 +1053,24 @@ def _num(v: str | None) -> float | None:
     return float(v) if v not in (None, "") and re.fullmatch(r"-?\d+(?:\.\d+)?", v.strip()) else None
 
 
+# the site header's mark beside the site's name and address: the field office ("FO 2"), or "Out of State" for a site
+# outside Iowa ("Double H Ag Services - 434468821, 11628 320th Ave Coalville, MN", Out of State [219712])
+SITE_MARK = re.compile(r'class="[^"]*\bcard-title\b[^"]*\btext-end\b[^"]*"[^>]*>\s*<h4\b[^>]*>(.*?)</h4>',
+                       re.S | re.I)
+
+
+def site_fields(site: str) -> dict:
+    """The site block's fields as the page gives them: name, address, city, county, the state (the StateID select:
+    "MN" for a Minnesota hauler's site, whose city and county the form may still hold from Iowa's lists) and
+    out_of_state True when the site header prints "Out of State" (absent otherwise)."""
+    out = {"name": _in(site, "Name") or None, "address": _in(site, "Address") or None,
+           "city": _sel(site, "CityID"), "county": _sel(site, "CountyID"), "state": _sel(site, "StateID")}
+    mark = SITE_MARK.search(site)
+    if mark and F._clean(mark.group(1)).lower() == "out of state":
+        out["out_of_state"] = True
+    return out
+
+
 def parse_spill(page: str) -> dict:
     """A spill page's fields as the field office entered them; ValueError when the page is not a spill record or its
     form is incomplete. The site block (the facility the spill is tied to) precedes the spill's own form."""
@@ -757,8 +1099,8 @@ def parse_spill(page: str) -> dict:
     return {
         "spill_id": _in(seg, "SpillID"), "spill_number": _in(seg, "SpillNumber"),
         "staff_action_id": _in(seg, "StaffActionID"), "st_fac_id": _in(seg, "StFacID") or None,
-        "site": {"name": _in(site, "Name") or None, "address": _in(site, "Address") or None,
-                 "city": _sel(site, "CityID"), "county": _sel(site, "CountyID")} if _in(site, "StFacID") else None,
+        "site": site_fields(site) if _in(site, "StFacID") else None,
+        "site_mark": (F._clean(mark.group(1)) or None) if (mark := SITE_MARK.search(site)) else None,
         "location": {"address": _in(seg, "SpillLocation.Address") or None,
                      "township": _in(seg, "SpillLocation.TownshipName") or None,
                      "zip": _in(seg, "SpillLocation.Zip") or None,
@@ -802,7 +1144,12 @@ def parse_spill(page: str) -> dict:
 
 def check_against(fields: dict, prev: dict | None) -> None:
     """ValueError when a read carries a date or clock it cannot read, or a re-read would lose a readable one, its
-    manure or poultry litter line, or staff notes the earlier read had."""
+    manure or poultry litter line, staff notes, the incident statement or the site block the earlier read had."""
+    if prev and (prev.get("statement") or "").strip() and not (fields.get("statement") or "").strip():
+        raise ValueError("the re-read has no incident statement where the earlier read had one: the earlier fields "
+                         "are kept")
+    if prev and prev.get("site") and not fields.get("site"):
+        raise ValueError("the re-read has no site where the earlier read had one: the earlier fields are kept")
     if prev and farm_lines(prev.get("materials") or []) and not farm_lines(fields.get("materials") or []):
         raise ValueError("the re-read has no manure or poultry litter line where the earlier read had one: the earlier "
                          "fields are kept")
@@ -819,6 +1166,30 @@ def check_against(fields: dict, prev: dict | None) -> None:
             raise ValueError(f"unreadable {t}: a malformed read, the earlier fields are kept")
         if prev and F._clock(prev.get(t)) and not clock:
             raise ValueError(f"{t} emptied where the earlier read had one: the earlier fields are kept")
+
+
+SITE_CONTROLS = {"name": "Name", "address": "Address", "city": "CityID", "county": "CountyID", "state": "StateID"}
+
+
+def keep_saved_site(fields: dict, prev: dict | None) -> None:
+    """A re-read never loses the site's saved values: each site control (name, address, city, county, state) that
+    comes back empty, missing or unreadable where the earlier read had a value keeps the earlier value, and an
+    unreadable header mark (site_mark None) keeps the earlier out_of_state. Each kept value is listed with its reason
+    in fields["kept_fields"]. A control that reads a new value is taken (a corrected city)."""
+    old, new = (prev or {}).get("site") or {}, fields.get("site")
+    if not old or not new:
+        return
+    kept = {}
+    for key, control in SITE_CONTROLS.items():
+        if old.get(key) and not new.get(key):
+            new[key] = old[key]
+            kept[f"site.{key}"] = (f"the re-read's {control} control was empty, missing or unreadable: the earlier "
+                                   "read's value is kept")
+    if old.get("out_of_state") and not new.get("out_of_state") and not fields.get("site_mark"):
+        new["out_of_state"] = True
+        kept["site.out_of_state"] = "the re-read's site header mark could not be read: the earlier read's mark is kept"
+    if kept:
+        fields["kept_fields"] = kept
 
 
 # ---------------------------------------------------------------- the record
@@ -861,13 +1232,16 @@ def make_record(f: dict, row: dict, at: str) -> dict | None:
     site = f.get("site") or {}
     facility = site.get("name")
     names = "; ".join(dict.fromkeys(m.get("name") for m in lines if m.get("name")))
-    animal, basis = animal_of(names, party, facility)
+    animal, basis = animal_of(names, party, facility, texts)
     farm = {"record_kind": "agency_record", "material_as_written": names, "animal": animal,
             "water_reached": w["answer"], "fish_kill": bool(f.get("fish_kill"))}
     if basis:
         farm["animal_basis"] = basis
     if w.get("words"):
         farm["water_reached_words"] = w["words"]
+    drain = drain_entered(texts) if w["answer"] != "no" else None
+    if drain:
+        farm["drain_entered_words"] = drain
     if given:
         farm["quantity_as_written"] = "; ".join(" ".join(x for x in (m.get("quantity"), u) if x) for _, u, m in given)
     if f.get("statement"):
@@ -946,10 +1320,11 @@ def _days_before(day: str | None, at: str) -> float:
 def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
     """[staffActionId], at most budget, from four queues: failed re-reads past their backoff (the longest waiting
     first; at most RETRY_SHARE of the budget), unread spills received in the last NEW_DAYS days (newest first), open
-    or changed spills due a re-read (the longest unread first), and the unread history from BACKFILL_FROM (newest
-    first; kept at least BACKLOG_SHARE; unread pages that keep failing come last, once a week). Slots a queue leaves
-    unused go to the others in the same order."""
-    retry, new, due, old, slow = [], [], [], [], []
+    or changed spills due a re-read (the longest unread first), and the backlog (kept at least BACKLOG_SHARE): spills
+    saved under an older FIELDS_VERSION (the longest unread first), then the unread history from BACKFILL_FROM (newest
+    first), then unread pages that keep failing (last, once a week). Slots a queue leaves unused go to the others in
+    the same order."""
+    retry, new, due, old, stale, slow = [], [], [], [], [], []
     for sid, r in (state.get("spills") or {}).items():
         if r.get("not_reread") and r.get("read_at"):
             continue
@@ -970,12 +1345,17 @@ def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
             (new if _days_before(received, at) <= NEW_DAYS else old).append((received, sid))
         elif r.get("changed") or (r.get("closed") != "Closed" and F._hours_since(r["read_at"], at) >= REREAD_H):
             due.append((r["read_at"], sid))
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            stale.append((r["read_at"], sid))       # saved under an older FIELDS_VERSION: read once more
     retry.sort()
     new.sort(reverse=True)
     due.sort()
     old.sort(reverse=True)
+    stale.sort()
     slow.sort()
-    old += slow                 # the unread pages that keep failing: tried again last, once a week
+    # the backlog: the spills saved under an older FIELDS_VERSION (the longest unread first), then the unread history
+    # (newest first), then the unread pages that keep failing (tried again last, once a week)
+    old = stale + old + slow
     budget = max(budget, 0)
     retry_cap = max(1, int(budget * RETRY_SHARE)) if budget else 0
     backlog_min = min(len(old), max(1, int(budget * BACKLOG_SHARE)) if budget >= 2 else 0)
@@ -991,9 +1371,25 @@ def spills_to_read(state: dict, at: str, budget: int) -> list[str]:
     return [sid for _, sid in picked][:budget]
 
 
-def page_budget() -> int:
-    """Spill pages this run: PAGE_BUDGET, whatever the queue holds."""
-    return PAGE_BUDGET
+def backlog_left(state: dict | None, at: str | None) -> bool:
+    """Whether the backlog remains: a spill received from BACKFILL_FROM and more than NEW_DAYS days before `at` that
+    has never been read (an unread page that keeps failing aside), or a spill saved under an older FIELDS_VERSION."""
+    for r in ((state or {}).get("spills") or {}).values():
+        if r.get("unread_failing") or (r.get("not_reread") and r.get("read_at")):
+            continue
+        received = (r.get("row") or {}).get("received") or ""
+        if not r.get("read_at"):
+            if (not received or received >= BACKFILL_FROM) and (at is None or _days_before(received, at) > NEW_DAYS):
+                return True
+        elif r.get("fields") and (r.get("fields_version") or 1) < FIELDS_VERSION:
+            return True
+    return False
+
+
+def page_budget(state: dict | None = None, at: str | None = None) -> int:
+    """Spill pages this run: HISTORY_BUDGET while the backlog remains (backlog_left), else PAGE_BUDGET, whatever the
+    queue holds. New and open spills come first either way (spills_to_read)."""
+    return HISTORY_BUDGET if backlog_left(state, at) else PAGE_BUDGET
 
 
 def check_listing_size(state: dict, rows: list[dict], since_day: str | None, materials: set) -> None:
@@ -1158,7 +1554,8 @@ def main(argv=None, session=None) -> int:
     if listed_ok:
         state.setdefault("listing", {})["full_at" if whole else "short_at"] = at
     budget_arg = _arg(argv, "--budget")
-    budget = min(int(budget_arg), PAGE_BUDGET) if budget_arg else page_budget()
+    cap = page_budget(state, at)
+    budget = min(int(budget_arg), cap) if budget_arg else cap
     if offline:
         todo = [sid for sid in spill_files if sid in state.get("spills", {})]
     else:
@@ -1178,6 +1575,7 @@ def main(argv=None, session=None) -> int:
             if fields.get("staff_action_id") not in (None, "", sid):
                 raise ValueError(f"the page is spill {fields.get('staff_action_id')}, not {sid}")
             check_against(fields, r.get("fields"))
+            keep_saved_site(fields, r.get("fields"))
             r.update(fields=fields, read_at=at, closed=fields["closed"], fields_version=FIELDS_VERSION)
             note_success(r)
             saved.append({"staff_action_id": sid, **fields})

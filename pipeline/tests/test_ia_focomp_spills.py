@@ -2,11 +2,13 @@
 releases. The pages in fixtures/ia_focomp_spills/ are real reads of programs.iowadnr.gov (2026-12-21), kept whole but
 for the form's anti-forgery token, replaced in each by the fixed value DUMMY-FORM-TOKEN-FOR-TESTS: the spill search
 page, the search answers for Manure (received in 2026) and Poultry litter (all years, and the empty answer for 2026),
-and seven spill pages (the medium Surface Water, a narrative that denies any water, a named creek, two materials, an
-open spill, a fish kill, an anonymous report). Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
+and eight spill pages (the medium Surface Water, a narrative that denies any water, a named creek, two materials, an
+open spill, a fish kill, an anonymous report, a site out of state whose manure entered an intake), with dummy
+telephone numbers and e-mail addresses. Run from pipeline/: python -m pytest tests/test_ia_focomp_spills.py -q
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
@@ -23,7 +25,7 @@ from ingest import ia_dnr_focomp_spills as S  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures" / "ia_focomp_spills"
 AT = "2026-12-21T15:00:00Z"
 GET_PAGE = S.get_page          # the real getter, for the request count (the network is refused in every test)
-SPILLS = ("212039", "210370", "219092", "193853", "219194", "209322", "218352")
+SPILLS = ("212039", "210370", "219092", "193853", "219194", "209322", "218352", "219712")
 
 
 def page(sid: str) -> str:
@@ -79,7 +81,7 @@ def test_a_named_creek_is_the_water_and_the_clause_is_quoted():
                                                 "amount entered into the Unnamed Tributary to Roberts Creek")
     assert r["started_at"] == "2026-11-10T08:00:00-06:00" and r["reported_at"] == "2026-11-10T11:15:00-06:00"
     assert r["time_precision"] == "minute" and r["raw"]["time_zone"] == "America/Chicago"
-    assert r["farm"]["animal"] == "not stated" and "animal_basis" not in r["farm"]
+    assert r["farm"]["animal"] == "swine"          # "hog confinement" in the statement
     assert r["source_url"] == "https://programs.iowadnr.gov/focomp/Detail/Spill?staffActionId=219092&stFacID=" + \
         r["raw"]["st_fac_id"]
 
@@ -268,6 +270,401 @@ def test_the_animal_by_fixed_words_in_the_material_party_and_site():
     assert S.animal_of("Manure", "Swanson Customs", None) == ("not stated", None)
 
 
+@pytest.mark.parametrize("statement, animal, basis", [
+    # the live statements that printed "Animal: not stated" (staffActionId in the comment)
+    ("Rolled semi hauling liquid swine manure into road ditch.", "swine",
+     'the incident statement: "swine manure"'),                                                    # 219712
+    ("While hauling liquid hog manure, the driver of the tanker lost control.", "swine",
+     'the incident statement: "hog manure"'),                                                      # 219133
+    ("Approximately 4,000 gallons of confinement cattle manure released into the road ditch.", "cattle",
+     'the incident statement: "cattle manure"'),                                                   # 219397
+    ("approximately 1,500 gallons of liquid confinement dairy manure was discharged", "cattle",
+     'the incident statement: "dairy manure"'),                                                    # 219346
+    ("approximately 4,000 gallons of swine manure (nursery) was pumped out", "swine",
+     'the incident statement: "swine manure"'),                                                    # 218723
+    ("During land application activities at Landsgard Brothers (68531) hog confinement a manure release occurred.",
+     "swine", 'the incident statement: "hog confinement"'),                                        # 219092
+    ("A tanker of dairy finishing lagoon manure tipped", "cattle",
+     'the incident statement: "dairy finishing lagoon manure"'),                                   # three qualifiers
+    ("Liquid swine manure and dairy manure were spilled.", "mixed",
+     'the incident statement: "swine manure", "dairy manure"'),                                    # two animals
+    ("Swine feedlot manure entered the ditch.", "swine", 'the incident statement: "Swine feedlot manure"'),
+    # counter-examples: no animal from the statement
+    ("Manure stopped approximately 500' from the Turkey River.", "not stated", None),
+    ("Manure spilled on Hog Hollow Road near the bridge.", "not stated", None),
+    ("The tanker overturned on Dairy Lane.", "not stated", None),
+    ("Pumper Dan Farmer reported the spill; John Bull was driving.", "not stated", None),
+    ("Cattle were seen in the creek below the spill.", "not stated", None),
+    ("Dead fish were found in the creek.", "not stated", None),
+    ("The hog barn's neighbour called to report manure on the road.", "not stated", None),
+    ("Manure spilled at the corner of Pork Farm Road and 120th St.", "not stated", None),
+    ("A tanker of swine, liquid manure and diesel", "not stated", None),                       # another clause part
+    ("The swine liquid solid dry confinement manure", "not stated", None),                     # four words between
+])
+def test_the_animal_from_a_phrase_of_the_incident_statement(statement, animal, basis):
+    assert S.animal_of("Manure", None, None, [statement]) == (animal, basis)
+
+
+@pytest.mark.parametrize("statement, animal, basis", [
+    # a neighbour's or an uninvolved operation names no animal
+    ("Manure spilled near the neighbour's dairy farm.", "not stated", None),
+    ("Manure spilled near the neighbor's dairy farm.", "not stated", None),
+    ("The neighboring hog confinement was not involved.", "not stated", None),
+    ("The hog confinement was not involved.", "not stated", None),
+    ("Manure spilled across the road from a turkey barn.", "not stated", None),
+    ("The tanker tipped next to the Smith hog site.", "not stated", None),
+    ("Manure spilled 500 feet from a hog barn.", "not stated", None),
+    ("Manure ran onto the road north of the dairy barn.", "not stated", None),
+    ("The tanker tipped past the Jones dairy farm.", "not stated", None),
+    ("Manure pooled on the adjacent hog site.", "not stated", None),
+    # the operation the release came from still counts
+    ("Manure spilled from the tanker at the hog barn.", "swine", 'the incident statement: "hog barn"'),
+    ("A pump failed at the dairy farm.", "cattle", 'the incident statement: "dairy farm"'),
+    # "from the" names the source; only a distance or a direction before it makes the operation a landmark
+    ("Manure from the hog barn overflowed.", "swine", 'the incident statement: "hog barn"'),
+    ("Runoff from the dairy lot reached the ditch.", "cattle", 'the incident statement: "dairy lot"'),
+    ("Manure from the turkey building spilled.", "poultry", 'the incident statement: "turkey building"'),
+    ("Manure spilled 200 feet from the hog barn.", "not stated", None),
+    ("Manure spilled a quarter mile from the dairy barn.", "not stated", None),
+    ("Manure spilled half a mile from the dairy farm.", "not stated", None),
+    ("Manure spilled north of the hog site.", "not stated", None),
+    ("Manure pooled downhill from the hog site.", "not stated", None),
+    # a placement word covers the operations joined to the one it places, whatever the capitals
+    ("Manure spilled near the dairy barn and hog barn.", "not stated", None),
+    ("MANURE SPILLED NEAR THE DAIRY BARN AND HOG BARN.", "not stated", None),
+    ("Manure spilled near the Dairy Barn and Hog Barn.", "not stated", None),
+    ("Manure spilled near the dairy barn, hog barn and turkey barn.", "not stated", None),
+    ("Manure spilled near the dairy barn, and the hog barn overflowed.", "swine", 'the incident statement: "hog barn"'),
+    ("MANURE SPILLED NEAR THE DAIRY BARN, AND THE HOG BARN OVERFLOWED.", "swine",
+     'the incident statement: "HOG BARN"'),
+    ("THE TANKER TIPPED NEXT TO THE SMITH HOG SITE.", "not stated", None),
+    ("The hog barn's pit overflowed and the neighbouring dairy farm was not involved.", "not stated", None),
+    ("Manure came out of the hog barn, and the neighboring dairy farm was not involved.", "swine",
+     'the incident statement: "hog barn"'),
+    # a waste phrase counts wherever it stands, unless the clause denies it
+    ("Hog manure spilled near the neighbour's dairy farm.", "swine", 'the incident statement: "Hog manure"'),
+    ("This was not hog manure.", "not stated", None),
+    ("It was not hog manure but dairy manure.", "cattle", 'the incident statement: "dairy manure"'),
+    # coordinated animals, layers, runoff
+    ("Hog and cattle manure spilled.", "mixed", 'the incident statement: "Hog and cattle manure"'),
+    ("swine and dairy manure", "mixed", 'the incident statement: "swine and dairy manure"'),
+    ("hog/cattle manure", "mixed", 'the incident statement: "hog/cattle manure"'),
+    ("hog and swine manure", "swine", 'the incident statement: "hog and swine manure"'),
+    ("layer manure", "poultry", 'the incident statement: "layer manure"'),
+    ("dry layer litter was spread", "poultry", 'the incident statement: "layer litter"'),
+    ("pullet manure", "poultry", 'the incident statement: "pullet manure"'),
+    ("A layer of manure covered the road.", "not stated", None),
+    ("feedlot runoff reached the ditch", "cattle", 'the incident statement: "feedlot runoff"'),
+    ("dairy runoff", "cattle", 'the incident statement: "dairy runoff"'),
+    ("hog lot runoff", "swine", 'the incident statement: "hog lot runoff"'),
+    ("Runoff from the road carried manure.", "not stated", None),
+])
+def test_the_animal_rule_neighbours_coordination_layers_and_runoff(statement, animal, basis):
+    assert S.animal_of("Manure", None, None, [statement]) == (animal, basis)
+
+
+def test_the_statement_comes_after_the_material_and_before_the_names():
+    # the statement names one animal and the party's name another: the statement decides
+    assert S.animal_of("Manure", "Wemark Dairy", "Example Site", ["liquid hog manure spilled"]) == \
+        ("swine", 'the incident statement: "hog manure"')
+    # the material decides over the statement
+    assert S.animal_of("Poultry litter", None, None, ["liquid hog manure"]) == \
+        ("poultry", 'the material: "Poultry litter"')
+    # a statement with no phrase: a staff note, then the names, as before
+    assert S.animal_of("Manure", None, None, ["Manure spilled.", "The cattle feedlot was inspected."]) == \
+        ("cattle", 'a staff note: "cattle feedlot"')
+    assert S.animal_of("Manure", "Wemark Dairy", None, ["Cattle were seen in the creek."]) == \
+        ("cattle", 'the responsible party: "Wemark Dairy"')
+    # the statement decides over a later note naming another animal
+    assert S.animal_of("Manure", None, None, ["hog manure", "dairy manure"])[0] == "swine"
+    # the call with three arguments (another reader imports it) reads the material and the names only
+    assert S.animal_of("Manure", None, None) == ("not stated", None)
+
+
+def test_a_saved_page_takes_its_animal_from_the_statement():
+    r = rec("219092")      # "... Landsgard Brothers (68531) hog confinement a manure release occurred ..."
+    assert (r["farm"]["animal"], r["farm"]["animal_basis"]) == ("swine", 'the incident statement: "hog confinement"')
+
+
+def test_the_sites_state_and_its_out_of_state_mark_as_the_page_gives_them():
+    # "Double H Ag Services - 434468821, 11628 320th Ave, Coalville, MN, Out of State"
+    site = rec("219712")["raw"]["site"]
+    assert site == {"name": "Double H Ag Services", "address": "11628 320th Ave", "city": "Coalville",
+                    "county": "Madison", "state": "MN", "out_of_state": True}
+    iowa = rec("212039")["raw"]["site"]
+    assert iowa["state"] == "IA" and "out_of_state" not in iowa and iowa["city"] == "Story City"
+    road = S.parse_spill(page("193853"))["site"]          # "Road Ditch", Out of State, no state chosen
+    assert road["state"] is None and road["out_of_state"] is True
+    assert rec("219712")["raw"]["responsible"]["state"] == "MN"      # the party's state, kept as before
+
+
+def test_a_re_read_keeps_a_saved_statement_and_site():
+    saved = S.parse_spill(page("219712"))
+    with pytest.raises(ValueError, match="incident statement"):
+        S.check_against(dict(saved, statement=None), saved)
+    with pytest.raises(ValueError, match="no site"):
+        S.check_against(dict(saved, site=None), saved)
+    S.check_against(saved, dict(saved, site=None, statement=None))        # gaining one is a read
+
+
+def _site_page(sid: str, edit) -> str:
+    text = page(sid)
+    i = text.rfind("<input", 0, text.find('name="SpillID"'))
+    return edit(text[:i]) + text[i:]
+
+
+def test_a_re_read_with_no_state_select_keeps_the_saved_state():
+    saved = S.parse_spill(page("219712"))
+    for edit in (lambda s: re.sub(r'<select\b[^>]*\bname="StateID".*?</select>', "", s, flags=re.S),       # missing
+                 lambda s: re.sub(r'(<select\b[^>]*\bname="StateID"[^>]*>).*?(</select>)', r"\1\2", s,
+                                  flags=re.S),                                                              # no options
+                 lambda s: re.sub(r'(<select\b[^>]*\bname="StateID"[^>]*>.*?)\bselected="selected"\s*', r"\1", s,
+                                  flags=re.S)):                                                             # none chosen
+        f = S.parse_spill(_site_page("219712", edit))
+        assert f["site"]["state"] is None
+        S.check_against(f, saved)
+        S.keep_saved_site(f, saved)
+        assert f["site"]["state"] == "MN" and "StateID" in f["kept_fields"]["site.state"]
+
+
+def test_a_re_read_whose_header_mark_cannot_be_read_keeps_out_of_state():
+    saved = S.parse_spill(page("219712"))
+    f = S.parse_spill(_site_page("219712", lambda s: S.SITE_MARK.sub("", s)))
+    assert f["site_mark"] is None and "out_of_state" not in f["site"]
+    S.keep_saved_site(f, saved)
+    assert f["site"]["out_of_state"] is True and "header mark" in f["kept_fields"]["site.out_of_state"]
+    # a mark that reads and says otherwise is taken: the site is no longer marked out of state
+    f = S.parse_spill(_site_page("219712", lambda s: s.replace(">Out of State<", ">FO 2<")))
+    assert f["site_mark"] == "FO 2"
+    S.keep_saved_site(f, saved)
+    assert "out_of_state" not in f["site"] and "kept_fields" not in f
+
+
+def test_a_re_read_keeps_each_emptied_site_control_and_takes_a_changed_one():
+    saved = S.parse_spill(page("212039"))
+    assert saved["site"]["city"] == "Story City"
+
+    def emptied(s):
+        s = re.sub(r'(<input\b[^>]*\bname="Name"[^>]*\bvalue=")[^"]*"', r'\1"', s)
+        s = re.sub(r'(<input\b[^>]*\bname="Address"[^>]*\bvalue=")[^"]*"', r'\1"', s)
+        for sel in ("CityID", "CountyID", "StateID"):
+            s = re.sub(rf'(<select\b[^>]*\bname="{sel}"[^>]*>.*?)\bselected="selected"\s*', r"\1", s, flags=re.S)
+        return s
+    f = S.parse_spill(_site_page("212039", emptied))
+    assert all(f["site"][k] is None for k in ("name", "address", "city", "county", "state"))
+    S.keep_saved_site(f, saved)
+    assert {k: f["site"][k] for k in S.SITE_CONTROLS} == {k: saved["site"][k] for k in S.SITE_CONTROLS}
+    assert sorted(f["kept_fields"]) == ["site.address", "site.city", "site.county", "site.name", "site.state"]
+    # a page that reads fully and really changed a value is taken: the City select's chosen option moved in the HTML
+
+    def moved(s):
+        s = re.sub(r'(<select\b[^>]*\bname="CityID"[^>]*>.*?)\bselected="selected"\s*', r"\1", s, flags=re.S)
+        return s.replace('<option value="5273">Ellsworth</option>', '<option selected="selected" value="5273">Ellsworth'
+                         '</option>', 1)
+    f = S.parse_spill(_site_page("212039", moved))
+    assert f["site"]["city"] == "Ellsworth"
+    S.check_against(f, saved)
+    S.keep_saved_site(f, saved)
+    assert f["site"]["city"] == "Ellsworth" and f["site"]["county"] == "Hamilton" and "kept_fields" not in f
+
+
+def test_a_run_whose_re_read_drops_the_state_keeps_the_saved_state(tmp_path):
+    run(tmp_path, "219712")
+    broken = _site_page("219712", lambda s: re.sub(r'<select\b[^>]*\bname="StateID".*?</select>', "", s, flags=re.S))
+    (tmp_path / "spill-219712-broken.html").write_text(broken, encoding="utf-8")
+    code, out, st = run(tmp_path, extra=["--spill-file", f"219712={tmp_path / 'spill-219712-broken.html'}"])
+    assert code == 0 and st["spills"]["219712"]["read_at"] == AT
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert rec_["raw"]["site"]["state"] == "MN" and rec_["raw"]["site"]["out_of_state"] is True
+    assert "site.state" in st["spills"]["219712"]["fields"]["kept_fields"]
+
+
+def test_a_spill_saved_under_an_older_fields_version_is_read_once_more_in_the_backlog():
+    assert S.FIELDS_VERSION == 2
+    st = _state(5)
+    old = {"row": {"received": "2026-06-01"}, "read_at": "2026-12-21T10:00:00Z", "closed": "Closed", "fields": {"x": 1}}
+    st["spills"]["800001"] = dict(old, fields_version=1)
+    st["spills"]["800002"] = dict(old, read_at="2026-12-20T10:00:00Z")               # no version: version 1
+    st["spills"]["800003"] = dict(old, fields_version=S.FIELDS_VERSION)              # current: never
+    todo = S.spills_to_read(st, AT, 40)
+    hist = [str(100000 + i) for i in range(4, -1, -1)]
+    # after retry, new and due: the older-version spills (the longest unread first), then the history
+    assert todo[5:] == ["800002", "800001"] + hist and "800003" not in todo
+    assert S.spills_to_read(st, AT, 6)[-1] == "800002"                     # the backlog's share goes to them first
+
+
+def test_an_older_saved_read_gains_the_sites_state_on_its_re_read(tmp_path):
+    run(tmp_path, "219712")
+    st = json.loads((tmp_path / "state.json").read_text())
+    r = st["spills"]["219712"]
+    r["fields"]["site"] = {k: v for k, v in r["fields"]["site"].items() if k not in ("state", "out_of_state")}
+    r["fields_version"] = 1
+    (tmp_path / "state.json").write_text(json.dumps(st))
+    code, out, st = run(tmp_path)
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert "state" not in rec_["raw"]["site"]                               # kept as saved until read again
+    assert "219712" in S.spills_to_read(st, AT, 30)
+    code, out, st = run(tmp_path, "219712")
+    rec_ = next(x for x in out["records"] if x["source_record_id"] == "219712")
+    assert rec_["raw"]["site"]["state"] == "MN" and st["spills"]["219712"]["fields_version"] == S.FIELDS_VERSION
+
+
+# ---------------------------------------------------------------- a drain entered
+
+@pytest.mark.parametrize("text, words", [
+    ("Rolled semi hauling liquid swine manure into road ditch.  Manure entered intake.", "Manure entered intake"),
+    ("The manure headed east down hill and ended up in the waterway and tile intake.",                     # 218609
+     "The manure headed east down hill and ended up in the waterway and tile intake"),
+    ("Some manure went down the storm drain.", "Some manure went down the storm drain"),
+    ("Manure ran into a tile line.", "Manure ran into a tile line"),
+    ("Manure flowed into the storm sewer on Main Street.", "Manure flowed into the storm sewer on Main Street"),
+    ("Manure entered a drain tile.", "Manure entered a drain tile"),
+    ("No fish kill was observed and manure entered the intake.",
+     "No fish kill was observed and manure entered the intake"),
+    # counter-examples: never set
+    ("No tile intakes in the area and no waters of the state impacted.", None),                            # 219133
+    ("Manure was spilled to the road and shoulder but did not reach any surface water or drains.", None),  # 211772
+    ("A tile intake is located about 150 yards away from the tanker. The sheriff stated no manure made it to the "
+     "intake though.", None),                                                                              # 219270
+    ("It was reported an estimated 10 gallons may have entered the intake.", None),                        # 209322
+    ("The intake was plugged before manure reached it.", None),
+    ("Staff placed bales to keep it out of the intake.", None),
+    ("Manure flowed to within 50 feet of an intake.", None),
+    ("The applicator built a berm around the downgradient tile intake.", None),                            # 213088
+    ("Manure spilled in the ditch and an intake was nearby.", None),
+    ("Diesel entered the intake.", None),
+    ("Manure entered the road ditch.", None),
+    ("Manure ran down the road ditch, through a culvert and into a ravine.", None),
+    ("Manure ran into the ditch and to a tile outlet.", None),
+    ("Manure entered the grassed waterway and a dry creek bed.", None),
+    ("Manure entered the intake. No tile intakes were impacted.", None),       # a denial anywhere on the page
+])
+def test_a_drain_entered_by_the_sources_words(text, words):
+    assert S.drain_entered([text]) == words
+
+
+@pytest.mark.parametrize("text, words", [
+    # a negation covers the drain entries of its own clause, shared predicates included
+    ("No manure entered the ditch and then entered the tile.", None),
+    ("No manure entered the ditch and entered the tile.", None),
+    ("Manure spilled and then entered the intake.", "Manure spilled and then entered the intake"),
+    # a denial of something else leaves a confirmed entry elsewhere standing
+    ("No fish were seen near the intake. Manure entered the tile intake.", "Manure entered the tile intake"),
+    ("No fish kill was observed. Manure entered the intake.", "Manure entered the intake"),
+    # a denial after the drain denies it
+    ("Manure entered the intake: not confirmed.", None),
+    ("Manure flowed toward the intake; the intake was not reached.", None),
+    ("The intake was not reached.", None),
+    ("Manure reached the intake? No.", None),
+    ("Manure entered the intake, not observed in the tile line.", None),
+    # a plain denial of waste reaching or entering a drain wins over an entry anywhere on the page
+    ("No waterbodies or tile intakes impacted. Manure entered the intake.", None),
+    ("Manure entered the intake. The sheriff stated no manure made it to the intake.", None),
+    ("Manure entered the intake. Manure did not reach any surface water or drains.", None),
+    ("Manure entered the tile. Tile intakes were not impacted.", None),
+    # the mover must be the waste; the subject carries across "and then"
+    ("Storm water entered the intake.", None),
+    ("Rain water ran into the tile.", None),
+    ("Runoff from the road entered the intake.", None),
+    ("Diesel entered the ditch and then entered the intake.", None),
+    ("Fuel ran into the tile line.", None),
+    ("Milk entered the intake.", None),
+    ("Silage leachate entered the intake.", None),
+    ("Feedlot runoff entered the intake.", "Feedlot runoff entered the intake"),
+    ("Manure mixed with rain water ran into the tile.", "Manure mixed with rain water ran into the tile"),
+    ("The tanker rolled near the water and spilled into the intake.",
+     "The tanker rolled near the water and spilled into the intake"),
+    ("The spill entered the intake.", "The spill entered the intake"),
+    # a tile's outlet is never an entry basis, for every tile word
+    ("Manure entered the field tile outlet.", None),
+    ("Manure entered the drain tile outlet.", None),
+    ("Manure entered the tile line outlet.", None),
+    ("Manure entered the outlet of the tile.", None),
+    ("Manure flowed to the outlet of the tile.", None),
+    ("Manure ran to the tile outlet.", None),
+    ("Manure entered the tile line.", "Manure entered the tile line"),
+    # the waste found in a drain is in it, under the same checks
+    ("Manure was found in the tile.", "Manure was found in the tile"),
+    ("manure observed in the intake", "manure observed in the intake"),
+    ("Manure present in the tile line.", "Manure present in the tile line"),
+    ("No manure was found in the tile.", None),
+    ("Manure entered the tile. No manure was found in the tile.", None),
+    ("Manure may have been found in the tile.", None),
+    ("Dead fish were found in the tile.", None),
+    ("Diesel was found in the intake.", None),
+    ("Staff checked to keep manure found in the ditch out of the intake.", None),
+])
+def test_the_drain_rule_scope_mover_outlet_and_presence(text, words):
+    assert S.drain_entered([text]) == words
+
+
+@pytest.mark.parametrize("texts, words", [
+    # a negation or a modal travels with the subject across coordinated predicates
+    (["Manure has not spilled and entered the intake."], None),
+    (["Manure did not leave the field and enter the tile."], None),
+    (["Manure was not spilled and then entered the tile."], None),
+    (["Manure may have overflowed and entered the intake."], None),
+    (["Manure has spilled and entered the intake."], "Manure has spilled and entered the intake"),
+    (["Manure spilled and entered the intake."], "Manure spilled and entered the intake"),
+    # a qualification of the entry after it withdraws it; a finding about another place does not
+    (["Manure entered the intake but this was not confirmed."], None),
+    (["Manure entered the tile, although that could not be verified."], None),
+    (["Manure entered the intake. This was not confirmed."], None),
+    (["Manure entered the intake but did not reach the creek."], "Manure entered the intake but did not reach the creek"),
+    (["Manure entered the intake but it was not observed in the creek."],
+     "Manure entered the intake but it was not observed in the creek"),
+    (["Manure entered the intake. It reached the creek."], "Manure entered the intake"),
+    # a negated presence of the waste anywhere on the page denies; one about something else denies nothing
+    (["Manure entered the intake.", "Manure was not found in the tile."], None),
+    (["Manure entered the intake.", "no manure observed in the intake"], None),
+    (["Manure entered the intake.", "Manure wasn't observed in the tile line."], None),
+    (["Manure entered the intake.", "No fish were found in the tile."], "Manure entered the intake"),
+    (["No fish were found in the tile. Manure entered the intake."], "Manure entered the intake"),
+    (["Manure entered the intake.", "No dead fish entered the intake."], "Manure entered the intake"),
+    (["Manure entered the intake. No tile intakes impacted."], None),
+    (["Manure entered the intake. No manure made it to the intake."], None),
+    (["Manure entered the intake. Did not reach any surface water or drains."], None),
+    # an outlet, the whole phrase, is never a basis; the drain itself is
+    (["Manure entered the tile drain outlet."], None),
+    (["Manure entered the tile's outlet."], None),
+    (["Manure entered the outlet of the drain tile."], None),
+    (["Manure entered the tile line outlet."], None),
+    (["Manure ran into the storm drain outlet."], None),
+    (["Manure entered the tile drain."], "Manure entered the tile drain"),
+    # the sentences that passed before still pass
+    (["Manure entered intake"], "Manure entered intake"),
+    (["The manure headed east down hill and ended up in the waterway and tile intake."],
+     "The manure headed east down hill and ended up in the waterway and tile intake"),
+    (["Manure tank rollover at Vail and 320th, some manure entered intake"],
+     "Manure tank rollover at Vail and 320th, some manure entered intake"),
+    (["Manure was found in the tile."], "Manure was found in the tile"),
+    (["No fish were seen near the intake. Manure entered the tile intake."], "Manure entered the tile intake"),
+    (["Storm water entered the intake."], None),
+])
+def test_the_drain_rule_shared_negation_qualification_presence_and_outlets(texts, words):
+    assert S.drain_entered(texts) == words
+
+
+def test_a_drain_denial_in_a_staff_note_wins_over_the_statements_entry():
+    assert S.drain_entered(["Manure entered the intake.", "No tile intakes impacted."]) is None
+    assert S.drain_entered(["Manure entered the intake.", "No fish were seen near the intake."]) == \
+        "Manure entered the intake"
+
+
+def test_the_drain_words_on_saved_pages_and_never_beside_a_no():
+    r = rec("219712")
+    assert r["farm"]["water_reached"] == "not stated" and r["farm"]["drain_entered_words"] == "Manure entered intake"
+    y = rec("212039")                 # rule 0's example stays yes, its words kept beside it
+    assert y["farm"]["water_reached"] == "yes"
+    assert y["farm"]["drain_entered_words"] == "Manure tank rollover at Vail and 320th, some manure entered intake"
+    f = S.parse_spill(page("210370"))   # a no: the record is final, the words are never written beside it
+    f = dict(f, statement="Manure entered intake. No waterbodies impacted.")
+    n = S.make_record(f, {"sid": "210370"}, AT)
+    assert n["farm"]["water_reached"] == "no" and "drain_entered_words" not in n["farm"]
+    for sid in ("210370", "219092", "193853", "219194", "209322", "218352"):
+        assert "drain_entered_words" not in rec(sid)["farm"]
+
+
 # ---------------------------------------------------------------- the listing and the token flow
 
 def test_the_search_answer_lists_every_2026_manure_spill():
@@ -408,22 +805,39 @@ def test_the_queue_order_and_shares():
     assert len(S.spills_to_read(_state(), AT, 200)) == 55 and S.spills_to_read(_state(), AT, 0) == []
 
 
-def test_never_more_than_30_pages_a_run_whatever_the_queue_holds(tmp_path, monkeypatch):
-    assert S.page_budget() == S.PAGE_BUDGET == 30
-    # an unread page that keeps failing, a read history, a large queue: 30 pages at most
+def test_90_pages_while_the_backlog_remains_else_30_never_more(tmp_path, monkeypatch):
+    assert S.page_budget() == S.PAGE_BUDGET == 30 and S.HISTORY_BUDGET == 90
+    assert S.WALL_S == 420 and S.PAUSE_S == 1.0                      # the wall limit and the pause stay
+    # unread history, an unread page that keeps failing, a large queue: 90 pages at most
     state = _state(200)
     state["spills"]["1"] = {"row": {"received": "2010-01-01"}, "unread_failing": "2026-12-01T00:00:00Z", "failures": 5,
                             "failed_at": "2026-12-01T00:00:00Z"}
-    (tmp_path / "state.json").write_text(json.dumps(state))
     asked = []
     monkeypatch.setattr(S, "spills_to_read", lambda st, at, budget: asked.append(budget) or [])
     monkeypatch.setattr(S, "listing", lambda *a, **k: ([], 0))
     args = ["--at", AT, "--state", str(tmp_path / "state.json"), "--out", str(tmp_path / "events.json"),
             "--raw-dir", str(tmp_path / "raw")]
-    S.main(args)
-    S.main(args + ["--budget", "90"])
-    S.main(args + ["--budget", "12"])
-    assert asked == [30, 30, 12]
+
+    def budgets(st):
+        asked.clear()
+        for extra in ([], ["--budget", "200"], ["--budget", "12"]):
+            (tmp_path / "state.json").write_text(json.dumps(st))
+            S.main(args + extra)
+        return list(asked)
+
+    assert budgets(state) == [90, 90, 12]
+    assert budgets({"spills": {"900001": state["spills"]["900001"]}}) == [30, 30, 12]     # only a new spill unread
+    # the history read: new and open spills, an unread page that keeps failing, a closed spill: a normal run
+    done = {sid: dict(r, read_at=AT, fields={"x": 1}, fields_version=S.FIELDS_VERSION, closed="Closed")
+            for sid, r in state["spills"].items() if (r["row"]["received"] or "") < "2026-11-25"}
+    normal = {"spills": {**state["spills"], **done}}
+    assert not S.backlog_left(normal, AT) and S.page_budget(normal, AT) == 30
+    # one spill saved under an older FIELDS_VERSION is backlog too
+    old = copy.deepcopy(normal)
+    old["spills"]["100003"]["fields_version"] = 1
+    assert S.backlog_left(old, AT) and S.page_budget(old, AT) == 90
+    # a spill received in the last NEW_DAYS days is new, not history
+    assert all(not r.get("read_at") for sid, r in normal["spills"].items() if sid in ("900001", "900002"))
 
 
 def test_a_changed_listing_row_marks_a_reread_and_a_whole_listing_marks_the_unlisted():
