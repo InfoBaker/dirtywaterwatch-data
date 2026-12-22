@@ -867,6 +867,76 @@ def test_california_a_post_office_box_is_left_out_and_the_town_and_county_stay()
     assert (rec["town_as_written"], rec["county_as_written"]) == (before["town_as_written"], before["county_as_written"])
 
 
+ROUTE_SIGN_BOXES = ["R#2 Box 5", "R #2 Box 5", "R# 2, Box 5", "r#12 box 120", "R # 2 - Box 5A"]
+ROUTE_SIGN_PLACES = ["R#2", "R #2", "R# 2", "R2 Example Road", "Ranch #2 Road"]
+
+
+@pytest.mark.parametrize("text", ROUTE_SIGN_BOXES)
+def test_a_rural_route_written_with_the_number_sign_and_a_box_receives_mail_only(text):
+    assert po_box(text) is True
+    r = good()
+    r.update(address_as_written=text, address_basis="location")
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (None, None)
+
+
+@pytest.mark.parametrize("text", ROUTE_SIGN_PLACES)
+def test_a_rural_route_with_the_number_sign_and_no_box_is_kept(text):
+    assert po_box(text) is False
+
+
+# ------------------------------------------------------------------ a placeholder is no address and no town
+
+from operations.schema import PLACEHOLDERS, placeholder, without_placeholders  # noqa: E402
+
+PLACEHOLDER_TEXTS = ["Address Unknown", "ADDRESS UNKNOWN", "address unknown.", "Unknown", "UNKNOWN", "TBD", "tbd.",
+                     "N/A", "n/a", "NA", "None", "NONE", "Not Available", "not applicable", "  TBD  ",
+                     "Address  Unknown", "Not Applicable."]
+NOT_PLACEHOLDERS = ["12 Unknown Rd", "Unknown Road", "TBD Farm Lane", "1200 Example Road", "NA Example Farms",
+                    "Nashville", "Nonesuch Rd", "N/A Road", "Address Unknown 12", "Unknownville"]
+
+
+def test_the_placeholders_are_one_closed_list():
+    assert PLACEHOLDERS == {"address unknown", "unknown", "tbd", "n/a", "na", "none", "not available",
+                            "not applicable"}
+
+
+@pytest.mark.parametrize("text", PLACEHOLDER_TEXTS)
+def test_a_placeholder_address_or_town_is_left_out_where_records_are_checked(text):
+    assert placeholder(text) is True
+    r = good()
+    r.update(address_as_written=text.strip(), address_basis="location", town_as_written=text.strip())
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"], kept["town_as_written"]) == (None, None, None)
+    assert kept["county_as_written"] == good()["county_as_written"]
+
+
+@pytest.mark.parametrize("text", NOT_PLACEHOLDERS)
+def test_a_longer_text_that_holds_a_placeholder_word_is_kept(text):
+    assert placeholder(text) is False
+    r = good()
+    r.update(address_as_written=text, address_basis="location", town_as_written=text)
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"], kept["town_as_written"]) == (text, "location", text)
+
+
+def test_a_placeholder_town_alone_goes_and_the_address_stays():
+    r = good()
+    r.update(address_as_written="1200 Example Road", address_basis="location", town_as_written="TBD")
+    kept = without_placeholders(r)
+    assert (kept["address_as_written"], kept["address_basis"], kept["town_as_written"]) == \
+        ("1200 Example Road", "location", None)
+
+
+def test_the_check_refuses_a_placeholder_address_or_town():
+    for field in ("address_as_written", "town_as_written"):
+        r = good()
+        r.update(address_as_written="1200 Example Road", address_basis="location")
+        r[field] = "Address Unknown"
+        with pytest.raises(OperationError, match="placeholder"):
+            check_operation(r)
+
+
 def test_a_new_reader_gets_the_rule_where_records_are_checked_without_calling_it():
     # a reader that builds its record with operation() and calls nothing else: the box goes at check_records
     rec = operation("mn-example-list", "E1", "MN", name_as_written="Example Hollow Farm",

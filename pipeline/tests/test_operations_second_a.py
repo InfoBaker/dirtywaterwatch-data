@@ -142,7 +142,7 @@ def test_minnesota_reads_every_row_and_counts_the_blanked_cell():
     recs, dropped, notes, withheld = mn()
     assert len(MN_ROWS) == 10 and len(recs) == 10 and dropped == {} and withheld == []
     assert notes == {"cells left blank: they read as a telephone number or e-mail address": 1,
-                     "reference words outside the table": 1}
+                     "reference words outside the table": 1, "points that are a ZIP code centre, not mapped": 1}
 
 
 MN_STATUS = {"99001-AREA90001": ("active", "in_force"), "99003-AREA90004": ("inactive", "not_in_force"),
@@ -165,7 +165,6 @@ def test_minnesota_an_unknown_status_word_fails_the_read():
     ("99001-AREA90002", "address_match", "General Location"),           # Address Matching House Number
     ("99002-AREA90003", "section", "General Location"),                 # Public Land Survey-Two Quarter
     ("99003-AREA90004", "site", "Center of Feature Represented"),
-    ("99004-AREA90005", "not_stated", "General Location"),              # Zip Code Centroid
     ("99005-AREA90006", "entrance", "Primary Entrance"),                # a GPS method decides nothing
     ("99006-AREA90007", "entrance", "Driveway at Street"),
     ("99007-AREA90008", "not_stated", "Location of Associated Delta Site"),   # a word outside the table, kept
@@ -177,6 +176,75 @@ def test_minnesota_point_basis_follows_the_agencys_own_words(key, basis, words):
     assert (r["point_basis"], r["point_words"]) == (basis, words)
     assert (r["lat"], r["lon"]) == (a["latitude"], a["longitude"])
     assert r["point_method_as_written"] == a["method_desc"]
+
+
+@pytest.mark.parametrize("ref", ["General Location", "Copied from Agency Interest", None])
+def test_minnesota_a_zip_code_centre_is_no_point_and_is_counted(ref):
+    rows = with_row(asked(MN_ROWS, MN, "objectid"), "99004-AREA90005", "item_id", ref_desc=ref)
+    recs, _dropped, notes, _withheld = mn(rows)
+    r = recs["99004-AREA90005"]
+    assert (r["lat"], r["lon"], r["point_basis"]) == (None, None, "none")
+    assert r["point_method_as_written"] == "Zip Code Centroid" and r["point_words"] == ref
+    assert "point_outside_box" not in r and "point_not_a_coordinate" not in r
+    assert notes["points that are a ZIP code centre, not mapped"] == 1
+    assert "Zip Code Centroid" not in MN.METHOD
+
+
+@pytest.mark.parametrize("method", [None, "", "   ", "example.staff@example.org"])
+def test_minnesota_a_row_with_no_method_or_one_blanked_as_contact_text_is_read(method):
+    rows = with_row(asked(MN_ROWS, MN, "objectid"), "99004-AREA90005", "item_id", method_desc=method)
+    recs, _dropped, notes, _withheld = mn(rows)
+    r = recs["99004-AREA90005"]
+    assert r.get("point_method_as_written") is None and "points that are a ZIP code centre, not mapped" not in notes
+
+
+def test_minnesota_a_point_with_another_method_keeps_its_point():
+    r = mn()[0]["99001-AREA90001"]
+    assert r["lat"] is not None and r["point_basis"] == "site"
+
+
+def test_minnesota_every_not_stated_point_carries_the_lists_words():
+    for r in mn()[0].values():
+        if r["point_basis"] == "not_stated":
+            assert r["point_words"] and r["point_words"] not in MN.REF_POINT
+
+
+@pytest.mark.parametrize("type_reg,kind,typ", [
+    ("Feedlot Registration Update", "Feedlot Registration Update", None),
+    ("Feedlot Registration New", "Feedlot Registration New", None),
+    (None, "Registration", None),
+    ("", "Registration", None),
+    ("Permit Issuance", "Registration", "Permit Issuance"),
+    ("Coverage Issuance", "Registration", "Coverage Issuance"),
+    ("Coverage Change-Major", "Registration", "Coverage Change-Major"),
+])
+def test_minnesota_a_registration_number_is_entered_as_a_registration(type_reg, kind, typ):
+    rows = with_row(asked(MN_ROWS, MN, "objectid"), "99001-AREA90001", "item_id", type_reg=type_reg)
+    reg = mn(rows)[0]["99001-AREA90001"]["permits"][0]
+    a = next(x for x in MN_ROWS if x["item_id"] == "99001-AREA90001")
+    assert reg["number"] == a["num_reg"]
+    assert (reg["kind_as_written"], reg.get("type_as_written")) == (kind, typ)
+
+
+def test_minnesota_a_permit_entry_keeps_its_own_kind():
+    rows = with_row(asked(MN_ROWS, MN, "objectid"), "99001-AREA90001", "item_id", type_reg="")
+    entries = mn(rows)[0]["99001-AREA90001"]["permits"]
+    a = next(x for x in MN_ROWS if x["item_id"] == "99001-AREA90001")
+    if a["num_per"]:
+        per = next(p for p in entries if p["number"] == a["num_per"])
+        assert per.get("kind_as_written") == a["type_per"]
+
+
+def test_minnesota_a_placeholder_address_and_town_are_null():
+    rows = with_row(asked(MN_ROWS, MN, "objectid"), "99001-AREA90001", "item_id", addr_p_feedlot="Address Unknown",
+                    city_p_feedlot="TBD")
+    r = mn(rows)[0]["99001-AREA90001"]
+    assert (r["address_as_written"], r["address_basis"], r["town_as_written"]) == (None, None, None)
+    assert r["county_as_written"] == "Example"
+
+
+def test_minnesota_gives_no_record_link():
+    assert all(r["record_url"] is None for r in mn()[0].values())
 
 
 def test_minnesota_text_is_the_sources_own_and_the_address_is_the_feedlots_physical_one():
@@ -442,9 +510,40 @@ def test_south_carolina_among_versions_not_in_force_the_latest_issue_decides():
 
 
 def test_south_carolina_types_that_differ_are_listed_never_joined():
-    r = sc()[0]["ND9900003"]
+    rows = with_row(asked(SC_ROWS, SC, "OBJECTID"), 7, "OBJECTID", PrmtRefPrmtStatDescr="In Effect")
+    r = sc(rows)[0]["ND9900003"]                   # two versions in force, two types
     assert r["type_as_written"] is None and r["types_as_written"] == ["Dairy", "Other Than Swine"]
     assert r["norm"]["family"] == "cattle"
+
+
+@pytest.mark.parametrize("word", ["Superseded", "Not Issued", "Closed"])
+def test_south_carolina_a_type_only_a_version_not_in_force_carries_is_on_its_own_permit_line_alone(word):
+    rows = with_row(asked(SC_ROWS, SC, "OBJECTID"), 7, "OBJECTID", PrmtRefPrmtStatDescr=word)
+    r = sc(rows)[0]["ND9900003"]
+    assert r["type_as_written"] == "Dairy" and "types_as_written" not in r
+    assert {p["type_as_written"] for p in r["permits"] if p["status_as_written"] == word} == {"Other Than Swine"}
+    assert r["norm"]["family"] == "cattle"
+
+
+def test_south_carolina_with_no_version_in_force_the_deciding_version_gives_the_type():
+    rows = asked(SC_ROWS, SC, "OBJECTID")
+    rows = with_row(rows, 6, "OBJECTID", PrmtRefPrmtStatDescr="Closed")       # Dairy, issued 2019
+    rows = with_row(rows, 7, "OBJECTID", PrmtRefPrmtStatDescr="Not Issued")   # Other Than Swine, issued 2005
+    r = sc(rows)[0]["ND9900003"]
+    assert r["status_as_written"] == "Closed" and r["type_as_written"] == "Dairy" and "types_as_written" not in r
+    rows = with_row(rows, 6, "OBJECTID", PrmtRefPrmtStatDescr="Stayed")
+    r = sc(rows)[0]["ND9900003"]
+    assert r["status_as_written"] == "Stayed" and r["type_as_written"] == "Dairy"
+    rows = with_row(rows, 6, "OBJECTID", PrmtRefPrmtStatDescr="Not Issued")
+    rows = with_row(rows, 7, "OBJECTID", PrmtRefPrmtStatDescr="In Process")
+    r = sc(rows)[0]["ND9900003"]
+    assert r["status_as_written"] == "In Process" and r["type_as_written"] == "Other Than Swine"
+    assert r["norm"]["family"] == "not_stated"
+
+
+def test_south_carolina_the_permit_kind_keeps_the_agencys_prefix_as_written():
+    kinds = {p["kind_as_written"] for r in sc()[0].values() for p in r["permits"]}
+    assert kinds and all(k.startswith("WTR-Agricultural Facility (") for k in kinds)
 
 
 @pytest.mark.parametrize("key,family", [("ND9900001", "poultry"), ("ND9900002", "swine"), ("ND9900006", "not_stated"),

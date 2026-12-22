@@ -36,6 +36,17 @@ description: "The Maryland Department of the Environment publishes its animal fe
 #   the notice, plan, comment, hearing, fee and renewal dates and amounts; building counts and acres (module
 #   docstring).
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+# Record link: none. The list's document links (DOCUMENT, mdedataviewer.mde.state.md.us/OpenDataDocuments?ID=<n>)
+#   were tried on 2026-12-22: ten links in all (five at 19:06Z to 19:18Z and five at 20:03Z), each directly and through
+#   another network; every one opened MDE's page "INVALID REQUEST: The link you requested is not valid", not the
+#   operation's record. The document's id is kept as md_document_id.
+# Permit kind ("PERMIT TYPE ACTIVITY"): every value the list held on 2026-12-22 (CAFO (Renew) 529, CAFO (New) 106,
+#   MAFO (Renew) 19, CAFO (Transfer) 11, MAFO (New) 9, COC (New) 6, CAFO (Modify) 1) by a fixed table: CAFO is
+#   "Concentrated Animal Feeding Operation" and MAFO "Maryland Animal Feeding Operation", MDE's own words on its page
+#   "Animal Feeding Operations"
+#   (https://mde.maryland.gov/programs/Land/RecyclingandOperationsprogram/Pages/AFOInfo.aspx, read 2026-12-22); the
+#   word in brackets as written. MDE does not define COC on that page or in its
+#   AFO permit guide fact sheet, so "COC (New)" stays as written, and so does any value outside the table (counted).
 cadence: "weekly"
 license: "Public Domain"
 attribution: "Maryland Department of the Environment"

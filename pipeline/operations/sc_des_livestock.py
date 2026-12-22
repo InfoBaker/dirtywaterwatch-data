@@ -27,10 +27,14 @@ Record (operations/schema.py), one per site, with the versions of every permit a
               town, state and ZIP code as written, so no town is kept apart); county SiteCnty.
   point       SiteLatitude and SiteLongitude as given in the attributes; point_basis site (the layer labels them the
               site's).
-  type        PrmtPrmtTypeDescr: the type of the permit's versions when all give the same one, else none, with each
-              type as written in types_as_written (each version keeps its own under permits). The type carries the
-              size band where the agency gives one ("Small Swine Facility - less than 500,000 lbs NPLW": normal
-              live weight in pounds). The layer gives no head counts.
+  type        PrmtPrmtTypeDescr of the versions in force where the site has any, else of the version that decides
+              the status (below): one type as written, or, when those versions give different types, none with each
+              type as written in types_as_written. A type that only another version carries (Not Issued, Closed,
+              Superseded) is on that version's own permit line alone (each version keeps its own under permits).
+              The type carries the size band where the agency gives one ("Small Swine Facility - less than 500,000
+              lbs NPLW": normal live weight in pounds). The layer gives no head counts.
+  permit kind PrmtRefPrmtCatgDescr as written ("WTR-Agricultural Facility (Non-Swine)"): the agency's own statement
+              of what its prefix "WTR-" stands for was not found, so the prefix is not left out.
   permits     each version of each permit at the site: number PrmtPrmtNum, kind PrmtRefPrmtCatgDescr, type
               PrmtPrmtTypeDescr, status
               PrmtRefPrmtStatDescr, and its dates as UTC dates of the layer's epoch milliseconds under the field
@@ -48,7 +52,7 @@ Record (operations/schema.py), one per site, with the versions of every permit a
                 Closed, Terminated, Superseded, Not Issued, Expired, Expired (Inactive), Issued (Not In Effect)
                                           not in force
               Any other word fails the read.
-  family      from the type word (FAMILY_OF_TYPE); "Other Than Swine", the animal facility size bands,
+  family      from the record's type words (FAMILY_OF_TYPE); "Other Than Swine", the animal facility size bands,
               "Stockyard" and "Miscellaneous" name no kind: not stated.
   norm.class_as_listed  none (the layer names no federal class).
 
@@ -86,7 +90,8 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "sc-des-livestock"
 STATE = "SC"
-VERSION = 2          # 2: one operation a site; a contact cell blanked after the site's rows are compared
+VERSION = 3          # 3: the record's type from the versions in force (else the deciding version) only
+                     # 2: one operation a site; a contact cell blanked after the site's rows are compared
 LAYER = "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServer/17"
 WHERE = "1=1"
 KEY = re.compile(r"ND\d{7}")          # ND0012345 form: every permit number read 2026-12-22
@@ -159,7 +164,13 @@ def record(site: str, rows: list[dict], oid: str, read_at: str) -> dict:
     rows = sorted(rows, key=lambda a: _order(a, oid))
     first = rows[0]
     status = as_written(first["PrmtRefPrmtStatDescr"])
-    kinds = sorted({k for a in rows if (k := as_written(a["PrmtPrmtTypeDescr"]))})
+    # the record's type: the versions in force where the site has one, else the version that decides the status; a
+    # type only another version carries (Not Issued, Closed, Superseded) stays on that version's own permit line
+    if STATUS[status] == "in_force":
+        deciding = [a for a in rows if STATUS[as_written(a["PrmtRefPrmtStatDescr"])] == "in_force"]
+    else:
+        deciding = [first]
+    kinds = sorted({k for a in deciding if (k := as_written(a["PrmtPrmtTypeDescr"]))})
     lat, lon = first["SiteLatitude"], first["SiteLongitude"]
     has_point = lat is not None and lon is not None
     permits = []

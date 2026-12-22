@@ -51,9 +51,16 @@ Record (operations/schema.py)
   point       latitude and longitude ("LATITUDE", "LONGITUDE") as numbers; point_basis not_stated (the data set
               does not say what the point marks). 146 rows had no point on 2026-12-22: listed, not mapped (no point
               is made by us).
-  record_url  document ("DOCUMENT"), MDE's document link, where the row has one.
+  record_url  none. The list's document links (document, "DOCUMENT": mdedataviewer.mde.state.md.us/
+              OpenDataDocuments?ID=<n>) opened MDE's page "INVALID REQUEST ... The link you requested is not valid"
+              on every one tried, directly and through another network, on 2026-12-22 (ten links in all), not the
+              operation's record. The document's id is kept in link_ids (md_document_id) where the link has that form.
+  permit kind permit_type in MDE's own words by the fixed table PERMIT_KIND (CAFO and MAFO spelled out as MDE's
+              page "Animal Feeding Operations" does); a value MDE does not define (COC) or outside the table stays as
+              written.
   norm        status by STATUS; family from the head columns (FAMILY_OF); class none.
-  link_ids    npdes_permit: the NPDES number where it has the federal form (MD and seven characters).
+  link_ids    npdes_permit: the NPDES number where it has the federal form (MD and seven characters);
+              md_document_id: the id of the row's document link.
 
 The key: ai_id must be a whole number of 3 to 7 digits (KEY); a row whose key does not match is not published,
 counted as "key outside its pattern", and its key is never logged.
@@ -86,7 +93,8 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "md-mde-afo"
 STATE = "MD"
-VERSION = 2          # 2: no street address or town; a contact cell blanked after the rows are compared
+VERSION = 3          # 3: no record link (the document links open an error page); the permit kind in the agency's
+                     # words; 2: no street address or town; a contact cell blanked after the rows are compared
 API = "https://opendata.maryland.gov"
 DATASET = "s4e3-7tuu"
 LIMIT = 10_000             # rows in one file request; a count above it fails the read (681 on 2026-12-22)
@@ -110,6 +118,20 @@ KEY = re.compile(r"[1-9]\d{2,6}")
 NPDES = re.compile(r"MD[A-Z0-9]\d{6}")         # MDG01xxxx, MDG10xxxx (2026-12-22)
 NPDES_BLANK = re.compile(r"N/?A|[0-]+")        # the column's own blank markers
 COUNTY_BLANK = "UNKNOWN"
+# the permit kind (permit_type, "PERMIT TYPE ACTIVITY"): every value the list held on 2026-12-22, its abbreviation in
+# the words of MDE's page "Animal Feeding Operations" (mde.maryland.gov/programs/Land/RecyclingandOperationsprogram/
+# Pages/AFOInfo.aspx, read 2026-12-22): "Concentrated Animal Feeding Operation (CAFO)", "Maryland Animal Feeding
+# Operation (MAFO)"; the word in brackets (permit_class) as written. "COC" is not defined on that page or in MDE's
+# AFO permit guide fact sheet, so "COC (New)" stays as written. A value outside the table is kept as written and
+# counted in the log.
+PERMIT_KIND = {"CAFO (New)": "Concentrated Animal Feeding Operation (New)",
+               "CAFO (Renew)": "Concentrated Animal Feeding Operation (Renew)",
+               "CAFO (Transfer)": "Concentrated Animal Feeding Operation (Transfer)",
+               "CAFO (Modify)": "Concentrated Animal Feeding Operation (Modify)",
+               "MAFO (New)": "Maryland Animal Feeding Operation (New)",
+               "MAFO (Renew)": "Maryland Animal Feeding Operation (Renew)",
+               "COC (New)": "COC (New)"}
+DOCUMENT = re.compile(r"https://mdedataviewer\.mde\.state\.md\.us/OpenDataDocuments\?ID=([1-9]\d{0,9})")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 MIDNIGHT = re.compile(r"(\d{4}-\d{2}-\d{2})T00:00:00(?:\.000)?")
 USED = ("ai_id", "farm_name", "county", "latitude", "longitude",
@@ -150,10 +172,14 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
     if npdes is not None and NPDES_BLANK.fullmatch(npdes):
         npdes = None
     reg = as_written(a["registration_no"])
-    permit = {"number": reg or npdes, "kind_as_written": as_written(a["permit_type"]), "status_as_written": status,
+    kind = as_written(a["permit_type"])
+    permit = {"number": reg or npdes, "kind_as_written": PERMIT_KIND.get(kind, kind), "status_as_written": status,
               "npdes_number_as_written": npdes if reg else None}
     county = as_written(a["county"])
-    url = as_written(a["document"])
+    doc = DOCUMENT.fullmatch(as_written(a["document"]) or "")
+    links = {"npdes_permit": npdes} if npdes and NPDES.fullmatch(npdes) else {}
+    if doc:
+        links["md_document_id"] = doc.group(1)
     return operation(
         SOURCE_ID, a["ai_id"], STATE,
         name_as_written=a["farm_name"], address_as_written=None, address_basis=None, town_as_written=None,
@@ -164,8 +190,7 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
         permits=[{k: v for k, v in permit.items() if v}],
         status_as_written=status,
         dates_as_written={label: d for k, label in DATES if (d := date_as_written(a[k]))},
-        record_url=url if url and url.startswith("https://") else None,
-        link_ids={"npdes_permit": npdes} if npdes and NPDES.fullmatch(npdes) else {},
+        record_url=None, link_ids=links,
         source_updated=source_updated, read_at=read_at,
         norm={"family": family_of(FAMILY_OF[h] for h in heads), "status": STATUS[status], "class_as_listed": None})
 
@@ -195,7 +220,9 @@ def build(rows: list[dict], read_at: str, source_updated: str | None = None) -> 
              "rows folded into another row's operation": sum(len(rs) - 1 for rs in kept.values()),
              "operations without a point": sum(1 for r in out if r["lat"] is None),
              "points outside the state's box": sum(1 for r in out if r.get("point_outside_box")),
-             "points that are not coordinates": sum(1 for r in out if r.get("point_not_a_coordinate"))}
+             "points that are not coordinates": sum(1 for r in out if r.get("point_not_a_coordinate")),
+             "permit kinds outside the table, kept as written": sum(
+                 1 for rs in kept.values() if as_written(rs[0]["permit_type"]) not in PERMIT_KIND)}
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld
 
 
