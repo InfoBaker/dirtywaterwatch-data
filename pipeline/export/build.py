@@ -82,7 +82,9 @@ Files:
   outfalls.json      every registry outfall in a live state (export/outfalls.py; docs/national-outfalls.md): kind,
                      status, operator, permit and outfall, receiving water, water record, the rain caution of its
                      operator and the monthly marks; the map's points and the Worker's live layer
-  history.json       hourly strips for the last 90 days (build/status.py) plus the intervals
+  operations/        <st>.json and index.json: the feeding operations the state agencies list, for the states in
+                     rules.json operations.live_states only (export/operations.py; none while that list is empty)
+  history.json      hourly strips for the last 90 days (build/status.py) plus the intervals
   dischargers.json   data/dischargers.json when it exists, else research/*/dischargers.json merged
                      by npdes_permit; with the outfalls of all its permits from the registry (every
                      data/outfalls-*.json, live states: `outfalls`, CSO and plant; `provisional_outfalls`, the
@@ -134,6 +136,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, OUT_DIR, OUTFALL_REGISTRY_G
 from export import assessments as assess_mod
 from export import detail as detail_mod
 from export import outfalls as outfalls_mod
+from export import operations as operations_mod
 
 SIMPLIFY_DEG = 20 / 111_320          # ~20 m
 COORD_DIGITS = 5                     # ~1 m
@@ -1216,6 +1219,10 @@ def live_rules(rules: dict, live: set[str]) -> dict:
         low = {x.lower() for x in live}
         red["by_discharger"] = {k: v for k, v in red["by_discharger"].items() if str(k).split("-", 1)[0].lower() in low}
     out["red"] = red
+    # the feeding-operations switch is published once a state is on it
+    ops = out.get("operations")
+    if isinstance(ops, dict) and not ops.get("live_states"):
+        out.pop("operations")
     return out
 
 
@@ -2144,6 +2151,10 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     print(f"export: {outfalls_mod.summary(outfall_points)}; {len(outfall_unplaced)} official combined sewer outfalls "
           "with no point and no water (unplaced)")
     phase_done("outfalls")
+    # the feeding operations the state agencies list (export/operations.py), for the states in rules.json
+    # operations.live_states only; requests are applied to the records before anything is counted
+    print(f"export: {operations_mod.summary(operations_mod.export(OUT_DIR, rules=status_mod.load_rules(), registry=registry))}")
+    phase_done("operations")
 
     # sources
     feed_of = {}

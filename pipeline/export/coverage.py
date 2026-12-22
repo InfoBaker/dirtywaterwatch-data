@@ -26,6 +26,10 @@ so the pages, the /reporting/ table and the CSV agree:
                holds it (who must report, to whom, within what time, the citation, notice to the public, what the
                state posts, the barrier, `verified` and the fields still `unverified`); absent where the file or the
                state's entry is missing
+  farm_operations  the state's row of data/operation-sources.json (its lists of animal feeding operations: sources,
+               status, barrier, barrier_text, status_text, request, checked); for a state in rules.json
+               operations.live_states also `counts` (count_drawn, count_listed, count_not_in_force) and `lists` (the
+               sources as out/operations/index.json gives them); absent where the file has no row for the state
 
 Per water: the same figures over the reports placed on the water, its grade and a sentence for the status card
 ("Only monthly totals are reported for this water ..."). Never a safety verdict.
@@ -437,10 +441,58 @@ def load_farm_law(path=None) -> dict:
     return {str(k).upper(): v for k, v in data.items() if not str(k).startswith("_") and isinstance(v, dict)}
 
 
+OPERATION_SOURCES_FILE = "operation-sources.json"
+OPERATION_COUNT_KEYS = ("count_drawn", "count_listed", "count_not_in_force")
+
+
+def load_operation_sources(path=None) -> dict:
+    """data/operation-sources.json: {ST: row} from its `jurisdictions` rows. An absent or unreadable file gives {}."""
+    import json
+    from common import DATA_DIR
+    p = path if path is not None else DATA_DIR / OPERATION_SOURCES_FILE
+    try:
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    rows = data.get("jurisdictions") if isinstance(data, dict) else None
+    return {str(r["state"]).upper(): r for r in rows or [] if isinstance(r, dict) and isinstance(r.get("state"), str)}
+
+
+def load_operations_index(path=None) -> dict:
+    """out/operations/index.json as the export wrote it (after requested removals), or {}."""
+    import json
+    from common import OUT_DIR
+    p = path if path is not None else OUT_DIR / "operations" / "index.json"
+    try:
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def farm_operations(rows: dict, rules: dict, index: dict) -> dict[str, dict]:
+    """{ST: block}: the state's row of data/operation-sources.json; for a state in rules.json operations.live_states,
+    also the export's counts and its sources (out/operations/index.json). Nothing else for any other state."""
+    from export.operations import live_states
+    live = set(live_states(rules))
+    out = {}
+    for st, row in rows.items():
+        block = dict(row)
+        entry = index.get(st) if st in live else None
+        if isinstance(entry, dict):
+            block["counts"] = {k: entry.get(k) for k in OPERATION_COUNT_KEYS}
+            block["lists"] = entry.get("sources") or []
+        out[st] = block
+    return out
+
+
 def coverage(events: list[dict], waters, feeds: list[dict], registry: list[dict], dischargers: list[dict], rules: dict,
              as_of, rain_states: dict | None = None, source_names: dict | None = None,
              notification_pages: dict | None = None, register: dict | None = None,
-             source_levels: dict | None = None, live=None, farm_law_path=None) -> dict:
+             source_levels: dict | None = None, live=None, farm_law_path=None, operation_sources_path=None,
+             operations_index_path=None) -> dict:
     """out/coverage.json: {built_from, as_of, definitions, states: {ST: {...}}, waters: {slug: {...}},
     rain_caution_states}. events: the public records (with `state`, `superseded`, `duplicate_of`); waters: the tracked
     water rows (slug, state, events); feeds and registry: out/sources.json's; rain_states: rain_caution_states;
@@ -529,6 +581,12 @@ def coverage(events: list[dict], waters, feeds: list[dict], registry: list[dict]
     for st, entry in load_farm_law(farm_law_path).items():
         if st in states:
             states[st]["farm_law"] = entry
+    # beside it, the state's list of animal feeding operations (data/operation-sources.json) and, for a state whose
+    # list is published, the export's counts (out/operations/index.json)
+    for st, block in farm_operations(load_operation_sources(operation_sources_path), rules,
+                                     load_operations_index(operations_index_path)).items():
+        if st in states:
+            states[st]["farm_operations"] = block
     # per water: the reports placed on it (or listed on its page) in the same 12 months
     water_out = {}
     for w in rows:

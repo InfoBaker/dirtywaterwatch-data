@@ -25,7 +25,9 @@ Reading
     fails the read. A number the source controls (maxRecordCount) is checked before use (bounded_int).
   - Failures are fixed categories in the pipeline's own words; an answer's text, or an exception's, is never stored.
   - The change probe: a source that gives a data date (ArcGIS editingInfo, CKAN's resource last_modified) is not read
-    again while that date, the reader's VERSION and the last good read are unchanged and nothing is held.
+    again while that date, the reader's VERSION and the last good read are unchanged and nothing is held, and its
+    last whole read is less than WHOLE_READ_DAYS (28 days) old: a source is read whole at least that often, and
+    whenever its last whole read is dated after the run's own clock.
 
 Last good and held reads (data/build/operations/, not in git; R2 state/operations.tar.gz)
   <source_id>.json is the last good read: {source_id, read_at, count, stated_count, rows_read, source_updated,
@@ -40,7 +42,9 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   whole state as a new generation beside the old one (<dir>.next), reads it back and validates it, then swaps it in;
   any failure leaves the old generation and its index as they were (state_write). pack packs only a valid generation
   and restore restores only one, whole.
-  index.json carries, for every source: last_good {read_at, count, stated_count, rows_read, source_updated}, held
+  index.json carries, for every source: read_at (the last whole read, the last good one's time), probed_at (the last
+  time the change probe found the list unchanged, or null), last_good {read_at, count, stated_count, rows_read,
+  source_updated}, held
   {read_at, count} or null, failure {at, kind, text} (the latest run's, null when it did not fail), last_run {at,
   outcome (accepted, accepted_after_hold, held, unchanged, failed), and for a read: rows_read, stated_count, count,
   dropped, notes; requests, bytes}, dropped and notes (the latest accepted read's rows left out by reason, and other
@@ -80,6 +84,13 @@ MAX_BYTES = 60_000_000       # one answer, held to this while it is received
 HOLD_SHARE = 0.90
 ACCEPT_SHARE = 0.02
 LEFT_KEEP = 20
+WHOLE_READ_DAYS = 28         # a source is read whole at least this often, whatever its change probe says
+# every failure kind a run records (ReadError, StateError and the reader's own fault): the only words the export
+# copies from the index
+FAILURE_KINDS = ("bot_check", "request", "refused", "not_json", "malformed", "columns", "count_mismatch", "page_short",
+                 "unknown_word", "record_check", "empty", "budget", "too_large", "state_unreadable", "state_write",
+                 "error")
+OUTCOMES = ("accepted", "accepted_after_hold", "held", "unchanged", "failed")
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/csv, */*"}
 STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held)?)\.json")
 STATE_DIRS = {"data", "data/build", "data/build/operations"}
@@ -536,6 +547,16 @@ def _summary(doc: dict | None, keys=("read_at", "count", "stated_count", "rows_r
     return {k: doc.get(k) for k in keys} if doc else None
 
 
+def _days(earlier, later) -> float:
+    """Days from one UTC time to another; infinite when either cannot be read (so a whole read is due)."""
+    try:
+        a = datetime.strptime(earlier, "%Y-%m-%dT%H:%M:%SZ")
+        b = datetime.strptime(later, "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return float("inf")
+    return (b - a).total_seconds() / 86400
+
+
 def judge(last: dict | None, held: dict | None, n: int) -> str:
     """accept or hold, by the rule of the module docstring."""
     if held and abs(n - held["count"]) <= ACCEPT_SHARE * held["count"]:
@@ -570,7 +591,7 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
         probed = mod.probe(ctx) or {}
         upd = probed.get("source_updated")
         if (upd and last and not held and last.get("source_updated") == upd
-                and last.get("version") == mod.VERSION):
+                and last.get("version") == mod.VERSION and 0 <= _days(last.get("read_at"), ctx.read_at) < WHOLE_READ_DAYS):
             outcome = "unchanged"
         else:
             res = mod.read(ctx, probed)
@@ -606,6 +627,8 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
             notes = []
         if notes:
             failure["barrier"] = "; ".join(notes)[:300]
+    entry["read_at"] = (docs.get(good) or {}).get("read_at")
+    entry["probed_at"] = ctx.read_at if outcome == "unchanged" else entry.get("probed_at")
     entry.update(source_id=sid, state=mod.STATE, last_good=_summary(docs.get(good)),
                  held=_summary(docs.get(heldname), ("read_at", "count")), failure=failure,
                  last_run={"at": ctx.read_at, "outcome": outcome, **this_read, "requests": ctx.meter.requests,

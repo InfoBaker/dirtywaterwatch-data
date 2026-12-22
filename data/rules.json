@@ -1,5 +1,5 @@
 {
- "version": "2026-12-22c",
+ "version": "2026-12-22d",
  "live_states": [
   "CT",
   "MA",
@@ -868,6 +868,10 @@
    "rationale": "We follow the rule we use for sewer overflows and err on the side of safety: a release beside a stream can reach it. A report that says no water was reached is listed with no stretch drawn. A report whose recovered volume covers the whole release gets no stretch from its location.",
    "source": "DirtyWaterWatch status rules"
   }
+ },
+ "operations": {
+  "live_states": [],
+  "_doc": "The states whose lists of animal feeding operations are exported (pipeline/export/operations.py: out/operations/<st>.json and index.json). Empty: no operations file is written. A state is added after its list has been read and audited against the agency's own records."
  },
  "rain_likely": {
   "doc": "Combined sewers can overflow when it rains hard, and a notice can arrive hours or days after a discharge begins, or not at all. When radar shows that the rain of the last 24 hours at any outfall of a combined sewer system has reached the amount set for that system, and its operator has not reported a discharge that began in the last 24 hours, we show the waters below its outfalls in yellow. Where the operator has enough dated overflow reports, its own record sets the label: the caution reads \"Discharge likely: heavy rain, no report received\" once the rain during it has reached the amount at which the operator reported an overflow after at least half of the storms of that size and of all larger storms together, and \"Discharge possible: heavy rain, no report received\" until then or where the record gives no such amount. Where no such record sets the caution, a rain rule the operator or its state publishes sets the amount, and the caution reads \"Discharge likely: heavy rain, no report received\"; for the New Jersey permits that share a notification site, that site's rainfall flag starts it, with the same label. Where none exists and our default of 0.1 inch applies, it reads \"Discharge possible: heavy rain, no report received\", because at that amount many rainy days have no reported overflow. Radar measures the rain at the outfalls, which can differ from the rain over the whole area the sewer drains. A reported discharge or an official advisory takes precedence over this rain caution. This is our caution, based on rainfall (not a report or finding).",

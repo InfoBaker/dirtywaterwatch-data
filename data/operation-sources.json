@@ -1,0 +1,531 @@
+{
+ "_doc": "One row for each state, the District of Columbia and Puerto Rico: the public lists of animal feeding operations found for it and whether the site reads them. sources: the registry ids of the lists read (data/sources/<id>.yaml). status: read (a reader runs on the list), list_with_points (a public list with map points, no reader yet), list_without_points, names_only (names and towns only), stale (the newest public list is more than three years old), blocked (a list exists behind a barrier such as a bot check), list_none_in_force (a list was read and holds no permit in force), epa_only (EPA's permit file is the only list found), none_found (no public statewide list found by the search on the date checked). barrier: the obstacle met on the agency's own page (the notice-channel register's words: bot_wall, login_required, no_web_page, print_only, image_only, not_verified), with barrier_text, one public sentence, or null when status_text says it. status_text: the public sentence for the status where the search found something to say (none_found is said as a search). request: the records request for the list, when one has been sent. The export copies each row to coverage.json (farm_operations); pipeline/tests/test_operation_sources.py checks the file.",
+ "jurisdictions": [
+  {
+   "state": "AK",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Alaska (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "AL",
+   "sources": [],
+   "status": "blocked",
+   "barrier": "bot_wall",
+   "barrier_text": null,
+   "status_text": "Alabama's Department of Environmental Management offers a search of feeding operation registrations behind a bot check (checked Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "AR",
+   "sources": [],
+   "status": "list_none_in_force",
+   "barrier": "bot_wall",
+   "barrier_text": "The Arkansas Department of Agriculture's page on liquid animal waste permits returned a bot check (checked Dec. 22, 2026).",
+   "status_text": "Arkansas' state permit database lists 235 animal waste permits, each voided, not issued or transferred (checked Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "AZ",
+   "sources": [],
+   "status": "none_found",
+   "barrier": "bot_wall",
+   "barrier_text": "The Arizona Department of Environmental Quality's page on concentrated animal feeding operations returned a bot check (checked Dec. 22, 2026).",
+   "status_text": "We found no public statewide list of animal feeding operations for Arizona (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "CA",
+   "sources": [
+    "ca-ciwqs-cafo"
+   ],
+   "status": "read",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "CO",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Colorado (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "CT",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "DC",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for the District of Columbia (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "DE",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Delaware (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "FL",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "GA",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Georgia (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "HI",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Hawaii (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "IA",
+   "sources": [
+    "ia-dnr-afo"
+   ],
+   "status": "read",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "ID",
+   "sources": [],
+   "status": "stale",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "IL",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Illinois (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "IN",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "KS",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": "bot_wall",
+   "barrier_text": "Kansas' livestock waste management pages returned a bot check, and its permit system opened on a sign-in page (checked Dec. 22, 2026).",
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "KY",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Kentucky (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "LA",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Louisiana (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MA",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Massachusetts (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MD",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "ME",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Maine (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MI",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MN",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MO",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MS",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Mississippi (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "MT",
+   "sources": [
+    "mt-deq-cafo"
+   ],
+   "status": "read",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NC",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "ND",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for North Dakota (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NE",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NH",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NJ",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for New Jersey (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NM",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NV",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "NY",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "OH",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "OK",
+   "sources": [],
+   "status": "list_without_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "OR",
+   "sources": [],
+   "status": "list_without_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "The Oregon Department of Agriculture's public notice list of Sept. 3, 2026, names about 41 operations with their cities, counties, ZIP codes and animal types (checked Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "PA",
+   "sources": [],
+   "status": "list_without_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "PR",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Puerto Rico (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "RI",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Rhode Island (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "SC",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "SD",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for South Dakota (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "TN",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "TX",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "UT",
+   "sources": [],
+   "status": "stale",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "VA",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for Virginia (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "VT",
+   "sources": [],
+   "status": "names_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "WA",
+   "sources": [],
+   "status": "list_with_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "WI",
+   "sources": [],
+   "status": "list_without_points",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "WV",
+   "sources": [],
+   "status": "none_found",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": "We found no public statewide list of animal feeding operations for West Virginia (searched Dec. 22, 2026).",
+   "request": null,
+   "checked": "2026-12-22"
+  },
+  {
+   "state": "WY",
+   "sources": [],
+   "status": "epa_only",
+   "barrier": null,
+   "barrier_text": null,
+   "status_text": null,
+   "request": null,
+   "checked": "2026-12-22"
+  }
+ ]
+}

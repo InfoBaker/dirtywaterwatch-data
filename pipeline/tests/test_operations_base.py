@@ -729,3 +729,42 @@ def test_after_a_failed_write_the_entry_and_log_report_the_kept_generation(tmp_p
     e = syn(25, state, "2026-12-29T07:41:00Z")
     assert e["failure"]["kind"] == "state_write" and e["last_good"]["count"] == 20
     assert "last good 20 read 2026-12-22T07:41:00Z" in base.log_line(e) and "state not saved" in base.log_line(e)
+
+
+# ------------------------------------------------------------------ whole reads and change probes are two times
+
+def test_an_unchanged_probe_is_kept_apart_from_the_last_whole_read(tmp_path):
+    e = run(MT, mt_web(), tmp_path)
+    assert (e["read_at"], e["probed_at"]) == ("2026-12-22T07:41:00Z", None)
+    e = run(MT, mt_web(), tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "unchanged"
+    assert (e["read_at"], e["probed_at"]) == ("2026-12-22T07:41:00Z", "2026-12-29T07:41:00Z")
+    index = json.loads((tmp_path / "index.json").read_text())["mt-deq-cafo"]
+    assert (index["read_at"], index["probed_at"]) == ("2026-12-22T07:41:00Z", "2026-12-29T07:41:00Z")
+
+
+@pytest.mark.parametrize("at,outcome", [("2027-01-18T07:41:00Z", "unchanged"),      # 27 days after the whole read
+                                        ("2027-01-19T07:41:00Z", "accepted"),       # 28 days: read whole
+                                        ("2027-03-01T07:41:00Z", "accepted")])
+def test_a_whole_read_is_made_at_least_every_28_days_whatever_the_probe_says(tmp_path, at, outcome):
+    run(MT, mt_web(), tmp_path)
+    web = mt_web()
+    e = run(MT, web, tmp_path, at)
+    assert e["last_run"]["outcome"] == outcome
+    assert e["read_at"] == (at if outcome == "accepted" else "2026-12-22T07:41:00Z")
+    assert len(web.calls) == (1 if outcome == "unchanged" else 3)
+
+
+def test_every_failure_kind_the_readers_raise_is_in_the_fixed_list():
+    import re
+    text = "".join(p.read_text() for p in (Path(base.__file__).parent).glob("*.py"))
+    raised = set(re.findall(r'(?:ReadError|StateError)\("([a-z_]+)"', text)) | {"unknown_word", "error"}
+    assert raised <= set(base.FAILURE_KINDS)
+    assert all(re.fullmatch(r"[a-z_]+", k) for k in base.FAILURE_KINDS)
+
+
+def test_a_last_whole_read_dated_after_the_runs_clock_forces_a_whole_read(tmp_path):
+    run(MT, mt_web(), tmp_path, "2027-02-01T07:41:00Z")
+    web = mt_web()
+    e = run(MT, web, tmp_path, "2026-12-29T07:41:00Z")               # the clock moved back: a negative age
+    assert e["last_run"]["outcome"] == "accepted" and len(web.calls) == 3
