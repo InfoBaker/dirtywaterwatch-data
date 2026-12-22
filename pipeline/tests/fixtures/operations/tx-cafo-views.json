@@ -1,0 +1,149 @@
+{
+ "6pm5-am5m": {
+  "name": "Texas Commission on Environmental Quality - Water Quality General Permits Active/Pending",
+  "rowsUpdatedAt": 1795705219,
+  "columns": [
+   {
+    "fieldName": "permit_no"
+   },
+   {
+    "fieldName": "program_area"
+   },
+   {
+    "fieldName": "permit_status"
+   },
+   {
+    "fieldName": "permit_start_dt"
+   },
+   {
+    "fieldName": "permit_type"
+   },
+   {
+    "fieldName": "cn"
+   },
+   {
+    "fieldName": "principal_name"
+   },
+   {
+    "fieldName": "rn"
+   },
+   {
+    "fieldName": "site_name"
+   },
+   {
+    "fieldName": "physaddr_deliv_txt"
+   },
+   {
+    "fieldName": "physaddr_deliv2_txt"
+   },
+   {
+    "fieldName": "physaddr_city_name"
+   },
+   {
+    "fieldName": "physaddr_state_name"
+   },
+   {
+    "fieldName": "physaddr_zip"
+   },
+   {
+    "fieldName": "physaddr_zip4"
+   },
+   {
+    "fieldName": "physaddr_loc_desc_txt"
+   },
+   {
+    "fieldName": "physaddr_near_city_name"
+   },
+   {
+    "fieldName": "physaddr_near_state"
+   },
+   {
+    "fieldName": "physaddr_near_zip"
+   },
+   {
+    "fieldName": "county_name"
+   },
+   {
+    "fieldName": "physaddr_lat_coord"
+   },
+   {
+    "fieldName": "physaddr_long_coord"
+   },
+   {
+    "fieldName": "lat_long"
+   }
+  ]
+ },
+ "7fq8-wig2": {
+  "name": "Texas Commission on Environmental Quality - Water Quality Individual Permits Active/Pending",
+  "rowsUpdatedAt": 1795705222,
+  "columns": [
+   {
+    "fieldName": "permit_number"
+   },
+   {
+    "fieldName": "authorization_type"
+   },
+   {
+    "fieldName": "authorization_status"
+   },
+   {
+    "fieldName": "date_coverage_began"
+   },
+   {
+    "fieldName": "cn"
+   },
+   {
+    "fieldName": "permittee_name"
+   },
+   {
+    "fieldName": "rn"
+   },
+   {
+    "fieldName": "ai_site_name"
+   },
+   {
+    "fieldName": "site_address"
+   },
+   {
+    "fieldName": "site_address_2"
+   },
+   {
+    "fieldName": "site_city"
+   },
+   {
+    "fieldName": "site_state"
+   },
+   {
+    "fieldName": "site_zip"
+   },
+   {
+    "fieldName": "site_zip_4"
+   },
+   {
+    "fieldName": "site_location_description"
+   },
+   {
+    "fieldName": "nearest_city"
+   },
+   {
+    "fieldName": "nearest_state"
+   },
+   {
+    "fieldName": "nearest_zip"
+   },
+   {
+    "fieldName": "facility_county"
+   },
+   {
+    "fieldName": "latitude"
+   },
+   {
+    "fieldName": "longitude"
+   },
+   {
+    "fieldName": "lat_long"
+   }
+  ]
+ }
+}

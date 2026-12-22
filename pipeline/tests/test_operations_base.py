@@ -455,7 +455,7 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
     rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 503), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 9
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 17
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 
@@ -935,3 +935,69 @@ def test_a_read_saved_before_an_address_rule_still_loads_and_keeps_its_ids_and_c
     assert [r["operation_id"] for r in kept["operations"]] == ids and kept["count"] == len(ids)
     first = kept["operations"][0]
     assert first[field] is None and (field != "address_as_written" or first["address_basis"] is None)
+
+
+# ------------------------------------------------------------------ a read saved before a state's box changed
+
+def test_a_read_saved_before_a_box_change_loads_with_the_mark_set_from_the_present_box(tmp_path):
+    state = tmp_path / "root/data/build/operations"
+    ia_good(state)
+    run(MT, mt_web(), state)
+    name = "ia-dnr-afo.json"
+    doc = json.loads((state / name).read_text())
+    ids = [r["operation_id"] for r in doc["operations"]]
+    marked = [r for r in doc["operations"] if r.get("lat") is not None]
+    outside, inside = marked[0], marked[1]
+    outside["lat"], outside["lon"] = 44.5, -93.0         # north of today's box, saved without the mark
+    outside.pop("point_outside_box", None)
+    inside["lat"], inside["lon"] = 42.0, -93.0           # inside today's box, saved with the mark
+    inside["point_outside_box"] = True
+    (state / name).write_text(json.dumps(doc))
+    index = json.loads((state / "index.json").read_text())
+    index["ia-dnr-afo"]["held"] = {"read_at": doc["read_at"], "count": doc["count"]}
+    (state / "index.json").write_text(json.dumps(index))
+    (state / "ia-dnr-afo.held.json").write_text(json.dumps(doc))
+    e = run(MT, mt_web(1797908689786 + 1000), state, "2026-12-29T07:41:00Z")
+    assert e["failure"] is None and not e.get("set_aside_now")
+    assert base.pack(tmp_path / "a.tar.gz", tmp_path / "root") == 0
+    index, docs = base.load_generation(state)
+    assert "set_aside" not in index["ia-dnr-afo"]
+    for kept in (docs[name], docs["ia-dnr-afo.held.json"]):
+        assert [r["operation_id"] for r in kept["operations"]] == ids and kept["count"] == len(ids)
+        got = {r["operation_id"]: r for r in kept["operations"]}
+        assert got[outside["operation_id"]]["point_outside_box"] is True
+        assert "point_outside_box" not in got[inside["operation_id"]]
+
+
+# the boxes the first ten states had before the Census cartographic file was used: no edge of today's may lie inside
+EARLIER_BOXES = {
+    "IA": (-96.69, 40.32, -90.09, 43.55), "CA": (-124.53, 32.48, -114.08, 42.06),
+    "MT": (-116.10, 44.31, -103.99, 49.05), "MN": (-97.29, 43.45, -89.44, 49.43),
+    "MO": (-95.82, 35.94, -89.05, 40.66), "NE": (-104.11, 39.95, -95.26, 43.06),
+    "SC": (-83.41, 31.98, -78.45, 35.27), "IN": (-88.15, 37.72, -84.73, 41.81),
+    "MD": (-79.54, 37.84, -75.00, 39.77), "NY": (-79.81, 40.45, -71.81, 45.07),
+}
+
+
+@pytest.mark.parametrize("st", sorted(EARLIER_BOXES))
+def test_no_earlier_box_shrinks(st):
+    from operations.schema import STATE_BOX
+    w, s, e, n = STATE_BOX[st]
+    w0, s0, e0, n0 = EARLIER_BOXES[st]
+    assert w <= w0 and s <= s0 and e >= e0 and n >= n0
+
+
+@pytest.mark.parametrize("times, loads", [({"general": "2026-12-20T10:00:00Z"}, True), ({}, False), ([], False),
+                                          ({"general": 1}, False), (None, False)])
+def test_a_saved_read_may_hold_each_data_sets_time_and_nothing_else_beside_its_keys(tmp_path, times, loads):
+    state = tmp_path / "ops"
+    syn(20, state)
+    p = state / "ia-test-ops.json"
+    doc = json.loads(p.read_text())
+    doc["source_times"] = times
+    p.write_text(json.dumps(doc))
+    e = syn(20, state, "2026-12-29T07:41:00Z")
+    assert (e["failure"] is None) is loads
+    doc.pop("source_times")
+    doc["other_key"] = "x"
+    assert base.doc_keys_ok(doc) is False

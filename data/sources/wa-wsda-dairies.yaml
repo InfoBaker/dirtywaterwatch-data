@@ -1,0 +1,67 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "wa-wsda-dairies"
+name: "Washington WSDA licensed cow milk dairy farms"
+url: "https://services3.arcgis.com/ikVUj9YUYY9keza1/arcgis/rest/services/WA_Dairies_2019_OCIO/FeatureServer/0"
+homepage: "https://nras.maps.arcgis.com/apps/instant/sidebar/index.html?appid=38c6f8aa8d1f44d7994bdb0dd084752e"
+kind: "arcgis"
+level: "state"
+description: "The Washington State Department of Agriculture publishes a map layer of the state's licensed cow milk dairy farms, updated quarterly. Each row is one dairy's milking facility with the business name on its milking license, street address, city, county, a size class, ranges of the numbers of milking, dry, heifer and calf animals, the number and status of an associated confined animal feeding operation permit where there is one, and a map point. The layer covers licensed dairies only. It does not record releases. It carries the date of its last edit."
+# Read by pipeline/operations/wa_wsda_dairies.py in the weekly operations run, not by the hourly refresh; nothing on
+#   the site reads it yet. editingInfo.dataLastEditDate is the change probe (2026-10-07 when read 2026-12-22; the
+#   item's summary: "The data were last updated on October 7th, 2026.").
+# What the list holds, in the agency's words (the layer's description, read 2026-12-22): "This dataset includes all
+#   active cow dairy milking facilities." and (the portal item's summary) "This layer contains information and site
+#   locations for licensed grade A cow milk dairy milking facilities in Washington State." Licensed dairies only: beef
+#   feedlots, poultry and other livestock operations are not in it, and the concentrated animal feeding operation
+#   permit coverages the Department of Ecology keeps are not read here.
+# Measured 2026-12-22: 232 rows, 232 ids, 232 operations, every one with a point inside the state. Facility size Small
+#   87, Large 83, Medium 60, "New Licensee (Size Unknown)" 2. CAFO status Active 11, Inactive 8, blank 213. A run is 3
+#   requests and about 0.1 MB.
+# Current only: declared below on the layer's sentence. Checked 2026-12-22: the layer's own licence column, DNMA_Status
+#   ("Indicates whether the dairy is currently licensed ..."), is blank on all 232 rows, so no row says otherwise; a
+#   search of the department's web site and public data for another list of dairy licences (issued, inactive,
+#   revoked) found none. CAFO_Status describes a permit, not the licence, and is kept on the permit line. The reader
+#   asks for DNMA_Status on every read: "current only" rests on its being blank, and a row with any value in it stops
+#   the read (an unknown word) until the reader holds a table of the department's own words for that column.
+# Status: no status column for the licence; every record's status is not stated.
+# Name: Business_Name, the layer's only name column: "The name which appears on the milking license."
+# Address: S_Address, "The street address of the farm milking facility (not the business mailing address)." (kept as
+#   the location); S_City, "The city wherein lies the milking facility"; County.
+# Point: Lat and Long (WGS84) as given in the attributes; the layer maps the milking facility ("The milking facilities,
+#   which generally represent the heart of the operation, are mapped"): point basis site.
+# Animals: one entry per range column with a value, labelled "Current and approximate number", the layer's own phrase
+#   ("The current and approximate number of ... currently in rotation"); the count is the range as written. Column ->
+#   kind in words: R_Current_Milking -> "Milking animals"; R_Current_Dry -> "Mature dry animals"; R_Current_Heifers ->
+#   "Heifers, 6 months old to fresh"; R_Current_Calves -> "Calves, 0 to 6 months". The ranges are the layer's, "Pursuant
+#   to WAC 16-06-210, some information is expressed in ranges to meet non-disclosure requirements."
+# Size: Facility_Size as written; the layer defines it: "a dairy herd of up to 199 animals being a Small, 200-699 being
+#   medium, and 700 or greater being Large" (mature animals, milking and dry).
+# Permit: CAFO_ID ("The permit identification number for the associated dairy") with CAFO_Status as written (Active,
+#   Inactive; another word stops the read), as a "Confined Animal Feeding Operation (CAFO) permit", the layer's words.
+#   Two numbers on 2026-12-22 are not of the WAG form and are kept as written.
+# Key: AG_ID, "The agency given identification number assigned at the initial licensing of the dairy." 16 rows carry
+#   two or three numbers joined by hyphens; the id is kept whole as written.
+# Record link: none; the layer carries no address of a page for the dairy.
+# Left out of every record: the program region, the water resource inventory area, the conservation district, the
+#   acreage range, the blank licence status column, the global id and the geometry (module docstring). The layer
+#   carries no owner, contact, mailing address, telephone number or e-mail address.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+lists_only_current: true
+lists_only_current_basis:
+  url: "https://services3.arcgis.com/ikVUj9YUYY9keza1/arcgis/rest/services/WA_Dairies_2019_OCIO/FeatureServer/0?f=json"
+  read: "2026-12-22"
+  quote: "This dataset includes all active cow dairy milking facilities. The data are updated quarterly."
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Washington State Department of Agriculture"
+# listed_as: the agency's own term for an entry of the list: the department titles the layer "Washington Licensed Cow Milk Dairy Farms".
+listed_as: "licensed cow milk dairy farm"
+enabled: true
+role: "permits"
+event_types: []
+states: ["WA"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 1,000 rows a request."
+machine_readable: true
+legal_basis: "RCW 90.64 (Dairy Nutrient Management Act) and WAC 16-06-210 (ranges for non-disclosure)"
+checked: "2026-12-22"

@@ -1,0 +1,297 @@
+{
+ "name": "Concentrated Animal Feeding Operations",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "PF_ACTIVE",
+   "type": "esriFieldTypeDate",
+   "alias": "Date Permitted Feature Became Active"
+  },
+  {
+   "name": "PF_EXPIRE",
+   "type": "esriFieldTypeDate",
+   "alias": "Date Permit Expires"
+  },
+  {
+   "name": "PF_INITIAL",
+   "type": "esriFieldTypeDate",
+   "alias": "Date Permit First Issued"
+  },
+  {
+   "name": "PF_ISSUE",
+   "type": "esriFieldTypeDate",
+   "alias": "Date Permit Issued"
+  },
+  {
+   "name": "AFOCLASS",
+   "type": "esriFieldTypeString",
+   "alias": "AFO Classification"
+  },
+  {
+   "name": "BEEF",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Beef) for Permitted Feature"
+  },
+  {
+   "name": "BROILERS",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Broilers) for Permitted Feature"
+  },
+  {
+   "name": "CA_ADD1",
+   "type": "esriFieldTypeString",
+   "alias": "Continuing Authority Address"
+  },
+  {
+   "name": "CA_CITY",
+   "type": "esriFieldTypeString",
+   "alias": "Continuing Authority Mailing City"
+  },
+  {
+   "name": "CA_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "Continuing Authority Name"
+  },
+  {
+   "name": "CA_STATE",
+   "type": "esriFieldTypeString",
+   "alias": "Continuing Authority Mailing State"
+  },
+  {
+   "name": "CA_ZIP",
+   "type": "esriFieldTypeString",
+   "alias": "Continuing Authority ZIP Code"
+  },
+  {
+   "name": "CAFO_REAS",
+   "type": "esriFieldTypeString",
+   "alias": "Reason Facility is a CAFO"
+  },
+  {
+   "name": "DAIRY",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Dairy) for Permitted Feature"
+  },
+  {
+   "name": "FAC_ADD1",
+   "type": "esriFieldTypeString",
+   "alias": "Main Facility Address"
+  },
+  {
+   "name": "FAC_ADD2",
+   "type": "esriFieldTypeString",
+   "alias": "Secondary Facility Address"
+  },
+  {
+   "name": "FAC_CITY",
+   "type": "esriFieldTypeString",
+   "alias": "City (Mailing Address)"
+  },
+  {
+   "name": "FAC_COUNTY",
+   "type": "esriFieldTypeString",
+   "alias": "County"
+  },
+  {
+   "name": "FAC_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Name"
+  },
+  {
+   "name": "FAC_PHONE",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Phone Number"
+  },
+  {
+   "name": "FAC_ZIP",
+   "type": "esriFieldTypeString",
+   "alias": "ZIP Code"
+  },
+  {
+   "name": "FAC_ZIP4",
+   "type": "esriFieldTypeString",
+   "alias": "Four-Digit ZIP Code Extension"
+  },
+  {
+   "name": "GIS_APPR",
+   "type": "esriFieldTypeString",
+   "alias": "Locational Information Verified"
+  },
+  {
+   "name": "GIS_LOC_ID",
+   "type": "esriFieldTypeInteger",
+   "alias": "Unique GIS Location ID"
+  },
+  {
+   "name": "GOAT",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Goats) for Permitted Feature"
+  },
+  {
+   "name": "HCOLLTEXT",
+   "type": "esriFieldTypeString",
+   "alias": "Method Used to Determine Coordinates"
+  },
+  {
+   "name": "HDATUMNAME",
+   "type": "esriFieldTypeString",
+   "alias": "Horizontal Reference Datum"
+  },
+  {
+   "name": "HORSE",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Horses) for Permitted Feature"
+  },
+  {
+   "name": "ISSUE_AUTH",
+   "type": "esriFieldTypeString",
+   "alias": "Office Issuing Permit"
+  },
+  {
+   "name": "LAYERS",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Layers) for Permitted Feature"
+  },
+  {
+   "name": "MODNR_ID",
+   "type": "esriFieldTypeInteger",
+   "alias": "MoDNR ID"
+  },
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "Object ID"
+  },
+  {
+   "name": "OWN_ADDR1",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Owner Address"
+  },
+  {
+   "name": "OWN_CITY",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Owner City"
+  },
+  {
+   "name": "OWN_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Owner"
+  },
+  {
+   "name": "OWN_STATE",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Owner State"
+  },
+  {
+   "name": "OWN_ZIP",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Owner ZIP Code"
+  },
+  {
+   "name": "P_CAT",
+   "type": "esriFieldTypeString",
+   "alias": "Permit Category"
+  },
+  {
+   "name": "P_FEAT_ID",
+   "type": "esriFieldTypeString",
+   "alias": "Permitted Feature ID"
+  },
+  {
+   "name": "P_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "Permit Type"
+  },
+  {
+   "name": "PERMIT_ID",
+   "type": "esriFieldTypeString",
+   "alias": "Permit ID"
+  },
+  {
+   "name": "PF_TOTALAU",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animal Units for Permitted Feature"
+  },
+  {
+   "name": "PF_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "Type of Permitted Feature"
+  },
+  {
+   "name": "PRIMARY_PF",
+   "type": "esriFieldTypeString",
+   "alias": "Primary Outfall for Permit"
+  },
+  {
+   "name": "PULLETS",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Pullets) for Permitted Feature"
+  },
+  {
+   "name": "REC_STM_CL",
+   "type": "esriFieldTypeString",
+   "alias": "Receiving Stream Class"
+  },
+  {
+   "name": "REC_STREAM",
+   "type": "esriFieldTypeString",
+   "alias": "Receiving Stream Discharged to"
+  },
+  {
+   "name": "REFPTTEXT",
+   "type": "esriFieldTypeString",
+   "alias": "Place Coordinates Were Established"
+  },
+  {
+   "name": "STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "Permit Status"
+  },
+  {
+   "name": "SW_OVR_55",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Swine Over 55 Pounds"
+  },
+  {
+   "name": "SW_UND_55",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Swine Under 55 Pounds"
+  },
+  {
+   "name": "TOTAL_PF",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Active Permitted Features for Permit"
+  },
+  {
+   "name": "TURKEYS",
+   "type": "esriFieldTypeInteger",
+   "alias": "Total Number of Animals (Turkeys) for Permitted Feature"
+  },
+  {
+   "name": "UTMEASTING",
+   "type": "esriFieldTypeDouble",
+   "alias": "UTM Easting"
+  },
+  {
+   "name": "UTMNORTHNG",
+   "type": "esriFieldTypeDouble",
+   "alias": "UTM Northing"
+  },
+  {
+   "name": "VERIFTEXT",
+   "type": "esriFieldTypeString",
+   "alias": "Process Used to Verify Coordinates"
+  },
+  {
+   "name": "WB_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "Water Body Name"
+  },
+  {
+   "name": "WBID",
+   "type": "esriFieldTypeDouble",
+   "alias": "Water Body ID"
+  }
+ ]
+}

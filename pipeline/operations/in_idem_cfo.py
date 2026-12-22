@@ -14,19 +14,20 @@ Source (registry in-idem-cfo; public, no sign-in, no token)
 A run: the layer's description (the probe), then, when it changed, the count and two pages (4 requests; about 2.3 MB
 on 2026-12-22: 1,755 rows).
 
-Status: the layer has no status column. Its portal item says, in the present tense, what the data set consists of:
-"This dataset consists of Confined Feeding Operations - i.e. A swine, chicken, turkey, beef or dairy agri-business
-that has large enough numbers of animals that IDEM regulates for environmental concerns" (the registry file's
-lists_only_current_basis quotes it with its address and the date read), so the registry file says
-lists_only_current: true; every record's status_as_written is null
-and norm.status not_stated, and the export draws it as a listed current operation. affidavit_status is the state of
-the construction-completion affidavit, not of the operation, and is not kept.
+Status: the layer has no status column, so the registry file says gives_no_status: true; every record's
+status_as_written is null and norm.status not_stated, and the export draws each operation with a point while its
+source line says the list gives no status. The portal item describes the data set as the operations IDEM regulates,
+but IDEM's separate list of issued CFO and CAFO permits records approvals voided that the layer still lists (read
+2026-12-22; the registry file gives the addresses), so the layer is not read as a list of current permits.
+affidavit_status is the state of the construction-completion affidavit, not of the operation, and is not kept.
 
 Record (operations/schema.py)
   source_key  master_ai_id, IDEM's agency interest id for the site (an integer; KEY). Four ids appeared twice on
               2026-12-22. Rows of one id are one operation only when they agree on every field the record uses
-              (SAME); rows of one id that differ in any of those are not published: counted, and named in the log
-              by id.
+              (SAME), the name compared with each run of blanks folded to one and outer blanks dropped (one id's two
+              rows differed by a doubled space only on 2026-12-22); rows of one id that differ in any of those are
+              not published: counted, and named in the log by id. Of rows that agree, the one published is the
+              first by its values (_first), so the record never depends on the order the layer returns rows in.
   name alternate_ai_name; address physical_address_line_1 with address_basis location (the column is the
               physical address, the layer's only address); town physical_address_municipallity; county
               parish_or_county_desc. physical_address_line_2 (a second road at a crossing, on 4 rows) is not kept:
@@ -74,6 +75,7 @@ Fields not kept, and why
 """
 from __future__ import annotations
 
+import json
 import re
 
 from operations.base import (CONTACT_NOTE, ReadResult, arcgis_count, arcgis_layer, arcgis_rows, blank_contact_groups,
@@ -82,7 +84,8 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "in-idem-cfo"
 STATE = "IN"
-VERSION = 2          # 2: a cell that reads as a contact is blanked after the rows are compared
+VERSION = 3          # 2: a cell that reads as a contact is blanked after the rows are compared
+                     # 3: names that differ only in runs of blanks are one operation
 LAYER = "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operations/FeatureServer/2080"
 WHERE = "1=1"
 
@@ -143,8 +146,24 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
         norm={"family": family_of(FAMILY_OF[h] for h in heads), "status": "not_stated", "class_as_listed": None})
 
 
+BLANKS = re.compile(r"\s+")
+FOLDED = ("alternate_ai_name",)
+
+
+def _folded(v):
+    """A name for comparison: each run of blanks one space, outer blanks dropped; None when nothing is left."""
+    v = as_written(v)
+    return (BLANKS.sub(" ", v).strip() or None) if isinstance(v, str) else v
+
+
 def _same(a: dict) -> tuple:
-    return tuple(as_written(a[k]) for k in SAME)
+    return tuple(_folded(a[k]) if k in FOLDED else as_written(a[k]) for k in SAME)
+
+
+def _first(rows: list[dict]) -> list[dict]:
+    """The rows of one id in a fixed order by their values: the first is the one published."""
+    return sorted(rows, key=lambda a: json.dumps([a[k] for k in SAME], ensure_ascii=False, default=str))
+
 
 
 def build(rows: list[dict], read_at: str, source_updated: str | None = None) -> tuple[list[dict], dict, dict, list]:
@@ -158,7 +177,7 @@ def build(rows: list[dict], read_at: str, source_updated: str | None = None) -> 
             continue
         groups.setdefault(str(key), []).append(a)
     withheld = [key for key, rs in groups.items() if len({_same(x) for x in rs}) > 1]
-    kept, blanked = blank_contact_groups({k: rs for k, rs in groups.items() if k not in withheld}, TEXT)
+    kept, blanked = blank_contact_groups({k: _first(rs) for k, rs in groups.items() if k not in withheld}, TEXT)
     folded = sum(len(rs) - 1 for rs in kept.values())
     out = [record(rs[0], read_at, source_updated) for rs in kept.values()]
     if withheld:

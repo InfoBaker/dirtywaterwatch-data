@@ -1,0 +1,52 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "mi-egle-cafo"
+name: "Michigan EGLE Concentrated Animal Feeding Operations (2024)"
+url: "https://gisagoegle.state.mi.us/arcgis/rest/services/EGLE/ConcentratedAnimalFeedingOperations/FeatureServer/0"
+homepage: "https://www.arcgis.com/home/item.html?id=d024a395bc994b3bb86ce77bd0684e4c"
+kind: "arcgis"
+level: "state"
+description: "The Michigan Department of Environment, Great Lakes, and Energy publishes a yearly map layer of the concentrated animal feeding operations it regulates; the layer read here covers the 2024 report year. Each row is one permitted site with its name, street address, city, county, map point, permit number, permit category and status, permit dates, and the largest number of animals of each kind at the site during the year. A permit is listed as In Effect, Extended or Expired. The layer does not record releases. EGLE adds a new layer each year."
+# Read by pipeline/operations/mi_egle_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (no editing information), so it is read whole each week. EGLE's
+#   open-data item for it (the homepage above, read 2026-12-22) says "This data includes regulated CAFOs in Michigan in
+#   2024 only" and "New layers will be added to the open data portal on a yearly basis"; layers 1 (2023) and 2 (before
+#   2023) of the same service hold earlier years. A new year's layer is a code change.
+# Measured 2026-12-22: the layer's count 272; 272 operations, one row each, every one with a point. PermitStatus:
+#   Extended 254, In Effect 16, Expired 2; drawn 270. One site address is a post office box and is left out. A run is
+#   3 requests and about 250 KB.
+# Field definitions: EGLE's item gives a description of every field (read 2026-12-22); the record uses SiteName
+#   ("Permitted Site Designated Name"), SiteAddress ("Street address of the site"), SiteCity ("City where the site is
+#   located"), County, Latitude and Longitude ("Site Latitude", "Site Longitude"), PermitNumber, PermitCategory,
+#   COCPermitType, PermitStatus ("Whether the permit is in effect, extended, or expired"), the four permit dates,
+#   ReportYear, AnimalType and the head columns ("Maximum number of ... at the site for the report year").
+# Status table (PermitStatus): In Effect -> in force; Extended -> in force (EGLE lists the permit as extended); Expired
+#   -> not in force; any other word stops the read. The layer holds expired permits beside the others, so it is not a
+#   list of current permits alone (lists_only_current is not declared).
+# Point: Latitude and Longitude as given, EGLE's "Site Latitude" and "Site Longitude" (point basis site). EGLE gives
+#   most points to two decimal places.
+# Address: SiteAddress, the site's street address (address basis location), with SiteCity as the town and County. A
+#   placeholder ("Address Unknown", "Unknown", "TBD", "N/A", "Not Available", "None") is no address or town.
+# Animals: one entry per head column above zero, labelled "Maximum number at the site in {report year}", EGLE's own
+#   words for the numbers; each column's kind in EGLE's words: MatureDairyCattle -> "Mature dairy cattle";
+#   CattleAllExceptMatureDairyCattl -> "Cattle other than mature dairy cattle"; VealCalves -> "Veal calves";
+#   SwineOver55lbs -> "Swine over 55 pounds"; SwineUnder55lbs -> "Swine under 55 pounds"; ChickensAllExceptLayers ->
+#   "Chickens other than egg layers"; ChickenLayers -> "Egg layer chickens"; Turkeys -> "Turkeys"; Horses -> "Horses".
+# Name: SiteName, the site's designated name; the permittee's name column is never read.
+# Left out of every record: the permittee's name, street address, city, state and ZIP code; the site's ZIP code; EGLE's
+#   district office; the waste and land application columns; the projected x and y (module docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Michigan Department of Environment, Great Lakes, and Energy"
+# listed_as: the agency's own term for an entry of the list: EGLE titles the layer "Michigan Concentrated Animal
+#   Feeding Operations (CAFOs) 2024".
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["MI"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Part 31 of the Natural Resources and Environmental Protection Act, 1994 PA 451, and 40 CFR 122.23"
+checked: "2026-12-22"

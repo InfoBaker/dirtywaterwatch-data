@@ -1,0 +1,182 @@
+{
+ "name": "Wastewater Facilities from WAFR IMS",
+ "type": "Feature Layer",
+ "maxRecordCount": 3000,
+ "fields": [
+  {
+   "name": "LOCATIONAL_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "LOCATIONAL_ID"
+  },
+  {
+   "name": "WAFR_FACILITY_ID",
+   "type": "esriFieldTypeInteger",
+   "alias": "WAFR_FACILITY_ID"
+  },
+  {
+   "name": "FACILITY_ID",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_ID"
+  },
+  {
+   "name": "FACILITY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_NAME"
+  },
+  {
+   "name": "ENVIRONMENTAL_INTEREST",
+   "type": "esriFieldTypeString",
+   "alias": "ENVIRONMENTAL_INTEREST"
+  },
+  {
+   "name": "MANAGED_ENTITY_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "MANAGED_ENTITY_TYPE"
+  },
+  {
+   "name": "FACILITY_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_TYPE"
+  },
+  {
+   "name": "FACILITY_STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_STATUS"
+  },
+  {
+   "name": "NPDES",
+   "type": "esriFieldTypeString",
+   "alias": "NPDES"
+  },
+  {
+   "name": "DESIGN_CAPACITY",
+   "type": "esriFieldTypeDouble",
+   "alias": "DESIGN_CAPACITY"
+  },
+  {
+   "name": "PERMITTED_CAPACITY",
+   "type": "esriFieldTypeDouble",
+   "alias": "PERMITTED_CAPACITY"
+  },
+  {
+   "name": "PRETREAT_REQ",
+   "type": "esriFieldTypeString",
+   "alias": "PRETREAT_REQ"
+  },
+  {
+   "name": "OFFICE_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "OFFICE_NAME"
+  },
+  {
+   "name": "DISTRICT_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "DISTRICT_NAME"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "COUNTY"
+  },
+  {
+   "name": "COUNTY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY_NAME"
+  },
+  {
+   "name": "QA_STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "QA_STATUS"
+  },
+  {
+   "name": "LAT_DD",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "LAT_DD"
+  },
+  {
+   "name": "LAT_MM",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "LAT_MM"
+  },
+  {
+   "name": "LAT_SS",
+   "type": "esriFieldTypeSingle",
+   "alias": "LAT_SS"
+  },
+  {
+   "name": "LONG_DD",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "LONG_DD"
+  },
+  {
+   "name": "LONG_MM",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "LONG_MM"
+  },
+  {
+   "name": "LONG_SS",
+   "type": "esriFieldTypeSingle",
+   "alias": "LONG_SS"
+  },
+  {
+   "name": "DCD_DATUM_ID",
+   "type": "esriFieldTypeString",
+   "alias": "DCD_DATUM_ID"
+  },
+  {
+   "name": "DETERMINATION_DATE",
+   "type": "esriFieldTypeDate",
+   "alias": "DETERMINATION_DATE"
+  },
+  {
+   "name": "CMCD_COORDINATE_METHOD_ID",
+   "type": "esriFieldTypeString",
+   "alias": "CMCD_COORDINATE_METHOD_ID"
+  },
+  {
+   "name": "COLLECTOR_USERNAME",
+   "type": "esriFieldTypeString",
+   "alias": "COLLECTOR_USERNAME"
+  },
+  {
+   "name": "CAC1_COORDINATE_ACCURACY_ID",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "CAC1_COORDINATE_ACCURACY_ID"
+  },
+  {
+   "name": "OOIC_OBJECT_OF_INTEREST_ID",
+   "type": "esriFieldTypeString",
+   "alias": "OOIC_OBJECT_OF_INTEREST_ID"
+  },
+  {
+   "name": "VERIFICATION_DATE",
+   "type": "esriFieldTypeDate",
+   "alias": "VERIFICATION_DATE"
+  },
+  {
+   "name": "VERIFY_CMCD_METHOD_ID",
+   "type": "esriFieldTypeString",
+   "alias": "VERIFY_CMCD_METHOD_ID"
+  },
+  {
+   "name": "VERIFIER_USERNAME",
+   "type": "esriFieldTypeString",
+   "alias": "VERIFIER_USERNAME"
+  },
+  {
+   "name": "PPC_POINT_PROXIMITY_ID",
+   "type": "esriFieldTypeString",
+   "alias": "PPC_POINT_PROXIMITY_ID"
+  },
+  {
+   "name": "DOCUMENTS",
+   "type": "esriFieldTypeString",
+   "alias": "DOCUMENTS"
+  },
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  }
+ ]
+}

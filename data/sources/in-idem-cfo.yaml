@@ -5,16 +5,21 @@ url: "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operat
 homepage: "https://www.in.gov/idem/cfo/"
 kind: "arcgis"
 level: "state"
-description: "The Indiana Department of Environmental Management keeps a map layer of the confined feeding operations it regulates under the state's Confined Feeding Control Law. Each row is one site with its name, physical address, county, farm size as CFO or CAFO, approval number and dates, federal discharge permit number and type where it has one, the number of animals of each kind, and a map point. The layer has no status column; it holds the operations IDEM regulates. It does not record releases. The layer carries the date of its last edit."
+description: "The Indiana Department of Environmental Management keeps a map layer of the confined feeding operations it regulates under the state's Confined Feeding Control Law. Each row is one site with its name, physical address, county, farm size as CFO or CAFO, approval number and dates, federal discharge permit number and type where it has one, the number of animals of each kind, and a map point. The layer has no status column. It does not record releases. The layer carries the date of its last edit."
 # Read by pipeline/operations/in_idem_cfo.py in the weekly operations run, not by the hourly refresh; nothing on the
 #   site reads it yet. editingInfo.lastEditDate is the change probe (2026-04-19 when read 2026-12-22).
 # Measured 2026-12-22: the layer's count 1,755 rows; 1,748 operations: 4 site ids (master_ai_id) appear twice, 1 pair
 #   agrees on every field the record uses and is folded, 3 pairs differ in the name and are withheld (6 rows). 1,747
-#   have a point; 1 has none. A run is 4 requests and about 2.3 MB.
-# Status table: the layer has no status column. Every record's status is not stated, and lists_only_current is true
-#   on the layer's portal item (lists_only_current_basis below: its address, the date read and IDEM's sentence, in
-#   the present tense, that the data set consists of the operations IDEM regulates; the same item says it "Contains
-#   locations of all regulated animal confined feeding operations (CFO) in Indiana").
+#   have a point; 1 has none. A run is 4 requests and about 2.3 MB. One of the three withheld pairs differs by a
+#   doubled space only; names are compared with each run of blanks folded, so that pair is now one operation.
+# Status table: the layer has no status column. Every record's status is not stated, and gives_no_status is true:
+#   each operation with a point is drawn, and the site says the list gives no status. Read 2026-12-22
+#   (gives_no_status_basis below): IDEM's portal item for the layer describes it as the operations IDEM regulates
+#   ("This dataset consists of Confined Feeding Operations ..."); the layer's last edit is 2026-04-19
+#   (editingInfo.lastEditDate); and IDEM's separate spreadsheet of issued CFO and CAFO permits, linked from its
+#   pending and issued permits page, has 68 sites the layer lists whose latest project there is a "CFO Approval
+#   Voidance" (the earliest 2025-01-03; 63 of them on or before the layer's last edit). The layer is therefore not
+#   read as a list of current permits (lists_only_current is not set).
 #   affidavit_status describes the construction-completion affidavit, not the operation, and is not read.
 # Point: the attributes' y_coord_standard_value and x_coord_standard_value as given; the layer does not say what the
 #   point marks (point basis not stated).
@@ -30,11 +35,18 @@ description: "The Indiana Department of Environmental Management keeps a map lay
 #   program code, a second IDEM id, and the application, plan, notice and affidavit dates (module docstring). The layer
 #   carries no owner, contact, mailing address, telephone number or e-mail address.
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
-lists_only_current: true
-lists_only_current_basis:
-  url: "https://gisdata.in.gov/portal/sharing/rest/content/items/3ee9d7dc77374fddaf8a01adc3c56d0a?f=json"
+gives_no_status: true
+gives_no_status_basis:
   read: "2026-12-22"
-  quote: "This dataset consists of Confined Feeding Operations - i.e. A swine, chicken, turkey, beef or dairy agri-business that has large enough numbers of animals that IDEM regulates for environmental concerns, as defined by IC 13-18-10 of the Indiana Code."
+  layer_description:
+    url: "https://gisdata.in.gov/portal/sharing/rest/content/items/3ee9d7dc77374fddaf8a01adc3c56d0a?f=json"
+    quote: "This dataset consists of Confined Feeding Operations - i.e. A swine, chicken, turkey, beef or dairy agri-business that has large enough numbers of animals that IDEM regulates for environmental concerns, as defined by IC 13-18-10 of the Indiana Code."
+  status_column: "none"
+  last_edit: "2026-04-19"
+  issued_permits:
+    page: "https://www.in.gov/idem/cfo/resources/pending-and-issued-cfo-permits"
+    file: "https://www.in.gov/dA/a65b5e6a25/permits_issued.xls?language_id=1"
+    listed_sites_whose_latest_project_is_an_approval_voidance: 68
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Indiana Department of Environmental Management"

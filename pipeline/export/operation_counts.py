@@ -9,8 +9,9 @@ The counts:
 - the index's `count_listed`: the state's operations, drawn or not;
 - `count_not_in_force`: those whose normalised status is not_in_force;
 - `count_drawn`: those in force, or with no status stated on a list that holds current permits only (its registry
-  file says lists_only_current: true; the exporter names these sources), with both coordinates, from a source that
-  is mapped (the exporter names the sources that are listed but not mapped, such as a stale list).
+  file says lists_only_current: true) or on a list that gives no status (its registry file says gives_no_status:
+  true), with both coordinates, from a source that is mapped (the exporter names each of these sets of sources; the
+  unmapped ones are listed but not drawn, such as a stale list).
 """
 from __future__ import annotations
 
@@ -18,63 +19,70 @@ import re
 from numbers import Real
 
 COUNT_KEYS = ('count_drawn', 'count_listed', 'count_not_in_force')
-DRAWN_STATUSES = ('in_force', 'not_stated')    # not_stated only on a list of current permits
+DRAWN_STATUSES = ('in_force', 'not_stated')    # not_stated only on a list of current permits or one with no status
 
 
 def _coordinate(value):
     return isinstance(value, Real) and not isinstance(value, bool)
 
 
-def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset()):
-    """unmapped_sources, current_sources: sets (callers below read any iterable into one set once)."""
+def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset(), no_status_sources=frozenset()):
+    """unmapped_sources, current_sources, no_status_sources: sets (callers below read any iterable into one set
+    once). A record with no status stated is drawn on a list of current permits (current_sources) and on a list that
+    gives no status (no_status_sources); on any other list it is listed and not drawn."""
     status = (operation.get('norm') or {}).get('status')
     sid = operation.get('source_id')
-    return ((status == 'in_force' or (status == 'not_stated' and sid in current_sources))
+    return ((status == 'in_force' or (status == 'not_stated' and (sid in current_sources or sid in no_status_sources)))
             and _coordinate(operation.get('lat')) and _coordinate(operation.get('lon'))
             and sid not in unmapped_sources)
 
 
-def operation_counts(payload, unmapped_sources=(), current_sources=()):
-    """The index's three counts for one state's payload, from its records."""
+def operation_counts(payload, unmapped_sources=(), current_sources=(), no_status_sources=()):
+    """The index's three counts for one state's payload, from its records. count_not_in_force counts what a list
+    says is not in force: never a record with no status, so 0 on a list that gives no status."""
     operations = (payload or {}).get('operations') or []
     unmapped_sources, current_sources = frozenset(unmapped_sources), frozenset(current_sources)
+    no_status_sources = frozenset(no_status_sources)
     return {
-        'count_drawn': sum(1 for o in operations if is_drawn(o, unmapped_sources, current_sources)),
+        'count_drawn': sum(1 for o in operations if is_drawn(o, unmapped_sources, current_sources, no_status_sources)),
         'count_listed': len(operations),
         'count_not_in_force': sum(1 for o in operations if (o.get('norm') or {}).get('status') == 'not_in_force'),
     }
 
 
-def recount_operations(payloads, index=None, unmapped_sources=(), current_sources=()):
+def recount_operations(payloads, index=None, unmapped_sources=(), current_sources=(), no_status_sources=()):
     """Set every stated count from the remaining records, in place.
 
     payloads: {state: state payload}; a payload emptied by a removal (None) counts as no operations.
     index: the `out/operations/index.json` mapping {state: {...}}, or None.
     """
     unmapped_sources, current_sources = frozenset(unmapped_sources), frozenset(current_sources)
+    no_status_sources = frozenset(no_status_sources)
     for state, payload in payloads.items():
         if isinstance(payload, dict):
             payload['count'] = len(payload.get('operations') or [])
     if index is not None:
         for state, row in index.items():
             if isinstance(row, dict):
-                row.update(operation_counts(payloads.get(state), unmapped_sources, current_sources))
+                row.update(operation_counts(payloads.get(state), unmapped_sources, current_sources, no_status_sources))
     return payloads, index
 
 
-def check_operation_counts(payloads, index=None, unmapped_sources=(), current_sources=()):
+def check_operation_counts(payloads, index=None, unmapped_sources=(), current_sources=(), no_status_sources=()):
     """Raise ValueError when a stated count differs from the records (no record content in the message)."""
     unmapped_sources, current_sources = frozenset(unmapped_sources), frozenset(current_sources)
+    no_status_sources = frozenset(no_status_sources)
     for state, payload in payloads.items():
         if isinstance(payload, dict) and payload.get('count') != len(payload.get('operations') or []):
             raise ValueError(f'operations count for {state} does not match its records')
         # a record's own drawn mark is the rule's, as the counts are
         for o in (payload or {}).get('operations') or []:
-            if isinstance(o, dict) and 'drawn' in o and o['drawn'] is not is_drawn(o, unmapped_sources, current_sources):
+            if isinstance(o, dict) and 'drawn' in o \
+                    and o['drawn'] is not is_drawn(o, unmapped_sources, current_sources, no_status_sources):
                 raise ValueError(f'operations drawn mark for {state} does not match the rule')
     if index is not None:
         for state, row in index.items():
-            expected = operation_counts(payloads.get(state), unmapped_sources, current_sources)
+            expected = operation_counts(payloads.get(state), unmapped_sources, current_sources, no_status_sources)
             if not isinstance(row, dict) or any(row.get(k) != v for k, v in expected.items()):
                 raise ValueError(f'operations index counts for {state} do not match the records')
         for state, payload in payloads.items():

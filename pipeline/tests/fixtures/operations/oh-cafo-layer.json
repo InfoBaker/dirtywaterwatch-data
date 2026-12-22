@@ -1,0 +1,147 @@
+{
+ "name": "Concentrated Animal Feeding Operations (NPDES Permits)",
+ "type": "Feature Layer",
+ "maxRecordCount": 4000,
+ "fields": [
+  {
+   "name": "objectid",
+   "type": "esriFieldTypeOID",
+   "alias": "objectid"
+  },
+  {
+   "name": "ohio_epa_no",
+   "type": "esriFieldTypeString",
+   "alias": "ohio_epa_no"
+  },
+  {
+   "name": "us_epa_no",
+   "type": "esriFieldTypeString",
+   "alias": "us_epa_no"
+  },
+  {
+   "name": "county",
+   "type": "esriFieldTypeString",
+   "alias": "county"
+  },
+  {
+   "name": "facility_name",
+   "type": "esriFieldTypeString",
+   "alias": "facility_name"
+  },
+  {
+   "name": "effective_date",
+   "type": "esriFieldTypeDate",
+   "alias": "effective_date"
+  },
+  {
+   "name": "expiration_date",
+   "type": "esriFieldTypeDate",
+   "alias": "expiration_date"
+  },
+  {
+   "name": "permit_type_descrip",
+   "type": "esriFieldTypeString",
+   "alias": "permit_type_descrip"
+  },
+  {
+   "name": "fac_type_descrip",
+   "type": "esriFieldTypeString",
+   "alias": "fac_type_descrip"
+  },
+  {
+   "name": "core_place_id",
+   "type": "esriFieldTypeBigInteger",
+   "alias": "core_place_id"
+  },
+  {
+   "name": "facility_latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "facility_latitude"
+  },
+  {
+   "name": "facility_longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "facility_longitude"
+  },
+  {
+   "name": "ll_last_update",
+   "type": "esriFieldTypeString",
+   "alias": "ll_last_update"
+  },
+  {
+   "name": "ll_source",
+   "type": "esriFieldTypeString",
+   "alias": "ll_source"
+  },
+  {
+   "name": "plink",
+   "type": "esriFieldTypeString",
+   "alias": "plink"
+  },
+  {
+   "name": "permit_status",
+   "type": "esriFieldTypeString",
+   "alias": "permit_status"
+  },
+  {
+   "name": "fac_rating",
+   "type": "esriFieldTypeString",
+   "alias": "fac_rating"
+  },
+  {
+   "name": "permit_category",
+   "type": "esriFieldTypeString",
+   "alias": "permit_category"
+  },
+  {
+   "name": "permit_type_ind",
+   "type": "esriFieldTypeString",
+   "alias": "permit_type_ind"
+  },
+  {
+   "name": "facility_contact_person",
+   "type": "esriFieldTypeString",
+   "alias": "facility_contact_person"
+  },
+  {
+   "name": "faciliy_phone",
+   "type": "esriFieldTypeString",
+   "alias": "faciliy_phone"
+  },
+  {
+   "name": "facility_addr",
+   "type": "esriFieldTypeString",
+   "alias": "facility_addr"
+  },
+  {
+   "name": "facility_city",
+   "type": "esriFieldTypeString",
+   "alias": "facility_city"
+  },
+  {
+   "name": "facility_state",
+   "type": "esriFieldTypeString",
+   "alias": "facility_state"
+  },
+  {
+   "name": "facility_zip",
+   "type": "esriFieldTypeString",
+   "alias": "facility_zip"
+  },
+  {
+   "name": "district",
+   "type": "esriFieldTypeString",
+   "alias": "district"
+  },
+  {
+   "name": "applicationid",
+   "type": "esriFieldTypeBigInteger",
+   "alias": "applicationid"
+  },
+  {
+   "name": "permit_id",
+   "type": "esriFieldTypeBigInteger",
+   "alias": "permit_id"
+  }
+ ]
+}

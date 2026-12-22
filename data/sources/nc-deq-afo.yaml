@@ -1,0 +1,58 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "nc-deq-afo"
+name: "North Carolina DEQ List of Permitted Animal Facilities"
+url: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/animal-facility-map"
+homepage: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/animal-facility-map"
+kind: "xlsx"
+level: "state"
+description: "The North Carolina Department of Environmental Quality posts its List of Permitted Animal Facilities as a spreadsheet on its animal facility map page. Each row is one regulated activity under one permit, with the permit number and type, the facility's name, the kind of animal and its allowable count, the permit's issued, effective and expiration dates, the county and a map point. The list has no status column. It does not record releases. The list's title gives its date."
+# Read by pipeline/operations/nc_deq_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The page above is read each run for the file's link, whose name carries the list's date
+#   (listpermittedanimalfacilities20260423xlsx/open on 2026-12-22): the change probe. The division's ArcGIS layer of
+#   the same permits is not read (its data was last edited 2024-01-04).
+# Measured 2026-12-22: the file (List_Permitted_Animal_Facilities20260423.xlsx, 331,692 bytes, titled "List of
+#   Permitted Animal Facilities: April 23, 2026") holds 2,344 rows; 2,099 operations, one per permit (245 activity
+#   rows folded into their permit's record); every one has a point. A run is 2 requests and about 0.41 MB (the page and the file).
+# Status table: the list has no status column. Every record's status is not stated, and gives_no_status is true:
+#   each operation with a point is drawn, and the site says the list gives no status. lists_only_current is not
+#   set: the page gives only the list's title, and 99 permits (113 rows) carry an expiration date before the list's
+#   own date (gives_no_status_basis below).
+# Point: "Location Lat Num" and "Location Long Num" as numbers; the list does not say what the point marks (point
+#   basis not stated).
+# Name: "Facility Name". The list also names the permit holder ("Combined Owner"), which is never read.
+# Address: none kept. "Address 1", "Address 2", "City", "State" and "Zip" stand beside the permit holder's name, and
+#   neither the page nor the file says whose address they are. The county ("County Name") is kept as written.
+# Animals: one entry per row, labelled "Allowable Count", the list's own heading for the number, with "Regulated
+#   Activity" as written as the kind ("Swine - Feeder to Finish", "Cattle - Milk Cow"). Family by "Regulated
+#   Operation": Swine -> swine; Cattle -> cattle; Wet Poultry -> poultry; Horses, Sheep, Other Animals -> other; a
+#   blank adds none; any other word stops the read.
+# Permits: each entry is a permit (the column is "Permit Number"), with "Permit Type" as written. The list does not
+#   define the code COC in its permit types: kept as written and counted.
+# Dates: "Issued Date", "Effective Date" and "Expiration Date" under the list's headings, as YYYY-MM-DD (the file
+#   stores spreadsheet day numbers).
+# Record link: none; the list links no record of a permit (the permit number is kept as nc_permit in link_ids).
+# Left out of every record: the permit holder's name, the five address columns, the number of lagoons and the DEQ
+#   regional office (module docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-22"
+  list_title:
+    url: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/animal-facility-map"
+    quote: "List of Permitted Animal Facilities: April 23, 2026"
+  status_column: "none"
+  permits_whose_expiration_date_is_before_the_lists_date: 99
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "North Carolina Department of Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the department titles it "List of Permitted Animal Facilities".
+listed_as: "permitted animal facility"
+enabled: true
+role: "permits"
+event_types: []
+states: ["NC"]
+access: ["xlsx", "html"]
+access_detail: "Public spreadsheet linked from the department's animal facility map page, no login; the whole file in one request."
+machine_readable: true
+legal_basis: "G.S. 143-215.10A to 143-215.10M (animal waste management systems) and 15A NCAC 02T .1300"
+checked: "2026-12-22"

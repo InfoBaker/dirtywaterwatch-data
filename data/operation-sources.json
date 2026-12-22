@@ -95,11 +95,13 @@
   },
   {
    "state": "FL",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "fl-dep-afo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Florida Department of Environmental Protection publishes a map of permitted animal feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -227,11 +229,13 @@
   },
   {
    "state": "MI",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "mi-egle-cafo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Michigan Department of Environment, Great Lakes, and Energy publishes a map layer of concentrated animal feeding operations for the 2024 report year (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -249,11 +253,13 @@
   },
   {
    "state": "MO",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "mo-dnr-afo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Missouri Department of Natural Resources publishes a map layer of animal feeding operations with federal discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -281,11 +287,13 @@
   },
   {
    "state": "NC",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "nc-deq-afo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The North Carolina Department of Environmental Quality publishes its list of permitted animal facilities, dated April 23, 2026 (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -333,11 +341,13 @@
   },
   {
    "state": "NM",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "nm-env-dairy"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The New Mexico Environment Department publishes a map layer of dairies with groundwater discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -363,11 +373,13 @@
   },
   {
    "state": "OH",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "oh-epa-cafo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Ohio Environmental Protection Agency publishes a map layer of concentrated animal feeding operations with federal discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -455,11 +467,13 @@
   },
   {
    "state": "TX",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "tx-tceq-cafo"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Texas Commission on Environmental Quality publishes its permits for concentrated animal feeding operations as open data (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -495,11 +509,13 @@
   },
   {
    "state": "WA",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "wa-wsda-dairies"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Washington State Department of Agriculture publishes a map layer of licensed cow milk dairy farms (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },

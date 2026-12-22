@@ -1,0 +1,45 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "oh-epa-cafo"
+name: "Ohio EPA Concentrated Animal Feeding Operations (NPDES Permits)"
+url: "https://geo.epa.ohio.gov/arcgis/rest/services/SurfaceWater/NPDES/FeatureServer/5"
+homepage: "https://geo.epa.ohio.gov/arcgis/rest/services/SurfaceWater/NPDES/FeatureServer"
+kind: "arcgis"
+level: "state"
+description: "The Ohio Environmental Protection Agency keeps a map layer of the concentrated animal feeding operations it permits under the federal discharge permit program. Each row is one permit with the facility's name, address, town, county, permit number and type, status, effective and expiration dates, a link to the permit document and a map point. The Ohio Department of Agriculture's livestock permits are not in it. The layer gives no animal types or counts. It does not record releases."
+# Read by pipeline/operations/oh_epa_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (no editing information), so it is read whole each week. The read
+#   asks for the columns the record uses only: the contact person and telephone columns are never fetched.
+# Measured 2026-12-22: the layer's count 19; 19 operations, one per permit, each with a point; permit_status ACTIVE on
+#   all 19 (12 with an expiration date already passed). A run is 3 requests and about 20 KB.
+# Status table (permit_status): ACTIVE -> in force; any other word stops the read. lists_only_current is not
+#   declared: the layer does not say it holds current permits alone; the status is its own column.
+# Key: the permit's base number, ohio_epa_no before its "*" (4IK00018 of 4IK00018*DD). Rows of one base number are
+#   versions of one permit: the version in force gives the record's fields; each version keeps its own permit line.
+# Point: facility_latitude and facility_longitude as given; ll_source (FAC_COORDS on every row) is a code the agency
+#   does not define: point basis not stated, the code kept as written and counted.
+# Name: facility_name, the layer's only name column. Address: facility_addr (the column is named for the facility) as
+#   the location, with facility_city as the town; a placeholder such as "Unknown" is null and counted.
+# Animals: none. fac_type_descrip ("Tannery: Rendering Plant" on every row) is an industrial classification, not the
+#   animal, and is not kept.
+# Dates: "Effective date" and "Expiration date", the layer's epoch milliseconds as YYYY-MM-DD.
+# Record link: plink, the permit document, where it is Ohio EPA's own permit PDF for that permit
+#   (https://epa.ohio.gov/static/Portals/35/permits/doc/<base number>.pdf). Five opened 2026-12-22: each was that
+#   permit's own document, with no sign-in.
+# Left out of every record: the contact person and telephone number (never fetched), state and ZIP code, the
+#   industrial classification, Ohio EPA's internal ids, the point's update date, the rating, category and type
+#   indicator, the district office and objectid (module docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Ohio Environmental Protection Agency"
+# listed_as: the agency's own term for an entry of the list: Ohio EPA names the layer "Concentrated Animal Feeding Operations (NPDES Permits)".
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["OH"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 4,000 rows a request."
+machine_readable: true
+legal_basis: "Ohio Revised Code chapter 6111, Ohio Administrative Code 3745-33 and 40 CFR 122.23"
+checked: "2026-12-22"

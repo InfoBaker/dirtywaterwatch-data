@@ -35,12 +35,18 @@ out/operations/<st>.json  {state, sources, count, operations}
   operations  the readers' records as they are, sorted by operation_id, each with two fields added by fixed rule:
               drawn        true when the record has a point (lat and lon), its source is mapped, and norm.status is
                            in_force, or not_stated on a source whose registry file says lists_only_current: true (a
-                           list of current permits alone) (operation_counts.is_drawn)
+                           list of current permits alone) or gives_no_status: true (a list with no status column
+                           whose agency does not say it holds current permits only: every record's status is not
+                           stated, and the source line says so) (operation_counts.is_drawn). A registry file that
+                           sets both keys stops the export, naming the source id (BOTH_FLAGS); so does a source whose
+                           file says gives_no_status: true while one of its records gives a status as written, of
+                           its own or on any of its permits (NO_STATUS_GIVEN).
               detail_cell  the half-open 0.5 degree cell holding the point rounded to 5 decimals, named by its signed
                            south-west corner ("n42.5_w096.5": latitude two digits, longitude three, one decimal
                            each); null with no point. A point outside its state's box keeps its own cell.
   sources     per source of the state: source_id; agency and title as the source's registry file
-              (data/sources/<source_id>.yaml attribution and name) gives them; listed_as, the agency's own term for
+              (data/sources/<source_id>.yaml attribution and name) gives them; gives_no_status, true when the
+              registry file says gives_no_status: true, else false; listed_as, the agency's own term for
               an entry of its list as the registry file gives it (lower case, singular, no article: "animal feeding
               operation", "confined animal facility"; null when the file gives none; any other form stops the
               export, naming the source id: LISTED_AS, LISTED_AS_NEVER); data_date
@@ -211,7 +217,7 @@ def read_source(state_dir: Path, sid: str, entry) -> tuple[list | None, str | No
         return None, "state_missing"
     doc = _read_json(path)
     try:
-        if (doc is ... or not isinstance(doc, dict) or set(doc) != base.DOC_KEYS or doc.get("source_id") != sid
+        if (doc is ... or not isinstance(doc, dict) or not base.doc_keys_ok(doc) or doc.get("source_id") != sid
                 or not isinstance(doc.get("operations"), list) or doc.get("count") != len(doc["operations"])
                 or set(entry["last_good"]) != set(base.SUMMARY_KEYS)
                 or any(entry["last_good"][k] != doc.get(k) for k in base.SUMMARY_KEYS)):
@@ -278,6 +284,35 @@ def lists_only_current(reg: dict) -> bool:
     return reg.get("lists_only_current") is True
 
 
+def gives_no_status(reg: dict) -> bool:
+    """True only when the source's registry file says gives_no_status: true (the list has no status column and the
+    agency does not say it holds current permits only, so an operation with no status is drawn and the site says the
+    list gives no status)."""
+    return reg.get("gives_no_status") is True
+
+
+BOTH_FLAGS = "the source file sets both lists_only_current and gives_no_status"
+NO_STATUS_GIVEN = "the source file sets gives_no_status and a record gives a status"
+
+
+def no_status_kind(reg: dict, sid: str) -> str | None:
+    """"current" (lists_only_current), "no_status" (gives_no_status) or None; a registry file that sets both keys, in
+    any value, stops the export: the message names the source id only."""
+    if "lists_only_current" in reg and "gives_no_status" in reg:
+        raise ValueError(f"{sid}: {BOTH_FLAGS}")
+    return "current" if lists_only_current(reg) else "no_status" if gives_no_status(reg) else None
+
+
+def check_no_status_given(records: list, sid: str) -> None:
+    """A source whose registry file says gives_no_status: true holds no record with a status as written, of its own
+    or on any of its permits; one that does stops the export: the message names the source id only."""
+    for r in records:
+        permits = r.get("permits") if isinstance(r.get("permits"), list) else []
+        if r.get("status_as_written") is not None or any(
+                isinstance(p, dict) and p.get("status_as_written") is not None for p in permits):
+            raise ValueError(f"{sid}: {NO_STATUS_GIVEN}")
+
+
 def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: dict, now: datetime) -> dict:
     """The source's line as published: names from its registry file, times and fixed words from the readers' index.
     No count: every count published is counted from the records that remain."""
@@ -308,6 +343,7 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
         "source_id": sid,
         "agency": _text(reg.get("attribution")),
         "title": _text(reg.get("name")),
+        "gives_no_status": gives_no_status(reg),
         "listed_as": listed_as(reg, sid),
         "data_date": data_date.isoformat() if data_date else None,
         "source_updated": updated,
@@ -340,7 +376,7 @@ def box_of(operations: list) -> list | None:
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
           sources_of: dict[str, str]) -> tuple[dict, dict, set]:
     """({ST: state payload}, index payload, unmapped source ids) for the live states."""
-    payloads, out_index, unmapped, current = {}, {}, set(), set()
+    payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
     for st in states:
         sids = sorted(s for s, s_st in sources_of.items() if s_st == st)
         ops, sources = [], []
@@ -350,22 +386,27 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             kept = filtered(records) if records is not None else None
             kept = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
             reg = registry_row(sid, registry)
+            kind = no_status_kind(reg, sid)
+            if kind == "no_status":
+                check_no_status_given(kept or [], sid)
             src = filtered(source_entry(sid, index.get(sid), failure, kept is not None, reg, now))
             if not src["mapped"]:
                 unmapped.add(sid)
-            if lists_only_current(reg):
+            if kind == "current":
                 current.add(sid)
+            elif kind == "no_status":
+                no_status.add(sid)
             sources.append(src)
             ops.extend(kept or [])
         for o in ops:
-            o["drawn"] = is_drawn(o, unmapped, current)
+            o["drawn"] = is_drawn(o, unmapped, current, no_status)
             o["detail_cell"] = cell(o.get("lat"), o.get("lon"))
         ops.sort(key=lambda o: str(o.get("operation_id")))
         payloads[st] = {"state": st, "sources": sources, "count": 0, "operations": ops}
         out_index[st] = {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "sources": sources,
                          "box": box_of(ops), "detail_version": detail_version(ops, sources)}
-    recount_operations(payloads, out_index, unmapped, current)
-    check_operation_counts(payloads, out_index, unmapped, current)
+    recount_operations(payloads, out_index, unmapped, current, no_status)
+    check_operation_counts(payloads, out_index, unmapped, current, no_status)
     return payloads, out_index, unmapped
 
 

@@ -1,0 +1,55 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "mo-dnr-afo"
+name: "Missouri DNR NPDES Animal Feeding Operations"
+url: "https://gis.dnr.mo.gov/host/rest/services/waste/NPDES_AnimalFeedingOperations/MapServer/0"
+homepage: "https://info.mo.gov/dnr/DNR_GIS/metadata/WASTE.NPDES_AFO.xml"
+kind: "arcgis"
+level: "state"
+description: "The Missouri Department of Natural Resources keeps a map layer of the permitted features of animal feeding operations with federal or state operating permits, such as land application sites and outfalls. Each permit is shown at its primary feature, with the facility's name, county, permit number, type and status, permit dates, size class, the receiving stream and the animals counted at that feature. A permit is listed as Effective or Expired. The layer does not record releases. The department updates it as needed."
+# Read by pipeline/operations/mo_dnr_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (a MapServer with no editing information), so it is read whole
+#   each week. DNR's metadata (the homepage above, dated 2026-02-09, read 2026-12-22) defines every field and gives
+#   the update rhythm "As needed".
+# Measured 2026-12-22: the layer's count 1,421 features of 527 permits; 527 operations, each at its permit's one
+#   primary feature; 894 other features left out, counted by type (Other 493, Land Application Site 226, Outfall 172,
+#   Receiving Water Monitoring 2, Storm Water Outfall 1). STATUS: Effective 497, Expired 30; drawn 497. Every primary
+#   feature has a point. A run is 3 requests and about 1 MB.
+# Status table (STATUS, "Permit Status"): Effective -> in force; Expired -> not in force; any other word stops the
+#   read. The layer holds expired permits, so it is not a list of current permits alone (lists_only_current is not
+#   declared). Every feature of a permit gave the same status on 2026-12-22; a permit whose features disagree on the
+#   permit's fields is withheld.
+# Point: the primary feature's geometry in WGS84 degrees as DNR's server gives it (the layer has no latitude or
+#   longitude column). Point basis from REFPTTEXT ("Description of the place for which coordinates were established"):
+#   "Outfall Pipe" and "Wastewater Lagoon" feature, "Center of Operations" and "Center of Facility or Site" site; the
+#   methods DNR's metadata names (HCOLLTEXT: GPS in two modes, interpolation from a map or a photograph) keep that
+#   basis; a word outside these tables is not stated, kept and counted.
+# Name and address: FAC_NAME ("Name of the facility"). FAC_ADD1 is "Main address for the facility" and FAC_CITY "City
+#   for the facility mailing address": the metadata does not say the address is the facility's location, so neither
+#   is kept. FAC_COUNTY ("County where the facility is located") is kept.
+# Animals: the primary feature's head columns above zero, labelled "Total number of animals for the permitted
+#   feature" (DNR's aliases), each kind in DNR's metadata words: BEEF -> "Beef cattle, feeder cows or cow-calf pairs";
+#   DAIRY -> "Mature dairy cows"; BROILERS -> "Broilers, pullets or turkey poults on dry litter"; LAYERS -> "Laying
+#   hens or broilers on a wet system"; PULLETS -> "Pullets"; TURKEYS -> "Turkeys in the growout phase"; SW_OVR_55 ->
+#   "Swine over 55 pounds"; SW_UND_55 -> "Swine under 55 pounds"; GOAT -> "Sheep, lambs or goats"; HORSE -> "Horses".
+#   A permit's other features may repeat or split these numbers; no total is made.
+# Codes in words: P_TYPE (GPCF "NPDES General Permit Covered Facility (GPCF)", SITE "NPDES Site Specific") from DNR's
+#   metadata; AFOCLASS ("Class IA", "Class IB", "Class IC") is kept as written.
+# Left out of every record: the owner's and the continuing authority's names and addresses, the facility's telephone
+#   number, street address, mailing city and ZIP code, the non-primary features, and the storage, manure, acreage,
+#   flow, watershed, district, survey, UTM, accuracy and industry code columns (module docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "For public use (DNR's metadata)"
+attribution: "Missouri Department of Natural Resources"
+# listed_as: the agency's own term for an entry of the list: DNR titles the layer "Concentrated Animal Feeding
+#   Operations".
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["MO"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "10 CSR 20-6.300 (concentrated animal feeding operations) and 40 CFR 122.23"
+checked: "2026-12-22"

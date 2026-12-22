@@ -57,7 +57,10 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   left out, when there are any}, dropped and notes (the latest accepted read's rows left out by reason, and other
   counts, ADDRESS_LEFT_OUT among them) and left (departures, the latest LEFT_KEEP).
   A reader may give same_update(stored, probed) to compare the last good read's source_updated with the probe's (a
-  time whose stored form changed); else the two are compared as they are.
+  time whose stored form changed); else the two are compared as they are. A reader of more than one data set may
+  also give source_times ({data set: its own update time}) from its probe and in its ReadResult: the last good read
+  keeps them (the one optional key of a read's file, DOC_OPTIONAL), and the list is unchanged only when every data
+  set's own time is the same as at that read, so a change in any one of them makes the read whole.
 
 The run's log names counts and source ids only: no name, address or other field of a row.
 """
@@ -84,11 +87,12 @@ import requests
 
 from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
 from operations.schema import (ContactText, OperationError, check_operation, placeholder, po_box, web_address,
-                               without_placeholders, without_po_box)
+                               mark_outside_box, without_placeholders, without_po_box)
 
 STATE_DIR = BUILD_DIR / "operations"
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
-           "in_idem_cfo", "md_mde_afo", "ny_dec_cafo")
+           "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
+           "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
@@ -160,6 +164,7 @@ class ReadResult:
     dropped: dict = field(default_factory=dict)      # rows left out, by reason
     notes: dict = field(default_factory=dict)        # other counts for the log (folded rows, points outside the box)
     withheld: list = field(default_factory=list)     # keys whose rows disagree: not published, named by key only
+    source_times: dict | None = None                 # each data set's own update time (module docstring)
 
 
 # ------------------------------------------------------------------ requests
@@ -425,6 +430,17 @@ class StateError(RuntimeError):
 DOC_NAME = re.compile(r"([a-z]{2}-[a-z0-9-]+)(\.held)?\.json")
 DOC_KEYS = {"source_id", "read_at", "count", "stated_count", "rows_read", "source_updated", "version", "dropped",
             "notes", "operations"}
+DOC_OPTIONAL = {"source_times"}
+
+
+def doc_keys_ok(doc: dict) -> bool:
+    """A read's file holds every key of DOC_KEYS, no other but DOC_OPTIONAL, and source_times, when there, is a map of
+    data set names to times (text)."""
+    if not DOC_KEYS <= set(doc) <= DOC_KEYS | DOC_OPTIONAL:
+        return False
+    t = doc.get("source_times", {"": ""})
+    return (isinstance(t, dict) and bool(t)
+            and all(isinstance(k, str) and isinstance(v, str) for k, v in t.items()))
 
 
 def _parse(data: bytes):
@@ -452,13 +468,15 @@ def check_records(records: list) -> list:
     """Every record passes check_operation, ids are unique; sorted by operation_id. Before the check, rules that hold
     for every list are applied to every record, so a reader gets them without calling anything: an address that is a
     post office box is left out with its address_basis (operations.schema.without_po_box), a placeholder address or
-    town ("Address Unknown", "TBD": operations.schema.without_placeholders) is left out, and a record_url that is not
-    an http or https address is left out."""
+    town ("Address Unknown", "TBD": operations.schema.without_placeholders) is left out, a record_url that is not
+    an http or https address is left out, and point_outside_box is set from the state's present box
+    (operations.schema.mark_outside_box), so a saved read the export checks holds whatever the boxes are today."""
     ids = set()
     for rec in records:
         if isinstance(rec, dict):
             without_po_box(rec)
             without_placeholders(rec)
+            mark_outside_box(rec)
             if rec.get("record_url") is not None and not web_address(rec["record_url"]):
                 rec["record_url"] = None
         try:
@@ -482,7 +500,7 @@ def _check_doc(doc, sid: str) -> bool:
     """Raise StateError when the file does not hold a whole read; True when it does and a record fails only the last
     rule (ContactText), so the read is set aside."""
     bad = StateError("state_unreadable", "a state file does not hold a whole read")
-    if not isinstance(doc, dict) or set(doc) != DOC_KEYS or doc["source_id"] != sid:
+    if not isinstance(doc, dict) or not doc_keys_ok(doc) or doc["source_id"] != sid:
         raise bad
     ops, n = doc["operations"], doc["count"]
     if not isinstance(ops, list) or not isinstance(n, int) or isinstance(n, bool) or len(ops) != n or not ops:
@@ -496,6 +514,9 @@ def _check_doc(doc, sid: str) -> bool:
             # the rule is applied to it here, as it is to every new read, and the record is kept without the value.
             without_po_box(rec)
             without_placeholders(rec)
+            # A read saved before a state's box changed still loads: the outside-the-box mark is set from the
+            # present box, by the function every reader's records get it from (operations.schema.mark_outside_box).
+            mark_outside_box(rec)
         try:
             check_operation(rec)
         except ContactText:          # every other rule of the record holds
@@ -644,9 +665,12 @@ def commit_generation(state_dir: Path, index: dict, docs: dict) -> None:
 
 
 def _doc(source_id: str, ctx: Context, res: ReadResult, records: list, version: int) -> dict:
-    return {"source_id": source_id, "read_at": ctx.read_at, "count": len(records), "stated_count": res.stated_count,
-            "rows_read": res.rows_read, "source_updated": res.source_updated, "version": version,
-            "dropped": res.dropped, "notes": res.notes, "operations": records}
+    doc = {"source_id": source_id, "read_at": ctx.read_at, "count": len(records), "stated_count": res.stated_count,
+           "rows_read": res.rows_read, "source_updated": res.source_updated, "version": version,
+           "dropped": res.dropped, "notes": res.notes, "operations": records}
+    if res.source_times is not None:
+        doc["source_times"] = dict(res.source_times)
+    return doc
 
 
 def _summary(doc: dict | None, keys=("read_at", "count", "stated_count", "rows_read", "source_updated")):
@@ -698,7 +722,9 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
         probed = mod.probe(ctx) or {}
         upd = probed.get("source_updated")
         same = getattr(mod, "same_update", None) or (lambda a, b: a == b)    # a reader's own comparison, if it has one
+        times = probed.get("source_times")              # each data set's own time, for a reader of several
         if (upd and last and not held and same(last.get("source_updated"), upd)
+                and (times is None or last.get("source_times") == times)
                 and last.get("version") == mod.VERSION and 0 <= _days(last.get("read_at"), ctx.read_at) < WHOLE_READ_DAYS):
             outcome = "unchanged"
         else:
