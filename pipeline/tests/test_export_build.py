@@ -54,7 +54,7 @@ def test_normal_export_keeps_calculated_end_basis_in_water_json(tmp_path, monkey
     assert "blocklist" not in output
     assert timing_lines == [f'timing: export.{phase} 2 s' for phase in (
         'status', 'inputs', 'enrichment', 'per_event_files', 'events', 'assessments',
-        'waters', 'advisory_points', 'reaches', 'history', 'dischargers', 'outfalls', 'feeds',
+        'waters', 'advisory_points', 'reaches', 'history', 'dischargers', 'outfalls', 'operations', 'feeds',
         'coverage', 'csv', 'metadata', 'requested_removals')]
     assert json.loads((X.OUT_DIR / "rain-levels.json").read_text()) == levels
     assert meta["counts"]["events"] == 1

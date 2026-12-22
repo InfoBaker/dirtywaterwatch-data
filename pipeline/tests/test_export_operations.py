@@ -1,0 +1,912 @@
+"""The export of feeding operations (export/operations.py): out/operations/<st>.json and index.json for the states in
+rules.json operations.live_states, from the readers' state; requested removals applied before anything is counted.
+The readers' own small fixtures (tests/fixtures/operations/, built by the readers) and invented records; every name,
+address, key and point written here is invented.
+Run from pipeline/: python -m pytest tests/test_export_operations.py -q
+"""
+from __future__ import annotations
+
+import copy
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from build.removal_inputs import ACTIVE
+from export import operations as OPS
+from export.operation_counts import (CONTRACT_FAILURE, INDEX_KEYS, STATE_KEYS, check_operations_shape,
+                                     operation_counts)
+from export.removals import RemovalList
+from operations import base, ca_ciwqs_cafo as CA, ia_dnr_afo as IA, mt_deq_cafo as MT
+from operations.schema import operation
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = Path(__file__).parent / "fixtures" / "operations"
+AT = "2026-12-22T07:41:00Z"
+NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
+LIVE = {"operations": {"live_states": ["IA", "CA", "MT"]}}
+SOURCE_KEYS = {"source_id", "agency", "title", "data_date", "source_updated", "read_at", "probed_at", "last_good",
+               "held", "failure", "mapped", "mapped_reason"}
+REGISTRY = {"ia-dnr-afo": {"attribution": "Example Iowa Agency", "name": "Example Iowa list"},
+            "ca-ciwqs-cafo": {"attribution": "Example California Agency", "name": "Example California list"},
+            "mt-deq-cafo": {"attribution": "Example Montana Agency", "name": "Example Montana list"}}
+
+
+@pytest.fixture(autouse=True)
+def no_requests(tmp_path, monkeypatch):
+    monkeypatch.setattr(OPS, "BUILD_DIR", tmp_path / "build")    # the build state's folder, never the repository's
+    token = ACTIVE.set(None)
+    yield
+    ACTIVE.reset(token)
+
+
+def fixture_records():
+    ia = IA.build(json.loads((FIX / "ia-afo-rows.json").read_text()), AT)[0]
+    ca = CA.build(base.csv_rows((FIX / "ca-cafo.csv").read_bytes()), AT, "2026-12-16T00:55:21.305199")[0]
+    mt = MT.build(json.loads((FIX / "mt-cafo-rows.json").read_text()), AT, "2026-12-22T03:04:49Z")[0]
+    return {"ia-dnr-afo": ("IA", ia, None), "ca-ciwqs-cafo": ("CA", ca, "2026-12-16T00:55:21.305199"),
+            "mt-deq-cafo": ("MT", mt, "2026-12-22T03:04:49Z")}
+
+
+def invented(key, name="Example Hollow Farm", status="in_force", lat=42.01234, lon=-93.56789, **kw):
+    fields = dict(name_as_written=name, address_as_written="10 Example Road", address_basis="location",
+                  town_as_written="Exampleton", county_as_written="Example", lat=lat, lon=lon,
+                  point_basis="site" if lat is not None else "none", status_as_written="Active", read_at=AT,
+                  norm={"family": "cattle", "status": status, "class_as_listed": None})
+    fields.update(kw)
+    return operation("ia-dnr-afo", key, "IA", **fields)
+
+
+def write_state(state_dir: Path, sources: dict, read_at=AT, run=None, probed_at=None) -> None:
+    """sources: {source_id: (state, records, source_updated)}: a whole generation as the readers write it."""
+    state_dir.mkdir(parents=True, exist_ok=True)
+    index = {}
+    for sid, (st, records, upd) in sources.items():
+        records = sorted(records, key=lambda r: r["operation_id"])
+        doc = {"source_id": sid, "read_at": read_at, "count": len(records), "stated_count": len(records),
+               "rows_read": len(records), "source_updated": upd, "version": 1, "dropped": {}, "notes": {},
+               "operations": records}
+        (state_dir / f"{sid}.json").write_text(json.dumps(doc))
+        index[sid] = {"source_id": sid, "state": st,
+                      "last_good": {k: doc[k] for k in base.SUMMARY_KEYS}, "held": None, "failure": None,
+                      "last_run": run or {"at": read_at, "outcome": "accepted"}, "read_at": read_at,
+                      "probed_at": probed_at}
+    (state_dir / "index.json").write_text(json.dumps(index))
+    base.validate_generation(index, {f"{s}.json": json.loads((state_dir / f"{s}.json").read_text()) for s in sources})
+
+
+def run(tmp_path, sources=None, rules=LIVE, now=NOW, registry=REGISTRY, state_dir=None, stage_root=None, **kw):
+    state_dir = state_dir or tmp_path / "state"
+    if sources is not None:
+        write_state(state_dir, sources, **kw)
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state_dir, rules=rules, registry=registry, now=now, stage_root=stage_root)
+    return result, out
+
+
+def read(out, name):
+    return json.loads((out / "operations" / name).read_text())
+
+
+def ia_only(*records):
+    return {"ia-dnr-afo": ("IA", list(records), None)}
+
+
+# ------------------------------------------------------------------ the gate and the shapes
+
+def test_nothing_is_written_while_live_states_is_empty(tmp_path):
+    for rules in ({}, {"operations": {}}, {"operations": {"live_states": []}}, {"operations": {"live_states": "IA"}}):
+        result, out = run(tmp_path, fixture_records(), rules=rules)
+        assert result["states"] == [] and not (out / "operations").exists()
+
+
+def test_an_earlier_operations_folder_goes_when_no_state_is_live(tmp_path):
+    run(tmp_path, fixture_records())
+    assert (tmp_path / "out" / "operations" / "ia.json").exists()
+    result, out = run(tmp_path, rules={"operations": {"live_states": []}})
+    assert not (out / "operations").exists()
+
+
+def test_the_repository_rules_name_no_state_yet():
+    rules = json.loads((ROOT / "data" / "rules.json").read_text())
+    assert rules["operations"]["live_states"] == [] and OPS.live_states(rules) == []
+
+
+def test_only_live_states_are_written_and_the_two_shapes_are_exact(tmp_path):
+    result, out = run(tmp_path, fixture_records(), rules={"operations": {"live_states": ["ia", "CA"]}})
+    assert sorted(p.name for p in (out / "operations").iterdir()) == ["ca.json", "ia.json", "index.json"]
+    index = read(out, "index.json")
+    assert set(index) == {"IA", "CA"}
+    recs = fixture_records()
+    for st, sid in (("IA", "ia-dnr-afo"), ("CA", "ca-ciwqs-cafo")):
+        payload = read(out, f"{st.lower()}.json")
+        assert set(payload) == STATE_KEYS and payload["state"] == st
+        assert set(index[st]) == INDEX_KEYS | {"box", "detail_version"}
+        assert payload["sources"] == index[st]["sources"] and [s["source_id"] for s in payload["sources"]] == [sid]
+        assert set(payload["sources"][0]) == SOURCE_KEYS
+        check_operations_shape(f"operations/{st.lower()}.json", payload)
+        # the readers' records as they are, with drawn and detail_cell added
+        given = {r["operation_id"]: r for r in recs[sid][1]}
+        assert [o["operation_id"] for o in payload["operations"]] == sorted(given)
+        for o in payload["operations"]:
+            assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell")} == given[o["operation_id"]]
+            assert list(o)[-2:] == ["drawn", "detail_cell"]
+        assert payload["count"] == index[st]["count_listed"] == len(given)
+        assert {k: index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")} \
+            == operation_counts(payload)
+    check_operations_shape("operations/index.json", index)
+
+
+def test_the_fixture_counts(tmp_path):
+    result, out = run(tmp_path, fixture_records())
+    index = read(out, "index.json")
+    for st in ("IA", "CA", "MT"):
+        ops = read(out, f"{st.lower()}.json")["operations"]
+        assert index[st]["count_drawn"] == sum(o["drawn"] for o in ops) > 0
+        assert index[st]["count_not_in_force"] == sum(o["norm"]["status"] == "not_in_force" for o in ops)
+        assert all(o["drawn"] == (o["norm"]["status"] in ("in_force", "not_stated") and o["lat"] is not None)
+                   for o in ops)
+
+
+def test_source_lines_from_the_registry_and_the_readers_index(tmp_path):
+    result, out = run(tmp_path, fixture_records())
+    src = read(out, "mt.json")["sources"][0]
+    assert src == {"source_id": "mt-deq-cafo", "agency": "Example Montana Agency", "title": "Example Montana list",
+                   "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
+                   "last_good": {"read_at": AT}, "held": None, "failure": None, "mapped": True, "mapped_reason": None}
+
+
+def test_the_registry_files_name_each_source_when_none_is_passed(tmp_path):
+    result, out = run(tmp_path, fixture_records(), registry=None)
+    for st, sid in (("IA", "ia-dnr-afo"), ("CA", "ca-ciwqs-cafo"), ("MT", "mt-deq-cafo")):
+        src = read(out, f"{st.lower()}.json")["sources"][0]
+        import yaml
+        row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
+        assert (src["agency"], src["title"]) == (row["attribution"], row["name"])
+
+
+# ------------------------------------------------------------------ drawn, by each rule
+
+IA_LIVE = {"operations": {"live_states": ["IA"]}}
+
+
+def ops_of(out, st="ia"):
+    return {o["source_key"]: o for o in read(out, f"{st}.json")["operations"]}
+
+
+def test_drawn_by_status_and_point(tmp_path):
+    recs = [invented("99961"), invented("99962", status="not_stated"), invented("99963", status="not_in_force"),
+            invented("99964", lat=None, lon=None)]
+    result, out = run(tmp_path, ia_only(*recs), rules=IA_LIVE)
+    ops = ops_of(out)
+    # Iowa's list holds active and inactive operations: a record with no status is listed, not drawn
+    assert {k: o["drawn"] for k, o in ops.items()} == {"99961": True, "99962": False, "99963": False, "99964": False}
+    assert ops["99964"]["detail_cell"] is None and ops["99963"]["detail_cell"] == "n42.0_w094.0"
+    idx = read(out, "index.json")["IA"]
+    assert (idx["count_drawn"], idx["count_listed"], idx["count_not_in_force"]) == (1, 4, 1)
+
+
+def test_a_stale_list_is_listed_and_not_mapped(tmp_path):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": "2015-12-03"}}
+    result, out = run(tmp_path, ia_only(invented("99961"), invented("99962")), rules=IA_LIVE, registry=reg)
+    payload = read(out, "ia.json")
+    assert not any(o["drawn"] for o in payload["operations"]) and payload["count"] == 2
+    src = payload["sources"][0]
+    assert (src["mapped"], src["mapped_reason"], src["data_date"]) == (False, "stale", "2015-12-03")
+    assert read(out, "index.json")["IA"]["count_drawn"] == 0 and read(out, "index.json")["IA"]["box"] is None
+
+
+@pytest.mark.parametrize("days,drawn", [(89, True), (90, False), (91, False)])
+def test_a_source_unread_for_90_days_is_listed_and_not_mapped(tmp_path, days, drawn):
+    at = datetime(2026, 12, 22, 7, 41, tzinfo=UTC)
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, now=at + timedelta(days=days))
+    payload = read(out, "ia.json")
+    assert payload["operations"][0]["drawn"] is drawn
+    assert payload["sources"][0]["mapped_reason"] == (None if drawn else "unread_90_days")
+    assert payload["sources"][0]["read_at"] == AT
+
+
+# ------------------------------------------------------------------ cells
+
+@pytest.mark.parametrize("lat,lon,want", [
+    (42.5, -96.5, "n42.5_w096.5"),               # a corner belongs to the cell it opens
+    (42.49999, -96.50001, "n42.0_w097.0"),
+    (42.0, -96.0, "n42.0_w096.0"),
+    (42.99999, -96.00001, "n42.5_w096.5"),
+    (0.0, 0.0, "n00.0_e000.0"),
+    (-0.1, -0.1, "s00.5_w000.5"),
+    (-33.25, 151.2, "s33.5_e151.0"),
+    (5.2, -179.9, "n05.0_w180.0"),
+    (7.2, -155.3, "n07.0_w155.5"),               # a small latitude
+    (-14.3, -170.3, "s14.5_w170.5"),             # a negative latitude
+    (-14.5, -170.5, "s14.5_w170.5"),             # both edges: the cell that starts there
+    (13.4, 144.75, "n13.0_e144.5"),              # an eastern longitude
+    (42.4999999, -96.5000001, "n42.5_w096.5"),   # rounded to 5 decimals first, then on the edge
+    (42.499994, -96.000004, "n42.0_w096.0"),     # -96.000004 rounds to -96.0, the edge of the cell it opens
+    (None, -93.5, None),
+])
+def test_cells_are_half_open_half_degree_boxes_named_by_the_signed_south_west_corner(lat, lon, want):
+    assert OPS.cell(lat, lon) == want
+
+
+def test_a_point_outside_the_states_box_keeps_its_own_cell_and_stays_out_of_the_box(tmp_path):
+    inside = invented("99961", lat=41.75, lon=-93.25)
+    outside = invented("99962", lat=41.2, lon=-97.4)           # west of Iowa's box
+    assert outside["point_outside_box"] is True
+    result, out = run(tmp_path, ia_only(inside, outside), rules=IA_LIVE)
+    ops = ops_of(out)
+    assert ops["99962"]["detail_cell"] == "n41.0_w097.5" and ops["99962"]["drawn"] is True
+    assert read(out, "index.json")["IA"]["box"] == [-93.25, 41.75, -93.25, 41.75]
+
+
+# ------------------------------------------------------------------ order and version
+
+# ------------------------------------------------------------------ a source that cannot be read
+
+def test_a_source_with_unreadable_state_contributes_nothing_and_is_named(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    (state / "ca-ciwqs-cafo.json").write_text('{"source_id": "ca-ciwqs-cafo", "operations": [')
+    result, out = run(tmp_path, state_dir=state)
+    ca = read(out, "ca.json")
+    assert ca["count"] == 0 and ca["operations"] == []
+    assert ca["sources"][0]["failure"] == {"at": "2026-12-22T09:00:00Z", "kind": "state_unreadable"}
+    assert (ca["sources"][0]["mapped"], ca["sources"][0]["mapped_reason"]) == (False, "not_available")
+    assert ca["sources"][0]["last_good"] is None
+    assert read(out, "index.json")["CA"]["count_listed"] == 0
+    assert read(out, "ia.json")["count"] > 0 and read(out, "mt.json")["count"] > 0      # the others go on
+    assert result["failures"] == [("ca-ciwqs-cafo", "state_unreadable")]
+
+
+def test_a_missing_file_a_disagreeing_index_and_a_failing_record_each_have_their_word(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    (state / "mt-deq-cafo.json").unlink()
+    index = json.loads((state / "index.json").read_text())
+    index["ca-ciwqs-cafo"]["last_good"]["count"] += 1
+    (state / "index.json").write_text(json.dumps(index))
+    doc = json.loads((state / "ia-dnr-afo.json").read_text())
+    doc["operations"][0]["name_as_written"] = "Example Farm 515 555 0101"      # reads as a telephone number
+    (state / "ia-dnr-afo.json").write_text(json.dumps(doc))
+    result, out = run(tmp_path, state_dir=state)
+    assert dict(result["failures"]) == {"mt-deq-cafo": "state_missing", "ca-ciwqs-cafo": "state_unreadable",
+                                        "ia-dnr-afo": "record_check"}
+    for st in ("ia", "ca", "mt"):
+        assert read(out, f"{st}.json")["operations"] == []
+    assert b"555 0101" not in b"".join(p.read_bytes() for p in (out / "operations").iterdir())
+
+
+def test_an_unreadable_index_or_no_state_at_all_never_stops_the_export(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    (state / "index.json").write_text("{")
+    result, out = run(tmp_path, state_dir=state)
+    assert dict(result["failures"]) == dict.fromkeys(("ia-dnr-afo", "ca-ciwqs-cafo", "mt-deq-cafo"),
+                                                     "state_unreadable")
+    result, out = run(tmp_path, state_dir=tmp_path / "nothing")
+    assert dict(result["failures"]) == dict.fromkeys(("ia-dnr-afo", "ca-ciwqs-cafo", "mt-deq-cafo"), "state_missing")
+    assert read(out, "index.json")["IA"]["count_listed"] == 0
+
+
+def test_the_export_never_changes_the_readers_state(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    (tmp_path / "state.next").mkdir()                           # an unfinished swap is the readers' to recover
+    before = {p.name: p.read_bytes() for p in state.iterdir()}
+    run(tmp_path, state_dir=state)
+    assert {p.name: p.read_bytes() for p in state.iterdir()} == before and (tmp_path / "state.next").exists()
+
+
+# ------------------------------------------------------------------ the contract
+
+@pytest.mark.parametrize("bad", [
+    lambda p, i: p["IA"].__setitem__("rows", [["99961", 42.0, -93.5]]),
+    lambda p, i: p["IA"].__setitem__("operations", {"99961": {"name": "Example Hollow Farm"}}),
+    lambda p, i: i["IA"].__setitem__("detail", {"99961": {"name": "Example Hollow Farm"}}),
+    lambda p, i: i["IA"].__setitem__("detail_version", "NOT-HEX"),
+])
+def test_a_payload_outside_the_published_shape_fails_the_export_and_writes_nothing(tmp_path, monkeypatch, bad):
+    real = OPS.build
+
+    def broken(*a, **kw):
+        payloads, index, unmapped = real(*a, **kw)
+        bad(payloads, index)
+        return payloads, index, unmapped
+    monkeypatch.setattr(OPS, "build", broken)
+    with pytest.raises(ValueError) as err:
+        run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    assert str(err.value) == CONTRACT_FAILURE
+    assert not (tmp_path / "out" / "operations").exists()
+
+
+# ------------------------------------------------------------------ the removal gate, end to end
+
+GONE_ID, GONE_TEXT_KEY, ADDRESS_KEY, POINT_KEY = "99971", "99972", "99973", "99974"
+PLANTED = "Example Quillwort Holdings"
+ADDRESS = "4321 Example Fernbrook Lane"
+LAT, LON = 42.87654, -91.23456
+
+
+def gate_records():
+    return [
+        invented(GONE_ID, name="Example Cedarvale Farm", lat=42.11111, lon=-93.11111),
+        invented(GONE_TEXT_KEY, name="Example Juniperhill Farm", lat=42.22222, lon=-93.22222),
+        invented(ADDRESS_KEY, name="Example Larchmont Farm", address_as_written=ADDRESS, lat=42.33333, lon=-93.33333),
+        invented(POINT_KEY, name="Example Maplecrest Farm", lat=LAT, lon=LON),
+        invented("99975", name=f"{PLANTED} North", lat=42.55555, lon=-93.55555),
+        invented("99976", name="Example Oakridge Farm", point_words=f"barn of {PLANTED}", lat=42.66666,
+                 lon=-93.66666),
+        invented("99977", name="Example Pinegrove Farm", lat=42.77777, lon=-93.77777),
+        invented("99978", name="Example Quince Farm", status="not_stated", lat=42.88888, lon=-93.88888),
+    ]
+
+
+def gate_requests():
+    return [
+        {"id": "gate-1", "added": "2026-12-22", "kind": "record", "match": f"ia-dnr-afo:{GONE_ID}"},
+        {"id": "gate-2", "added": "2026-12-22", "kind": "record", "match": "Example Juniperhill Farm"},
+        {"id": "gate-3", "added": "2026-12-22", "kind": "field", "match": "address_as_written",
+         "scope": {"operation_id": f"ia-dnr-afo:{ADDRESS_KEY}"}},
+        {"id": "gate-4", "added": "2026-12-22", "kind": "field", "match": "lat",
+         "scope": {"operation_id": f"ia-dnr-afo:{POINT_KEY}"}},
+        {"id": "gate-5", "added": "2026-12-22", "kind": "text", "match": PLANTED},
+    ]
+
+
+def removed_forms(key):
+    oid = f"ia-dnr-afo:{key}"
+    return [oid, oid.upper(), oid.replace(":", "%3A"), oid.replace(":", "%3a"), oid.replace(":", "~3A"),
+            oid.replace(":", "~3a"), key]
+
+
+def export_with_requests(tmp_path, records, requests, earlier=True, broken_ca=True):
+    """The export's own path: the inputs registered (as build/removal_inputs.publication_inputs registers every file
+    under data/, the readers' state included), the operations export, coverage's farm_operations written beside it,
+    then the removal code's publish and enforce over everything written. Before it: an earlier generation published
+    without the requests, a leftover of an interrupted run beside it and in the staging folder. Returns the folder,
+    the bytes of every file as the export first wrote them, and the lines it logged."""
+    from export import coverage as cov
+    state = tmp_path / "state"
+    others = {k: v for k, v in fixture_records().items() if k != "ia-dnr-afo"}
+    write_state(state, {"ia-dnr-afo": ("IA", records, None), **others})
+    out = tmp_path / "out"
+    if earlier:
+        OPS.export(out, state_dir=state, rules=LIVE, registry=REGISTRY, now=NOW)       # no request yet
+        import shutil
+        shutil.copytree(out / "operations", out / ".operations.4242.old")             # an interrupted run's copy
+        shutil.copytree(out / "operations", (OPS.BUILD_DIR / OPS.LEGACY_STAGING) / "old")
+    if broken_ca:
+        doc = json.loads((state / "ca-ciwqs-cafo.json").read_text())
+        doc["operations"][0]["state"] = []                                            # breaks California's reader
+        (state / "ca-ciwqs-cafo.json").write_text(json.dumps(doc))
+    policy = RemovalList(requests)
+    for p in sorted(state.iterdir()):
+        policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        result = OPS.export(out, state_dir=state, rules=LIVE, registry=REGISTRY, now=NOW)
+        log = [OPS.summary(result)]
+        index = json.loads((out / "operations" / "index.json").read_text())
+        rows = {st: {"state": st, "sources": [], "status": "read"} for st in ("IA", "CA", "MT")}
+        (out / "coverage.json").write_text(json.dumps({"states": {
+            st: {"farm_operations": b} for st, b in cov.farm_operations(rows, LIVE, index).items()}}))
+        first = {p.relative_to(out).as_posix(): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
+        policy.publish(out)
+        policy.enforce(out)
+        policy.check_operations_contract(out)
+    finally:
+        ACTIVE.reset(token)
+    return out, first, log
+
+
+def test_the_removal_gate_end_to_end(tmp_path):
+    fixture_ia = IA.build(json.loads((FIX / "ia-afo-rows.json").read_text()), AT)[0]
+    out, first, log = export_with_requests(tmp_path, gate_records() + fixture_ia, gate_requests())
+    # every file left anywhere under out/, hidden ones included; nothing staged under out/ or left in staging
+    files = sorted(p for p in out.rglob("*") if p.is_file())
+    assert [p.relative_to(out).as_posix() for p in files] == ["coverage.json", "operations/ca.json",
+                                                              "operations/ia.json", "operations/index.json",
+                                                              "operations/mt.json"]
+    assert sorted(first) == [p.relative_to(out).as_posix() for p in files]
+    assert not (OPS.BUILD_DIR / OPS.LEGACY_STAGING).exists()
+    for blob in [b"\n".join(p.read_bytes() for p in files), b"\n".join(first.values()), "\n".join(log).encode()]:
+        for key in (GONE_ID, GONE_TEXT_KEY):
+            for form in removed_forms(key):
+                assert form.encode() not in blob, form
+        for text in ("Example Cedarvale Farm", "Example Juniperhill Farm", PLANTED, ADDRESS, str(LAT), str(LON),
+                     "4321", "Fernbrook", "Quillwort"):
+            assert text.encode() not in blob, text
+    ia = read(out, "ia.json")
+    ops = {o["source_key"]: o for o in ia["operations"]}
+    assert GONE_ID not in ops and GONE_TEXT_KEY not in ops
+    # the field requests: the address gone from its own record, the point gone whole: listed, not drawn
+    assert "address_as_written" not in ops[ADDRESS_KEY] and ops[ADDRESS_KEY]["drawn"] is True
+    assert "lat" not in ops[POINT_KEY] and "lon" not in ops[POINT_KEY]
+    assert ops[POINT_KEY]["drawn"] is False and ops[POINT_KEY]["detail_cell"] is None
+    assert ops["99975"]["name_as_written"] == "[removed on request] North"
+    assert ops["99976"]["point_words"] == "barn of [removed on request]"
+    assert ops["99978"]["drawn"] is False                                  # no status on a list with statuses
+    # a broken California record leaves California out whole; the others go on
+    assert read(out, "ca.json")["operations"] == [] and read(out, "ca.json")["sources"][0]["failure"]["kind"] \
+        == "record_check"
+    # counts equal the records that remain, and no count from before the requests is left in a source line
+    index = read(out, "index.json")
+    cover = json.loads((out / "coverage.json").read_text())["states"]
+    assert ia["count"] == len(ia["operations"]) == len(gate_records()) - 2 + len(fixture_ia)
+    for st in ("IA", "CA", "MT"):
+        payload = read(out, f"{st.lower()}.json")
+        counts = {k: index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
+        assert counts == operation_counts(payload) == cover[st]["farm_operations"]["counts"]
+        for src in payload["sources"] + index[st]["sources"] + cover[st]["farm_operations"]["lists"]:
+            assert list(_numbers(src)) == []
+    assert index["IA"]["count_drawn"] == sum(o["drawn"] for o in ia["operations"])
+    # the version is everything the popup prints, as published
+    assert index["IA"]["detail_version"] == OPS.detail_version(ia["operations"], ia["sources"])
+
+
+def test_without_requests_the_same_path_writes_the_same_bytes(tmp_path):
+    a, first, log = export_with_requests(tmp_path / "a", gate_records(), [], broken_ca=False)
+    token = ACTIVE.set(None)
+    try:
+        write_state(tmp_path / "b" / "state", {"ia-dnr-afo": ("IA", gate_records(), None),
+                                               **{k: v for k, v in fixture_records().items() if k != "ia-dnr-afo"}})
+        OPS.export(tmp_path / "b" / "out", state_dir=tmp_path / "b" / "state", rules=LIVE, registry=REGISTRY, now=NOW)
+    finally:
+        ACTIVE.reset(token)
+    for name in ("ia.json", "index.json"):
+        assert (a / "operations" / name).read_bytes() == (tmp_path / "b" / "out" / "operations" / name).read_bytes()
+
+
+@pytest.mark.parametrize("name,payload", [
+    ("operations/points.json", {"IA": [["99977", 42.77777, -93.77777]]}),
+    ("operations/ia.json", {"source_id": "ia-dnr-afo", "rows": [["99977", 42.77777, -93.77777]]}),
+    ("operations/detail.json", {"IA": {"ia-dnr-afo": {"99977": {"name": "Example Pinegrove Farm"}}}}),
+])
+def test_a_payload_outside_the_contract_beside_the_export_fails_it(tmp_path, name, payload):
+    state = tmp_path / "state"
+    write_state(state, ia_only(*gate_records()))
+    policy = RemovalList(gate_requests())
+    for p in sorted(state.iterdir()):
+        policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        out = tmp_path / "out"
+        OPS.export(out, state_dir=state, rules=IA_LIVE, registry=REGISTRY, now=NOW)
+        (out / name).write_text(json.dumps(payload))
+        with pytest.raises(ValueError) as err:
+            policy.publish(out)
+        assert str(err.value) == CONTRACT_FAILURE
+    finally:
+        ACTIVE.reset(token)
+
+
+# ------------------------------------------------------------------ the wiring
+
+def test_the_export_calls_the_operations_export_once_beside_the_registry_files():
+    text = (ROOT / "pipeline" / "export" / "build.py").read_text()
+    assert text.count("operations_mod.export(") == 1
+    assert text.index('phase_done("outfalls")') < text.index("operations_mod.export(") \
+        < text.index("removals.publish(OUT_DIR)")
+
+
+def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
+    from export.build import live_rules
+    rules = json.loads((ROOT / "data" / "rules.json").read_text())
+    assert "operations" not in live_rules(rules, {"IA"})
+    rules["operations"] = {"live_states": ["IA"]}
+    assert live_rules(rules, {"IA"})["operations"] == {"live_states": ["IA"]}
+
+
+# ------------------------------------------------------------------ the hourly refresh restores the lists read only
+
+def refresh_steps():
+    import yaml
+    w = yaml.safe_load((ROOT / ".github" / "workflows" / "refresh.yml").read_text())
+    return w["jobs"]["refresh"]["steps"]
+
+
+def test_the_refresh_restores_the_operations_read_only_after_its_build_state():
+    steps = refresh_steps()
+    names = [s.get("name", "") for s in steps]
+    rb = names.index("Restore pipeline state from R2")
+    ra = next(i for i, n in enumerate(names) if n.startswith("Restore the state assessments"))
+    ro = next(i for i, n in enumerate(names) if n.startswith("Restore the feeding operations"))
+    assert rb < ra < ro < next(i for i, n in enumerate(names) if n.startswith("Refresh ("))
+    script = steps[ro]["run"]
+    # one attempt, within the optional cap that keeps the state save's reserve: never the three 300-second tries
+    assert 'fetch("state/operations.tar.gz", Path("operations.tar.gz"), tries=1,' in script
+    assert 'budget_s=s.optional_budget("marker")' in script
+    assert "state_paths.py fetch state/operations.tar.gz" not in script
+    assert "-m operations.base restore ../operations.tar.gz" in script
+    assert "exit 1" not in script                                        # never stops the refresh
+    assert steps[ro]["if"] == steps[ra]["if"]
+    assert "state/operations" not in (ROOT / ".github/workflows/refresh.yml").read_text().split(
+        "Restore the feeding operations")[1].split("rm -f operations.tar.gz")[1]   # restored only, never saved
+    assert "operations" not in (ROOT / "scripts" / "upload-current.sh").read_text()
+
+
+def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: bool):
+    import shutil
+    import test_state_workflows as TSW
+    TSW.checkout(tmp_path)
+    shutil.copytree(ROOT / "pipeline" / "operations", tmp_path / "pipeline" / "operations",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    if copy_in_build_state:                     # the copy an earlier run left inside the build state
+        write_state(tmp_path / "data" / "build" / "operations", ia_only(invented("99961")))
+    if archive is not None:
+        (tmp_path / "r2" / "state").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "r2" / "state" / "operations.tar.gz").write_bytes(archive)
+    return TSW.simulate("refresh.yml", tmp_path)
+
+
+def _archive(tmp_path) -> bytes:
+    root = tmp_path / "packroot"
+    write_state(root / "data" / "build" / "operations", ia_only(invented("99961"), invented("99962")))
+    assert base.pack(tmp_path / "ops.tar.gz", root=root) == 0
+    return (tmp_path / "ops.tar.gz").read_bytes()
+
+
+def _restored_keys(tmp_path):
+    doc = json.loads((tmp_path / "run" / "data" / "build" / "operations" / "ia-dnr-afo.json").read_text())
+    return [o["source_key"] for o in doc["operations"]]
+
+
+def test_the_refresh_restores_this_weeks_lists_over_the_build_states_copy(tmp_path, monkeypatch):
+    archive = _archive(tmp_path)
+    (tmp_path / "run").mkdir()
+    r = _refresh(tmp_path / "run", monkeypatch, archive, copy_in_build_state=True)
+    assert not r["failed"], r["log"]
+    assert _restored_keys(tmp_path) == ["99961", "99962"]
+
+
+@pytest.mark.parametrize("archive", [None, b"\x1f\x8b not a whole archive"])
+def test_a_missing_or_unreadable_archive_keeps_the_copy_and_never_fails_the_refresh(tmp_path, monkeypatch, archive):
+    (tmp_path / "run").mkdir()
+    r = _refresh(tmp_path / "run", monkeypatch, archive, copy_in_build_state=True)
+    assert not r["failed"], r["log"]
+    assert _restored_keys(tmp_path) == ["99961"]
+    if archive is not None:
+        assert "state/operations.tar.gz could not be read; the export uses the copy in the build state" in r["log"]
+
+
+def test_a_source_of_a_state_that_is_not_live_is_never_read(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    seen = []
+    real = OPS.read_source
+    monkeypatch.setattr(OPS, "read_source", lambda d, sid, e: seen.append(sid) or real(d, sid, e))
+    result, out = run(tmp_path, state_dir=state, rules=IA_LIVE)
+    assert seen == ["ia-dnr-afo"] and result["failures"] == []
+
+
+def test_animal_entries_stay_exactly_as_the_readers_write_them(tmp_path):
+    animals = [{"label": "Head", "kind": "Example cattle", "count": 120}, {"label": "Animal units", "kind": None,
+                                                                          "count": 84.5}]
+    result, out = run(tmp_path, ia_only(invented("99961", animals_as_written=animals)), rules=IA_LIVE)
+    assert read(out, "ia.json")["operations"][0]["animals_as_written"] == animals
+    recs = fixture_records()
+    result, out = run(tmp_path / "f", recs)
+    given = {r["operation_id"]: r["animals_as_written"] for r in recs["ca-ciwqs-cafo"][1]}
+    assert {o["operation_id"]: o["animals_as_written"] for o in read(out, "ca.json")["operations"]} == given
+
+
+@pytest.mark.parametrize("kind,published", [("count_mismatch", "count_mismatch"), ("state_write", "state_write"),
+                                            ("Example Secret Orchard", "unknown"), (["bot_check"], "unknown"),
+                                            ({"kind": "request"}, "unknown"), (7, "unknown")])
+def test_a_held_read_and_a_reader_failure_are_named_by_time_and_fixed_word_only(tmp_path, kind, published):
+    state = tmp_path / "state"
+    write_state(state, ia_only(invented("99960")))
+    index = json.loads((state / "index.json").read_text())
+    index["ia-dnr-afo"]["held"] = {"read_at": "2026-12-29T07:41:00Z", "count": 1}
+    index["ia-dnr-afo"]["failure"] = {"at": "Example Secret Time", "kind": kind,
+                                      "text": "4 rows read where the layer states 5", "barrier": "example barrier"}
+    (state / "index.json").write_text(json.dumps(index))
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
+    src = read(out, "ia.json")["sources"][0]
+    assert src["held"] == {"read_at": "2026-12-29T07:41:00Z"}
+    assert src["failure"] == {"at": None, "kind": published}
+    blob = b"".join(p.read_bytes() for p in (out / "operations").iterdir()) + OPS.summary(result).encode()
+    for text in (b"layer states", b"example barrier", b"Secret"):
+        assert text not in blob
+    assert result["failures"] == [("ia-dnr-afo", published)]
+
+
+def test_a_source_id_the_index_names_without_a_registry_file_is_never_read(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, {**ia_only(invented("99960")), "ia-example-list": ("IA", [
+        operation("ia-example-list", "1", "IA", name_as_written="Example Hollow Farm", read_at=AT, lat=42.1,
+                  lon=-93.1, point_basis="site",
+                  norm={"family": "cattle", "status": "in_force", "class_as_listed": None})], None)})
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
+    assert [s["source_id"] for s in read(out, "ia.json")["sources"]] == ["ia-dnr-afo"]
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state,
+                      registry={**REGISTRY, "ia-example-list": {"name": "Example list"}})
+    assert [s["source_id"] for s in read(out, "ia.json")["sources"]] == ["ia-dnr-afo", "ia-example-list"]
+
+
+@pytest.mark.parametrize("flag,drawn", [(True, True), (False, False), ("true", False), (1, False), (None, False)])
+def test_no_status_is_drawn_only_on_a_list_of_current_permits(tmp_path, flag, drawn):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], **({} if flag is None else {"lists_only_current": flag})}}
+    result, out = run(tmp_path, ia_only(invented("99961", status="not_stated"), invented("99962")), rules=IA_LIVE,
+                      registry=reg)
+    assert ops_of(out)["99961"]["drawn"] is drawn
+    assert read(out, "index.json")["IA"]["count_drawn"] == 1 + drawn
+
+
+def test_no_reader_source_declares_a_list_of_current_permits_and_any_declaration_is_true_or_absent():
+    import yaml
+    for name in base.READERS:
+        sid = __import__(f"operations.{name}", fromlist=["SOURCE_ID"]).SOURCE_ID
+        row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
+        assert "lists_only_current" not in row                   # all three give a status
+        assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
+
+
+@pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False)])
+def test_the_three_year_rule_reads_the_lists_own_date_against_the_export(tmp_path, data_date, stale):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": data_date}}
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
+    assert read(out, "ia.json")["sources"][0]["mapped_reason"] == ("stale" if stale else None)
+
+
+def test_a_list_turns_stale_by_the_export_date_even_while_its_last_read_is_newer(tmp_path):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": "2023-12-22"}}
+    later = datetime(2027, 4, 1, 9, 0, tzinfo=UTC)
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg, now=later,
+                      probed_at="2027-03-30T07:41:00Z")
+    assert read(out, "ia.json")["sources"][0]["mapped_reason"] == "stale"
+
+
+@pytest.mark.parametrize("probed_at,mapped", [("2027-03-20T07:41:00Z", True), (None, False),
+                                              ("2026-12-29T07:41:00Z", False), ("Example Time", False)])
+def test_an_unchanged_probe_within_90_days_keeps_the_list_mapped(tmp_path, probed_at, mapped):
+    later = datetime(2027, 4, 1, 9, 0, tzinfo=UTC)                      # 100 days after the whole read
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, now=later, probed_at=probed_at)
+    src = read(out, "ia.json")["sources"][0]
+    assert (src["read_at"], src["mapped"]) == (AT, mapped)
+    assert src["probed_at"] == (probed_at if probed_at and probed_at.startswith("20") else None)
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r.__setitem__("state", []),
+    lambda r: r.__setitem__("lat", "Example"),
+    lambda r: r.__setitem__("norm", ["in_force"]),
+    lambda r: r.__setitem__("permits", {"number": 1}),
+    lambda r: r.__setitem__("animals_as_written", [["Head", 1]]),
+    "not an object",
+])
+def test_a_record_that_breaks_its_reader_leaves_out_its_source_only(tmp_path, change):
+    state = tmp_path / "state"
+    write_state(state, fixture_records())
+    doc = json.loads((state / "ia-dnr-afo.json").read_text())
+    if callable(change):
+        change(doc["operations"][1])
+    else:
+        doc["operations"][1] = change
+    (state / "ia-dnr-afo.json").write_text(json.dumps(doc))
+    result, out = run(tmp_path, state_dir=state)
+    assert dict(result["failures"]) == {"ia-dnr-afo": "record_check"}
+    assert read(out, "ia.json")["operations"] == [] and read(out, "index.json")["IA"]["count_listed"] == 0
+    assert read(out, "ca.json")["count"] > 0 and read(out, "mt.json")["count"] > 0
+
+
+def test_sorting_and_the_detail_version_are_stable_and_follow_the_content(tmp_path):
+    recs = [invented(k, lat=42.0 + i / 10) for i, k in enumerate(("99965", "99961", "99963"))]
+    run(tmp_path / "a", ia_only(*recs), rules=IA_LIVE)
+    run(tmp_path / "b", ia_only(*reversed(copy.deepcopy(recs))), rules=IA_LIVE)
+    a, b = tmp_path / "a" / "out" / "operations", tmp_path / "b" / "out" / "operations"
+    assert (a / "ia.json").read_bytes() == (b / "ia.json").read_bytes()
+    assert (a / "index.json").read_bytes() == (b / "index.json").read_bytes()
+    assert [o["source_key"] for o in json.loads((a / "ia.json").read_text())["operations"]] == ["99961", "99963",
+                                                                                                  "99965"]
+    version = json.loads((a / "index.json").read_text())["IA"]["detail_version"]
+    assert len(version) == 12 and int(version, 16) >= 0
+    changed = copy.deepcopy(recs)
+    changed[1]["town_as_written"] = "Exampleburg"
+    run(tmp_path / "c", ia_only(*changed), rules=IA_LIVE)
+    assert json.loads((tmp_path / "c" / "out" / "operations" / "index.json").read_text())["IA"]["detail_version"] \
+        != version
+
+
+@pytest.mark.parametrize("field,value", [("name", "Example Iowa list, second edition"),
+                                         ("attribution", "Example Iowa Agency, Records Office"),
+                                         ("data_date", "2026-10-01")])
+def test_the_detail_version_follows_the_source_lines_a_popup_prints(tmp_path, field, value):
+    recs = [invented("99961")]
+    run(tmp_path / "a", ia_only(*recs), rules=IA_LIVE)
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], field: value}}
+    run(tmp_path / "b", ia_only(*recs), rules=IA_LIVE, registry=reg)
+    versions = [json.loads((tmp_path / x / "out" / "operations" / "index.json").read_text())["IA"]["detail_version"]
+                for x in "ab"]
+    assert versions[0] != versions[1]
+    assert json.loads((tmp_path / "a" / "out" / "operations" / "ia.json").read_text())["operations"] == \
+        json.loads((tmp_path / "b" / "out" / "operations" / "ia.json").read_text())["operations"]
+
+
+def _numbers(obj, path=""):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _numbers(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _numbers(v, path)
+    elif isinstance(obj, int) and not isinstance(obj, bool):
+        yield path, obj
+
+
+@pytest.mark.parametrize("gone", [["99981"], ["99981", "99982"]])
+def test_no_file_holds_a_count_from_before_the_requests(tmp_path, gone):
+    recs = [invented("99981", name="Example Aspen Farm", lat=42.1, lon=-93.1),
+            invented("99982", name="Example Birch Farm", lat=42.2, lon=-93.2)]
+    requests = [{"id": f"count-{k}", "added": "2026-12-22", "kind": "record", "match": f"ia-dnr-afo:{k}"}
+                for k in gone]
+    out, first, log = export_with_requests(tmp_path, recs, requests, broken_ca=False)
+    for name, data in [*first.items(), *((p.relative_to(out).as_posix(), p.read_bytes())
+                                         for p in out.rglob("*") if p.is_file())]:
+        doc = json.loads(data)
+        if name in ("operations/ia.json", "coverage.json") or name == "operations/index.json":
+            ia_part = doc if name == "operations/ia.json" else (doc.get("IA") if name == "operations/index.json"
+                                                                 else doc["states"]["IA"])
+            assert 2 not in [n for _, n in _numbers(ia_part)], name
+    ia = read(out, "ia.json")
+    assert ia["count"] == 2 - len(gone) and read(out, "index.json")["IA"]["count_listed"] == 2 - len(gone)
+    assert "2 drawn" not in log[0] and f"IA {2 - len(gone)} drawn of {2 - len(gone)}" in log[0]
+
+
+def test_an_earlier_generation_and_an_interrupted_runs_leftovers_are_retired(tmp_path):
+    out = tmp_path / "out"
+    run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    (out / ".operations.77.old").mkdir()
+    (out / ".operations.77.old" / "index.json").write_text('{"IA": {"box": [-93.5, 42.0, -93.5, 42.0]}}')
+    (out / ".operations.78.tmp").write_text("x")
+    ((OPS.BUILD_DIR / OPS.LEGACY_STAGING) / "new").mkdir(parents=True)
+    run(tmp_path, ia_only(invented("99962")), rules=IA_LIVE)
+    assert sorted(p.name for p in out.iterdir()) == ["operations"] and not (OPS.BUILD_DIR / OPS.LEGACY_STAGING).exists()
+    assert [o["source_key"] for o in read(out, "ia.json")["operations"]] == ["99962"]
+
+
+def test_a_leftover_that_cannot_be_removed_stops_the_export_with_a_fixed_message(tmp_path, monkeypatch):
+    run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    (tmp_path / "out" / ".operations.77.old").mkdir()
+    monkeypatch.setattr(OPS.shutil, "rmtree", lambda *a, **kw: None)
+    with pytest.raises(ValueError) as err:
+        run(tmp_path, ia_only(invented("99962")), rules=IA_LIVE)
+    assert str(err.value) == OPS.SWAP_FAILURE
+    with pytest.raises(ValueError):
+        run(tmp_path, rules={"operations": {"live_states": []}})
+
+
+def test_the_restores_fetch_is_one_attempt_within_its_cap(tmp_path, monkeypatch):
+    """The step's own fetch line run against state_paths.fetch: one attempt, its timeout at most the cap."""
+    import importlib.util
+    import re as _re
+    spec = importlib.util.spec_from_file_location("state_paths_for_test", ROOT / "scripts" / "state_paths.py")
+    sp = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(__import__("sys").modules, spec.name, sp)
+    spec.loader.exec_module(sp)
+    script = next(s for s in refresh_steps() if s.get("name", "").startswith("Restore the feeding operations"))["run"]
+    line = _re.search(r"python3 -I -c '([^']*)'", script).group(1)
+    calls = []
+    monkeypatch.setattr(sp, "run_killable", lambda cmd, timeout: calls.append(timeout) or (1, "network down"))
+    monkeypatch.setenv("STATE_FETCH_RETRY_S", "0")
+    monkeypatch.chdir(tmp_path)
+    code = line.replace("import state_paths as s", "s = SP").replace("sys.exit(", "RESULT = (")
+    scope = {"SP": sp}
+    exec(code, scope)
+    assert scope["RESULT"] == sp.FAILED and len(calls) == 1 and calls[0] <= sp.OPTIONAL_CAP_S["marker"]
+
+
+# ------------------------------------------------------------------ times copied from the index
+
+def test_free_text_in_a_time_field_is_published_nowhere(tmp_path):
+    from export import coverage as cov
+    state = tmp_path / "state"
+    write_state(state, ia_only(invented("99961", name="Example Willow Farm"), invented("99962")))
+    doc = json.loads((state / "ia-dnr-afo.json").read_text())
+    index = json.loads((state / "index.json").read_text())
+    for target in (doc, index["ia-dnr-afo"]["last_good"]):
+        target["source_updated"] = "Example Willow Farm"
+    index["ia-dnr-afo"]["probed_at"] = "Example Willow Farm"
+    index["ia-dnr-afo"]["held"] = {"read_at": "Example Willow Farm", "count": 1}
+    (state / "ia-dnr-afo.json").write_text(json.dumps(doc))
+    (state / "index.json").write_text(json.dumps(index))
+    policy = RemovalList([{"id": "w-1", "added": "2026-12-22", "kind": "record", "match": "Example Willow Farm"}])
+    for p in sorted(state.iterdir()):
+        policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        out = tmp_path / "out"
+        result = OPS.export(out, state_dir=state, rules=IA_LIVE, registry=REGISTRY, now=NOW)
+        idx = json.loads((out / "operations" / "index.json").read_text())
+        (out / "coverage.json").write_text(json.dumps(cov.farm_operations({"IA": {"state": "IA"}}, IA_LIVE, idx)))
+        policy.publish(out)
+        policy.enforce(out)
+    finally:
+        ACTIVE.reset(token)
+    blob = b"".join(p.read_bytes() for p in out.rglob("*") if p.is_file()) + OPS.summary(result).encode()
+    assert b"Willow" not in blob
+    src = read(out, "ia.json")["sources"][0]
+    assert (src["source_updated"], src["probed_at"], src["held"]) == (None, None, {"read_at": None})
+
+
+@pytest.mark.parametrize("value,published", [
+    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.305199"),     # CKAN's form (California)
+    ("2026-12-22T03:04:49Z", "2026-12-22T03:04:49Z"),                 # the pipeline's own form
+    ("2026-12-22", "2026-12-22"),
+    ("2026-02-30T00:00:00Z", None), ("2026-13-01", None), ("Dec. 22, 2026", None), ("", None), (20261222, None),
+])
+def test_only_the_readers_time_forms_are_published(tmp_path, value, published):
+    assert OPS.published_time(value) == published
+
+
+@pytest.mark.parametrize("field", ["probed_at", "read_at"])
+def test_a_time_that_is_no_calendar_date_is_absent_and_never_stops_the_export(tmp_path, field):
+    state = tmp_path / "state"
+    write_state(state, ia_only(invented("99961")))
+    index = json.loads((state / "index.json").read_text())
+    index["ia-dnr-afo"][field] = "2026-02-30T00:00:00Z"
+    index["ia-dnr-afo"]["failure"] = {"at": "2026-02-30T00:00:00Z", "kind": "request"}
+    (state / "index.json").write_text(json.dumps(index))
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
+    src = read(out, "ia.json")["sources"][0]
+    assert src["failure"] == {"at": None, "kind": "request"} and src["mapped"] is True
+    assert src["probed_at"] is None
+
+
+def test_a_time_after_the_exports_clock_never_counts_as_fresh(tmp_path):
+    later = datetime(2027, 4, 1, 9, 0, tzinfo=UTC)                       # 100 days after a December read
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, now=later, probed_at="2037-01-01T00:00:00Z")
+    src = read(out, "ia.json")["sources"][0]
+    assert (src["mapped"], src["mapped_reason"]) == (False, "unread_90_days")
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, read_at="2037-01-01T00:00:00Z")
+    assert read(out, "ia.json")["sources"][0]["mapped_reason"] == "unread_90_days"
+
+
+# ------------------------------------------------------------------ staging
+
+def test_staging_lives_in_the_systems_temporary_folder_and_is_removed(tmp_path, monkeypatch):
+    import tempfile
+    made = []
+    real = tempfile.mkdtemp
+    monkeypatch.setattr(OPS.tempfile, "mkdtemp", lambda **kw: made.append(real(**kw)) or made[-1])
+    run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    assert len(made) == 1 and Path(made[0]).parent == Path(tempfile.gettempdir())
+    assert not Path(made[0]).exists()
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["operations"]
+
+
+@pytest.mark.parametrize("where", ["out", "build"])
+def test_a_staging_folder_inside_out_or_the_build_state_is_refused(tmp_path, monkeypatch, where):
+    out = tmp_path / "out"
+    monkeypatch.setattr(OPS, "BUILD_DIR", tmp_path / "build")
+    stage = (out if where == "out" else tmp_path / "build") / "stage"
+    with pytest.raises(ValueError) as err:
+        run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, stage_root=stage)
+    assert str(err.value) == OPS.SWAP_FAILURE
+    assert not (out / "operations").exists() and not stage.exists()
+
+
+def test_a_failure_while_placing_leaves_no_staged_copy_anywhere(tmp_path, monkeypatch):
+    run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    made = []
+    real = OPS.tempfile.mkdtemp
+    monkeypatch.setattr(OPS.tempfile, "mkdtemp", lambda **kw: made.append(real(**kw)) or made[-1])
+
+    def broken(src, dst):
+        raise OSError("disk full")
+    monkeypatch.setattr(OPS.shutil, "move", broken)
+    with pytest.raises(ValueError) as err:
+        run(tmp_path, ia_only(invented("99962")), rules=IA_LIVE)
+    assert str(err.value) == OPS.SWAP_FAILURE and not Path(made[0]).exists()
+    assert not (tmp_path / "out" / "operations").exists()                # none: no copy of either generation
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == []
+
+
+def test_a_leftover_from_the_old_staging_folder_in_the_build_state_is_removed(tmp_path, monkeypatch):
+    legacy = tmp_path / "build" / "operations-export" / "old"
+    legacy.mkdir(parents=True)
+    (legacy / "index.json").write_text("{}")
+    monkeypatch.setattr(OPS, "BUILD_DIR", tmp_path / "build")
+    run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
+    assert not (tmp_path / "build" / "operations-export").exists()

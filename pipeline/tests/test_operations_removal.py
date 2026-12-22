@@ -268,7 +268,28 @@ def test_drawn_needs_a_whole_point_a_drawn_status_and_a_mapped_source():
     assert operation_counts(payload)['count_drawn'] == 1
     assert operation_counts(payload, unmapped_sources={'ex-afo'})['count_drawn'] == 0
     by_id(payload)['ex-afo:1002']['norm']['status'] = 'not_stated'
-    assert operation_counts(payload)['count_drawn'] == 1
+    # no status is drawn only on a list that holds current permits alone
+    assert operation_counts(payload)['count_drawn'] == 0
+    assert operation_counts(payload, current_sources={'ex-afo'})['count_drawn'] == 1
+    assert operation_counts(payload, unmapped_sources={'ex-afo'}, current_sources={'ex-afo'})['count_drawn'] == 0
+
+
+@pytest.mark.parametrize('status,current,drawn', [('in_force', False, True), ('in_force', True, True),
+                                                  ('not_stated', False, False), ('not_stated', True, True),
+                                                  ('not_in_force', True, False)])
+def test_not_stated_is_drawn_only_on_a_list_of_current_permits(status, current, drawn):
+    from export.operation_counts import is_drawn
+    op = operation('1001', 'Example Farm LLC', status=status)
+    current_sources = iter(['ex-afo']) if current else ()
+    assert is_drawn(op, frozenset(), frozenset(current_sources)) is drawn
+    payload = {'state': 'IA', 'sources': [], 'count': 1, 'operations': [op]}
+    index = {'IA': {}}
+    recount_operations({'IA': payload}, index, current_sources=['ex-afo'] if current else ())
+    assert index['IA']['count_drawn'] == int(drawn)
+    check_operation_counts({'IA': payload}, index, current_sources=['ex-afo'] if current else ())
+    with pytest.raises(ValueError):
+        check_operation_counts({'IA': payload}, index, current_sources=() if current else ['ex-afo']) \
+            if status == 'not_stated' else (_ for _ in ()).throw(ValueError())
 
 
 def test_a_removed_record_corrects_a_matching_envelope_count():
@@ -593,6 +614,42 @@ def test_the_contract_admits_the_state_file_and_the_index(tmp_path):
     check_operations_shape('operations/ia.json', None)
 
 
+@pytest.mark.parametrize('version', ['0123abcd', '9f8e7d6c5b4a', '0123456789abcdef'])
+def test_the_index_may_carry_a_short_hexadecimal_detail_version(tmp_path, version):
+    from export.operation_counts import check_operations_shape
+    index = index_payload()
+    index['IA'].update(box=[-93.6, 41.4, -93.4, 41.6], detail_version=version)
+    check_operations_shape('operations/index.json', index)
+    p = orchard(request('record', 'orchard:1'))
+    write_export(tmp_path)
+    (tmp_path / 'operations' / 'index.json').write_text(json.dumps(index))
+    p.enforce(tmp_path)
+    assert json.loads((tmp_path / 'operations' / 'index.json').read_text())['IA']['detail_version'] == version
+
+
+@pytest.mark.parametrize('version', ['0123ABCD', '0123abc', '0123456789abcdef0', 'orchard:1', '0123abcd\n', '',
+                                     12345678, None, ['0123abcd'], {'v': '0123abcd'}])
+def test_any_other_detail_version_stops_the_export(tmp_path, version):
+    from export.operation_counts import check_operations_shape
+    index = index_payload()
+    index['IA']['detail_version'] = version
+    with pytest.raises(ValueError) as err:
+        check_operations_shape('operations/index.json', index)
+    assert str(err.value) == CONTRACT_FAILURE
+    p = orchard(request('record', 'orchard:1'))
+    write_export(tmp_path)
+    (tmp_path / 'operations' / 'index.json').write_text(json.dumps(index))
+    with pytest.raises(ValueError) as err:
+        p.enforce(tmp_path)
+    assert str(err.value) == CONTRACT_FAILURE
+
+
+def test_detail_version_is_an_index_field_only():
+    from export.operation_counts import check_operations_shape
+    with pytest.raises(ValueError):
+        check_operations_shape('operations/ia.json', {**state_payload(), 'detail_version': '0123abcd'})
+
+
 def test_an_object_holding_a_removed_operation_id_goes_whole():
     p = orchard(request('record', 'orchard:1'))
     assert p.apply({'popup': {'id': 'orchard:1', 'name': 'Clover', 'lat': 41.5, 'lon': -93.5},
@@ -732,3 +789,43 @@ def test_backstop_withdraws_an_operation_whose_name_still_holds_requested_text(t
     out = read(tmp_path, 'late.json')
     assert 'Example Farm' not in json.dumps(out)
     assert by_id(out)['ex-afo:1002'] == by_id(state_payload())['ex-afo:1002']
+
+
+def test_the_count_check_rejects_a_drawn_mark_the_rule_does_not_give():
+    op = {**operation('1001', 'Example Farm LLC', status='not_stated'), 'drawn': True}
+    payload = {'state': 'IA', 'sources': [], 'count': 1, 'operations': [op]}
+    index = {'IA': {'count_drawn': 0, 'count_listed': 1, 'count_not_in_force': 0, 'sources': []}}
+    with pytest.raises(ValueError):
+        check_operation_counts({'IA': payload}, index)                    # no list of current permits named
+    check_operation_counts({'IA': payload}, {'IA': {**index['IA'], 'count_drawn': 1}}, current_sources=['ex-afo'])
+    op['drawn'] = False
+    check_operation_counts({'IA': payload}, index)
+
+
+@pytest.mark.parametrize('line,ok', [
+    ({'source_id': 'ex-afo', 'last_good': {'read_at': '2026-12-22T07:41:00Z'}, 'held': None}, True),
+    ({'source_id': 'ex-afo', 'last_good': None, 'held': {'read_at': '2026-12-29T07:41:00Z'}}, True),
+    ({'source_id': 'ex-afo', 'last_good': {'read_at': '2026-12-22T07:41:00Z', 'count': 919}}, False),
+    ({'source_id': 'ex-afo', 'held': {'read_at': '2026-12-29T07:41:00Z', 'count': 2}}, False),
+    ({'source_id': 'ex-afo', 'last_good': 919}, False),
+])
+def test_a_source_lines_last_good_and_held_carry_a_time_only(tmp_path, line, ok):
+    from export.operation_counts import check_operations_shape
+    index = index_payload()
+    index['IA']['sources'] = [line]
+    state = {**state_payload(), 'sources': [line]}
+    for name, payload in (('operations/index.json', index), ('operations/ia.json', state)):
+        if ok:
+            check_operations_shape(name, payload)
+        else:
+            with pytest.raises(ValueError) as err:
+                check_operations_shape(name, payload)
+            assert str(err.value) == CONTRACT_FAILURE
+    p = orchard(request('record', 'orchard:1'))
+    write_export(tmp_path)
+    (tmp_path / 'operations' / 'index.json').write_text(json.dumps(index))
+    if ok:
+        p.enforce(tmp_path)
+    else:
+        with pytest.raises(ValueError):
+            p.enforce(tmp_path)

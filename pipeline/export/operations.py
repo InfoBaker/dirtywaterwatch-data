@@ -1,0 +1,460 @@
+"""out/operations/<st>.json and out/operations/index.json: the feeding operations the state agencies list, for the
+states named in data/rules.json `operations.live_states` (none while that list is empty: then nothing is written and
+an earlier out/operations/ folder is removed).
+
+Input: the weekly readers' state (data/build/operations/, pipeline/operations/base.py), read and never changed here.
+A source contributes its last good read only when that read is whole: its index entry, its file and the index's
+summary agree and every record passes the record check (operations/schema.py). A source whose state is missing or
+unreadable, or whose records fail the check, contributes nothing and is named in its state's `sources` with the
+failure word state_missing, state_unreadable or record_check. A list is written whole or not at all, and the export
+never stops because a list could not be read. Only fixed words and pipeline times are copied from the readers' index
+(a failure kind outside operations.base.FAILURE_KINDS is "unknown"; a source id must have a registry file).
+
+Removal requests (export/removals.py) are applied to each source's records, and to each source line, before anything
+is counted or derived; then the counts are set from the records that remain (export/operation_counts.py
+recount_operations) and checked (check_operation_counts), and every payload is checked against the published shape
+(check_operations_shape) before it is written, whether or not any request exists. No count from before the requests
+is published: a source line carries times only.
+
+Staging. The files are written in a folder made by tempfile in the system's temporary directory (never under out/ or
+data/build/, whose state is packed and saved: a staging path inside either is refused with SWAP_FAILURE), checked
+there against the published shape, then out/operations/ is removed and the checked files are put in its place (moved
+where the file system allows, else copied), read back through the same check, and the temporary folder is removed.
+A run that stops at a point leaves:
+  - while writing or checking the staged files: the old out/operations/ untouched (this run's export fails, so
+    nothing is published);
+  - after removing out/operations/: none, or a partial one while placing; the placed files are checked against the
+    staged list and the shape in the same run, which fails on any difference (and removes what it placed), and the
+    next run's start removes out/operations/ before it places anything;
+  - the temporary folder is always removed when the process lives to finish its step; a folder left by a killed
+    process sits in the system's temporary directory, outside everything the site, the release and the build state
+    carry. The old staging folder data/build/operations-export and hidden .operations* entries under out/ (earlier
+    versions of this export) are removed at every start.
+
+out/operations/<st>.json  {state, sources, count, operations}
+  operations  the readers' records as they are, sorted by operation_id, each with two fields added by fixed rule:
+              drawn        true when the record has a point (lat and lon), its source is mapped, and norm.status is
+                           in_force, or not_stated on a source whose registry file says lists_only_current: true (a
+                           list of current permits alone) (operation_counts.is_drawn)
+              detail_cell  the half-open 0.5 degree cell holding the point rounded to 5 decimals, named by its signed
+                           south-west corner ("n42.5_w096.5": latitude two digits, longitude three, one decimal
+                           each); null with no point. A point outside its state's box keeps its own cell.
+  sources     per source of the state: source_id; agency and title as the source's registry file
+              (data/sources/<source_id>.yaml attribution and name) gives them; data_date (the list's own data date
+              where the registry file declares one); source_updated (the source's own update time as the reader
+              read it); read_at (the last whole read, whose records are listed) and last_good {read_at}; probed_at
+              (the last time the change probe found the list unchanged); held {read_at} or null; failure {at, kind}
+              or null (the latest run's, or the export's own word); mapped (false when the whole source is listed
+              and not drawn) and mapped_reason: stale (the list's own data date is more than three years before the
+              export), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the export)
+              or not_available (no records could be read); null when mapped.
+out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, sources, box, detail_version}}
+  box             [west, south, east, north] of the state's drawn points (points outside the state's box left out),
+                  null when none is drawn
+  detail_version  a short hash of everything a popup prints: the state's operations and its source lines
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import math
+import os
+import re
+import shutil
+import tempfile
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from build.removal_inputs import filtered
+from common import BUILD_DIR, DATA_DIR, OUT_DIR
+from export.operation_counts import (check_operation_counts, check_operations_shape, is_drawn, recount_operations)
+
+STATE_DIR = BUILD_DIR / "operations"
+LEGACY_STAGING = "operations-export"           # under data/build: earlier versions staged here; removed at start
+STALE_YEARS = 3
+UNREAD_DAYS = 90
+FAILURES = ("state_missing", "state_unreadable", "record_check")
+UNKNOWN = "unknown"                             # a failure word the readers never write
+MAPPED_REASONS = ("stale", "unread_90_days", "not_available")
+VERSION_LENGTH = 12
+SWAP_FAILURE = "operations files could not be replaced whole"
+TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+# the forms the readers write a time in: the pipeline's UTC time (read_at, probed_at, failure times, ArcGIS edit dates),
+# CKAN's last_modified (California: "2026-12-16T00:55:21.305199") and a calendar date
+TIME_FORMS = ((re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"), "%Y-%m-%dT%H:%M:%SZ"),
+              (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}"), "%Y-%m-%dT%H:%M:%S.%f"),
+              (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"), "%Y-%m-%dT%H:%M:%S"),
+              (re.compile(r"\d{4}-\d{2}-\d{2}"), "%Y-%m-%d"))
+SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
+
+
+def live_states(rules: dict | None) -> list[str]:
+    """data/rules.json operations.live_states as upper-case postal codes; anything malformed is no state."""
+    ops = (rules or {}).get("operations")
+    states = ops.get("live_states") if isinstance(ops, dict) else None
+    if not isinstance(states, list):
+        return []
+    return sorted({s.upper() for s in states if isinstance(s, str) and len(s) == 2 and s.isalpha()})
+
+
+def cell(lat, lon) -> str | None:
+    """The 0.5 degree cell holding the point: [corner, corner + 0.5) on each axis, named by its signed south-west
+    corner. None without a point."""
+    if not (_number(lat) and _number(lon)):
+        return None
+    # from the point as the site's files carry it (5 decimals), so the export and the site name the same cell
+    k_lat, k_lon = math.floor(round(lat, 5) * 2), math.floor(round(lon, 5) * 2)
+    return (f"{'s' if k_lat < 0 else 'n'}{abs(k_lat) / 2:04.1f}"
+            f"_{'w' if k_lon < 0 else 'e'}{abs(k_lon) / 2:05.1f}")
+
+
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def published_time(v) -> str | None:
+    """A time as published: the value itself when it is a real date or date and time in one of TIME_FORMS, else
+    None (free text, an impossible date such as 30 February, or anything not a string is never published)."""
+    if not isinstance(v, str):
+        return None
+    for rx, fmt in TIME_FORMS:
+        if rx.fullmatch(v):
+            try:
+                datetime.strptime(v, fmt)
+            except ValueError:
+                return None
+            return v
+    return None
+
+
+def _stamp(v) -> str | None:
+    """A UTC time the pipeline wrote ("2026-12-22T07:41:00Z") that is a real date and time, or None."""
+    return v if isinstance(v, str) and TIME.fullmatch(v) and published_time(v) else None
+
+
+def _time(v) -> datetime | None:
+    s = _stamp(v)
+    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if s else None
+
+
+def _date(v) -> date | None:
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    s = published_time(v)
+    return date.fromisoformat(s) if s and len(s) == 10 else None
+
+
+def _years_before(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:                       # 29 February
+        return d.replace(year=d.year - years, day=28)
+
+
+def failure_word(v) -> str | None:
+    """A failure kind copied from the readers' index: one of their fixed words (operations.base.FAILURE_KINDS) or
+    this export's own; anything else is UNKNOWN."""
+    from operations import base
+    if v is None:
+        return None
+    return v if isinstance(v, str) and (v in base.FAILURE_KINDS or v in FAILURES) else UNKNOWN
+
+
+# ------------------------------------------------------------------ the readers' state, read only
+
+def known_sources(index: dict | None, registry_ids=None) -> dict[str, str]:
+    """{source_id: state} of every reader (operations.base.READERS), and of a source the state index names when its id
+    has the form of a source id, its registry file exists and its state is a postal code."""
+    from operations import base
+    out = {}
+    for name in base.READERS:
+        mod = importlib.import_module(f"operations.{name}")
+        out[mod.SOURCE_ID] = mod.STATE
+    for sid, e in (index or {}).items():
+        if sid in out or not isinstance(sid, str) or not SOURCE_ID.fullmatch(sid) or not isinstance(e, dict):
+            continue
+        st = e.get("state")
+        known = sid in registry_ids if registry_ids is not None else (DATA_DIR / "sources" / f"{sid}.yaml").is_file()
+        if known and isinstance(st, str) and len(st) == 2 and st.isalpha() and st.isupper():
+            out[sid] = st
+    return out
+
+
+def _read_json(path: Path):
+    try:
+        return json.loads(path.read_bytes().decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return ...
+
+
+def read_source(state_dir: Path, sid: str, entry) -> tuple[list | None, str | None]:
+    """(records, None) for a whole last good read, or (None, failure word). Whatever a record holds, its source is
+    left out whole (record_check), never the export stopped and never part of a list kept."""
+    from operations import base
+    if not isinstance(entry, dict) or not isinstance(entry.get("last_good"), dict):
+        return None, "state_missing"
+    path = Path(state_dir) / f"{sid}.json"
+    if not path.is_file():
+        return None, "state_missing"
+    doc = _read_json(path)
+    try:
+        if (doc is ... or not isinstance(doc, dict) or set(doc) != base.DOC_KEYS or doc.get("source_id") != sid
+                or not isinstance(doc.get("operations"), list) or doc.get("count") != len(doc["operations"])
+                or set(entry["last_good"]) != set(base.SUMMARY_KEYS)
+                or any(entry["last_good"][k] != doc.get(k) for k in base.SUMMARY_KEYS)):
+            return None, "state_unreadable"
+    except Exception:
+        return None, "state_unreadable"
+    try:
+        records = base.check_records(doc["operations"])
+        if any(r["source_id"] != sid for r in records):
+            return None, "record_check"
+    except Exception:
+        return None, "record_check"
+    return records, None
+
+
+def load_state(state_dir: Path = STATE_DIR, states=None, registry_ids=None) -> tuple[dict, dict]:
+    """(index, {source_id: (records or None, failure word or None)}) for every known source of the given states (all
+    states when None); a source of another state is never read."""
+    raw = _read_json(Path(state_dir) / "index.json") if (Path(state_dir) / "index.json").is_file() else None
+    index = raw if isinstance(raw, dict) else {}
+    out = {}
+    for sid, st in known_sources(index, registry_ids).items():
+        if states is not None and st not in states:
+            continue
+        if raw is ...:
+            out[sid] = (None, "state_unreadable")
+        else:
+            out[sid] = read_source(state_dir, sid, index.get(sid))
+    return index, out
+
+
+# ------------------------------------------------------------------ sources
+
+def registry_row(sid: str, registry: dict | None) -> dict:
+    if registry is not None:
+        row = registry.get(sid)
+        return row if isinstance(row, dict) else {}
+    try:
+        import yaml
+        row = yaml.safe_load((DATA_DIR / "sources" / f"{sid}.yaml").read_text(encoding="utf-8"))
+    except Exception:                        # unreadable or malformed: the source is still listed, unnamed
+        return {}
+    return filtered(row) if isinstance(row, dict) else {}
+
+
+def _text(v) -> str | None:
+    return v.strip() or None if isinstance(v, str) else None
+
+
+def lists_only_current(reg: dict) -> bool:
+    """True only when the source's registry file says lists_only_current: true (a list of current permits alone, so
+    an operation with no status is current)."""
+    return reg.get("lists_only_current") is True
+
+
+def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: dict, now: datetime) -> dict:
+    """The source's line as published: names from its registry file, times and fixed words from the readers' index.
+    No count: every count published is counted from the records that remain."""
+    entry = entry if isinstance(entry, dict) else {}
+    lg = entry.get("last_good") if isinstance(entry.get("last_good"), dict) else {}
+    held = entry.get("held") if isinstance(entry.get("held"), dict) else None
+    reader_failure = entry.get("failure") if isinstance(entry.get("failure"), dict) else None
+    read_at = _stamp(lg.get("read_at")) if has_records else None          # the last whole read
+    probed_at = _stamp(entry.get("probed_at")) if has_records else None   # the last probe that found no change
+    # a time after the export's own clock is no evidence of a read
+    seen = [t for t in (_time(read_at), _time(probed_at)) if t and t <= now]
+    data_date = _date(reg.get("data_date"))
+    reason = None
+    if not has_records:
+        reason = "not_available"
+    elif data_date and data_date < _years_before(now.date(), STALE_YEARS):
+        reason = "stale"
+    elif not seen or now - max(seen) >= timedelta(days=UNREAD_DAYS):
+        reason = "unread_90_days"
+    if failure:
+        fail = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": failure}
+    elif reader_failure:
+        fail = {"at": _stamp(reader_failure.get("at")), "kind": failure_word(reader_failure.get("kind"))}
+    else:
+        fail = None
+    updated = published_time(lg.get("source_updated")) if has_records else None
+    return {
+        "source_id": sid,
+        "agency": _text(reg.get("attribution")),
+        "title": _text(reg.get("name")),
+        "data_date": data_date.isoformat() if data_date else None,
+        "source_updated": updated,
+        "read_at": read_at,
+        "probed_at": probed_at,
+        "last_good": {"read_at": read_at} if read_at else None,
+        "held": {"read_at": _stamp(held.get("read_at"))} if held else None,
+        "failure": fail,
+        "mapped": reason is None,
+        "mapped_reason": reason,
+    }
+
+
+# ------------------------------------------------------------------ payloads
+
+def detail_version(operations: list, sources: list | None = None) -> str:
+    """A short hash of everything a popup prints: the operations and their source lines (agency, title, dates)."""
+    text = json.dumps({"operations": operations, "sources": sources or []}, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:VERSION_LENGTH]
+
+
+def box_of(operations: list) -> list | None:
+    pts = [(o["lon"], o["lat"]) for o in operations if o.get("drawn") and not o.get("point_outside_box")]
+    if not pts:
+        return None
+    return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
+
+
+def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
+          sources_of: dict[str, str]) -> tuple[dict, dict, set]:
+    """({ST: state payload}, index payload, unmapped source ids) for the live states."""
+    payloads, out_index, unmapped, current = {}, {}, set(), set()
+    for st in states:
+        sids = sorted(s for s, s_st in sources_of.items() if s_st == st)
+        ops, sources = [], []
+        for sid in sids:
+            records, failure = loaded.get(sid, (None, "state_missing"))
+            # requests first: nothing is counted or derived from a removed record or field
+            kept = filtered(records) if records is not None else None
+            kept = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
+            reg = registry_row(sid, registry)
+            src = filtered(source_entry(sid, index.get(sid), failure, kept is not None, reg, now))
+            if not src["mapped"]:
+                unmapped.add(sid)
+            if lists_only_current(reg):
+                current.add(sid)
+            sources.append(src)
+            ops.extend(kept or [])
+        for o in ops:
+            o["drawn"] = is_drawn(o, unmapped, current)
+            o["detail_cell"] = cell(o.get("lat"), o.get("lon"))
+        ops.sort(key=lambda o: str(o.get("operation_id")))
+        payloads[st] = {"state": st, "sources": sources, "count": 0, "operations": ops}
+        out_index[st] = {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "sources": sources,
+                         "box": box_of(ops), "detail_version": detail_version(ops, sources)}
+    recount_operations(payloads, out_index, unmapped, current)
+    check_operation_counts(payloads, out_index, unmapped, current)
+    return payloads, out_index, unmapped
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    path, folder = Path(path).resolve(), Path(folder).resolve()
+    return path == folder or folder in path.parents
+
+
+def retire(out_dir: Path) -> None:
+    """Remove what earlier versions of this export left (hidden .operations* entries under out/, the old staging
+    folder under data/build); stop with SWAP_FAILURE when one cannot be removed."""
+    out_dir = Path(out_dir)
+    leftovers = [BUILD_DIR / LEGACY_STAGING] + [p for p in (out_dir.iterdir() if out_dir.is_dir() else [])
+                                                 if p.name.startswith(".operations")]
+    for p in leftovers:
+        _remove(p)
+
+
+def _remove(p: Path) -> None:
+    if p.is_dir() and not p.is_symlink():
+        shutil.rmtree(p, ignore_errors=True)
+    elif p.exists() or p.is_symlink():
+        try:
+            p.unlink()
+        except OSError:
+            pass
+    if p.exists() or p.is_symlink():
+        raise ValueError(SWAP_FAILURE)
+
+
+def _check_folder(folder: Path, names: list[str]) -> None:
+    """The folder holds exactly these files, each whole JSON in its published shape."""
+    if sorted(x.name for x in folder.iterdir()) != sorted(names):
+        raise ValueError(SWAP_FAILURE)
+    for name in names:
+        try:
+            payload = json.loads((folder / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ValueError(SWAP_FAILURE) from None
+        check_operations_shape(f"operations/{name}", payload)
+
+
+def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = None) -> list[Path]:
+    """Every payload checked against the published shape, written and checked in a temporary folder outside out/ and
+    data/build/, then put in place of out/operations/ and checked again there (module docstring: Staging)."""
+    for st, payload in payloads.items():
+        check_operations_shape(f"operations/{st.lower()}.json", payload)
+    check_operations_shape("operations/index.json", index)
+    out_dir = Path(out_dir)
+    final = out_dir / "operations"
+    if stage_root is not None and (_inside(stage_root, out_dir) or _inside(stage_root, BUILD_DIR)):
+        raise ValueError(SWAP_FAILURE)
+    retire(out_dir)
+    stage = Path(tempfile.mkdtemp(prefix="dww-operations-", **({"dir": stage_root} if stage_root else {})))
+    try:
+        if _inside(stage, out_dir) or _inside(stage, BUILD_DIR):
+            raise ValueError(SWAP_FAILURE)
+        files = {f"{st.lower()}.json": payload for st, payload in sorted(payloads.items())}
+        files["index.json"] = index
+        try:
+            for name, payload in files.items():
+                (stage / name).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                                          encoding="utf-8")
+        except OSError:
+            raise ValueError(SWAP_FAILURE) from None
+        _check_folder(stage, list(files))
+        _remove(final)
+        try:
+            final.mkdir(parents=True)
+            for name in files:
+                shutil.move(stage / name, final / name)
+            _check_folder(final, list(files))
+        except (OSError, ValueError):
+            shutil.rmtree(final, ignore_errors=True)
+            raise ValueError(SWAP_FAILURE) from None
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+    return [final / name for name in files]
+
+
+def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | None = None,
+           registry: dict | None = None, now: datetime | None = None, stage_root: Path | None = None) -> dict:
+    """Write the operations files for the live states; returns a summary of counts (no record content)."""
+    if rules is None:
+        try:
+            rules = json.loads((DATA_DIR / "rules.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            rules = {}
+    now = now or datetime.now(UTC)
+    states = live_states(rules)
+    if not states:
+        retire(out_dir)
+        _remove(Path(out_dir) / "operations")
+        return {"states": [], "files": 0}
+    index, loaded = load_state(state_dir, set(states), set(registry) if registry is not None else None)
+    sources_of = known_sources(index, set(registry) if registry is not None else None)
+    payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of)
+    files = write(out_dir, payloads, out_index, stage_root)
+    return {"states": states, "files": len(files),
+            "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
+                       for st in states},
+            "failures": sorted({s["source_id"]: s["failure"]["kind"] for p in payloads.values()
+                                for s in p["sources"] if s["failure"]}.items()),
+            "unmapped": sorted(unmapped)}
+
+
+def summary(result: dict) -> str:
+    """One log line from the summary: postal codes, counts, source ids and fixed failure words only."""
+    if not result["states"]:
+        return "no state is live for feeding operations; nothing written"
+    parts = [f"{st} {c['count_drawn']} drawn of {c['count_listed']}" for st, c in result["counts"].items()]
+    if result["failures"]:
+        parts.append("failures " + ", ".join(f"{s} {k}" for s, k in result["failures"]))
+    return "feeding operations: " + "; ".join(parts)
