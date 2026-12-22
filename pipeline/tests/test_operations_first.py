@@ -282,7 +282,7 @@ def test_a_telephone_number_in_any_form_fails_every_reader(phone):
                                   "Section 03, T091N, R31W", "PO Box 1234", "Route 2, Box 55"])
 def test_ordinary_text_is_not_read_as_a_telephone_number(text):
     r = copy.deepcopy(ia()[0]["66118"])
-    r["address_as_written"] = text
+    r["name_as_written"] = text          # a post office box is refused as an address on its own rule (item below)
     check_operation(r)
 
 
@@ -296,14 +296,17 @@ def test_california_folds_measures_into_facilities_and_counts_what_is_left_out()
     assert notes["measures folded into facilities"] == 22 - 2 - 11
 
 
-CA_STATUS = {"773626": ("Active", "in_force"), "227847": ("Historical", "not_in_force"),
-             "251363": ("Active", "in_force"), "657091": ("Historical", "not_in_force")}
+# the measures' statuses as written, and the reader's roll-up (any Active measure: in force)
+CA_STATUS = {"773626": ({"Active", "Historical"}, "in_force"), "227847": ({"Historical"}, "not_in_force"),
+             "251363": ({"Active", "Historical"}, "in_force"), "657091": ({"Historical"}, "not_in_force")}
 
 
 @pytest.mark.parametrize("key", sorted(CA_STATUS))
 def test_california_status_maps_as_written_out_here(key):
     r = ca()[0][key]
-    assert (r["status_as_written"], r["norm"]["status"]) == CA_STATUS[key]
+    assert ({p["status_as_written"] for p in r["permits"]}, r["norm"]["status"]) == CA_STATUS[key]
+    # the list gives no facility status: the record carries none as the list's
+    assert r["status_as_written"] is None
 
 
 def test_california_a_facility_with_active_and_historical_measures_keeps_each_as_written():
@@ -433,15 +436,21 @@ def test_montana_points_are_not_stated_and_no_address_town_or_county_is_kept():
     assert "PO Box" not in json.dumps(mt(rows)[0]["MTG010157"]) and "Helena" not in json.dumps(mt(rows)[0])
 
 
-@pytest.mark.parametrize("key,family", [
-    ("MTG010053", "cattle"), ("MTG010225", "cattle"), ("MTG010157", "swine"), ("MTG010228", "poultry"),
-    ("MTG010278", "poultry"), ("MTG010230", "other"), ("MTG010176", "not_stated"), ("MTG010216", "not_stated"),
-    ("MTG010259", "not_stated"),
+@pytest.mark.parametrize("key,family,type_", [
+    ("MTG010053", "cattle", "Beef Cattle Feedlots (industry code 0211)"),
+    ("MTG010225", "cattle", "Dairy Farms (industry code 0241)"),
+    ("MTG010157", "swine", "Hogs (industry code 0213)"),
+    ("MTG010228", "poultry", "Chicken Eggs (industry code 0252)"),
+    ("MTG010278", "poultry", "Poultry And Eggs (industry code 0259)"),
+    ("MTG010230", "other", "Horses And Other Equines (industry code 0272)"),
+    ("MTG010176", "not_stated", "Livestock (industry code 5154)"),
+    ("MTG010216", "not_stated", "General Livestock (industry code 0219)"),
+    ("MTG010259", "not_stated", None),
 ])
-def test_montana_family_from_the_sic_code(key, family):
+def test_montana_family_from_the_sic_code(key, family, type_):
     recs = mt()[0]
     assert recs[key]["norm"]["family"] == family
-    assert recs[key]["type_as_written"] == as_written(row_of(MT_ROWS, key, "permitnumber")["siccode"])
+    assert recs[key]["type_as_written"] == type_
 
 
 @pytest.mark.parametrize("col", ["sitename", "latitude", "longitude", "siccode", "externalpermitstatus"])
@@ -473,9 +482,12 @@ def test_montana_trailing_blanks_are_trimmed_and_nothing_else():
 
 def test_montana_dates_are_the_layers_with_its_labels():
     r = mt()[0]["MTG010176"]
-    assert r["dates_as_written"]["EffectiveDate"] == "2012-10-11"
-    assert set(r["dates_as_written"]) <= {"EffectiveDate", "ExpirationDate", "FinalDeterminationIssuanceDate",
-                                          "LastInspectionDate"}
+    assert r["dates_as_written"]["Effective date"] == "2012-10-11"
+    assert list(r["dates_as_written"]) == ["Effective date", "Expiration date", "Final determination issuance date",
+                                           "Last inspection date"]
+    for rec in mt()[0].values():
+        assert set(rec["dates_as_written"]) <= {"Effective date", "Expiration date",
+                                                "Final determination issuance date", "Last inspection date"}
     assert r["permits"] == [{"number": "MTG010176", "kind_as_written": "Concentrated Animal Feeding Operations",
                              "status_as_written": "Expired"}]
 
@@ -533,7 +545,7 @@ def test_every_record_of_the_fixtures_has_every_key_in_order():
     ({"norm": {"family": "swine", "status": "active", "class_as_listed": None}}, "norm.status"),
     ({"contact_phone": "515-555-0101"}, "unknown keys"),
     ({"owner_email": "owner@example.org"}, "unknown keys"),
-    ({"address_as_written": "PO Box 1, call (515) 555-0102"}, "telephone"),
+    ({"address_as_written": "1 Example Road, call (515) 555-0102"}, "telephone"),
     ({"name_as_written": "Farm, owner@example.org"}, "e-mail"),
     ({"permits": [{"number": None, "contact": "x"}]}, "permits"),
     ({"animals_as_written": [{"kind": "Swine", "count": 1}]}, "animals"),
@@ -773,3 +785,190 @@ def test_california_the_kind_is_the_subtype_as_written_and_the_label_population(
         seen += len(want)
     assert seen >= 5
 
+
+
+# ------------------------------------------------------------------ a post office box is never an operation's place
+
+from operations.schema import composed, po_box, without_po_box  # noqa: E402
+
+# the forms the lists write a post office box in (invented numbers and street words)
+PO_BOXES = ["P.O. Box 12", "PO Box 12", "PO BOX 123, Example Street", "P O Box 123", "p.o. box 12",
+            "Post Office Box 12", "POB 12", "P.O.B. 12", "Box 12", "Box 123 Highway", "RR 2 Box 12", "RR. 2 Box 12",
+            "R.R. 2 - Box 123", "RR 2 - Box 123", "Rural Route 2 Box 12", "Rural Route 2 PO Box 12", "Route 2 Box 12",
+            "Rt 2 Box 123", "Rte 2, Box 12", "RFD 2 Box 12", "Box #12", "1200 Example Street SW P.O. Box 1200"]
+# street addresses that hold the word box, or a rural route with no box: places, kept as written
+PLACES = ["12 Boxelder Rd", "Box Canyon Rd", "12 Box Elder Lane", "Boxwood Farm Road", "1200 Example Avenue Box 3",
+          "1200 120th Street, Box 120", "120 N Street Box 12", "RR 2", "Rural Route 2", "Route 2", "12 Poblano Road",
+          "1200 Example Road"]
+
+
+# every other form of an address that receives mail only: a box run together or written "Bx", a post office drawer or a
+# bare drawer, a private mailbox, a lock box, a highway contract or rural route box, general delivery
+MAIL_ONLY = ["POBox12", "PO Bx 12", "P.O. Bx 12", "pobox 12", "Post Office Drawer 5", "PO Drawer 5", "P.O. Drawer 5",
+             "Drawer 5", "Drawer #5", "PMB 12", "P.M.B. 12", "1200 Example Street PMB 12", "Private Mailbox 12",
+             "Lock Box 5", "Lockbox 5", "HC 61 Box 5", "HC 61, Box 5", "HCR 61 Box 5", "Highway Contract 61 Box 5",
+             "Star Route 2 Box 5", "RR 2 Box 12", "RR 2 Bx 12", "Rt 3 Box 7", "General Delivery",
+             "General Delivery, Exampleton", "Post Office Bx 12", "Post Office Box A", "Drawer A", "Drawer A, Exampleton",
+             "PMB A12", "PMB A", "HC 61 Box A", "RR 2 Box 12A", "Box A", "Lock Box A", "General Delivery Exampleton"]
+# street names that hold those words: places, kept as written
+MAIL_PLACES = ["Box Elder Rd", "12 Boxwood", "Boxcar Ln", "5 Post Office Rd", "Box Butte Ave", "12 Drawbridge Rd",
+               "Lockwood Dr", "12 Box Elder Rd", "120 Boxcar Lane", "5 Post Office Road", "12 Lockwood Drive",
+               "HC 61", "Star Route 2", "12 Lock Street", "General Delivery Rd", "12 General Delivery Rd",
+               "12 General Delivery Road", "5 General Delivery Lane", "Drawer Ln", "12 Drawer Lane", "Box Alder Rd",
+               "Route 66", "12 Route 9", "PMB Farms Rd", "Lock Boxer Way"]
+
+
+@pytest.mark.parametrize("text", PO_BOXES + MAIL_ONLY)
+def test_a_post_office_box_in_every_written_form_is_read_as_one(text):
+    assert po_box(text) is True
+
+
+@pytest.mark.parametrize("text", PLACES + MAIL_PLACES)
+def test_a_street_address_that_holds_the_word_box_is_a_place(text):
+    assert po_box(text) is False
+
+
+@pytest.mark.parametrize("text", MAIL_ONLY)
+def test_every_mail_only_form_is_left_out_where_records_are_checked(text):
+    r = good()
+    r.update(address_as_written=text, address_basis="location")
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (None, None)
+
+
+@pytest.mark.parametrize("text", MAIL_PLACES)
+def test_a_street_name_holding_a_mail_word_is_kept_where_records_are_checked(text):
+    r = good()
+    r.update(address_as_written=text, address_basis="location")
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (text, "location")
+
+
+@pytest.mark.parametrize("text", PO_BOXES[:4] + ["Rural Route 2 Box 12", "Box 12"])
+def test_iowa_a_post_office_box_is_left_out_and_the_town_and_county_stay(text):
+    before = ia()[0]["66118"]
+    rec = ia(with_row(IA_ROWS, "66118", "progid", LocAddress=text))[0]["66118"]
+    assert (rec["address_as_written"], rec["address_basis"]) == (None, None)
+    assert (rec["town_as_written"], rec["county_as_written"]) == (before["town_as_written"], before["county_as_written"])
+    assert {k: v for k, v in rec.items() if k not in ("address_as_written", "address_basis")} == \
+        {k: v for k, v in before.items() if k not in ("address_as_written", "address_basis")}
+
+
+@pytest.mark.parametrize("text", PLACES[:7])
+def test_iowa_a_street_address_with_the_word_box_is_kept_as_written(text):
+    rec = ia(with_row(IA_ROWS, "66118", "progid", LocAddress=text))[0]["66118"]
+    assert (rec["address_as_written"], rec["address_basis"]) == (text, "location")
+
+
+def test_california_a_post_office_box_is_left_out_and_the_town_and_county_stay():
+    rows = [dict(r, place_address="PO Box 123") if r["facility_id"] == "773626" else r for r in CA_ROWS]
+    before, rec = ca()[0]["773626"], ca(rows)[0]["773626"]
+    assert (rec["address_as_written"], rec["address_basis"]) == (None, None)
+    assert (rec["town_as_written"], rec["county_as_written"]) == (before["town_as_written"], before["county_as_written"])
+
+
+def test_a_new_reader_gets_the_rule_where_records_are_checked_without_calling_it():
+    # a reader that builds its record with operation() and calls nothing else: the box goes at check_records
+    rec = operation("mn-example-list", "E1", "MN", name_as_written="Example Hollow Farm",
+                    address_as_written="Rural Route 2, Box 12", address_basis="location",
+                    town_as_written="Exampleton", county_as_written="Example", point_basis="none", read_at=AT,
+                    norm={"family": "cattle", "status": "in_force", "class_as_listed": None})
+    street = dict(rec, address_as_written="12 Boxelder Rd")
+    kept = base.check_records([rec])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (None, None)
+    assert (kept["town_as_written"], kept["county_as_written"]) == ("Exampleton", "Example")
+    assert base.check_records([street])[0]["address_as_written"] == "12 Boxelder Rd"
+
+
+def test_the_check_refuses_a_post_office_box_that_did_not_pass_through_the_rule():
+    r = good()
+    r.update(address_as_written="P.O. Box 12", address_basis="location")
+    with pytest.raises(OperationError, match="post office box"):
+        check_operation(r)
+    assert without_po_box(r)["address_as_written"] is None
+    check_operation(r)
+
+
+@pytest.mark.parametrize("url", ["ftp://example.org/x", "javascript:alert(1)", "example.org/facility?id=1",
+                                 "https:///no-host", "https://example.org/a b", "http://[::1"])
+def test_a_record_url_that_is_not_http_or_https_is_left_out_and_refused_by_the_check(url):
+    r = good()
+    r["record_url"] = url
+    with pytest.raises(OperationError, match="record_url"):
+        check_operation(r)
+    assert base.check_records([r])[0]["record_url"] is None
+
+
+# ------------------------------------------------------------------ California's time, page and status
+
+@pytest.mark.parametrize("value,want", [
+    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.305199Z"), ("2026-12-16T00:55:21", "2026-12-16T00:55:21Z"),
+    ("2026-12-16T00:55:21Z", "2026-12-16T00:55:21Z"), ("2026-12-16T00:55:21.3+00:00", "2026-12-16T00:55:21.3Z"),
+    ("2026-12-16T00:55:21.305199Z", "2026-12-16T00:55:21.305199Z"),
+    ("2026-12-16T00:55:21-08:00", None), ("Dec. 16, 2026", None), ("", None), (None, None)])
+def test_california_the_lists_utc_time_is_written_whole_with_its_zone(value, want):
+    assert CA.updated(value) == want
+
+
+def test_california_two_times_that_differ_only_in_the_fraction_stay_two_times():
+    a, b = CA.updated("2026-12-16T00:55:21.305199"), CA.updated("2026-12-16T00:55:21.999999")
+    assert a != b and not CA.same_update(a, b)
+
+
+@pytest.mark.parametrize("stored,probed,same", [
+    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.305199Z", True),     # kept from before the zone was written
+    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.999999Z", False),
+    ("2026-12-16T00:55:21.305199Z", "2026-12-16T00:55:21.305199Z", True),
+    ("2026-12-16T00:55:21Z", "2026-12-16T00:55:21.305199Z", False),          # a time cut to the second is not the same
+    (None, "2026-12-16T00:55:21.305199Z", False), ("Dec. 16, 2026", "2026-12-16T00:55:21.305199Z", False),
+    ("2026-12-16T00:55:21.305199Z", None, False)])
+def test_california_a_stored_time_compares_with_the_probe_by_its_whole_value(stored, probed, same):
+    assert CA.same_update(stored, probed) is same
+
+
+def test_california_records_carry_the_update_time_with_its_zone():
+    assert {r["source_updated"] for r in ca()[0].values()} == {"2026-12-16T00:55:21.305199Z"}
+
+
+def test_california_the_record_opens_the_agencys_facility_page_by_its_place_id():
+    for key, r in ca()[0].items():
+        assert r["record_url"] == ("https://ciwqs.waterboards.ca.gov/ciwqs/readOnly/CiwqsReportServlet"
+                                   f"?inCommand=drilldown&reportName=facilityAtAGlance&placeID={key}")
+
+
+def test_montana_and_iowa_status_is_the_lists_own_per_record():
+    # Iowa gives a status per facility, Montana per permit (one permit a row, one row a record): the list's own words
+    for r in mt()[0].values():
+        assert r["status_as_written"] in ("Effective", "Expired")
+        assert r["permits"][0]["status_as_written"] == r["status_as_written"]
+    for r in ia()[0].values():
+        assert r["status_as_written"] in ("Active", "Inactive")
+
+
+# ------------------------------------------------------------------ Montana's codes and labels in words
+
+@pytest.mark.parametrize("value,want", [
+    ("0211  Beef Cattle Feedlots", "Beef Cattle Feedlots (industry code 0211)"),
+    ("0212 Beef Cattle, Except Feedlots", "Beef Cattle, Except Feedlots (industry code 0212)"),
+    ("0213", "Hogs (industry code 0213)"),                     # a code alone: DEQ's words for it
+    ("0254", "Industry code 0254"),                            # a code DEQ gives no words for
+    ("Example Livestock", "Example Livestock"),                # another form: as written
+    (None, None)])
+def test_montana_the_type_is_deqs_words_then_the_code_said_as_what_it_is(value, want):
+    assert MT.type_words(value) == want
+
+
+def test_montana_no_value_the_reader_writes_holds_a_doubled_blank():
+    for r in mt()[0].values():
+        for s in [r["type_as_written"], *r["dates_as_written"]]:
+            assert s is None or "  " not in s
+    # DEQ's own words are never changed: a doubled blank inside them stays
+    assert MT.type_words("0211  Beef  Cattle") == "Beef  Cattle (industry code 0211)"
+
+
+def test_composed_labels_are_single_spaced():
+    assert composed("  Industry   code\t0211 ") == "Industry code 0211"
+
+
+def test_the_readers_versions_are_raised_so_the_next_run_reads_each_list_whole():
+    assert (IA.VERSION, CA.VERSION, MT.VERSION) == (4, 4, 3)

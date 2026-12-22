@@ -8,6 +8,19 @@ Source (registry ca-ciwqs-cafo; public, no sign-in, no token)
   under a general order, waiver or placeholder), rebuilt weekly under a new file name that carries its date
   (reg_meas_export_cafo_2026-12-15.csv on 2026-12-22, 4,856 rows, 2,687,241 bytes). The file's address and its
   last_modified are read from CKAN's package_show each run; the download redirects to signed storage.
+  The times: CKAN writes last_modified without a zone ("2026-12-16T00:55:21.305199"). It is UTC: data.ca.gov's own
+  search, whose date ranges are UTC (Solr, written with Z), finds the package by its zone-less metadata_modified read
+  as UTC and not read as Pacific time (package_search fq=id:PACKAGE AND metadata_modified:[2026-12-16T00:56:44Z TO
+  2026-12-16T00:56:46Z] -> 1, the same range eight hours later -> 0, read 2026-12-22; that metadata_modified,
+  2026-12-16T00:56:45.384374, is written by the same server 84 seconds after the resource's last_modified). So
+  source_updated is the last_modified whole, its fraction of a second kept, with its zone (updated():
+  "2026-12-16T00:55:21.305199Z"); a value of another form is no time. The change probe compares that whole value, so
+  two times that differ only in the fraction are a change (same_update); a state written before the zone was added
+  holds the last_modified exactly as CKAN gives it, and compares with the probe's by the same value.
+  The agency's page for a facility: the Water Boards' public "Facility At-A-Glance" report of CIWQS, opened by the
+  facility's place id, which is the list's facility_id (FACILITY_PAGE + facility_id). The report is linked, with no
+  sign-in, from waterboards.ca.gov/ciwqs/publicreports.html, and the facility names in CIWQS reports open it by this
+  address form (read 2026-12-22; it opened the right facility for each of 20 facility ids checked that day).
   Field meanings: the dataset's "Wastewater Facilities Permits & Orders Data Dictionary" (PDF, same package, read
   2026-12-22): STATUS "Active" is applied when the measure is issued and further action is required of the
   discharger, "Historical" when it was in effect but expired, was rescinded or terminated; FACILITY ID is the system's
@@ -31,9 +44,12 @@ Record (operations/schema.py), one per facility_id with its measures folded unde
   "cafo_population"); the population is the number. Animal units animal_equivalent_units_aeu.
   permits     each measure: number wdid, kind reg_measure_type, status, order_number, npdes_number_ca_number,
               reg_measure_id, and its dates under the dictionary's labels.
-  status      "Active" when any measure is Active (in force), else "Historical" (not in force); another word fails
+  status      the list gives a status per measure only, so the record carries no status as written
+              (status_as_written null) and each measure keeps its own under permits. norm.status is the reader's
+              roll-up: in force when any measure is "Active", else not in force ("Historical"); another word fails
               the read. A facility whose only Active measure is an "Unregulated" placeholder counts as in force, as
               Active measures do; the log counts them.
+  record_url  FACILITY_PAGE with the facility_id (the Facility At-A-Glance report above).
   family      the families of the subtypes with a population above zero (FAMILY_OF_SUBTYPE); with none, the type
               word (Dairies cattle, Poultry poultry, Hogs swine, Other other; Feedlots and NA not stated).
   link_ids    ca_wdid: the measures' WDIDs.
@@ -68,7 +84,7 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "ca-ciwqs-cafo"
 STATE = "CA"
-VERSION = 3
+VERSION = 4
 API = "https://data.ca.gov/api/3/action"
 PACKAGE = "449407ec-22a5-412b-b934-2cc01481bb06"
 RESOURCE = "c16335af-f2dc-41e6-a429-f19edba5b957"
@@ -84,6 +100,11 @@ FACILITY = ("facility_name", "place_address", "place_city", "place_county", "lat
             "longitude_decimal_degrees", "animal_equivalent_units_aeu")
 KEY = re.compile(r"[1-9]\d{5,6}")      # facility_id: six digits on every row with a facility (2026-12-15 export)
 BLANK = {"NA", "NaN"}
+# CIWQS "Facility At-A-Glance" by place id (= facility_id): the module docstring
+FACILITY_PAGE = ("https://ciwqs.waterboards.ca.gov/ciwqs/readOnly/CiwqsReportServlet"
+                 "?inCommand=drilldown&reportName=facilityAtAGlance&placeID=")
+# CKAN's last_modified: UTC written without a zone (module docstring), a fraction of a second or not
+CKAN_TIME = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)(?:Z|\+00:00)?")
 POPULATION_LABEL = "Population"        # cafo_population read as words (module docstring)
 STATUS = {"Active": "in_force", "Historical": "not_in_force"}
 DATES = (("effective_date", "Effective Date"), ("expiration_review_date", "Expiration Date or Review Date"),
@@ -162,8 +183,9 @@ def record(rows: list[dict], read_at: str, source_updated: str | None) -> dict:
              "dates_as_written": {label: d for k, label in DATES if (d := v(r, k))}}
         permits.append({k: x for k, x in p.items() if x not in (None, {})})
     aeu = {x for r in rows if (x := v(r, "animal_equivalent_units_aeu"))}
+    key = as_written(first["facility_id"])
     return operation(
-        SOURCE_ID, as_written(first["facility_id"]), STATE,
+        SOURCE_ID, key, STATE,
         name_as_written=v(first, "facility_name"), address_as_written=v(first, "place_address"),
         address_basis="location" if v(first, "place_address") else None,
         town_as_written=v(first, "place_city"), county_as_written=v(first, "place_county"),
@@ -171,7 +193,8 @@ def record(rows: list[dict], read_at: str, source_updated: str | None) -> dict:
         point_basis="site" if has_point else "none",
         animals_as_written=animals, animal_units_as_written=sorted(aeu)[0] if len(aeu) == 1 else None,
         type_as_written=kinds[0] if len(kinds) == 1 else None,
-        types_as_written=kinds if len(kinds) > 1 else None, permits=permits, status_as_written=status,
+        types_as_written=kinds if len(kinds) > 1 else None, permits=permits, status_as_written=None,
+        record_url=FACILITY_PAGE + key if KEY.fullmatch(key or "") else None,
         link_ids={"ca_wdid": wdids[0] if len(wdids) == 1 else wdids} if wdids else {},
         source_updated=source_updated, read_at=read_at,
         norm={"family": family_of(fams), "status": STATUS[status], "class_as_listed": None})
@@ -179,6 +202,7 @@ def record(rows: list[dict], read_at: str, source_updated: str | None) -> dict:
 
 def build(rows: list[dict], read_at: str, source_updated: str | None = None) -> tuple[list[dict], dict, dict, list]:
     """(records, dropped by reason, notes, withheld facility ids) from the file's rows; independent of row order."""
+    source_updated = updated(source_updated)
     if rows and any(k not in rows[0] for k in NEEDED):
         raise ReadError("columns", "the file lacks a column the reader needs: a changed export")
     groups, dropped = {}, {}
@@ -220,13 +244,28 @@ def build(rows: list[dict], read_at: str, source_updated: str | None = None) -> 
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld
 
 
+def updated(v) -> str | None:
+    """CKAN's last_modified whole, with its fraction of a second, as a UTC time with its zone
+    ("2026-12-16T00:55:21.305199Z"); None for a value of another form."""
+    m = CKAN_TIME.fullmatch(v) if isinstance(v, str) else None
+    return f"{m.group(1)}Z" if m else None
+
+
+def same_update(stored, probed) -> bool:
+    """True when the last good read's time and the probe's are the same time by their whole value, fraction included;
+    a time stored without its zone (as CKAN gives it) compares as the same UTC time. No time is never the same."""
+    a, b = updated(stored), updated(probed)
+    return a is not None and a == b
+
+
 def probe(ctx) -> dict:
     res = ckan_resource(ctx, API, PACKAGE, RESOURCE)
-    return {"source_updated": res.get("last_modified"), "url": res["url"]}
+    return {"source_updated": updated(res.get("last_modified")), "url": res["url"]}
 
 
 def read(ctx, probed: dict) -> ReadResult:
     rows = csv_rows(fetch(ctx, probed["url"], redirects=True))
     records, dropped, notes, withheld = build(rows, ctx.read_at, probed.get("source_updated"))
     return ReadResult(records=records, stated_count=len(rows), rows_read=len(rows),
-                      source_updated=probed.get("source_updated"), dropped=dropped, notes=notes, withheld=withheld)
+                      source_updated=updated(probed.get("source_updated")), dropped=dropped, notes=notes,
+                      withheld=withheld)

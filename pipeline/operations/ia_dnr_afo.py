@@ -18,7 +18,10 @@ Record (operations/schema.py)
               status, animals, animal units, type, permit flags, facility page), every stfacid then in link_ids.
               Rows of one id that differ in any of those are not published: counted, and named in the log by id.
   name facName; address LocAddress (address_basis location: the field is the location's address); town CityName;
-              county countyName; type OperatType; status opStatus.
+              county countyName; type OperatType; status opStatus (the list's own status of the facility).
+              A LocAddress that is a post office box ("P.O. Box 12", "RR 2 Box 12": a few rows on 2026-12-22) is
+              not a location: it is left out, with its address_basis, where every list's records are checked
+              (operations.schema.po_box); the town and county stay.
   animals     the head-count columns above zero, each {label "Head", kind, count}: the count as the column gives it;
               the label "Head" is DNR's own word for the number (the "Head" column of the Animal Data Summary and
               "Number of Head" in the animal form, on DNR's facility page, the layer's Hyperlink, read 2026-12-22);

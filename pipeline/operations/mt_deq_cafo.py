@@ -17,12 +17,23 @@ Record (operations/schema.py)
   contact's title, so it may be a mailing address. The layer has no county field.
   point       latitude and longitude as given in the attributes; point_basis not_stated (the layer does not say what
               the point marks).
-  type        siccode as written ("0211  Beef Cattle Feedlots"); family from its four-digit SIC code (FAMILY_OF_SIC);
-              a code the table does not hold, or none, is not stated.
-  permits     permitnumber with permittype and externalpermitstatus; dates under the layer's aliases (EffectiveDate,
-              ExpirationDate, FinalDeterminationIssuanceDate, LastInspectionDate), as UTC dates of the layer's epoch
-              milliseconds.
-  status      externalpermitstatus: Effective in force, Expired not in force; another word fails the read.
+  type        siccode holds a four-digit Standard Industrial Classification (SIC) code and DEQ's words for it, two
+              blanks apart ("0211  Beef Cattle Feedlots"). The type is DEQ's words as written, then the code said as
+              what it is: "Beef Cattle Feedlots (industry code 0211)". A code given alone takes DEQ's words for it
+              from SIC_WORDS (the words the layer gives with each code, read 2026-12-22); a code DEQ gives no words
+              for reads "Industry code 0219"; a value of another form is kept as written. The label's own words are
+              made single-spaced (operations.schema.composed); DEQ's words are never changed. family from the
+              four-digit code (FAMILY_OF_SIC); a code the table does not hold, or none, is not stated.
+  permits     permitnumber with permittype and externalpermitstatus.
+  dates       as UTC dates of the layer's epoch milliseconds, each under a label in words (DATES): the layer's field
+              aliases run their words together (EffectiveDate, FinalDeterminationIssuanceDate), so each label is the
+              alias's words, spaced, in sentence case:
+                effectivedate                   Effective date
+                expirationdate                  Expiration date
+                finaldeterminationissuancedate  Final determination issuance date
+                lastinspectiondate              Last inspection date
+  status      externalpermitstatus, the list's own status of the permit (one permit a row, one row an operation):
+              Effective in force, Expired not in force; another word fails the read.
 
 The key: permitnumber must match KEY; a row whose key does not is not published, counted as "key outside its
 pattern", and its key is never logged.
@@ -41,11 +52,11 @@ import re
 
 from operations.base import (ReadError, ReadResult, UnknownWord, arcgis_count, arcgis_layer, arcgis_rows,
                              bounded_int, check_columns, edit_date, epoch_date, oid_field)
-from operations.schema import as_written, family_of, operation
+from operations.schema import as_written, composed, family_of, operation
 
 SOURCE_ID = "mt-deq-cafo"
 STATE = "MT"
-VERSION = 2
+VERSION = 3
 LAYER = "https://gis.mtdeq.us/hosting/rest/services/Hosted/Montana_FACTS_Permits/FeatureServer/0"
 WHERE = "permittype='Concentrated Animal Feeding Operations'"
 STATUS = {"Effective": "in_force", "Expired": "not_in_force"}
@@ -54,15 +65,33 @@ COLUMNS = {"permitnumber": ("text", False), "permittype": ("text", False), "site
            "externalpermitstatus": ("text", False), "effectivedate": ("date", True), "expirationdate": ("date", True),
            "finaldeterminationissuancedate": ("date", True), "lastinspectiondate": ("date", True)}
 KEY = re.compile(r"MT(?:G\d{6}|\d{7})")  # MTG010176 (every row read 2026-12-22); MT0000000 for an individual permit
-DATES = (("effectivedate", "EffectiveDate"), ("expirationdate", "ExpirationDate"),
-         ("finaldeterminationissuancedate", "FinalDeterminationIssuanceDate"),
-         ("lastinspectiondate", "LastInspectionDate"))
+# each date column with its label in words (module docstring)
+DATES = (("effectivedate", "Effective date"), ("expirationdate", "Expiration date"),
+         ("finaldeterminationissuancedate", "Final determination issuance date"),
+         ("lastinspectiondate", "Last inspection date"))
+SIC = re.compile(r"(\d{4})(?:\s+(\S.*))?")
+# DEQ's words for each SIC code, as the layer writes them beside the code (every code on the layer, read 2026-12-22)
+SIC_WORDS = {"0211": "Beef Cattle Feedlots", "0212": "Beef Cattle, Except Feedlots", "0213": "Hogs",
+             "0219": "General Livestock", "0241": "Dairy Farms", "0251": "Broiler, Fryer, And Roaster Chickens",
+             "0252": "Chicken Eggs", "0259": "Poultry And Eggs", "0272": "Horses And Other Equines",
+             "5154": "Livestock"}
 # SIC 1987: 0211 beef cattle feedlots, 0212 beef cattle except feedlots, 0241 dairy farms; 0213 hogs; 0251 broilers,
 # 0252 chicken eggs, 0253 turkeys, 0254 poultry hatcheries, 0259 poultry and eggs NEC; 0214 sheep and goats, 0272
 # horses and other equines. 0219 general livestock, 0291 general farms and 5154 livestock (wholesale) name no kind.
 FAMILY_OF_SIC = {"0211": "cattle", "0212": "cattle", "0241": "cattle", "0213": "swine", "0251": "poultry",
                  "0252": "poultry", "0253": "poultry", "0254": "poultry", "0259": "poultry", "0214": "other",
                  "0272": "other"}
+
+
+def type_words(sic: str | None) -> str | None:
+    """The type from siccode (module docstring): DEQ's words for the code, then the code said as what it is."""
+    m = SIC.fullmatch(sic) if sic else None
+    if not m:
+        return sic
+    code, words = m.group(1), m.group(2) or SIC_WORDS.get(m.group(1))
+    if not words:
+        return composed(f"Industry code {code}")
+    return f"{words} {composed(f'(industry code {code})')}"
 
 
 def record(a: dict, read_at: str, source_updated: str | None) -> dict:
@@ -79,7 +108,7 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
         name_as_written=a["sitename"],
         lat=lat if has_point else None, lon=lon if has_point else None,
         point_basis="not_stated" if has_point else "none",
-        type_as_written=sic,
+        type_as_written=type_words(sic),
         permits=[{k: x for k, x in {"number": number, "kind_as_written": as_written(a.get("permittype")),
                                     "status_as_written": status}.items() if x}],
         status_as_written=status, dates_as_written=dates, source_updated=source_updated, read_at=read_at,
