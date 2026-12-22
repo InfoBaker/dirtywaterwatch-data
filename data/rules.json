@@ -1,5 +1,5 @@
 {
- "version": "2026-12-22i",
+ "version": "2026-12-22j",
  "live_states": [
   "CT",
   "MA",
@@ -870,7 +870,7 @@
   }
  },
  "operations": {
-  "live_states": ["CA", "IA", "MD", "MN", "MT", "NE", "SC"],
+  "live_states": ["CA", "IA", "IN", "MD", "MN", "MT", "NE", "NY", "SC"],
   "_doc": "The states whose lists of animal feeding operations are exported (pipeline/export/operations.py: out/operations/<st>.json and index.json). Empty: no operations file is written. A state is added after its list has been read and audited against the agency's own records."
  },
  "rain_likely": {
