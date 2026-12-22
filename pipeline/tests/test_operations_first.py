@@ -1,0 +1,651 @@
+"""The first three feeding-operation readers (Iowa DNR, California CIWQS, Montana DEQ) and the record check, on real
+rows of each source (fixtures/operations/; contact fields, and the one row the agency marks not for public view,
+replaced by invented values) and on synthetic records in two shapes later readers need (one agency id with several
+sites; a feature point with a receiving water). Expected mappings are written out here, never read from the readers'
+own tables.
+Run from pipeline/: python -m pytest tests/test_operations_first.py -q
+"""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from operations import base, ca_ciwqs_cafo as CA, ia_dnr_afo as IA, mt_deq_cafo as MT
+from operations.schema import (FAMILIES, KEYS, POINT_BASIS, STATE_BOX, OperationError, as_written, check_operation,
+                               family_of, operation)
+
+FIX = Path(__file__).parent / "fixtures" / "operations"
+AT = "2026-12-22T07:41:00Z"
+IA_ROWS = json.loads((FIX / "ia-afo-rows.json").read_text())
+MT_ROWS = json.loads((FIX / "mt-cafo-rows.json").read_text())
+CA_BYTES = (FIX / "ca-cafo.csv").read_bytes()
+CA_ROWS = base.csv_rows(CA_BYTES)
+SHAPES = json.loads((FIX / "synthetic-shapes.json").read_text())
+DUMMIES = ("example.staff", "dummy comment", "Example Operator", "Example Permittee", "Example title", "Example measure",
+           "Example Road", "Exampleville", "59000")
+
+
+def ia(rows=IA_ROWS):
+    recs, dropped, notes, withheld = IA.build(copy.deepcopy(rows), AT)
+    return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld
+
+
+def ca(rows=CA_ROWS):
+    recs, dropped, notes, withheld = CA.build(copy.deepcopy(rows), AT, "2026-12-16T00:55:21.305199")
+    return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld
+
+
+def mt(rows=MT_ROWS):
+    recs, dropped, notes, withheld = MT.build(copy.deepcopy(rows), AT, "2026-12-22T03:04:49Z")
+    return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld
+
+
+def row_of(rows, key, field):
+    return next(a for a in rows if str(a[field]) == key)
+
+
+def with_row(rows, key, field, **change):
+    return [dict(a, **change) if str(a[field]) == key else a for a in rows]
+
+
+def without_column(rows, col):
+    return [{k: v for k, v in a.items() if k != col} for a in rows]
+
+
+# ------------------------------------------------------------------ Iowa
+
+def test_iowa_reads_every_row_with_what_is_left_out_counted():
+    recs, dropped, notes, withheld = ia()
+    assert len(IA_ROWS) == 20 and len(recs) == 16
+    assert dropped == {"not for public view": 1, "truck wash": 1, "rows of one facility id that disagree": 2}
+    assert withheld == ["71955"]
+    assert notes == {"points that are not coordinates": 1, "reference words outside the table": 1}
+
+
+IA_STATUS = {"61264": ("Active", "in_force"), "61163": ("Active", "in_force"), "66118": ("Active", "in_force"),
+             "65836": ("Inactive", "not_in_force"), "59421": ("Inactive", "not_in_force"),
+             "60093": ("Inactive", "not_in_force"), "63972": ("Inactive", "not_in_force"),
+             "68585": ("Active", "in_force")}
+
+
+@pytest.mark.parametrize("key", sorted(IA_STATUS))
+def test_iowa_every_status_word_maps_as_written_out_here(key):
+    r = ia()[0][key]
+    assert (r["status_as_written"], r["norm"]["status"]) == IA_STATUS[key]
+
+
+def test_iowa_text_is_the_sources_own():
+    recs = ia()[0]
+    for key, r in recs.items():
+        a = row_of(IA_ROWS, key, "progid")
+        assert r["name_as_written"] == as_written(a["facName"])
+        assert r["address_as_written"] == as_written(a["LocAddress"]) and r["address_basis"] == "location"
+        assert r["town_as_written"] == as_written(a["CityName"]) and r["county_as_written"] == as_written(a["countyName"])
+        assert r["type_as_written"] == a["OperatType"] and r["record_url"] == a["Hyperlink"]
+        assert r["animal_units_as_written"] == a["AnimalUnit"]
+
+
+@pytest.mark.parametrize("key,basis", [
+    ("61264", "not_stated"),        # refPntTxt blank, colMthTxt blank
+    ("61163", "entrance"),          # PLANT ENTRANCE (GENERAL)
+    ("66118", "site"),              # CENTER OF FACILITY
+    ("66011", "not_stated"),        # STORAGE TANK: a word outside the table, kept as written
+    ("60093", "address_match"),     # ADDRESS MATCHING-DIGITIZED
+    ("59421", "section"),           # PUBLIC LAND SURVEY - SIXTEENTH SECTION
+    ("68585", "none"),              # latitude and longitude exchanged: no point
+])
+def test_iowa_point_basis_follows_dnrs_own_words(key, basis):
+    r, a = ia()[0][key], row_of(IA_ROWS, key, "progid")
+    assert r["point_basis"] == basis
+    assert r["point_words"] == as_written(a["refPntTxt"])
+    if basis != "none":
+        assert (r["lat"], r["lon"]) == (a["Latitude"], a["Longitude"])
+    else:
+        assert r["lat"] is None and r["point_not_a_coordinate"] is True
+
+
+def test_iowa_a_reference_word_outside_the_table_is_not_stated_kept_and_counted():
+    recs, _, notes, _ = ia(with_row(IA_ROWS, "66118", "progid", refPntTxt="UNKNOWN", colMthTxt=None))
+    assert recs["66118"]["point_basis"] == "not_stated" and recs["66118"]["point_words"] == "UNKNOWN"
+    assert notes["reference words outside the table"] == 2
+    recs, _, _, _ = ia(with_row(IA_ROWS, "66118", "progid", colMthTxt="ADDRESS MATCHING-SOMETHING NEW"))
+    assert recs["66118"]["point_basis"] == "site"      # a method outside the table decides nothing
+
+
+def test_iowa_family_rule_one_kind_two_kinds_none_and_other():
+    recs = ia()[0]
+    assert recs["61264"]["norm"]["family"] == "poultry"                 # Chickens only
+    assert recs["66118"]["norm"]["family"] == "swine"
+    assert recs["66480"]["norm"]["family"] == "cattle"
+    assert recs["66357"]["norm"]["family"] == "mixed"                   # two families above zero
+    assert recs["69078"]["norm"]["family"] == "not_stated"              # no head count
+    assert recs["61182"]["norm"]["family"] == "other"
+    assert recs["61264"]["animals_as_written"] == [{"label": "Chickens", "kind": "Chickens", "count": 1700000}]
+
+
+def test_iowa_truck_washes_are_dropped_and_confinements_with_a_digester_or_wash_kept():
+    recs, dropped, _, _ = ia()
+    assert "65062" not in recs and dropped["truck wash"] == 1
+    assert recs["60218"]["type_as_written"] == "Confinement/Digester"
+    assert recs["65115"]["type_as_written"] == "Confinement/Livestock Truck Wash"
+    assert IA.drop_reason("Livestock Truck Wash/Digester") == "digester and truck wash"
+    with pytest.raises(base.UnknownWord):
+        IA.drop_reason("Confinement/Hatchery")
+
+
+@pytest.mark.parametrize("flag,public", [(1, True), ("1", True), (0, False), ("0", False), (None, False), ("", False),
+                                         (2, False), ("yes", False)])
+def test_iowa_a_row_is_public_only_when_its_flag_is_exactly_one(flag, public):
+    recs, dropped, _, _ = ia(with_row(IA_ROWS, "66118", "progid", PUBLICVIEW=flag))
+    assert ("66118" in recs) is public
+    assert dropped["not for public view"] == 1 + (not public)
+
+
+@pytest.mark.parametrize("col", ["PUBLICVIEW", "facName", "Latitude", "Swine", "opStatus", "refPntTxt", "progid"])
+def test_iowa_a_missing_column_fails_the_read(col):
+    with pytest.raises(base.ReadError) as e:
+        ia(without_column(IA_ROWS, col))
+    assert e.value.kind == "columns"
+
+
+@pytest.mark.parametrize("col,value", [("Latitude", "41.5"), ("Swine", "300"), ("facName", 12), ("stfacid", "x")])
+def test_iowa_a_retyped_column_fails_the_read(col, value):
+    with pytest.raises(base.ReadError) as e:
+        ia(with_row(IA_ROWS, "66118", "progid", **{col: value}))
+    assert e.value.kind == "columns"
+
+
+def pair(**second):
+    a = row_of(IA_ROWS, "66118", "progid")
+    return IA_ROWS + [dict(a, stfacid=999000002, uniqueID=9000002, OBJECTID=9000002, LOCID=90000000002, **second)]
+
+
+def test_iowa_rows_of_one_id_that_agree_are_one_operation_with_both_state_ids():
+    recs, _, notes, withheld = ia(pair(MAPLABELNA="Another label", TownshipNa="OTHER"))
+    assert recs["66118"]["link_ids"] == {"ia_st_fac_id": ["310426321", "999000002"]}
+    assert notes["rows folded into another row's operation"] == 1 and withheld == ["71955"]
+
+
+@pytest.mark.parametrize("change", [{"opStatus": "Inactive"}, {"Latitude": 42.5}, {"facName": "Another Farm"},
+                                    {"Swine": 1}, {"colMthTxt": "GPS CODE (PSEUDO RANGE) DIFFERENTIAL"}])
+def test_iowa_rows_of_one_id_that_differ_are_not_published(change):
+    recs, dropped, _, withheld = ia(pair(**change))
+    assert "66118" not in recs and "66118" in withheld
+    assert dropped["rows of one facility id that disagree"] == 4
+
+
+def test_iowa_every_row_of_a_repeated_id_is_checked():
+    with pytest.raises(base.UnknownWord):
+        ia(pair(opStatus="Pending"))
+    rows = [dict(a, opStatus="Pending") if a["progid"] == "71955" and a["stfacid"] == 310199545 else a
+            for a in IA_ROWS]
+    with pytest.raises(base.UnknownWord):
+        ia(rows)
+
+
+def test_iowa_the_real_repeated_id_in_the_fixture_differs_in_its_point_method():
+    rows = [a for a in IA_ROWS if a["progid"] == "71955"]
+    assert {a["colMthTxt"] for a in rows} == {None, "INTERPOLATION-PHOTO"}
+
+
+def test_iowa_a_blank_type_is_kept_as_none():
+    r = ia()[0]["63972"]
+    assert r["type_as_written"] is None and r["norm"]["status"] == "not_in_force"
+
+
+def test_iowa_staff_and_contact_fields_never_reach_a_record():
+    recs = ia()[0]
+    text = json.dumps(list(recs.values()))
+    assert not [d for d in DUMMIES if d in text]
+    assert "99901" not in recs and "Example Learning Farm" not in text
+
+
+# ------------------------------------------------------------------ telephone numbers in every written form
+
+PHONES = ["5155550101", "(515)555-0101", "(515) 555-0101", "515/555/0101", "515.555.0101", "515 555 0101",
+          "+1 515 555 0101", "1-515-555-0101", "+15155550101", "1 (515) 555-0101", "515  555  0101",
+          "( 515 )  555 - 0101", "515 -- 555 // 0101"]
+
+
+@pytest.mark.parametrize("phone", PHONES)
+def test_a_telephone_number_in_any_form_fails_every_reader(phone):
+    for build, rows, key, field, col in ((ia, IA_ROWS, "66118", "progid", "facName"),
+                                         (mt, MT_ROWS, "MTG010157", "permitnumber", "sitename")):
+        with pytest.raises(base.ReadError) as e:
+            build(with_row(rows, key, field, **{col: f"Farm {phone}"}))
+        assert e.value.kind == "record_check" and phone not in str(e.value)
+    with pytest.raises(base.ReadError):
+        ca([dict(r, place_address=f"1 Road {phone}") if r["facility_id"] == "229993" else r for r in CA_ROWS])
+
+
+@pytest.mark.parametrize("text", ["2716 380th Street", "R5-2007-0035", "0211  Beef Cattle Feedlots",
+                                  "Section 03, T091N, R31W", "PO Box 1234", "Route 2, Box 55"])
+def test_ordinary_text_is_not_read_as_a_telephone_number(text):
+    r = copy.deepcopy(ia()[0]["66118"])
+    r["address_as_written"] = text
+    check_operation(r)
+
+
+# ------------------------------------------------------------------ California
+
+def test_california_folds_measures_into_facilities_and_counts_what_is_left_out():
+    recs, dropped, notes, withheld = ca()
+    assert len(CA_ROWS) == 22 and withheld == []
+    assert dropped == {"measure with no facility": 2}
+    assert len(recs) == len({r["facility_id"] for r in CA_ROWS} - {"NA"}) == 11
+    assert notes["measures folded into facilities"] == 22 - 2 - 11
+
+
+CA_STATUS = {"773626": ("Active", "in_force"), "227847": ("Historical", "not_in_force"),
+             "251363": ("Active", "in_force"), "657091": ("Historical", "not_in_force")}
+
+
+@pytest.mark.parametrize("key", sorted(CA_STATUS))
+def test_california_status_maps_as_written_out_here(key):
+    r = ca()[0][key]
+    assert (r["status_as_written"], r["norm"]["status"]) == CA_STATUS[key]
+
+
+def test_california_a_facility_with_active_and_historical_measures_keeps_each_as_written():
+    mixed = ca()[0]["773626"]
+    assert {p["status_as_written"] for p in mixed["permits"]} == {"Active", "Historical"}
+    with pytest.raises(base.UnknownWord):
+        ca([dict(CA_ROWS[0], status="Pending")] + CA_ROWS[1:])
+
+
+def test_california_a_facility_in_force_only_by_an_unregulated_entry_keeps_the_word():
+    recs, _, notes, _ = ca()
+    assert notes["in force by an Unregulated placeholder only"] == 1
+    r = recs["251363"]
+    assert r["norm"]["status"] == "in_force"
+    assert [p["kind_as_written"] for p in r["permits"] if p["status_as_written"] == "Active"] == ["Unregulated"]
+
+
+def test_california_text_and_point_are_the_sources_own():
+    recs = ca()[0]
+    for key, r in recs.items():
+        a = next(x for x in CA_ROWS if x["facility_id"] == key)
+        name = a["facility_name"].rstrip()
+        assert r["name_as_written"] == (None if name in ("NA", "") else name)
+        assert r["county_as_written"] == a["place_county"]
+        if a["latitude_decimal_degrees"] != "NaN":
+            assert (r["lat"], r["lon"]) == (float(a["latitude_decimal_degrees"]), float(a["longitude_decimal_degrees"]))
+            assert r["point_basis"] == "site"
+        else:
+            assert r["lat"] is None and r["point_basis"] == "none"
+    assert recs["229993"]["permits"][0]["dates_as_written"]["Effective Date"] == "2002-04-10"
+
+
+def test_california_a_point_outside_the_state_is_kept_and_marked():
+    recs, _, notes, _ = ca()
+    r = recs["657091"]
+    assert r["lon"] > 0 and r["point_outside_box"] is True and notes["points outside the state's box"] == 1
+
+
+def test_california_family_from_the_subtype_population_then_the_type_word():
+    recs = ca()[0]
+    assert recs["229993"]["norm"]["family"] == "cattle"            # Mature dairy cattle 4600
+    assert recs["705801"]["norm"]["family"] == "poultry"
+    assert recs["215701"]["norm"]["family"] == "swine"             # Hogs (type word or subtype)
+    assert recs["230195"]["norm"]["family"] == "cattle"            # Feedlots with heifers counted
+    assert recs["233909"]["norm"]["family"] == "not_stated"        # Feedlots, no population
+    assert recs["727169"]["norm"]["family"] == "other"             # Horses
+    assert recs["229993"]["animals_as_written"] == [{"label": "cafo_population", "kind": "Mature dairy cattle",
+                                                     "count": "4600"}]
+
+
+def test_california_types_are_never_joined_into_text_no_row_wrote():
+    recs = ca()[0]
+    assert recs["773626"]["type_as_written"] == "Dairies" and "types_as_written" not in recs["773626"]
+    first = next(i for i, r in enumerate(CA_ROWS) if r["facility_id"] == "773626")
+    rows = [dict(r, cafo_type="Poultry") if i == first else r for i, r in enumerate(CA_ROWS)]
+    r = ca(rows)[0]["773626"]
+    assert r["type_as_written"] is None and r["types_as_written"] == ["Dairies", "Poultry"]
+    assert sorted(p["type_as_written"] for p in r["permits"]) == sorted(
+        x["cafo_type"] for x in rows if x["facility_id"] == "773626")
+
+
+def test_california_measures_that_disagree_on_the_facility_are_not_published():
+    first = next(i for i, r in enumerate(CA_ROWS) if r["facility_id"] == "773626")
+    rows = [dict(r, facility_name="Another Dairy") if i == first else r for i, r in enumerate(CA_ROWS)]
+    recs, dropped, _, withheld = ca(rows)
+    assert "773626" not in recs and withheld == ["773626"]
+    assert dropped["measures of a facility that disagree"] == sum(1 for r in CA_ROWS if r["facility_id"] == "773626")
+
+
+def test_california_a_row_cut_short_fails_the_read():
+    lines = CA_BYTES.decode("utf-8-sig").split("\n")
+    name = CA_ROWS[2]["facility_name"]
+    lines[3] = lines[3][:lines[3].index(name) + len(name) + 1]          # the row ends after the facility's name
+    with pytest.raises(base.ReadError) as e:
+        base.csv_rows("\n".join(lines).encode())
+    assert e.value.kind == "malformed"
+
+
+@pytest.mark.parametrize("body", [b'"a","b"\n"1","2\n', b'"a","b"\n"1"x,"2"\n', b'"a","b"\n"1","2","3"\n',
+                                  b'"a","a"\n"1","2"\n', b''])
+def test_a_malformed_file_fails_the_read(body):
+    with pytest.raises(base.ReadError):
+        base.csv_rows(body)
+
+
+@pytest.mark.parametrize("col,value", [("latitude_decimal_degrees", "about 36"), ("cafo_population", "many"),
+                                       ("effective_date", "July 2003"),
+                                       ("longitude_decimal_degrees", "NaN")])
+def test_california_a_consumed_column_with_another_kind_of_value_fails(col, value):
+    rows = [dict(r, **{col: value}) if r["facility_id"] == "229993" else r for r in CA_ROWS]
+    with pytest.raises(base.ReadError) as e:
+        ca(rows)
+    assert e.value.kind == "columns"
+
+
+def test_california_a_missing_column_fails_the_read():
+    with pytest.raises(base.ReadError) as e:
+        ca(without_column(CA_ROWS, "place_county"))
+    assert e.value.kind == "columns"
+
+
+def test_california_the_operator_never_reaches_a_record():
+    text = json.dumps(list(ca()[0].values()))
+    assert not [d for d in DUMMIES if d in text]
+
+
+# ------------------------------------------------------------------ Montana
+
+MT_STATUS = {"MTG010176": ("Expired", "not_in_force"), "MTG010231": ("Expired", "not_in_force"),
+             "MTG010157": ("Effective", "in_force"), "MTG010228": ("Effective", "in_force")}
+
+
+@pytest.mark.parametrize("key", sorted(MT_STATUS))
+def test_montana_status_maps_as_written_out_here(key):
+    r = mt()[0][key]
+    assert (r["status_as_written"], r["norm"]["status"]) == MT_STATUS[key]
+
+
+def test_montana_points_are_not_stated_and_no_address_town_or_county_is_kept():
+    recs, dropped, notes, withheld = mt()
+    assert len(recs) == len(MT_ROWS) == 12 and notes == {} and dropped == {} and withheld == []
+    for r in recs.values():
+        assert r["point_basis"] == "not_stated"
+        assert (r["address_as_written"], r["address_basis"], r["town_as_written"], r["county_as_written"]) == \
+            (None, None, None, None)
+    rows = with_row(MT_ROWS, "MTG010157", "permitnumber", address="PO Box 123", city="Helena")
+    assert "PO Box" not in json.dumps(mt(rows)[0]["MTG010157"]) and "Helena" not in json.dumps(mt(rows)[0])
+
+
+@pytest.mark.parametrize("key,family", [
+    ("MTG010053", "cattle"), ("MTG010225", "cattle"), ("MTG010157", "swine"), ("MTG010228", "poultry"),
+    ("MTG010278", "poultry"), ("MTG010230", "other"), ("MTG010176", "not_stated"), ("MTG010216", "not_stated"),
+    ("MTG010259", "not_stated"),
+])
+def test_montana_family_from_the_sic_code(key, family):
+    recs = mt()[0]
+    assert recs[key]["norm"]["family"] == family
+    assert recs[key]["type_as_written"] == as_written(row_of(MT_ROWS, key, "permitnumber")["siccode"])
+
+
+@pytest.mark.parametrize("col", ["sitename", "latitude", "longitude", "siccode", "externalpermitstatus"])
+def test_montana_a_missing_column_fails_the_read(col):
+    with pytest.raises(base.ReadError) as e:
+        mt(without_column(MT_ROWS, col))
+    assert e.value.kind == "columns"
+
+
+@pytest.mark.parametrize("col,value", [("latitude", "45.1"), ("siccode", 211), ("effectivedate", "2012-10-11")])
+def test_montana_a_retyped_column_fails_the_read(col, value):
+    with pytest.raises(base.ReadError) as e:
+        mt(with_row(MT_ROWS, "MTG010157", "permitnumber", **{col: value}))
+    assert e.value.kind == "columns"
+
+
+def test_montana_rows_of_one_permit_that_differ_are_not_published():
+    a = row_of(MT_ROWS, "MTG010157", "permitnumber")
+    recs, dropped, _, withheld = mt(MT_ROWS + [dict(a, objectid=99999)])
+    assert "MTG010157" in recs and withheld == []
+    recs, dropped, _, withheld = mt(MT_ROWS + [dict(a, objectid=99999, externalpermitstatus="Expired")])
+    assert "MTG010157" not in recs and withheld == ["MTG010157"] and dropped == {"rows of one permit that disagree": 2}
+
+
+def test_montana_trailing_blanks_are_trimmed_and_nothing_else():
+    rows = with_row(MT_ROWS, "MTG010157", "permitnumber", sitename="EXAMPLE  HOG FARM  ")
+    assert mt(rows)[0]["MTG010157"]["name_as_written"] == "EXAMPLE  HOG FARM"
+
+
+def test_montana_dates_are_the_layers_with_its_labels():
+    r = mt()[0]["MTG010176"]
+    assert r["dates_as_written"]["EffectiveDate"] == "2012-10-11"
+    assert set(r["dates_as_written"]) <= {"EffectiveDate", "ExpirationDate", "FinalDeterminationIssuanceDate",
+                                          "LastInspectionDate"}
+    assert r["permits"] == [{"number": "MTG010176", "kind_as_written": "Concentrated Animal Feeding Operations",
+                             "status_as_written": "Expired"}]
+
+
+def test_montana_permittee_contact_title_and_address_never_reach_a_record():
+    text = json.dumps(list(mt()[0].values()))
+    assert not [d for d in DUMMIES if d in text]
+
+
+# ------------------------------------------------------------------ every reader
+
+@pytest.mark.parametrize("reader", ["ia", "ca", "mt"])
+def test_ids_and_records_are_stable_across_two_reads_in_a_different_row_order(reader):
+    build, rows = {"ia": (lambda x: ia(x)[0], IA_ROWS), "ca": (lambda x: ca(x)[0], CA_ROWS),
+                   "mt": (lambda x: mt(x)[0], MT_ROWS)}[reader]
+    a, b = build(rows), build(list(reversed(copy.deepcopy(rows))))
+    assert list(a) == list(b) and a == b
+
+
+def test_every_point_basis_value_is_proven():
+    seen = {r["point_basis"] for r in list(ia()[0].values()) + list(ca()[0].values()) + list(mt()[0].values())}
+    for shape in SHAPES["one_agency_id_several_sites"] + SHAPES["feature_point_with_receiving_water"]:
+        seen.add(shape["point_basis"])
+    epa = operation("us-epa-icis-cafo", "KS0099999", "MO", lat=38.9, lon=-94.6, point_basis="epa_facility",
+                    status_as_written="EFF", read_at=AT, norm={"family": "not_stated", "status": "in_force",
+                                                               "class_as_listed": None})
+    check_operation(epa)
+    seen.add(epa["point_basis"])
+    assert seen == set(POINT_BASIS)
+
+
+# ------------------------------------------------------------------ the record check
+
+def good() -> dict:
+    return copy.deepcopy(ia()[0]["66118"])
+
+
+def test_every_record_of_the_fixtures_has_every_key_in_order():
+    for r in list(ia()[0].values()) + list(ca()[0].values()) + list(mt()[0].values()):
+        assert [k for k in KEYS if k in r] == list(r)
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"operation_id": "ia-dnr-afo:1"}, "operation_id"),
+    ({"source_key": " 66118"}, "source_key"),
+    ({"lat": None}, "one without the other"),
+    ({"lon": -80.0}, "outside the state's box"),
+    ({"point_basis": "town"}, "point_basis"),
+    ({"point_basis": "none"}, "point_basis"),
+    ({"name_as_written": "Farm  "}, "trailing blanks"),
+    ({"name_as_written": ""}, "blank"),
+    ({"state": "ZZ"}, "box"),
+    ({"read_at": "2026-12-22"}, "read_at"),
+    ({"norm": {"family": "goats", "status": "in_force", "class_as_listed": None}}, "norm.family"),
+    ({"norm": {"family": "swine", "status": "active", "class_as_listed": None}}, "norm.status"),
+    ({"contact_phone": "515-555-0101"}, "unknown keys"),
+    ({"owner_email": "owner@example.org"}, "unknown keys"),
+    ({"address_as_written": "PO Box 1, call (515) 555-0102"}, "telephone"),
+    ({"name_as_written": "Farm, owner@example.org"}, "e-mail"),
+    ({"permits": [{"number": None, "contact": "x"}]}, "permits"),
+    ({"animals_as_written": [{"kind": "Swine", "count": 1}]}, "animals"),
+    ({"link_ids": {"ia_st_fac_id": 310749385}}, "link_ids"),
+    ({"address_basis": "mailing"}, "address_basis"),
+    ({"name_as_written": "Farm 5155550101"}, "telephone"),
+    ({"town_as_written": "(515)555-0101"}, "telephone"),
+    ({"county_as_written": "515/555/0101"}, "telephone"),
+    ({"types_as_written": ["Dairies"]}, "types_as_written"),
+])
+def test_the_check_rejects_a_record_that_breaks_a_rule(change, why):
+    r = good()
+    r.update(change)
+    with pytest.raises(OperationError, match=why):
+        check_operation(r)
+
+
+def test_a_point_outside_the_box_passes_only_when_marked():
+    r = good()
+    r.update(lon=-97.5)
+    with pytest.raises(OperationError):
+        check_operation(r)
+    rebuilt = operation(r["source_id"], r["source_key"], "IA", **{k: v for k, v in r.items()
+                                                                     if k not in ("source_id", "source_key", "state",
+                                                                                  "operation_id")})
+    assert rebuilt["point_outside_box"] is True
+    check_operation(rebuilt)
+
+
+def test_family_of_one_two_or_no_families():
+    assert family_of({"cattle"}) == "cattle"
+    assert family_of({"cattle", "swine"}) == "mixed"
+    assert family_of(set()) == family_of({None}) == "not_stated"
+    assert set(FAMILIES) == {"cattle", "swine", "poultry", "other", "mixed", "not_stated"}
+
+
+@pytest.mark.parametrize("shape,source_id,state", [("one_agency_id_several_sites", "mn-mpca-feedlots", "MN"),
+                                                    ("feature_point_with_receiving_water", "mo-dnr-afo", "MO")])
+def test_the_two_shapes_later_readers_need_pass_the_check(shape, source_id, state):
+    recs = [operation(source_id, s["source_key"], state, read_at=AT,
+                      **{k: v for k, v in s.items() if k != "source_key"}) for s in SHAPES[shape]]
+    recs = base.check_records(recs)
+    if shape == "one_agency_id_several_sites":
+        assert len(recs) == 2 and len({r["operation_id"] for r in recs}) == 2
+        assert {r["link_ids"]["mn_ai_id"] for r in recs} == {"99001"}
+    else:
+        r = recs[0]
+        assert (r["point_basis"], r["point_words"], r["receiving_water_as_written"]) == \
+            ("feature", "Outfall Pipe", "Tributary to Example Creek")
+
+
+def test_two_records_with_one_id_fail_the_read():
+    r = good()
+    with pytest.raises(base.ReadError, match="share an operation_id"):
+        base.check_records([r, copy.deepcopy(r)])
+
+
+def test_every_state_box_holds_its_readers_points():
+    assert set(STATE_BOX) >= {IA.STATE, CA.STATE, MT.STATE, "MN", "MO"}
+    for w, s, e, n in STATE_BOX.values():
+        assert w < e < 0 and 0 < s < n
+
+
+
+# ------------------------------------------------------------------ source keys by their declared patterns
+
+def test_the_key_patterns_hold_every_real_key_of_the_fixtures():
+    assert all(IA.KEY.fullmatch(a["progid"]) for a in IA_ROWS)
+    assert all(CA.KEY.fullmatch(r["facility_id"]) for r in CA_ROWS if r["facility_id"] != "NA")
+    assert all(MT.KEY.fullmatch(a["permitnumber"]) for a in MT_ROWS)
+
+
+@pytest.mark.parametrize("key", ["owner@example.org", "515-555-0101", "6611", "66118 ", "A66118", ""])
+def test_iowa_a_key_outside_its_pattern_is_not_published_and_never_named(key):
+    recs, dropped, notes, withheld = ia(with_row(IA_ROWS, "66118", "progid", progid=key))
+    assert dropped["key outside its pattern"] == 1 and key not in recs and "66118" not in recs
+    assert key not in withheld and (not key or key not in json.dumps([list(recs), dropped, notes, withheld]))
+
+
+def test_iowa_conflicting_rows_with_a_bad_key_are_never_logged():
+    a = row_of(IA_ROWS, "66118", "progid")
+    rows = IA_ROWS + [dict(a, progid="owner@example.org"), dict(a, progid="owner@example.org", facName="Other",
+                                                                stfacid=1, uniqueID=9000003)]
+    recs, dropped, _, withheld = ia(rows)
+    assert dropped["key outside its pattern"] == 2 and "owner@example.org" not in withheld
+
+
+@pytest.mark.parametrize("key", ["12A", "1234567890", "owner@example.org"])
+def test_california_a_key_outside_its_pattern_is_not_published(key):
+    rows = [dict(r, facility_id=key) if r["facility_id"] == "229993" else r for r in CA_ROWS]
+    recs, dropped, _, withheld = ca(rows)
+    assert dropped["key outside its pattern"] == 1 and key not in recs and withheld == []
+
+
+def test_montana_a_key_outside_its_pattern_is_not_published():
+    recs, dropped, _, withheld = mt(with_row(MT_ROWS, "MTG010157", "permitnumber", permitnumber="515-555-0101"))
+    assert dropped == {"key outside its pattern": 1} and len(recs) == 11 and withheld == []
+
+
+def test_an_id_field_holding_a_telephone_number_fails_the_read():
+    rows = [dict(r, wdid="515-555-0101") if r["facility_id"] == "229993" else r for r in CA_ROWS]
+    with pytest.raises(base.ReadError) as e:
+        ca(rows)
+    assert e.value.kind == "record_check"
+    r = good()
+    r["link_ids"] = {"ia_st_fac_id": "515-555-0101"}
+    with pytest.raises(OperationError, match="telephone"):
+        check_operation(r)
+    r["link_ids"] = {"ia_st_fac_id": "owner@example.org"}
+    with pytest.raises(OperationError, match="e-mail"):
+        check_operation(r)
+
+
+# ------------------------------------------------------------------ last fixes on the readers
+
+def test_iowa_an_unknown_reference_word_is_not_stated_whatever_the_method():
+    recs = ia(with_row(IA_ROWS, "66118", "progid", refPntTxt="UNKNOWN", colMthTxt="ADDRESS MATCHING-DIGITIZED"))[0]
+    assert recs["66118"]["point_basis"] == "not_stated" and recs["66118"]["point_words"] == "UNKNOWN"
+    assert ia()[0]["60093"]["point_basis"] == "address_match"       # a known word and a known method: unchanged
+
+
+def test_california_one_measure_listed_twice_with_different_animal_units_is_withheld():
+    r = next(x for x in CA_ROWS if x["facility_id"] == "229993")
+    rows = [x for x in CA_ROWS if x is not r] + [dict(r, animal_equivalent_units_aeu="111.125"),
+                                                 dict(r, animal_equivalent_units_aeu="222.375")]
+    recs, dropped, notes, withheld = ca(rows)
+    assert "229993" not in recs and withheld == ["229993"] and dropped["measures of a facility that disagree"] == 2
+    recs, _, notes2, withheld = ca(CA_ROWS + [dict(r)])                 # the same measure word for word: one
+    assert "229993" in recs and withheld == [] and len(recs["229993"]["permits"]) == 1
+
+
+def test_california_a_withheld_facility_is_counted_nowhere_else():
+    first = next(i for i, x in enumerate(CA_ROWS) if x["facility_id"] == "251363")
+    rows = [dict(x, facility_name="Another Name") if i == first else x for i, x in enumerate(CA_ROWS)]
+    recs, dropped, notes, withheld = ca(rows)
+    assert withheld == ["251363"] and "in force by an Unregulated placeholder only" not in notes
+    n = sum(1 for x in CA_ROWS if x["facility_id"] == "251363")
+    assert notes["measures folded into facilities"] == 22 - 2 - n - len(recs)
+
+
+def test_montana_conflicting_rows_are_counted_as_withheld_and_never_as_folded():
+    a = row_of(MT_ROWS, "MTG010157", "permitnumber")
+    rows = MT_ROWS + [dict(a, objectid=99998, sitename="B"), dict(a, objectid=99999, sitename="C")]
+    recs, dropped, notes, withheld = mt(rows)
+    assert withheld == ["MTG010157"] and dropped == {"rows of one permit that disagree": 3}
+    assert "rows folded into another row's operation" not in notes
+
+
+def test_a_type_missing_on_one_measure_does_not_contradict_the_other():
+    first = next(i for i, x in enumerate(CA_ROWS) if x["facility_id"] == "773626")
+    rows = [dict(x, cafo_type="NA") if i == first else x for i, x in enumerate(CA_ROWS)]
+    r = ca(rows)[0]["773626"]
+    assert r["type_as_written"] == "Dairies" and "types_as_written" not in r
+
+
+# ------------------------------------------------------------------ the fixtures themselves
+
+def test_every_fixture_row_left_out_as_non_public_is_invented_and_every_contact_cell_a_dummy():
+    hidden = [a for a in IA_ROWS if a["PUBLICVIEW"] not in (1, "1")]
+    assert hidden and all(a["progid"] == "99901" and a["facName"].startswith("Example")
+                          and a["LocAddress"].startswith("100 Example") and a["CityName"] == "Exampleton"
+                          and a["countyName"] == "Example" and a["stfacid"] == 999000001 for a in hidden)
+    assert {a["collectBy"] for a in IA_ROWS} <= {None, "", "example.staff"}
+    assert {a["locComment"] for a in IA_ROWS} <= {None, "", "dummy comment"}
+    assert {r["agency_name"] for r in CA_ROWS} <= {"Example Operator", "NA"}
+    assert {r["reg_measure_title"] for r in CA_ROWS} == {"Example measure title"}
+    assert {r["reg_measure_description"] for r in CA_ROWS} <= {"NA", "Example measure description"}
+    assert {a["permittee"] for a in MT_ROWS} == {"Example Permittee"}
+    assert {a["title"] for a in MT_ROWS} <= {"", None, "Example title"}
+    assert all("Example Road" in a["address"] and a["city"] == "Exampleville" and a["zip"] == "59000" for a in MT_ROWS)
+    for shape in SHAPES["one_agency_id_several_sites"] + SHAPES["feature_point_with_receiving_water"]:
+        assert shape["name_as_written"].startswith("Example") and "Example" in shape["address_as_written"]

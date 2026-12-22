@@ -1,0 +1,27 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "mt-deq-cafo"
+name: "Montana DEQ water discharge permits: concentrated animal feeding operations"
+url: "https://gis.mtdeq.us/hosting/rest/services/Hosted/Montana_FACTS_Permits/FeatureServer/0"
+homepage: "https://deq.mt.gov/water/Programs/dischargepermits"
+kind: "arcgis"
+level: "state"
+description: "The Montana Department of Environmental Quality keeps a map layer of the water discharge permits it issues. The concentrated animal feeding operation permits in it are coverages under the state's general permit and individual permits. Each row is one permit with the site's name, a map point, the permit status and dates, and an industry code for the kind of animal. The layer gives no head counts and no county, and does not say what the point marks. It does not record releases. The layer carries the date of its last edit."
+# Read by pipeline/operations/mt_deq_cafo.py in the weekly operations run (.github/workflows/operations.yml), not by
+#   the hourly refresh; nothing on the site reads it yet. editingInfo.lastEditDate is the change probe.
+# Measured 2026-12-22: 120 permits (permittype 'Concentrated Animal Feeding Operations'), 101 Effective, 19 Expired.
+#   A run is 3 requests and about 97 KB.
+# Left out of every record: the permittee and its contact's title; the address, city and ZIP code, because the layer's
+#   description and item information do not say whether they are the site's or the permittee's mailing address; the
+#   application's office fields (module docstring).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Montana Department of Environmental Quality"
+enabled: true
+role: "permits"
+event_types: []
+states: ["MT"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 1,000 rows a request."
+machine_readable: true
+legal_basis: "40 CFR 122.23 (concentrated animal feeding operations), through Montana's general permit MTG010000 and individual permits"
+checked: "2026-12-22"

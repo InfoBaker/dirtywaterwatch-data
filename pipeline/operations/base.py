@@ -1,0 +1,756 @@
+"""The base of the feeding-operation readers: reading, count checks, the change probe, last good and held reads.
+
+Run (from pipeline/):  python -m operations.base run [--source SOURCE_ID]
+                       python -m operations.base pack FILE      (the state as a .tar.gz, for R2 state/operations.tar.gz)
+                       python -m operations.base restore FILE   (the same archive back, every member checked first)
+
+Readers (READERS) are modules of this package, each small: SOURCE_ID, STATE, VERSION, probe(ctx) and read(ctx, probed).
+A reader maps the source's fields, statuses, animals, points and ids to records (operations/schema.py); this module
+does everything else.
+
+Reading
+  Every GET goes through the pipeline's shared transport (common.http_get -> http_fallback.get): on the runner a
+  connection failure or a plain 403 is retried through the proxy tiers, and a bot check is final (http_fallback's
+  docstring). This module retries nothing itself: one request per page, PAUSE_S apart, at most MAX_REQUESTS a source,
+  each answer held to MAX_BYTES while it is received. A bot check ends the source's read for the run and is recorded
+  as the failure (kind bot_check) with the transport's barrier note.
+  - ArcGIS layers: the layer's own count (returnCountOnly) first, then pages by resultOffset ordered by the layer's
+    object-id field (the field of type esriFieldTypeOID, which is unique: oid_field reads it from the layer's
+    description, or a reader names it; Iowa's OBJECTID column repeats, its OID field is uniqueID), of the layer's
+    maxRecordCount. A page that comes back shorter than the rows still to read while rows remain, a repeated object
+    id, or a total that differs from the stated count fails the read.
+  - CSV files: the whole file, quoting strict, every row with exactly the header's cells, its rows counted (the count
+    is the file's own).
+  - Columns: each reader lists the columns it uses with their types (check_columns); a missing or retyped column
+    fails the read. A number the source controls (maxRecordCount) is checked before use (bounded_int).
+  - Failures are fixed categories in the pipeline's own words; an answer's text, or an exception's, is never stored.
+  - The change probe: a source that gives a data date (ArcGIS editingInfo, CKAN's resource last_modified) is not read
+    again while that date, the reader's VERSION and the last good read are unchanged and nothing is held.
+
+Last good and held reads (data/build/operations/, not in git; R2 state/operations.tar.gz)
+  <source_id>.json is the last good read: {source_id, read_at, count, stated_count, rows_read, source_updated,
+  version, operations}. A read that fails (a request, the count check, an unknown status word, a record that fails
+  operations.schema.check_operation) keeps it unchanged. A read whose count is below HOLD_SHARE (nine tenths) of the
+  last good count is HELD: written to <source_id>.held.json with its count, the last good kept. The next read within
+  ACCEPT_SHARE (2%) of the held count is accepted; any other next read is judged afresh against the last good. When a
+  read is accepted, the operation ids that left since the last good read are logged in the index with the date.
+  State that cannot be read whole (a file cut short, empty or malformed; a file the index does not hold; an index
+  entry whose file is missing or whose count or time disagrees with it) stops the source with the failure
+  state_unreadable and writes nothing; "no state" is only a source the index has never held. Each run writes the
+  whole state as a new generation beside the old one (<dir>.next), reads it back and validates it, then swaps it in;
+  any failure leaves the old generation and its index as they were (state_write). pack packs only a valid generation
+  and restore restores only one, whole.
+  index.json carries, for every source: last_good {read_at, count, stated_count, rows_read, source_updated}, held
+  {read_at, count} or null, failure {at, kind, text} (the latest run's, null when it did not fail), last_run {at,
+  outcome (accepted, accepted_after_hold, held, unchanged, failed), and for a read: rows_read, stated_count, count,
+  dropped, notes; requests, bytes}, dropped and notes (the latest accepted read's rows left out by reason, and other
+  counts) and left (departures, the latest LEFT_KEEP).
+
+The run's log names counts and source ids only: no name, address or other field of a row.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import csv
+import gzip
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import urlencode
+
+import requests
+
+from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
+from operations.schema import OperationError, check_operation
+
+STATE_DIR = BUILD_DIR / "operations"
+READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo")
+PAUSE_S = 1.0
+MAX_REQUESTS = 30            # a source's requests in one run (Iowa needs 9)
+MAX_BYTES = 60_000_000       # one answer, held to this while it is received
+HOLD_SHARE = 0.90
+ACCEPT_SHARE = 0.02
+LEFT_KEEP = 20
+HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/csv, */*"}
+STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held)?)\.json")
+STATE_DIRS = {"data", "data/build", "data/build/operations"}
+MEMBER_MAX = 300_000_000
+
+
+class ReadError(RuntimeError):
+    """A read that cannot be kept; kind is a fixed word (bot_check, request, refused, not_json, malformed, columns,
+    count_mismatch, page_short, unknown_word, record_check, empty, budget, too_large), the message the pipeline's own
+    fixed words: never an answer's text."""
+
+    def __init__(self, kind: str, text: str):
+        super().__init__(text)
+        self.kind = kind
+
+
+class UnknownWord(ReadError):
+    """A status or type word a reader's table does not hold: a new word is a code change, never a silent default."""
+
+    def __init__(self, what: str):
+        super().__init__("unknown_word", f"a {what} the reader does not know")
+
+
+class Meter:
+    """The source's requests and bytes in this run; also the transport's request budget (take(), spent)."""
+
+    def __init__(self, cap: int | None = None):
+        self.cap, self.requests, self.bytes = cap or MAX_REQUESTS, 0, 0
+
+    def take(self) -> bool:
+        if self.requests >= self.cap:
+            return False
+        self.requests += 1
+        return True
+
+    @property
+    def spent(self) -> int:
+        return self.requests
+
+
+@dataclass
+class Context:
+    source_id: str
+    read_at: str
+    meter: Meter
+    get: object = None              # the getter handed to the transport (requests.get by default; tests pass a fake)
+    sleep: object = time.sleep
+
+
+@dataclass
+class ReadResult:
+    records: list
+    stated_count: int | None        # the count the source states (the layer's count; the file's own rows)
+    rows_read: int
+    source_updated: str | None = None
+    dropped: dict = field(default_factory=dict)      # rows left out, by reason
+    notes: dict = field(default_factory=dict)        # other counts for the log (folded rows, points outside the box)
+    withheld: list = field(default_factory=list)     # keys whose rows disagree: not published, named by key only
+
+
+# ------------------------------------------------------------------ requests
+
+def fetch(ctx: Context, url: str, *, redirects: bool = False, max_bytes: int | None = None) -> bytes:
+    """One GET through the shared transport, counted, PAUSE_S after the previous one, held to max_bytes."""
+    from http_fallback import BotCheck
+    max_bytes = max_bytes or MAX_BYTES
+    if ctx.meter.requests:
+        ctx.sleep(PAUSE_S)
+    if not ctx.meter.take():
+        raise ReadError("budget", "the source's request budget for the run is spent")
+    try:
+        r = http_get(url, get=ctx.get or requests.get, source_id=ctx.source_id, headers=HEADERS, timeout=(20, 180),
+                     stream=True, allow_redirects=redirects, request_budget=ctx.meter)
+    except BotCheck as e:
+        raise ReadError("bot_check", "the host answered a bot check; not retried") from e
+    except (requests.RequestException, OSError) as e:
+        raise ReadError("request", f"the request failed ({error_category(e)})") from e
+    try:
+        if r.is_redirect:
+            raise ReadError("refused", "the source answered a redirect")
+        if r.status_code != 200:
+            raise ReadError("refused", f"the source answered HTTP {r.status_code}")
+        try:
+            stated = int(r.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            stated = 0
+        if stated > max_bytes:
+            raise ReadError("too_large", f"the answer states more than {max_bytes} bytes")
+        body, n = [], 0
+        for piece in r.iter_content(1 << 16):
+            n += len(piece)
+            if n > max_bytes:
+                raise ReadError("too_large", f"the answer passed {max_bytes} bytes")
+            body.append(piece)
+        ctx.meter.bytes += n
+        return b"".join(body)
+    finally:
+        r.close()
+
+
+def fetch_json(ctx: Context, url: str, **kw) -> dict:
+    body = fetch(ctx, url, **kw)
+    try:
+        d = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as e:
+        raise ReadError("not_json", "the source did not answer JSON") from e
+    if not isinstance(d, dict):
+        raise ReadError("not_json", "the source's answer is not an object")
+    if "error" in d:
+        raise ReadError("refused", "the source answered an error")
+    return d
+
+
+# ------------------------------------------------------------------ ArcGIS
+
+def arcgis_layer(ctx: Context, layer: str) -> dict:
+    """The layer's description (fields, maxRecordCount, editingInfo)."""
+    return fetch_json(ctx, f"{layer}?f=json")
+
+
+def oid_field(info: dict) -> str:
+    oid = [f.get("name") for f in info.get("fields") or [] if isinstance(f, dict) and f.get("type") == "esriFieldTypeOID"]
+    if len(oid) != 1 or not oid[0]:
+        raise ReadError("count_mismatch", "the layer names no single object-id field")
+    return oid[0]
+
+
+def edit_date(info: dict) -> str | None:
+    """The layer's editingInfo.lastEditDate (or dataLastEditDate) as a UTC time, or None."""
+    e = info.get("editingInfo") or {}
+    ms = e.get("dataLastEditDate") or e.get("lastEditDate")
+    if not isinstance(ms, (int, float)) or isinstance(ms, bool):
+        return None
+    return datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def arcgis_count(ctx: Context, layer: str, where: str) -> int:
+    d = fetch_json(ctx, f"{layer}/query?" + urlencode({"where": where, "returnCountOnly": "true", "f": "json"}))
+    n = d.get("count")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+        raise ReadError("count_mismatch", "the layer's count is not a number")
+    return n
+
+
+ESRI = {"text": {"esriFieldTypeString"},
+        "int": {"esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeOID"},
+        "number": {"esriFieldTypeInteger", "esriFieldTypeSmallInteger", "esriFieldTypeDouble", "esriFieldTypeSingle"},
+        "text_or_int": {"esriFieldTypeString", "esriFieldTypeInteger", "esriFieldTypeSmallInteger"},
+        "date": {"esriFieldTypeDate"}}
+
+
+def check_fields(fields, columns: dict) -> None:
+    """The layer's own field list declares every column a reader uses with a type of its kind (ESRI): a column that
+    is null in every row still fails when its declared type changed."""
+    if not isinstance(fields, list):
+        raise ReadError("columns", "the answer declares no field list")
+    declared = {f.get("name"): f.get("type") for f in fields if isinstance(f, dict)}
+    for name, (kind, _nullable) in columns.items():
+        if declared.get(name) not in ESRI[kind]:
+            raise ReadError("columns", "a column the reader uses is missing or declared with another type")
+
+
+def arcgis_rows(ctx: Context, layer: str, where: str, order: str, page: int, count: int,
+                columns: dict | None = None) -> list[dict]:
+    """Every row's attributes, by resultOffset pages ordered by the object-id field; checked against count, and each
+    page's declared fields against columns."""
+    rows, seen = [], set()
+    while len(rows) < count:
+        q = {"where": where, "outFields": "*", "returnGeometry": "false", "orderByFields": f"{order} ASC",
+             "resultOffset": len(rows), "resultRecordCount": page, "f": "json"}
+        d = fetch_json(ctx, f"{layer}/query?" + urlencode(q))
+        feats = d.get("features")
+        if not isinstance(feats, list):
+            raise ReadError("not_json", "a page holds no features list")
+        if columns is not None:
+            check_fields(d.get("fields"), columns)
+        want = min(page, count - len(rows))
+        if len(feats) < want:
+            raise ReadError("page_short", f"a page came back with {len(feats)} rows where {want} were due")
+        for f in feats:
+            a = f.get("attributes") if isinstance(f, dict) else None
+            if not isinstance(a, dict) or a.get(order) is None:
+                raise ReadError("not_json", "a row has no attributes or no object id")
+            if a[order] in seen:
+                raise ReadError("count_mismatch", "a page repeated a row already read")
+            seen.add(a[order])
+            rows.append(a)
+    if len(rows) != count:
+        raise ReadError("count_mismatch", f"{len(rows)} rows read where the layer states {count}")
+    return rows
+
+
+def epoch_date(ms) -> str | None:
+    """An ArcGIS date field (epoch milliseconds) as its UTC calendar date; None for none."""
+    if ms is None:
+        return None
+    if not isinstance(ms, (int, float)) or isinstance(ms, bool) or not -2.2e12 < ms < 4.2e12:
+        raise ReadError("columns", "a date field is not epoch milliseconds from 1900 to 2100")
+    return datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y-%m-%d")
+
+
+# ------------------------------------------------------------------ CSV and CKAN
+
+def csv_rows(body: bytes) -> list[dict]:
+    """The file's rows as {header: cell}. Quoting is strict, the header has no blank or repeated name, and every row
+    has exactly the header's number of cells: a file cut short or a malformed row fails the read. A quotation mark
+    inside an unquoted cell is kept as written: strict parsing already refuses quoting that moves a cell boundary, and
+    a name may hold a quotation mark."""
+    try:
+        text = body.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ReadError("malformed", "the file is not UTF-8 text") from e
+    try:
+        table = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+    except csv.Error as e:
+        raise ReadError("malformed", "the file's quoting is malformed") from e
+    if not table:
+        raise ReadError("empty", "the file holds no header")
+    head = table[0]
+    if not all(head) or len(set(head)) != len(head):
+        raise ReadError("columns", "the file's header has a blank or repeated column")
+    rows = []
+    for cells in table[1:]:
+        if len(cells) != len(head):
+            raise ReadError("malformed", "a row's cells do not match the header")
+        rows.append(dict(zip(head, cells)))
+    return rows
+
+
+TYPES = {
+    "text": lambda v: isinstance(v, str),
+    "int": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+    "text_or_int": lambda v: isinstance(v, str) or (isinstance(v, int) and not isinstance(v, bool)),
+    "date": lambda v: isinstance(v, int) and not isinstance(v, bool),
+}
+
+
+def check_columns(rows: list[dict], columns: dict) -> None:
+    """Every row holds every column a reader uses, of its type. columns: {name: (type, nullable)}; a missing or
+    retyped column fails the read (a changed source is a code change, never a silent blank)."""
+    for a in rows:
+        for name, (kind, nullable) in columns.items():
+            if name not in a:
+                raise ReadError("columns", "a column the reader uses is missing")
+            v = a[name]
+            if v is None and nullable:
+                continue
+            if not TYPES[kind](v):
+                raise ReadError("columns", "a column the reader uses holds a value of another type")
+
+
+def bounded_int(v, lo: int, hi: int, what: str) -> int:
+    """A source-controlled whole number checked before use (never converted by an exception whose text is kept)."""
+    if not (isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi):
+        raise ReadError("malformed", f"the source's {what} is not a whole number from {lo} to {hi}")
+    return v
+
+
+def ckan_resource(ctx: Context, api: str, package: str, resource: str) -> dict:
+    """The resource's current {url, last_modified, name} from the package's package_show."""
+    d = fetch_json(ctx, f"{api}/package_show?" + urlencode({"id": package}))
+    res = [r for r in ((d.get("result") or {}).get("resources") or []) if isinstance(r, dict) and r.get("id") == resource]
+    if len(res) != 1 or not isinstance(res[0].get("url"), str) or not res[0]["url"].startswith("https://"):
+        raise ReadError("refused", "the package does not list the resource with an https address")
+    return {"url": res[0]["url"], "last_modified": res[0].get("last_modified"), "name": res[0].get("name")}
+
+
+# ------------------------------------------------------------------ state, last good and held reads
+
+class StateError(RuntimeError):
+    """The state on disk cannot be trusted (state_unreadable) or a new generation could not be written whole
+    (state_write): nothing is saved over the old generation."""
+
+    def __init__(self, kind: str, text: str):
+        super().__init__(text)
+        self.kind = kind
+
+
+DOC_NAME = re.compile(r"([a-z]{2}-[a-z0-9-]+)(\.held)?\.json")
+DOC_KEYS = {"source_id", "read_at", "count", "stated_count", "rows_read", "source_updated", "version", "dropped",
+            "notes", "operations"}
+
+
+def _parse(data: bytes):
+    try:
+        return json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as e:
+        raise StateError("state_unreadable", "a state file is not whole JSON") from e
+
+
+def _write(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=False) + "\n")
+    tmp.replace(path)
+
+
+def check_records(records: list) -> list:
+    """Every record passes check_operation, ids are unique; sorted by operation_id."""
+    ids = set()
+    for rec in records:
+        try:
+            check_operation(rec)
+        except OperationError as e:
+            raise ReadError("record_check", f"a record failed the check: {error_detail(e)}") from e
+        if rec["operation_id"] in ids:
+            raise ReadError("record_check", "two records share an operation_id")
+        ids.add(rec["operation_id"])
+    if not records:
+        raise ReadError("empty", "the read made no records")
+    return sorted(records, key=lambda r: r["operation_id"])
+
+
+ENTRY_KEYS = {"source_id", "state", "last_good", "held", "failure", "last_run"}
+SUMMARY_KEYS = ("read_at", "count", "stated_count", "rows_read", "source_updated")
+HELD_KEYS = ("read_at", "count")
+
+
+def _check_doc(doc, sid: str) -> None:
+    bad = StateError("state_unreadable", "a state file does not hold a whole read")
+    if not isinstance(doc, dict) or set(doc) != DOC_KEYS or doc["source_id"] != sid:
+        raise bad
+    ops, n = doc["operations"], doc["count"]
+    if not isinstance(ops, list) or not isinstance(n, int) or isinstance(n, bool) or len(ops) != n or not ops:
+        raise bad
+    if not isinstance(doc["read_at"], str) or not isinstance(doc["version"], int):
+        raise bad
+    try:
+        check_records(ops)
+    except ReadError as e:
+        raise bad from e
+    if any(r["source_id"] != sid for r in ops):
+        raise bad
+
+
+def validate_generation(index, docs: dict) -> None:
+    """The index and the files agree: every file belongs to a source the index holds, every last good and held read
+    the index names is there whole with the count and time the index gives, and nothing else is."""
+    if not isinstance(index, dict):
+        raise StateError("state_unreadable", "the state index is not an object")
+    for name in docs:
+        m = DOC_NAME.fullmatch(name)
+        if not m or m.group(1) not in index:
+            raise StateError("state_unreadable", "a state file belongs to no source of the index")
+    for sid, e in index.items():
+        if not isinstance(e, dict) or e.get("source_id") != sid or not ENTRY_KEYS <= set(e) \
+                or not isinstance(e.get("last_run"), dict) or not {"at", "outcome"} <= set(e["last_run"]):
+            raise StateError("state_unreadable", "an index entry is incomplete")
+        if e["last_good"] is None and e["held"] is None and e["last_run"]["outcome"] != "failed":
+            raise StateError("state_unreadable", "an index entry names no read")
+        for kind, name, keys in (("last_good", f"{sid}.json", SUMMARY_KEYS), ("held", f"{sid}.held.json", HELD_KEYS)):
+            summary, doc = e[kind], docs.get(name)
+            if (summary is None) != (doc is None):
+                raise StateError("state_unreadable", "the index and the state files disagree")
+            if doc is not None:
+                _check_doc(doc, sid)
+                if not isinstance(summary, dict) or set(summary) != set(keys) \
+                        or any(summary[k] != doc[k] for k in keys):
+                    raise StateError("state_unreadable", "the index and the state files disagree")
+
+
+def _read_generation(state_dir: Path) -> tuple[dict, dict]:
+    try:
+        if not state_dir.exists():
+            return {}, {}
+        files = {p.name: p for p in state_dir.iterdir()}
+        if not files:
+            return {}, {}
+        if "index.json" not in files:
+            raise StateError("state_unreadable", "state files without an index")
+        index = _parse(files.pop("index.json").read_bytes())
+        docs = {name: _parse(p.read_bytes()) for name, p in files.items()}
+    except OSError as e:
+        raise StateError("state_unreadable", "the state could not be read") from e
+    validate_generation(index, docs)
+    return index, docs
+
+
+def _valid(path: Path) -> bool:
+    try:
+        index, _docs = _read_generation(path)
+    except StateError:
+        return False
+    return bool(index)
+
+
+def recover(state_dir: Path) -> None:
+    """Finish or undo a swap a run left unfinished, before anything else touches the state. With the state folder
+    in place, leftovers beside it (<dir>.next, <dir>.old) are removed. Without it, the surviving complete generation
+    wins: the new one (.next) when it is whole and valid, else the old one (.old); a folder that existed is never
+    left without a generation."""
+    nxt = state_dir.with_name(state_dir.name + ".next")
+    old = state_dir.with_name(state_dir.name + ".old")
+    try:
+        if not state_dir.exists():
+            for cand in (nxt, old):
+                if cand.exists() and _valid(cand):
+                    os.replace(cand, state_dir)
+                    break
+            else:
+                if old.exists() or nxt.exists():
+                    raise StateError("state_unreadable", "an unfinished swap left no whole generation")
+        shutil.rmtree(nxt, ignore_errors=True)
+        shutil.rmtree(old, ignore_errors=True)
+    except OSError as e:
+        raise StateError("state_unreadable", "an unfinished swap could not be recovered") from e
+
+
+def load_generation(state_dir: Path) -> tuple[dict, dict]:
+    """(index, {file name: document}) of the state directory, validated whole, after recovering an unfinished swap.
+    No directory, or an empty one, is no state; anything else that cannot be read whole raises StateError."""
+    recover(state_dir)
+    return _read_generation(state_dir)
+
+
+def commit_generation(state_dir: Path, index: dict, docs: dict) -> None:
+    """Write the whole generation beside the old one, read it back and validate it, then swap it in. Any failure
+    leaves the old generation as it was."""
+    nxt = state_dir.with_name(state_dir.name + ".next")
+    old = state_dir.with_name(state_dir.name + ".old")
+    recover(state_dir)
+    try:
+        nxt.mkdir(parents=True)
+        for name, doc in docs.items():
+            _write(nxt / name, doc)
+        _write(nxt / "index.json", index)
+        _read_generation(nxt)
+    except (OSError, StateError) as e:
+        shutil.rmtree(nxt, ignore_errors=True)
+        raise StateError("state_write", "the new state could not be written whole; the old one is kept") from e
+    try:
+        if state_dir.exists():
+            os.replace(state_dir, old)
+        try:
+            os.replace(nxt, state_dir)
+        except OSError:
+            if old.exists() and not state_dir.exists():
+                os.replace(old, state_dir)
+            raise
+    except OSError as e:
+        shutil.rmtree(nxt, ignore_errors=True)
+        raise StateError("state_write", "the new state could not be swapped in; the old one is kept") from e
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def _doc(source_id: str, ctx: Context, res: ReadResult, records: list, version: int) -> dict:
+    return {"source_id": source_id, "read_at": ctx.read_at, "count": len(records), "stated_count": res.stated_count,
+            "rows_read": res.rows_read, "source_updated": res.source_updated, "version": version,
+            "dropped": res.dropped, "notes": res.notes, "operations": records}
+
+
+def _summary(doc: dict | None, keys=("read_at", "count", "stated_count", "rows_read", "source_updated")):
+    return {k: doc.get(k) for k in keys} if doc else None
+
+
+def judge(last: dict | None, held: dict | None, n: int) -> str:
+    """accept or hold, by the rule of the module docstring."""
+    if held and abs(n - held["count"]) <= ACCEPT_SHARE * held["count"]:
+        return "accept"
+    if last and n < HOLD_SHARE * last["count"]:
+        return "hold"
+    return "accept"
+
+
+def _failed(mod, ctx: Context, kind: str, text: str, entry: dict | None = None) -> dict:
+    e = dict(entry or {"source_id": mod.SOURCE_ID, "state": mod.STATE})
+    e["failure"] = {"at": ctx.read_at, "kind": kind, "text": text}
+    e["last_run"] = {"at": ctx.read_at, "outcome": "failed", "requests": ctx.meter.requests, "bytes": ctx.meter.bytes}
+    e["saved"] = False
+    return e
+
+
+def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
+    """Read one source and apply the rule; returns the source's index entry. The new generation (every file and the
+    index) is written whole or not at all; state that cannot be read whole stops the source and saves nothing."""
+    sid = mod.SOURCE_ID
+    good, heldname = f"{sid}.json", f"{sid}.held.json"
+    try:
+        index, docs = load_generation(state_dir)
+    except StateError as e:
+        return _failed(mod, ctx, e.kind, error_detail(e), {"source_id": sid, "state": mod.STATE})
+    kept = copy.deepcopy(index.get(sid)) or {"source_id": sid, "state": mod.STATE, "last_good": None, "held": None}
+    entry = dict(index.get(sid) or {})
+    last, held = docs.get(good), docs.get(heldname)
+    outcome, failure, this_read = None, None, {}
+    try:
+        probed = mod.probe(ctx) or {}
+        upd = probed.get("source_updated")
+        if (upd and last and not held and last.get("source_updated") == upd
+                and last.get("version") == mod.VERSION):
+            outcome = "unchanged"
+        else:
+            res = mod.read(ctx, probed)
+            records = check_records(res.records)
+            doc = _doc(sid, ctx, res, records, mod.VERSION)
+            verdict = judge(last, held, len(records))
+            if verdict == "hold":
+                docs[heldname] = doc
+                outcome = "held"
+            else:
+                if last:
+                    gone = sorted({r["operation_id"] for r in last["operations"]} - {r["operation_id"] for r in records})
+                    if gone:
+                        entry["left"] = ((entry.get("left") or []) + [
+                            {"date": ctx.read_at[:10], "count": len(gone), "operation_ids": gone}])[-LEFT_KEEP:]
+                docs[good] = doc
+                docs.pop(heldname, None)
+                outcome = ("accepted_after_hold" if held and abs(len(records) - held["count"])
+                           <= ACCEPT_SHARE * held["count"] else "accepted")
+                entry["dropped"], entry["notes"], entry["withheld_keys"] = res.dropped, res.notes, res.withheld
+            this_read = {"rows_read": res.rows_read, "stated_count": res.stated_count, "count": len(records),
+                         "dropped": res.dropped, "notes": res.notes, "withheld_keys": res.withheld}
+    except ReadError as e:
+        failure = {"at": ctx.read_at, "kind": e.kind, "text": error_detail(e)}
+    except Exception:      # a reader's own fault: a fixed category, never the exception's text; the last good stays
+        failure = {"at": ctx.read_at, "kind": "error", "text": "the reader stopped on an unexpected error"}
+    if failure:
+        outcome = "failed"
+        try:
+            from http_fallback import take_barriers
+            notes = take_barriers(sid)
+        except Exception:
+            notes = []
+        if notes:
+            failure["barrier"] = "; ".join(notes)[:300]
+    entry.update(source_id=sid, state=mod.STATE, last_good=_summary(docs.get(good)),
+                 held=_summary(docs.get(heldname), ("read_at", "count")), failure=failure,
+                 last_run={"at": ctx.read_at, "outcome": outcome, **this_read, "requests": ctx.meter.requests,
+                           "bytes": ctx.meter.bytes})
+    index[sid] = entry
+    try:
+        commit_generation(state_dir, dict(sorted(index.items())), docs)
+    except StateError as e:
+        return _failed(mod, ctx, e.kind, error_detail(e), kept)      # the generation that was kept, not this one
+    return {**entry, "saved": True}
+
+
+def log_line(entry: dict) -> str:
+    """One line a source: counts and keys only."""
+    lg, h, f, r = entry.get("last_good") or {}, entry.get("held"), entry.get("failure"), entry["last_run"]
+    parts = [f"{entry['source_id']}: {r['outcome']}"]
+    if "rows_read" in r:
+        parts.append(f"rows read {r['rows_read']} of {r['stated_count']} stated (count check passed), "
+                     f"operations {r['count']}")
+        for k in ("dropped", "notes"):
+            if r.get(k):
+                parts.append(f"{k} " + ", ".join(f"{a} {b}" for a, b in sorted(r[k].items())))
+        if r.get("withheld_keys"):
+            parts.append("keys withheld (rows disagree) " + ", ".join(r["withheld_keys"]))
+    parts.append(f"last good {lg.get('count')} read {lg.get('read_at')}" if lg else "no last good read")
+    parts.append(f"held {h['count']} read {h['read_at']}" if h else "nothing held")
+    parts.append(f"failure {f['kind']}" if f else "no failure")
+    if entry.get("saved") is False:
+        parts.append("state not saved")
+    parts.append(f"requests {r['requests']}, bytes {r['bytes']}")
+    return "; ".join(parts)
+
+
+def load(name: str):
+    import importlib
+    if name not in READERS:
+        raise SystemExit("no such reader")
+    return importlib.import_module(f"operations.{name}")
+
+
+def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=time.sleep) -> int:
+    """Every reader (or one, by module or source id), one after the other. Exit 1 when any failed."""
+    mods = [load(n) for n in READERS]
+    if only:
+        mods = [m for m in mods if only in (m.SOURCE_ID, m.__name__.rsplit(".", 1)[1])]
+        if not mods:
+            print("no such source")
+            return 2
+    bad = 0
+    for m in mods:
+        ctx = Context(source_id=m.SOURCE_ID, read_at=now_iso(), meter=Meter(), get=get, sleep=sleep)
+        entry = run_source(m, ctx, state_dir)
+        print(log_line(entry), flush=True)
+        bad += entry["failure"] is not None
+    return 1 if bad else 0
+
+
+# ------------------------------------------------------------------ the R2 archive
+
+def pack(out: Path, root: Path = ROOT) -> int:
+    """Pack the state when it is a whole, valid generation; else pack nothing (exit 1)."""
+    state = root / "data/build/operations"
+    try:
+        index, docs = load_generation(state)
+    except StateError as e:
+        print(f"not packed: {error_detail(e)}")
+        return 1
+    if not index or not docs:
+        print("not packed: no source has a read to keep")
+        return 1
+    with tarfile.open(out, "w:gz") as t:
+        for name in ["index.json", *sorted(docs)]:
+            t.add(state / name, arcname=f"data/build/operations/{name}", recursive=False)
+    print(f"packed {len(docs) + 1} operations state files")
+    return 0
+
+
+def member_problem(m: tarfile.TarInfo) -> str | None:
+    name = m.name.rstrip("/")
+    if m.isdir():
+        return None if name in STATE_DIRS else "a directory outside the operations state"
+    if not m.isfile():
+        return "not a regular file"
+    if not STATE_MEMBER.fullmatch(name):
+        return "a file outside the operations state"
+    if m.size > MEMBER_MAX:
+        return "a file over the size limit"
+    return None
+
+
+def restore(src: Path, root: Path = ROOT) -> int:
+    """Restore the archive under root only when every member is an operations state file and together they are a
+    whole, valid generation (an index and the files it names); else restore nothing."""
+    try:
+        raw = gzip.decompress(src.read_bytes())          # the whole stream: a file cut short is refused here
+    except (OSError, EOFError, gzip.BadGzipFile):
+        print("not restored: the archive could not be read whole")
+        return 1
+    try:
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
+            ms = t.getmembers()
+            bad = [why for m in ms if (why := member_problem(m))]
+            if bad:
+                print(f"not restored: {len(bad)} members refused ({', '.join(sorted(set(bad)))})")
+                return 1
+            files = {}
+            for m in ms:
+                if m.isfile():
+                    f = t.extractfile(m)
+                    files[m.name.rsplit("/", 1)[1]] = _parse(f.read() if f else b"")
+    except (OSError, tarfile.TarError, EOFError):
+        print("not restored: the archive could not be read")
+        return 1
+    except StateError as e:
+        print(f"not restored: {error_detail(e)}")
+        return 1
+    if "index.json" not in files:
+        print("not restored: the archive holds no index")
+        return 1
+    index = files.pop("index.json")
+    if not isinstance(index, dict) or not index or not files:
+        print("not restored: the archive holds no source")
+        return 1
+    try:
+        validate_generation(index, files)
+        commit_generation(root / "data/build/operations", index, files)
+    except StateError as e:
+        print(f"not restored: {error_detail(e)}")
+        return 1
+    print(f"restored {len(files) + 1} operations state files")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="operations.base")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--source", default="")
+    for name in ("pack", "restore"):
+        sub.add_parser(name).add_argument("file", type=Path)
+    a = ap.parse_args(argv)
+    if a.cmd == "run":
+        return run(a.source.strip() or None)
+    return pack(a.file) if a.cmd == "pack" else restore(a.file)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

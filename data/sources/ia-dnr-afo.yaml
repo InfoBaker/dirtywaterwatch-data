@@ -1,0 +1,27 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ia-dnr-afo"
+name: "Iowa DNR Animal Feeding Operations database: facilities"
+url: "https://programs.iowadnr.gov/geospatial/rest/services/Agriculture/AnimalFeedingOperations/MapServer/3"
+homepage: "https://programs.iowadnr.gov/maps/afo/"
+kind: "arcgis"
+level: "state"
+description: "The Iowa Department of Natural Resources keeps a database of the state's animal feeding operations. Each row is one facility with its name, location address, county, operation type, status, animal units, head counts by kind of animal, construction and federal discharge permit flags, and a map point. The list does not record releases. The map layer gives no data date; it is read each week."
+# Read by pipeline/operations/ia_dnr_afo.py in the weekly operations run (.github/workflows/operations.yml), not by
+#   the hourly refresh; nothing on the site reads it yet.
+# Measured 2026-12-22: the layer's count 14,317 rows; 14,271 operations after 25 livestock truck washes and 7 rows
+#   DNR marks not for public view are left out and 14 facility ids listed twice are folded; 12,760 Active, 1,511
+#   Inactive. A run is 9 requests and about 15.7 MB. The layer's pages are ordered by uniqueID, its object-id field.
+# Left out of every record: DNR field office, legislative districts, PLSS, HUC, plan flags, the staff member who
+#   placed the point and staff comments on it (module docstring).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Iowa Department of Natural Resources"
+enabled: true
+role: "permits"
+event_types: []
+states: ["IA"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request; each row links DNR's facility page."
+machine_readable: true
+legal_basis: "567 IAC chapter 65 (animal feeding operations)"
+checked: "2026-12-22"

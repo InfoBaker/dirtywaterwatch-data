@@ -1,0 +1,27 @@
+{
+ "note": "Synthetic records in two shapes later readers need, checked by operations.schema only: one agency id with several sites (an agency-interest id shared by two feedlot sites, each keyed by its own site id) and a permitted feature point with a receiving water. Every value is invented.",
+ "one_agency_id_several_sites": [
+  {"source_key": "99001-AREA0000000001", "name_as_written": "Example Feedlot", "address_as_written": "100 Example Road",
+   "address_basis": "location", "town_as_written": "Exampletown", "county_as_written": "Example", "lat": 45.1, "lon": -94.2,
+   "point_basis": "site", "point_words": "General Location", "point_method_as_written": "Digitized from photo",
+   "animals_as_written": [{"label": "Head", "kind": "Dairy cattle", "count": 400}], "animal_units_as_written": 560,
+   "status_as_written": "active", "link_ids": {"mn_ai_id": "99001"},
+   "norm": {"family": "cattle", "status": "in_force", "class_as_listed": null}},
+  {"source_key": "99001-AREA0000000002", "name_as_written": "Example Feedlot", "address_as_written": "120 Example Road",
+   "address_basis": "location", "town_as_written": "Exampletown", "county_as_written": "Example", "lat": 45.12, "lon": -94.22,
+   "point_basis": "address_match", "point_words": "General Location", "point_method_as_written": "Address matching",
+   "animals_as_written": [{"label": "Head", "kind": "Finishing swine", "count": 2400}], "animal_units_as_written": 720,
+   "status_as_written": "active", "link_ids": {"mn_ai_id": "99001"},
+   "norm": {"family": "swine", "status": "in_force", "class_as_listed": "CAFO"}}
+ ],
+ "feature_point_with_receiving_water": [
+  {"source_key": "MOG010999", "name_as_written": "Example Hog Farm", "address_as_written": "1 Example Lane",
+   "address_basis": "location", "town_as_written": "Exampleville", "county_as_written": "Example", "lat": 38.5, "lon": -92.5,
+   "point_basis": "feature", "point_words": "Outfall Pipe", "type_as_written": "Class IC",
+   "animals_as_written": [{"label": "SW_OVR_55", "kind": "SW_OVR_55", "count": 5000}],
+   "permits": [{"number": "MOG010999", "kind_as_written": "GPCF", "status_as_written": "Effective",
+                "dates_as_written": {"Issued": "2024-01-01", "Expires": "2029-01-01"}}],
+   "status_as_written": "Effective", "receiving_water_as_written": "Tributary to Example Creek",
+   "norm": {"family": "swine", "status": "in_force", "class_as_listed": "Class IC"}}
+ ]
+}

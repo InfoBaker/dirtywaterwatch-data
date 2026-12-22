@@ -1,0 +1,16 @@
+{
+ "success": true,
+ "result": {
+  "id": "449407ec-22a5-412b-b934-2cc01481bb06",
+  "title": "Surface Water - Water Quality Regulated Facility Information",
+  "resources": [
+   {
+    "id": "c16335af-f2dc-41e6-a429-f19edba5b957",
+    "name": "Confined Animal Facilities Regulated by the Water Boards",
+    "format": "CSV",
+    "url": "https://publish.data.ca.gov/dataset/449407ec-22a5-412b-b934-2cc01481bb06/resource/c16335af-f2dc-41e6-a429-f19edba5b957/download/reg_meas_export_cafo_2026-12-15.csv",
+    "last_modified": "2026-12-16T00:55:21.305199"
+   }
+  ]
+ }
+}
