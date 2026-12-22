@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+import common
 from ingest import pa_dcnr as D
 
 AT = '2026-11-28T18:00:00Z'
@@ -32,6 +33,9 @@ def run(tmp_path, fetch, monkeypatch, workers, name='events.json', previous=None
         path.write_bytes(previous)
     monkeypatch.setattr(D, 'fetch', fetch)
     monkeypatch.setattr(D, 'now_iso', lambda: AT)
+    # The write stamps the saved file, and a carried notice's unread gap, with the time of the write: hold that
+    # clock too, or two reads a second apart differ in it.
+    monkeypatch.setattr(common, 'now_iso', lambda: AT)
     code = D.run(PARKS, BEACHES, path=path, pause=0, workers=workers)
     return code, json.loads(path.read_text())
 
