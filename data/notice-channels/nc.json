@@ -5829,13 +5829,14 @@
    "monitored": true,
    "unmonitored_reason": null,
    "publishes": "notices",
-   "note": "DEQ press releases, including the Division of Marine Fisheries' coastal swimming advisories issued and lifted (sound-side and ocean sites). Voluntary. (research/nc/report.md §2.5)",
-   "checked": "2026-11-04",
+   "note": "We read DEQ's press release list each hour. Each release about an animal waste spill from a farm becomes one record per event, with the department's later notices of violation, penalties and advisory changes listed under it. The list also carries the Division of Marine Fisheries' coastal swimming advisories, which we read from the division's station map.",
+   "checked": "2026-12-21",
    "records": false,
-   "every_hours": 24,
+   "every_hours": 1,
    "noun": "News page",
    "sources": [
-    "nc-rwq-advisories"
+    "nc-rwq-advisories",
+    "nc-deq-press-releases-animal-waste"
    ],
    "barrier": null
   },

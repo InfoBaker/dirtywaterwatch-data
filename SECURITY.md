@@ -10,8 +10,8 @@ we confirm.
 ## What this repository holds
 
 - The pipeline that collects public records of sewage discharges, beach advisories and algal bloom advisories,
-  with the states' water quality assessments, and the registries behind them: outfalls, operators, water bodies,
-  public-notice channels and reporting rules.
+  reports of farm waste releases from the states that post them, the states' water quality assessments, and the
+  registries behind them: outfalls, operators, water bodies, public-notice channels and reporting rules.
 - Public records only. Each record carries its source, the source's own times and our fetch time.
 - No secrets. Credentials live in the repository's encrypted settings and are given only to the workflow steps
   that use them. Workflow logs leave out account details, keys and the query strings of addresses.

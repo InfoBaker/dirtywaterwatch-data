@@ -452,6 +452,17 @@ def _also_categories(ev) -> dict:
     return {"also_categories": [c for c in also if c in CATEGORIES]} if isinstance(also, list) and also else {}
 
 
+def counted_categories(x: dict) -> list[str]:
+    """The categories an interval or reason counts under on its water: its own, and each second category of its record
+    (also_categories) that stands above its own in the precedence, so a KDHE advisory after a feeding-operation
+    release (beach, also farm) takes the farm headline and hour letter. A second category below its own (Wisconsin's
+    beach advisory that also names algae) changes nothing: the record's own category already heads it."""
+    own = x.get("category") or "sewage"
+    st = x.get("color") or x.get("status")
+    return [own] + [c for c in x.get("also_categories") or []
+                    if c != own and c in CATEGORIES and precedence(c, st) < precedence(own, st)]
+
+
 def category_of(event_type) -> str:
     """sewage (cso, sso, bypass, blended, plant_bypass, unknown, annual totals, the rain-likely caution), farm (farm
     waste releases), beach (beach advisories and closures, shellfish closures, rainfall advisories) or bloom (algal
@@ -4230,7 +4241,8 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
                      "raw": {**raw, "_advisory_observed": {}, "_last_seen_in_source": period["start"],
                              "ended_at_precision": "poll"}}
             earlier.extend(event_intervals(prior, state, now, water, rules))
-    if raw.get("_advisory_from") and ev.get("status") == "advisory_active":
+    farm_advice = ev.get("event_type") in FARM_TYPES and ev.get("status") in ("advisory_active", "advisory_lifted")
+    if raw.get("_advisory_from") and (ev.get("status") == "advisory_active" or farm_advice):
         # an authority's window that begins after the report (the Metropolitan Council's signs first given in a later
         # update, ingest/mn_mces_spill_notices.py): the advisory runs from its own day, never backdated to the report;
         # before it the record's own clock (raw._before_advisory: its status and end without the advisory). Keyed on
@@ -4247,7 +4259,14 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
                 prior_raw["ended_at_precision"] = before["ended_at_precision"]
             prior = {**ev, "status": before.get("status") or "unknown", "ended_at": before.get("ended_at"),
                      "advice_window_hours": None, "advice_window_basis": None, "raw": prior_raw}
-            earlier.extend(_event_intervals(prior, state, now, water, rules))
+            before_advice = _event_intervals(prior, state, now, water, rules)
+            if farm_advice:
+                # a farm release whose authority advised later (ingest/nc_deq_press_releases.py): the release's own
+                # clock runs only until the advice opens, and the advice from its own day (raw._advisory_from)
+                before_advice = [dict(iv, end=adv_from if iv["end"] is None or iv["end"] > adv_from else iv["end"])
+                                 for iv in before_advice if iv["start"] < adv_from]
+                ev = {**ev, "published_at": raw["_advisory_from"]}
+            earlier.extend(before_advice)
             ev = {**ev, "started_at": None, "reported_at": raw["_advisory_from"]}
     out = _event_intervals(ev, state, now, water, rules)
     why = end_not_credible(ev, now, rules) if out and ev.get("ended_at") else None
@@ -4377,7 +4396,11 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
         # keeps its own clock (aged out on its confirmations) and the release's windows follow whatever outlasts it
         advice = {**ev, "_farm_advice_part": True, **({"ended_at": None} if st == "advisory_active" else {})}
         out = _event_intervals(advice, state, now, water, rules)
-        return out + farm_after_advice(ev, out, end, red, yellow)
+        after = farm_after_advice(ev, out, end, red, yellow)
+        if st == "advisory_lifted":
+            # the authority lifted its own advice: its own stated window after the lift stands, no caution of ours
+            after = [iv for iv in after if iv["rule"] != "caution"]
+        return out + after
     if et in ADVISORY_TYPES or st in ("advisory_active", "advisory_lifted"):
         rule = "rain_advisory" if et == "rain_advisory" else "advisory_active"
         red = {"rule": "red.authority_advisory", "hours": None, "clock": None, "source": ev.get("source_url"),
@@ -4768,7 +4791,8 @@ def paint(ivs: list[dict], h0: datetime, h_end: datetime, n_hours: int) -> str:
     monthly mark m; else g. Farm, beach and bloom hours are letters of their own."""
     by = defaultdict(list)
     for iv in ivs:
-        by[iv.get("category") or "sewage"].append(iv)
+        for c in counted_categories(iv):
+            by[c].append(iv)
     sew = _paint(by["sewage"], h0, h_end, n_hours)
     if not by["farm"] and not by["beach"] and not by["bloom"]:
         return sew
@@ -5752,9 +5776,9 @@ def whole_fill(ivs: list[dict], now: datetime, h0: datetime, monthly: list | Non
         color = "monthly"
     by_cat = {c: "grey" for c in CATEGORIES}
     for iv in active:
-        c = iv.get("category") or "sewage"
-        if RANK[iv["color"]] > RANK[by_cat[c]]:
-            by_cat[c] = iv["color"]
+        for c in counted_categories(iv):
+            if RANK[iv["color"]] > RANK[by_cat[c]]:
+                by_cat[c] = iv["color"]
     if marks and RANK[by_cat["sewage"]] < RANK["monthly"]:
         by_cat["sewage"] = "monthly"
     head = min(CATEGORIES, key=lambda c: (precedence(c, by_cat[c]), CATEGORIES.index(c)))
@@ -6999,6 +7023,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                             # why a stretch is not traced (kept for any interval that carries it)
                             **({"stretch_fallback": iv["stretch_fallback"]} if iv.get("stretch_fallback") else {}),
                             "reach": iv.get("reach"), "category": iv.get("category") or "sewage",
+                            **({"also_categories": iv["also_categories"]} if iv.get("also_categories") else {}),
                             # the stretch is drawn from an outlet the report does not name (PERMIT_OUTLET_BASES)
                             **({"reach_basis": iv["reach_basis"]} if iv.get("reach_basis") else {}),
                             "ended_at": iv["ended_at"],
@@ -7028,7 +7053,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                                                      "npdes_permit", "outfall_id")}, "monthly_label": m["label"]})
         # the status card: every reason that sets a colour first, sewage before beach before bloom (the headline is
         # the strongest sewage status), strictest and newest first within each (docs/plan.md §2.z)
-        reasons.sort(key=lambda r: precedence(r.get("category"), r["status"]))
+        reasons.sort(key=lambda r: min(precedence(c, r["status"]) for c in counted_categories(r)))
         # several operators' rain cautions on one water: the strongest basis first (an operator's own amount, then a
         # state's trigger, then this site's default) in the places those reasons already hold, so reasons[0], the
         # reason_short, the overlay's rain_trigger_basis and the page's first line read as the water's rain context
@@ -7040,9 +7065,9 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                 reasons[i] = r
         by_cat = {c: "grey" for c in CATEGORIES}
         for r in reasons:
-            c = r.get("category") or "sewage"
-            if RANK[r["status"]] > RANK[by_cat[c]]:
-                by_cat[c] = r["status"]
+            for c in counted_categories(r):
+                if RANK[r["status"]] > RANK[by_cat[c]]:
+                    by_cat[c] = r["status"]
         head = min(CATEGORIES, key=lambda c: (precedence(c, by_cat[c]), CATEGORIES.index(c)))
         # newest first; a start in the future as published is never the latest report: listed last
         # (ties in event-id order: from the set alone their order changed with Python's hash seed, run to run)

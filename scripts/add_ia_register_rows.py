@@ -68,6 +68,15 @@ AGENCY = [
      "barrier_review": "a search form with posted queries; its wastewater rows were not assessed against the bypass reports",
      "note": ("FOCOMP's spill search (https://programs.iowadnr.gov/focomp/Search/Spills) lists reported spills by "
               "material and medium; not read (the bypass reports cover the municipal systems).")},
+    {"id": "ia-dnr-fish-kill-database", "agency": "Iowa Department of Natural Resources",
+     "name": "Iowa DNR (Fish Kill Database)", "channel_kind": "state_alert_page",
+     "urls": ["https://programs.iowadnr.gov/fishkill/"], "method": "json", "legal_basis": None,
+     "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": "ia-dnr-fish-kills-animal-waste", "publishes": "documents", "noun": "Fish kill records",
+     "checked": "2026-12-21", "sources": ["ia-dnr-fish-kills-animal-waste"],
+     "note": ("DNR's record of each fish kill its staff investigated, with the day, the water, the county, the cause "
+              "and the number of fish killed. We read the list each day and publish the kills DNR attributes to "
+              "animal waste since 2000. DNR enters a kill weeks to months after it happens.")},
     {"id": "ia-aquia-beaches", "agency": "Iowa Department of Natural Resources",
      "name": "Iowa DNR (AQuIA beach monitoring)", "channel_kind": "state_alert_page",
      "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary", "monitored": False,

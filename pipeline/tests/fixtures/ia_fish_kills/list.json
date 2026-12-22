@@ -1,0 +1,599 @@
+{
+ "total": 18,
+ "rows": [
+  {
+   "fo": 1,
+   "impactedSegs": [
+    {
+     "id": 447,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/447",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/447"
+    }
+   ],
+   "id": 1084,
+   "date": "2026-10-07T12:00:00",
+   "originWaterbody": "Hecker Creek",
+   "county": "Allamakee",
+   "wbType": "River/Stream",
+   "cause": "Ammonia/Fertilizer",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": null,
+   "magnitude": {
+    "magnitudeID": 5,
+    "magnitudeDesc": "10,001 - 25,000",
+    "estFishKilled": 24860
+   },
+   "lat": 43.0945,
+   "lon": -91.579,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1084"
+  },
+  {
+   "fo": 2,
+   "impactedSegs": [],
+   "id": 1077,
+   "date": "2025-11-23T12:00:00",
+   "originWaterbody": "Drainage Ditch 2",
+   "county": "Franklin",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Pumping Incident",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Hogs",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 5,
+    "magnitudeDesc": "10,001 - 25,000",
+    "estFishKilled": 10193
+   },
+   "lat": 42.58113,
+   "lon": -93.38585,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1077"
+  },
+  {
+   "fo": 6,
+   "impactedSegs": [
+    {
+     "id": 6232,
+     "isOriginSeg": false,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6232",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6232"
+    }
+   ],
+   "id": 1078,
+   "date": "2025-10-17T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Otter Creek and Otter Creek",
+   "county": "Louisa",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Spill",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Hogs",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 2,
+    "magnitudeDesc": "101 - 1000",
+    "estFishKilled": 933
+   },
+   "lat": 41.1548,
+   "lon": -91.3094,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1078"
+  },
+  {
+   "fo": 1,
+   "impactedSegs": [
+    {
+     "id": 272,
+     "isOriginSeg": false,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/272",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/272"
+    },
+    {
+     "id": 6600,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6600",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6600"
+    }
+   ],
+   "id": 1070,
+   "date": "2025-03-10T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Dry Run and Dry Run Creek",
+   "county": "Winneshiek",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Unknown/Unspecified",
+    "animal": "Unknown/Unspecified",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 8,
+    "magnitudeDesc": "100,001 - 500,000",
+    "estFishKilled": 126469
+   },
+   "lat": 43.24915,
+   "lon": -91.92654,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1070"
+  },
+  {
+   "fo": 3,
+   "impactedSegs": [
+    {
+     "id": 6247,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6247",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6247"
+    }
+   ],
+   "id": 1056,
+   "date": "2024-07-18T12:00:00",
+   "originWaterbody": "Mud Creek",
+   "county": "O'Brien",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Cattle (Dairy)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 8,
+    "magnitudeDesc": "100,001 - 500,000",
+    "estFishKilled": 107373
+   },
+   "lat": 42.98844,
+   "lon": -95.77187,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1056"
+  },
+  {
+   "fo": 1,
+   "impactedSegs": [
+    {
+     "id": 3049,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/3049",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/3049"
+    }
+   ],
+   "id": 1048,
+   "date": "2023-10-22T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Little Volga River",
+   "county": "Fayette",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Pumping Incident",
+   "awEvent": {
+    "source": "Confinement",
+    "animal": "Unknown/Unspecified",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 5,
+    "magnitudeDesc": "10,001 - 25,000",
+    "estFishKilled": 15501
+   },
+   "lat": 42.77215,
+   "lon": -91.87108,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1048"
+  },
+  {
+   "fo": 3,
+   "impactedSegs": [
+    {
+     "id": 1562,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/1562",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/1562"
+    }
+   ],
+   "id": 1023,
+   "date": "2022-03-15T12:00:00",
+   "originWaterbody": "Deep Creek",
+   "county": "Plymouth",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Discharge",
+   "awEvent": {
+    "source": "Confinement",
+    "animal": "Cattle (Dairy)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 2,
+    "magnitudeDesc": "101 - 1000",
+    "estFishKilled": null
+   },
+   "lat": 42.89535,
+   "lon": -95.90303,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1023"
+  },
+  {
+   "fo": 3,
+   "impactedSegs": [
+    {
+     "id": 1546,
+     "isOriginSeg": false,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/1546",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/1546"
+    },
+    {
+     "id": 6309,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6309",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6309"
+    }
+   ],
+   "id": 1021,
+   "date": "2021-04-14T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Mud Creek",
+   "county": "Lyon",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Pumping Incident",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Cattle (Dairy)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 7,
+    "magnitudeDesc": "50,001 - 100,000",
+    "estFishKilled": 96168
+   },
+   "lat": 43.47665,
+   "lon": -96.31194,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1021"
+  },
+  {
+   "fo": 2,
+   "impactedSegs": [
+    {
+     "id": 977,
+     "isOriginSeg": false,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/977",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/977"
+    },
+    {
+     "id": 1836,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/1836",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/1836"
+    }
+   ],
+   "id": 1008,
+   "date": "2021-04-14T12:00:00",
+   "originWaterbody": "Lotts Creek",
+   "county": "Kossuth",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Pumping Incident",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Hogs",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 6,
+    "magnitudeDesc": "25,001 - 50,000",
+    "estFishKilled": 35004
+   },
+   "lat": 42.99465,
+   "lon": -94.4153,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1008"
+  },
+  {
+   "fo": 3,
+   "impactedSegs": [
+    {
+     "id": 3134,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/3134",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/3134"
+    }
+   ],
+   "id": 1022,
+   "date": "2021-04-13T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Whiskey Creek",
+   "county": "Plymouth",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Spill",
+   "awEvent": {
+    "source": "Unknown/Unspecified",
+    "animal": "Unknown/Unspecified",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 5,
+    "magnitudeDesc": "10,001 - 25,000",
+    "estFishKilled": 13159
+   },
+   "lat": 42.79308,
+   "lon": -95.8756,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/1022"
+  },
+  {
+   "fo": 2,
+   "impactedSegs": [
+    {
+     "id": 3076,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/3076",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/3076"
+    }
+   ],
+   "id": 993,
+   "date": "2020-04-23T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Little Cedar River",
+   "county": "Mitchell",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Pumping Incident",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Unknown/Unspecified",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 3,
+    "magnitudeDesc": "1001 - 5000",
+    "estFishKilled": 2375
+   },
+   "lat": 43.41174,
+   "lon": -92.73538,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/993"
+  },
+  {
+   "fo": 5,
+   "impactedSegs": [
+    {
+     "id": 3268,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/3268",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/3268"
+    }
+   ],
+   "id": 991,
+   "date": "2019-10-31T12:00:00",
+   "originWaterbody": "Wolf Creek",
+   "county": "Tama",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Unknown/Unspecified",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 0,
+    "magnitudeDesc": "Unknown/Unspecified",
+    "estFishKilled": null
+   },
+   "lat": 42.00722,
+   "lon": -92.42936,
+   "estLoc": true,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/991"
+  },
+  {
+   "fo": 5,
+   "impactedSegs": [
+    {
+     "id": 706,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/706",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/706"
+    }
+   ],
+   "id": 982,
+   "date": "2019-09-11T12:00:00",
+   "originWaterbody": "Little Bear Creek",
+   "county": "Poweshiek",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Confinement",
+    "animal": "Poultry",
+    "approxHead": 7500000
+   },
+   "magnitude": {
+    "magnitudeID": 1,
+    "magnitudeDesc": "1 - 100",
+    "estFishKilled": null
+   },
+   "lat": 41.71313,
+   "lon": -92.5835,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/982"
+  },
+  {
+   "fo": 1,
+   "impactedSegs": [
+    {
+     "id": 6612,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6612",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6612"
+    }
+   ],
+   "id": 970,
+   "date": "2019-03-25T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Little Maquoketa River",
+   "county": "Dubuque",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Land-Applied",
+    "animal": "Cattle (Dairy)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 2,
+    "magnitudeDesc": "101 - 1000",
+    "estFishKilled": 238
+   },
+   "lat": 42.47445,
+   "lon": -90.86421,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/970"
+  },
+  {
+   "fo": 1,
+   "impactedSegs": [
+    {
+     "id": 6601,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/6601",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/6601"
+    }
+   ],
+   "id": 873,
+   "date": "2013-12-03T12:00:00",
+   "originWaterbody": "Unnamed Tributary to Wapsipinicon River",
+   "county": "Linn",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Feedlot",
+    "animal": "Cattle (Dairy)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 3,
+    "magnitudeDesc": "1001 - 5000",
+    "estFishKilled": 1226
+   },
+   "lat": 42.16591,
+   "lon": -91.48471,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/873"
+  },
+  {
+   "fo": 2,
+   "impactedSegs": [
+    {
+     "id": 752,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/752",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/752"
+    }
+   ],
+   "id": 494,
+   "date": "2001-09-06T12:00:00",
+   "originWaterbody": "South Fork Iowa River",
+   "county": "Hamilton",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Discharge",
+   "awEvent": {
+    "source": "Confinement",
+    "animal": "Hogs",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 5,
+    "magnitudeDesc": "10,001 - 25,000",
+    "estFishKilled": 20761
+   },
+   "lat": 42.53083,
+   "lon": -93.61716,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/494"
+  },
+  {
+   "fo": 5,
+   "impactedSegs": [],
+   "id": 466,
+   "date": "2001-03-29T12:00:00",
+   "originWaterbody": "Pond",
+   "county": "Decatur",
+   "wbType": "Pond",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Runoff",
+   "awEvent": {
+    "source": "Feedlot",
+    "animal": "Cattle (Beef)",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 4,
+    "magnitudeDesc": "5001 - 10,000",
+    "estFishKilled": 5010
+   },
+   "lat": null,
+   "lon": null,
+   "estLoc": false,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/466"
+  },
+  {
+   "fo": 6,
+   "impactedSegs": [
+    {
+     "id": 83,
+     "isOriginSeg": true,
+     "html_url": "https://programs.iowadnr.gov/adbnet/segments/83",
+     "api_url": "https://programs.iowadnr.gov/adbnet/api/v1/segments/83"
+    }
+   ],
+   "id": 483,
+   "date": "1999-10-25T12:00:00",
+   "originWaterbody": "Pine Creek",
+   "county": "Muscatine",
+   "wbType": "River/Stream",
+   "cause": "Animal Waste",
+   "causeOrigin": "Anthropogenic",
+   "causeMode": "Spill",
+   "awEvent": {
+    "source": "Confinement",
+    "animal": "Hogs",
+    "approxHead": null
+   },
+   "magnitude": {
+    "magnitudeID": 4,
+    "magnitudeDesc": "5001 - 10,000",
+    "estFishKilled": 7547
+   },
+   "lat": 41.49658,
+   "lon": -90.92347,
+   "estLoc": true,
+   "html_url": "https://programs.iowadnr.gov/fishkill/events/483"
+  }
+ ]
+}

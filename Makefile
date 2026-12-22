@@ -37,7 +37,10 @@
 #                  North Carolina: nc_dwr_sso (DWR SSO layers, every Sanitary_Sewer_Overflows_since_Jan_<year>
 #                  layer found; `--backfill` once for September 2022 - December 2025), nc_rwq_advisories (DMF
 #                  coastal station status snapshot, advisory spells), nc_algal_blooms (DWR bloom reports;
-#                  `--backfill` once for the 2020 - March 2026 archive layer)
+#                  `--backfill` once for the 2020 - March 2026 archive layer) and nc_deq_press_releases (DEQ's press
+#                  releases about animal waste releases from farms: farm waste releases, one record per event; list
+#                  pages 0 and 1 each run and up to five release pages, the known releases since 2020 read once; state
+#                  data/build/nc-deq-press-releases-animal-waste-state.json)
 #                  Generic feeds (docs/generic-ingesters.md): every data/sources/<id>.yaml whose fetch block says
 #                  live: true runs as `python -m ingest.generic <id>`, sorted by id (a block's `after` first; a live
 #                  block whose module is still a feed is refused; --list problems print "!!"), after every module and before
@@ -165,10 +168,16 @@
 #                  into dated records; no backfill), oh_willard_cso (Willard's initial and supplemental CSO notices, one
 #                  record per overflow; no backfill), oh_fremont_cso and oh_avon_lake_cso (Fremont's and Avon Lake's
 #                  notice PDFs through oh_cso_pdf_notices: new PDFs only; no backfill), oh_epa_spills (Ohio EPA's spills layer, the human sewage, sewage
-#                  sludge and waste water rows: supplementary, day precision, no end) and oh_odh_beachguard (ODH BeachGuard's current bacteria and algal-bloom advisories)
+#                  sludge and waste water rows: supplementary, day precision, no end), oh_epa_spills_manure (Ohio EPA's spill cases with a manure product
+#                  in the same layers: farm waste releases, one record per case; layer 0 each run and layer 1 once a day, three
+#                  requests each; state data/build/oh-epa-spills-manure-state.json) and oh_odh_beachguard (ODH BeachGuard's
+#                  current bacteria and algal-bloom advisories)
 #                  Minnesota: mn_mces_spill_notices (the Metropolitan Council's spill pages: the day it responded, its signs as
 #                  its window), the generic ArcGIS block mn-wlssd-overflows (Resource Renew's overflow points; ingest/mn_transforms.py)
 #                  and echo_sewer_overflow_events (EPA's overflow tables, MN permits: the Bois Forte report)
+#                  and mn_mpca_incidents (MPCA's incident records from the Feedlots program or with manure: farm
+#                  waste releases; the incident workbook's Last-Modified once a day, the workbook when it changes;
+#                  event mn-mpca-incidents-farm; state data/build/mn-mpca-incidents-farm-state.json)
 #                  North Dakota: nd_deq_hab_listings (DEQ's bloom advisories and warnings PDF) and nd_deq_eir_legacy (DEQ's
 #                  incident archive 1975-2020, the sewage rows, re-read every 30 days); HazConnect is a bot wall (register)
 #                  Missouri: mo_kc_water_news (KC Water's overflow news posts through the site search's RSS feed; the
@@ -251,7 +260,12 @@
 #                  litter: farm waste releases; the spill search each run, then each new spill's page and each open
 #                  spill's again, 30 pages a run (33 requests) until its history is read, then also the pages
 #                  ia_dnr_focomp (run just before it) leaves unused;
-#                  state data/build/ia-dnr-focomp-spills-state.json), ia_waterloo_sso (the City of Waterloo's SSO and
+#                  state data/build/ia-dnr-focomp-spills-state.json), ia_fish_kills (DNR's Fish Kill Database: the kills
+#                  whose cause is animal waste, as farm waste releases; the list once a day, then each new or changed
+#                  event's page, 10 a run; a kill is the duplicate of the field office spill record with the same
+#                  county, days and water, so it sorts after ia_dnr_focomp_spills and reads that run's events file;
+#                  events ia-dnr-fish-kills-animal-waste; state data/build/ia-fish-kills-state.json),
+#                  ia_waterloo_sso (the City of Waterloo's SSO and
 #                  bypass notices) and ia_dnr_news (DNR's advisory-topic releases on municipal wastewater discharges)
 #                  Idaho: id_deq_cyanohab (DEQ's CyanoHAB Risk Data Table with DHW's advisory points: Health Advisory
 #                  as the authority's advisory, Watch and Alert as the site's caution; Pacific or Mountain time by

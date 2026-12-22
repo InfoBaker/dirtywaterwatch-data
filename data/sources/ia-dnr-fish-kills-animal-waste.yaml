@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [onsite_comments, place_words, page.place_words]}
+id: "ia-dnr-fish-kills-animal-waste"
+name: "Iowa DNR Fish Kill Database: fish kills caused by animal waste"
+url: "https://programs.iowadnr.gov/fishkill/api/v1/events?f=strict"
+homepage: "https://programs.iowadnr.gov/fishkill/"
+kind: "json"
+level: "state"
+# Read by ingest/ia_fish_kills.py: the list of every event DNR has investigated (one JSON answer, no paging) once a
+#   day, then the page of each new or changed animal-waste event (/fishkill/events/<id>): kill length, valuation,
+#   investigation expenses, the place in words, the onsite comments, whether the origin point is estimated, and the
+#   record's Created Date and Last Update.
+# Measured 2026-12-21: 1,035 events (595,192 bytes); 244 with cause Animal Waste, 1981-07-01 to 2025-11-23, 129 of
+#   them from 2000; per year 2023 1, 2024 1, 2025 3, 2026 none yet. Mode: Runoff 121, Discharge 36, Pumping Incident
+#   28, Spill 27, Unknown 28, Dam Breach/Failure 4. A point on 239 of 244, 23 of them marked estimated. Created Date
+#   minus the kill date, the 13 animal-waste kills from 2019 on: 5 to 534 days. The list's dates carry a noon that is a
+#   placeholder, never a time.
+# A kill is the duplicate of a field office spill record (ia-dnr-focomp-spills) with the same county, a start from two
+#   days before the kill to the kill's day, and the same water or, with the spill's Fish Kill box checked, a point
+#   within 1,000 m; exactly one spill record must qualify. There is no shared id.
+cadence: "the list once a day, at least 20 hours apart on an hourly run (1 request); each new or changed event's page, at most 10 a run; at most 11 requests a run"
+license: "none stated (public records)"
+attribution: "Iowa Department of Natural Resources, Fish Kill Database"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["IA"]
+access: ["json", "html"]
+access_detail: "Iowa DNR's Fish Kill Database holds the department's fish kill investigations, with no sign-in. Each record is one kill that DNR staff investigated: the day of the kill, the water where it began, the county, the cause, the source of the animal waste and the animal, the number of fish killed and a point when recorded. We publish the kills DNR attributes to animal waste since 2000. DNR enters a kill weeks to months after it happens."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-21"

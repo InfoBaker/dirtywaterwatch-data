@@ -1,10 +1,9 @@
 # DirtyWaterWatch data
 
-The data collection behind [dirtywaterwatch.org](https://dirtywaterwatch.org): reported discharges into public
-waters in the United States and the advisories that affect swimming and boating. It holds sewage discharge reports,
-beach advisories, algal bloom advisories and the states' Clean Water Act assessments (EPA ATTAINS), with the
-outfalls, operators, water bodies, public-notice channels and reporting rules behind them. Public waters. Public
-record.
+This collection supplies the data for [dirtywaterwatch.org](https://dirtywaterwatch.org). It holds reported sewage
+discharges and beach and algal bloom advisories in the United States, reports of farm waste releases from the
+states that post them, and the states' Clean Water Act assessments (EPA ATTAINS), with the outfalls, operators,
+water bodies, public-notice channels and reporting rules behind them. Public waters. Public record.
 
 This repository holds the pipeline and the registries. The site (pages, maps, charts) is built elsewhere from the
 files this pipeline publishes. Each record identifies what its source reported. Grey on the site means no current
@@ -23,6 +22,7 @@ on the site at `/reporting/`.
 | `data/outfalls-*.json` | the outfall registry: combined sewer outfalls (EPA's national inventory joined to state layers) and treatment-plant outfalls, each tied to its receiving water |
 | `data/waters-*.json`, `data/water-aliases.json` | the water records (openboatlaunch's national records plus NHD records for receiving waters it lacks) |
 | `data/rules.json` | the status rules by state, in public wording with their citations |
+| `data/farm-reporting-law.json` | each state's law on reporting a release of manure or other livestock waste, with its sources and the date checked |
 | `data/state-profiles.json`, `data/receiving-waters-national.json` | per-state readiness and the national receiving-water target list |
 | `research/<st>/` | per-state research: sources considered (used or not, with why), dischargers, the state profile |
 | `docs/source-checklist.*`, `docs/source-tally.md` | every source considered, and (generated each refresh) what is collected per state and what is not |

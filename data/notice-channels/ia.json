@@ -801,6 +801,32 @@
    "operator_id": null,
    "agency": "Iowa Department of Natural Resources",
    "permit": null,
+   "checked": "2026-12-21",
+   "id": "ia-dnr-fish-kill-database",
+   "name": "Iowa DNR (Fish Kill Database)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://programs.iowadnr.gov/fishkill/"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ia-dnr-fish-kills-animal-waste",
+   "publishes": "documents",
+   "noun": "Fish kill records",
+   "sources": [
+    "ia-dnr-fish-kills-animal-waste"
+   ],
+   "note": "DNR's record of each fish kill its staff investigated, with the day, the water, the county, the cause and the number of fish killed. We read the list each day and publish the kills DNR attributes to animal waste since 2000. DNR enters a kill weeks to months after it happens.",
+   "barrier": null
+  },
+  {
+   "state": "IA",
+   "operator_id": null,
+   "agency": "Iowa Department of Natural Resources",
+   "permit": null,
    "checked": "2026-11-14",
    "id": "ia-dnr-focomp-other-facilities",
    "name": "Iowa DNR field office records (minor municipal and other facilities)",
