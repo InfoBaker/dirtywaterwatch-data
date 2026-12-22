@@ -1,0 +1,58 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "tx-tceq-cafo"
+name: "Texas TCEQ concentrated animal feeding operation authorizations (Texas Open Data Portal)"
+url: "https://data.texas.gov/resource/6pm5-am5m.csv"
+homepage: "https://data.texas.gov/d/6pm5-am5m"
+kind: "csv"
+level: "state"
+description: "The Texas Commission on Environmental Quality publishes its active and pending water quality authorizations as two open data sets, updated daily: one of authorizations under its general permits, the concentrated animal feeding operation general permit among them, and one of individual permits. Each row is one authorization with the permit number, authorization type and status, the date coverage began, the site's regulated entity number, name, street address, city, county and map point. An authorization is listed as Active or Pending. The data sets give no animal kind or head count and do not record releases. Each carries the date of its last update."
+# Read by pipeline/operations/tx_tceq_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The two data sets: https://data.texas.gov/d/6pm5-am5m ("Texas Commission on Environmental
+#   Quality - Water Quality General Permits Active/Pending"; the rows whose permit number starts TXG92, the general
+#   permit its description names "TXG920000 - Concentrated Animal Feeding Operation") and
+#   https://data.texas.gov/d/7fq8-wig2 ("... Water Quality Individual Permits Active/Pending"; the rows of
+#   authorization type CAFO IP). rowsUpdatedAt of each is the change probe (2026-11-26T15:00:19Z and 15:00:22Z when
+#   read 2026-12-22); the later is the list's date.
+# Measured 2026-12-22: general 620 rows (ACTIVE 616, PENDING 4) of 483 permit numbers at 483 sites; individual 50 rows
+#   (ACTIVE 49, PENDING 1) at 50 sites; 2 sites in both; 531 operations (one per Regulated Entity Number), 529 with an
+#   authorization in force, 2 pending only. Every site has a point. A run is 6 requests and about 0.3 MB.
+# One record per site (rn, "Regulated Entity Number assigned by the TCEQ"): the general data set repeats an
+#   authorization once per permittee, and a site can hold an individual permit and a general authorization; each
+#   authorization is one permit line with its number, its Authorization Type as written, its status and its "Date
+#   Coverage Began". The record's status and its site fields come from an authorization in force where the site has
+#   one.
+# Status table (Authorization Status, "The current status of the authorization/permit number"): ACTIVE -> in force;
+#   PENDING -> not in force (an application not yet approved). Any other word stops the read. The data sets hold
+#   both words, so they are not declared a list of current permits alone.
+# Name: Site Name, "The name of the site or project as known by the public in the area where the site is located."
+#   The Permittee Name ("The Owner/Operator of a site who holds the authorization/permit number") is not kept.
+# Address: Site Address, "The primary street address where the facility/site is located." (the location, kept);
+#   town: Site City. In the general data set the descriptions of Site City and Site Address 2 are exchanged (Site City
+#   reads "The address where the site is located."); the headings and the values, city names, say which is the city.
+# Point: Latitude and Longitude; neither data set says what the point marks (point basis not stated). "0 indicates
+#   missing or unrecorded in this entry" (both data sets): such a pair is no point, listed, not mapped (none on
+#   2026-12-22).
+# Codes: "CAFO IP" (the individual data set's Authorization Type) is not spelled out by the data set and is kept as
+#   written (50 on 2026-12-22); the Program Code column is not read. Dates are written YYYY-MM-DD.
+# Record link: none. The data sets carry no address of a page for the site; the Regulated Entity Number and the
+#   permit numbers are kept as ids.
+# Left out of every record: the customer number and permittee name; the program code; the second address line (blank
+#   on every CAFO row); the state and ZIP codes; the location description; the nearest city, state and ZIP; the
+#   point column (the same pair); the computed region columns.
+# Not in these data sets: authorizations under 30 TAC chapter 321 that are not water quality permits, and operations
+#   with no authorization.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Texas Commission on Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the general data set names the "TXG920000 - Concentrated Animal Feeding Operation" general permit; the individual data set names "Concentrated Animal Feeding Operations (CAFO)".
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["TX"]
+access: ["api", "csv"]
+access_detail: "Two public Socrata data sets on the Texas Open Data Portal, no login; each set's feeding operation rows as CSV in one request."
+machine_readable: true
+legal_basis: "30 TAC chapter 321, subchapter B (concentrated animal feeding operations), TPDES general permit TXG920000, and 40 CFR 122.23"
+checked: "2026-12-22"

@@ -35,18 +35,21 @@ NY_LAYER = json.loads((FIX / "ny-cafo-layer.json").read_text())
 MD_BYTES = (FIX / "md-afo.csv").read_bytes()
 MD_ROWS = base.csv_rows(MD_BYTES)
 MD_VIEW = json.loads((FIX / "md-afo-view.json").read_text())
-# the three states' boxes (TIGER/Line extents widened by 0.05 degree), as schema.STATE_BOX is to hold them
-BOXES = {"IN": (-88.15, 37.72, -84.73, 41.81), "MD": (-79.54, 37.84, -75.00, 39.77),
-         "NY": (-79.81, 40.45, -71.81, 45.07)}
 
 
 @pytest.fixture(autouse=True)
-def _boxes_and_direct(monkeypatch):
-    for st, box in BOXES.items():
-        if st not in schema.STATE_BOX:
-            monkeypatch.setitem(schema.STATE_BOX, st, box)
+def _direct(monkeypatch):
     monkeypatch.delenv("WEBSHARE_API", raising=False)
     monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+
+
+@pytest.mark.parametrize("name", base.READERS)
+def test_every_reader_has_its_states_box_and_a_source_file(name):
+    mod = base.load(name)
+    assert mod.STATE in schema.STATE_BOX
+    w, s, e, n = schema.STATE_BOX[mod.STATE]
+    assert w < e and s < n
+    assert (SOURCES / f"{mod.SOURCE_ID}.yaml").is_file()
 
 
 def in_(rows=IN_ROWS):
@@ -146,18 +149,44 @@ def test_indiana_reads_every_row_with_what_is_left_out_counted():
                      "points outside the state's box": 1}
 
 
-def test_indiana_has_no_status_column_so_every_record_is_not_stated_on_a_list_of_current_operations():
+def test_indiana_has_no_status_column_so_every_record_is_not_stated_on_a_list_that_gives_no_status():
+    from export.operation_counts import is_drawn
+    from export.operations import gives_no_status, lists_only_current, no_status_kind
     recs = in_()[0]
     assert {(r["status_as_written"], r["norm"]["status"]) for r in recs.values()} == {(None, "not_stated")}
     reg = registry("in-idem-cfo")
-    assert reg["lists_only_current"] is True
-    # the proof is the agency's own sentence, in the present tense, quoted with its address and the date read
-    basis = reg["lists_only_current_basis"]
-    assert basis["url"] == "https://gisdata.in.gov/portal/sharing/rest/content/items/" \
-                           "3ee9d7dc77374fddaf8a01adc3c56d0a?f=json"
-    assert basis["read"] == "2026-12-22"
-    assert basis["quote"].startswith("This dataset consists of Confined Feeding Operations") \
-        and "that IDEM regulates" in basis["quote"]
+    assert reg["gives_no_status"] is True and gives_no_status(reg) and not lists_only_current(reg)
+    assert "lists_only_current" not in reg and "lists_only_current_basis" not in reg
+    assert no_status_kind(reg, "in-idem-cfo") == "no_status"
+    # what was read: the layer's description quoted with its address, no status column, the last edit, and IDEM's
+    # separate list of issued permits with the voided approvals the layer still lists
+    basis = reg["gives_no_status_basis"]
+    assert basis["read"] == "2026-12-22" and basis["status_column"] == "none" and basis["last_edit"] == "2026-04-19"
+    assert basis["layer_description"]["url"] == "https://gisdata.in.gov/portal/sharing/rest/content/items/" \
+                                                "3ee9d7dc77374fddaf8a01adc3c56d0a?f=json"
+    assert basis["layer_description"]["quote"].startswith("This dataset consists of Confined Feeding Operations") \
+        and "that IDEM regulates" in basis["layer_description"]["quote"]
+    issued = basis["issued_permits"]
+    assert issued["page"] == "https://www.in.gov/idem/cfo/resources/pending-and-issued-cfo-permits"
+    assert issued["file"].startswith("https://www.in.gov/") and issued["file"].split("?")[0].endswith(".xls")
+    assert issued["listed_sites_whose_latest_project_is_an_approval_voidance"] == 68
+    # every fixture operation with a point is drawn on this list
+    drawn = [k for k, r in recs.items() if is_drawn(r, set(), set(), {"in-idem-cfo"})]
+    assert sorted(drawn) == sorted(k for k, r in recs.items() if r["lat"] is not None) and len(drawn) == 8
+
+
+def test_indiana_names_that_differ_only_in_runs_of_blanks_are_one_operation():
+    rows = [dict(a, alternate_ai_name="Example  Split  Farm ") if a["objectid"] == 11 else a for a in IN_ROWS]
+    rows = [dict(a, alternate_ai_id="9010") if a["objectid"] == 11 else a for a in rows]
+    recs, dropped, notes, withheld = in_(rows)
+    assert "100010" in recs and withheld == [] and "rows of one site id that disagree" not in dropped
+    assert notes["rows folded into another row's operation"] == 2
+    # the name published is one row's as written, the same whichever order the layer returns the rows in
+    assert recs["100010"]["name_as_written"] in ("Example Split Farm", "Example  Split  Farm")
+    assert in_(list(reversed(rows)))[0]["100010"] == recs["100010"]
+    # a name that differs in a letter is still withheld
+    rows = [dict(a, alternate_ai_name="Example Split Farms") if a["objectid"] == 11 else a for a in IN_ROWS]
+    assert "100010" not in in_(rows)[0] and in_(rows)[3] == ["100010"]
 
 
 def test_indiana_text_is_the_sources_own_and_the_address_is_the_physical_one():
@@ -312,17 +341,19 @@ def test_new_york_reads_every_row_with_what_is_left_out_counted():
     assert notes == {"rows folded into another row's operation": 1, "points outside the state's box": 1}
 
 
-def test_new_york_has_no_status_column_and_no_current_only_declaration_so_every_record_is_listed_not_drawn():
+def test_new_york_has_no_status_column_so_every_record_with_a_point_is_drawn_on_a_list_that_gives_no_status():
     from export.operation_counts import is_drawn
-    from export.operations import lists_only_current
+    from export.operations import gives_no_status, lists_only_current, no_status_kind
     recs = ny()[0]
     assert {(r["status_as_written"], r["norm"]["status"]) for r in recs.values()} == {(None, "not_stated")}
     reg = registry("ny-dec-cafo")
     assert "lists_only_current" not in reg and "lists_only_current_basis" not in reg
-    assert not lists_only_current(reg)
-    current = {"ny-dec-cafo"} if lists_only_current(reg) else set()
-    assert recs and not any(is_drawn(r, set(), current) for r in recs.values())
-    assert any(r["lat"] is not None for r in recs.values())          # listed with a point, still not drawn
+    assert not lists_only_current(reg) and gives_no_status(reg) and reg["gives_no_status"] is True
+    assert no_status_kind(reg, "ny-dec-cafo") == "no_status"
+    no_status = {"ny-dec-cafo"} if gives_no_status(reg) else set()
+    assert not any(is_drawn(r, set(), set()) for r in recs.values())          # without the flag: listed only
+    drawn = [k for k, r in recs.items() if is_drawn(r, set(), set(), no_status)]
+    assert len(drawn) == 4 and sorted(drawn) == sorted(k for k, r in recs.items() if r["lat"] is not None)
     # DEC's sentence is a definition of the program, said so in the source file
     text = re.sub(r"\s*\n#\s*", " ", (SOURCES / "ny-dec-cafo.yaml").read_text())
     assert '"CAFOs are covered under the CAFO General Permit"' in text and "a definition of the program" in text
@@ -752,6 +783,7 @@ def test_every_source_file_that_declares_a_current_only_list_quotes_the_agencys_
     declared = []
     for path in sorted(SOURCES.glob("*.yaml")):
         reg = yaml.safe_load(path.read_text())
+        assert not (isinstance(reg, dict) and "lists_only_current" in reg and "gives_no_status" in reg), path.name
         if not isinstance(reg, dict) or "lists_only_current" not in reg:
             assert "lists_only_current_basis" not in (reg or {}), path.name
             continue
@@ -761,7 +793,7 @@ def test_every_source_file_that_declares_a_current_only_list_quotes_the_agencys_
         assert isinstance(basis, dict) and set(basis) == {"url", "read", "quote"}, path.name
         assert basis["url"].startswith("https://") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", basis["read"]), path.name
         assert isinstance(basis["quote"], str) and len(basis["quote"].split()) >= 8, path.name
-    assert declared == ["in-idem-cfo"]
+    assert declared == ["wa-wsda-dairies"]
 
 
 MACHINE = re.compile(r"\bMac\b|\brunner\b|\bproxy\b|http_fallback|\bmachine\b|\blaptop\b|"
@@ -859,8 +891,9 @@ def test_rows_of_one_key_naming_different_contacts_are_withheld_and_nothing_of_t
 
 def test_every_reader_of_the_second_wave_is_at_its_version():
     from operations import mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock
+    # Indiana 3: names that differ only in runs of blanks are one operation, so a withheld operation is published
     assert {m.SOURCE_ID: m.VERSION for m in (IN, MD, NY, mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock)} == {
-        "in-idem-cfo": 2, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
+        "in-idem-cfo": 3, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
         "sc-des-livestock": 3}
 
 
@@ -888,7 +921,7 @@ def test_indiana_an_older_version_on_an_unchanged_layer_date_reads_again(tmp_pat
     doc["version"] = 1
     (tmp_path / "in-idem-cfo.json").write_text(json.dumps(doc))
     e = run(IN, Layer(IN_ROWS, IN_LAYER, "objectid"), tmp_path, "2026-12-23T07:41:00Z")
-    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 2
+    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 3
 
 
 # ------------------------------------------------------------------ a saved read the record check now refuses

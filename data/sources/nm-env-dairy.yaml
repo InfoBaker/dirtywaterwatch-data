@@ -1,0 +1,46 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "nm-env-dairy"
+name: "New Mexico Environment Department dairy groundwater discharge permits"
+url: "https://mercator.env.nm.gov/server/rest/services/gwqb/dairies/FeatureServer/0"
+homepage: "https://www.env.nm.gov/gwqb/dairy/"
+kind: "arcgis"
+level: "state"
+description: "The New Mexico Environment Department's Ground Water Quality Bureau keeps a map layer of dairies with groundwater discharge permits; the bureau's service says dairies are considered to be agricultural ground water discharge permits. The list holds dairies only. Each row is one permit with its number, the facility's name, county, status and a map point. The layer gives no head counts. It does not record releases."
+# Read by pipeline/operations/nm_env_dairy.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (no editing information), so it is read whole each week.
+# Dairies only, in the agency's own words: the service gwqb/dairies describes itself in one sentence,
+#   "Dairies are considered to be agricultural ground water discharge permits."
+#   (https://mercator.env.nm.gov/server/rest/services/gwqb/dairies/FeatureServer?f=json, read 2026-12-22); the layer
+#   is named "Dairies" and every row's FACILITY_TYPE is "AGS-Dairy". Other feeding operations in New Mexico are not
+#   in it.
+# Measured 2026-12-22: the layer's count 262; 262 operations, one per permit, each with a point; active 153,
+#   terminated 92, ceased 7, withdrawn 5, DP Pending 1, In Closure 1, denied 1, and two "combined with" another
+#   permit. A run is 3 requests and about 60 KB.
+# Status table (STATUS): active -> in force; terminated, ceased, withdrawn, denied, DP Pending, In Closure -> not in
+#   force; "combined with" followed by another permit's name -> not in force, kept as written; any other word stops
+#   the read. The layer holds permits of every status, so it is not a list of current permits alone.
+# Point: LAT and LON as given; the layer does not say what the point marks (point basis not stated).
+# Name: FACILITY_NAME, the layer's only name column.
+# Address: none kept. ADDRESS and CITY carry no label beyond their names; the layer's description is blank and the
+#   bureau's dairy page (homepage above, read 2026-12-22) describes no column, so whose address they are is not
+#   stated. The county is kept as written; "No corresponding county" is the layer's word for none (null, counted).
+# Type: FACILITY_TYPE as written ("AGS-Dairy"); the bureau does not define the code (kept as written, counted).
+# Record link: none; the layer links no record of a permit (the DP number is kept in link_ids).
+# Left out of every record: ADDRESS and CITY (never asked for), the permitted wastewater discharge and its unit, the
+#   depth to groundwater and its unit, OBJECTID (module docstring). The layer carries no owner, contact, mailing
+#   address, telephone number or e-mail address.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "New Mexico Environment Department"
+# listed_as: the agency's own term for an entry of the list: the bureau names the layer "Dairies".
+listed_as: "dairy"
+enabled: true
+role: "permits"
+event_types: []
+states: ["NM"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "20.6.2 NMAC (ground and surface water protection) and 20.6.6 NMAC (dairy facilities)"
+checked: "2026-12-22"

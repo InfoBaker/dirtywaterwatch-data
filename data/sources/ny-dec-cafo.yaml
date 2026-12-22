@@ -11,17 +11,19 @@ description: "The New York State Department of Environmental Conservation keeps 
 #   each week. DEC's layers page gives "Annually. Last updated 10/2/2026." (read 2026-12-22).
 # Measured 2026-12-22: the layer's count 455; 455 operations, each with a point; FACILITY_SIZE Large 271, Medium 184.
 #   A run is 2 requests and about 150 KB.
-# Status table: the layer has no status column. Every record's status is not stated, and lists_only_current is not
-#   declared: DEC's DECinfo Locator Layers page (the homepage above, read 2026-12-22) describes the layer with
+# Status table: the layer has no status column. Every record's status is not stated, and gives_no_status is true:
+#   each operation with a point is drawn, and the site says the list gives no status. lists_only_current is not
+#   set: DEC's DECinfo Locator Layers page (the homepage above, read 2026-12-22) describes the layer with
 #   "CAFOs are covered under the CAFO General Permit" and the fields "Facility location, SPDES ID, farm size", a
 #   definition of the program that does not say the listed farms are covered now; the layer's own description is
-#   blank. Each operation is listed and none is drawn.
+#   blank.
 # Point: LAT and LON as given; DEC calls it the facility location and does not say what the point marks (point basis
 #   not stated).
 # Animals: none; the layer gives no animal type or count. The farm size is printed as DEC writes it.
 # Left out of every record: FM_REG (DEC's region number) and OBJECTID. The layer carries no owner, contact, mailing
 #   address, telephone number or e-mail address.
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+gives_no_status: true
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "New York State Department of Environmental Conservation"

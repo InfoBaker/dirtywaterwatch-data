@@ -26,7 +26,7 @@ FIX = Path(__file__).parent / "fixtures" / "operations"
 AT = "2026-12-22T07:41:00Z"
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 LIVE = {"operations": {"live_states": ["IA", "CA", "MT"]}}
-SOURCE_KEYS = {"source_id", "agency", "title", "listed_as", "data_date", "source_updated", "read_at", "probed_at", "last_good",
+SOURCE_KEYS = {"source_id", "agency", "title", "gives_no_status", "listed_as", "data_date", "source_updated", "read_at", "probed_at", "last_good",
                "held", "failure", "mapped", "mapped_reason"}
 REGISTRY = {"ia-dnr-afo": {"attribution": "Example Iowa Agency", "name": "Example Iowa list"},
             "ca-ciwqs-cafo": {"attribution": "Example California Agency", "name": "Example California list"},
@@ -156,7 +156,7 @@ def test_source_lines_from_the_registry_and_the_readers_index(tmp_path):
     result, out = run(tmp_path, fixture_records())
     src = read(out, "mt.json")["sources"][0]
     assert src == {"source_id": "mt-deq-cafo", "agency": "Example Montana Agency", "title": "Example Montana list",
-                   "listed_as": None, "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
+                   "gives_no_status": False, "listed_as": None, "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
                    "last_good": {"read_at": AT}, "held": None, "failure": None, "mapped": True, "mapped_reason": None}
 
 
@@ -305,6 +305,28 @@ def test_a_point_outside_the_states_box_keeps_its_own_cell_and_stays_out_of_the_
     ops = ops_of(out)
     assert ops["99962"]["detail_cell"] == "n41.0_w097.5" and ops["99962"]["drawn"] is True
     assert read(out, "index.json")["IA"]["box"] == [-93.25, 41.75, -93.25, 41.75]
+
+
+def test_a_saved_read_from_before_a_box_change_exports_with_the_mark_set_from_the_present_box(tmp_path):
+    outside = invented("99963", lat=44.5, lon=-93.25)           # north of today's box
+    inside = invented("99964", lat=41.75, lon=-93.25)
+    assert outside.pop("point_outside_box") is True             # saved without the mark under an earlier box
+    inside["point_outside_box"] = True                          # saved with it under an earlier box
+    result, out = run(tmp_path, ia_only(outside, inside), rules=IA_LIVE)
+    assert "ia-dnr-afo" not in dict(result["failures"])
+    ops = ops_of(out)
+    assert set(ops) == {"99963", "99964"} and read(out, "ia.json")["count"] == 2
+
+
+def test_a_saved_read_holding_each_data_sets_time_exports(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, ia_only(invented("99965")))
+    p = state / "ia-dnr-afo.json"
+    doc = json.loads(p.read_text())
+    doc["source_times"] = {"general": "2026-12-20T10:00:00Z", "individual": "2026-12-21T10:00:00Z"}
+    p.write_text(json.dumps(doc))
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
+    assert "ia-dnr-afo" not in dict(result["failures"]) and set(ops_of(out)) == {"99965"}
 
 
 # ------------------------------------------------------------------ order and version
@@ -705,21 +727,115 @@ def test_no_status_is_drawn_only_on_a_list_of_current_permits(tmp_path, flag, dr
     assert read(out, "index.json")["IA"]["count_drawn"] == 1 + drawn
 
 
-def test_only_the_lists_without_a_status_column_declare_current_permits_and_any_declaration_is_true_or_absent():
+def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declaration_is_true_or_absent():
     import yaml
-    declared = set()
+    current, no_status = set(), set()
     for name in base.READERS:
         sid = __import__(f"operations.{name}", fromlist=["SOURCE_ID"]).SOURCE_ID
         row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
+        assert not ("lists_only_current" in row and "gives_no_status" in row), sid
         if "lists_only_current" in row:
             assert row["lists_only_current"] is True, sid          # true or absent, never false or a word
             assert row["lists_only_current_basis"]["quote"], sid   # the agency's own sentence, quoted
-            declared.add(sid)
+            current.add(sid)
+        if "gives_no_status" in row:
+            assert row["gives_no_status"] is True, sid
+            no_status.add(sid)
+        assert OPS.no_status_kind(row, sid) == ("current" if sid in current else "no_status" if sid in no_status
+                                                else None)
         assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
-    # the one list whose agency says, in the present tense, that the operations it lists are regulated now; New
-    # York's layer gives no status either, and DEC's text does not say its farms are covered now, so it declares
-    # nothing and none of its operations is drawn
-    assert declared == {"in-idem-cfo"}
+    # New York's and Indiana's layers and North Carolina's list have no status column, and no agency says its list
+    # holds current permits only; Washington's layer says it holds every active dairy
+    assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo"}
+
+
+# ------------------------------------------------------------------ a list that gives no status
+
+def test_is_drawn_for_the_three_kinds_of_source():
+    from export.operation_counts import is_drawn
+    rec = {"source_id": "ia-dnr-afo", "lat": 42.0, "lon": -93.0, "norm": {"status": "not_stated"}}
+    assert is_drawn(rec) is False                                                  # a list with a status column
+    assert is_drawn(rec, set(), {"ia-dnr-afo"}) is True                            # a list of current permits
+    assert is_drawn(rec, set(), set(), {"ia-dnr-afo"}) is True                     # a list that gives no status
+    assert is_drawn(rec, {"ia-dnr-afo"}, set(), {"ia-dnr-afo"}) is False           # not mapped
+    assert is_drawn({**rec, "lat": None}, set(), set(), {"ia-dnr-afo"}) is False   # no point
+    assert is_drawn(rec, set(), set(), {"other-list"}) is False                    # another source's flag
+    for status, drawn in (("in_force", True), ("not_in_force", False)):
+        assert is_drawn({**rec, "norm": {"status": status}}, set(), set(), {"ia-dnr-afo"}) is drawn
+
+
+@pytest.mark.parametrize("flag,drawn", [(True, True), (False, False), ("true", False), (1, False), (None, False)])
+def test_no_status_is_drawn_on_a_list_that_gives_no_status_and_the_source_line_says_so(tmp_path, flag, drawn):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], **({} if flag is None else {"gives_no_status": flag})}}
+    recs = [invented("99961", status="not_stated"), invented("99962"), invented("99963", status="not_stated",
+                                                                                   lat=None, lon=None)]
+    recs = [{**r, "status_as_written": None} for r in recs]       # a list that gives no status writes none
+    result, out = run(tmp_path, ia_only(*recs), rules=IA_LIVE, registry=reg)
+    assert ops_of(out)["99961"]["drawn"] is drawn and ops_of(out)["99963"]["drawn"] is False
+    idx = read(out, "index.json")["IA"]
+    assert (idx["count_drawn"], idx["count_listed"], idx["count_not_in_force"]) == (1 + drawn, 3, 0)
+    assert read(out, "ia.json")["sources"][0]["gives_no_status"] is drawn
+    assert idx["sources"][0]["gives_no_status"] is drawn
+
+
+def test_the_counts_check_reads_a_list_that_gives_no_status():
+    from export.operation_counts import check_operation_counts, recount_operations
+    op = {"operation_id": "ia-dnr-afo:1", "source_id": "ia-dnr-afo", "source_key": "1", "lat": 42.0, "lon": -93.0,
+          "norm": {"status": "not_stated"}, "drawn": True}
+    payloads = {"IA": {"state": "IA", "sources": [], "count": 0, "operations": [op]}}
+    index = {"IA": {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "sources": []}}
+    recount_operations(payloads, index, (), (), {"ia-dnr-afo"})
+    assert {k: index["IA"][k] for k in ("count_drawn", "count_listed", "count_not_in_force")} == {
+        "count_drawn": 1, "count_listed": 1, "count_not_in_force": 0}
+    check_operation_counts(payloads, index, (), (), {"ia-dnr-afo"})
+    # without the flag the drawn mark and the count disagree with the rule
+    with pytest.raises(ValueError, match="drawn mark"):
+        check_operation_counts(payloads, index)
+    with pytest.raises(ValueError, match="index counts"):
+        check_operation_counts({"IA": {**payloads["IA"], "operations": [{**op, "drawn": False}]}}, index)
+
+
+@pytest.mark.parametrize("both", [(True, True), (True, False), (False, True)])
+def test_a_source_file_that_sets_both_flags_stops_the_export_naming_the_source_only(tmp_path, both):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "lists_only_current": both[0], "gives_no_status": both[1]}}
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, ia_only(invented("99961", status="not_stated")), rules=IA_LIVE, registry=reg)
+    assert str(e.value) == "ia-dnr-afo: the source file sets both lists_only_current and gives_no_status"
+    assert not (tmp_path / "out" / "operations").exists()
+
+
+@pytest.mark.parametrize("where", ["record", "permit"])
+def test_a_list_that_gives_no_status_holding_a_status_stops_the_export_naming_the_source_only(tmp_path, where):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "gives_no_status": True}}
+    quiet = invented("99961", status="not_stated", status_as_written=None)
+    if where == "record":
+        loud = invented("99962", status="not_stated", status_as_written="Example Word")
+    else:
+        loud = invented("99962", status="not_stated", status_as_written=None,
+                        permits=[{"number": "EX9999", "status_as_written": "Example Word"}])
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, ia_only(quiet, loud), rules=IA_LIVE, registry=reg)
+    assert str(e.value) == "ia-dnr-afo: the source file sets gives_no_status and a record gives a status"
+    assert "Example Word" not in str(e.value) and not (tmp_path / "out" / "operations").exists()
+    # the same records on a list with a status column, or with the record's status gone, export
+    run(tmp_path / "a", ia_only(quiet, loud), rules=IA_LIVE)
+    run(tmp_path / "b", ia_only(quiet), rules=IA_LIVE, registry=reg)
+    assert read(tmp_path / "b" / "out", "ia.json")["sources"][0]["gives_no_status"] is True
+
+
+def test_new_york_and_indiana_fixtures_are_drawn_from_their_source_files(tmp_path):
+    from operations import in_idem_cfo as IN, ny_dec_cafo as NY
+    inr = IN.build(json.loads((FIX / "in-cfo-rows.json").read_text()), AT, "2026-04-19T20:00:00Z")[0]
+    nyr = NY.build(json.loads((FIX / "ny-cafo-rows.json").read_text()), AT)[0]
+    sources = {"in-idem-cfo": ("IN", inr, "2026-04-19T20:00:00Z"), "ny-dec-cafo": ("NY", nyr, None)}
+    result, out = run(tmp_path, sources, rules={"operations": {"live_states": ["IN", "NY"]}}, registry=None)
+    for st, recs in (("in", inr), ("ny", nyr)):
+        payload = read(out, f"{st}.json")
+        assert payload["sources"][0]["gives_no_status"] is True
+        drawn = [o for o in payload["operations"] if o["drawn"]]
+        assert len(drawn) == sum(1 for r in recs if r["lat"] is not None) > 0
+        assert read(out, "index.json")[st.upper()]["count_not_in_force"] == 0
+    assert result["counts"]["IN"]["count_drawn"] == 8 and result["counts"]["NY"]["count_drawn"] == 4
 
 
 @pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False)])
@@ -1005,3 +1121,34 @@ def test_a_leftover_from_the_old_staging_folder_in_the_build_state_is_removed(tm
     monkeypatch.setattr(OPS, "BUILD_DIR", tmp_path / "build")
     run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE)
     assert not (tmp_path / "build" / "operations-export").exists()
+
+
+def test_the_third_lists_fixtures_export_with_their_eight_states_live(tmp_path):
+    """Florida, Michigan, Missouri, North Carolina, New Mexico, Ohio, Texas and Washington: each reader's fixture
+    records, read from the real registry files, form an index and a state file in the published shape."""
+    import test_operations_third_a as A
+    import test_operations_third_b as B
+    import test_operations_third_c as C
+    built = {"fl-dep-afo": ("FL", A.fl()), "mi-egle-cafo": ("MI", A.mi()), "mo-dnr-afo": ("MO", A.mo()),
+             "nc-deq-afo": ("NC", B.nc()), "nm-env-dairy": ("NM", B.nm()), "oh-epa-cafo": ("OH", B.oh()),
+             "tx-tceq-cafo": ("TX", C.tx()), "wa-wsda-dairies": ("WA", C.wa())}
+    sources = {sid: (st, list(got[0].values()), None) for sid, (st, got) in built.items()}
+    states = sorted(st for st, _ in built.values())
+    result, out = run(tmp_path, sources, rules={"operations": {"live_states": states}}, registry=None)
+    index = read(out, "index.json")
+    assert sorted(index) == states and sorted(p.name for p in (out / "operations").iterdir()) == sorted(
+        [f"{st.lower()}.json" for st in states] + ["index.json"])
+    for sid, (st, recs, _) in sources.items():
+        payload = read(out, f"{st.lower()}.json")
+        assert payload["state"] == st and [s["source_id"] for s in payload["sources"]] == [sid]
+        assert payload["sources"][0]["mapped"] is True
+        assert payload["sources"][0]["gives_no_status"] is (sid == "nc-deq-afo")
+        assert index[st]["count_listed"] == len(recs) == len(payload["operations"]) > 0
+        assert index[st]["count_drawn"] == sum(1 for o in payload["operations"] if o["drawn"])
+        assert index[st]["count_drawn"] > 0 and index[st]["box"] is not None
+        assert {o["operation_id"] for o in payload["operations"]} == {r["operation_id"] for r in recs}
+    # North Carolina's list gives no status: each operation with a point is drawn; Washington's holds current
+    # dairies only: each one with a point is drawn
+    for st in ("NC", "WA"):
+        ops = read(out, f"{st.lower()}.json")["operations"]
+        assert [o["drawn"] for o in ops] == [o["lat"] is not None for o in ops]

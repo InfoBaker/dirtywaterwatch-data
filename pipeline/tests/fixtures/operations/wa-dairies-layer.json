@@ -1,0 +1,94 @@
+{
+ "name": "WADairies",
+ "maxRecordCount": 1000,
+ "editingInfo": {
+  "lastEditDate": 1795210674368,
+  "dataLastEditDate": 1791404774824
+ },
+ "fields": [
+  {
+   "name": "AG_ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Facility_Size",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Business_Name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "S_Address",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "S_City",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "County",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CAFO_Status",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CAFO_ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "R_Current_Acres",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "R_Current_Milking",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "R_Current_Dry",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "R_Current_Heifers",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "R_Current_Calves",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Lat",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "Long",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "WRIA",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Cons_District",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ObjectId",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "GlobalID",
+   "type": "esriFieldTypeGlobalID"
+  },
+  {
+   "name": "DNMA_Status",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

@@ -15,8 +15,9 @@ A run: the layer's count, then one page (2 requests; about 150 KB on 2026-12-22:
 
 Status: the layer has no status column, and DEC does not say that the farms the layer lists are covered now: its
 sentence "CAFOs are covered under the CAFO General Permit" defines the program, and the layer's own description is
-blank. The registry file does not declare lists_only_current, so every record's status_as_written is null and
-norm.status not_stated: each operation is listed and none is drawn.
+blank. The registry file says gives_no_status: true (and not lists_only_current), so every record's
+status_as_written is null and norm.status not_stated: each operation with a point is drawn, and its source line says
+the list gives no status.
 
 Record (operations/schema.py)
   source_key  SPDES_ID, the farm's coverage number under DEC's State Pollutant Discharge Elimination System (KEY:

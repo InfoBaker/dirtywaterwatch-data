@@ -1,0 +1,217 @@
+{
+ "name": "ConcentratedAnimalFeedingOperations2024",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "SiteName",
+   "type": "esriFieldTypeString",
+   "alias": "SiteName"
+  },
+  {
+   "name": "SiteTypes",
+   "type": "esriFieldTypeString",
+   "alias": "SiteTypes"
+  },
+  {
+   "name": "PermitNumber",
+   "type": "esriFieldTypeString",
+   "alias": "PermitNumber"
+  },
+  {
+   "name": "PermitCategory",
+   "type": "esriFieldTypeString",
+   "alias": "PermitCategory"
+  },
+  {
+   "name": "COCPermitType",
+   "type": "esriFieldTypeString",
+   "alias": "COCPermitType"
+  },
+  {
+   "name": "PermitStatus",
+   "type": "esriFieldTypeString",
+   "alias": "PermitStatus"
+  },
+  {
+   "name": "IssueDateFirstPermit",
+   "type": "esriFieldTypeDate",
+   "alias": "IssueDateFirstPermit"
+  },
+  {
+   "name": "IssueDateMostRecentPermit",
+   "type": "esriFieldTypeDate",
+   "alias": "IssueDateMostRecentPermit"
+  },
+  {
+   "name": "EffectiveDateMostRecentPermit",
+   "type": "esriFieldTypeDate",
+   "alias": "EffectiveDateMostRecentPermit"
+  },
+  {
+   "name": "ExpirationDateMostRecentPermit",
+   "type": "esriFieldTypeDate",
+   "alias": "ExpirationDateMostRecentPermit"
+  },
+  {
+   "name": "ReportYear",
+   "type": "esriFieldTypeInteger",
+   "alias": "ReportYear"
+  },
+  {
+   "name": "AnimalType",
+   "type": "esriFieldTypeString",
+   "alias": "AnimalType"
+  },
+  {
+   "name": "MatureDairyCattle",
+   "type": "esriFieldTypeInteger",
+   "alias": "MatureDairyCattle"
+  },
+  {
+   "name": "CattleAllExceptMatureDairyCattl",
+   "type": "esriFieldTypeInteger",
+   "alias": "CattleAllExceptMatureDairyCattl"
+  },
+  {
+   "name": "VealCalves",
+   "type": "esriFieldTypeInteger",
+   "alias": "VealCalves"
+  },
+  {
+   "name": "SwineOver55lbs",
+   "type": "esriFieldTypeInteger",
+   "alias": "SwineOver55lbs"
+  },
+  {
+   "name": "SwineUnder55lbs",
+   "type": "esriFieldTypeInteger",
+   "alias": "SwineUnder55lbs"
+  },
+  {
+   "name": "ChickensAllExceptLayers",
+   "type": "esriFieldTypeInteger",
+   "alias": "ChickensAllExceptLayers"
+  },
+  {
+   "name": "ChickenLayers",
+   "type": "esriFieldTypeInteger",
+   "alias": "ChickenLayers"
+  },
+  {
+   "name": "Turkeys",
+   "type": "esriFieldTypeInteger",
+   "alias": "Turkeys"
+  },
+  {
+   "name": "Horses",
+   "type": "esriFieldTypeInteger",
+   "alias": "Horses"
+  },
+  {
+   "name": "WasteTotalDryTons",
+   "type": "esriFieldTypeDouble",
+   "alias": "WasteTotalDryTons"
+  },
+  {
+   "name": "WasteTotalLiquidGal",
+   "type": "esriFieldTypeInteger",
+   "alias": "WasteTotalLiquidGal"
+  },
+  {
+   "name": "WasteSolidTransportedTons",
+   "type": "esriFieldTypeDouble",
+   "alias": "WasteSolidTransportedTons"
+  },
+  {
+   "name": "WasteLiquidTransportedGal",
+   "type": "esriFieldTypeInteger",
+   "alias": "WasteLiquidTransportedGal"
+  },
+  {
+   "name": "TotAcresAvailableLandApp",
+   "type": "esriFieldTypeInteger",
+   "alias": "TotAcresAvailableLandApp"
+  },
+  {
+   "name": "CAFOTotalAcresUsed",
+   "type": "esriFieldTypeInteger",
+   "alias": "CAFOTotalAcresUsed"
+  },
+  {
+   "name": "PermitteeName",
+   "type": "esriFieldTypeString",
+   "alias": "PermitteeName"
+  },
+  {
+   "name": "PermitteeAddress",
+   "type": "esriFieldTypeString",
+   "alias": "PermitteeAddress"
+  },
+  {
+   "name": "PermitteeCity",
+   "type": "esriFieldTypeString",
+   "alias": "PermitteeCity"
+  },
+  {
+   "name": "PermitteeState",
+   "type": "esriFieldTypeString",
+   "alias": "PermitteeState"
+  },
+  {
+   "name": "PermitteeZipCode",
+   "type": "esriFieldTypeInteger",
+   "alias": "PermitteeZipCode"
+  },
+  {
+   "name": "SiteAddress",
+   "type": "esriFieldTypeString",
+   "alias": "SiteAddress"
+  },
+  {
+   "name": "SiteCity",
+   "type": "esriFieldTypeString",
+   "alias": "SiteCity"
+  },
+  {
+   "name": "SiteZipCode",
+   "type": "esriFieldTypeInteger",
+   "alias": "SiteZipCode"
+  },
+  {
+   "name": "County",
+   "type": "esriFieldTypeString",
+   "alias": "County"
+  },
+  {
+   "name": "Latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Latitude"
+  },
+  {
+   "name": "Longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Longitude"
+  },
+  {
+   "name": "EGLEDistrict",
+   "type": "esriFieldTypeString",
+   "alias": "EGLEDistrict"
+  },
+  {
+   "name": "x",
+   "type": "esriFieldTypeDouble",
+   "alias": "x"
+  },
+  {
+   "name": "y",
+   "type": "esriFieldTypeDouble",
+   "alias": "y"
+  }
+ ]
+}

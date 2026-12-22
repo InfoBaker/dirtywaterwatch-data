@@ -16,7 +16,7 @@ import pytest
 
 from operations import base, ca_ciwqs_cafo as CA, ia_dnr_afo as IA, mt_deq_cafo as MT
 from operations.schema import (FAMILIES, KEYS, POINT_BASIS, STATE_BOX, OperationError, as_written, check_operation,
-                               family_of, operation)
+                               family_of, in_box, operation)
 
 FIX = Path(__file__).parent / "fixtures" / "operations"
 AT = "2026-12-22T07:41:00Z"
@@ -607,6 +607,14 @@ def test_every_state_box_holds_its_readers_points():
     assert set(STATE_BOX) >= {IA.STATE, CA.STATE, MT.STATE, "MN", "MO"}
     for w, s, e, n in STATE_BOX.values():
         assert w < e < 0 and 0 < s < n
+
+
+def test_there_is_a_box_for_every_state_the_district_of_columbia_and_puerto_rico():
+    rows = json.loads((Path(__file__).resolve().parents[2] / "data" / "operation-sources.json").read_text())
+    assert set(STATE_BOX) == {r["state"] for r in rows["jurisdictions"]} and len(STATE_BOX) == 52
+    assert STATE_BOX["AK"][0] == -180.0                  # Alaska's box ends at the 180th meridian
+    assert in_box("AK", 52.0, -176.6) and not in_box("AK", 52.9, 173.2)
+    assert in_box("HI", 21.3, -157.9) and in_box("PR", 18.2, -66.5) and in_box("DC", 38.9, -77.0)
 
 
 

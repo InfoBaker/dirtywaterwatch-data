@@ -1,0 +1,53 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "fl-dep-afo"
+name: "Florida DEP Animal Feeding Operations (WAFR wastewater facilities)"
+url: "https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/WAFR/MapServer/3"
+homepage: "https://floridadep.gov/water/industrial-wastewater/content/animal-feeding-operations"
+kind: "arcgis"
+level: "state"
+description: "The Florida Department of Environmental Protection keeps a map layer of the wastewater facilities it regulates, read here for the animal feeding operations and concentrated animal feeding operations in its Industrial Wastewater Program. Each row is one facility with its name, facility ID, county, type, operating status and a map point. A facility is listed as Active, Active Unpermitted Discharge, Active Permit not Required, Permitted but not operating, Under Construction, Closed But Monitored, or Plugged and Abandoned. The layer gives no animal types or counts and no address. It does not record releases. DEP updates the layer daily."
+# Read by pipeline/operations/fl_dep_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (a MapServer with no editing information), so it is read whole
+#   each week, for FACILITY_TYPE IN ('AFO','CFO') only. DEP's web map "Permitted Animal Feeding Operations (AFOs and
+#   CAFOs)" (ArcGIS item 3411d5b4ad27453289fcb50c375353a0, read 2026-12-22) draws the same layer for these two types.
+# Measured 2026-12-22: the layer's count for the two types 46 (CFO 35, AFO 11); 46 operations, one row each, every one
+#   with a point. Status codes: A 35, X 8, T 1, U 1, C 1; drawn 43 (A and X). A run is 3 requests and about 35 KB.
+# Codes in words: DEP's open-data item for the layer, https://www.arcgis.com/sharing/rest/content/items/
+#   16c3d068cd5a436880bd393abde7d945/info/metadata/metadata.xml (read 2026-12-22), defines FACILITY_TYPE (AFO "Animal
+#   Feeding Operation", CFO "Concentrated Animal Feeding Operation"), FACILITY_STATUS, NPDES (Y "National Pollution
+#   Discharge Elimination System", N "State or Local Facility") and the coordinate method codes. Each is printed in
+#   DEP's words. The proximity code (PPC_POINT_PROXIMITY_ID, "Key referencing a Proximity Code value": ADMIN, APPRX,
+#   CENTR, ENTRA on 2026-12-22) has no table there: it is kept as written and counted. Method codes outside DEP's
+#   table (UNKN 2 and ZIP4 1 on 2026-12-22) are kept as written and counted.
+# Status table (FACILITY_STATUS, DEP's words): A Active, X Active Unpermitted Discharge, N Active Permit not Required ->
+#   in force (the list shows the facility as active); T Permitted but not operating, U Under Construction -> not
+#   stated; C Closed But Monitored, P Plugged and Abandoned (UIC) -> not in force; any other code stops the read. The
+#   layer holds closed and unpermitted facilities beside active ones, so it is not a list of current permits alone
+#   (lists_only_current is not declared).
+# Point: the facility's geometry in WGS84 degrees as DEP's server gives it (the LAT_* and LONG_* columns give the same
+#   point in degrees, minutes and seconds); DEP calls it "the facility location". Point basis by the coordinate method:
+#   ADDM (Address Matching) address match; ZIPC (Zip Code Centroid) no point for the map, the method kept and counted;
+#   any other method not stated, as the proximity code is not defined.
+# Name: FACILITY_NAME, which DEP calls "The name of the wastewater facility"; the layer has no owner column.
+# Record link: DOCUMENTS, DEP's facility search page for the facility, kept only in its fixed form for the row's own
+#   id; five opened 2026-12-22 each showed that facility's own row, with no sign-in.
+# Left out of every record: DEP's internal keys, the program and entity type (one value each), wastewater capacity,
+#   pretreatment, district office, county number, quality assurance status, the degree, minute and second columns,
+#   datum, coordinate dates, verification method, accuracy and object codes, and the collector's and verifier's user names
+#   (module docstring). The layer carries no owner, contact, mailing address, telephone number or e-mail address.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Florida Department of Environmental Protection"
+# listed_as: the agency's own term for an entry of the list: DEP's facility types "Animal Feeding Operation" and
+#   "Concentrated Animal Feeding Operation".
+listed_as: "animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["FL"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 3,000 rows a request."
+machine_readable: true
+legal_basis: "Section 403.087, Florida Statutes, and chapter 62-670, Florida Administrative Code (feedlot and dairy wastewater), and 40 CFR 122.23"
+checked: "2026-12-22"

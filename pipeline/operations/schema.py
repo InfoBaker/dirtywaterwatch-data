@@ -57,19 +57,69 @@ FAMILIES = ("cattle", "swine", "poultry", "other", "mixed", "not_stated")
 STATUSES = ("in_force", "not_in_force", "not_stated")
 ADDRESS_BASIS = ("location", "not_stated")
 
-# [west, south, east, north] in degrees, each state's extent (U.S. Census Bureau TIGER/Line state boundaries) widened
-# by 0.05 degree for points on a border. A state is added here with its first reader.
+# [west, south, east, north] in degrees: each state's, the District of Columbia's and Puerto Rico's extent in the U.S.
+# Census Bureau's cartographic boundary file of states, 2023 vintage at 1:500,000 (cb_2023_us_state_500k), widened by
+# 0.05 degree for points on a border and rounded outward to two decimals. Alaska's extent crosses the 180th meridian;
+# its box holds the part at west longitudes (west edge -180), so a point on the western Aleutian islands, at east
+# longitudes, lies outside the box: kept as given, marked, and not drawn.
+# A box never shrinks: for the ten states that had a box before this file was used (IA, CA, MT, MN, MO, SC, NE, IN,
+# MD, NY; their earlier boxes came from TIGER/Line, which holds coastal water), each edge is the wider of the earlier
+# box's and the file's, so California's west edge (-124.53), South Carolina's east edge (-78.45) and Maryland's south
+# edge (37.84) keep their earlier values. A saved read is also marked against the present box when it is loaded
+# (mark_outside_box), so a box change never makes a saved read unreadable.
 STATE_BOX = {
-    "IA": (-96.69, 40.32, -90.09, 43.55),
+    "AK": (-180.00, 51.16, -129.92, 71.44),
+    "AL": (-88.53, 30.17, -84.83, 35.06),
+    "AR": (-94.67, 32.95, -89.59, 36.55),
+    "AZ": (-114.87, 31.28, -108.99, 37.06),
     "CA": (-124.53, 32.48, -114.08, 42.06),
-    "MT": (-116.10, 44.31, -103.99, 49.05),
-    "MN": (-97.29, 43.45, -89.44, 49.43),
-    "MO": (-95.82, 35.94, -89.05, 40.66),
-    "NE": (-104.11, 39.95, -95.26, 43.06),
+    "CO": (-109.12, 36.94, -101.99, 41.06),
+    "CT": (-73.78, 40.93, -71.73, 42.11),
+    "DC": (-77.17, 38.74, -76.85, 39.05),
+    "DE": (-75.84, 38.40, -74.99, 39.89),
+    "FL": (-87.69, 24.47, -79.98, 31.06),
+    "GA": (-85.66, 30.30, -80.79, 35.06),
+    "HI": (-178.39, 18.86, -154.75, 28.46),
+    "IA": (-96.69, 40.32, -90.09, 43.56),
+    "ID": (-117.30, 41.93, -110.99, 49.06),
+    "IL": (-91.57, 36.92, -87.44, 42.56),
+    "IN": (-88.15, 37.72, -84.73, 41.82),
+    "KS": (-102.11, 36.94, -94.53, 40.06),
+    "KY": (-89.63, 36.44, -81.91, 39.20),
+    "LA": (-94.10, 28.87, -88.76, 33.07),
+    "MA": (-73.56, 41.18, -69.87, 42.94),
+    "MD": (-79.54, 37.84, -74.99, 39.78),
+    "ME": (-71.14, 42.92, -66.89, 47.51),
+    "MI": (-90.47, 41.64, -82.36, 48.29),
+    "MN": (-97.29, 43.44, -89.44, 49.44),
+    "MO": (-95.83, 35.94, -89.04, 40.67),
+    "MS": (-91.71, 30.12, -88.04, 35.05),
+    "MT": (-116.10, 44.30, -103.98, 49.06),
+    "NC": (-84.38, 33.79, -75.41, 36.64),
+    "ND": (-104.10, 45.88, -96.50, 49.06),
+    "NE": (-104.11, 39.94, -95.25, 43.06),
+    "NH": (-72.61, 42.64, -70.56, 45.36),
+    "NJ": (-75.61, 38.87, -73.84, 41.41),
+    "NM": (-109.11, 31.28, -102.95, 37.06),
+    "NV": (-120.06, 34.95, -113.98, 42.06),
+    "NY": (-79.82, 40.44, -71.80, 45.07),
+    "OH": (-84.88, 38.35, -80.46, 42.03),
+    "OK": (-103.06, 33.56, -94.38, 37.06),
+    "OR": (-124.62, 41.94, -116.41, 46.35),
+    "PA": (-80.57, 39.66, -74.63, 42.32),
+    "PR": (-68.00, 17.83, -65.17, 18.57),
+    "RI": (-71.92, 41.09, -71.07, 42.07),
     "SC": (-83.41, 31.98, -78.45, 35.27),
-    "IN": (-88.15, 37.72, -84.73, 41.81),
-    "MD": (-79.54, 37.84, -75.00, 39.77),
-    "NY": (-79.81, 40.45, -71.81, 45.07),
+    "SD": (-104.11, 42.42, -96.38, 46.00),
+    "TN": (-90.37, 34.93, -81.59, 36.73),
+    "TX": (-106.70, 25.78, -93.45, 36.56),
+    "UT": (-114.11, 36.94, -108.99, 42.06),
+    "VA": (-83.73, 36.49, -75.19, 39.52),
+    "VT": (-73.49, 42.67, -71.41, 45.07),
+    "WA": (-124.82, 45.49, -116.86, 49.06),
+    "WI": (-92.94, 42.44, -86.75, 47.14),
+    "WV": (-82.70, 37.15, -77.66, 40.69),
+    "WY": (-111.11, 40.94, -104.00, 45.06),
 }
 
 TEXT_KEYS = ("name_as_written", "address_as_written", "town_as_written", "county_as_written", "point_words",
@@ -258,6 +308,20 @@ def in_box(state: str, lat: float, lon: float) -> bool:
     return w <= lon <= e and s <= lat <= n
 
 
+def mark_outside_box(rec: dict) -> None:
+    """Set point_outside_box from the state's present box: true for a point outside it, absent for a point inside it.
+    A record with no coordinate pair or a state with no box is left as it is (check_operation judges it)."""
+    lat, lon, state = rec.get("lat"), rec.get("lon"), rec.get("state")
+    if not (_number(lat) and _number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        return
+    if not isinstance(state, str) or state not in STATE_BOX:
+        return
+    if in_box(state, lat, lon):
+        rec.pop("point_outside_box", None)
+    else:
+        rec["point_outside_box"] = True
+
+
 def operation(source_id: str, source_key: str, state: str, **fields) -> dict:
     """A record with every key of KEYS in order (absent ones null, lists and maps empty) and the point checked against
     the state's box (point_outside_box set when it lies outside)."""
@@ -273,11 +337,11 @@ def operation(source_id: str, source_key: str, state: str, **fields) -> dict:
             # a pair that is no coordinate (Iowa's three rows with latitude and longitude exchanged): not mapped,
             # never repaired by us; the record says so
             rec.update(lat=None, lon=None, point_basis="none", point_not_a_coordinate=True)
-        elif state in STATE_BOX and not in_box(state, lat, lon):
-            rec["point_outside_box"] = True
+        else:
+            mark_outside_box(rec)
     for k in OPTIONAL:
-        if rec[k] is None:
-            del rec[k]
+        if rec.get(k) is None:
+            rec.pop(k, None)
     return rec
 
 

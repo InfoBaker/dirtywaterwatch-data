@@ -1,0 +1,77 @@
+{
+ "name": "Dairies",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "PERMIT_NUMBER",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_NUMBER"
+  },
+  {
+   "name": "FACILITY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_NAME"
+  },
+  {
+   "name": "ADDRESS",
+   "type": "esriFieldTypeString",
+   "alias": "ADDRESS"
+  },
+  {
+   "name": "CITY",
+   "type": "esriFieldTypeString",
+   "alias": "CITY"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY"
+  },
+  {
+   "name": "FACILITY_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_TYPE"
+  },
+  {
+   "name": "PERMITTED_AMOUNT",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTED_AMOUNT"
+  },
+  {
+   "name": "PERMITTED_UNIT",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTED_UNIT"
+  },
+  {
+   "name": "DEPTH_TO_WATER",
+   "type": "esriFieldTypeString",
+   "alias": "DEPTH_TO_WATER"
+  },
+  {
+   "name": "DEPTH_UNIT",
+   "type": "esriFieldTypeString",
+   "alias": "DEPTH_UNIT"
+  },
+  {
+   "name": "STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "STATUS"
+  },
+  {
+   "name": "LAT",
+   "type": "esriFieldTypeDouble",
+   "alias": "LAT"
+  },
+  {
+   "name": "LON",
+   "type": "esriFieldTypeDouble",
+   "alias": "LON"
+  }
+ ]
+}
