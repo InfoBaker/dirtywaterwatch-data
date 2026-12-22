@@ -400,10 +400,18 @@ def test_a_field_request_removes_a_copied_number(tmp_path):
     assert '2025550147' not in (tmp_path / 'events.json').read_text()
 
 
-def test_a_field_request_removes_a_copied_name_held_as_a_key_and_its_number(tmp_path):
-    p = policy(entry('field', 'raw.contact', {'event_id': 'a:1'}))
+def test_a_block_is_removed_whole_and_its_copies_by_naming_them(tmp_path):
     row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'contact': {'Sample Farm LLC': {'phone': 2025550147}}},
            'advice_text': 'Sample Farm LLC, call 2025550147'}
+    # The block alone: it goes whole, and nothing inside it is looked for elsewhere.
+    p = policy(entry('field', 'raw.contact', {'event_id': 'a:1'}))
+    p.register([row])
+    out = p.apply(row)
+    assert 'contact' not in out['raw'] and out['advice_text'] == row['advice_text']
+    # Its copies go by naming them: the field that holds the number, and the name as text.
+    p = policy(entry('field', 'raw.contact', {'event_id': 'a:1'}),
+               {**entry('field', 'raw.contact.Sample Farm LLC.phone', {'event_id': 'a:1'}), 'id': 'request-002'},
+               {**entry('text', 'Sample Farm LLC', {'event_id': 'a:1'}), 'id': 'request-003'})
     p.register([row])
     out = p.apply(row)
     assert 'contact' not in out['raw']
@@ -413,3 +421,383 @@ def test_a_field_request_removes_a_copied_name_held_as_a_key_and_its_number(tmp_
     assert p.enforce(tmp_path) == 0
     body = (tmp_path / 'events.json').read_text()
     assert 'Sample Farm LLC' not in body and '2025550147' not in body
+
+
+# A field request that names a block, and the numbers a removed field held.
+
+def farm_record(eid='a:1', sid='a'):
+    return {'source_id': sid, 'event_id': eid, 'status': 'open', 'count': 12, 'head_text': '12 head, 2012 survey',
+            'title': 'Complaint at Sample Dairy: manure reached the creek yesterday', 'note': 'Notified the county',
+            'rules_ref': 'yellow.by_event_type.farm_release.by_animal.cattle',
+            'farm': {'record_kind': 'complaint', 'animal': 'cattle', 'water_reached': 'yes', 'fish_kill': True,
+                     'head': 12, 'status': 'no', 'facility_as_written': 'Sample Dairy'}}
+
+
+def without_farm(record):
+    return {k: v for k, v in record.items() if k != 'farm'}
+
+
+def aggregates():
+    return {'counts': {'sewage': 2161, 'farm': 1}, 'count': 12, 'n': 2161, 'share': 0.12,
+            'rules': {'farm': {'text': 'Thirty days', 'source': 'rule'}},
+            'note': 'A complaint is one record kind; context for 2026-12-21', 'flags': [True, False, None]}
+
+
+@pytest.mark.parametrize('scope', [{}, {'event_id': 'a:1'}, {'source_id': 'a'}, {'source_id': 'a', 'event_id': 'a:1'}])
+def test_a_block_request_removes_the_block_and_nothing_else(scope):
+    p = policy(entry('field', 'farm', scope))
+    other = farm_record('b:2', 'b')
+    p.register([farm_record(), other, aggregates()])
+    # The block goes whole. Its key names and values are looked for nowhere: the record's other words, its
+    # numbers, its rule reference and a key spelled like one inside the block are what they were.
+    assert p.apply(farm_record()) == without_farm(farm_record())
+    assert p.apply({'event_id': 'a:1', 'detail': 'Sample Dairy, 12 head'}) == {
+        'event_id': 'a:1', 'detail': 'Sample Dairy, 12 head'}
+    kept = p.apply({'count': 12, 'n': 2161, 'share': 0.12, 'year': 2012, 'flags': [True, False, None]})
+    assert kept == {'count': 12, 'n': 2161, 'share': 0.12, 'year': 2012, 'flags': [True, False, None]}
+    assert all(type(kept[k]) is type(v) for k, v in {'count': 12, 'n': 2161, 'share': 0.12, 'year': 2012}.items())
+    summary = p.apply(aggregates())
+    if scope:
+        # A request with a scope removes the field from the record it names, never from what names no record.
+        assert summary == aggregates()
+        assert p.apply(other) == other
+    else:
+        # Without a scope every key so named goes, in records and in everything else; nothing else changes.
+        expected = aggregates()
+        del expected['counts']['farm'], expected['rules']['farm']
+        assert summary == expected and type(summary['count']) is int and type(summary['n']) is int
+        assert p.apply(other) == without_farm(other)
+
+
+def test_a_copy_of_a_block_s_words_goes_by_naming_the_field_that_holds_them():
+    p = policy(entry('field', 'farm', {'event_id': 'a:1'}),
+               {**entry('field', 'farm.facility_as_written', {'event_id': 'a:1'}), 'id': 'request-002'})
+    other = farm_record('b:2', 'b')
+    p.register([farm_record(), other])
+    out = p.apply(farm_record())
+    assert 'farm' not in out
+    assert out['title'] == 'Complaint at [removed on request]: manure reached the creek yesterday'
+    assert out['rules_ref'] == farm_record()['rules_ref'] and out['count'] == 12 and out['status'] == 'open'
+    assert p.apply(other) == other
+
+
+def test_the_smallest_block_request_that_once_rewrote_every_number():
+    for scope in ({}, {'event_id': 'a:1'}):
+        p = policy(entry('field', 'farm', scope))
+        p.register([{'event_id': 'a:1', 'source_id': 'a', 'farm': {'record_kind': 'complaint'}},
+                    {'counts': {'sewage': 2161, 'farm': 1}}])
+        assert p.field_texts['request-001'] == set()
+        out = p.apply({'count': 12, 'n': 2161})
+        assert out == {'count': 12, 'n': 2161} and type(out['count']) is int and type(out['n']) is int
+        assert p.apply({'event_id': 'a:1', 'kind': 'record_kind', 'what': 'complaint', 'n': 1}) == {
+            'event_id': 'a:1', 'kind': 'record_kind', 'what': 'complaint', 'n': 1}
+
+
+def test_true_false_null_and_punctuation_are_not_text():
+    p = policy(entry('field', 'raw.flags'))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'flags': [True, False, None, '-', ' ', 'N/A']},
+           'note': 'True or false - none of it', 'other': 'n/a', 'done': True}
+    p.register([row])
+    out = p.apply(row)
+    assert 'flags' not in out['raw'] and out['note'] == 'True or false - none of it' and out['done'] is True
+    assert out['other'] == '[removed on request]'          # a text value the request names is still removed
+
+
+def test_a_removed_number_is_whole_and_stays_in_its_record(tmp_path):
+    p = policy(entry('field', 'raw.count', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'count': 12}, 'animals': 12, 'animals_exact': 12.0,
+           'year': 2012, 'ratio': 3.12, 'text': '12 cows; 2012; 3.12; 12.5; 1,200; lot 12.', 'counted': True}
+    other = {'source_id': 'b', 'event_id': 'b:2', 'animals': 12, 'text': '12 cows'}
+    p.register([row, other])
+    out = p.apply(row)
+    assert 'count' not in out['raw'] and out['counted'] is True
+    # An equal number goes with its key: no text is put where a number stood.
+    assert 'animals' not in out and 'animals_exact' not in out
+    assert out['year'] == 2012 and out['ratio'] == 3.12
+    assert out['text'] == '[removed on request] cows; 2012; 3.12; 12.5; 1,200; lot [removed on request].'
+    assert p.apply(other) == other
+    loose = {'totals': {'a': 12, 'b': 2012}, 'label': '12 records', 'when': '2026-12-21'}
+    assert p.apply(json.loads(json.dumps(loose))) == loose
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row, other], 'totals': {'a': 12}}))
+    (tmp_path / 'events.csv').write_text('event_id,source_id,animals,year,note\na:1,a,12,2012,12 cows in 2012\n'
+                                         'b:2,b,12,2012,12 cows\n')
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    written = json.loads((tmp_path / 'events.json').read_text())
+    assert written['totals'] == {'a': 12} and written['events'][1] == other
+    assert written['events'][0]['year'] == 2012 and 'animals' not in written['events'][0]
+    lines = (tmp_path / 'events.csv').read_text().splitlines()
+    assert lines[1] == 'a:1,a,[removed on request],2012,[removed on request] cows in 2012'
+    assert lines[2] == 'b:2,b,12,2012,12 cows'
+
+
+def test_a_number_written_as_text_matches_the_number_in_its_record():
+    p = policy(entry('field', 'raw.count', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'count': '12'}, 'animals': 12, 'year': 2126}
+    p.register([row])
+    out = p.apply(row)
+    assert 'animals' not in out and out['year'] == 2126
+    # Outside the record a number is never rewritten, in whole or in part.
+    assert p.apply({'count': 12, 'n': 2126}) == {'count': 12, 'n': 2126}
+
+
+def test_one_operation_point_request_leaves_other_coordinates_alone():
+    from export.removals import RemovalList
+    p = RemovalList([entry('field', 'lat', {'operation_id': 'ex:1'})])
+    ops = {'operations': [{'operation_id': 'ex:1', 'source_id': 'ex', 'source_key': '1', 'lat': 42.0, 'lon': -93.5,
+                           'label': 'At 42.0, -93.5'},
+                          {'operation_id': 'ex:2', 'source_id': 'ex', 'source_key': '2', 'lat': 42.0312, 'lon': -142.05}]}
+    p.register(ops)
+    out = p.apply(json.loads(json.dumps(ops)))['operations']
+    assert 'lat' not in out[0] and 'lon' not in out[0]
+    assert out[0]['label'] == 'At [removed on request], [removed on request]'
+    assert out[1] == ops['operations'][1]
+    box = {'bbox': [-142.05, 42.0312, 42.0], 'popup': 'near 142.05'}
+    assert p.apply(json.loads(json.dumps(box))) == box
+
+
+@pytest.mark.parametrize('scope', [{'event_id': 'a:1'}, {'source_id': 'a'}])
+def test_a_scoped_field_request_keeps_a_same_named_key_that_names_no_record(scope):
+    p = policy(entry('field', 'contact', scope))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'contact': 'Jane Example', 'advice_text': 'Ask Jane Example'}
+    registry = {'operators': [{'slug': 'sample-utility', 'contact': 'Front desk'},
+                              {'slug': 'other-utility', 'contact': 'Jane Example, clerk'}]}
+    p.register([row, registry])
+    out = p.apply(row)
+    assert 'contact' not in out and out['advice_text'] == 'Ask [removed on request]'
+    kept = p.apply(json.loads(json.dumps(registry)))['operators']
+    # The key stays where no record is named; the removed text is replaced there all the same.
+    assert kept[0] == {'slug': 'sample-utility', 'contact': 'Front desk'}
+    assert kept[1] == {'slug': 'other-utility', 'contact': '[removed on request], clerk'}
+    # Without a scope the request removes the key everywhere, as before.
+    q = policy(entry('field', 'contact'))
+    q.register([row, registry])
+    assert all('contact' not in o for o in q.apply(json.loads(json.dumps(registry)))['operators'])
+
+
+def test_a_block_request_through_publish_and_the_last_check(tmp_path):
+    p = policy(entry('field', 'farm', {'event_id': 'a:1'}))
+    rows = [farm_record(), farm_record('b:2', 'b')]
+    p.register(rows + [aggregates()])
+    (tmp_path / 'events.json').write_text(json.dumps({'events': rows, 'count': 2}))
+    (tmp_path / 'meta.json').write_text(json.dumps(aggregates()))
+    csv_text = 'event_id,source_id,animals,year,place\na:1,a,12,2012,Sample Dairy\nb:2,b,12,2012,Sample Dairy\n'
+    (tmp_path / 'events.csv').write_text(csv_text)
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads((tmp_path / 'meta.json').read_text()) == aggregates()
+    assert json.loads((tmp_path / 'events.json').read_text()) == {
+        'events': [without_farm(rows[0]), rows[1]], 'count': 2}
+    assert (tmp_path / 'events.csv').read_text().splitlines() == csv_text.splitlines()
+
+
+def test_a_list_named_by_a_request_is_its_own_text():
+    p = policy(entry('field', 'raw.callers', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'callers': ['Jane Example', {'name': 'John Sample'}]},
+           'advice_text': 'Jane Example and John Sample called'}
+    p.register([row])
+    out = p.apply(row)
+    # Each text item of the list is named; the nested object goes with the list and is looked for nowhere.
+    assert 'callers' not in out['raw'] and out['advice_text'] == '[removed on request] and John Sample called'
+    assert p.apply({'popup': 'Jane Example and John Sample'}) == {'popup': '[removed on request] and John Sample'}
+
+
+def test_a_nested_object_repeating_its_record_s_source_stays_that_record_s():
+    row = {'source_id': 'a', 'event_id': 'a:1', 'origin': {'source_id': 'a', 'contact': 'Jane Example'},
+           'elsewhere': {'source_id': 'b', 'contact': 'Front desk'}}
+    p = policy(entry('field', 'contact', {'event_id': 'a:1'}))
+    p.register([row])
+    out = p.apply(row)
+    # The record's own nested object loses the field; an object of another source inside it is not that record.
+    assert out['origin'] == {'source_id': 'a'} and out['elsewhere'] == {'source_id': 'b', 'contact': 'Front desk'}
+    # Another event's request does not reach inside this record.
+    q = policy(entry('text', 'Jane', {'event_id': 'a:2'}))
+    assert q.apply(row) == row
+
+
+def test_a_row_built_from_an_event_loses_the_number_removed_from_that_event():
+    place = {'source_id': 'places-from-reports', 'event_ids': ['a:x', 'b:y'], 'lat': 42.12345, 'lon': -93.5,
+             'label': 'Near 42.12345'}
+    unrelated = {'source_id': 'places-from-reports', 'event_ids': ['b:y'], 'lat': 42.12345, 'lon': -93.5}
+    registry = {'npdes_permit': 'XX0000001', 'lat': 42.12345, 'lon': -93.5}
+    for scope in ({'event_id': 'a:x'}, {'source_id': 'a'}, {'source_id': 'a', 'event_id': 'a:x'}):
+        p = policy(entry('field', 'lat', scope))
+        row = {'event_id': 'a:x', 'source_id': 'a', 'lat': 42.12345, 'lon': -93.5}
+        p.register([row, place, unrelated, registry])
+        assert p.apply(row) == {'event_id': 'a:x', 'source_id': 'a', 'lon': -93.5}
+        # The derived row lists the event: the equal number goes from it, and its digits where they stand whole.
+        assert p.apply(dict(place)) == {'source_id': 'places-from-reports', 'event_ids': ['a:x', 'b:y'], 'lon': -93.5,
+                                        'label': 'Near [removed on request]'}
+        # A row built from other events, and a row that names no event, keep the same number.
+        assert p.apply(dict(unrelated)) == unrelated and p.apply(dict(registry)) == registry
+
+
+def test_a_replacement_that_holds_digits_is_put_in_like_any_other():
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}, replacement='1'))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 12}, 'text': '12', 'more': '12 of 212'}
+    p.register([row])
+    out = p.apply(row)
+    assert out['text'] == '1' and out['more'] == '1 of 212'
+
+
+@pytest.mark.parametrize('text', ['1e12 12e3', 'a12b', 'r12ab34', 'x_12y', '12th', '212', '0.12', '12.5', '1,12,3'])
+def test_a_number_is_not_found_inside_a_word_an_identifier_or_another_number(text):
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 12}, 'text': text}
+    p.register([row])
+    expected = '1,[removed on request],3' if text == '1,12,3' else text
+    assert p.apply(row)['text'] == expected
+
+
+def test_an_identifier_holding_a_removed_number_keeps_one_replacement(tmp_path):
+    p = policy(entry('field', 'raw.n', {'event_id': '1:x'}))
+    row = {'event_id': '1:x', 'source_id': '1', 'raw': {'n': 1}, 'note': '1 cow'}
+    p.register([row])
+    out = p.apply(row)
+    assert out['note'] == '[removed on request] cow'
+    # The identifiers hold the number as a whole token, so each gets one opaque replacement, used everywhere.
+    assert out['source_id'] == p.aliases['1'] and out['event_id'] == p.aliases['1:x']
+    assert '[' not in out['event_id'] and p.apply(row) == out
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads((tmp_path / 'events.json').read_text())['events'][0]['event_id'] == out['event_id']
+
+
+def test_a_number_is_never_exchanged_for_an_identifier_s_replacement():
+    p = policy(entry('field', 'raw.n', {'source_id': '12'}))
+    row = {'event_id': '12:x', 'source_id': '12', 'raw': {'n': 12}}
+    summary = {'source_id': '12', 'count': 12, 'share': 12.0}
+    p.register([row, summary])
+    out = p.apply(dict(summary))
+    assert out['count'] == 12 and type(out['count']) is int and out['share'] == 12.0
+
+
+def test_a_scoped_request_on_a_column_of_the_compact_index_keeps_the_event(tmp_path, capsys):
+    p = policy(entry('field', 'lat', {'event_id': 'a:x'}))
+    path = tmp_path / 'events-index.json'
+    path.write_text(json.dumps({'fields': ['event_id', 'lat', 'lon'], 'rows': [['a:x', 42, -93.5], ['a:y', 41, -93.5]],
+                                'count': 2}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads(path.read_text()) == {'fields': ['event_id', 'lat', 'lon'],
+                                            'rows': [['a:x', None, -93.5], ['a:y', 41, -93.5]], 'count': 2}
+    assert 'requested removal' not in capsys.readouterr().out
+
+
+def test_an_equal_number_goes_whatever_the_replacement_says(tmp_path):
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}, replacement='secret'),
+               {**entry('text', 'secret'), 'id': 'request-002'})
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 12}, 'copy': 12, 'pair': [12, 7], 'text': '12 head'}
+    p.register([row])
+    out = p.apply(row)
+    # A key goes; a place in a list stays, empty, so the list keeps its order.
+    assert 'copy' not in out and out['pair'] == [None, 7] and out['text'] == '[removed on request] head'
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads((tmp_path / 'events.json').read_text())['events'][0] == out
+
+
+def test_numbers_are_compared_exactly():
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': '9007199254740993.0'}, 'near': 9007199254740992,
+           'same': 9007199254740993, 'zero': 0}
+    p.register([row])
+    out = p.apply(row)
+    assert out['near'] == 9007199254740992 and 'same' not in out and out['zero'] == 0
+    q = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': '042'}, 'a': 42, 'b': 42.0, 'c': 4.2, 'd': 420}
+    q.register([row])
+    out = q.apply(row)
+    assert 'a' not in out and 'b' not in out and out['c'] == 4.2 and out['d'] == 420
+
+
+def test_the_last_check_names_a_request_on_a_nested_object(tmp_path, capsys):
+    p = policy(entry('field', 'farm', {'event_id': 'a:1'}),
+               {**entry('field', 'raw.count', {'event_id': 'a:1'}), 'id': 'request-002'})
+    row = {**farm_record(), 'raw': {'count': 7}}
+    p.register([row])
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    said = capsys.readouterr().out
+    assert said.count('request-001 names a nested object') == 1 and 'request-002' not in said
+    assert 'Sample Dairy' not in said and 'farm' not in said.replace('requested removal', '')
+
+
+def test_a_number_of_a_row_built_from_events_is_no_event_s_number():
+    # A count on the built row is removed where the request names it; it is not then looked for in the events.
+    p = policy(entry('field', 'report_count'))
+    place = {'event_ids': ['a:x', 'a:y'], 'report_count': 12}
+    event = {'event_id': 'a:y', 'source_id': 'a', 'volume_gal': 12, 'note': '12 gallons'}
+    p.register([place, event])
+    assert p.apply(dict(place)) == {'event_ids': ['a:x', 'a:y']} and p.apply(dict(event)) == event
+
+
+def test_a_number_removed_from_one_event_in_an_operation_s_list_stays_with_that_event():
+    p = policy(entry('field', 'raw.n'))
+    op = {'operation_id': 'a:o', 'source_id': 'a', 'source_key': 'o', 'head': 12,
+          'releases': [{'event_id': 'a:x', 'raw': {'n': 12}, 'copy': 12}, {'event_id': 'a:y', 'copy': 12}]}
+    p.register([op])
+    out = p.apply(json.loads(json.dumps(op)))
+    assert out['releases'] == [{'event_id': 'a:x', 'raw': {}}, {'event_id': 'a:y', 'copy': 12}] and out['head'] == 12
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('1e-12', '1e-12'), ('-12', '-12'), ('at -12 and (-12)', 'at -12 and (-12)'), ('x=-12', 'x=-12'),
+    ('2026-12-21', '2026-[removed on request]-21'), ('lot-12', 'lot-[removed on request]'),
+    ('5 - 12', '5 - [removed on request]'), ('+12', '+[removed on request]')])
+def test_a_negative_number_and_an_exponent_are_other_numbers(text, expected):
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 12}, 'text': text, 'minus': -12}
+    p.register([row])
+    out = p.apply(row)
+    assert out['text'] == expected and out['minus'] == -12
+
+
+def test_a_negative_number_is_found_whole():
+    p = policy(entry('field', 'raw.lon', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'lon': -93.5}, 'text': '42.5,-93.5 and 93.5', 'lon': -93.5,
+           'east': 93.5}
+    p.register([row])
+    out = p.apply(row)
+    assert out['text'] == '42.5,[removed on request] and 93.5' and 'lon' not in out and out['east'] == 93.5
+
+
+def test_long_numbers_are_compared_digit_for_digit():
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 10000000000000000000000000001},
+           'copy': 10000000000000000000000000002, 'same': 10000000000000000000000000001}
+    p.register([row])
+    out = p.apply(row)
+    assert out['copy'] == 10000000000000000000000000002 and 'same' not in out
+
+
+def test_a_number_a_text_request_rewrites_is_text_every_request_reads(tmp_path):
+    p = policy(entry('text', '12', replacement='Sample'), {**entry('field', 'raw.name'), 'id': 'request-002'})
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'name': 'Sample'}, 'count': 12}
+    p.register([row])
+    assert p.apply(row)['count'] == '[removed on request]'
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads((tmp_path / 'events.json').read_text())['events'][0]['count'] == '[removed on request]'
+
+
+def test_a_number_in_a_history_interval_leaves_the_interval_standing():
+    p = policy(entry('field', 'raw.n', {'event_id': 'a:x'}))
+    row = {'event_id': 'a:x', 'source_id': 'a', 'raw': {'n': 12}}
+    p.register([row])
+    history = {'intervals': {'sample-water': [[12, 13, 'red', 'rule', 'a:x'], [12, 13, 'red', 'rule', 'a:y']]}}
+    assert p.apply(history) == {'intervals': {'sample-water': [[None, 13, 'red', 'rule', 'a:x'],
+                                                               [12, 13, 'red', 'rule', 'a:y']]}}
+
+
+def test_a_requested_key_left_with_no_value_is_still_a_residual_outside_the_compact_index(tmp_path, capsys):
+    p = policy(entry('field', 'private_key', {'event_id': 'a:x'}))
+    path = tmp_path / 'one.json'
+    path.write_text(json.dumps({'event_id': 'a:x', 'source_id': 'a', 'private_key': None, 'kept': 1}))
+    # The last check alone, on a file no request was applied to: the key is found and the record withdrawn.
+    assert p.enforce(tmp_path) == 1
+    assert 'private_key' not in path.read_text()
