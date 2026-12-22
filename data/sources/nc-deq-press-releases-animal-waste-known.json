@@ -1,0 +1,47 @@
+{
+ "source_id": "nc-deq-press-releases-animal-waste",
+ "about": "DEQ's press releases about releases of animal waste from farms, 2020 to 2026, found by reading every page of DEQ's press release list on 2026-12-21 (2,297 releases dated 2020-01-02 to 2026-12-21), titles first and every candidate's text: 10 releases on 7 events. Each address is read once by pipeline/ingest/nc_deq_press_releases.py, within its page budget; newer releases are found on the list's first two pages.",
+ "listed": "2026-12-21",
+ "releases": [
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2020/07/16/division-water-resources-issues-notice-violation-bl-farms",
+   "published": "2020-07-16"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2020/09/28/civil-penalty-assessed-bl-farms-lagoon-breach",
+   "published": "2020-09-28"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2020/12/23/state-investigating-release-hog-waste-lagoon-failure-jones-county",
+   "published": "2020-12-23"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2021/01/13/division-water-resources-issues-notice-violation-dc-mills-farms-inc",
+   "published": "2021-01-13"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2022/12/05/dwr-issues-penalties-permit-violations-white-oak-farms",
+   "published": "2022-12-05"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2023/01/28/state-investigating-release-hog-waste-lagoon-bladen-county",
+   "published": "2023-01-28"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2023/06/08/deq-responding-discharge-event-lincoln-county",
+   "published": "2023-06-08"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2024/05/01/animal-waste-spill-impacting-stream-craven-county",
+   "published": "2024-05-01"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2024/05/14/swift-creek-advisory-lifted-craven-county",
+   "published": "2024-05-14"
+  },
+  {
+   "url": "https://www.deq.nc.gov/news/press-releases/2025/02/18/deq-responds-animal-waste-spill-duplin-county",
+   "published": "2025-02-18"
+  }
+ ]
+}

@@ -1,0 +1,241 @@
+"""Kansas: KDHE's stream advisories after a feeding-operation release (ingest/ks_kdhe_stream_advisories.py). The cause
+rule in both directions on the saved feed items and on KDHE's own wordings, the second category (raw._also_categories
+["farm"]) through the status build, the facts kept as written, and saved records made again at the next run.
+Synthetic feeds, shaped on the real ones. No network."""
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from ingest import ks_kdhe_stream_advisories as A
+from tests.test_ingest_ks import FIX, _feed, _mo_ks_build
+
+AT = "2026-11-14T18:00:00Z"
+
+
+# ---------------------------------------------------------------- the cause rule
+
+@pytest.mark.parametrize("text, cause", [
+    # KDHE's wordings after feeding-operation releases
+    ("KDHE has issued a stream advisory for McIntyre Creek after a wastewater discharge from a confined feeding "
+     "facility.", "livestock waste"),
+    ("a wastewater discharge from a confined animal feeding facility", "livestock waste"),
+    ("water contamination from a confined animal feeding facility", "livestock waste"),
+    ("for E. coli after rain over feedlots", "livestock waste"),
+    ("Feedlot contamination leads to fish kill, Nemaha River stream advisory issued", "livestock waste"),
+    ("a release from a CAFO", "livestock waste"),
+    ("runoff from a feed yard", "livestock waste"),
+    ("a discharge from a dairy", "livestock waste"),
+    ("a release from a hog operation", "livestock waste"),
+    ("a release from a swine farm", "livestock waste"),
+    ("a release from a cattle operation", "livestock waste"),
+    ("a release from a poultry operation", "livestock waste"),
+    ("manure entered the creek", "livestock waste"),
+    ("after a livestock waste discharge", "livestock waste"),
+    ("animal waste reached the river", "livestock waste"),
+    # the counter-examples stay as they were
+    ("after sewage from the City of Joplin entered Shoal Creek", "sewage"),
+    ("after a ruptured sewer pipe discharged wastewater", "sewage"),
+    ("wastewater from a lagoon at the Kansas Turnpike service area", "sewage"),
+    ("a discharge from the Lyons Creek wastewater treatment plant", "sewage"),
+    ("a bypass at the city's treatment plant", "sewage"),
+    ("an overflow from the district's collection system", "sewage"),
+    ("KDHE has issued a stream advisory for Example Creek.", "not stated"),
+    # the word wastewater alone decides nothing
+    ("after 100,000 gallons of wastewater were discharged", "not stated"),
+    ("Wastewater.", "not stated"),
+])
+def test_the_cause_rule_reads_feeding_operations_as_livestock_waste_and_wastewater_alone_as_nothing(text, cause):
+    assert A.cause_of(text) == cause
+
+
+def test_sewage_named_beside_a_feeding_operation_stays_sewage():
+    assert A.cause_of("sewage from the city's plant and runoff from a feedlot") == "sewage"
+
+
+def test_the_saved_feed_items_keep_their_causes_and_only_the_livestock_one_is_also_farm():
+    recs, _ = A.run((FIX / "kdhe_feed.xml").read_bytes(), [], AT)
+    by = {r["source_record_id"]: r for r in recs}
+    assert {k: r["raw"]["cause"] for k, r in by.items()} == {
+        "9101-examplecreek": "sewage", "9101-sampleriver": "sewage", "9104-manurecreek": "livestock waste"}
+    assert by["9104-manurecreek"]["raw"]["_also_categories"] == ["farm"]
+    assert "_also_categories" not in by["9101-examplecreek"]["raw"]
+    assert by["9104-manurecreek"]["event_type"] == "beach_advisory"
+
+
+# ---------------------------------------------------------------- the record and its facts
+
+MCINTYRE = ("Stream Advisory Issued for McIntyre Creek in Pottawatomie County", "2205", "Wed, 07 Oct 2026 15:00:00 -0500",
+            "KDHE has issued a stream advisory for McIntyre Creek after a wastewater discharge from a confined feeding "
+            "facility.")
+NEMAHA = ("Stream Advisory Issued for South Fork Nemaha River in Nemaha County", "1500", "Thu, 13 Jul 2023 15:00:00 -0500",
+          "KDHE issued a stream advisory after water contamination from a confined animal feeding facility caused a fish "
+          "kill; an estimated 50,000 gallons reached the river.")
+
+
+def test_a_feeding_operation_advisory_stays_kdhes_advisory_and_is_also_farm_waste():
+    lift = ("Stream Advisory Rescinded for McIntyre Creek in Pottawatomie County", "2230",
+            "Thu, 29 Oct 2026 12:27:00 -0500", "KDHE has rescinded its stream advisory for McIntyre Creek.")
+    recs, _ = A.run(_feed(MCINTYRE, lift), [], "2026-10-29T20:00:00Z")
+    assert len(recs) == 1
+    r = recs[0]
+    assert r["event_type"] == "beach_advisory" and r["status"] == "advisory_lifted"
+    assert r["started_at"] == "2026-10-07T15:00:00-05:00" and r["ended_at"] == "2026-10-29T12:27:00-05:00"
+    assert r["raw"]["cause"] == "livestock waste" and r["raw"]["_also_categories"] == ["farm"]
+    assert r["raw"]["facility_as_written"] == "a confined feeding facility"
+    assert "quantity_as_written" not in r["raw"] and "fish_kill" not in r["raw"]
+    assert r["advice_text"] == ("KDHE stream advisory for McIntyre Creek in Pottawatomie County after a livestock waste "
+                                "discharge: avoid contact with the water until KDHE rescinds it.")
+
+
+def test_the_operation_the_volume_and_a_fish_kill_are_kept_as_written():
+    recs, _ = A.run(_feed(NEMAHA), [], "2023-07-13T21:00:00Z")
+    raw = recs[0]["raw"]
+    assert raw["facility_as_written"] == "a confined animal feeding facility"
+    assert raw["quantity_as_written"] == "an estimated 50,000 gallons" and raw["fish_kill"] is True
+
+
+def test_a_hand_row_with_feedlots_is_also_farm_waste():
+    row = {"release": "2004", "url": "https://www.kdhe.ks.gov/CivicAlerts.aspx?aid=2004", "title": None,
+           "published": "2026-06-25", "entered": "2026-11-15", "entered_from": "the release as indexed",
+           "county": "Scott County", "waters": ["Ladder Creek", "Scott Lake"], "cause": "livestock waste",
+           "note": "Ladder Creek from the Scott-Wichita county line to Scott Lake, for E. coli after rain over feedlots"}
+    recs, _ = A.run(_feed(), [], AT, [row])
+    assert len(recs) == 2
+    for r in recs:
+        assert r["raw"]["_also_categories"] == ["farm"] and r["raw"]["facility_as_written"] == "feedlots"
+
+
+def test_the_real_hand_file_row_is_also_farm_waste():
+    recs, _ = A.run(_feed(), [], AT, A.hand_rows())
+    assert recs and all(r["raw"]["_also_categories"] == ["farm"] for r in recs)
+
+
+def test_a_release_reworded_without_the_operation_drops_the_second_category():
+    first, _ = A.run(_feed(MCINTYRE), [], "2026-10-07T21:00:00Z")
+    reworded = MCINTYRE[:3] + ("KDHE has issued a stream advisory for McIntyre Creek after a sewage discharge.",)
+    again, _ = A.run(_feed(reworded), first, "2026-10-08T21:00:00Z")
+    raw = again[0]["raw"]
+    assert raw["cause"] == "sewage" and "_also_categories" not in raw and "facility_as_written" not in raw
+
+
+def test_a_record_saved_under_the_old_rule_is_made_again_from_its_saved_text_at_the_next_run():
+    first, _ = A.run(_feed(MCINTYRE), [], "2026-10-07T21:00:00Z")
+    old = copy.deepcopy(first)
+    raw = old[0]["raw"]
+    for k in A.FARM_FACTS:
+        raw.pop(k, None)
+    raw["cause"] = "sewage"                                     # the class the earlier rule gave it (wastewater)
+    old[0]["advice_text"] = A.advice_of("McIntyre Creek", "Pottawatomie County", "sewage")
+    later, _ = A.run(_feed(), old, "2026-11-20T18:00:00Z")      # the feed no longer holds the release
+    r = later[0]
+    assert r["raw"]["cause"] == "livestock waste" and r["raw"]["_also_categories"] == ["farm"]
+    assert "after a livestock waste discharge" in r["advice_text"]
+    assert r["started_at"] == first[0]["started_at"] and r["status"] == "advisory_active"
+
+
+# ---------------------------------------------------------------- through the status build
+
+def _lake(slug, name, x0):
+    ring = [[x0, 38.6], [x0 + .01, 38.6], [x0 + .01, 38.61], [x0, 38.61], [x0, 38.6]]
+    return slug, {"slug": slug, "name": name, "kind": "lake", "state": "KS", "source": "nhd", "gnis_id": "1",
+                  "area_km2": 0.5, "bbox": [x0, 38.6, x0 + .01, 38.61],
+                  "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+
+def test_on_its_water_the_advisory_takes_the_farm_headline_once_in_kdhes_red(tmp_path):
+    from build import status as S
+    farm = ("Lake Advisory Issued for Example Lake in Scott County", "2004", "Thu, 25 Jun 2026 15:00:00 -0500",
+            "KDHE has issued a lake advisory after rain over feedlots.")
+    other = ("Lake Advisory Issued for Other Lake in Scott County", "2010", "Thu, 25 Jun 2026 15:00:00 -0500",
+             "KDHE has issued a lake advisory after a wastewater discharge.")
+    recs, _ = A.run(_feed(farm, other), [], "2026-06-25T21:00:00Z")
+    waters = dict([_lake("example-lake-ks", "Example Lake", -100.9), _lake("other-lake-ks", "Other Lake", -100.7)])
+    st = _mo_ks_build(tmp_path, {A.SOURCE_ID: recs}, waters, now="2026-06-26T12:00:00Z")
+    w = st["waters"]["example-lake-ks"]
+    assert w["status"] == "red"
+    assert w["headline"] == {"category": "farm", "status": "red", "label": "Farm waste"}
+    assert w["status_by_category"] == {"sewage": "grey", "farm": "red", "beach": "red", "bloom": "grey"}
+    eid = f"{A.SOURCE_ID}:2004-examplelake"
+    mine = [r for r in w["reasons"] if r["event_id"] == eid]
+    assert len(mine) == 1                                                   # listed once
+    assert mine[0]["category"] == "beach" and mine[0]["also_categories"] == ["farm"]
+    assert mine[0]["rule"] == "advisory_active" and mine[0]["authority"] == A.AUTHORITY
+    assert w["reasons"][0]["event_id"] == eid
+    # the advisory whose cause is not stated (wastewater, no source named) keeps KDHE's red under the beach headline,
+    # its reason read from the release's description, and carries no second category
+    assert recs and {r["raw"]["cause"] for r in recs if r["raw"]["release"] == "2010"} == {"not stated"}
+    o = st["waters"]["other-lake-ks"]
+    assert o["headline"] == {"category": "beach", "status": "red", "label": "Beach advisory"}
+    assert o["status_by_category"]["farm"] == "grey"
+    assert all("also_categories" not in r for r in o["reasons"])
+    # one record, counted once under its own category in the build's counts
+    ids = [r["event_id"] for x in st["waters"].values() for r in x["reasons"]]
+    assert ids.count(eid) == 1
+
+
+def test_the_hours_of_the_advisory_are_farm_letters_and_the_window_is_kdhes():
+    from build import status as S
+    farm = ("Lake Advisory Issued for Example Lake in Scott County", "2004", "Thu, 25 Jun 2026 15:00:00 -0500",
+            "KDHE has issued a lake advisory after rain over feedlots.")
+    lift = ("Lake Advisory Rescinded for Example Lake in Scott County", "2020", "Mon, 29 Jun 2026 15:00:00 -0500",
+            "Rescinded.")
+    recs, _ = A.run(_feed(farm, lift), [], "2026-06-29T21:00:00Z")
+    now = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    ivs = S.event_intervals(recs[0], "KS", now)
+    red = [iv for iv in ivs if iv["color"] == "red"]
+    assert [(iv["start"], iv["end"]) for iv in red] == [(datetime(2026, 6, 25, 20, tzinfo=timezone.utc),
+                                                         datetime(2026, 6, 29, 20, tzinfo=timezone.utc))]
+    assert all(iv["category"] == "beach" and iv["also_categories"] == ["farm"] for iv in ivs)
+    h0 = datetime(2026, 6, 25, tzinfo=timezone.utc)
+    strip = S.paint(ivs, h0, h0 + timedelta(hours=144), 144)
+    assert set(strip[24:92]) == {"F"} and "R" not in strip
+    # a beach advisory that is also a bloom (the Wisconsin reason) keeps its beach letter
+    bloom = [dict(iv, also_categories=["bloom"]) for iv in ivs]
+    assert "R" in S.paint(bloom, h0, h0 + timedelta(hours=144), 144)
+    assert S.counted_categories({"category": "beach", "color": "red", "also_categories": ["bloom"]}) == ["beach"]
+    assert S.counted_categories({"category": "beach", "color": "red", "also_categories": ["farm"]}) == ["beach", "farm"]
+
+
+# ---------------------------------------------------------------- a feeding operation's own system; a corrected release
+
+@pytest.mark.parametrize("text, cause", [
+    ("Wastewater escaped from the collection system of a confined animal feeding facility", "livestock waste"),
+    ("The feedlot's lagoon overflowed into Example Creek", "livestock waste"),
+    ("a sewer line at a dairy failed", "livestock waste"),
+    ("sewage from the city's collection system", "sewage"),
+    ("a sewer line at a dairy and the city's sewer overflowed", "sewage"),
+])
+def test_a_feeding_operations_own_system_is_livestock_waste(text, cause):
+    assert A.cause_of(text) == cause
+
+
+def test_a_release_corrected_to_sewage_stays_sewage_when_it_leaves_the_feed():
+    first, _ = A.run(_feed(MCINTYRE), [], "2026-10-07T21:00:00Z")
+    corrected = MCINTYRE[:3] + ("KDHE has issued a stream advisory for McIntyre Creek after a sewage discharge.",)
+    again, _ = A.run(_feed(corrected), first, "2026-10-08T21:00:00Z")
+    assert again[0]["raw"]["description"] == corrected[3]
+    later, _ = A.run(_feed(), again, "2026-11-20T18:00:00Z")      # the feed no longer holds the release
+    assert later[0]["raw"]["cause"] == "sewage" and "_also_categories" not in later[0]["raw"]
+
+
+def test_a_description_ending_for_e_coli_names_only_its_waters():
+    d = "KDHE has issued a stream and lake advisory for Example Creek and Example Lake for E. coli after rain over feedlots."
+    assert A.desc_waters(d) == ["Example Creek", "Example Lake"]
+    feed = _feed(("Stream and Lake Advisory Issued for Example Creek and Example Lake in Scott County", "2004",
+                  "Thu, 25 Jun 2026 15:00:00 -0500", d))
+    recs, _ = A.run(feed, [], "2026-06-25T21:00:00Z")
+    assert sorted(r["waterbody_text"] for r in recs) == ["Example Creek", "Example Lake"]
+    assert A.desc_waters("KDHE has issued a stream advisory for McIntyre Creek, Tuttle Creek Reservoir, the Big Blue "
+                         "River, and the Kansas River.") == ["McIntyre Creek", "Tuttle Creek Reservoir", "Big Blue River",
+                                                             "Kansas River"]
+
+
+@pytest.mark.parametrize("text, cause", [
+    ("The feedlot's wastewater collection system discharged manure", "livestock waste"),
+    ("The city's wastewater collection system overflowed near a feedlot", "sewage"),
+])
+def test_a_farm_owned_system_named_in_full_is_set_aside_whole(text, cause):
+    assert A.cause_of(text) == cause

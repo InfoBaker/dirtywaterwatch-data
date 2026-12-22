@@ -1,0 +1,28 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [release_texts]}
+id: "nc-deq-press-releases-animal-waste"
+name: "North Carolina DEQ press releases on animal waste releases"
+url: "https://www.deq.nc.gov/news/press-releases"
+homepage: "https://www.deq.nc.gov/news/press-releases"
+kind: "html"
+level: "state"
+# Read by ingest/nc_deq_press_releases.py: list pages 0 and 1 (the twenty newest releases) each run; a release page is
+#   opened when its title or teaser names animal waste, hog or swine waste, a lagoon, manure, a dairy, poultry litter,
+#   livestock or an AWS, AWC or AWI permit number, at most five release pages a run. The ten releases found by reading
+#   the whole list since 2020 are in nc-deq-press-releases-animal-waste-known.json and are read once within that budget.
+# Measured 2026-12-21: 2,297 releases dated 2020-01-02 to 2026-12-21; 10 about animal waste releases from farms, on 7
+#   events (2020 2, 2021 0, 2022 1, 2023 2, 2024 1, 2025 1, 2026 0 by event). A notice of violation, a penalty or the
+#   lifting of an advisory joins the event's first release by permit number, else by operation and county.
+# These are DEQ's own releases, not the operator's press release that N.C. Gen. Stat. 143-215.10C(h) requires.
+# Cost: two requests a run, seven at most.
+cadence: "list pages 0 and 1 each run; up to five release pages a run"
+license: "none stated (public records)"
+attribution: "North Carolina Department of Environmental Quality"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["NC"]
+access: ["html"]
+access_detail: "The North Carolina Department of Environmental Quality posts its press releases on one list, newest first, with no filter by subject. A release about an animal waste spill names the farm and its permit number, and usually the amount and the water reached. Each record is one event, with the department's later notices of violation, penalties and advisory changes listed under it. Most discharges counted in the department's yearly animal waste report get no press release. The operator's own notice, a press release to local news media required for 1,000 gallons or more, is not posted."
+machine_readable: false
+legal_basis: "N.C. Gen. Stat. 143-215.10C(h) (the operator's press release to the county's news media within 48 hours of a discharge of 1,000 gallons or more of animal waste to surface water)"
+checked: "2026-12-21"

@@ -28,10 +28,25 @@ Record rules
     rescission read in the feed or a rescission entered in the row ("rescission": {date, url, title}).
   - An issue opens one record: event_type beach_advisory (the advisory category: a water contact advisory, not a
     discharge report), status advisory_active, started_at the release's pubDate (time_precision minute: the time KDHE
-    published it, the latest the advisory can have begun; raw.start_basis), published_at the same, raw.cause "sewage"
-    when the description names sewage or wastewater, "livestock waste" when it names livestock or manure, else
-    "not stated"; advice_text built from those facts (advice_of), never the description. raw.advisory_extent "named_water" and raw.advisory_noun "Stream
+    published it, the latest the advisory can have begun; raw.start_basis), published_at the same, raw.cause by the
+    cause rule below; advice_text built from those facts (advice_of), never the description. raw.advisory_extent "named_water" and raw.advisory_noun "Stream
     advisory": it colours the waters the title names (waterbody_text the first, raw.waters all), in raw.county.
+  - Cause (cause_of, on the title and the description; fixed words, never a model). "sewage" when the text names
+    sewage, a sewer, a city's, town's or district's plant, lagoon or collection system, a lift station or a manhole
+    (Joplin's "sewage" advisory); else "livestock waste" when it names a confined or animal feeding facility or
+    operation, a CAFO, a feedlot or feed yard, a dairy, a hog, swine, cattle or poultry operation, livestock, manure or
+    animal waste ("wastewater discharge from a confined feeding facility", McIntyre Creek, 2026-10-07; "water
+    contamination from a confined animal feeding facility", South Fork Nemaha River, 2023-07-13; "E. coli after rain
+    over feedlots", Ladder Creek, 2026-06-25); else "sewage" when it names a treatment plant, a wastewater plant or a
+    lagoon (a turnpike service area's lagoon); else "not stated". The word wastewater alone decides nothing ("100,000
+    gallons of wastewater" with no source named: not stated).
+  - An advisory whose cause is livestock waste stays KDHE's advisory in every respect (beach_advisory, KDHE's window
+    from issue to rescission) and is also listed under Farm waste: raw._also_categories ["farm"], one record and one
+    marker. It keeps what the release's words say of the operation (raw.facility_as_written: "a confined feeding
+    facility"), the volume (raw.quantity_as_written: "an estimated 50,000 gallons") and a fish kill (raw.fish_kill, by
+    the Wisconsin reader's fixed fish-kill words), as written, when they say it.
+  - A saved record is made again from its saved title and description at every run (migrate): its cause, advice,
+    second category and facts follow the current rule with no page read; a hand row's from the row.
   - A rescission ends every open record one of whose waters it names: status advisory_lifted, ended_at its pubDate
     (raw.ended_at_precision minute), raw.lifted_by its title and link. A rescission with no issue on record is counted
     (rescissions_without_issue) and kept in meta, never turned into a record with an invented start.
@@ -77,6 +92,7 @@ from common import http_get
 from common import HEADERS, event, now_iso, read_json, save_raw, write_events
 from common import error_detail
 from ingest.mo_kc_water_news import safe_text
+from ingest.wi_dnr_spills import fish_kill_of
 
 SOURCE_ID = "ks-kdhe-stream-advisories"
 FEED = "https://www.kdhe.ks.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml"
@@ -158,15 +174,84 @@ def key(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+# the cause, by fixed words (module docstring, "Cause"); never a model
+SEWAGE = re.compile(r"\bsewage\b|\bsewers?\b|\bcollection\s+system|\blift\s+station|\bmanholes?\b|"
+                    r"\b(?:city|town|municipal|district)(?:'s|\u2019s)?\s+(?:[\w-]+\s+){0,3}?(?:plant|lagoons?|"
+                    r"collection\s+system|sewer)\b", re.I)
+OPERATION = (r"\bconfined\s+(?:animal\s+)?feeding\s+(?:facilit(?:y|ies)|operations?)|"
+             r"\banimal\s+feeding\s+(?:facilit(?:y|ies)|operations?)|\bCAFOs?\b|\bfeed\s*lots?\b|"
+             r"\bfeed\s*yards?\b|\bdair(?:y|ies)\b|"
+             r"\b(?:hog|swine|cattle|poultry)\s+(?:operations?|farms?|facilit(?:y|ies)|confinements?|lagoons?)\b")
+FEEDING = re.compile(OPERATION + r"|\blivestock\b|\bmanure\b|\banimal\s+waste\b", re.I)
+PLANT = re.compile(r"\btreatment\s+(?:plant|facilit(?:y|ies)|lagoons?)\b|"
+                   r"\bwaste\s*water\s+(?:plant|facilit(?:y|ies)|lagoons?|system)\b|\blagoons?\b", re.I)
+# what a release says of a feeding operation, its volume and a fish kill, kept as written on a livestock record
+FACILITY = re.compile(r"(?:\b(?:an?|the)\s+)?(?:(?-i:(?:[A-Z][\w&'\u2019.-]*\s+){1,4}(?:Feed\s*yards?|Feeders|Dairy|"
+                      r"Farms?|Feedlot))\b|" + OPERATION + ")", re.I)
+QUANTITY = re.compile(r"(?:\b(?:an\s+estimated|estimated|approximately|about|nearly|more\s+than|over|up\s+to)\s+)?"
+                      r"\b\d[\d,.]*\s*(?:million\s+)?gallons\b", re.I)
+# a system's whole name, its qualifiers included ("wastewater collection system", "sewer line", "manure lagoon")
+_SYSTEM = (r"(?:(?:waste\s*water|sewer|sanitary|manure|waste|storage|holding|effluent)\s+)*"
+           r"(?:collection\s+system|lift\s+station|manholes?|lagoons?|sewer(?:\s+lines?)?|pipes?|pipelines?|"
+           r"waste\s*water(?:\s+system)?)")
+# a system named as a feeding operation's own, so its words never make the cause sewage
+OWNED = re.compile(rf"\b{_SYSTEM}\s+(?:of|at|from|serving)\s+(?:an?\s+|the\s+|its\s+)?(?:[\w-]+\s+){{0,3}}?(?:{OPERATION})"
+                   rf"|(?:{OPERATION})(?:'s|\u2019s)\s+(?:[\w-]+\s+){{0,2}}?{_SYSTEM}", re.I)
+FARM_FACTS = ("_also_categories", "facility_as_written", "quantity_as_written", "fish_kill")
+
+
 def cause_of(text: str) -> str:
-    if re.search(r"sewage|sewer|waste ?water treatment|wastewater", text, re.I):
+    """sewage when the text names sewage, a sewer, a city's, town's or district's plant, lagoon or collection system, a
+    lift station or a manhole; else livestock waste when it names a confined or animal feeding facility or operation,
+    a CAFO, a feedlot or feed yard, a dairy, a hog, swine, cattle or poultry operation, livestock, manure or animal
+    waste ("wastewater discharge from a confined feeding facility"); else sewage when it names a treatment plant, a
+    wastewater plant or a lagoon; else not stated. The word wastewater alone decides nothing. A system a feeding
+    operation owns ("the collection system of a confined animal feeding facility", "the feedlot's lagoon") is the
+    operation's: its system words are set aside before the sewage words are read (OWNED)."""
+    text = OWNED.sub(lambda m: re.sub(_SYSTEM, " ", m.group(0), flags=re.I), text or "")
+    if SEWAGE.search(text):
         return "sewage"
-    if re.search(r"livestock|manure|feedlot|animal waste", text, re.I):
+    if FEEDING.search(text):
         return "livestock waste"
+    if PLANT.search(text):
+        return "sewage"
     return "not stated"
 
 
-DESC_WATERS = re.compile(r"\bfor\s+(.+?)(?:\s+(?:in|near|after|due|because)\b|[.;]|$)", re.I)
+def set_cause(raw: dict, text: str, cause: str | None = None) -> None:
+    """raw.cause from the release's words (or the cause given), and on a livestock waste advisory the second category
+    (raw._also_categories ["farm"]: listed under Farm waste too, KDHE's advisory in every other respect) and what the
+    words say of the operation, the volume and a fish kill, as written; a cause re-read drops facts it no longer gives."""
+    cause = cause or cause_of(text)
+    raw["cause"] = cause
+    for k in FARM_FACTS:
+        raw.pop(k, None)
+    if cause != "livestock waste":
+        return
+    raw["_also_categories"] = ["farm"]
+    m = FACILITY.search(text or "")
+    if m:
+        raw["facility_as_written"] = m.group(0).strip()
+    m = QUANTITY.search(text or "")
+    if m:
+        raw["quantity_as_written"] = m.group(0).strip()
+    kill = fish_kill_of([text or ""])
+    if kill is not None:
+        raw["fish_kill"] = kill
+
+
+def take_cause(old: dict, new: dict) -> None:
+    """A saved record's raw takes the cause, the second category and the facts of the same release read again."""
+    old["cause"] = new["cause"]
+    for k in FARM_FACTS:
+        old.pop(k, None)
+        if k in new:
+            old[k] = new[k]
+
+
+# the list after "for" ends at a place, a cause or another "for" ("for Example Creek for E. coli after rain"), and at a
+# full stop that ends a sentence, never at the one in an abbreviation such as "E. coli"
+DESC_WATERS = re.compile(r"\bfor\s+(.+?)(?:\s+(?:in|near|after|due|because|for)\b|;|\.(?=\s+[A-Z]|\s*$)|$)", re.I)
 
 
 def desc_waters(desc: str) -> list[str]:
@@ -197,7 +282,8 @@ def issue_records(it: dict, waters: list[str], county: str | None) -> list[dict]
     aid = re.sub(r"\D", "", it["link"].rsplit("aid=", 1)[-1]) or key(it["title"])
     ws = list(dict.fromkeys(waters + [w for w in desc_waters(desc) if key(w) not in {key(x) for x in waters}]))
     out = []
-    cause = cause_of(f"{it['title']} {desc}")
+    text = f"{it['title']} {desc}"
+    cause = cause_of(text)
     for w in ws or [None]:
         out.append(event(
             source_id=SOURCE_ID, source_record_id=f"{aid}-{key(w)}" if w else aid, event_type="beach_advisory",
@@ -209,6 +295,7 @@ def issue_records(it: dict, waters: list[str], county: str | None) -> list[dict]
                  "advisory_noun": "Stream advisory", "offset_note": OFFSET_NOTE, "_placement": "named_water_only",
                  "start_basis": "the time KDHE published the advisory; it may have begun earlier the same day",
                  "time_basis": "the feed's publication time (pubDate)"}))
+        set_cause(out[-1]["raw"], text, cause)
     return out
 
 
@@ -217,11 +304,18 @@ FORBIDDEN_RAW = ()
 
 
 def migrate(r: dict) -> None:
-    """An earlier save at the next read: the release's description never kept (re-review P1-8, P1-9)."""
+    """An earlier save at the next read: its cause, its advice, its second category and the facts kept with them are
+    made again from the release's saved title and description (set_cause), so a record saved under an earlier cause
+    rule takes the current one at the next run with no page read. A record entered by hand takes them from its row
+    (apply_hand); a regional record from the feed while the feed holds it."""
     raw = r.setdefault("raw", {})
     for k in FORBIDDEN_RAW:
         raw.pop(k, None)
     raw["title"] = safe_text(raw.get("title"))
+    if raw.get("hand_entry") or raw.get("advisory_extent") != "named_water" or not raw.get("description"):
+        return
+    set_cause(raw, f"{raw.get('title') or ''} {raw['description']}")
+    r["advice_text"] = advice_of(r.get("waterbody_text"), raw.get("county"), raw["cause"])
 
 
 
@@ -230,8 +324,9 @@ def revise(old: dict, new: dict) -> None:
     publication time stays the start (a later pubDate never moves the start later), and the status is kept."""
     for k in REVISABLE:
         old[k] = new[k]
-    for k in ("title", "waters", "release_waters", "county", "time_zone", "cause"):
+    for k in ("title", "description", "waters", "release_waters", "county", "time_zone", "cause"):
         old["raw"][k] = new["raw"][k]
+    take_cause(old["raw"], new["raw"])
     if old["raw"].get("period_of"):
         return          # a later observed period starts at the read that saw it named again, never at the release
     if new.get("started_at") and new["started_at"] != old.get("started_at"):
@@ -375,7 +470,7 @@ def regional_record(it: dict) -> dict:
     counties = counties_of(f"{it['title']} {it['description']}")
     cause = cause_of(f"{it['title']} {it['description']}")
     where = ", ".join(counties) if counties else "the counties the release names"
-    return event(
+    r = event(
         source_id=SOURCE_ID, source_record_id=aid, event_type="beach_advisory", status="advisory_active",
         waterbody_text=None, started_at=at, time_precision="minute", published_at=at, reported_at=at,
         authority=AUTHORITY, source_url=it["link"],
@@ -387,6 +482,8 @@ def regional_record(it: dict) -> dict:
              "offset_note": OFFSET_NOTE, "_placement": "named_water_only",
              "start_basis": "the time KDHE published the advisory; it may have begun earlier the same day",
              "time_basis": "the feed's publication time (pubDate)"})
+    set_cause(r["raw"], f"{it['title']} {it['description']}", cause)
+    return r
 
 
 def hand_rows(path: Path | None = None) -> list[dict]:
@@ -415,6 +512,7 @@ def hand_records(row: dict) -> list[dict]:
                  "start_basis": (f"KDHE's release, read by hand on {row['entered']}: the day KDHE published it "
                                  "(no time of day is given; it may have begun earlier)"),
                  "time_basis": "the release's publication day as indexed; KDHE's release page answers 403"}))
+        set_cause(out[-1]["raw"], " ".join(str(row.get(k) or "") for k in ("title", "description", "note")), cause)
     return out
 
 
@@ -427,6 +525,8 @@ def apply_hand(rows: list[dict], recs: dict, at: str) -> int:
             cur = recs.setdefault(r["event_id"], r)
             if cur is not r:
                 cur["raw"]["hand_entry"] = r["raw"]["hand_entry"]
+                take_cause(cur["raw"], r["raw"])
+                cur["advice_text"] = r["advice_text"]
             lift = row.get("rescission")
             if lift and cur["status"] == "advisory_active":
                 cur.update(status="advisory_lifted", ended_at=lift["date"])
@@ -473,7 +573,8 @@ def run(feed: bytes, prev: list[dict], at: str, hand: list[dict] | None = None) 
             present.add(r["raw"]["release"])
             if r["event_id"] in recs:
                 old = recs[r["event_id"]]
-                old["raw"].update(counties=r["raw"]["counties"], cause=r["raw"]["cause"])
+                old["raw"]["counties"] = r["raw"]["counties"]
+                take_cause(old["raw"], r["raw"])
                 old["advice_text"] = r["advice_text"]
             else:
                 recs[r["event_id"]] = r

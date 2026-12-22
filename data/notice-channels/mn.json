@@ -12981,6 +12981,32 @@
    "operator_id": null,
    "agency": "Minnesota Pollution Control Agency",
    "permit": null,
+   "checked": "2026-12-21",
+   "id": "mn-mpca-incidents-workbook",
+   "name": "Minnesota Pollution Control Agency (incident records)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://files.pca.state.mn.us/pub/file_requests/datasets/remediation/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "mn-mpca-incidents-farm",
+   "publishes": "documents",
+   "noun": "Incident records",
+   "note": "MPCA posts its public incident records from the Tempo database as one workbook (MPCA_Incidents.xlsx, about monthly; 114,782 rows on 2026-12-18). We read it once a day by its Last-Modified and publish each incident from the Feedlots program or with manure among the substances since 2000 as a farm waste release. MPCA's Metadata sheet says incidents that are part of an ongoing investigation may be classified as not public data (Minn. Stat. 13.39) and are then left out, and that MPCA may also leave out incidents to protect complainant and whistleblower identities.",
+   "sources": [
+    "mn-mpca-incidents-farm"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "MN",
+   "operator_id": null,
+   "agency": "Minnesota Pollution Control Agency",
+   "permit": null,
    "checked": "2026-11-14",
    "id": "mn-mpca-release-reports",
    "name": "Minnesota Pollution Control Agency",

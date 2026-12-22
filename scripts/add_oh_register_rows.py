@@ -77,7 +77,9 @@ AGENCY = [
      "note": ("Ohio EPA's open spills layer: every incident called in to the emergency response line since 2017, "
               "updated daily, with the spill's day, the report time, a point and the product (873 human sewage and "
               "sewage sludge cases on 2026-11-08). No operator, no start time, no end. Read daily by the feed. "
-              "(oh-epa-spills-opendata)"), "sources": ["oh-epa-spills-opendata"]},
+              "(oh-epa-spills-opendata) We also publish each case with a manure product as a farm waste release. "
+              "Odor complaints are left out, as are the cases in which Ohio EPA found no release, or found sewage or "
+              "food waste."), "sources": ["oh-epa-spills-opendata", "oh-epa-spills-manure"]},
     {"id": "oh-epa-overflow-report", "agency": OEPA, "name": OEPA, "channel_kind": "state_alert_page", "urls": [],
      "method": None, "legal_basis": Q_REPORT, "basis_kind": "permit", "monitored": False,
      "unmonitored_reason": "none_found", "publishes": "none", "records": False, "noun": "Report to the state",

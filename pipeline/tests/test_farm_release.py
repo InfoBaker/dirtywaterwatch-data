@@ -99,7 +99,7 @@ def test_start_and_end_red_to_the_end_then_the_farm_caution_cited_by_animal():
     assert [iv["rule"] for iv in ivs] == ["discharge", "caution"]     # no 48-hour MA window after the end
     assert ivs[0]["label"] == "Release in progress" and ivs[0]["end"] == end and ivs[0]["category"] == "farm"
     assert ivs[1]["label"] == "Within our caution window after the release ended"
-    assert ivs[1]["end"] == end + 72 * H
+    assert ivs[1]["end"] == end + 30 * D
     assert ivs[1]["rule_applied"]["rule"] == "yellow.by_event_type.farm_release.by_animal.cattle"
     assert ivs[1]["rule_applied"]["source"] == FARM_ENTRY["source"]
     assert colour(e, NOW) == ("yellow", ["caution"])
@@ -108,12 +108,19 @@ def test_start_and_end_red_to_the_end_then_the_farm_caution_cited_by_animal():
     for animal in ("swine", "poultry", "mixed"):
         e2 = farm("a", farm={"record_kind": "agency_record", "animal": animal})
         y = S.yellow_rule_for(e2, None, RULES)
-        assert y["rule"] == f"yellow.by_event_type.farm_release.by_animal.{animal}" and y["hours"] == 72
+        assert y["rule"] == f"yellow.by_event_type.farm_release.by_animal.{animal}" and y["hours"] == 720
     unstated = farm("n", farm={"record_kind": "agency_record", "animal": "not stated"})
     assert S.yellow_rule_for(unstated, None, RULES)["rule"].endswith(".by_animal.mixed")
     no_table = copy.deepcopy(RULES)
     del no_table["yellow"]["by_event_type"]["farm_release"]["by_animal"]
     assert S.yellow_rule_for(e, None, no_table)["rule"] == "yellow.by_event_type.farm_release"
+
+
+def test_a_release_with_a_reported_end_is_yellow_on_day_29_and_has_no_status_on_day_31():
+    end = NOW - 40 * D
+    e = farm("d30", status="ended", started_at=iso(end - 5 * H), ended_at=iso(end))
+    assert colour(e, end + 29 * D) == ("yellow", ["caution"])
+    assert colour(e, end + 31 * D)[1] == []
 
 
 def test_a_lake_or_a_named_water_entry_still_wins():
@@ -392,18 +399,16 @@ def test_no_assumed_end_for_a_complaint_or_an_agencys_advice():
     assert colour(advice, NOW) == ("red", ["advisory_active"])          # reconfirmed yesterday: still red
 
 
-def test_an_agencys_advice_with_a_reported_end_keeps_the_release_windows_after_it():
+def test_an_agencys_lifted_advice_ends_the_colour_at_the_lift_with_only_its_own_stated_window_after():
     end = NOW - 10 * H
     lifted = farm("l", status="advisory_lifted", started_at=iso(end - 20 * H), ended_at=iso(end))
     ivs = S.event_intervals(lifted, "MA", NOW)
-    assert [iv["rule"] for iv in ivs] == ["advisory_active", "caution"]
-    assert ivs[1]["start"] == end and ivs[1]["end"] == end + 72 * H
-    assert ivs[1]["rule_applied"]["rule"] == "yellow.by_event_type.farm_release.by_animal.cattle"
+    assert [iv["rule"] for iv in ivs] == ["advisory_active"] and ivs[0]["end"] == end
     windowed = farm("w", status="advisory_lifted", started_at=iso(end - 20 * H), ended_at=iso(end),
                     advice_window_hours=24, advice_window_basis="stay out 24 hours")
     ivs = S.event_intervals(windowed, "MA", NOW)
-    assert [iv["rule"] for iv in ivs] == ["advisory_active", "authority_window", "caution"]
-    assert ivs[1]["end"] == end + 24 * H and ivs[2]["start"] == end + 24 * H and ivs[2]["end"] == end + 72 * H
+    assert [iv["rule"] for iv in ivs] == ["advisory_active", "authority_window"]
+    assert ivs[1]["end"] == end + 24 * H
     assert colour(windowed, NOW) == ("red", ["authority_window"])
     standing = farm("s", status="advisory_active", started_at=iso(NOW - 2 * D))
     assert [iv["rule"] for iv in S.event_intervals(standing, "MA", NOW)] == ["advisory_active", "not_reconfirmed"]
@@ -563,9 +568,9 @@ def test_a_history_strip_reads_its_farm_records_back():
 # ---------------------------------------------------------------- the rules file
 
 def test_the_rules_file_carries_the_farm_entries():
-    assert FARM_ENTRY["hours"] == 72 and FARM_ENTRY["rationale"] and FARM_ENTRY["source"]
+    assert FARM_ENTRY["hours"] == 720 and FARM_ENTRY["rationale"] and FARM_ENTRY["source"]
     assert set(FARM_ENTRY["by_animal"]) == {"cattle", "swine", "poultry", "mixed"}
-    assert all(a["hours"] == 72 and a["rationale"] for a in FARM_ENTRY["by_animal"].values())
+    assert all(a["hours"] == 720 and a["rationale"] for a in FARM_ENTRY["by_animal"].values())
     f = REAL["farm"]
     assert set(f["exemption"]) >= {"text", "cite", "source"} and "33 U.S.C. 1362(14)" in f["exemption"]["text"]
     for k in ("complaints", "placement"):
@@ -592,11 +597,16 @@ def test_an_ended_release_under_standing_advice_stays_red_then_takes_the_caution
     advice = farm("adv", status="advisory_active", started_at=iso(start), ended_at=iso(start + 3 * H),
                   source_updated_at=iso(NOW - D))
     ivs = S.event_intervals(advice, "MA", NOW)
+    assert [iv["rule"] for iv in ivs] == ["advisory_active", "not_reconfirmed", "caution"]   # 30 days outlast it
+    assert ivs[-1]["start"] == ivs[0]["end"] and ivs[-1]["end"] == start + 3 * H + 30 * D
+    three_days = copy.deepcopy(RULES)
+    three_days["yellow"]["by_event_type"]["farm_release"]["by_animal"]["cattle"]["hours"] = 72
+    ivs = S._event_intervals(advice, "MA", NOW, None, three_days)
     assert [iv["rule"] for iv in ivs] == ["advisory_active", "not_reconfirmed"]   # 72 h after the end lies inside it
     assert ivs[0]["end"] == NOW - D + 14 * D and colour(advice, NOW) == ("red", ["advisory_active"])
     short = farm("sh", status="advisory_active", started_at=iso(NOW - 20 * D), ended_at=iso(NOW - 20 * D + 3 * H),
                  source_updated_at=iso(NOW - 20 * D + 12 * H))
-    ivs = S.event_intervals(short, "MA", NOW - 20 * D)
+    ivs = S._event_intervals(short, "MA", NOW - 20 * D, None, three_days)
     adv_end = NOW - 20 * D + 12 * H + 14 * D
     assert [iv["rule"] for iv in ivs][0] == "advisory_active" and ivs[0]["end"] == adv_end
     assert all(iv["rule"] != "caution" for iv in ivs)          # the release's 72 hours ended inside the advice

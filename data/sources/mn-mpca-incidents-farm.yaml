@@ -1,0 +1,28 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [row.Location]}
+id: "mn-mpca-incidents-farm"
+name: "Minnesota Pollution Control Agency: incident records of feedlots and manure"
+url: "https://files.pca.state.mn.us/pub/file_requests/datasets/remediation/MPCA_Incidents.xlsx"
+homepage: "https://files.pca.state.mn.us/pub/file_requests/datasets/remediation/"
+kind: "xlsx"
+level: "state"
+# Read by ingest/mn_mpca_incidents.py: MPCA's incident workbook (sheets Incidents, one row per incident with 27
+#   columns, and Metadata, the field definitions and the dataset's date), read row by row; kept are the rows whose
+#   Program is Feedlots or whose Substances name manure, with an Incident_Date from 2000-01-01. Milk and whey rows and
+#   rows whose only release type is an air release are not kept. Rows tied by Linked_Incidents count once: the lowest Incident_ID is the record, the others its duplicates.
+# Measured 2026-12-21 (Last-Modified 2026-12-18 18:10 GMT, 14,148,854 bytes, 114,782 rows): 1,219 rows selected
+#   (Feedlots 309, manure 940, both 30), 1,200 from 2000 on, 4 of them air releases only (left out): 1,196
+#   records; per year 2023 69, 2024 70, 2025 56, 2026 22 (complaints only: 0, 6, 14, 2). Incident_Date is a day; no report time, no end, no water field, no narrative. A point on about
+#   a third of the recent rows, with its collection method; an address-matched point is the source entity's address and
+#   is not used as the incident's location.
+cadence: "the file's date once a day (one request) and the file when the agency posts a new one, about monthly"
+license: "none stated (public records)"
+attribution: "Minnesota Pollution Control Agency, incident records"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MN"]
+access: ["xlsx"]
+access_detail: "The Minnesota Pollution Control Agency posts its public incident records as one Excel file, with no sign-in, and replaces it about monthly. Each row is one incident the agency recorded, most of them reported to the state duty officer, with the date it occurred, the program, the incident types, the substances, the place, the source and the case status. The rows give no time of day, no end and no receiving water. The agency says incidents that are part of an ongoing investigation may be classified as not public data and are then left out of the file, and that it may also leave out incidents to protect the identities of complainants and whistleblowers."
+machine_readable: true
+legal_basis: "Minn. Stat. 115.061 (every person notifies the agency immediately of a discharge of a substance under its control that may pollute the waters of the state)"
+checked: "2026-12-21"

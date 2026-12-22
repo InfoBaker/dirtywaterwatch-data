@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "oh-epa-spills-manure"
+name: "Ohio EPA spill cases with a manure product"
+url: "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer"
+homepage: "https://epa.ohio.gov/monitor-pollution/maps-and-advisories/ohio-spill-hotline-data"
+kind: "arcgis"
+level: "state"
+# Read by ingest/oh_epa_spills_manure.py: layers 0 (Spills_CurrentYear) and 1 (Spills_PreviousYears) of the
+#   Spills2_OpenData service, where UPPER(reportedproduct) LIKE '%MANURE%': the service's count, the rows (outFields=*,
+#   outSR=4326) and, by POST, the count and rows of the other product lines of the same cases. One record per case
+#   number. The sewage rows of the same layers are oh-epa-spills-opendata (ingest/oh_epa_spills.py); a case in both is
+#   that record's duplicate when that record is in the sewage reader's events file.
+# Measured 2026-12-21: 35 manure rows in layer 0 and 292 in layer 1 (2017-05-18 to 2026-11-25), 314 cases; 289
+#   records after leaving out 7 odour calls (AIR ODOR MANURE) and 18 cases Ohio EPA found to be no spill (15), food
+#   products or wastes (2) or sewage (1). 2026: 32 cases, 30 records. A point on every row; the waterway names a water on
+#   60 records and reads UNNAMED or NULL on the rest. The service defines no field: the waterway is the name of a water,
+#   never a statement that the waste reached it. reporteddate holds Ohio's clock time in its UTC fields (no zone is
+#   given; read as UTC the calls fall in Ohio's office hours): read as America/New_York, minute or day precision.
+# Cost: 4 requests for layer 0 each run, 4 more for layer 1 once in 20 hours.
+cadence: "layer 0 each run (4 requests), layer 1 once a day (4 requests)"
+license: "Copyright text: 'Office of Emergency Response, Ohio Environmental Protection Agency'; no licence statement."
+attribution: "Ohio EPA Office of Emergency Response"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["OH"]
+access: ["arcgis", "api"]
+access_detail: "Ohio EPA posts each spill reported to its emergency response hotline on a public map layer, with no sign-in. A record here is one hotline case with a manure product: the time of the report, each product, the estimated amounts, Ohio EPA's finding of what was released, a point and the name of a water when the case gives one. The layer does not name the farm or the cause, and it gives no time for the release or its end. Odor complaints are left out, as are the cases in which Ohio EPA found no release, or found sewage or food waste."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-21"
