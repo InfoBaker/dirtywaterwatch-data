@@ -796,7 +796,8 @@ def public_feed_meta(meta: dict) -> dict:
 # (OWNED_THINGS: "An animal feeding operation's owner must notify ..." in a state's law), and "property owner(s)" in
 # any form ("Cherokee Ridge Property Owners Association" and its id, an operator). Every other owner is caught, our own
 # possessives included: "the repository's owner decided", "the pipeline's owner", "this page's owner", "the site's
-# owner"
+# owner". One "coordinator" is a permit's word and passes: the title "coordinator for concentrated animal feeding
+# operations" (a state permit names that post); every other coordinator is caught.
 OWNED_THINGS = ("operation", "facility", "system", "plant", "works", "farm", "feedlot", "property", "land", "parcel",
                 "well", "tank", "vessel", "vehicle", "truck", "lagoon", "dam", "business", "company", "animal",
                 "livestock", "sewer", "lateral", "building", "home", "house", "residence")
@@ -813,7 +814,8 @@ def _possessives(noun: str) -> list[str]:
 
 _OWNED = "".join(rf"(?<!\b{re.escape(p)}\s)" for n in OWNED_THINGS for p in _possessives(n))
 INTERNAL_WORDING = re.compile(rf"{_OWNED}(?<!property[\s-])\bowner(?:'s|s)?\b|"
-                              r"\bdocs/|(?<![\w.-])research/|\bfixture|\bcoordinator", re.I)
+                              r"\bdocs/|(?<![\w.-])research/|\bfixture|"
+                              r"\bcoordinator(?! for concentrated animal feeding operations\b)", re.I)
 ARCGIS_OWNER = re.compile(r"\s*\((?:[^()]*\bArcGIS\b[^()]*\bowner\b[^()]*)\)", re.I)
 
 

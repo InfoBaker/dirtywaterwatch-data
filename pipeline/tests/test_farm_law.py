@@ -34,8 +34,9 @@ BARRIER = {"none", "not_posted", "no_duty", "confidential", "refuses_reader", "l
            "no_dates", "no_bulk_download", "fields_withheld"}
 UNVERIFIED_GROUPS = {"duty", "duty_cite", "public_notice", "published", "barrier"}
 PROSE = ("duty", "public_notice_text", "published_text", "barrier_text")
-# proper names that hold a checked word and make no claim about any water
-NAMES = re.compile(r"Clean Water (?:Branch|Act)", re.I)
+# proper names that hold a checked word and make no claim about any water, and two legal phrases a rule's own
+# condition uses, exactly
+NAMES = re.compile(r"Clean Water (?:Branch|Act)|\bpublic safety\b|\bhealth and safety standard\b", re.I)
 VERDICT = re.compile(r"\b(?:safe|safely|safety|unsafe|clean|cleaner)\b", re.I)
 FIRST_PERSON = re.compile(r"\b(?:we|our|ours|us|i|my|me)\b", re.I)
 # contrast frames and filler (the style guide's list of tells)
@@ -217,6 +218,18 @@ def test_the_verdict_mask_still_catches_a_verdict_beside_a_name():
     assert VERDICT.search(NAMES.sub("NAME", text))
 
 
+@pytest.mark.parametrize("text", ["The water is safe.", "Safety is the concern.", "Keep a safe distance.",
+                                  "The public is safe.", "It meets a safety standard.", "A health standard keeps it safe."])
+def test_the_verdict_mask_lets_only_the_two_legal_phrases_stand(text):
+    assert VERDICT.search(NAMES.sub("NAME", text)), text
+
+
+@pytest.mark.parametrize("text", ["If public safety could be threatened, notify the sheriff.",
+                                  "A release that exceeds the applicable health and safety standard."])
+def test_the_two_legal_phrases_pass_the_mask(text):
+    assert not VERDICT.search(NAMES.sub("NAME", text)), text
+
+
 @pytest.mark.parametrize("text", ["Reports go to the state, while copies stay local.", "However, a report follows.",
                                   "Notably, the state posts a list.", "Importantly, the operator reports.",
                                   "The state posts counts rather than records.",
@@ -322,13 +335,13 @@ def test_north_carolinas_class_says_both_counts_and_complaints():
 
 def test_permit_status_is_stated_and_open_where_the_permit_may_have_lapsed():
     ms = LAW["MS"]
-    assert ms["duty"].startswith("The posted permit required a covered operation to report an unanticipated bypass "
-                                 "or noncompliance orally to the Mississippi Department of Environmental Quality within "
-                                 "24 hours.")
+    assert ms["duty"].startswith("The state's final general permit for concentrated animal feeding operations, with a "
+                                 "printed term of Dec. 1, 2021, to Nov. 30, 2026, required a covered operation to report "
+                                 "an unanticipated bypass or noncompliance orally to the Mississippi Department of "
+                                 "Environmental Quality within 24 hours.")
     assert "A written report was due within five days." in ms["duty"]
-    assert "The permit gives Nov. 30, 2026, as its expiration date." in ms["duty"]
-    assert ("A search of the permit and the department's permit page found no statement that it continues past that "
-            "date.") in ms["duty"]
+    assert ("A search of the permit and the department's permit page found no statement that it continues past Nov. "
+            "30, 2026.") in ms["duty"]
     assert "duty" in ms["unverified"] and not ms["verified"]
     # Arkansas: no farm-specific release duty; the duty printed is the NPDES permit holder's, from the federal
     # standard condition the state adopts (five days, not the enforcement page's 50).
@@ -401,9 +414,10 @@ def test_the_access_check_catches_an_exclusive_route():
 
 POSTED_ONLY = {
     "CT": "The spill log is open data with no sign-in. The department updates the open data copy about once a month.",
-    "VA": "The map layer of pollution reports is open to the public with no sign-in.",
+    "VA": "The table of pollution reports is open to the public with no sign-in.",
     "TX": "The spill dataset is open to the public with no sign-in.",
-    "KS": "The map layer is open to the public with no sign-in. The department updates it nightly.",
+    "KS": "The map layer is open to the public with no sign-in. The department's records in it are updated nightly. "
+          "Records from the Kansas Corporation Commission are updated quarterly. Locations can be approximate.",
     "UT": "The database's public portal opens a PDF report for each incident.",
     "AK": "The spill search is open to the public with no sign-in. The department calls its data provisional.",
     "DE": "The list is open to the public with no sign-in. It holds releases reported to the Department of Natural "
@@ -513,7 +527,7 @@ def test_the_facts_settled_from_the_official_texts_stay_settled():
     assert "A search of its events from 2023 to 2026 found none naming livestock waste." in hi["published_text"]
     assert "found none naming a dairy, manure or livestock" not in printed(hi)
     assert "director of health determines" in hi["duty"] and "11-62-7.1(c)" in hi["duty_cite"]
-    assert "duty" in hi["unverified"]               # the farm qualifier remains unverified
+    assert "duty" not in hi["unverified"]           # the farm qualifier is found in the department's posted rule
     # Indiana: the downstream notice keeps both qualifiers of 327 IAC 19-13-4(c)(3).
     notice = LAW["IN"]["public_notice_text"]
     assert notice.startswith("For a release to surface water that causes damage, the operation's owner or operator must "
@@ -528,11 +542,12 @@ def test_the_facts_settled_from_the_official_texts_stay_settled():
     assert "Only residents" not in printed(ky) and "any resident of the Commonwealth" in ky["barrier_text"]
     tn = LAW["TN"]["duty"]
     assert "could threaten human health or the environment" in tn and "A written report follows within five days." in tn
-    # California: the State Board's order was adopted Sept. 15, 2026.
-    assert "order of Sept. 15, 2026," in LAW["CA"]["duty"] and "Sept. 16" not in LAW["CA"]["duty"]
+    # California: the order's own reporting condition; the State Board's remand of Sept. 15, 2026, does not replace
+    # it and is not printed.
+    assert "Sept. 15, 2026" not in printed(LAW["CA"]) and "WQ 2026-0028" not in LAW["CA"]["duty_cite"]
     # Nevada: the account requirement belonged to cleanup cases; a report is requested by form.
     # Every new or changed sentence passes the export's wording self-check (an owner is always a named thing's).
-    for st in ("HI", "ND", "IN", "NV", "PR"):
+    for st in LIVE:
         assert X.internal_wording({"farm_law": LAW[st]}) == [], st
     assert LAW["NV"]["barrier"] == "not_posted" and "require an account" not in printed(LAW["NV"])
 
@@ -558,7 +573,7 @@ def test_the_rules_that_do_not_reach_manure_stay_out():
     la, nv = LAW["LA"], LAW["NV"]
     assert "reportable quantity" not in la["duty"] and "3917" not in la["duty_cite"]
     assert "unless a permit or another department rule provides otherwise." in la["duty"]
-    assert la["public_notice"] is None and "public_notice" in la["unverified"]
+    assert la["public_notice"] == "none_found" and "public_notice" in la["unverified"]
     assert "Normal fertilizer application and releases within a permit's limits are exempt." in nv["duty"]
     # New Hampshire's reach rests on general words: printed; the reach to manure remains unverified.
     assert "duty" in LAW["NH"]["unverified"]
@@ -620,7 +635,7 @@ def test_unsettled_posting_and_access_fields_stay_unprinted_and_unverified():
         in me["barrier_text"]
     assert me["published_text"].startswith("The Maine Department of Environmental Protection posts its HOSS")
     idaho = LAW["ID"]
-    assert "duty_cite" in idaho["unverified"] and not idaho["verified"]
+    assert "duty" in idaho["unverified"] and not idaho["verified"]      # the permit's status today is open
     assert "the mayor" in LAW["DC"]["duty"] and "Mayor" not in LAW["DC"]["duty"]
 
 
@@ -654,3 +669,241 @@ def test_each_settled_authority_and_page_is_listed():
                   ("VA", "https://law.lis.virginia.gov/admincode/title9/agency25/chapter192/section70/"),
                   ("ID", "https://www.deq.idaho.gov/permits/water-quality-permits-certifications/general-permitting/")):
         assert u in urls[st], (st, u)
+
+
+def test_the_cites_and_holders_read_in_the_official_texts_stay_corrected():
+    # Texas: the permit's discharge notice is Part IV.B.5 (Part III is the pollution prevention plan).
+    tx = LAW["TX"]["duty_cite"]
+    assert "TXG920000 (July 20, 2024, to July 20, 2029) Part IV.B.5" in tx and "III.B.5" not in tx
+    # Missouri: the 24-hour duty is the general permit's 2.i.(5), a covered permit holder's; 10 CSR 20-6.300 is not
+    # cited for it, and the written deadline the permit does not give stays out.
+    mo = LAW["MO"]
+    assert mo["duty_cite"] == ("General Operating Permit MO-G010000 (March 1, 2023, to Feb. 29, 2028) Standard "
+                               "Requirements 2.i.(5), 9.b")
+    assert "a covered permit holder must report" in mo["duty"]
+    assert "after normal business hours or on the weekend" in mo["duty"]
+    assert "10 CSR" not in mo["duty_cite"] and "five business days" not in mo["duty"]
+    assert "1,000 gallons" not in mo["duty"] and "duty" in mo["unverified"]
+    # Maine: ME0036986 is one operation's individual permit; no expiration date is printed.
+    me = LAW["ME"]
+    assert me["duty"].startswith("An individual state permit for one concentrated animal feeding operation requires "
+                                 "the permit holder")
+    assert "A permit holder for a concentrated animal feeding operation must" not in me["duty"]
+    assert "(May 1, 2026)" in me["duty_cite"] and "expire" not in printed(me)
+    # Alabama: the registrant's written report is due five days after becoming aware of the discharge.
+    al = LAW["AL"]["duty"]
+    assert "The operation's registrant must submit a written report to the department within five days of becoming " \
+        "aware of the discharge." in al
+    assert "more than four hours" in al
+    # Minnesota: the statute's "if not recovered"; the Duty Officer is the agency's guidance.
+    mn = LAW["MN"]
+    assert "that, if not recovered, may pollute state waters." in mn["duty"]
+    assert "The agency's guidance directs reports to the state Duty Officer." in mn["duty"]
+    assert mn["duty_cite"] == "Minn. Stat. 115.061(a), (c)"
+    # Idaho: both cites, the permit with its printed term and never said to be in force today.
+    idaho = LAW["ID"]
+    assert idaho["duty_cite"] == ("IDAPA 02.04.15.006.01; General Permit IDG010000 (June 15, 2020, to June 14, 2025) "
+                                  "Part IV.C")
+    assert "within 24 hours of learning of a discharge." in idaho["duty"]
+    assert "continues" not in idaho["duty"] and "expired" not in idaho["duty"]
+    # California: existing milk cow dairies; the local environmental health department; deadlines from awareness.
+    ca = LAW["CA"]["duty"]
+    assert "general order for existing milk cow dairies" in ca and "the local environmental health department" in ca
+    assert "within 24 hours of becoming aware of it." in ca
+    assert "within two weeks of the dairy becoming aware of the incident." in ca
+    assert LAW["CA"]["public_notice"] == "none_found"
+    assert LAW["CA"]["public_notice_text"] == "The order read names no notice to the public."
+    assert "Local environmental health officials receive the report." not in printed(LAW["CA"])
+    # Mississippi: the final permit's printed term; never said to be in force today.
+    ms = LAW["MS"]
+    assert "with a printed term of Dec. 1, 2021, to Nov. 30, 2026," in ms["duty"]
+    assert "(Dec. 1, 2021, to Nov. 30, 2026)" in ms["duty_cite"] and "duty" in ms["unverified"]
+    # Nebraska: the current Title 130 and the chapter of the quoted duty; North Carolina: the session law's date.
+    assert "tit. 130 (effective Sept. 23, 2026), ch. 11 §009" in LAW["NE"]["duty_cite"]
+    assert "coverage extended to Sept. 30, 2028, by S.L. 2025-97 §4.1" in LAW["NC"]["duty_cite"]
+    # Hawaii: the rule's alternative and exceptions are kept.
+    hi = LAW["HI"]["duty"]
+    assert "unless the system's owner or the person responsible shows that it followed the spill response protocol" in hi
+    assert "R-1 recycled water" in hi and "in compliance with a permit" in hi
+
+
+def test_georgias_complaint_search_is_not_said_to_hold_only_closed_investigations():
+    ga = LAW["GA"]
+    assert "once its investigation" not in printed(ga) and "has ended" not in printed(ga)
+    assert '"Under Investigation," "Review Pending" and "New."' in ga["published_text"]
+    assert ga["barrier"] == "partial" and "barrier" in ga["unverified"]
+    assert ga["barrier_text"] == "The complaint search is open to the public with no sign-in."
+    assert "not posted" not in printed(ga)
+    assert "The permit excludes agricultural storm water from what counts as a discharge." in ga["duty"]
+    assert "within five working days of the discharge." in ga["duty"]
+    ms = LAW["MS"]
+    assert ms["barrier"] == "partial" and "barrier" in ms["unverified"]
+
+
+# an absence stated as a fact about the law or a posting, against one scoped to what was read or searched; judged
+# clause by clause, so a scoped clause cannot cover a categorical one in the same sentence
+CATEGORICAL = re.compile(r"\bha(?:s|ve) no duty\b|\b(?:is|are) not required\b|^(?:and |but )?no\b[^,;]*\b(?:is|are) "
+                         r"required\b|\b(?:sets?|requires?|names?|gives?|offers?) no\b|\bthere (?:is|are) no\b|"
+                         r"\bposts only\b|\bno (?:duty|requirement|obligation)\b", re.I)
+SCOPED = re.compile(r"\bA search of\b[^,;]*\bfound no\b|\bread\b[^,;]*\bnames? no\b", re.I)
+CLAUSE = re.compile(r"[^,;.]+")
+
+
+def categorical_absences(text):
+    return [c.strip() for sent in SENTENCE.findall(text or "") for c in CLAUSE.findall(sent)
+            if CATEGORICAL.search(c.strip()) and not SCOPED.search(c.strip())]
+
+
+def printed_strings(e):
+    """Every string an entry prints: its sentences, its citation and its source titles."""
+    return [e[k] for k in PROSE + ("duty_cite",) if e[k]] + [s["title"] for s in e["sources"]]
+
+
+@pytest.mark.parametrize("st", LIVE)
+def test_no_printed_string_states_an_absence_as_a_fact(st):
+    for text in printed_strings(LAW[st]):
+        assert categorical_absences(text if text.endswith(".") else text + ".") == [], (st, text)
+
+
+@pytest.mark.parametrize("text, categorical", [
+    ("Farms have no duty to notify the public.", True),
+    ("The operator has no duty to notify the public.", True),
+    ("No notice to the public is required.", True),
+    ("No release notice to the public is required. Adjacent landowners receive notice.", True),
+    ("A written report is not required.", True),
+    ("The rule sets no written report.", True),
+    ("Oregon posts only annual counts of releases.", True),
+    ("The law requires no public notice.", True),
+    ("The permit read names no notice, and farms have no duty to notify the public.", True),
+    ("A search of the cited rules found no duty to notify the public; the law requires no notice.", True),
+    ("The permit read names no notice to the public.", False),
+    ("The liquid animal waste rules read name no public notice of a release.", False),
+    ("The permit read directs the report to the two departments and names no notice to the public.", False),
+    ("A search of the cited rules found no duty to notify the public.", False),
+    ("The order read names no notice to the public.", False)])
+def test_the_absence_check_tells_a_categorical_absence_from_a_scoped_one(text, categorical):
+    assert bool(categorical_absences(text)) is categorical, text
+
+
+def test_louisiana_and_delaware_say_what_was_read():
+    la, de = LAW["LA"], LAW["DE"]
+    assert la["public_notice_text"].startswith("The Louisiana Department of Environmental Quality must notify people "
+                                               "it reasonably determines are likely to be adversely affected")
+    assert "These notice rules add to any other notice requirements." in la["public_notice_text"]
+    assert de["public_notice_text"] == ("The permit read directs the report to the two departments and names no notice "
+                                        "to the public.")
+    for e in (la, de):
+        assert e["public_notice"] == "none_found" and "public_notice" in e["unverified"]
+
+
+def test_the_permit_and_statute_texts_read_stay_as_printed():
+    # Idaho: Part IV.C's own words, the written deadline from the discharge, and the county notice in the past tense.
+    idaho = LAW["ID"]
+    assert ("required a covered permit holder to give immediate oral notice, within 24 hours, of an unauthorized "
+            "discharge of pollutants to a water of the United States to the NPDES Compliance Section of the U.S. "
+            "Environmental Protection Agency's Region 10.") in idaho["duty"]
+    assert "was due within five working days of the discharge." in idaho["duty"]
+    assert idaho["public_notice_text"] == ("The federal permit required written notice to the appropriate county "
+                                           "authorities within five working days of the discharge.")
+    assert {"duty", "public_notice"} <= set(idaho["unverified"])
+    # Utah: the permit text read, its permit holder, and the waiver beside the written report.
+    ut = LAW["UT"]
+    assert ut["duty"].startswith("The general permit read requires a permit holder to report any discharge to surface "
+                                 "waters of the state orally within 24 hours")
+    assert "A written report follows within five days of the permit holder becoming aware of the circumstances." \
+        in ut["duty"]
+    assert "The director may waive the written report case by case" in ut["duty"]
+    assert "duty" in ut["unverified"]
+    # North Carolina: the swine general permit's holders, as soon as possible and within 24 hours of first knowledge.
+    nc = LAW["NC"]["duty"]
+    assert nc.startswith("A holder covered by the state's swine waste management system general permit must report")
+    assert "as soon as possible and within 24 hours of first knowledge of it." in nc
+    assert "A written report to the regional office follows within five calendar days of first knowledge." in nc
+    assert "An animal waste permit holder" not in nc
+    # Illinois: the exception when immediate notice would impede the response, and the exempt releases.
+    il = LAW["IL"]["duty"]
+    assert ("When immediate notice would impede the response to correct the cause of the release or contain the waste, "
+            "the report is due as soon as possible and no later than 24 hours after discovery.") in il
+    assert ("A release of less than 25 gallons that does not reach state waters, and a controlled and recovered release "
+            "during field application, are exempt from reporting.") in il
+    # The public-notice absences, as what was read.
+    for st, text in (("GA", "The general permit read names no notice to the public."),
+                     ("TX", "The permit read names no public notice of a discharge."),
+                     ("CA", "The order read names no notice to the public."),
+                     ("MN", "The statute read assigns notice of a discharge to potentially impacted downstream users, "
+                            "including the public, to a publicly owned treatment works or a publicly or privately "
+                            "owned domestic sewer system's owner.")):
+        assert LAW[st]["public_notice_text"] == text, st
+        assert LAW[st]["public_notice"] == "none_found", st
+    assert LAW["AR"]["public_notice_text"].startswith("The liquid animal waste rules read name no public notice of a "
+                                                      "release.")
+    assert LAW["AR"]["public_notice"] == "none_found"
+    assert LAW["MN"]["duty_cite"] == "Minn. Stat. 115.061(a), (c)"
+    # Illinois: the destinations the rule names, and the statute's limit on state waters.
+    assert ("surface waters, including to sinkholes, drain inlets, broken subsurface drains or other conduits to "
+            "groundwater or surface waters, on discovery.") in il
+    assert ("For this reporting duty, state waters exclude small temporary accumulations of surface water from "
+            "precipitation or irrigation systems.") in il
+    # Utah: the post the permit names.
+    assert "by calling the Utah Division of Water Quality's coordinator for concentrated animal feeding operations." \
+        in ut["duty"]
+    # Minnesota's petroleum exemption does not narrow the duty for manure: not printed.
+    assert "petroleum" not in printed(LAW["MN"])
+    # Texas and Kansas: rules read only in a secondary copy keep their fields open.
+    assert "duty_cite" in LAW["TX"]["unverified"]
+    assert {"duty", "duty_cite"} <= set(LAW["KS"]["unverified"])
+
+
+def test_the_public_notice_facts_keep_the_texts_qualifiers():
+    assert LAW["PA"]["public_notice_text"] == ("The same person must also notify known downstream users of the waters "
+                                               "if it is reasonably possible to do so.")
+    assert LAW["IA"]["public_notice_text"] == ("If the release involves a public roadway and public safety could be "
+                                               "threatened, the local police department or the county sheriff's "
+                                               "office must also be contacted within the same six hours.")
+    assert "LAC 33:I.101, 103, 107, 109" in LAW["LA"]["duty_cite"]
+    assert "(B)(3)" in LAW["OH"]["duty_cite"] and "§§100.90(O), 200.90(K)" in LAW["SC"]["duty_cite"]
+    assert LAW["OH"]["public_notice_text"] == ("If applicable, the facility's owner or operator must also notify the "
+                                               "appropriate local authorities.")
+    la = LAW["LA"]["public_notice_text"]
+    assert "exceeds the applicable federal or state health and safety standard and poses a significant risk" in la
+    assert "A federally or state-permitted release, or another release authorized by the department, is excluded." in la
+    sc = LAW["SC"]["public_notice_text"]
+    assert sc.startswith("If a lagoon, treatment system or manure storage pond breaches or fails,")
+    assert "could reasonably be expected to be adversely affected." in sc
+
+
+def test_the_addresses_of_the_texts_read_are_listed():
+    urls = {st: {s["url"] for s in e["sources"]} for st, e in LAW.items()}
+    for st, u in (
+            ("CT", "https://portal.ct.gov/-/media/deep/emergency_response_spill_prevention/rrr-final-published-reg.pdf"),
+            ("MO", "https://www.sos.mo.gov/cmsimages/adrules/csr/current/10csr/10c20-6.pdf"),
+            ("MO", "https://dnr.mo.gov/sites/dnr/files/vfc/2023/03/main/G010000.new__0.pdf"),
+            ("ID", "https://files.dfm.idaho.gov/dfm-admin-website/rules/current/02/020415.pdf"),
+            ("TX", "https://www.tceq.texas.gov/downloads/permitting/wastewater/agriculture/cafo-general/"
+                   "txg920000-permit.pdf/@@download/file/TXG920000-permit.pdf"),
+            ("OH", "https://codes.ohio.gov/ohio-administrative-code/rule-901:10-2-17"),
+            ("IL", "https://pcb.illinois.gov/documents/dsweb/Get/Document-33525/"),
+            ("IL", "https://ilga.gov/legislation/ilcs/documents/051000770K18.htm"),
+            ("PA", "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/025/chapter91/s91.33.html"),
+            ("MN", "https://www.revisor.mn.gov/statutes/cite/115.061"),
+            ("IA", "https://www.legis.iowa.gov/docs/iac/rule/567.65.2.pdf"),
+            ("UT", "https://lf-public.deq.utah.gov/WebLink/DocView.aspx?id=561634&dbid=0&repo=Public"),
+            ("CA", "https://www.waterboards.ca.gov/centralvalley/board_decisions/adopted_orders/general_orders/"
+                   "r5-2013-0122.pdf"),
+            ("AL", "https://admincode.legislature.state.al.us/api/rule/335-6-7-.31"),
+            ("NE", "https://dwee.nebraska.gov/sites/default/files/Regulations/Title_130.pdf"),
+            ("WA", "https://apps.ecology.wa.gov/paris/DownloadDocument.aspx?Id=443810"),
+            ("NM", "https://www.srca.nm.gov/wp-content/uploads/attachments/20.006.0002.pdf"),
+            ("NC", "https://www.deq.nc.gov/water-resources/general-permit-swine-2019/download"),
+            ("NC", "https://www.ncleg.gov/EnactedLegislation/SessionLaws/HTML/2025-2026/SL2025-97.html"),
+            ("TN", "https://www.tn.gov/content/dam/tn/environment/water/stormwater/wr_permit_ms4-rule-0400-40-05-"
+                   "response-to-comments-02-17-22.pdf"),
+            ("SC", "https://www.des.sc.gov/sites/des/files/Library/Regulations/R.61-43.pdf"),
+            ("OK", "https://ag.ok.gov/wp-content/uploads/2025/07/Effective-20250711_OAC_CAFO.pdf"),
+            ("GA", "https://cts.gaepd.org/Search")):
+        assert u in urls[st], (st, u)
+    # read only in a secondary copy: no address recorded
+    for st, title in (("TX", "30 TAC 321.44"), ("KS", "K.A.R. 28-18-8")):
+        assert [s["url"] for s in LAW[st]["sources"] if s["title"] == title] == [None], st
+    # the State Board's remand is not printed, so its pages are not listed
+    assert not any("wqo2026-0028" in (u or "") for u in urls["CA"])

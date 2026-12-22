@@ -67,6 +67,14 @@ def test_internal_wording_check_and_scrubs():
                  "the sewer lateral's owner"):
         assert X.internal_wording({"t": said}) == [], said
     assert X.internal_wording({"t": "the facility's owner; see docs/plan.md"}) == [".t"]
+    # one coordinator is a permit's word: the title of the post a state permit names, exactly; every other is caught
+    for said in ("the Utah Division of Water Quality's coordinator for concentrated animal feeding operations",
+                 "the Coordinator for Concentrated Animal Feeding Operations"):
+        assert X.internal_wording({"t": said}) == [], said
+    for said in ("the coordinator decided", "our coordinator", "project coordinator", "ask the coordinator",
+                 "the coordinator for the farm pages", "the coordinator for concentrated animal feeding",
+                 "the coordinator; for concentrated animal feeding operations"):
+        assert X.internal_wording({"t": said}) == [".t"], said
     c = X.public_constants({"history_days": 90, "confirm_days": 14, "advisory_no_end_days": 7,
                             "unresolved": {"ongoing_red_days": 7, "ongoing_red_rationale": "Owner's ...",
                                            "unresolved_yellow_days": 30, "unknown_status_yellow_days": 14},
