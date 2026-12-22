@@ -27,22 +27,30 @@ Record (operations/schema.py), one per row
               point). The physical address's state (Minnesota on all but 38 rows on 2026-12-22) is not kept.
   point       latitude and longitude as given in the attributes (WGS84 decimal degrees). point_basis from the
               agency's own words by two fixed tables: the method first (METHOD: address matching address_match, the
-              public land survey methods section, a ZIP code centroid not_stated), then the reference point
+              public land survey methods section), then the reference point
               (REF_POINT: "General Location" and "Center of Feature Represented" site, "Primary Entrance" and
               "Driveway at Street" entrance). Any other reference word is not_stated whatever the method says, the
-              word kept in point_words and counted in the log.
+              word kept in point_words and counted in the log. A point whose method is "Zip Code Centroid" is a
+              ZIP code's centre, not the feedlot's place: the record has no point (point_basis none), the method's
+              words stay in point_method_as_written, and the log counts these.
+  address     A placeholder ("Address Unknown", "TBD") is no address and no town (operations.schema.PLACEHOLDERS).
   animals     each head-count column above zero, as {label "Number of animals", kind, count}: the metadata defines
               each column as "<kind> - actual number of animals"; the kind is the definition's words before that
               (KIND), the count as the layer gives it. Animal units au_count ("number of total animals units").
   type        type_fdlt as written ("Registered feedlot with current registration"); norm.class_as_listed
               cafo_flag as written ("CAFO", or none).
-  permits     the most recent registration (num_reg, kind type_reg, its start and end dates) and the most recent
-              permit (num_per, kind type_per, type per_class, its start and end dates), each where it has a number.
+  permits     the most recent registration (num_reg, "The MPCA registration number": kind type_reg where its words
+              say registration, else kind "Registration" and type_reg as its type; its start and end dates) and the
+              most recent permit (num_per, kind type_per, type per_class, its start and end dates), each where it has
+              a number.
   dates       last_animal_date under the metadata's words "Date feedlot last had animals".
   status      status_fdlt: active in force, inactive not in force ("a feedlot may be active but no longer have
               animals"); any other word fails the read, on any row, a row whose key is set aside included.
   family      from the head counts above zero (FAMILY_OF): one family, mixed, or not stated.
   link_ids    mn_ai_id: ai_id ("Tempo database ID for the feedlot").
+  record_url  none. MPCA's page for an agency interest (webapp.pca.state.mn.us/wimn/site/<ai_id>) answers a script
+              shell only (the same page, "Loading...", for every id tried on 2026-12-22); the record is drawn by
+              script, so no link is given.
 
 The key: item_id must match KEY; a row whose key does not is not published, counted as "key outside its pattern",
 and its key is never logged.
@@ -73,7 +81,8 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "mn-mpca-feedlots"
 STATE = "MN"
-VERSION = 2          # 2: a cell that reads as a contact is blanked after the rows are compared
+VERSION = 3          # 3: a ZIP code centre is no point; a registration's entry says registration; a placeholder
+                     # address or town is null; 2: a cell that reads as a contact is blanked after the rows are compared
 LAYER = "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_pca/env_feedlots/FeatureServer/0"
 METADATA = "https://operations.gis.data.mn.gov/api/publicdownload/download/299/metadata.pdf"
 WHERE = "1=1"
@@ -109,7 +118,12 @@ REF_POINT = {"General Location": "site", "Center of Feature Represented": "site"
              "Driveway at Street": "entrance"}
 METHOD = {"Address Matching House Number": "address_match", "Public Land Survey-Two Quarter": "section",
           "Public Land Survey-One Quarter": "section", "Public Land Survey - Section": "section",
-          "Public Land Survey-Quartering": "section", "Zip Code Centroid": "not_stated"}
+          "Public Land Survey-Quartering": "section"}
+# the method that makes the point a ZIP code's centre, not the feedlot's place: such a row is listed with no point
+ZIP_CENTROID = "Zip Code Centroid"
+REGISTRATION = "Registration"       # the metadata: num_reg is "The MPCA registration number"
+REG_WORD = re.compile(r"\bregistrations?\b", re.I)
+PERMIT_WORD = re.compile(r"\bpermits?\b", re.I)
 REG_DATES = (("start_d_reg", "Start date"), ("end_d_reg", "End date"))
 PER_DATES = (("start_d_per", "Start date"), ("end_d_per", "End date"))
 COLUMNS = {"item_id": ("text", True), "ai_id": ("int", True), "name": ("text", True), "status_fdlt": ("text", True),
@@ -136,6 +150,16 @@ def point_basis(method: str | None, ref: str | None) -> str:
     return REF_POINT.get(ref, "not_stated")
 
 
+def registration_kind(word) -> tuple[str | None, str | None]:
+    """(kind, type) of the registration's entry: type_reg as the kind where it says registration (and not permit);
+    else the kind is "Registration" (the column holds the MPCA registration number) and type_reg, the activity type
+    of the registration document, as written is the type."""
+    word = as_written(word)
+    if word and REG_WORD.search(word) and not PERMIT_WORD.search(word):
+        return word, None
+    return REGISTRATION, word
+
+
 def _entry(number, kind, kind_of, dates, a) -> dict | None:
     if not as_written(number):
         return None
@@ -148,9 +172,9 @@ def record(a: dict, read_at: str) -> dict:
     status = as_written(a["status_fdlt"])
     heads = [c for c in KIND if a[c] is not None and a[c] > 0]
     lat, lon = a["latitude"], a["longitude"]
-    has_point = lat is not None and lon is not None
     ref, method = as_written(a["ref_desc"]), as_written(a["method_desc"])
-    permits = [p for p in (_entry(a["num_reg"], a["type_reg"], None, REG_DATES, a),
+    has_point = lat is not None and lon is not None and method != ZIP_CENTROID
+    permits = [p for p in (_entry(a["num_reg"], *registration_kind(a["type_reg"]), REG_DATES, a),
                            _entry(a["num_per"], a["type_per"], a["per_class"], PER_DATES, a)) if p]
     last = epoch_date(a["last_animal_date"])
     return operation(
@@ -193,6 +217,8 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
              "rows folded into another row's operation": sum(len(rs) - 1 for k, rs in groups.items()
                                                              if k not in withheld),
              "points outside the state's box": sum(1 for r in out if r.get("point_outside_box")),
+             "points that are a ZIP code centre, not mapped": sum(1 for r in out
+                                                                    if r.get("point_method_as_written") == ZIP_CENTROID),
              "reference words outside the table": sum(1 for r in out if r["point_words"]
                                                       and r["point_words"] not in REF_POINT)}
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld

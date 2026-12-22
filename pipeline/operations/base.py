@@ -83,7 +83,8 @@ from urllib.parse import urlencode
 import requests
 
 from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
-from operations.schema import ContactText, OperationError, check_operation, po_box, web_address, without_po_box
+from operations.schema import (ContactText, OperationError, check_operation, placeholder, po_box, web_address,
+                               without_placeholders, without_po_box)
 
 STATE_DIR = BUILD_DIR / "operations"
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
@@ -443,17 +444,21 @@ def _write(path: Path, obj) -> None:
 # the note a read carries for the addresses check_records left out (operations.schema.po_box): counted at the read
 # (run_source), named in the log by operation id only
 ADDRESS_LEFT_OUT = "addresses left out (mail only)"
+PLACEHOLDER_ADDRESSES = "addresses left out (a placeholder)"
+PLACEHOLDER_TOWNS = "towns left out (a placeholder)"
 
 
 def check_records(records: list) -> list:
     """Every record passes check_operation, ids are unique; sorted by operation_id. Before the check, rules that hold
     for every list are applied to every record, so a reader gets them without calling anything: an address that is a
-    post office box is left out with its address_basis (operations.schema.without_po_box), and a record_url that is
-    not an http or https address is left out."""
+    post office box is left out with its address_basis (operations.schema.without_po_box), a placeholder address or
+    town ("Address Unknown", "TBD": operations.schema.without_placeholders) is left out, and a record_url that is not
+    an http or https address is left out."""
     ids = set()
     for rec in records:
         if isinstance(rec, dict):
             without_po_box(rec)
+            without_placeholders(rec)
             if rec.get("record_url") is not None and not web_address(rec["record_url"]):
                 rec["record_url"] = None
         try:
@@ -486,6 +491,11 @@ def _check_doc(doc, sid: str) -> bool:
         raise bad
     refused, ids = False, set()
     for rec in ops:
+        if isinstance(rec, dict):
+            # A read saved before a rule on addresses was added (a mail-only address, a placeholder) still loads:
+            # the rule is applied to it here, as it is to every new read, and the record is kept without the value.
+            without_po_box(rec)
+            without_placeholders(rec)
         try:
             check_operation(rec)
         except ContactText:          # every other rule of the record holds
@@ -698,6 +708,11 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                               if isinstance(r, dict) and po_box(r.get("address_as_written")))
             if left_out:
                 res.notes = {**res.notes, ADDRESS_LEFT_OUT: len(left_out)}
+            # likewise the placeholders check_records leaves out: counted in the read's notes, for every reader
+            for note, key in ((PLACEHOLDER_ADDRESSES, "address_as_written"), (PLACEHOLDER_TOWNS, "town_as_written")):
+                n = sum(1 for r in res.records if isinstance(r, dict) and placeholder(r.get(key)))
+                if n:
+                    res.notes = {**res.notes, note: n}
             records = check_records(res.records)
             doc = _doc(sid, ctx, res, records, mod.VERSION)
             verdict = judge(last, held, len(records))

@@ -903,3 +903,35 @@ def test_a_refused_saved_read_in_an_archive_is_restored_set_aside(tmp_path):
     assert index["ia-dnr-afo"]["set_aside"] == {"count": 16} and not (got / "ia-dnr-afo.json").exists()
     assert (got / "mt-deq-cafo.json").read_bytes() == (state / "mt-deq-cafo.json").read_bytes()
     assert "example.org" not in "".join(p.read_text() for p in got.iterdir())
+
+
+# ------------------------------------------------------------------ a read saved before a rule on addresses was added
+
+@pytest.mark.parametrize("field, value", [("address_as_written", "Address Unknown"), ("address_as_written", "R#2 Box 5"),
+                                          ("address_as_written", "P.O. Box 12"), ("town_as_written", "TBD")])
+@pytest.mark.parametrize("held", [False, True])
+def test_a_read_saved_before_an_address_rule_still_loads_and_keeps_its_ids_and_count(tmp_path, field, value, held):
+    state = tmp_path / "root/data/build/operations"
+    ia_good(state)
+    run(MT, mt_web(), state)
+    name = "ia-dnr-afo.json"
+    doc = json.loads((state / name).read_text())
+    ids = [r["operation_id"] for r in doc["operations"]]
+    doc["operations"][0][field] = value                      # as a read kept under the older rules holds it
+    if field == "address_as_written":
+        doc["operations"][0]["address_basis"] = "location"
+    (state / name).write_text(json.dumps(doc))
+    if held:                                                 # the same read also waiting as a held one
+        index = json.loads((state / "index.json").read_text())
+        index["ia-dnr-afo"]["held"] = {"read_at": doc["read_at"], "count": doc["count"]}
+        (state / "index.json").write_text(json.dumps(index))
+        (state / "ia-dnr-afo.held.json").write_text(json.dumps(doc))
+    # the state loads whole: nothing is set aside, another source runs, and the archive packs
+    e = run(MT, mt_web(1797908689786 + 1000), state, "2026-12-29T07:41:00Z")
+    assert e["failure"] is None and not e.get("set_aside_now")
+    assert base.pack(tmp_path / "a.tar.gz", tmp_path / "root") == 0
+    index, docs = base._read_generation(state)
+    kept = docs[name]
+    assert [r["operation_id"] for r in kept["operations"]] == ids and kept["count"] == len(ids)
+    first = kept["operations"][0]
+    assert first[field] is None and (field != "address_as_written" or first["address_basis"] is None)

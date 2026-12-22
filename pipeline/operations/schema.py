@@ -17,6 +17,9 @@ The record
                       records pass through without_po_box where records are checked (operations.base.check_records),
                       which leaves such an address and its address_basis null and keeps the town and county; the
                       check refuses one. Each read counts the addresses left out (operations.base.run_source).
+                      A placeholder for a missing address or town ("Address Unknown", "TBD", "N/A": PLACEHOLDERS) is
+                      no address and no town: without_placeholders leaves it null where records are checked, and the
+                      check refuses one.
   lat, lon            the source's point, both or neither, numbers as the source gives them
   point_basis         what the point marks, from the source's own field or documentation (POINT_BASIS)
   point_words         the source's own words for the reference point, as written (null when it has none)
@@ -165,8 +168,10 @@ PO_BOX = re.compile(
     r"|P\.?\s*M\.?\s*B\.?\s*#?\s*" + _ID + r"|Private\s+Mail\s*box(?![a-z])"
     r"|Lock\s*Box\s*#?\s*" + _ID +
     r"|General\s+Delivery(?![a-z])(?!\s+" + _STREET + r"\b))", re.I)
+# A rural route may also be written "R#2 Box 5", "R #2 Box 5" or "R# 2, Box 5" (an R and the number sign); with no
+# box after it ("RR 2", "R#2") it is the list's own location text and is kept.
 ROUTE_BOX = re.compile(
-    r"\s*(?:(?:R\.?\s*R\.?|Rural\s+Route|Route|Rte\.?|Rt\.?|R\.?\s*F\.?\s*D\.?|H\.?\s*C\.?\s*R?\.?"
+    r"\s*(?:(?:R\.?\s*R\.?|Rural\s+Route|Route|Rte\.?|Rt\.?|R\.?\s*F\.?\s*D\.?|R(?=\s*#)|H\.?\s*C\.?\s*R?\.?"
     r"|Highway\s+Contract(?:\s+Route)?|Star\s+Route)\s*#?\s*\d+\s*[-,]?\s*)?"
     r"Bo?x\s*#?\s*" + _ID, re.I)
 
@@ -183,6 +188,33 @@ def without_po_box(rec: dict) -> dict:
     if isinstance(rec, dict) and po_box(rec.get("address_as_written")):
         rec["address_as_written"] = None
         rec["address_basis"] = None
+    return rec
+
+
+# A placeholder a list writes where it has no address or no town: the whole value, in any letter case, blanks and a
+# closing full stop aside, is one of these. One closed list for every reader. A longer text that holds one of the
+# words ("12 Unknown Rd") is an address and is kept.
+PLACEHOLDERS = frozenset({"address unknown", "unknown", "tbd", "n/a", "na", "none", "not available",
+                          "not applicable"})
+
+
+def placeholder(text) -> bool:
+    """True when a text is a placeholder for a missing address or town (PLACEHOLDERS)."""
+    if not isinstance(text, str):
+        return False
+    t = " ".join(text.split()).lower()
+    return t.removesuffix(".").rstrip() in PLACEHOLDERS
+
+
+def without_placeholders(rec: dict) -> dict:
+    """The record with a placeholder address (and its address_basis) or town left out. Changed in place and
+    returned."""
+    if isinstance(rec, dict):
+        if placeholder(rec.get("address_as_written")):
+            rec["address_as_written"] = None
+            rec["address_basis"] = None
+        if placeholder(rec.get("town_as_written")):
+            rec["town_as_written"] = None
     return rec
 
 
@@ -298,6 +330,8 @@ def check_operation(rec) -> None:
         bad("address_basis is not one of its values")
     if po_box(rec["address_as_written"]):
         bad("address_as_written is a post office box")
+    if placeholder(rec["address_as_written"]) or placeholder(rec["town_as_written"]):
+        bad("address_as_written or town_as_written is a placeholder")
     if rec["record_url"] is not None and not web_address(rec["record_url"]):
         bad("record_url is not an http or https address")
     lat, lon = rec["lat"], rec["lon"]

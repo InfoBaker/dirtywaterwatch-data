@@ -22,6 +22,12 @@ description: "The South Carolina Department of Environmental Services keeps a ma
 #     In Effect, Extended, Termination in Process -> in force
 #     Stayed, In Process -> not stated
 #     Closed, Terminated, Superseded, Not Issued, Expired, Expired (Inactive), Issued (Not In Effect) -> not in force
+# Type of a record: the type of the versions in force where the site has any, else of the version that decides the
+#   status; a type only another version carries (Not Issued, Closed, Superseded) is on that version's own permit
+#   line alone. On 2026-12-22 this took 23 in-force operations off a type no permit in force carried.
+# Permit kind: the category as written ("WTR-Agricultural Facility (Non-Swine)", "WTR-Agricultural Facility (Swine)").
+#   The layer's program area is "Water - Agriculture" on every row, but no statement of the department's was found
+#   that says what its prefix "WTR-" stands for, so the prefix is kept as written.
 # Left out as not feeding operations (counted by reason): the categories WTR-Agricultural Applier/Broker,
 #   WTR-Agricultural Integrator and WTR-Agricultural Waste Handling, and the types Manure Broker, Land Applier,
 #   Composting Facility, Composter, Stacking Shed, Agricultural Wastewater Facility and Agricultural Waste Handling

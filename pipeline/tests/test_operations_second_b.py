@@ -483,17 +483,54 @@ def test_maryland_a_date_with_a_time_other_than_midnight_stays_as_written():
 
 def test_maryland_permits_registration_npdes_and_their_blank_markers():
     recs = md()[0]
-    assert recs["10001"]["permits"] == [{"number": "17-AFO-0001", "kind_as_written": "CAFO (Renew)",
+    cafo = "Concentrated Animal Feeding Operation (Renew)"
+    assert recs["10001"]["permits"] == [{"number": "17-AFO-0001", "kind_as_written": cafo,
                                          "status_as_written": "Issued", "npdes_number_as_written": "MDG010001"}]
     assert recs["10001"]["link_ids"] == {"npdes_permit": "MDG010001"}
-    assert recs["10004"]["permits"] == [{"number": "17-AFO-0004", "kind_as_written": "CAFO (Renew)",
+    assert recs["10004"]["permits"] == [{"number": "17-AFO-0004", "kind_as_written": cafo,
                                          "status_as_written": "Issued"}]       # N/A is the column's blank
     assert recs["10004"]["link_ids"] == {}
     # no registration number: the NPDES number stands as the permit's number, unless it is a blank marker too
-    assert recs["10005"]["permits"] == [{"kind_as_written": "CAFO (Renew)", "status_as_written": "Issued"}]
-    assert recs["10006"]["permits"] == [{"kind_as_written": "MAFO (New)", "status_as_written": "Issued"}]
+    assert recs["10005"]["permits"] == [{"kind_as_written": cafo, "status_as_written": "Issued"}]
+    assert recs["10006"]["permits"] == [{"kind_as_written": "Maryland Animal Feeding Operation (New)",
+                                         "status_as_written": "Issued"}]
     rows = with_row(MD_ROWS, "10005", "ai_id", npdes="MDG019995")
     assert md(rows)[0]["10005"]["permits"][0]["number"] == "MDG019995"
+
+
+@pytest.mark.parametrize("kind,want", [
+    ("CAFO (New)", "Concentrated Animal Feeding Operation (New)"),
+    ("CAFO (Renew)", "Concentrated Animal Feeding Operation (Renew)"),
+    ("CAFO (Transfer)", "Concentrated Animal Feeding Operation (Transfer)"),
+    ("CAFO (Modify)", "Concentrated Animal Feeding Operation (Modify)"),
+    ("MAFO (New)", "Maryland Animal Feeding Operation (New)"),
+    ("MAFO (Renew)", "Maryland Animal Feeding Operation (Renew)"),
+    ("COC (New)", "COC (New)"),                           # not defined by the agency: as written
+    ("CAFO (Example)", "CAFO (Example)"),                 # outside the table: as written, and counted
+])
+def test_maryland_the_permit_kind_in_the_agencys_words_where_it_defines_the_abbreviation(kind, want):
+    recs, _dropped, notes, _withheld = md(with_row(MD_ROWS, "10001", "ai_id", permit_type=kind))
+    assert recs["10001"]["permits"][0]["kind_as_written"] == want
+    assert notes.get("permit kinds outside the table, kept as written", 0) == (kind not in MD.PERMIT_KIND)
+
+
+def test_maryland_every_permit_kind_the_list_held_is_in_the_table_and_the_source_file_cites_the_page():
+    assert set(MD.PERMIT_KIND) == {"CAFO (New)", "CAFO (Renew)", "CAFO (Transfer)", "CAFO (Modify)", "MAFO (New)",
+                                   "MAFO (Renew)", "COC (New)"}
+    text = re.sub(r"\s*\n#\s*", " ", (SOURCES / "md-mde-afo.yaml").read_text())
+    assert "Pages/AFOInfo.aspx" in text and "read 2026-12-22" in text and '"COC (New)"' in text
+
+
+@pytest.mark.parametrize("doc", ["", "https://mdedataviewer.mde.state.md.us/OpenDataDocuments?ID=1234567",
+                                 "https://mde.maryland.gov/example"])
+def test_maryland_gives_no_record_link_and_keeps_the_document_id(doc):
+    r = md(with_row(MD_ROWS, "10001", "ai_id", document=doc))[0]["10001"]
+    assert r["record_url"] is None
+    want = {"npdes_permit": "MDG010001", **({"md_document_id": "1234567"} if "ID=" in doc else {})}
+    assert r["link_ids"] == want
+    assert all(x["record_url"] is None for x in md()[0].values())
+    text = re.sub(r"\s*\n#\s*", " ", (SOURCES / "md-mde-afo.yaml").read_text())
+    assert "The link you requested is not valid" in text and "2026-12-22" in text
 
 
 @pytest.mark.parametrize("marker", ["N/A", "NA", "0", "00", "0000", "000000", "00000000", "000-000-000"])
@@ -820,11 +857,11 @@ def test_rows_of_one_key_naming_different_contacts_are_withheld_and_nothing_of_t
 
 # ------------------------------------------------------------------ reader versions
 
-def test_every_reader_of_the_second_wave_is_at_version_two():
+def test_every_reader_of_the_second_wave_is_at_its_version():
     from operations import mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock
     assert {m.SOURCE_ID: m.VERSION for m in (IN, MD, NY, mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock)} == {
-        "in-idem-cfo": 2, "md-mde-afo": 2, "ny-dec-cafo": 2, "mn-mpca-feedlots": 2, "ne-dwee-lwc": 2,
-        "sc-des-livestock": 2}
+        "in-idem-cfo": 2, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
+        "sc-des-livestock": 3}
 
 
 def saved(state: Path, sid: str) -> dict:
@@ -842,7 +879,7 @@ def test_maryland_an_older_version_on_an_unchanged_list_date_reads_again_and_dro
     e = run(MD, web, tmp_path, "2026-12-23T07:41:00Z")
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted" and len(web.calls) == 3
     text = (tmp_path / "md-mde-afo.json").read_text()
-    assert "1 Example Lane" not in text and "Exampletown, MD" not in text and saved(tmp_path, "md-mde-afo")["version"] == 2
+    assert "1 Example Lane" not in text and "Exampletown, MD" not in text and saved(tmp_path, "md-mde-afo")["version"] == MD.VERSION
 
 
 def test_indiana_an_older_version_on_an_unchanged_layer_date_reads_again(tmp_path):

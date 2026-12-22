@@ -17,9 +17,18 @@ description: "The Minnesota Pollution Control Agency publishes a map layer of th
 #   can hold several sites, each its own record, the agency interest id kept as mn_ai_id).
 # Status table (any other word stops the read): active -> in force; inactive -> not in force.
 # Point: the method first (Address Matching House Number -> matched from the address; the Public Land Survey methods
-#   -> the land section; Zip Code Centroid -> not stated), then the reference point (General Location and Center of
-#   Feature Represented -> the site; Primary Entrance and Driveway at Street -> the site entrance; any other word ->
-#   not stated, the word kept).
+#   -> the land section), then the reference point (General Location and Center of Feature Represented -> the site;
+#   Primary Entrance and Driveway at Street -> the site entrance; any other word -> not stated, the word kept). A point
+#   whose method is "Zip Code Centroid" is the centre of a ZIP code, not the feedlot's place: the feedlot is listed
+#   with no point (the method's words kept) and counted (18 rows on 2026-12-22, 4 of them active).
+# Address and town: a placeholder ("Address Unknown", "Unknown", "TBD" on 2026-12-22) is no address and no town.
+# Registration: num_reg is "The MPCA registration number" and type_reg the "Activity type for the most recent
+#   registration document" (metadata). Where type_reg says registration it is the entry's kind; where it is blank or
+#   another word ("Permit Issuance", "Coverage Issuance", "Coverage Change-Major": 114 rows on 2026-12-22) the entry's
+#   kind is "Registration", this repository's word from the column's definition, and type_reg is kept as its type.
+# Record link: none. MPCA's page for an agency interest, https://webapp.pca.state.mn.us/wimn/site/<ai_id>, answered
+#   the same 1,100-byte script shell ("Loading...") for each of five ids tried on 2026-12-22; the record is drawn by
+#   script, so no link is given.
 # Animals: one entry per head-count column above zero, labelled "Number of animals" (the metadata defines each column
 #   as "<kind> - actual number of animals"); the kind is the definition's words before that:
 #     cattle_dl "Dairy cattle less than 1000 pounds"; heifer_d "Dairy cattle - heifers"; calf_d "Dairy cattle -
