@@ -7,7 +7,10 @@ conservatively so a derived quote cannot escape a request. Known other records s
 
 A field request removes the field from the records in its scope: one with a scope removes it only from a record
 known to be the one named, never from an object that names no record. The value the request names is then removed
-from copies. A text value (or each text item of a list) is removed wherever the request reaches. A number is
+from copies. A text value (or each text item of a list) is removed wherever the request reaches, where it stands
+as a whole word or phrase: no letter or digit beside it, so "no" is not found inside "Notified". A key is renamed
+only when the key is the value itself, never because it holds the value's letters. A named value that is a number
+written as text ("12") is a number. A number is
 removed from the rest of the same record only, and whole: a number equal to it goes with its key (in a list its
 place stays, empty), and its digits are replaced where they stand as a whole number in a text value (no letter or
 digit beside them, not a piece of another number); no number is ever partly rewritten or turned into text by a
@@ -110,6 +113,16 @@ def whole_number(numeral):
     return before + re.escape(numeral) + after
 
 
+def whole_phrase(text):
+    """A pattern finding a text value where it stands as a whole word or phrase: no letter or digit beside it.
+
+    A side of the value that ends in punctuation has no such limit: "(212) 555-0123" is found after any character.
+    """
+    before = r'(?<![^\W_])' if text[:1].isalnum() else ''
+    after = r'(?![^\W_])' if text[-1:].isalnum() else ''
+    return before + re.escape(text) + after
+
+
 def listed_events(obj):
     """The events a derived row says it was built from (a place put together from reports, for one)."""
     ids = []
@@ -168,6 +181,8 @@ class RemovalList:
         self.record_numbers = {e['id']: {} for e in self.entries if e['kind'] == 'field'}
         self.record_values = {e['id']: {} for e in self.entries if e['kind'] == 'field'}
         self.text_entries = [e for e in self.entries if e['kind'] == 'text']
+        # Every spelling a field request removed, with or without a record: used only to mask a log line.
+        self.learned = {e['id']: set() for e in self.entries if e['kind'] == 'field'}
         # Field requests found naming a nested object: named in a warning at the last check.
         self.block_requests = set()
         self.aliases = {}
@@ -330,19 +345,22 @@ class RemovalList:
         if holds_block(value):
             self.block_requests.add(e['id'])
         for item in named_values(value):
+            self.learned[e['id']].add(str(item).strip())
             if isinstance(item, (int, float)):
                 for record in own:
                     self.record_numbers[e['id']].setdefault(record, set()).add(str(item))
                     self.record_values[e['id']].setdefault(record, set()).add(exact_number(item))
                 continue
-            item = str(item)
+            item = str(item).strip()                  # blanks around a value are not part of it
             if not any(ch.isalnum() for ch in item):
                 continue
-            self.field_texts[e['id']].add(item)
-            if NUMERAL.fullmatch(item.strip()):
-                # A number the source wrote as text: a number equal to it in the same record is its copy.
+            if NUMERAL.fullmatch(item):
+                # A number the source wrote as text is a number: looked for in its own record, whole.
                 for record in own:
+                    self.record_numbers[e['id']].setdefault(record, set()).add(item)
                     self.record_values[e['id']].setdefault(record, set()).add(exact_number(item))
+                continue
+            self.field_texts[e['id']].add(item)
 
     def record_pattern(self, e, own):
         """Finds, in a text value of the same record, the numbers a field request removed from it."""
@@ -500,16 +518,27 @@ class RemovalList:
         """Replace requested text in one string (check: name the first request that still matches it).
 
         key: the string is a key name. Keys are a record's structure: a removed number is looked for in values
-        only.
+        only, and a value a field request names renames a key only when the key is that value.
+
+        A text request is a literal: found anywhere, inside words too. A value a field request names is found
+        where it stands as a whole word or phrase.
         """
         own = () if key else self.identities(ctx)
         for e in self.entries if entries is None else entries:
             if e['kind'] == 'record':
                 continue
-            patterns = [] if not self.scoped(e, ctx) else (
-                [self.patterns[e['id']]] if e['kind'] == 'text' else
-                [re.compile(re.escape(s), 0 if e.get('case_sensitive') else re.I)
-                 for s in sorted(self.field_texts.get(e['id'], ()), key=len, reverse=True) if s])
+            flags = 0 if e.get('case_sensitive') else re.I
+            if not self.scoped(e, ctx):
+                patterns = []
+            elif e['kind'] == 'text':
+                patterns = [self.patterns[e['id']]]
+            elif key:
+                # The key is the value: the whole key matches it, under the same case rule as in a value.
+                patterns = [rx for rx in (re.compile(re.escape(s), flags) for s in self.field_texts.get(e['id'], ()))
+                            if rx.fullmatch(value)][:1]
+            else:
+                patterns = [re.compile(whole_phrase(s), flags)
+                            for s in sorted(self.field_texts.get(e['id'], ()), key=len, reverse=True) if s]
             for rx in patterns:
                 if rx.search(value):
                     if check:
@@ -703,13 +732,15 @@ class RemovalList:
                 # request rewrites its digits the result is text, and every request reads it.
                 out = self.text(obj, ctx, entries=self.text_entries)
                 return original if out == obj else self.text(out, ctx)
+            # A compact index names its columns in `fields`: each name there is a key, as it is in every row.
+            column = compact and path == 'fields'
             if check:
-                hit = self.text(obj, ctx, check=True)
+                hit = self.text(obj, ctx, check=True, key=column)
                 if hit:
                     hits.add(hit)
                     return DROP
                 return original
-            out = self.text(self.reference(obj, ctx), ctx)
+            out = self.text(self.reference(obj, ctx), ctx, key=column)
             return original if out == obj else out
         return obj
 
@@ -736,8 +767,11 @@ class RemovalList:
             hits = {e['id'] for e in self.entries if e['kind'] == 'text'
                     and self.patterns[e['id']].search(data.decode('latin-1'))}
             hits.update(self.identifier_hits(data.decode('latin-1')))
-            hits.update(e['id'] for e in self.entries if e['kind'] == 'field'
-                        and any(value.encode() in data for value in self.field_texts[e['id']]))
+            # A value a field request names is looked for as in text: whole, under the request's case rule.
+            readable = data.decode('utf-8', 'replace')
+            hits.update(e['id'] for e in self.entries if e['kind'] == 'field' and any(
+                re.search(whole_phrase(value), readable, 0 if e.get('case_sensitive') else re.I)
+                for value in self.field_texts[e['id']]))
             return (None if hits else data), hits
         try:
             if path.suffix.lower() in ('.json', '.geojson'):
@@ -746,10 +780,14 @@ class RemovalList:
                 compact = isinstance(obj, dict) and isinstance(obj.get('fields'), list) and isinstance(obj.get('rows'), list)
                 if compact:
                     obj['rows'] = [dict(zip(obj['fields'], r)) for r in obj['rows']]
+                # In a compact index the walk reads each name in `fields` as a key (see _walk).
                 out = self._walk(obj, {}, check=check, hits=hits, records=False, compact=compact)
                 if out is DROP or out is WITHDRAW or out is ABSENT:
                     return None, hits
                 if compact:
+                    if not isinstance(out.get('fields'), list) or not isinstance(out.get('rows'), list):
+                        # A request renamed or removed the index's own frame: nothing publishable is left of it.
+                        raise ValueError('compact index lost its frame')
                     out['fields'] = [k for k in out['fields'] if not any(
                         e['kind'] == 'field' and not e.get('scope') and self.field(e, k, k)
                         for e in self.entries)]
@@ -767,7 +805,10 @@ class RemovalList:
                 fields = [k for k in reader.fieldnames or [] if not any(
                     e['kind'] == 'field' and not e.get('scope') and self.field(e, k, k)
                     for e in self.entries)]
-                fields = [self.text(k, {}) for k in fields]
+                if check:
+                    # A header is published even where no row stands under it.
+                    hits.update(h for h in (self.text(k, {}, check=True, key=True) for k in fields) if h)
+                fields = [self.text(k, {}, key=True) for k in fields]
                 writer = csv.DictWriter(buf, fieldnames=fields, extrasaction='ignore')
                 writer.writeheader()
                 writer.writerows(rows)
@@ -891,10 +932,10 @@ class RemovalList:
                 filename = path.relative_to(root).as_posix()
                 for request in self.entries:
                     filename = self.patterns[request['id']].sub('[removed]', filename)
-                    held = set(self.field_texts.get(request['id'], ()))
+                    held = set(self.field_texts.get(request['id'], ())) | self.learned.get(request['id'], set())
                     for values in self.record_numbers.get(request['id'], {}).values():
                         held |= values
-                    for value in sorted(held, key=lambda v: (-len(v), v)):
+                    for value in sorted((v for v in held if v), key=lambda v: (-len(v), v)):
                         filename = re.sub(re.escape(value), '[removed]', filename, flags=re.I)
                 for entry_id in sorted(hits):
                     print(f'::warning::requested removal: {filename} entry {entry_id}')

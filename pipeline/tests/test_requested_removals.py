@@ -801,3 +801,197 @@ def test_a_requested_key_left_with_no_value_is_still_a_residual_outside_the_comp
     # The last check alone, on a file no request was applied to: the key is found and the record withdrawn.
     assert p.enforce(tmp_path) == 1
     assert 'private_key' not in path.read_text()
+
+
+# A value a field request names is found as a whole word or phrase; a key is renamed only when it is the value.
+
+def test_a_named_common_word_is_not_found_inside_other_words_or_keys(tmp_path):
+    p = policy(entry('field', 'raw.reached', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'reached': 'No'}, 'note': 'Notified the county; no fish kill',
+           'north': 'North Fork, Nome', 'answer': 'no'}
+    loose = {'note': 'Notified at noon', 'none': 1, 'label': 'Yes or no', 'snow': ['no', 'nothing']}
+    other = {'source_id': 'b', 'event_id': 'b:2', 'note': 'no report'}
+    p.register([row, loose, other])
+    out = p.apply(row)
+    assert 'reached' not in out['raw']
+    assert out['note'] == 'Notified the county; [removed on request] fish kill'
+    assert out['north'] == 'North Fork, Nome' and out['answer'] == '[removed on request]'
+    # An object that names no record: the word goes where it stands alone, its keys and other words stay.
+    assert p.apply(json.loads(json.dumps(loose))) == {
+        'note': 'Notified at noon', 'none': 1, 'label': 'Yes or [removed on request]',
+        'snow': ['[removed on request]', 'nothing']}
+    assert p.apply(other) == other                       # a record of another event is not reached
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row, other], 'notes': loose}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    written = json.loads((tmp_path / 'events.json').read_text())
+    assert set(written['notes']) == set(loose) and set(written['events'][0]) == set(row)
+    assert written['events'][1] == other
+
+
+def test_a_key_is_renamed_only_when_it_is_the_named_value():
+    p = policy(entry('field', 'raw.owner', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'owner': 'Jane Example'},
+           'by_owner': {'Jane Example': 3, 'jane example': 4, 'Jane Example notes': 5, 'Jane Examples': 6}}
+    p.register([row])
+    out = p.apply(row)
+    assert out['by_owner'] == {'[removed on request]': 4, 'Jane Example notes': 5, 'Jane Examples': 6}
+    q = policy(entry('field', 'raw.owner', {'event_id': 'a:1'}, case_sensitive=True))
+    q.register([row])
+    assert q.apply(row)['by_owner'] == {'[removed on request]': 3, 'jane example': 4, 'Jane Example notes': 5,
+                                        'Jane Examples': 6}
+
+
+@pytest.mark.parametrize('value, text, expected', [
+    ('(212) 555-0123', 'call(212) 555-0123 now; (212) 555-0123now', 'call[removed on request] now; (212) 555-0123now'),
+    ('(212) 555-0123', 'call (212) 555-01234', 'call (212) 555-01234'),
+    ('N/A', 'ON/AT and n/a', 'ON/AT and [removed on request]'),
+    ('Jane Example', 'JaneExample; jane example; Jane Examples; jane_example; Jane-Example',
+     'JaneExample; [removed on request]; Jane Examples; jane_example; Jane-Example'),
+    ('Example', 'jane@example.org, Example_Farm, Examples', 'jane@[removed on request].org, [removed on request]_Farm, Examples'),
+    ('City', 'City of Sample; Publicity; city', '[removed on request] of Sample; Publicity; [removed on request]')])
+def test_a_named_value_stands_as_a_whole_word_or_phrase(value, text, expected):
+    p = policy(entry('field', 'raw.v', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'v': value}, 'text': text}
+    p.register([row])
+    assert p.apply(row)['text'] == expected
+    assert p.apply({'text': text}) == {'text': expected}  # the same where no record is named
+
+
+def test_a_named_number_written_as_text_is_a_number():
+    p = policy(entry('field', 'raw.premise', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'premise': ' 12 '}, 'text': 'Premise 12, built 2012',
+           'when': '2026-12-21', 'units': 12}
+    loose = {'when': '2026-12-21', 'label': '12 records', 'count': 12, '12': 'twelve'}
+    other = {'source_id': 'a', 'event_id': 'a:2', 'text': 'Premise 12'}
+    p.register([row, loose, other])
+    out = p.apply(row)
+    assert 'premise' not in out['raw'] and 'units' not in out
+    assert out['text'] == 'Premise [removed on request], built 2012'
+    assert out['when'] == '2026-[removed on request]-21'    # a whole number in its own record's text
+    # Outside its record it is looked for nowhere: dates, labels, counts and keys keep their digits.
+    assert p.apply(json.loads(json.dumps(loose))) == loose and p.apply(other) == other
+    assert p.field_texts['request-001'] == set()
+
+
+def test_a_text_request_is_still_a_literal_found_inside_words():
+    p = policy(entry('text', 'no', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'text': 'Notified', 'note': 1}
+    assert p.apply(row) == {'source_id': 'a', 'event_id': 'a:1', 'text': '[removed on request]tified',
+                            '[removed on request]te': 1}
+
+
+def test_a_csv_header_keeps_its_name_unless_it_is_the_named_value(tmp_path):
+    p = policy(entry('field', 'raw.kind', {'event_id': 'a:1'}))
+    p.register([{'source_id': 'a', 'event_id': 'a:1', 'raw': {'kind': 'note'}}])
+    path = tmp_path / 'rows.csv'
+    path.write_text('event_id,notes,footnote,note label,text\na:1,a note here,x,l,noted\nb:2,a note there,y,m,note\n')
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    lines = path.read_text().splitlines()
+    assert lines[0] == 'event_id,notes,footnote,note label,text'
+    assert lines[1] == 'a:1,a [removed on request] here,x,l,noted' and lines[2] == 'b:2,a note there,y,m,note'
+    # A header that IS the value is renamed; the last check finds it even with no row under it.
+    q = policy(entry('field', 'raw.kind'))
+    q.register([{'source_id': 'a', 'event_id': 'a:1', 'raw': {'kind': 'note'}}])
+    path.unlink()
+    bare = tmp_path / 'bare.csv'
+    bare.write_text('note,note label\n')
+    assert q.enforce(tmp_path) >= 1
+    assert bare.read_text().splitlines()[0] == '[removed on request],note label'
+
+
+def test_a_compact_index_is_walked_as_before_with_its_column_names_as_keys(tmp_path):
+    path = tmp_path / 'events-index.json'
+    # A column named for a removed record goes, as before.
+    p = policy(entry('record', 'a:1'))
+    path.write_text(json.dumps({'fields': ['event_id', 'a:1'], 'rows': [], 'count': 0}))
+    p.publish(tmp_path)
+    assert json.loads(path.read_text())['fields'] == ['event_id'] and p.enforce(tmp_path) == 0
+    # A request with a scope leaves another source's index alone, header and cells.
+    p = policy(entry('text', 'note', {'source_id': 'a'}))
+    body = {'source_id': 'b', 'fields': ['event_id', 'note'], 'rows': [['b:2', 'safe']], 'count': 1}
+    path.write_text(json.dumps(body))
+    p.publish(tmp_path)
+    assert json.loads(path.read_text()) == body and p.enforce(tmp_path) == 0
+    # A file no request touches keeps its order: the frame is not rebuilt around `fields`.
+    p = policy(entry('text', 'UNMATCHED'))
+    path.write_text(json.dumps({'built': 'x', 'fields': ['note'], 'count': 1, 'rows': [['safe']]}))
+    p.publish(tmp_path)
+    assert path.read_text() == '{"built":"x","fields":["note"],"count":1,"rows":[["safe"]]}'
+
+
+def test_a_request_that_takes_a_compact_index_s_own_frame_stops_the_export(tmp_path):
+    p = policy(entry('text', 'fields'))
+    path = tmp_path / 'events-index.json'
+    path.write_text(json.dumps({'fields': ['note'], 'rows': [['safe']], 'count': 1}))
+    with pytest.raises(ValueError):
+        p.publish(tmp_path)
+
+
+def test_a_warning_never_prints_a_removed_number_found_where_no_record_is_named(tmp_path, capsys):
+    p = policy(entry('field', 'raw.phone'))
+    path = tmp_path / '5155550147.json'
+    path.write_text(json.dumps({'raw': {'phone': '5155550147'}, 'kept': 1}))
+    p.register([json.loads(path.read_text())])
+    assert p.enforce(tmp_path) >= 1
+    said = capsys.readouterr().out
+    assert 'requested removal' in said and '5155550147' not in said
+
+
+@pytest.mark.parametrize('value, other', [
+    ('I', '\u0131'), ('I', 'i'), ('STRASSE', 'stra\u00dfe'), ('STRASSE', 'strasse'), ('\u00df', 'SS'), ('\u00df', '\u00df'),
+    ('Jane Example', 'Jane  Example'), ('Jane Example', 'JANE EXAMPLE'), ('Jane Example', 'Jane Example notes')])
+@pytest.mark.parametrize('case_sensitive', [False, True])
+def test_a_key_follows_the_same_case_rule_as_a_value(value, other, case_sensitive):
+    p = policy(entry('field', 'raw.v', {'event_id': 'a:1'}, case_sensitive=case_sensitive))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'v': value}, 'by': {other: 1}, 'text': other}
+    p.register([row])
+    out = p.apply(row)
+    # A key is renamed exactly when the same spelling, standing alone as a value, is the named value.
+    whole = out['text'] == '[removed on request]'
+    assert out['by'] == ({'[removed on request]': 1} if whole else {other: 1})
+    hits = set()
+    p._walk({'source_id': 'a', 'event_id': 'a:1', 'by': {other: 1}}, {}, check=True, hits=hits)
+    assert bool(hits) == whole
+
+
+def test_a_compact_index_column_keeps_its_name_and_its_cells(tmp_path, capsys):
+    p = policy(entry('field', 'raw.kind', {'event_id': 'a:1'}))
+    p.register([{'source_id': 'a', 'event_id': 'a:1', 'raw': {'kind': 'event'}}])
+    path = tmp_path / 'events-index.json'
+    body = {'fields': ['event_id', 'note', 'kind'], 'rows': [['a:1', 'an event here', 'x'], ['b:2', 'event', 'y']],
+            'count': 2}
+    path.write_text(json.dumps(body))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert json.loads(path.read_text()) == {
+        'fields': ['event_id', 'note', 'kind'],
+        'rows': [['a:1', 'an [removed on request] here', 'x'], ['b:2', 'event', 'y']], 'count': 2}
+    assert 'requested removal' not in capsys.readouterr().out
+    # A column that IS the named value is renamed, in the header and for every row alike.
+    q = policy(entry('field', 'raw.kind'))
+    q.register([{'source_id': 'a', 'event_id': 'a:1', 'raw': {'kind': 'note'}}])
+    path.write_text(json.dumps(body))
+    q.publish(tmp_path)
+    assert q.enforce(tmp_path) == 0
+    assert json.loads(path.read_text()) == {
+        'fields': ['event_id', '[removed on request]', 'kind'],
+        'rows': [['a:1', 'an event here', 'x'], ['b:2', 'event', 'y']], 'count': 2}
+
+
+def test_a_file_that_is_not_text_is_read_by_the_same_rule(tmp_path):
+    p = policy(entry('field', 'raw.reached', {'event_id': 'a:1'}))
+    p.register([{'source_id': 'a', 'event_id': 'a:1', 'raw': {'reached': 'No'}}])
+    inside, alone = tmp_path / 'inside.bin', tmp_path / 'alone.bin'
+    inside.write_bytes(b'\xffNotified at noon')
+    alone.write_bytes(b'\xffanswer: no')
+    assert p._file(inside, check=True) == (b'\xffNotified at noon', set())
+    assert p._file(alone, check=True) == (None, {'request-001'})
+
+
+def test_blanks_around_a_named_value_are_not_part_of_it():
+    p = policy(entry('field', 'raw.owner', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'owner': '  Jane Example \n'}, 'text': 'Owner: Jane Example.'}
+    p.register([row])
+    assert p.apply(row)['text'] == 'Owner: [removed on request].'
