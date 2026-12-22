@@ -20,6 +20,11 @@ description: "The Iowa Department of Natural Resources keeps a database of the s
 #     Swine -> "Swine"; CattleDair -> "Dairy cattle"; CattleBeef -> "Beef cattle"; Chickens -> "Chickens";
 #     Turkeys -> "Turkeys"; SheepLGoat -> "Sheep, lamb, goats"; Horses -> "Horses"; Other -> "Other animals"
 #     (DNR's page has no species word for this column).
+# Permits: one entry for each permit flag of Y, its kind the permit in DNR's words on the same facility page
+#   ("Construction Permit Fee Received" in the Fee Summary; the "NPDES Summary" of the facility's permits; read
+#   2026-12-22), in sentence case; a flag of N or a blank makes no entry:
+#     ConsPermit -> "Construction permit"; NPDESPermit -> "NPDES permit"
+#   2026-12-22: every row Y or N; ConsPermit Y 5,099, N 9,218; NPDESPermit Y 211, N 14,106.
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Iowa Department of Natural Resources"

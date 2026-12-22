@@ -485,7 +485,7 @@ def test_reach_features_take_the_events_category_and_say_farm_waste():
     assert paths[G.CROSS]["category"] == "farm" and paths[G.SLOW]["category"] == "sewage"
 
 
-def test_the_public_record_keeps_the_block_and_the_slim_copy_keeps_two_keys():
+def test_the_public_record_keeps_the_block_and_the_slim_copy_keeps_what_a_row_prints():
     from export import build as X
     block = {"record_kind": "complaint", "animal": "cattle", "water_reached": "not stated",
              "material_as_written": "Liquid dairy manure", "facility_as_written": "Example Dairy LLC"}
@@ -495,9 +495,95 @@ def test_the_public_record_keeps_the_block_and_the_slim_copy_keeps_two_keys():
     assert rec["category"] == "farm" and rec["farm"] == block
     assert rec["unconfirmed_complaint"]["label"] == "complaint, not confirmed"
     slim = X.slim_event(rec)
-    assert slim["farm"] == {"record_kind": "complaint", "water_reached": "not stated"}
+    # the animal and its basis stay in the record's own file; a row prints the material, never the animal
+    assert slim["farm"] == {"record_kind": "complaint", "water_reached": "not stated",
+                            "material_as_written": "Liquid dairy manure", "facility_as_written": "Example Dairy LLC"}
     assert slim["unconfirmed_complaint"]["label"] == "complaint, not confirmed"
     assert "farm" not in X.slim_event(X.public_record(ev("s", started_at=iso(NOW)), {}, PublicRecords()))
+
+
+# a release with every key a block may hold (invented words)
+FULL_BLOCK = {"record_kind": "agency_record", "animal": "swine", "animal_basis": 'the material: "Liquid hog manure"',
+              "water_reached": "yes", "water_reached_words": "Manure reached Example Creek",
+              "material_as_written": "Liquid hog manure", "quantity_as_written": "<200 Gallons",
+              "recovered_as_written": "About half", "cause_as_written": "Hose came loose",
+              "facility_as_written": "Sample Pork Farm", "case_status_as_written": "Closed", "fish_kill": True}
+ROW_KEYS = {"record_kind", "water_reached", "material_as_written", "quantity_as_written", "fish_kill",
+            "facility_as_written"}
+
+
+def test_the_slim_copy_keeps_the_quantity_as_written_and_the_fish_kill_and_no_more():
+    from export import build as X
+    rec = X.public_record(farm("row", started_at=iso(NOW - 2 * H), farm=dict(FULL_BLOCK)), {}, PublicRecords())
+    slim = X.slim_event(rec)
+    assert set(slim["farm"]) == ROW_KEYS
+    assert slim["farm"]["quantity_as_written"] == "<200 Gallons" and slim["farm"]["fish_kill"] is True
+    assert rec["farm"] == FULL_BLOCK                       # the record's own file keeps the whole block
+    # a blank value is left out; a false fish kill is the source's answer and kept
+    rec = X.public_record(farm("b", started_at=iso(NOW), farm={**FULL_BLOCK, "quantity_as_written": "",
+                                                                  "fish_kill": False}), {}, PublicRecords())
+    slim = X.slim_event(rec)
+    assert "quantity_as_written" not in slim["farm"] and slim["farm"]["fish_kill"] is False
+
+
+def test_the_slim_copy_carries_a_second_category_the_raw_gives_at_its_top_level():
+    from export import build as X
+    adv = ev("ks", event_type="beach_advisory", status="advisory_active", started_at=iso(NOW),
+             raw={"_also_categories": ["farm"], "waters": ["Example Creek"]})
+    rec = X.public_record(adv, {}, PublicRecords())
+    assert rec["category"] == "beach" and rec["raw"]["_also_categories"] == ["farm"]
+    slim = X.slim_event(rec)
+    assert slim["also_categories"] == ["farm"] and "raw" not in slim
+    # its own category, an unknown one or none: nothing added
+    for also in (["beach"], ["weather"], [], None):
+        e = ev("k2", event_type="beach_advisory", status="advisory_active", started_at=iso(NOW),
+               raw={"_also_categories": also} if also is not None else {})
+        assert "also_categories" not in X.slim_event(X.public_record(e, {}, PublicRecords()))
+    # a bloom with bacteria (Wisconsin's beach reasons) keeps both, its own first
+    both = ev("wi", event_type="beach_advisory", status="advisory_active", started_at=iso(NOW),
+              raw={"_also_categories": ["bloom"]})
+    assert X.slim_event(X.public_record(both, {}, PublicRecords()))["also_categories"] == ["bloom"]
+
+
+def _removal(*entries):
+    from export.removals import RemovalList
+    return RemovalList([{"id": f"request-{i:03d}", "added": "2026-12-22", "scope": {}, **e}
+                        for i, e in enumerate(entries, 1)])
+
+
+@pytest.mark.parametrize("entry", [
+    {"kind": "field", "match": "farm.quantity_as_written", "scope": {"event_id": "ma-test:rm"}},
+    {"kind": "text", "match": "Sample Pork Farm", "scope": {"event_id": "ma-test:rm"}},
+])
+def test_a_removal_request_removes_the_slim_copys_new_keys_as_the_full_records(tmp_path, entry):
+    """A field request on the quantity as written and a text request whose words stand in it: the short record in
+    events.json loses them as the record's own file does, through the publish pass and its final check."""
+    from export import build as X
+    block = {**FULL_BLOCK, "quantity_as_written": "200 gallons behind Sample Pork Farm"}
+    rec = X.public_record(farm("rm", started_at=iso(NOW), farm=block), {}, PublicRecords())
+    assert rec["event_id"] == "ma-test:rm"
+    slim = X.slim_event(rec)
+    assert slim["farm"]["quantity_as_written"] == block["quantity_as_written"]
+    p = _removal(entry)
+    p.register([rec])
+    (tmp_path / "events").mkdir()
+    (tmp_path / "events.json").write_text(json.dumps({"events": [slim]}))
+    (tmp_path / rec["file"]).write_text(json.dumps(rec))
+    p.publish(tmp_path)
+    p.enforce(tmp_path)
+    short = json.loads((tmp_path / "events.json").read_text())["events"][0]
+    full = json.loads((tmp_path / rec["file"]).read_text())
+    for out in (short, full):
+        assert out["event_id"] == "ma-test:rm"
+        if entry["kind"] == "field":
+            assert "quantity_as_written" not in out["farm"] and "200 gallons" not in json.dumps(out)
+            assert out["farm"]["facility_as_written"] == "Sample Pork Farm"      # the request names one field
+        else:
+            assert "Sample Pork Farm" not in json.dumps(out)
+            assert out["farm"]["quantity_as_written"] == "200 gallons behind [removed on request]"
+            assert out["farm"]["facility_as_written"] == "[removed on request]"
+    # the same request applied to the record alone (apply) gives the same short record
+    assert p.apply(slim)["farm"] == short["farm"]
 
 
 def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tmp_path, monkeypatch):
@@ -737,3 +823,161 @@ def test_the_farm_no_end_sentence_says_what_the_status_build_does():
     coloured = [(iv["rule"], iv["start"], iv["end"]) for iv in ivs if iv["rule"] != "end_never_reported"]
     assert coloured == [("no_end", start, start + timedelta(days=14)),
                         ("unresolved", start + timedelta(days=14), start + timedelta(days=30))]
+
+
+# ---------------------------------------------------------------- removal at the exporter's own boundary
+
+QTY, MAT, FAC = "About 300 gallons by Harlow Bend", "Liquid manure from the Tamsin barn", "Brindlewood Dairy LLC"
+FARM_TEXTS = {"quantity": "Harlow Bend", "material": "Tamsin barn", "facility": "Brindlewood"}
+
+
+def _export_farm_world(tmp_path, monkeypatch, entries, withheld=False):
+    """Run the exporter itself (export.build.export) on one farm release and one sewage report in a test bay, with a
+    synthetic request list; returns the output folder and the release's event id. withheld: the release's source file
+    is marked as one the publication leaves out (meta.distribution_discouraged)."""
+    from build import charts as C, rain_history, reaches
+    from export import build as X, coverage, outfalls
+    from export.removals import RemovalList
+    import common
+    at = "2026-11-24T12:00:00+00:00"
+    slug = "test-bay-ri"
+    data, out = tmp_path / "data", tmp_path / "out"
+    build = data / "build"
+    inputs = build / "events"
+    inputs.mkdir(parents=True)
+    water = {"slug": slug, "name": "Test Bay", "state": "RI", "kind": "bay"}
+    block = {"record_kind": "agency_record", "animal": "cattle", "water_reached": "yes",
+             "material_as_written": MAT, "quantity_as_written": QTY, "facility_as_written": FAC, "fish_kill": True}
+    release = common.event(source_id="ri-farm-test", source_record_id="r1", event_type="farm_release",
+                           status="unknown", started_at=at, fetched_at=at, water_slugs=[slug], farm=block,
+                           raw={"state": "RI"})
+    other = common.event(source_id="ri-test", source_record_id="kept", event_type="sso", status="ongoing",
+                         started_at=at, fetched_at=at, water_slugs=[slug], raw={"state": "RI"})
+    farm_file = {"source_id": "ri-farm-test", "fetched_at": at, "ok": True, "count": 1, "records": [release]}
+    if withheld:
+        farm_file["meta"] = {"distribution_discouraged": True}
+    common.write_json(inputs / "ri-farm-test.json", farm_file)
+    common.write_json(inputs / "ri-test.json", {"source_id": "ri-test", "fetched_at": at, "ok": True, "count": 1,
+                                                "records": [other]})
+    common.write_json(data / "dischargers.json", {"dischargers": []})
+    p = RemovalList([{"id": f"test-request-{i}", "added": "2026-11-24", **e} for i, e in enumerate(entries, 1)])
+    rules = {**copy.deepcopy(RULES), "version": "test", "live_states": ["RI"]}
+    monkeypatch.setattr(RemovalList, "load", lambda: p)
+    monkeypatch.setattr(common, "DATA_DIR", data)
+    monkeypatch.setattr(common, "BUILD_DIR", build)
+    for module in (S, X, reaches):
+        monkeypatch.setattr(module, "DATA_DIR", data)
+        monkeypatch.setattr(module, "BUILD_DIR", build)
+    monkeypatch.setattr(X, "OUT_DIR", out)
+    monkeypatch.setattr(X, "EVENTS_DIR", inputs)
+    monkeypatch.setattr(S, "_RULES", rules)
+    monkeypatch.setattr(S, "load_waters", lambda: {slug: water})
+    monkeypatch.setattr(S, "load_registry_outfalls", lambda **kw: [])
+    monkeypatch.setattr(S, "load_registry", lambda: {"ri-test": {"id": "ri-test", "states": ["RI"]},
+                                                     "ri-farm-test": {"id": "ri-farm-test", "states": ["RI"]}})
+    monkeypatch.setattr(S, "load_rules", lambda: rules)
+    monkeypatch.setattr(S, "water_geometry", lambda *args: None)
+    monkeypatch.setattr(X, "launches_for", lambda *args: [])
+    monkeypatch.setattr(rain_history, "load_levels", lambda: None)
+    monkeypatch.setattr(reaches, "load_reaches", lambda: {})
+    monkeypatch.setattr(outfalls, "ma_layer_rows", lambda: [])
+    monkeypatch.setattr(coverage, "load_notification_pages", lambda: None)
+    monkeypatch.setattr(coverage, "load_register", lambda: None)
+    monkeypatch.setattr(C, "DATA_DIR", data)
+    monkeypatch.setattr(C, "BUILD_DIR", build)
+    monkeypatch.setattr(C, "CHARTS_DIR", out / "charts")
+    monkeypatch.setattr(C, "load_waters", lambda: {slug: water})
+    monkeypatch.setattr(C, "load_rules", S.load_rules)
+    monkeypatch.setattr(C, "load_events", lambda **kw: S.load_events(inputs, **kw))
+
+    def status_now(*args):
+        st, hist = S.build(now=datetime.fromisoformat(at), events_dir=inputs, write=False, waters={slug: water},
+                           outfalls=[], registry={}, rules=rules, reaches={}, flows=({}, {}), discharger_towns={},
+                           discharger_waters={}, discharger_aliases_map={}, rain={}, placement_cache=False)
+        common.write_json(build / "status.json", st)
+        common.write_json(build / "history.json", hist)
+        C.build(now=datetime.fromisoformat(at))
+        return st, hist
+    monkeypatch.setattr(X, "ensure_status", status_now)
+    X.export()
+    return out, release["event_id"]
+
+
+def _emitted(out: Path) -> dict[str, bytes]:
+    """Every file the exporter wrote, by its path under the output folder, a gzip file read unpacked."""
+    import gzip
+    got = {}
+    for f in sorted(out.rglob("*")):
+        if f.is_file():
+            b = f.read_bytes()
+            got[f.relative_to(out).as_posix()] = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
+    return got
+
+
+def test_the_exporter_publishes_the_farm_words_when_nothing_is_requested(tmp_path, monkeypatch):
+    """The baseline the removal tests stand on: with no request, the short record and the record's own file carry
+    the quantity, the material and the facility as written."""
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [])
+    files = _emitted(out)
+    short = [e for e in json.loads(files["events.json"])["events"] if e["event_id"] == eid]
+    assert len(short) == 1
+    assert short[0]["farm"]["quantity_as_written"] == QTY and short[0]["farm"]["material_as_written"] == MAT
+    assert short[0]["farm"]["facility_as_written"] == FAC
+    full = json.loads(files["events/" + X.event_file_name(eid)])
+    assert full["farm"]["quantity_as_written"] == QTY
+    for words in FARM_TEXTS.values():
+        assert words.encode() in files["events.json"]
+
+
+@pytest.mark.parametrize("field, words", sorted(FARM_TEXTS.items()))
+def test_a_text_request_in_one_farm_field_leaves_no_copy_in_any_file_the_exporter_writes(tmp_path, monkeypatch,
+                                                                                          field, words):
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [{"kind": "text", "match": words}])
+    files = _emitted(out)
+    for name, body in files.items():
+        assert words.lower().encode() not in body.lower(), name
+        assert words.lower() not in name.lower(), name
+    short = [e for e in json.loads(files["events.json"])["events"] if e["event_id"] == eid]
+    assert len(short) == 1                                   # the record stays, its words replaced
+    others = set(FARM_TEXTS.values()) - {words}
+    assert all(w.encode() in files["events.json"] for w in others)
+
+
+@pytest.mark.parametrize("scope", [{}, {"scope": {"event_id": "ri-farm-test:r1"}}])
+def test_a_field_request_on_one_farm_text_field_leaves_no_copy(tmp_path, monkeypatch, scope):
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch,
+                                  [{"kind": "field", "match": "farm.quantity_as_written", **scope}])
+    assert eid == "ri-farm-test:r1"
+    files = _emitted(out)
+    for name, body in files.items():
+        assert FARM_TEXTS["quantity"].lower().encode() not in body.lower(), name
+    short = [e for e in json.loads(files["events.json"])["events"] if e["event_id"] == eid]
+    assert len(short) == 1 and "quantity_as_written" not in short[0]["farm"]
+    assert short[0]["farm"]["material_as_written"] == MAT and short[0]["farm"]["facility_as_written"] == FAC
+    full = json.loads(files["events/" + X.event_file_name(eid)])
+    assert "quantity_as_written" not in full["farm"] and full["farm"]["material_as_written"] == MAT
+
+
+def test_a_record_request_on_a_farm_release_leaves_no_copy(tmp_path, monkeypatch):
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [{"kind": "record", "match": "ri-farm-test:r1"}])
+    assert eid == "ri-farm-test:r1"
+    files = _emitted(out)
+    for name, body in files.items():
+        for words in FARM_TEXTS.values():
+            assert words.lower().encode() not in body.lower(), (name, words)
+    short = [e for e in json.loads(files["events.json"])["events"] if e["event_id"] == eid]
+    assert short == [] and "events/" + X.event_file_name(eid) not in files
+
+
+def test_a_withheld_source_with_farm_words_leaves_no_copy(tmp_path, monkeypatch):
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [], withheld=True)
+    files = _emitted(out)
+    for name, body in files.items():
+        for words in FARM_TEXTS.values():
+            assert words.lower().encode() not in body.lower(), (name, words)
+        assert eid.encode() not in body, name
+    assert "events/" + X.event_file_name(eid) not in files

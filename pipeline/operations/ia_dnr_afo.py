@@ -37,7 +37,14 @@ Record (operations/schema.py)
                 Horses      Horses
                 Other       Other animals
               Animal units AnimalUnit.
-  permits     ConsPermit and NPDESPermit as written ("ConsPermit: Y").
+  permits     one entry for each permit flag of Y, its kind the permit in DNR's words by the fixed table PERMIT:
+                ConsPermit   Construction permit
+                NPDESPermit  NPDES permit
+              (DNR's facility page, the layer's Hyperlink, read 2026-12-22: "Construction Permit Fee Received" in its
+              Fee Summary, and its "NPDES Summary" of the facility's permits; in sentence case, as the animals). A flag
+              of N or a blank makes no entry: the list says the operation holds no such permit. Any other value, on any
+              row the reader takes (before rows of one id are folded or set aside), fails the read (UnknownWord). On 2026-12-22 every row held Y or N: ConsPermit Y 5,099, N 9,218; NPDESPermit Y
+              211, N 14,106.
   point       Latitude and Longitude as given in the attributes. point_basis from DNR's own words by two fixed
               tables: the collection method colMthTxt first (METHOD: the address-matching methods are address_match,
               the public land survey methods section), then the reference point refPntTxt (REF_POINT: "CENTER OF
@@ -77,7 +84,7 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "ia-dnr-afo"
 STATE = "IA"
-VERSION = 3
+VERSION = 4
 LAYER = "https://programs.iowadnr.gov/geospatial/rest/services/Agriculture/AnimalFeedingOperations/MapServer/3"
 WHERE = "1=1"
 ORDER = "uniqueID"
@@ -91,6 +98,9 @@ KIND = {"Swine": "Swine", "CattleDair": "Dairy cattle", "CattleBeef": "Beef catt
         "Turkeys": "Turkeys", "SheepLGoat": "Sheep, lamb, goats", "Horses": "Horses", "Other": "Other animals"}
 FAMILY_OF = {"Swine": "swine", "CattleDair": "cattle", "CattleBeef": "cattle", "Chickens": "poultry",
              "Turkeys": "poultry", "SheepLGoat": "other", "Horses": "other", "Other": "other"}
+# each permit flag's permit in DNR's words (module docstring); a flag of Y makes the entry, N or a blank none
+PERMIT = {"ConsPermit": "Construction permit", "NPDESPermit": "NPDES permit"}
+PERMIT_FLAG = {"Y": True, "N": False}
 OPERATION_PARTS = {"Confinement", "Open Feedlot"}
 OTHER_PARTS = {"Livestock Truck Wash": "truck wash", "Digester": "digester"}
 REF_POINT = {"CENTER OF FACILITY": "site", "PLANT ENTRANCE (GENERAL)": "entrance"}
@@ -133,6 +143,20 @@ def drop_reason(kind: str | None) -> str | None:
     return " and ".join(sorted({OTHER_PARTS[p] for p in parts}))
 
 
+def permits(a: dict) -> list[dict]:
+    """A permit entry for each flag of Y (PERMIT); N or a blank none; any other value fails the read."""
+    out = []
+    for col, kind in PERMIT.items():
+        flag = as_written(a.get(col))
+        if flag is None:
+            continue
+        if flag not in PERMIT_FLAG:
+            raise UnknownWord(f"permit flag ({col})")
+        if PERMIT_FLAG[flag]:
+            out.append({"number": None, "kind_as_written": kind})
+    return out
+
+
 def record(a: dict, stfacids: list[str], read_at: str) -> dict:
     status = as_written(a.get("opStatus"))
     heads = [h for h in HEADS if a[h] is not None and a[h] > 0]
@@ -150,8 +174,7 @@ def record(a: dict, stfacids: list[str], read_at: str) -> dict:
         point_words=ref, point_method_as_written=method,
         animals_as_written=animals, animal_units_as_written=a["AnimalUnit"],
         type_as_written=a["OperatType"],
-        permits=[{"number": None, "kind_as_written": f"{k}: {as_written(a[k])}"}
-                 for k in ("ConsPermit", "NPDESPermit") if as_written(a[k])],
+        permits=permits(a),
         status_as_written=status, record_url=a["Hyperlink"],
         link_ids={"ia_st_fac_id": stfacids[0] if len(stfacids) == 1 else stfacids} if stfacids else {},
         read_at=read_at,
@@ -173,6 +196,7 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list[
             continue
         if as_written(a["opStatus"]) not in STATUS:          # every row's status, a repeated id's rows included
             raise UnknownWord("status (opStatus)")
+        permits(a)                                          # every row's permit flags, before any row is set aside
         if a["PUBLICVIEW"] not in PUBLIC:
             dropped["not for public view"] = dropped.get("not for public view", 0) + 1
             continue

@@ -165,7 +165,11 @@ def linked_notices_cell(v):
     return out or None
 
 
-SLIM_FARM = ("record_kind", "water_reached")      # the farm block's keys events.json keeps (slim_event)
+# the farm block's keys events.json keeps (slim_event): what a report row prints, the kind (complaint mark), the water
+# answer, the material and the quantity as the source wrote them, the fish kill, and the facility named where the record
+# names no discharger; the event's own file has the whole block
+SLIM_FARM = ("record_kind", "water_reached", "material_as_written", "quantity_as_written", "fish_kill",
+             "facility_as_written")
 SLIM_KEEP = {"event_id", "source_id", "event_type", "status", "water_slugs", "started_at", "ended_at", "sampled_at", "fixture", "file"}
 
 
@@ -199,11 +203,16 @@ def slim_event(rec: dict) -> dict:
         else:
             del out["detail"]
     if isinstance(out.get("farm"), dict):
-        # a farm waste release: the report tables need its kind and whether the source says it reached water; the
-        # event's own file has the whole block
-        out["farm"] = {k: out["farm"][k] for k in SLIM_FARM if out["farm"].get(k) is not None}
+        # a farm waste release: the report rows' part of the block (SLIM_FARM); the event's own file has it whole
+        out["farm"] = {k: out["farm"][k] for k in SLIM_FARM if out["farm"].get(k) not in (None, "")}
         if not out["farm"]:
             del out["farm"]
+    # a further category the source gives the record (raw._also_categories: a Kansas stream advisory after a release
+    # from feeding operations is listed under farm waste too); the slim copy leaves the raw out, so it is kept here
+    if "also_categories" not in out:
+        also = [c for c in status_mod._also_categories(rec).get("also_categories", []) if c != rec.get("category")]
+        if also:
+            out["also_categories"] = list(dict.fromkeys(also))
     if "linked_notices" in out:
         out["linked_notices"] = linked_notices_cell(out["linked_notices"])
         if not out["linked_notices"]:

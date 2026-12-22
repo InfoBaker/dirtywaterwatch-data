@@ -137,6 +137,45 @@ def test_iowa_truck_washes_are_dropped_and_confinements_with_a_digester_or_wash_
         IA.drop_reason("Confinement/Hatchery")
 
 
+# each fixture row's permit flags in DNR's words, written out here: Y an entry, N none
+IA_PERMITS = {"61264": ["Construction permit"], "61163": ["Construction permit", "NPDES permit"], "66118":
+              ["Construction permit"], "69078": ["NPDES permit"], "61182":
+              ["Construction permit"], "60218": ["Construction permit"], "66357": [], "66480": [], "66011": []}
+
+
+@pytest.mark.parametrize("key", sorted(IA_PERMITS))
+def test_iowa_a_permit_flag_of_y_is_the_permit_in_dnrs_words(key):
+    r = ia()[0][key]
+    assert r["permits"] == [{"number": None, "kind_as_written": k} for k in IA_PERMITS[key]]
+    assert not any(":" in p["kind_as_written"] for p in r["permits"])          # never a column code
+
+
+@pytest.mark.parametrize("cons,npdes,kinds", [("Y", "N", ["Construction permit"]), ("N", "Y", ["NPDES permit"]),
+                                              ("Y", "Y", ["Construction permit", "NPDES permit"]), ("N", "N", []),
+                                              (None, "", []), ("", None, []), ("Y ", "N", ["Construction permit"])])
+def test_iowa_a_flag_of_n_or_blank_makes_no_permit(cons, npdes, kinds):
+    r = ia(with_row(IA_ROWS, "66118", "progid", ConsPermit=cons, NPDESPermit=npdes))[0]["66118"]
+    assert [p["kind_as_written"] for p in r["permits"]] == kinds
+
+
+@pytest.mark.parametrize("value", ["U", "y", "1", "X"])
+def test_iowa_a_permit_flag_the_reader_does_not_know_fails_the_read(value):
+    with pytest.raises(base.UnknownWord):
+        ia(with_row(IA_ROWS, "66118", "progid", NPDESPermit=value))
+
+
+def test_iowa_the_permit_flags_change_the_permits_and_nothing_else():
+    """Every fixture record with every flag swapped (Y and N) is the same record but for its permits."""
+    swap = {"Y": "N", "N": "Y"}
+    turned = [dict(a, ConsPermit=swap[a["ConsPermit"]], NPDESPermit=swap[a["NPDESPermit"]]) for a in IA_ROWS]
+    a, b = ia()[0], ia(turned)[0]
+    assert set(a) == set(b)
+    for k in a:
+        assert {**a[k], "permits": None} == {**b[k], "permits": None}, k
+        assert a[k]["permits"] != b[k]["permits"], k
+    assert IA.VERSION == 4
+
+
 @pytest.mark.parametrize("flag,public", [(1, True), ("1", True), (0, False), ("0", False), (None, False), ("", False),
                                          (2, False), ("yes", False)])
 def test_iowa_a_row_is_public_only_when_its_flag_is_exactly_one(flag, public):
@@ -185,6 +224,23 @@ def test_iowa_every_row_of_a_repeated_id_is_checked():
             for a in IA_ROWS]
     with pytest.raises(base.UnknownWord):
         ia(rows)
+
+
+@pytest.mark.parametrize("col", ["ConsPermit", "NPDESPermit"])
+@pytest.mark.parametrize("value", ["U", "y", "X"])
+def test_iowa_an_unknown_permit_flag_fails_the_read_on_any_row(col, value):
+    """A flag the reader does not know stops the read wherever it stands: on a second row of one id (which would
+    otherwise be set aside as disagreeing), and on the rows of an id already set aside."""
+    with pytest.raises(base.UnknownWord) as e:
+        ia(pair(**{col: value}))
+    assert str(e.value) == f"a permit flag ({col}) the reader does not know" and e.value.kind == "unknown_word"
+    rows = [dict(a, **{col: value}) if a["progid"] == "71955" else a for a in IA_ROWS]
+    with pytest.raises(base.UnknownWord) as e:
+        ia(rows)
+    assert str(e.value) == f"a permit flag ({col}) the reader does not know" and e.value.kind == "unknown_word"
+    one = [dict(a, **{col: value}) if a["progid"] == "71955" and a["stfacid"] == 310199545 else a for a in IA_ROWS]
+    with pytest.raises(base.UnknownWord):
+        ia(one)
 
 
 def test_iowa_the_real_repeated_id_in_the_fixture_differs_in_its_point_method():
