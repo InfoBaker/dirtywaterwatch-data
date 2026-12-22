@@ -1,0 +1,28 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ca-ciwqs-cafo"
+name: "California Water Boards: confined animal facilities regulated by the Water Boards (CIWQS)"
+url: "https://data.ca.gov/dataset/449407ec-22a5-412b-b934-2cc01481bb06"
+homepage: "https://www.waterboards.ca.gov/ciwqs/"
+kind: "csv"
+level: "state"
+description: "The State Water Resources Control Board publishes a weekly export of the regulatory measures the Water Boards keep for confined animal facilities, from the California Integrated Water Quality System. Each row is one measure, such as a permit, an order, an enrollment under a general order, a waiver or an entry the system labels Unregulated for a facility with no order, with the facility's name, site address, county, map point, animal type and population. A measure is listed as Active or Historical; a historical measure has expired, ended or been rescinded. A facility with an Active measure is counted as current, its measures listed with their types and statuses as written. The export does not record releases. The file's date is in its name."
+# Read by pipeline/operations/ca_ciwqs_cafo.py in the weekly operations run (.github/workflows/operations.yml), not
+#   by the hourly refresh; nothing on the site reads it yet. The file's address is read from data.ca.gov's
+#   package_show each run (resource c16335af-f2dc-41e6-a429-f19edba5b957 of package
+#   449407ec-22a5-412b-b934-2cc01481bb06); its last_modified is the change probe.
+# Measured 2026-12-22 (reg_meas_export_cafo_2026-12-15.csv): 4,856 measures, 3,170 facilities, 1,867 in force (1,855
+#   with a point); 52 measures name no facility and are left out. A run is 3 requests and about 2.7 MB.
+# Field meanings from the dataset's "Wastewater Facilities Permits & Orders Data Dictionary". Left out of every
+#   record: the operator's name and type, fee and program codes, staff titles and notes (module docstring).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "California State Water Resources Control Board"
+enabled: true
+role: "permits"
+event_types: []
+states: ["CA"]
+access: ["csv", "api"]
+access_detail: "CSV on data.ca.gov, no login; its address changes weekly and is listed by the CKAN API."
+machine_readable: true
+legal_basis: "California Water Code section 13260 (waste discharge requirements); 40 CFR 122.23 (CAFO permits)"
+checked: "2026-12-22"

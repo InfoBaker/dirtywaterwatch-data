@@ -1,0 +1,256 @@
+{
+ "name": "Water Discharge Permits",
+ "description": "FACTS_Permits_Management",
+ "maxRecordCount": 1000,
+ "editingInfo": {
+  "lastEditDate": 1797908689786
+ },
+ "fields": [
+  {
+   "nullable": false,
+   "defaultValue": null,
+   "editable": false,
+   "length": 4,
+   "type": "esriFieldTypeOID",
+   "modelName": "objectid",
+   "domain": null,
+   "name": "objectid",
+   "alias": "ObjectID"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "type": "esriFieldTypeDouble",
+   "modelName": "applicationid",
+   "domain": null,
+   "name": "applicationid",
+   "alias": "ApplicationID"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "permitnumber",
+   "domain": null,
+   "name": "permitnumber",
+   "alias": "PermitNumber"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "permittype",
+   "domain": null,
+   "name": "permittype",
+   "alias": "PermitType"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "permittee",
+   "domain": null,
+   "name": "permittee",
+   "alias": "Permittee"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "title",
+   "domain": null,
+   "name": "title",
+   "alias": "Title"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "sitename",
+   "domain": null,
+   "name": "sitename",
+   "alias": "SiteName"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "type": "esriFieldTypeDouble",
+   "modelName": "latitude",
+   "domain": null,
+   "name": "latitude",
+   "alias": "Latitude"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "type": "esriFieldTypeDouble",
+   "modelName": "longitude",
+   "domain": null,
+   "name": "longitude",
+   "alias": "Longitude"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "externalpermitstatus",
+   "domain": null,
+   "name": "externalpermitstatus",
+   "alias": "ExternalPermitStatus"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "effectivedate",
+   "domain": null,
+   "name": "effectivedate",
+   "alias": "EffectiveDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "expirationdate",
+   "domain": null,
+   "name": "expirationdate",
+   "alias": "ExpirationDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "length": 255,
+   "type": "esriFieldTypeString",
+   "modelName": "siccode",
+   "domain": null,
+   "name": "siccode",
+   "alias": "SICCode"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "datereceived",
+   "domain": null,
+   "name": "datereceived",
+   "alias": "DateReceived"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "noticeofdeficiencydate",
+   "domain": null,
+   "name": "noticeofdeficiencydate",
+   "alias": "NoticeOfDeficiencyDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "applicationeffectivedate",
+   "domain": null,
+   "name": "applicationeffectivedate",
+   "alias": "ApplicationEffectiveDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "lastinspectiondate",
+   "domain": null,
+   "name": "lastinspectiondate",
+   "alias": "LastInspectionDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "precision": 1,
+   "length": 29,
+   "type": "esriFieldTypeDate",
+   "modelName": "finaldeterminationissuancedate",
+   "domain": null,
+   "name": "finaldeterminationissuancedate",
+   "alias": "FinalDeterminationIssuanceDate"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "name": "daysincompleteinqueue",
+   "alias": "DaysIncompleteInQueue",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "name": "address",
+   "length": 50,
+   "alias": "Address",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "name": "city",
+   "length": 60,
+   "alias": "City",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "name": "state",
+   "length": 2,
+   "alias": "State",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "nullable": true,
+   "editable": true,
+   "defaultValue": null,
+   "name": "zip",
+   "length": 14,
+   "alias": "Zip",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

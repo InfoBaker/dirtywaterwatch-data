@@ -1,0 +1,731 @@
+"""The feeding-operation readers' base (operations/base.py): paging and the count check, the change probe, last good
+and held reads, failures, bot checks, the state archive and the run's log. No network: a fake getter answers from the
+fixtures under fixtures/operations/ (real rows of the three sources).
+Run from pipeline/: python -m pytest tests/test_operations_base.py -q
+"""
+from __future__ import annotations
+
+import io
+import json
+import tarfile
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+import requests
+from requests.structures import CaseInsensitiveDict
+
+import http_fallback
+from operations import base, ca_ciwqs_cafo as CA, ia_dnr_afo as IA, mt_deq_cafo as MT
+
+FIX = Path(__file__).parent / "fixtures" / "operations"
+IA_ROWS = json.loads((FIX / "ia-afo-rows.json").read_text())
+MT_ROWS = json.loads((FIX / "mt-cafo-rows.json").read_text())
+MT_LAYER = json.loads((FIX / "mt-cafo-layer.json").read_text())
+IA_FIELDS = json.loads((FIX / "ia-afo-layer.json").read_text())["fields"]
+
+
+@pytest.fixture(autouse=True)
+def _direct(monkeypatch):
+    monkeypatch.delenv("WEBSHARE_API", raising=False)
+    monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+
+
+def response(url: str, body: bytes, status: int = 200, headers: dict | None = None) -> requests.Response:
+    r = requests.Response()
+    r.status_code, r.url, r._content, r._content_consumed = status, url, body, True
+    r.headers = CaseInsensitiveDict(headers or {"Content-Type": "application/json"})
+    return r
+
+
+class Layer:
+    """An ArcGIS layer answering count and offset pages from rows, ordered by order; options cut or repeat."""
+
+    def __init__(self, rows, order="uniqueID", count=None, short_page=None, repeat=False, layer=None, fields=None):
+        self.rows = sorted(rows, key=lambda a: a[order])
+        self.fields = fields if fields is not None else (layer or {}).get("fields", IA_FIELDS)
+        self.order, self.count, self.short_page, self.repeat, self.layer = order, count, short_page, repeat, layer
+        self.calls = []
+
+    def __call__(self, url, **kw):
+        self.calls.append(url)
+        parts = urlsplit(url)
+        q = {k: v[0] for k, v in parse_qs(parts.query).items()}
+        if not parts.path.endswith("/query"):
+            return response(url, json.dumps(self.layer or {}).encode())
+        if q.get("returnCountOnly") == "true":
+            return response(url, json.dumps({"count": len(self.rows) if self.count is None else self.count}).encode())
+        assert q["orderByFields"] == f"{self.order} ASC"
+        off, n = int(q["resultOffset"]), int(q["resultRecordCount"])
+        page = self.rows[off:off + n]
+        if self.short_page is not None and off // n == self.short_page:
+            page = page[:-1]
+        if self.repeat and off:
+            page = self.rows[off - 1:off - 1 + n]
+        return response(url, json.dumps({"fields": self.fields, "features": [{"attributes": a} for a in page],
+                                         "exceededTransferLimit": off + n < len(self.rows)}).encode())
+
+
+def ctx(get, sid="ia-dnr-afo") -> base.Context:
+    return base.Context(source_id=sid, read_at="2026-12-22T07:41:00Z", meter=base.Meter(), get=get,
+                        sleep=lambda s: None)
+
+
+def run(mod, get, state: Path, at="2026-12-22T07:41:00Z") -> dict:
+    c = ctx(get, mod.SOURCE_ID)
+    c.read_at = at
+    return base.run_source(mod, c, state)
+
+
+@pytest.fixture
+def small_pages(monkeypatch):
+    monkeypatch.setattr(IA, "PAGE", 5)
+
+
+def ia_good(state: Path, rows=IA_ROWS, at="2026-12-22T07:41:00Z") -> dict:
+    return run(IA, Layer(rows), state, at)
+
+
+# ------------------------------------------------------------------ paging and the count check
+
+def test_every_page_is_read_in_object_id_order_and_the_count_check_passes(tmp_path, small_pages):
+    web = Layer(IA_ROWS)
+    e = run(IA, web, tmp_path)
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    assert len(web.calls) == 1 + 4                    # the count, then 20 rows in pages of 5
+    assert e["last_run"]["requests"] == 5 and e["last_run"]["bytes"] > 0
+    assert e["last_good"]["rows_read"] == e["last_good"]["stated_count"] == len(IA_ROWS)
+    assert all("orderByFields=uniqueID+ASC" in u for u in web.calls[1:])
+
+
+def test_a_page_cut_short_fails_the_read_and_keeps_the_last_good(tmp_path, small_pages):
+    first = ia_good(tmp_path)
+    e = run(IA, Layer(IA_ROWS, short_page=1), tmp_path, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "page_short" and e["failure"]["at"] == "2026-12-29T07:41:00Z"
+    assert e["last_good"] == first["last_good"] and e["held"] is None
+    assert e["last_run"]["outcome"] == "failed"
+
+
+@pytest.mark.parametrize("stated", [len(IA_ROWS) - 1, len(IA_ROWS) - 3])
+def test_a_count_that_differs_from_the_rows_fails_the_read(tmp_path, small_pages, stated):
+    e = run(IA, Layer(IA_ROWS, count=stated), tmp_path)
+    assert e["failure"]["kind"] == "count_mismatch" and e["last_good"] is None
+    assert not (tmp_path / "ia-dnr-afo.json").exists()
+
+
+def test_a_count_above_the_rows_fails_as_a_short_page(tmp_path, small_pages):
+    e = run(IA, Layer(IA_ROWS, count=len(IA_ROWS) + 1), tmp_path)
+    assert e["failure"]["kind"] == "page_short"
+
+
+def test_a_repeated_row_fails_the_read(tmp_path, small_pages):
+    e = run(IA, Layer(IA_ROWS, repeat=True), tmp_path)
+    assert e["failure"]["kind"] == "count_mismatch"
+
+
+def test_the_object_id_is_the_layers_oid_field():
+    assert base.oid_field(MT_LAYER) == "objectid"
+    assert base.oid_field(json.loads((FIX / "ia-afo-layer.json").read_text())) == IA.ORDER == "uniqueID"
+    with pytest.raises(base.ReadError):
+        base.oid_field({"fields": [{"name": "OBJECTID", "type": "esriFieldTypeInteger"}]})
+
+
+# ------------------------------------------------------------------ held reads (below 90%) and their acceptance
+
+def ids(state: Path, name="ia-dnr-afo.json") -> list[str]:
+    return [r["operation_id"] for r in json.loads((state / name).read_text())["operations"]]
+
+
+def drop_operations(rows, n):
+    """rows without the first n operations (by progid; both rows of a folded pair go together)."""
+    keys = sorted({a["progid"] for a in rows if a["PUBLICVIEW"] == 1 and a["OperatType"] != "Livestock Truck Wash"
+                   and a["progid"] != "71955"})
+    gone = set(keys[:n])
+    return [a for a in rows if a["progid"] not in gone], {f"ia-dnr-afo:{k}" for k in gone}
+
+
+def test_a_read_below_nine_tenths_is_held_beside_the_last_good(tmp_path):
+    first = ia_good(tmp_path)
+    n0 = first["last_good"]["count"]
+    rows, _ = drop_operations(IA_ROWS, 3)                    # 13 of 16 operations: below nine tenths
+    e = run(IA, Layer(rows), tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "held" and e["failure"] is None
+    assert e["held"] == {"read_at": "2026-12-29T07:41:00Z", "count": n0 - 3}
+    assert e["last_good"] == first["last_good"] and len(ids(tmp_path)) == n0
+    assert len(ids(tmp_path, "ia-dnr-afo.held.json")) == n0 - 3
+
+
+def test_the_next_read_within_two_percent_of_the_held_count_is_accepted_and_the_departures_logged(tmp_path):
+    ia_good(tmp_path)
+    rows, gone = drop_operations(IA_ROWS, 3)
+    run(IA, Layer(rows), tmp_path, "2026-12-29T07:41:00Z")
+    e = run(IA, Layer(rows), tmp_path, "2027-01-05T07:41:00Z")
+    assert e["last_run"]["outcome"] == "accepted_after_hold" and e["held"] is None
+    assert e["last_good"]["read_at"] == "2027-01-05T07:41:00Z"
+    assert e["left"] == [{"date": "2027-01-05", "count": 3, "operation_ids": sorted(gone)}]
+    assert not (tmp_path / "ia-dnr-afo.held.json").exists()
+
+
+def test_any_other_next_read_is_judged_afresh(tmp_path):
+    first = ia_good(tmp_path)
+    rows, _ = drop_operations(IA_ROWS, 3)
+    run(IA, Layer(rows), tmp_path, "2026-12-29T07:41:00Z")
+    lower, _ = drop_operations(IA_ROWS, 8)                   # far from the held count, below nine tenths: held anew
+    e = run(IA, Layer(lower), tmp_path, "2027-01-05T07:41:00Z")
+    assert e["last_run"]["outcome"] == "held" and e["held"]["count"] == first["last_good"]["count"] - 8
+    assert e["last_good"] == first["last_good"]
+    e = run(IA, Layer(IA_ROWS), tmp_path, "2027-01-12T07:41:00Z")   # back to the full list: accepted, nothing held
+    assert e["last_run"]["outcome"] == "accepted" and e["held"] is None
+    assert e["last_good"]["count"] == first["last_good"]["count"]
+
+
+def test_a_read_at_nine_tenths_or_above_is_accepted_at_once():
+    assert base.judge({"count": 100}, None, 90) == "accept"
+    assert base.judge({"count": 100}, None, 89) == "hold"
+    assert base.judge(None, None, 1) == "accept"
+    assert base.judge({"count": 100}, {"count": 50}, 51) == "accept"     # within 2% of the held count
+    assert base.judge({"count": 100}, {"count": 50}, 52) == "hold"
+
+
+# ------------------------------------------------------------------ failures keep the last good read
+
+def test_a_failed_request_keeps_the_last_good_and_records_the_failure(tmp_path):
+    first = ia_good(tmp_path)
+    before = (tmp_path / "ia-dnr-afo.json").read_bytes()
+
+    def down(url, **kw):
+        raise requests.ConnectionError("HTTPSConnectionPool(host='programs.iowadnr.gov', port=443): refused "
+                                       "url: /x?where=1&token=SECRET")
+    e = run(IA, down, tmp_path, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "request" and e["failure"]["at"] == "2026-12-29T07:41:00Z"
+    assert "SECRET" not in e["failure"]["text"] and "?" not in e["failure"]["text"]
+    assert e["last_good"] == first["last_good"] and (tmp_path / "ia-dnr-afo.json").read_bytes() == before
+    index = json.loads((tmp_path / "index.json").read_text())["ia-dnr-afo"]
+    assert set(index) >= {"last_good", "held", "failure", "last_run"}
+    assert index["last_good"]["read_at"] == "2026-12-22T07:41:00Z"
+
+
+@pytest.mark.parametrize("status", [403, 500, 503])
+def test_an_http_error_is_a_refused_read(tmp_path, status):
+    e = run(IA, lambda url, **kw: response(url, b"<html>no</html>", status), tmp_path)
+    assert e["failure"]["kind"] == "refused" and e["last_good"] is None
+
+
+def test_an_answer_that_is_not_json_or_carries_an_error_fails(tmp_path):
+    assert run(IA, lambda url, **kw: response(url, b"<html>maintenance</html>"), tmp_path)["failure"]["kind"] == "not_json"
+    e = run(IA, lambda url, **kw: response(url, b'{"error": {"code": 400, "message": "Invalid query"}}'), tmp_path)
+    assert e["failure"]["kind"] == "refused" and "Invalid" not in e["failure"]["text"]
+
+
+def test_an_answer_over_the_size_limit_is_not_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(base, "MAX_BYTES", 10)
+    e = run(IA, Layer(IA_ROWS), tmp_path)
+    assert e["failure"]["kind"] == "too_large"
+
+
+def test_a_bot_check_is_recorded_and_never_retried(tmp_path, monkeypatch):
+    first = ia_good(tmp_path)
+    calls = []
+
+    def bot(url, **kw):
+        calls.append(url)
+        raise http_fallback.BotCheck("bot check at programs.iowadnr.gov")
+    monkeypatch.setattr(base, "http_get", bot)
+    e = run(IA, Layer(IA_ROWS), tmp_path, "2026-12-29T07:41:00Z")
+    assert len(calls) == 1 and e["last_run"]["requests"] == 1
+    assert e["failure"]["kind"] == "bot_check" and "not retried" in e["failure"]["text"]
+    assert e["last_good"] == first["last_good"]
+
+
+def test_a_bot_check_page_through_the_transport_is_recorded_as_one(tmp_path, monkeypatch):
+    # with the proxy service configured, the transport recognises a challenge page and raises BotCheck itself
+    challenge = (b"<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing "
+                 b"the site. <div id='challenge-form'></div></body></html>")
+    calls = []
+
+    def gate(url, **kw):
+        calls.append(url)
+        return response(url, challenge, 403, {"Content-Type": "text/html", "cf-mitigated": "challenge"})
+
+    class State:
+        def barrier(self, host, mark=False):
+            return False
+    monkeypatch.setenv("WEBSHARE_SOCKET", "/nonexistent")
+    monkeypatch.setattr(http_fallback, "state", lambda: State())
+    e = run(IA, gate, tmp_path)
+    assert e["failure"]["kind"] == "bot_check" and len(calls) == 1
+
+
+def test_an_unknown_status_word_fails_the_read(tmp_path):
+    rows = [dict(a, opStatus="Pending") if a["progid"] == "66118" else a for a in IA_ROWS]
+    e = run(IA, Layer(rows), tmp_path)
+    assert e["failure"]["kind"] == "unknown_word" and e["last_good"] is None
+
+
+def test_a_record_that_fails_the_check_fails_the_read(tmp_path):
+    rows = [dict(a, facName="Call 515-555-0123") if a["progid"] == "66118" else a for a in IA_ROWS]
+    e = run(IA, Layer(rows), tmp_path)
+    assert e["failure"]["kind"] == "record_check" and "515" not in e["failure"]["text"]
+
+
+def test_the_request_budget_stops_a_runaway_read(tmp_path, small_pages):
+    c = base.Context(source_id=IA.SOURCE_ID, read_at="2026-12-22T07:41:00Z", meter=base.Meter(3),
+                     get=Layer(IA_ROWS), sleep=lambda s: None)
+    e = base.run_source(IA, c, tmp_path)
+    assert e["failure"]["kind"] == "budget" and e["last_run"]["requests"] == 3
+
+
+# ------------------------------------------------------------------ the change probe
+
+def mt_web(edit_ms=1797908689786):
+    return Layer(MT_ROWS, order="objectid", layer={**MT_LAYER, "editingInfo": {"lastEditDate": edit_ms}})
+
+
+def test_an_unchanged_data_date_means_no_read(tmp_path):
+    e = run(MT, mt_web(), tmp_path)
+    assert e["last_run"]["outcome"] == "accepted" and e["last_run"]["requests"] == 3
+    assert e["last_good"]["source_updated"] == "2026-12-22T03:04:49Z"
+    web = mt_web()
+    e = run(MT, web, tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "unchanged" and len(web.calls) == 1
+    assert e["last_good"]["read_at"] == "2026-12-22T07:41:00Z"
+
+
+def test_a_new_data_date_or_a_new_reader_version_reads_again(tmp_path, monkeypatch):
+    run(MT, mt_web(), tmp_path)
+    assert run(MT, mt_web(1797908689786 + 1000), tmp_path)["last_run"]["outcome"] == "accepted"
+    monkeypatch.setattr(MT, "VERSION", MT.VERSION + 1)
+    assert run(MT, mt_web(1797908689786 + 1000), tmp_path)["last_run"]["outcome"] == "accepted"
+
+
+def ca_web(last_modified="2026-12-16T00:55:21.305199"):
+    pkg = json.loads((FIX / "ca-package.json").read_text())
+    pkg["result"]["resources"][0]["last_modified"] = last_modified
+    csv_url = pkg["result"]["resources"][0]["url"]
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        if "package_show" in url:
+            return response(url, json.dumps(pkg).encode())
+        assert url == csv_url and kw.get("allow_redirects") is True
+        return response(url, (FIX / "ca-cafo.csv").read_bytes(), headers={"Content-Type": "text/csv"})
+    get.calls = calls
+    return get
+
+
+def test_the_csv_address_comes_from_package_show_and_an_unchanged_date_reads_nothing(tmp_path):
+    e = run(CA, ca_web(), tmp_path)
+    assert e["last_run"]["outcome"] == "accepted" and e["last_run"]["requests"] == 2
+    web = ca_web()
+    e = run(CA, web, tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "unchanged" and len(web.calls) == 1
+
+
+def test_a_package_without_the_resource_fails(tmp_path):
+    e = run(CA, lambda url, **kw: response(url, b'{"success": true, "result": {"resources": []}}'), tmp_path)
+    assert e["failure"]["kind"] == "refused"
+
+
+# ------------------------------------------------------------------ index, log and archive
+
+def test_the_index_carries_every_sources_last_good_held_and_failure_with_times(tmp_path):
+    ia_good(tmp_path)
+    run(MT, mt_web(), tmp_path)
+    run(CA, lambda url, **kw: response(url, b"x", 500), tmp_path)
+    index = json.loads((tmp_path / "index.json").read_text())
+    assert sorted(index) == ["ca-ciwqs-cafo", "ia-dnr-afo", "mt-deq-cafo"]
+    for sid, e in index.items():
+        assert {"last_good", "held", "failure", "last_run", "state"} <= set(e)
+        assert e["last_run"]["at"] == "2026-12-22T07:41:00Z"
+    assert index["ca-ciwqs-cafo"]["failure"]["at"] == "2026-12-22T07:41:00Z" and index["ca-ciwqs-cafo"]["last_good"] is None
+    assert index["ia-dnr-afo"]["dropped"] == {"not for public view": 1, "truck wash": 1,
+                                            "rows of one facility id that disagree": 2}
+    assert index["ia-dnr-afo"]["withheld_keys"] == ["71955"]
+
+
+def test_the_log_line_names_counts_and_ids_only(tmp_path):
+    e = ia_good(tmp_path)
+    line = base.log_line(e)
+    assert line.startswith("ia-dnr-afo: accepted; rows read 20 of 20 stated (count check passed), operations 16")
+    words = {str(a.get(k)) for a in IA_ROWS for k in ("facName", "LocAddress", "CityName", "countyName")}
+    assert not [w for w in words if w and w != "None" and w in line]
+    assert "keys withheld (rows disagree) 71955;" in line          # a withheld operation is named by its key only
+    assert "requests 2, bytes" in line                     # the count and one page of 2,000
+
+
+def test_the_state_archive_restores_only_operations_state_files(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    ia_good(state)
+    archive = tmp_path / "ops.tar.gz"
+    assert base.pack(archive, root) == 0
+    other = tmp_path / "other"
+    assert base.restore(archive, other) == 0
+    assert sorted(p.name for p in (other / "data/build/operations").iterdir()) == ["ia-dnr-afo.json", "index.json"]
+    bad = tmp_path / "bad.tar.gz"
+    with tarfile.open(bad, "w:gz") as t:
+        for name in ("data/build/operations/index.json", "data/build/status.json"):
+            info = tarfile.TarInfo(name)
+            info.size = 2
+            t.addfile(info, io.BytesIO(b"{}"))
+    third = tmp_path / "third"
+    assert base.restore(bad, third) == 1 and not third.exists()
+
+
+def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
+    rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 503), sleep=lambda s: None)
+    out = capsys.readouterr().out
+    assert rc == 1 and out.count("failure refused") == 3
+    assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
+
+
+# ------------------------------------------------------------------ the weekly workflow
+
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "operations.yml"
+
+
+def workflow() -> dict:
+    import yaml
+    d = yaml.safe_load(WORKFLOW.read_text())
+    d["on"] = d.pop(True, d.get("on"))
+    return d
+
+
+def test_the_workflow_runs_weekly_and_by_hand_with_one_optional_source():
+    d = workflow()
+    assert d["on"]["schedule"] == [{"cron": "41 7 * * 2"}]
+    assert d["on"]["workflow_dispatch"]["inputs"]["source"]["required"] is False
+    assert d["concurrency"] == {"group": "operations", "cancel-in-progress": False}
+    assert d["permissions"] == {"contents": "read"}
+
+
+def test_the_workflow_writes_only_its_own_r2_object_and_gives_secrets_to_steps():
+    d, text = workflow(), WORKFLOW.read_text()
+    import re
+    assert re.findall(r"r2 object put (\S+)", text) == ["dirtywaterwatch-data/state/operations.tar.gz"]
+    job = d["jobs"]["operations"]
+    runs = "\n".join(st.get("run") or "" for st in job["steps"])
+    assert "state/build.tar.gz" not in runs and "current/" not in runs
+    assert not any("secrets." in str(v) for v in (job.get("env") or {}).values())
+    read = next(s for s in job["steps"] if s.get("name") == "Read the lists")
+    assert read["env"]["AWS_ACCESS_KEY_ID"] == "" and "CLOUDFLARE_API_TOKEN" not in read["env"]
+    assert "set -o pipefail" in read["run"] and "2>&1" in read["run"] and "| python3 -I scripts/log_redact.py" in read["run"]
+    assert "operations.base run" in read["run"] and "proxy_run.py" in read["run"]
+
+
+def test_every_run_block_of_the_workflow_parses_as_shell(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("bash"):
+        pytest.skip("needs bash")
+    for i, st in enumerate(workflow()["jobs"]["operations"]["steps"]):
+        if "run" in st:
+            f = tmp_path / f"step{i}.sh"
+            f.write_text(st["run"])
+            assert subprocess.run(["bash", "-n", str(f)], capture_output=True).returncode == 0, st.get("name")
+
+
+
+# ------------------------------------------------------------------ state that cannot be read whole
+
+class Synthetic:
+    """A reader of n invented operations (keys k0000...), for the state tests."""
+    SOURCE_ID, STATE, VERSION = "ia-test-ops", "IA", 1
+
+    def __init__(self, n):
+        self.n = n
+
+    def probe(self, ctx):
+        return {}
+
+    def read(self, ctx, probed):
+        from operations.schema import operation
+        recs = [operation(self.SOURCE_ID, f"k{i:04d}", "IA", name_as_written=f"Example Farm {i}", lat=42.0, lon=-93.0,
+                          point_basis="site", status_as_written="Active", read_at=ctx.read_at,
+                          norm={"family": "swine", "status": "in_force", "class_as_listed": None})
+                for i in range(self.n)]
+        return base.ReadResult(records=recs, stated_count=self.n, rows_read=self.n)
+
+
+def syn(n, state, at="2026-12-22T07:41:00Z"):
+    c = base.Context(source_id=Synthetic.SOURCE_ID, read_at=at, meter=base.Meter(), sleep=lambda s: None)
+    return base.run_source(Synthetic(n), c, state)
+
+
+def snapshot(state: Path) -> dict:
+    return {p.name: p.read_bytes() for p in state.iterdir()} if state.exists() else {}
+
+
+def test_a_state_file_cut_short_stops_the_source_and_saves_nothing(tmp_path):
+    state = tmp_path / "ops"
+    assert syn(100, state)["last_good"]["count"] == 100
+    f = state / "ia-test-ops.json"
+    f.write_bytes(f.read_bytes()[: len(f.read_bytes()) // 2])
+    before = snapshot(state)
+    e = syn(10, state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_unreadable" and e["saved"] is False
+    assert snapshot(state) == before                        # neither accepted nor held: nothing written
+
+
+@pytest.mark.parametrize("damage", ["index_count", "index_missing_file", "file_without_index", "stray_file",
+                                    "operation_bad", "empty_operations", "index_not_json"])
+def test_state_that_disagrees_with_its_index_stops_the_source(tmp_path, damage):
+    state = tmp_path / "ops"
+    syn(20, state)
+    index = json.loads((state / "index.json").read_text())
+    doc = json.loads((state / "ia-test-ops.json").read_text())
+    if damage == "index_count":
+        index["ia-test-ops"]["last_good"]["count"] = 21
+    elif damage == "index_missing_file":
+        (state / "ia-test-ops.json").unlink()
+    elif damage == "file_without_index":
+        (state / "index.json").unlink()
+    elif damage == "stray_file":
+        (state / "mt-other-list.json").write_text(json.dumps(doc))
+    elif damage == "operation_bad":
+        doc["operations"][0]["lat"] = None
+    elif damage == "empty_operations":
+        doc["operations"], doc["count"] = [], 0
+        index["ia-test-ops"]["last_good"]["count"] = 0
+    if damage not in ("index_missing_file", "file_without_index", "stray_file", "index_not_json"):
+        (state / "ia-test-ops.json").write_text(json.dumps(doc))
+        (state / "index.json").write_text(json.dumps(index))
+    if damage == "index_not_json":
+        (state / "index.json").write_text('{"ia-test-ops": ')
+    before = snapshot(state)
+    e = syn(20, state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_unreadable" and snapshot(state) == before
+
+
+def test_no_state_is_only_a_source_the_index_never_held(tmp_path):
+    state = tmp_path / "ops"
+    assert syn(5, state)["last_run"]["outcome"] == "accepted"          # no directory at all
+    e = run(MT, mt_web(), state)                                         # a new source beside it
+    assert e["last_run"]["outcome"] == "accepted" and e["saved"] is True
+
+
+# ------------------------------------------------------------------ a generation written whole or not at all
+
+def test_a_write_that_fails_part_way_leaves_the_old_generation_and_index(tmp_path, monkeypatch):
+    state = tmp_path / "ops"
+    syn(20, state)
+    before = snapshot(state)
+    calls = {"n": 0}
+    real = base._write
+
+    def flaky(path, obj):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("disk full")
+        real(path, obj)
+    monkeypatch.setattr(base, "_write", flaky)
+    e = syn(19, state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_write" and e["saved"] is False and "disk" not in e["failure"]["text"]
+    assert snapshot(state) == before and not (tmp_path / "ops.next").exists()
+
+
+def test_a_swap_that_fails_puts_the_old_generation_back(tmp_path, monkeypatch):
+    state = tmp_path / "ops"
+    syn(20, state)
+    before = snapshot(state)
+    real = base.os.replace
+
+    def refuse(src, dst):
+        if str(src).endswith(".next"):
+            raise OSError("busy")
+        real(src, dst)
+    monkeypatch.setattr(base.os, "replace", refuse)
+    e = syn(25, state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_write" and snapshot(state) == before
+
+
+def test_pack_refuses_a_state_that_is_not_a_whole_generation(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    syn(20, state)
+    assert base.pack(tmp_path / "a.tar.gz", root) == 0
+    (state / "ia-test-ops.json").write_text("{")
+    assert base.pack(tmp_path / "b.tar.gz", root) == 1 and not (tmp_path / "b.tar.gz").exists()
+    assert base.pack(tmp_path / "c.tar.gz", tmp_path / "nothing") == 1
+
+
+def make_archive(path: Path, members: dict) -> Path:
+    with tarfile.open(path, "w:gz") as t:
+        for name, data in members.items():
+            info = tarfile.TarInfo(f"data/build/operations/{name}")
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+    return path
+
+
+@pytest.mark.parametrize("members", [
+    {},                                                                  # an empty archive
+    {"index.json": b'{"ia-test-ops": '},                                 # a malformed member
+    {"index.json": b"{}", "ia-test-ops.json": b"[]"},                     # a file the index does not hold
+    {"index.json": json.dumps({"ia-test-ops": {"source_id": "ia-test-ops", "last_good": {"count": 1, "read_at": "x"},
+                                                "held": None}}).encode()},   # an index naming a missing file
+])
+def test_restore_refuses_an_archive_that_is_not_a_whole_generation(tmp_path, members):
+    archive = make_archive(tmp_path / "x.tar.gz", members)
+    assert base.restore(archive, tmp_path / "root") == 1
+    assert not (tmp_path / "root" / "data/build/operations").exists()
+
+
+def test_restore_replaces_a_generation_whole(tmp_path):
+    src_root, dst_root = tmp_path / "src", tmp_path / "dst"
+    syn(20, src_root / "data/build/operations")
+    syn(7, dst_root / "data/build/operations")
+    assert base.pack(tmp_path / "a.tar.gz", src_root) == 0
+    assert base.restore(tmp_path / "a.tar.gz", dst_root) == 0
+    assert snapshot(dst_root / "data/build/operations") == snapshot(src_root / "data/build/operations")
+
+
+# ------------------------------------------------------------------ an answer's text never reaches the failure
+
+def test_a_source_controlled_number_is_checked_and_its_text_never_stored(tmp_path):
+    web = Layer(MT_ROWS, order="objectid", layer={**MT_LAYER, "maxRecordCount": "Example Contact at 123 Example Road"})
+    e = run(MT, web, tmp_path)
+    assert e["failure"]["kind"] == "malformed" and "Example" not in json.dumps(e)
+    assert "Example" not in (tmp_path / "index.json").read_text()
+
+
+def test_an_unexpected_error_is_a_fixed_category(tmp_path):
+    class Broken(Synthetic):
+        def read(self, ctx, probed):
+            raise ValueError("Example Contact, 515-555-0101, 1 Example Road")
+    c = base.Context(source_id=Synthetic.SOURCE_ID, read_at="2026-12-22T07:41:00Z", meter=base.Meter())
+    e = base.run_source(Broken(1), c, tmp_path)
+    assert e["failure"] == {"at": "2026-12-22T07:41:00Z", "kind": "error",
+                            "text": "the reader stopped on an unexpected error"}
+
+
+def test_a_telephone_number_never_reaches_the_state(tmp_path):
+    rows = [dict(a, facName="Example Farm (515)555-0101") if a["progid"] == "66118" else a for a in IA_ROWS]
+    e = run(IA, Layer(rows), tmp_path)
+    assert e["failure"]["kind"] == "record_check"
+    assert "555" not in "".join(p.read_text() for p in tmp_path.iterdir())
+
+
+def test_the_last_report_step_holds_no_storage_keys():
+    job = workflow()["jobs"]["operations"]
+    last = job["steps"][-1]
+    assert last["env"] == {"AWS_ACCESS_KEY_ID": "", "AWS_SECRET_ACCESS_KEY": ""}
+    storage = [st for st in job["steps"] if "wrangler r2" in (st.get("run") or "") or "state_paths.py fetch" in (st.get("run") or "")]
+    assert storage and all({"CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"} <= set(st["env"]) for st in storage)
+
+
+# ------------------------------------------------------------------ last fixes on the state and the archive
+
+def test_an_interrupted_swap_is_recovered_before_any_other_swap(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    syn(20, state)
+    before = snapshot(state)
+    base.os.replace(state, state.with_name("operations.old"))          # interrupted just after the first rename
+    other = tmp_path / "other"
+    syn(5, other / "data/build/operations")
+    assert base.pack(tmp_path / "a.tar.gz", other) == 0
+    real = base.os.replace
+
+    def refuse(src, dst):
+        if str(src).endswith(".next"):
+            raise OSError("busy")
+        real(src, dst)
+    monkeypatch.setattr(base.os, "replace", refuse)
+    assert base.restore(tmp_path / "a.tar.gz", root) == 1                # its own swap fails
+    monkeypatch.setattr(base.os, "replace", real)
+    assert snapshot(state) == before                                   # the old generation survives, whole
+    assert syn(5, state, "2026-12-29T07:41:00Z")["last_run"]["outcome"] == "held"
+
+
+def test_a_whole_new_generation_left_beside_a_missing_state_wins(tmp_path):
+    state = tmp_path / "ops"
+    syn(20, state)
+    syn(21, state, "2026-12-29T07:41:00Z")
+    after = snapshot(state)
+    base.os.replace(state, state.with_name("ops.next"))
+    assert syn(21, state, "2027-01-05T07:41:00Z")["last_run"]["outcome"] == "accepted"
+    assert json.loads((state / "index.json").read_text())["ia-test-ops"]["last_good"]["read_at"] == "2027-01-05T07:41:00Z"
+    assert after and not state.with_name("ops.next").exists()
+
+
+def test_a_half_written_generation_beside_a_missing_state_is_refused(tmp_path):
+    state = tmp_path / "ops"
+    syn(20, state)
+    base.os.replace(state, state.with_name("ops.next"))
+    (state.with_name("ops.next") / "index.json").write_text("{")
+    e = syn(5, state)
+    assert e["failure"]["kind"] == "state_unreadable" and not state.exists()
+
+
+@pytest.mark.parametrize("members", [{"index.json": b"{}"}, {"index.json": json.dumps({"ia-test-ops": {
+    "source_id": "ia-test-ops", "state": "IA", "last_good": None, "held": None, "failure": {"kind": "request"},
+    "last_run": {"at": "2026-12-22T07:41:00Z", "outcome": "failed"}}}).encode()}])
+def test_an_archive_with_no_source_is_refused_and_the_state_kept(tmp_path, members):
+    root = tmp_path / "root"
+    syn(20, root / "data/build/operations")
+    before = snapshot(root / "data/build/operations")
+    assert base.restore(make_archive(tmp_path / "x.tar.gz", members), root) == 1
+    assert snapshot(root / "data/build/operations") == before
+
+
+def test_an_archive_cut_short_is_refused(tmp_path):
+    src = tmp_path / "src"
+    syn(20, src / "data/build/operations")
+    assert base.pack(tmp_path / "a.tar.gz", src) == 0
+    data = (tmp_path / "a.tar.gz").read_bytes()
+    (tmp_path / "cut.tar.gz").write_bytes(data[:-8])
+    assert base.restore(tmp_path / "cut.tar.gz", tmp_path / "dst") == 1
+    assert not (tmp_path / "dst/data/build/operations").exists()
+
+
+@pytest.mark.parametrize("damage", ["only_source_id", "rows_read", "source_updated", "stated_count", "extra_key"])
+def test_an_incomplete_or_disagreeing_index_entry_is_unreadable_state(tmp_path, damage):
+    state = tmp_path / "ops"
+    syn(20, state)
+    index = json.loads((state / "index.json").read_text())
+    e = index["ia-test-ops"]
+    if damage == "only_source_id":
+        index["ia-test-ops"] = {"source_id": "ia-test-ops"}
+    elif damage == "extra_key":
+        e["last_good"]["note"] = "x"
+    else:
+        e["last_good"][damage] = 999 if damage != "source_updated" else "2020-01-01T00:00:00Z"
+    (state / "index.json").write_text(json.dumps(index))
+    before = snapshot(state)
+    out = syn(20, state, "2026-12-29T07:41:00Z")
+    assert out["failure"]["kind"] == "state_unreadable" and snapshot(state) == before
+
+
+def test_a_state_folder_that_cannot_be_read_is_unreadable_state(tmp_path):
+    import os
+    state = tmp_path / "ops"
+    syn(20, state)
+    os.chmod(state, 0)
+    try:
+        e = syn(20, state, "2026-12-29T07:41:00Z")
+    finally:
+        os.chmod(state, 0o755)
+    assert e["failure"]["kind"] == "state_unreadable"
+
+
+def test_a_column_declared_with_another_type_fails_even_when_null_in_every_row(tmp_path):
+    fields = [dict(f, type="esriFieldTypeInteger") if f["name"] == "siccode" else f for f in MT_LAYER["fields"]]
+    rows = [dict(a, siccode=None) for a in MT_ROWS]
+    e = run(MT, Layer(rows, order="objectid", layer={**MT_LAYER, "editingInfo": {"lastEditDate": 1}}, fields=fields),
+            tmp_path)
+    assert e["failure"]["kind"] == "columns"
+    e = run(IA, Layer(IA_ROWS, fields=[f for f in IA_FIELDS if f["name"] != "Swine"]), tmp_path)
+    assert e["failure"]["kind"] == "columns"
+
+
+def test_after_a_failed_write_the_entry_and_log_report_the_kept_generation(tmp_path, monkeypatch):
+    state = tmp_path / "ops"
+    syn(20, state)
+    real = base._write
+    monkeypatch.setattr(base, "_write", lambda path, obj: (_ for _ in ()).throw(OSError("full"))
+                        if path.name == "ia-test-ops.json" else real(path, obj))
+    e = syn(25, state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_write" and e["last_good"]["count"] == 20
+    assert "last good 20 read 2026-12-22T07:41:00Z" in base.log_line(e) and "state not saved" in base.log_line(e)

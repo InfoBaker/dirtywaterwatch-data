@@ -1,0 +1,370 @@
+{
+ "name": "Facilities",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeInteger",
+   "alias": "OBJECTID",
+   "domain": null
+  },
+  {
+   "name": "MAPLABELNA",
+   "type": "esriFieldTypeString",
+   "alias": "MAPLABELNA",
+   "length": 160,
+   "domain": null
+  },
+  {
+   "name": "LEGENDTYPE",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "LEGENDTYPE",
+   "domain": null
+  },
+  {
+   "name": "PUBLICVIEW",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "PUBLICVIEW",
+   "domain": null
+  },
+  {
+   "name": "LOCID",
+   "type": "esriFieldTypeDouble",
+   "alias": "LOCID",
+   "domain": null
+  },
+  {
+   "name": "stfacid",
+   "type": "esriFieldTypeInteger",
+   "alias": "stfacid",
+   "domain": null
+  },
+  {
+   "name": "progid",
+   "type": "esriFieldTypeString",
+   "alias": "progid",
+   "length": 30,
+   "domain": null
+  },
+  {
+   "name": "facName",
+   "type": "esriFieldTypeString",
+   "alias": "facName",
+   "length": 80,
+   "domain": null
+  },
+  {
+   "name": "LocAddress",
+   "type": "esriFieldTypeString",
+   "alias": "LocAddress",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "CityName",
+   "type": "esriFieldTypeString",
+   "alias": "CityName",
+   "length": 60,
+   "domain": null
+  },
+  {
+   "name": "State",
+   "type": "esriFieldTypeString",
+   "alias": "State",
+   "length": 5,
+   "domain": null
+  },
+  {
+   "name": "locZip",
+   "type": "esriFieldTypeString",
+   "alias": "locZip",
+   "length": 14,
+   "domain": null
+  },
+  {
+   "name": "countyName",
+   "type": "esriFieldTypeString",
+   "alias": "countyName",
+   "length": 35,
+   "domain": null
+  },
+  {
+   "name": "FO",
+   "type": "esriFieldTypeString",
+   "alias": "FO",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "locSupplem",
+   "type": "esriFieldTypeString",
+   "alias": "locSupplem",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "opStatus",
+   "type": "esriFieldTypeString",
+   "alias": "opStatus",
+   "length": 20,
+   "domain": null
+  },
+  {
+   "name": "OperatType",
+   "type": "esriFieldTypeString",
+   "alias": "OperatType",
+   "length": 2000,
+   "domain": null
+  },
+  {
+   "name": "BasinInspection",
+   "type": "esriFieldTypeString",
+   "alias": "BasinInspection",
+   "length": 3,
+   "domain": null
+  },
+  {
+   "name": "AnimalUnit",
+   "type": "esriFieldTypeDouble",
+   "alias": "AnimalUnit",
+   "domain": null
+  },
+  {
+   "name": "Horses",
+   "type": "esriFieldTypeInteger",
+   "alias": "Horses",
+   "domain": null
+  },
+  {
+   "name": "TownshipNa",
+   "type": "esriFieldTypeString",
+   "alias": "TownshipNa",
+   "length": 50,
+   "domain": null
+  },
+  {
+   "name": "Tier",
+   "type": "esriFieldTypeString",
+   "alias": "Tier",
+   "length": 3,
+   "domain": null
+  },
+  {
+   "name": "Range",
+   "type": "esriFieldTypeString",
+   "alias": "Range",
+   "length": 2,
+   "domain": null
+  },
+  {
+   "name": "rangeDir",
+   "type": "esriFieldTypeString",
+   "alias": "rangeDir",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "Sectn",
+   "type": "esriFieldTypeString",
+   "alias": "Sectn",
+   "length": 2,
+   "domain": null
+  },
+  {
+   "name": "Latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Latitude",
+   "domain": null
+  },
+  {
+   "name": "Longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Longitude",
+   "domain": null
+  },
+  {
+   "name": "X_Coord",
+   "type": "esriFieldTypeInteger",
+   "alias": "X_Coord",
+   "domain": null
+  },
+  {
+   "name": "Y_Coord",
+   "type": "esriFieldTypeInteger",
+   "alias": "Y_Coord",
+   "domain": null
+  },
+  {
+   "name": "Accuracy",
+   "type": "esriFieldTypeInteger",
+   "alias": "Accuracy",
+   "domain": null
+  },
+  {
+   "name": "colMthTxt",
+   "type": "esriFieldTypeString",
+   "alias": "colMthTxt",
+   "length": 60,
+   "domain": null
+  },
+  {
+   "name": "refPntTxt",
+   "type": "esriFieldTypeString",
+   "alias": "refPntTxt",
+   "length": 60,
+   "domain": null
+  },
+  {
+   "name": "VerifyTxt",
+   "type": "esriFieldTypeString",
+   "alias": "VerifyTxt",
+   "length": 65,
+   "domain": null
+  },
+  {
+   "name": "collectBy",
+   "type": "esriFieldTypeString",
+   "alias": "collectBy",
+   "length": 8,
+   "domain": null
+  },
+  {
+   "name": "ColDate",
+   "type": "esriFieldTypeDate",
+   "alias": "ColDate",
+   "length": 8,
+   "domain": null
+  },
+  {
+   "name": "locComment",
+   "type": "esriFieldTypeString",
+   "alias": "locComment",
+   "length": 150,
+   "domain": null
+  },
+  {
+   "name": "Congress",
+   "type": "esriFieldTypeString",
+   "alias": "Congress",
+   "length": 2,
+   "domain": null
+  },
+  {
+   "name": "StHouse",
+   "type": "esriFieldTypeString",
+   "alias": "StHouse",
+   "length": 3,
+   "domain": null
+  },
+  {
+   "name": "StSenate",
+   "type": "esriFieldTypeString",
+   "alias": "StSenate",
+   "length": 2,
+   "domain": null
+  },
+  {
+   "name": "HUC",
+   "type": "esriFieldTypeString",
+   "alias": "HUC",
+   "length": 12,
+   "domain": null
+  },
+  {
+   "name": "Hyperlink",
+   "type": "esriFieldTypeString",
+   "alias": "Hyperlink",
+   "length": 255,
+   "domain": null
+  },
+  {
+   "name": "Shape",
+   "type": "esriFieldTypeGeometry",
+   "alias": "Shape",
+   "domain": null
+  },
+  {
+   "name": "uniqueID",
+   "type": "esriFieldTypeOID",
+   "alias": "uniqueID",
+   "domain": null
+  },
+  {
+   "name": "Swine",
+   "type": "esriFieldTypeInteger",
+   "alias": "Swine",
+   "domain": null
+  },
+  {
+   "name": "CattleDair",
+   "type": "esriFieldTypeInteger",
+   "alias": "CattleDair",
+   "domain": null
+  },
+  {
+   "name": "CattleBeef",
+   "type": "esriFieldTypeInteger",
+   "alias": "CattleBeef",
+   "domain": null
+  },
+  {
+   "name": "Chickens",
+   "type": "esriFieldTypeInteger",
+   "alias": "Chickens",
+   "domain": null
+  },
+  {
+   "name": "Turkeys",
+   "type": "esriFieldTypeInteger",
+   "alias": "Turkeys",
+   "domain": null
+  },
+  {
+   "name": "SheepLGoat",
+   "type": "esriFieldTypeInteger",
+   "alias": "SheepLGoat",
+   "domain": null
+  },
+  {
+   "name": "Other",
+   "type": "esriFieldTypeInteger",
+   "alias": "Other",
+   "domain": null
+  },
+  {
+   "name": "ConsPermit",
+   "type": "esriFieldTypeString",
+   "alias": "ConsPermit",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "NPDESPermit",
+   "type": "esriFieldTypeString",
+   "alias": "NPDESPermit",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "MMP",
+   "type": "esriFieldTypeString",
+   "alias": "MMP",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "PindexMMP",
+   "type": "esriFieldTypeString",
+   "alias": "PindexMMP",
+   "length": 1,
+   "domain": null
+  },
+  {
+   "name": "NMP",
+   "type": "esriFieldTypeString",
+   "alias": "NMP",
+   "length": 1,
+   "domain": null
+  }
+ ]
+}
