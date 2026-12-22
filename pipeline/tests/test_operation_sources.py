@@ -27,10 +27,30 @@ CHECKED_AP = "(checked Dec. 22, 2026)."
 BARRIERS = set(json.loads((ROOT / "data" / "notice-channels" / "_schema.json").read_text())["schema"]["enums"]["barrier"])
 
 
+NOT_YET = "Our map does not show it yet."
+
+
 def none_found_sentence(st):
     name = cov.STATE_NAMES[st]
     name = "the District of Columbia" if st == "DC" else name
-    return f"We found no public statewide list of animal feeding operations for {name} (searched Dec. 22, 2026)."
+    scope = "list" if st in ("DC", "PR") else "statewide list"        # the District and Puerto Rico are not states
+    return f"We found no public {scope} of animal feeding operations for {name} (searched Dec. 22, 2026)."
+
+
+def epa_only_sentence(st):
+    return f"EPA's permit file is the only public list of feeding operations we have read for {cov.STATE_NAMES[st]} " \
+           "(checked Dec. 22, 2026)."
+
+
+def sentences(row):
+    """The row's status_text in its sentences: one, and for a list with points that no reader reads yet the fixed
+    second sentence about the map."""
+    text = row["status_text"]
+    if row["status"] == "list_with_points":
+        assert text.endswith(f"{CHECKED_AP} {NOT_YET}")
+        return [text[:-len(NOT_YET) - 1], NOT_YET]
+    assert NOT_YET not in text
+    return [text]
 
 
 def test_one_row_for_each_state_the_district_and_puerto_rico_in_order():
@@ -55,7 +75,10 @@ def test_every_row_has_its_keys_and_values(row):
     else:
         assert row["barrier_text"].endswith(CHECKED_AP)
     assert (row["status"] == "blocked") <= (row["barrier"] is not None)
-    for text in (row["barrier_text"], row["status_text"]):
+    # every row but a read one has its sentence; a read list's counts are printed instead
+    assert (row["status_text"] is None) == (row["status"] == "read")
+    texts = [row["barrier_text"]] + (sentences(row) if row["status_text"] is not None else [])
+    for text in texts:
         if text is not None:
             assert text == text.strip() and text.endswith(".") and len(text) < 220
             assert re.sub(r"\b(?:Dec|Sept)\. ", "", text).count(". ") == 0         # one sentence
@@ -63,10 +86,12 @@ def test_every_row_has_its_keys_and_values(row):
     # "none found" is said as a search, never as a fact about the state; a status that found something says it
     if row["status"] == "none_found":
         assert row["status_text"] == none_found_sentence(row["state"])
-    elif row["status"] in ("blocked", "list_none_in_force"):
-        assert row["status_text"].endswith(CHECKED_AP)
-    else:
-        assert row["status_text"] is None or row["status_text"].endswith(CHECKED_AP)
+    elif row["status"] == "epa_only":
+        # the one list read for it, said as what was read: never that the state has no list of its own
+        assert row["status_text"] == epa_only_sentence(row["state"])
+        assert "found no" not in row["status_text"] and "lists the state's" not in row["status_text"]
+    elif row["status"] != "read":
+        assert sentences(row)[0].endswith(CHECKED_AP)
 
 
 def test_read_rows_name_the_readers_and_their_registry_files():
@@ -98,11 +123,36 @@ def test_the_four_states_say_what_the_search_found():
         "The Arkansas Department of Agriculture's page on liquid animal waste permits returned a bot check (checked "
         "Dec. 22, 2026).")
     assert (rows["OR"]["status"], rows["OR"]["status_text"]) == (
-        "list_without_points", "The Oregon Department of Agriculture's public notice list of Sept. 3, 2026, names about "
-                               "41 operations with their cities, counties, ZIP codes and animal types (checked Dec. 22, "
+        "list_without_points", "The Oregon Department of Agriculture's permit renewal notice list of Sept. 3, 2026, "
+                               "gives operations' names, cities, counties, ZIP codes and animal types (checked Dec. 22, "
                                "2026).")
     assert rows["KS"]["barrier_text"] == ("Kansas' livestock waste management pages returned a bot check, and its "
                                           "permit system opened on a sign-in page (checked Dec. 22, 2026).")
+
+
+def test_each_form_says_what_the_list_gives_and_nothing_a_list_does_not_say():
+    rows = {r["state"]: r for r in ROWS}
+    for r in ROWS:
+        text = r["status_text"] or ""
+        low = text.lower()
+        for word in ("safe", "clean", "releas", "discharged", "spill", "violat", "illegal", "posts no", "will ",
+                     "soon", "about ", "cloudflare", "recaptcha"):
+            assert word not in low, (r["state"], word)
+        if r["status"] in ("list_without_points", "names_only"):
+            assert " give" in text, r["state"]
+        if r["state"] in ("DC", "PR"):
+            assert "statewide" not in low
+    assert rows["VT"]["status_text"].endswith("give names and towns (checked Dec. 22, 2026).")
+    assert rows["MD"]["status_text"] == ("The Maryland Department of the Environment publishes its animal feeding "
+                                         "operation permits as open data (checked Dec. 22, 2026). Our map does not "
+                                         "show it yet.")
+    assert rows["CT"]["status_text"] == ("EPA's permit file is the only public list of feeding operations we have "
+                                         "read for Connecticut (checked Dec. 22, 2026).")
+    assert rows["TN"]["status_text"] == ("EPA's permit file is the only public list of feeding operations we have "
+                                         "read for Tennessee (checked Dec. 22, 2026).")
+    assert rows["DC"]["status_text"] == ("We found no public list of animal feeding operations for the District of "
+                                         "Columbia (searched Dec. 22, 2026).")
+    assert rows["ID"]["status"] == "stale" and "2015 and 2017" in rows["ID"]["status_text"]
 
 
 # ------------------------------------------------------------------ coverage.json farm_operations

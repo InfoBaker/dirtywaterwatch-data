@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -123,7 +124,7 @@ def test_iowa_family_rule_one_kind_two_kinds_none_and_other():
     assert recs["66357"]["norm"]["family"] == "mixed"                   # two families above zero
     assert recs["69078"]["norm"]["family"] == "not_stated"              # no head count
     assert recs["61182"]["norm"]["family"] == "other"
-    assert recs["61264"]["animals_as_written"] == [{"label": "Chickens", "kind": "Chickens", "count": 1700000}]
+    assert recs["61264"]["animals_as_written"] == [{"label": "Head", "kind": "Chickens", "count": 1700000}]
 
 
 def test_iowa_truck_washes_are_dropped_and_confinements_with_a_digester_or_wash_kept():
@@ -293,7 +294,7 @@ def test_california_family_from_the_subtype_population_then_the_type_word():
     assert recs["230195"]["norm"]["family"] == "cattle"            # Feedlots with heifers counted
     assert recs["233909"]["norm"]["family"] == "not_stated"        # Feedlots, no population
     assert recs["727169"]["norm"]["family"] == "other"             # Horses
-    assert recs["229993"]["animals_as_written"] == [{"label": "cafo_population", "kind": "Mature dairy cattle",
+    assert recs["229993"]["animals_as_written"] == [{"label": "Population", "kind": "Mature dairy cattle",
                                                      "count": "4600"}]
 
 
@@ -649,3 +650,70 @@ def test_every_fixture_row_left_out_as_non_public_is_invented_and_every_contact_
     assert all("Example Road" in a["address"] and a["city"] == "Exampleville" and a["zip"] == "59000" for a in MT_ROWS)
     for shape in SHAPES["one_agency_id_several_sites"] + SHAPES["feature_point_with_receiving_water"]:
         assert shape["name_as_written"].startswith("Example") and "Example" in shape["address_as_written"]
+
+
+# ------------------------------------------------------------------ animals in words
+
+# the column names that are codes, never words a reader may print as a kind or a label
+CODE_COLUMNS = {"CattleDair", "CattleBeef", "SheepLGoat", "AnimalUnit", "cafo_population", "cafo_subtype", "cafo_type",
+                "animal_equivalent_units_aeu", "siccode"}
+CODE = re.compile(r"[a-z][A-Z]|_")         # a camel-case join or an underscore
+
+
+def _words(text):
+    return isinstance(text, str) and text == text.strip() and text and not CODE.search(text) \
+        and text not in CODE_COLUMNS and not any(c in text for c in CODE_COLUMNS)
+
+
+def test_every_animal_entry_of_every_reader_is_words_with_the_three_keys_only():
+    seen = 0
+    for recs in (ia()[0], ca()[0], mt()[0]):
+        for r in recs.values():
+            for a in r["animals_as_written"]:
+                seen += 1
+                assert set(a) <= {"label", "kind", "count"} and {"kind", "count"} <= set(a)
+                assert _words(a["kind"]), a["kind"]
+                assert "label" not in a or _words(a["label"]), a.get("label")
+    assert seen > 10
+
+
+def test_iowa_each_head_column_has_its_kind_in_words_and_the_label_head():
+    # each column's words are written out here, not read from the reader's table, and each column gets its own count,
+    # so a kind on the wrong column or a count on the wrong kind fails
+    expect = [("Swine", "Swine"), ("CattleDair", "Dairy cattle"), ("CattleBeef", "Beef cattle"),
+              ("Chickens", "Chickens"), ("Turkeys", "Turkeys"), ("SheepLGoat", "Sheep, lamb, goats"),
+              ("Horses", "Horses"), ("Other", "Other animals")]
+    assert [c for c, _ in expect] == list(IA.HEADS)
+    counts = {c: 11 + i for i, (c, _) in enumerate(expect)}
+    rows = with_row(IA_ROWS, "61264", "progid", **counts)
+    animals = ia(rows)[0]["61264"]["animals_as_written"]
+    assert animals == [{"label": "Head", "kind": k, "count": counts[c]} for c, k in expect]
+    assert ia(rows)[0]["61264"]["norm"]["family"] == "mixed"
+    # one column alone: its own kind, its own count, its own family
+    alone = with_row(IA_ROWS, "61264", "progid", **{c: (23 if c == "CattleBeef" else 0) for c, _ in expect})
+    rec = ia(alone)[0]["61264"]
+    assert rec["animals_as_written"] == [{"label": "Head", "kind": "Beef cattle", "count": 23}]
+    assert rec["norm"]["family"] == "cattle"
+
+
+def test_california_the_kind_is_the_subtype_as_written_and_the_label_population():
+    # each record's entries against the list's own rows of that facility: the subtype as written with its population,
+    # once each, in the order of the measures
+    seen = 0
+    for key, r in ca()[0].items():
+        mine = sorted((a for a in CA_ROWS if (a.get("facility_id") or "").strip() == key),
+                      key=lambda a: a.get("reg_measure_id") or "")
+        want = []
+        for a in mine:
+            sub, pop = (a.get("cafo_subtype") or "").strip(), (a.get("cafo_population") or "").strip()
+            try:
+                above_zero = float(pop) > 0
+            except ValueError:
+                above_zero = False
+            entry = {"label": "Population", "kind": sub, "count": pop}
+            if sub and above_zero and entry not in want:
+                want.append(entry)
+        assert r["animals_as_written"] == want, key
+        seen += len(want)
+    assert seen >= 5
+

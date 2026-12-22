@@ -14,6 +14,10 @@ description: "The State Water Resources Control Board publishes a weekly export 
 #   with a point); 52 measures name no facility and are left out. A run is 3 requests and about 2.7 MB.
 # Field meanings from the dataset's "Wastewater Facilities Permits & Orders Data Dictionary". Left out of every
 #   record: the operator's name and type, fee and program codes, staff titles and notes (module docstring).
+# Animals: each measure's cafo_subtype as written, with its cafo_population labelled "Population", the column's
+#   heading read as words. The CAFO columns are not in the data dictionary, and the resource's data store labels
+#   each column with its own name (data.ca.gov/api/3/action/datastore_search?resource_id=
+#   c16335af-f2dc-41e6-a429-f19edba5b957&limit=0, read 2026-12-22).
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "California State Water Resources Control Board"

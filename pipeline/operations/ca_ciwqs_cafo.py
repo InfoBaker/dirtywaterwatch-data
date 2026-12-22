@@ -23,8 +23,12 @@ Record (operations/schema.py), one per facility_id with its measures folded unde
   name facility_name; address place_address (address_basis location: the dictionary's site address); town
   place_city; county place_county; point latitude_decimal_degrees and longitude_decimal_degrees (point_basis site, by
   the dictionary); type cafo_type when every measure gives the same one, else none, with each type as written in
-  types_as_written (each measure keeps its own under permits); animals each measure's cafo_subtype with its cafo_population (label
-  "cafo_population") where the population is above zero; animal units animal_equivalent_units_aeu.
+  types_as_written (each measure keeps its own under permits); animals each measure's cafo_subtype with its
+  cafo_population where the population is above zero, as {label "Population", kind, count}: the kind is the subtype
+  as written, the count the population as written. The label is the column's heading read as words: the CAFO
+  columns are not in the data dictionary, and the resource's data store labels each column with its own name
+  (datastore_search?resource_id=RESOURCE&limit=0 on data.ca.gov, read 2026-12-22: "cafo_population" labelled
+  "cafo_population"); the population is the number. Animal units animal_equivalent_units_aeu.
   permits     each measure: number wdid, kind reg_measure_type, status, order_number, npdes_number_ca_number,
               reg_measure_id, and its dates under the dictionary's labels.
   status      "Active" when any measure is Active (in force), else "Historical" (not in force); another word fails
@@ -64,7 +68,7 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "ca-ciwqs-cafo"
 STATE = "CA"
-VERSION = 2
+VERSION = 3
 API = "https://data.ca.gov/api/3/action"
 PACKAGE = "449407ec-22a5-412b-b934-2cc01481bb06"
 RESOURCE = "c16335af-f2dc-41e6-a429-f19edba5b957"
@@ -80,6 +84,7 @@ FACILITY = ("facility_name", "place_address", "place_city", "place_county", "lat
             "longitude_decimal_degrees", "animal_equivalent_units_aeu")
 KEY = re.compile(r"[1-9]\d{5,6}")      # facility_id: six digits on every row with a facility (2026-12-15 export)
 BLANK = {"NA", "NaN"}
+POPULATION_LABEL = "Population"        # cafo_population read as words (module docstring)
 STATUS = {"Active": "in_force", "Historical": "not_in_force"}
 DATES = (("effective_date", "Effective Date"), ("expiration_review_date", "Expiration Date or Review Date"),
          ("termination_date", "Termination Date"), ("adoption_date", "Adoption/Issuance Date"))
@@ -139,7 +144,7 @@ def record(rows: list[dict], read_at: str, source_updated: str | None) -> dict:
         if sub and n and n > 0:
             if sub not in FAMILY_OF_SUBTYPE:
                 raise UnknownWord("animal kind (cafo_subtype)")
-            a = {"label": "cafo_population", "kind": sub, "count": pop}
+            a = {"label": POPULATION_LABEL, "kind": sub, "count": pop}
             if a not in animals:
                 animals.append(a)
             fams.add(FAMILY_OF_SUBTYPE[sub])

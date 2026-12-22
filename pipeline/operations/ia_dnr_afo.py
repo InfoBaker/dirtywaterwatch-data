@@ -19,8 +19,24 @@ Record (operations/schema.py)
               Rows of one id that differ in any of those are not published: counted, and named in the log by id.
   name facName; address LocAddress (address_basis location: the field is the location's address); town CityName;
               county countyName; type OperatType; status opStatus.
-  animals     the head-count columns above zero, each with its column name as label and kind (Swine, CattleDair,
-              CattleBeef, Chickens, Turkeys, SheepLGoat, Horses, Other); animal units AnimalUnit.
+  animals     the head-count columns above zero, each {label "Head", kind, count}: the count as the column gives it;
+              the label "Head" is DNR's own word for the number (the "Head" column of the Animal Data Summary and
+              "Number of Head" in the animal form, on DNR's facility page, the layer's Hyperlink, read 2026-12-22);
+              the kind is the column's animal in DNR's words, by the fixed table KIND below. The layer itself
+              gives no definitions: its field aliases repeat the column names (LAYER?f=json, read 2026-12-22), and
+              its service description says only "Support data for the Animal Feeding Operation site selection".
+              The kinds are DNR's "Species Type" words on the same facility page (Swine, Beef Cattle, Dairy Cattle,
+              Chickens, Turkeys, Horses, "Sheep, Lamb, Goats"), in sentence case; the column Other has no species
+              word of DNR's and reads "Other animals". Column -> kind:
+                Swine       Swine
+                CattleDair  Dairy cattle
+                CattleBeef  Beef cattle
+                Chickens    Chickens
+                Turkeys     Turkeys
+                SheepLGoat  Sheep, lamb, goats
+                Horses      Horses
+                Other       Other animals
+              Animal units AnimalUnit.
   permits     ConsPermit and NPDESPermit as written ("ConsPermit: Y").
   point       Latitude and Longitude as given in the attributes. point_basis from DNR's own words by two fixed
               tables: the collection method colMthTxt first (METHOD: the address-matching methods are address_match,
@@ -61,7 +77,7 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "ia-dnr-afo"
 STATE = "IA"
-VERSION = 2
+VERSION = 3
 LAYER = "https://programs.iowadnr.gov/geospatial/rest/services/Agriculture/AnimalFeedingOperations/MapServer/3"
 WHERE = "1=1"
 ORDER = "uniqueID"
@@ -69,6 +85,10 @@ PAGE = 2000
 
 STATUS = {"Active": "in_force", "Inactive": "not_in_force"}
 HEADS = ("Swine", "CattleDair", "CattleBeef", "Chickens", "Turkeys", "SheepLGoat", "Horses", "Other")
+# each head-count column's animal in DNR's words (module docstring); "Head" is DNR's word for the number
+HEAD_LABEL = "Head"
+KIND = {"Swine": "Swine", "CattleDair": "Dairy cattle", "CattleBeef": "Beef cattle", "Chickens": "Chickens",
+        "Turkeys": "Turkeys", "SheepLGoat": "Sheep, lamb, goats", "Horses": "Horses", "Other": "Other animals"}
 FAMILY_OF = {"Swine": "swine", "CattleDair": "cattle", "CattleBeef": "cattle", "Chickens": "poultry",
              "Turkeys": "poultry", "SheepLGoat": "other", "Horses": "other", "Other": "other"}
 OPERATION_PARTS = {"Confinement", "Open Feedlot"}
@@ -115,7 +135,8 @@ def drop_reason(kind: str | None) -> str | None:
 
 def record(a: dict, stfacids: list[str], read_at: str) -> dict:
     status = as_written(a.get("opStatus"))
-    animals = [{"label": h, "kind": h, "count": a[h]} for h in HEADS if a[h] is not None and a[h] > 0]
+    heads = [h for h in HEADS if a[h] is not None and a[h] > 0]
+    animals = [{"label": HEAD_LABEL, "kind": KIND[h], "count": a[h]} for h in heads]
     lat, lon = a["Latitude"], a["Longitude"]
     has_point = lat is not None and lon is not None
     ref, method = as_written(a["refPntTxt"]), as_written(a["colMthTxt"])
@@ -134,7 +155,7 @@ def record(a: dict, stfacids: list[str], read_at: str) -> dict:
         status_as_written=status, record_url=a["Hyperlink"],
         link_ids={"ia_st_fac_id": stfacids[0] if len(stfacids) == 1 else stfacids} if stfacids else {},
         read_at=read_at,
-        norm={"family": family_of(FAMILY_OF[x["label"]] for x in animals), "status": STATUS[status],
+        norm={"family": family_of(FAMILY_OF[h] for h in heads), "status": STATUS[status],
               "class_as_listed": None})
 
 

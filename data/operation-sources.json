@@ -1,5 +1,5 @@
 {
- "_doc": "One row for each state, the District of Columbia and Puerto Rico: the public lists of animal feeding operations found for it and whether the site reads them. sources: the registry ids of the lists read (data/sources/<id>.yaml). status: read (a reader runs on the list), list_with_points (a public list with map points, no reader yet), list_without_points, names_only (names and towns only), stale (the newest public list is more than three years old), blocked (a list exists behind a barrier such as a bot check), list_none_in_force (a list was read and holds no permit in force), epa_only (EPA's permit file is the only list found), none_found (no public statewide list found by the search on the date checked). barrier: the obstacle met on the agency's own page (the notice-channel register's words: bot_wall, login_required, no_web_page, print_only, image_only, not_verified), with barrier_text, one public sentence, or null when status_text says it. status_text: the public sentence for the status where the search found something to say (none_found is said as a search). request: the records request for the list, when one has been sent. The export copies each row to coverage.json (farm_operations); pipeline/tests/test_operation_sources.py checks the file.",
+ "_doc": "One row for each state, the District of Columbia and Puerto Rico: the public lists of animal feeding operations found for it and whether the site reads them. sources: the registry ids of the lists read (data/sources/<id>.yaml). status: read (a reader runs on the list), list_with_points (a public list with map points, no reader yet), list_without_points, names_only (names and towns only), stale (the newest public list is more than three years old), blocked (a list exists behind a barrier such as a bot check), list_none_in_force (a list was read and holds no permit in force), epa_only (EPA's permit file is the only list read for it), none_found (no public statewide list found by the search on the date checked). barrier: the obstacle met on the agency's own page (the notice-channel register's words: bot_wall, login_required, no_web_page, print_only, image_only, not_verified), with barrier_text, one public sentence, or null when status_text says it. status_text: the public sentence for every status but read (the site prints a read list's counts): what the list gives, or, for none_found, what the search found, said as a search, and for epa_only, the one list read. request: the records request for the list, when one has been sent. The export copies each row to coverage.json (farm_operations); pipeline/tests/test_operation_sources.py checks the file.",
  "jurisdictions": [
   {
    "state": "AK",
@@ -69,7 +69,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Connecticut (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -79,7 +79,7 @@
    "status": "none_found",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "We found no public statewide list of animal feeding operations for the District of Columbia (searched Dec. 22, 2026).",
+   "status_text": "We found no public list of animal feeding operations for the District of Columbia (searched Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -99,7 +99,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Florida Department of Environmental Protection publishes a map of permitted animal feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -141,7 +141,7 @@
    "status": "stale",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Idaho Department of Environmental Quality's map layers of feedlots and dairies carry Idaho State Department of Agriculture data from 2015 and 2017 (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -161,7 +161,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Indiana Department of Environmental Management publishes a map layer of confined feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -171,7 +171,7 @@
    "status": "epa_only",
    "barrier": "bot_wall",
    "barrier_text": "Kansas' livestock waste management pages returned a bot check, and its permit system opened on a sign-in page (checked Dec. 22, 2026).",
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Kansas (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -211,7 +211,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Maryland Department of the Environment publishes its animal feeding operation permits as open data (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -231,7 +231,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Michigan Department of Environment, Great Lakes, and Energy publishes a map layer of concentrated animal feeding operations for the 2024 report year (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -241,7 +241,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Minnesota Pollution Control Agency publishes a file of the state's feedlots with their locations (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -251,7 +251,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Missouri Department of Natural Resources publishes a map layer of animal feeding operations with federal discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -283,7 +283,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The North Carolina Department of Environmental Quality publishes its list of permitted animal facilities, dated April 23, 2026 (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -303,7 +303,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Nebraska Department of Water, Energy, and Environment publishes a map layer of livestock waste control facilities (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -313,7 +313,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for New Hampshire (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -333,7 +333,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The New Mexico Environment Department publishes a map layer of dairies with groundwater discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -343,7 +343,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Nevada (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -353,7 +353,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The New York State Department of Environmental Conservation publishes a map layer of concentrated animal feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -363,7 +363,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Ohio Environmental Protection Agency publishes a map layer of concentrated animal feeding operations with federal discharge permits (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -373,7 +373,7 @@
    "status": "list_without_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Oklahoma Department of Agriculture, Food and Forestry's list of discharge-permitted feeding operations gives permit numbers, company and facility names, and counties (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -383,7 +383,7 @@
    "status": "list_without_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Oregon Department of Agriculture's public notice list of Sept. 3, 2026, names about 41 operations with their cities, counties, ZIP codes and animal types (checked Dec. 22, 2026).",
+   "status_text": "The Oregon Department of Agriculture's permit renewal notice list of Sept. 3, 2026, gives operations' names, cities, counties, ZIP codes and animal types (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -393,7 +393,7 @@
    "status": "list_without_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Pennsylvania Department of Environmental Protection's report on concentrated animal feeding operations gives names, permits, addresses, counties, animal types and animal equivalent units (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -403,7 +403,7 @@
    "status": "none_found",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "We found no public statewide list of animal feeding operations for Puerto Rico (searched Dec. 22, 2026).",
+   "status_text": "We found no public list of animal feeding operations for Puerto Rico (searched Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -423,7 +423,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The South Carolina Department of Environmental Services publishes a map layer of livestock operations (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -443,7 +443,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Tennessee (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -453,7 +453,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Texas Commission on Environmental Quality publishes its permits for concentrated animal feeding operations as open data (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -463,7 +463,7 @@
    "status": "stale",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Utah Geospatial Resource Center's map layer of water discharge permit sites lists feeding operations under a general permit; every expiration date in it has passed (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -483,7 +483,7 @@
    "status": "names_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Vermont Agency of Agriculture, Food and Markets' lists of large and medium farm operations, dated March 3, 2025, and Sept. 16, 2024, give names and towns (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -493,7 +493,7 @@
    "status": "list_with_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Washington State Department of Agriculture publishes a map layer of licensed cow milk dairy farms (checked Dec. 22, 2026). Our map does not show it yet.",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -503,7 +503,7 @@
    "status": "list_without_points",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "The Wisconsin Department of Natural Resources' search of concentrated animal feeding operation permits gives permittees, permit numbers, animal types and counties (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -523,7 +523,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": null,
+   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Wyoming (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   }
