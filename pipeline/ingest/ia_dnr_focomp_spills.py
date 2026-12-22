@@ -85,7 +85,7 @@ Records (one per spill record, source_record_id the staffActionId; event_id ia-d
     quantity_as_written its quantity and unit as the page gives them ("1500.00 gal"); cause_as_written the incident
     statement; facility_as_written the name of the site the spill is tied to; fish_kill the page's Fish Kill box
     (DNR's fish kill database is the fuller record of kills). animal and animal_basis by fixed words, never a model
-    (animal_of): ANIMAL_WORDS in the material ("Poultry litter" -> poultry), then ANIMAL_PHRASE in the incident
+    (animal_of): ANIMAL_WORDS in the material ("Poultry litter" -> poultry, "Horse manure" -> horses), then ANIMAL_PHRASE in the incident
     statement and then the staff notes (an animal word that qualifies the waste or the operation: "liquid swine
     manure", "hog confinement", "layer manure", "feedlot runoff"; "Hog and cattle manure" names both; an operation
     the clause places as a neighbour, a landmark or a distance, or says was not involved, names none), then
@@ -301,6 +301,7 @@ _ANIMAL_ALT = {
     "cattle": r"dairy|dairies|beef|cattle|cows?|calf|calves|heifers?|steers?|feedlots?",
     "swine": r"hogs?|swine|sows?|pigs?|pork|farrow\w*|finisher",
     "poultry": r"poultry|chickens?|turkeys?|broilers?|pullets?|egg|eggs|hens?",
+    "horses": r"horses?|equine",
 }
 ANIMAL_WORDS = {a: re.compile(rf"\b(?:{alt})\b", re.I) for a, alt in _ANIMAL_ALT.items()}
 # the animal in the incident statement or a staff note: an animal word that qualifies the waste or the operation in
@@ -378,7 +379,7 @@ _COORD = r"(?:(?:[\w'-]+[\s,]+){1,3}?(?:and|then)\s+)?"
 RELEASE = (r"(?:entered|enter(?:s|ing)?|reached|reach(?:es|ing)?|impacted|flow(?:ed|s|ing)?|ran|run(?:s|ning)?|went|"
            r"go(?:es|ing)?|drain(?:ed|s|ing)?|discharg(?:ed|es|ing)|released?|releasing|spill(?:ed|s|ing)?|wash(?:ed|es)|"
            r"seep(?:ed|s|ing)|emptied|pump(?:ed|ing)|leak(?:ed|ing)|travel(?:l?ed|l?ing)|roll(?:ed|ing)|"
-           r"ended\s+up|got|made\s+(?:it|its\s+way)|eventually|overflow(?:ed|ing))")
+           r"ended\s+up|got|made\s+(?:it|its\s+way)|eventually|overflow(?:ed|ing)|spread(?:s|ing)?)")
 # the words between the release and the water may not pass to another place that leads on ("into a ditch which
 # leads to a small private farm pond", "a dry ravine that feeds a UT to Jones Creek"): that is rule 5's, not a reach
 _GAP = r"(?:(?!\b(?:which|that|leads?|leading|feeds?|feeding|toward|towards|where)\b)[^.;\n]){0,80}?"
@@ -392,9 +393,32 @@ REACH_VERB = re.compile(rf"\b(?:reached|reach(?:es|ing)?|entered|enter(?:s|ing)?
 # words before name the waste (dead fish found in a creek say nothing of what entered it)
 REACH_SEEN = re.compile(rf"\b(?:observed|found|seen|present|visible|detected|noted)\s+(?:in|within)\s+{_ART}"
                         rf"(?P<w>{WATER})", re.I)
-# "Bear Creek was impacted", "The pond was likley impacted"
+# "Bear Creek was impacted", "The pond was likley impacted", "the creek was heavily polluted"
 REACH_PASSIVE = re.compile(rf"(?P<w>{WATER})\s+(?:was|were|is|are|has\s+been|have\s+been|had\s+been)\s+(?:\w+\s+)?"
-                           r"(?:impacted|affected|reached|entered|contaminated)\b", re.I)
+                           r"(?:impacted|affected|reached|entered|contaminated|polluted)\b", re.I)
+# the same statement written as a field note with no verb before the participle ("river heavily impacted, dead fish
+# observed from bridge", Virginia DEQ's follow-up on report 324717; "creek contaminated with manure"; "The creek
+# contaminated downstream"): only the participles of harm (never "reached" or "entered", which with a water before them
+# say where that water goes), with at most one adverb in -ly between, and the participle ending its phrase (a mark, the
+# clause's end, or by, with, from, and, or a word of place or time after it), so "the river impacted the lake" is no
+# entry
+_HARM = r"(?:impacted|affected|contaminated|polluted)"
+_AFTER_HARM = (r"(?=\s*(?:[,;:.)?]|$)|\s+(?:by|with|from|and|downstream|upstream|below|above|nearby|throughout|along|"
+               r"near|at|in|on|for|since|after|during|today|yesterday|again|overnight)\b)")
+REACH_PASSIVE_BARE = re.compile(rf"(?P<w>{WATER})\s+(?:\w+ly\s+)?{_HARM}{_AFTER_HARM}", re.I)
+# a water said harmed is an entry only when the water is the clause's subject: nothing but an article before it in its
+# part ("Soil near the creek heavily impacted" says the soil was; "The company Millcreek affected" names no water), and
+# never a word inside another word
+HARM_SUBJECT = re.compile(r"^[\W\d]*(?:(?:the|a|an|this|that)\s+)?$", re.I)
+# the plain denials of the same forms ("The pond was not polluted", "the creek was not impacted", "creek not
+# contaminated"): read with the denials (denials_in), under the same subject rule
+HARM_NONE = re.compile(rf"(?P<w>{WATER})\s+(?:(?:was|were|is|are|has|have|had)\s+)?(?:not|never)\s+(?:been\s+)?"
+                       rf"(?:\w+ly\s+)?{_HARM}\b", re.I)
+# a hearsay, an attribution, a presumption or a condition on a water said harmed ("the creek was reportedly impacted",
+# "river allegedly polluted", "The caller said the creek heavily impacted", "If the creek heavily impacted, call DEQ"):
+# the entry is hedged (rule 3), never a yes; the denials keep their own reading of these words
+HEARSAY = re.compile(r"\b(?:reportedly|allegedly|presumably|supposedly|purportedly|said|says|stated|states|told|"
+                     r"claim\w*|alleg\w*|according\s+to|believe\w*|if|unless|in\s+case)\b", re.I)
 # rule 5: the waste went into a conduit ("released manure to the road ditch", "Manure entered the tile line") ...
 CONDUIT_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_ART}"
                            rf"(?P<c>{CONDUIT})", re.I)
@@ -761,22 +785,33 @@ def entries_in(part: str) -> list[dict]:
     subject is a water or a conduit. hedged when the part hedges (rule 3); farm False when another material is what
     entered (rule 4). "Mud Creek and Bear Creek": both."""
     out, hedged = [], bool(HEDGE.search(part))
-    for rx in (REACH_INTO, REACH_VERB, REACH_SEEN, REACH_PASSIVE):
+    passive = (REACH_PASSIVE, REACH_PASSIVE_BARE)
+    for rx in (REACH_INTO, REACH_VERB, REACH_SEEN, REACH_PASSIVE, REACH_PASSIVE_BARE):
         for m in rx.finditer(part):
             ws = m.start("w")
-            before = part[:ws] if rx is not REACH_PASSIVE else part[:m.end()]
+            if rx is REACH_PASSIVE_BARE and REACH_PASSIVE.match(part, ws):
+                continue                                  # the same words, read once with their verb
+            if rx in passive and ws and re.match(r"[\w'’-]", part[ws - 1]):
+                continue                                  # a word inside another word ("Millcreek")
+            harm = rx is REACH_PASSIVE_BARE or (rx is REACH_PASSIVE and re.search(rf"{_HARM}$", m.group(0), re.I))
+            if harm and not HARM_SUBJECT.match(part[:ws]):
+                continue                                  # the water is not the clause's subject
+            if rx in passive and (PURPOSE.search(part) or DRAIN_AFTER.search(part[m.end():])):
+                continue                                  # a purpose, or a field label with its own answer ("Creek impacted: No")
+            before = part[:ws] if rx not in passive else part[:m.end()]
             if NEGATION.search(before):
                 continue
             if rx is REACH_SEEN and not (MATERIAL_WORD.search(before) or re.search(r"\bwaste\b", before, re.I)):
                 continue
-            if rx is not REACH_PASSIVE:
+            if rx not in passive:
                 if _place_subject(part, m.start()):
                     continue
                 if DISTANCE.search(re.sub(rf"{_ART}$", "", part[max(0, ws - 40):ws], flags=re.I)):
                     continue
             if NOT_SEEN.search(part[m.end("w"):]):
                 continue
-            farm = _mover(before if rx is not REACH_PASSIVE else part) == "farm"
+            farm = _mover(before if rx not in passive else part) == "farm"
+            said = hedged or (rx in passive and bool(HEARSAY.search(part)))
             waters = [m.group("w")]
             tail = part[m.end("w"):]
             while True:
@@ -786,7 +821,8 @@ def entries_in(part: str) -> list[dict]:
                 waters.append(c.group("w"))
                 tail = tail[c.end():]
             for w in waters:
-                out.append({"w": w, "name": _named(w), "kind": _head(w), "hedged": hedged, "farm": farm})
+                out.append({"w": w, "name": _named(w), "kind": _head(w), "hedged": said, "farm": farm,
+                            "harm": rx in passive})
     seen, uniq = set(), []
     for e in out:
         key = (_norm(e["name"]) if e["name"] else None, e["kind"])
@@ -833,6 +869,17 @@ def denials_in(part: str) -> list[dict]:
             general = not name and (kind == "water" or not definite)
             out.append({"name": name, "kind": kind, "general": general,
                         "other": bool(re.search(r"\bother\b", m.group(0), re.I))})
+    if not HEARSAY.search(part) and not PURPOSE.search(part):
+        # the plain denial of a water said harmed, its water the clause's subject (HARM_NONE, HARM_SUBJECT)
+        for m in HARM_NONE.finditer(part):
+            ws = m.start("w")
+            if (ws and re.match(r"[\w'’-]", part[ws - 1])) or not HARM_SUBJECT.match(part[:ws]):
+                continue
+            w = m.group("w")
+            name, kind = _named(w), _head(w)
+            definite = re.search(r"\b(?:the|that|this)\s+(?:\w+\s+)?$", part[:ws], re.I)
+            out.append({"name": name, "kind": kind, "general": not name and (kind == "water" or not definite),
+                        "other": False})
     if "?" in part or IMPACT_QUALIFIER.search(part):
         return out
     for rx in IMPACT_NONE:
@@ -960,13 +1007,19 @@ def water_reached(materials: list[dict], texts: list[str]) -> dict:
 def _water_reached(materials: list[dict], texts: list[str]) -> dict:
     """water_reached on texts already in reading form."""
     entries, denials, got, links = [], [], [], []
-    for c in (c for t in texts for c in clauses(t)):
+    for c, nxt in ((c, cs[i + 1] if i + 1 < len(cs) else None) for cs in (clauses(t) for t in texts)
+                   for i, c in enumerate(cs)):
         # a question ends where its mark is: it denies nothing, and what follows it is read on its own ("No impacts to
         # waterways? Manure entered Bear Creek.")
         for q in re.split(r"(?<=\?)\s+", c):
             asked = q.rstrip().endswith("?")
-            for p in parts(q):
-                entries += [dict(e, clause=c) for e in entries_in(p)]
+            ps = parts(q)
+            for k, p in enumerate(ps):
+                # a water said harmed: never in a question, and withdrawn by what follows it in the sentence or the
+                # next one ("..., but this was not confirmed"), as a drain entry is (DRAIN_QUALIFIED)
+                after = ps[k + 1:] + ([(parts(nxt) or [""])[0]] if nxt else [])
+                withdrawn = asked or any(DRAIN_QUALIFIED.search(x) for x in after)
+                entries += [dict(e, clause=c) for e in entries_in(p) if not (e.get("harm") and withdrawn)]
                 denials += [] if asked else [dict(d, clause=c) for d in denials_in(p)]
                 g, lk = conduits_in(p)
                 got += [dict(x, clause=c) for x in g]

@@ -621,3 +621,17 @@ def test_a_row_gone_from_the_file_keeps_the_definition_it_was_read_with(tmp_path
     assert out["ok"] is True and recs["209943"]["raw"]["no_longer_listed_since"] == "2027-01-20"
     assert "headquarters" in recs["209943"]["raw"]["point_basis"] and new not in recs["209943"]["raw"]["point_basis"]
     assert new in recs["213718"]["raw"]["point_basis"]
+
+
+def test_mpcas_own_case_status_is_kept_as_written_and_never_sets_the_status(good):
+    """The live page said "Status in the record: Not stated by the source" for 259876 while MPCA's row gives
+    Incident_Status "Closed or Completed". The word is kept letter for letter in the farm block; the release's status
+    stays what the rules make it."""
+    from common import check_farm
+    r = good[0]["259876"]
+    assert r["farm"]["case_status_as_written"] == "Closed or Completed" and r["status"] == "unknown"
+    check_farm(r["farm"], r["event_type"])
+    for x in good[0].values():
+        said = x["raw"]["row"].get("Incident_Status")
+        assert x["farm"].get("case_status_as_written") == (said if said and said.strip() else None)
+        assert x["status"] == "unknown"

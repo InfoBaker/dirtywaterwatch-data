@@ -307,7 +307,9 @@ def test_water_names_material_quantity_animal_and_place(good):
     animals = {k: recs[k]["farm"]["animal"] for k in ("20141104-110011_20141104", "25907_20210310",
                                                       "Ambs4662_20120503", "38632_20260917", "38012_20260728")}
     assert animals == {"20141104-110011_20141104": "poultry", "25907_20210310": "swine",
-                       "Ambs4662_20120503": "cattle", "38632_20260917": "not stated", "38012_20260728": "not stated"}
+                       "Ambs4662_20120503": "cattle", "38632_20260917": "horses", "38012_20260728": "not stated"}
+    # call 38632 of Sep 17, 2026 ("Horse manure ", Saginaw): the live record said "not stated" for horse manure
+    assert recs["38632_20260917"]["farm"]["animal_basis"] == 'the material: "Horse manure"'
     assert recs["25907_20210310"]["farm"]["animal_basis"] == 'the material: "Liquid Pig Manure"'
     r = recs["38012_20260728"]
     assert r["raw"]["county"] == "Sanilac County" and r["raw"]["municipality"] == "Sandusky City"

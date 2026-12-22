@@ -92,7 +92,8 @@ def test_a_release_with_gallons_and_a_named_tributary(all_records):
     assert r["raw"]["waters_named"] == ["Doctors Creek", "unnamed tributary of Doctors Creek", "Northeast Cape Fear River"]
     # the release states the days: "began early on Saturday, Feb. 15, and continued until early Sunday, Feb. 16"
     assert (r["started_at"], r["ended_at"], r["time_precision"]) == ("2025-02-15", "2025-02-16", "day")
-    assert r["status"] == "ended" and r["reported_at"] == "2025-02-18" and r["published_at"] == "2025-02-18"
+    # the release says nothing of when DEQ was told: the publication day is published_at only
+    assert r["status"] == "ended" and r["reported_at"] is None and r["published_at"] == "2025-02-18"
     assert r["farm"]["animal"] == "not stated"
 
 
@@ -108,7 +109,7 @@ def test_the_advisory_and_its_lifting_are_one_record_in_deqs_window(all_records)
     assert r["raw"]["started_basis_note"] == "the day the release says the release was discovered"
     assert [N.started_word(w) for w in ("The spill happened on May 3", "The breach started on May 3",
                                          "The release occurred on May 3")] == ["occurred", "began", "occurred"]
-    assert r["reported_at"] == "2024-05-01" and r["ended_at"] == "2024-05-14" and r["raw"]["advice_published"] == "2024-05-01"
+    assert r["published_at"] == "2024-05-01" and r["ended_at"] == "2024-05-14" and r["raw"]["advice_published"] == "2024-05-01"
     assert r["raw"]["lifted_by"]["url"] == CRAVEN_LIFT and r["raw"]["ended_at_precision"] == "day"
     assert [(n["date"], n["kind"]) for n in r["raw"]["notices"]] == [("2024-05-01", "report"), ("2024-05-14", "lift")]
     # the lifting release writes the permit AWS25006: the tie is the operation's name and county
@@ -146,7 +147,7 @@ def test_a_notice_of_violation_joins_the_earlier_events_record(all_records):
     assert JONES_NOV not in recs
     assert [(n["date"], n["kind"]) for n in r["raw"]["notices"]] == [("2020-12-23", "report"), ("2021-01-13", "violation")]
     assert r["raw"]["notices"][1]["tied_by"] == "the operation's name (DC Mills Farms, Inc.) and county (Jones County)"
-    assert r["source_updated_at"] == "2021-01-13" and r["reported_at"] == "2020-12-23"
+    assert r["source_updated_at"] == "2021-01-13" and r["published_at"] == "2020-12-23"
     assert r["waterbody_text"] == "Tuckahoe Creek" and r["farm"]["animal"] == "swine"
     assert r["farm"]["quantity_as_written"] == "approximately one million gallons" and r["volume_gal"] is None
     assert r["raw"]["general_permits"] == ["AWG100000"] and r["raw"]["permit"] is None
@@ -154,6 +155,51 @@ def test_a_notice_of_violation_joins_the_earlier_events_record(all_records):
     bl = recs[PR + "2020/07/16/division-water-resources-issues-notice-violation-bl-farms"]
     assert [n["kind"] for n in bl["raw"]["notices"]] == ["violation", "penalty"]
     assert bl["raw"]["county"] == "Sampson County" and bl["farm"]["quantity_as_written"] == "an estimated three million gallons"
+
+
+def test_jones_county_starts_on_the_day_deq_states_and_is_reported_when_dwr_was_told(all_records):
+    """The live row printed "Dec 23 '20" (the publication) as "reported" and gave no start, though DEQ states the day:
+    "DWR was notified on December 21, 2020" (Dec 23 release) and "related to a December 21 animal waste lagoon
+    failure" (the Jan 13, 2021 notice of violation)."""
+    r = all_records[0][JONES]
+    assert r["started_at"] == "2020-12-21" and r["raw"]["start_words"] == "a December 21 animal waste lagoon failure"
+    assert r["raw"]["started_basis"] == "occurred"
+    assert r["raw"]["started_basis_note"] == "the day the release gives as the date of the release"
+    assert r["reported_at"] == "2020-12-21" and r["raw"]["reported_words"] == "DWR was notified on December 21, 2020"
+    assert r["published_at"] == "2020-12-23" and r["time_precision"] == "day"
+
+
+def test_b_and_l_farms_starts_june_12_and_reached_a_tributary_and_wetlands(all_records):
+    """The live row was dated Jul 16 '20 (the notice's publication) with no start and "not stated" for water; DEQ's
+    notice says "related to a June 12 animal waste lagoon breach" and "spreading from the lagoon into farms,
+    wetlands, and into an unnamed tributary in the Cape Fear River Basin"."""
+    bl = all_records[0][PR + "2020/07/16/division-water-resources-issues-notice-violation-bl-farms"]
+    assert bl["started_at"] == "2020-06-12" and bl["raw"]["start_words"] == "a June 12 animal waste lagoon breach"
+    assert bl["reported_at"] is None and bl["published_at"] == "2020-07-16" and "reported_words" not in bl["raw"]
+    assert bl["farm"]["water_reached"] == "yes"
+    assert "spreading from the lagoon into farms, wetlands, and into an unnamed tributary in the Cape Fear River " \
+           "Basin" in bl["farm"]["water_reached_words"]
+
+
+@pytest.mark.parametrize("text, published, start", [
+    ("issued a notice related to a June 12 animal waste lagoon breach.", "2020-07-16", "2020-06-12"),
+    ("This is in response to the June 12 animal waste lagoon breach, which released waste.", "2020-09-28", "2020-06-12"),
+    ("related to a December 21 animal waste lagoon failure.", "2021-01-13", "2020-12-21"),    # the December before
+    ("after a June 12 inspection of the spill.", "2020-07-16", None),                          # the inspection's day
+    ("related to a July 20 animal waste lagoon breach.", "2020-07-16", None),                  # after publication
+])
+def test_the_releases_own_date_before_the_event_noun_is_a_start(text, published, start):
+    assert N.dates_of(text, published).get("started") == start
+
+
+@pytest.mark.parametrize("text, published, told", [
+    ("DWR was notified on December 21, 2020 and immediately conducted an on-site inspection.", "2020-12-23",
+     "2020-12-21"),
+    ("DWR was notified Friday evening of a recirculation pipe failure.", "2023-01-28", None),     # a weekday only
+    ("The farm notified neighbors on December 21, 2020.", "2020-12-23", None),                   # not the agency
+])
+def test_reported_at_only_where_the_release_says_when_the_agency_was_told(text, published, told):
+    assert N.dates_of(text, published).get("notified") == told
 
 
 def test_a_date_that_is_not_plainly_the_releases_own_and_a_month_day_without_a_year_read_no_start(all_records):
@@ -567,3 +613,35 @@ def test_an_undated_event_joins_a_later_notice_whose_spill_date_is_before_its_fi
     later = rel("2025-02-20", "nov2", "Notice of violation to Example Farm",
                 "The animal waste spill from Example Farm (Permit AWS123456) began on February 19, 2025.")
     assert sorted(len(r["raw"]["notices"]) for r in N.records(state_of(a, later), AT)[0]) == [1, 1]
+
+
+@pytest.mark.parametrize("text, published, start, told", [
+    ("The June 12 press release describes the incident.", "2020-07-16", None, None),
+    ("We issued a June 12 report about the lagoon breach.", "2020-07-16", None, None),
+    ("There was no June 12 lagoon breach.", "2020-07-16", None, None),
+    ("DEQ plans a June 12 lagoon release test.", "2020-07-16", None, None),
+    ("DWR was notified of the June 12 lagoon breach.", "2020-07-16", "2020-06-12", None),   # dates the breach only
+    ("Farm staff were notified on December 21, 2020.", "2020-12-23", None, None),          # not the agency
+    ("DWR was notified on December 20-21, 2020.", "2020-12-23", None, None),               # a range
+    ("DWR was notified on December 21.", "2020-12-23", None, None),                        # no year
+    ("The Division of Water Resources was notified on December 21, 2020.", "2020-12-23", None, "2020-12-21"),
+    ("DWR was notified on December 21, 2020 and immediately conducted an on-site inspection.", "2020-12-23", None,
+     "2020-12-21"),
+])
+def test_a_date_is_the_start_only_for_the_release_itself_and_reported_only_for_the_agency_told_on_one_day(
+        text, published, start, told):
+    d = N.dates_of(text, published)
+    assert (d.get("started"), d.get("notified")) == (start, told)
+
+
+@pytest.mark.parametrize("text, published, start, told", [
+    ("The June 12 lagoon breach did not occur.", "2020-07-16", None, None),            # denied after the noun
+    ("The June 12 lagoon breach will be inspected by staff.", "2020-07-16", None, None),
+    ("DWR was notified on December 21, 2020 through December 22, 2020.", "2020-12-23", None, None),
+    ("DWR was notified on December 21, 2020 or December 22, 2020.", "2020-12-23", None, None),
+    ("related to a June 12 animal waste lagoon breach. DWR staff inspected the farm.", "2020-07-16", "2020-06-12",
+     None),
+])
+def test_the_whole_sentence_decides_a_start_and_a_range_of_any_form_gives_no_report_day(text, published, start, told):
+    d = N.dates_of(text, published)
+    assert (d.get("started"), d.get("notified")) == (start, told)

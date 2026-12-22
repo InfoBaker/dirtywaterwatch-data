@@ -38,6 +38,8 @@ Failed reads (the saved cases stay; meta.errors, meta.layers.<n>.last_failure; t
   with its reason, until it reads well again, in every run between.
 
 Records (one per case number; event id oh-epa-spills-manure:<casenumber>; event_type farm_release, status "unknown")
+  - source_url opens the case itself: the query of the layer that holds it for its casenumber, in the service's HTML
+    form (case_url), never the service's front page.
   - The case's rows: its manure lines (a product with MANURE, AIR ODOR MANURE aside) and its other product lines,
     each kept in raw.lines as served (strings stripped). `material` lists every product of the case as written, the
     manure lines first ("MANURE DAIRY; FISH KILL"); farm.material_as_written the manure lines.
@@ -466,6 +468,16 @@ def _coord(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v != 0 else None
 
 
+def case_url(case: str, layer: str) -> str:
+    """The layer's own query for one case (its casenumber, a text field) in the service's HTML form: an address that
+    opens that case's rows, never the service's front page."""
+    from urllib.parse import quote
+    if layer not in LAYERS:
+        return SERVICE
+    where = quote("casenumber='" + case + "'", safe="")
+    return f"{SERVICE}/{layer}/query?where={where}&outFields=*&f=html"
+
+
 def record(case: str, c: dict, at: str, sewage_ids: set | frozenset = frozenset()) -> tuple[dict | None, str | None]:
     """(the farm_release record of a saved case, None) or (None, why it is left out)."""
     layer, read, gone_at = case_lines(c)
@@ -533,7 +545,7 @@ def record(case: str, c: dict, at: str, sewage_ids: set | frozenset = frozenset(
                  source_updated_at=None, fetched_at=read.get("read_at") or at,
                  material="; ".join(m_products + o_products), volume_gal=q.get("volume_gal"),
                  volume_text=q.get("volume_text"), estimate_flag="estimated" if q.get("quantity_as_written") else
-                 "unknown", authority=AUTHORITY, advice_text=None, source_url=SERVICE, raw=raw, parse_error=None,
+                 "unknown", authority=AUTHORITY, advice_text=None, source_url=case_url(case, layer), raw=raw, parse_error=None,
                  farm=farm, duplicate_of=dup), None
 
 

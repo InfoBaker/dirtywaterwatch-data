@@ -247,3 +247,37 @@ def test_jersey_creek_has_a_cited_record_and_kansas_city_kansas_outfalls_are_tie
     tied = [o for o in load_outfall_registry(ROOT / "data") if o.get("npdes_permit") == "KS0038563"
             and o.get("water_slug") == "jersey-creek-ks"]
     assert len(tied) == 25
+
+
+# ------------------------------------------------------------------------------------------------ Ladder Creek
+
+def _real_water(slug: str) -> dict:
+    for line in (ROOT / "data" / "waters-nhd.json").read_text().splitlines():
+        if line.startswith(f'  {{"slug":"{slug}"'):
+            return json.loads(line.strip().rstrip(","))
+    raise KeyError(slug)
+
+
+def test_ladder_creek_has_a_water_record_built_from_nhdplus_by_its_gnis_id():
+    spec = [h for h in N.HAND if h["name"] == "Ladder Creek" and h["state"] == "KS"]
+    assert len(spec) == 1 and spec[0]["gnis_id"] == "485353" and spec[0]["source"] == "nhd"
+    w = _real_water("ladder-creek-ks")
+    assert w["hand"] and w["gnis_id"] == "485353" and w["state"] == "KS" and w["kind"] == "stream"
+    # it reaches Lake Scott in Scott County (the creek's mouth at the lake, about 100.92 W, 38.66 N)
+    assert w["bbox"][0] < -101.5 and w["bbox"][2] > -100.95 and w["bbox"][1] < 38.66 < w["bbox"][3]
+
+
+def test_the_open_ladder_creek_advisory_colours_its_creek_in_kdhes_red(tmp_path):
+    """The live record 2004-laddercreek was active and listed with no colour: Ladder Creek had no water record. With
+    the record built, KDHE's open advisory is marked in KDHE's red on the creek's mapped line inside Scott County (a
+    stream advisory's cited point, as every other open KDHE stream advisory is shown), never on the creek elsewhere."""
+    recs, _ = A.run(_feed(), [], "2026-12-22T12:00:00Z", A.hand_rows())
+    waters = {"ladder-creek-ks": _real_water("ladder-creek-ks")}
+    st = _mo_ks_build(tmp_path, {A.SOURCE_ID: recs}, waters, now="2026-12-22T13:00:00Z")
+    pts = [p for p in st["advisory_points"] if p["event_id"] == f"{A.SOURCE_ID}:2004-laddercreek"]
+    assert len(pts) == 1
+    p = pts[0]
+    assert p["status"] == "red" and p["rule"] == "advisory_active" and p["water_slugs"] == ["ladder-creek-ks"]
+    assert p["also_categories"] == ["farm"]
+    assert -101.13 < p["lon"] < -100.68 and 38.35 < p["lat"] < 38.71              # inside Scott County
+    assert f"{A.SOURCE_ID}:2004-laddercreek" not in st["unplaced_events"]

@@ -28,7 +28,7 @@ HEADER = ("event_id,water,water_slug,state,operator,operator_id,outlet_id,outlet
           "description,location_description,rate_text,volume_estimate_gal,volume_estimate_low_gal,"
           "volume_estimate_high_gal,volume_estimate_bound,volume_estimate_basis,end_estimate_at,end_estimate_basis,water_reach,confirmation_method,source_end_date,source_end_text,source_status,sample_analyte,sample_result_text,sample_unit,sample_qualifier,sample_date,toxin,release_url,result_source_url,result_observed_at,sample_results_json,place_basis,place_tier,place_method,place_precision_m,"
           "farm_record_kind,farm_material,farm_animal,farm_water_reached,farm_quantity,farm_recovered,farm_cause,"
-          "farm_facility,farm_fish_kill,farm_drain_entered").split(",")
+          "farm_facility,farm_fish_kill,farm_drain_entered,farm_case_status").split(",")
 AS_OF = "2026-11-02T12:00:00Z"
 
 

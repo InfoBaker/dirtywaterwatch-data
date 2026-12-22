@@ -1,5 +1,5 @@
 {
- "version": "2026-12-22a",
+ "version": "2026-12-22c",
  "live_states": [
   "CT",
   "MA",
@@ -857,6 +857,10 @@
   "complaints": {
    "text": "A complaint is listed as the source records it and colours no water until an agency records the release.",
    "rationale": "We treat a complaint as unconfirmed until an agency records the release. We list it so the report stays on the public record.",
+   "source": "DirtyWaterWatch status rules"
+  },
+  "no_end": {
+   "text": "For a farm waste release whose record states no status and no end, we show our caution for up to 14 days from its report, then mark the end as not confirmed. Both stop 30 days after the release began.",
    "source": "DirtyWaterWatch status rules"
   },
   "placement": {

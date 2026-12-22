@@ -642,7 +642,7 @@ def test_names_phones_and_addresses_never_reach_titles_advice_links_or_the_raw_s
     blob = json.dumps(ks) + A.safe_feed(feed).decode()
     for p in ["1234 Example", "Jane Example", "913-555-0199"]:
         assert p in blob, p
-    assert ks[0]["raw"]["cause"] == "sewage" and ks[0]["advice_text"].startswith("KDHE stream advisory for Example Creek")
+    assert ks[0]["raw"]["cause"] == "sewage" and ks[0]["advice_text"] is None     # the description advises nothing
     old = json.loads(json.dumps(ks))
     old[0]["advice_text"] = "Sewage from 1234 Example Lane. Jane Example, 913-555-0199."
     old[0]["raw"]["description"] = old[0]["advice_text"]

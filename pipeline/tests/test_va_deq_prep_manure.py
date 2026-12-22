@@ -82,6 +82,7 @@ def test_the_records_of_2023_on_match_the_measurement(recs):
     for r in out.values():
         if r["reported_at"] >= "2023":
             kinds[r["farm"]["record_kind"]] = kinds.get(r["farm"]["record_kind"], 0) + 1
+    # 326565: DEQ's follow-up says "BRRO WQM staff observed while on monitoring run" and names nothing seen: a complaint
     assert kinds == {"agency_record": 18, "complaint": 39}
 
 
@@ -228,7 +229,12 @@ def test_the_callers_claim_stays_in_the_row_only(recs):
     out, _, _ = recs
     claimed = [r for r in out.values() if r["raw"]["row"]["ORIGINAL_REPORT_IMPACTED_THREATENED_WATERBODY"] == "Y"
                and r["raw"]["waterbody_status"] != "Impacted"]
-    assert claimed and all(r["farm"]["water_reached"] != "yes" for r in claimed)
+    assert claimed
+    for r in claimed:
+        # a yes here comes from DEQ's own follow-up words, never from the caller's claim (324717)
+        if r["farm"]["water_reached"] == "yes":
+            assert r["raw"]["water_basis"].startswith("DEQ's follow-up summary")
+            assert r["farm"]["water_reached_words"].strip(" -") in r["raw"]["follow_up_summary"]
 
 
 # ---------------------------------------------------------------- the water's name
@@ -364,7 +370,9 @@ def test_the_real_odour_burning_and_fish_kill_reports():
     out, _ = V.records(state, AT)
     out = {r["source_record_id"]: r for r in out}
     assert out["324717"]["farm"]["record_kind"] == "agency_record" and out["324717"]["farm"]["fish_kill"] is True
-    assert out["324717"]["farm"]["water_reached"] == "not stated"
+    # DEQ's own follow-up: "river heavily impacted, dead fish observed from bridge" (the record said "not stated")
+    assert out["324717"]["farm"]["water_reached"] == "yes"
+    assert out["324717"]["farm"]["water_reached_words"] == "- river heavily impacted, dead fish observed from bridge"
 
 
 @pytest.mark.parametrize("types,kill", [("Fish Kill (FKL), Risk Tier 3 (RT3)", True),
@@ -448,6 +456,156 @@ def test_a_sewage_file_that_cannot_be_used_marks_nothing_and_says_so(tmp_path):
     d = json.loads(out.read_text())
     assert rc == 0 and d["ok"] is False and V.SEWAGE_UNUSABLE in d["error"]
     assert len(d["records"]) == 72 and not any(r["duplicate_of"] for r in d["records"])
+
+
+def test_a_held_sewage_record_is_no_record_to_yield_to(tmp_path, recs):
+    """324717: DEQ marks it sewage-related and the sewage reader held its record (no event type, not placed). The farm
+    record yielded to it, so the fish kill was coloured nowhere. A held record with no type is no record to yield to;
+    a record read whole is."""
+    _, _, state = recs
+    sew = tmp_path / "sew.json"
+    sew.write_text(json.dumps({"records": [
+        {"event_id": "va-deq-prep:324717", "event_type": "unknown",
+         "parse_error": "not a sewer-overflow category (DEQ category Fish Kill, Unauthorized Discharge of Pollutant(s) "
+                        "is not a sewer-overflow category); kept for review"},
+        {"event_id": "va-deq-prep:44230", "event_type": "sso", "parse_error": None}]}))
+    ids = V.sewage_ids(sew)
+    assert ids == {"va-deq-prep:44230"}
+    r, _ = V.record("324717", state["reports"]["324717"], AT, ids)
+    assert r["duplicate_of"] is None and r["waterbody_text"] == "Banister River"
+    assert V.record("44230", state["reports"]["44230"], AT, ids)[0]["duplicate_of"] == "va-deq-prep:44230"
+
+
+def test_both_readers_use_one_test_for_a_held_record():
+    from ingest import va_deq_prep as SW
+    assert V.SEWAGE.held_for_review is SW.held_for_review
+    assert SW.held_for_review({"event_type": "unknown", "parse_error": None})
+    assert SW.held_for_review({"event_type": "sso", "parse_error": "end before start"})       # typed, a field not read
+    assert not SW.held_for_review({"event_type": "sso", "parse_error": None})
+
+
+def _sewage_run(sew: dict, farm_file: set) -> dict:
+    """The sewage reader's duplicate step on one record: mark_duplicates clears the link, then yield_to_farm."""
+    from ingest import va_deq_prep as SW
+    rec = {**sew, "source_record_id": "323456", "event_id": "va-deq-prep:323456", "duplicate_of": None, "raw": {}}
+    SW.mark_duplicates([rec])
+    SW.yield_to_farm([rec], farm_file)
+    return rec
+
+
+def _colours(rec: dict) -> bool:
+    return rec.get("event_type") != "unknown" and not rec.get("duplicate_of")
+
+
+def _farm_twin(state: dict, kind: str) -> dict:
+    """The saved farm report 324717 as report 323456: an agency record on the Banister River, a complaint on it, or an
+    agency record that names no water."""
+    saved = copy.deepcopy(state["reports"]["324717"])
+    row = saved["row"]
+    row["IR_NUMBER"] = "323456"
+    if kind == "complaint":
+        row.update(INCIDENT_TYPES="Animal Waste Land Application (AWL)", WATERBODY_STATUS=None, CLOSURE_REASON=None,
+                   FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS="- caller reports manure near the river")
+    if kind == "no water":
+        row.update(WATERBODY=None, ORIGINAL_REPORT_WATERBODY=None)
+    return saved
+
+
+HELD = {"event_type": "sso", "parse_error": "end before start"}       # typed, a field not read: it colours
+WHOLE = {"event_type": "sso", "parse_error": None}
+UNTYPED = {"event_type": "unknown", "parse_error": "kept for review"}  # no type: it colours nothing
+
+
+@pytest.mark.parametrize("kind", ["agency", "complaint", "no water"])
+@pytest.mark.parametrize("states", [
+    [HELD] * 3,                                     # a typed sewage record with a parse error (report 323456)
+    [HELD, WHOLE, WHOLE, HELD, HELD],               # held, read whole, held again
+    [UNTYPED, UNTYPED, WHOLE],                      # no type at all (324717's shape), then typed
+])
+def test_one_record_of_the_report_colours_the_water_on_every_run(tmp_path, recs, states, kind):
+    """Each run: the sewage reader reads the farm file of the run before, then the farm reader reads this run's sewage
+    file. On every run exactly one of the two records colours the water wherever either could, and none only where
+    neither could. A record read whole stands and the farm record yields to it (the pipeline's ordinary duplicate
+    rule); a held record yields to a farm record that can colour; a farm complaint or a farm record that names no water
+    leaves the sewage record the one that colours."""
+    from ingest import va_deq_prep as SW
+    _, _, state = recs
+    saved = _farm_twin(state, kind)
+    farm_file: set = set()                         # the first run: the farm file does not hold the report yet
+    for st in states:
+        sew = _sewage_run(st, farm_file)
+        path = tmp_path / "sew.json"
+        path.write_text(json.dumps({"records": [sew]}))
+        farm, _ = V.record("323456", saved, AT, V.sewage_ids(path))
+        can = SW.farm_can_colour(farm)
+        assert can == (kind == "agency")
+        coloured = _colours(sew) + (can and not farm["duplicate_of"])
+        could = st["event_type"] != "unknown" or can
+        assert coloured == (1 if could else 0), (kind, st, sew["duplicate_of"], farm["duplicate_of"])
+        (tmp_path / "farm.json").write_text(json.dumps({"records": [farm]}))
+        farm_file, note = SW.farm_ids(tmp_path / "farm.json")
+        assert note is None
+
+
+def test_the_farm_ids_hold_the_farm_records_that_can_colour_and_a_bad_file_gives_none_and_a_note(tmp_path):
+    from ingest import va_deq_prep as SW
+    p = tmp_path / "farm.json"
+    agency = {"farm": {"record_kind": "agency_record", "water_reached": "not stated"}, "waterbody_text": "Banister River"}
+    p.write_text(json.dumps({"records": [
+        {"event_id": "va-deq-prep-manure:1", "duplicate_of": None, **agency},
+        {"event_id": "va-deq-prep-manure:2", "duplicate_of": "va-deq-prep:2", **agency},
+        {"event_id": "va-deq-prep-manure:3", "farm": {"record_kind": "complaint"}, "waterbody_text": "Banister River"},
+        {"event_id": "va-deq-prep-manure:4", **agency, "waterbody_text": None},
+        {"event_id": "va-deq-prep-manure:5", **agency, "farm": {"record_kind": "agency_record", "water_reached": "no"}}]}))
+    assert SW.farm_ids(p) == ({"va-deq-prep-manure:1", "va-deq-prep-manure:2"}, None)
+    for body in ("not json", "[1, 2]", '{"records": 5}', '{"records":[{"event_id":"va-deq-prep-manure:1"},null]}',
+                 '{"records":[{"event_id":""}]}'):
+        p.write_text(body)
+        assert SW.farm_ids(p) == (set(), SW.FARM_UNUSABLE), body
+    assert SW.farm_ids(tmp_path / "missing.json") == (set(), SW.FARM_UNUSABLE)
+    d = tmp_path / "a-directory.json"
+    d.mkdir()
+    assert SW.farm_ids(d) == (set(), SW.FARM_UNUSABLE)
+
+
+def test_the_original_notice_opens_the_report_itself(recs):
+    out, _, _ = recs
+    r = out["324717"]
+    assert r["source_url"] == (V.LAYER + "/query?where=IR_NUMBER%3D%27324717%27&outFields=*&f=html")
+    assert all(x["source_url"].startswith(V.LAYER + "/query?where=IR_NUMBER%3D%27") for x in out.values())
+
+
+@pytest.mark.parametrize("summary, saw", [
+    ("- BRRO WQM staff observed while on monitoring run\n- land application observed on adjacent land", None),
+    ("DEQ staff observed clear water.", None),                                       # not the release
+    ("DEQ staff observed manure in the ditch.", "DEQ staff observed manure in the ditch"),
+    ("PReP inspectors saw the discharge.", "PReP inspectors saw the discharge"),
+    ("Farm staff observed the spill.", None),                  # not DEQ's staff
+    ("DEQ investigated the complaint in the field.", None),    # an investigation alone
+    ("No BRRO staff observed the site.", None),                # denied
+    ("WQM staff did not observe any manure.", None),
+    ("The caller observed manure in the creek.", None),
+    ("DEQ staff observed no discharge.", None),                                       # no sighting of a release
+    ("DEQ staff observed the caller reporting manure in the creek.", None),          # someone else's report
+    ("FARM staff observed manure entering the creek.", None),                        # not a name DEQ uses
+    (None, None),
+])
+def test_deqs_staff_observation_in_both_directions(summary, saw):
+    assert V.staff_saw(summary) == saw
+
+
+def test_a_staff_sighting_that_names_no_release_leaves_a_complaint(recs):
+    """326565 ("Manure on roadway - Bedford"): DEQ's follow-up says "BRRO WQM staff observed while on monitoring run",
+    which names nothing seen, so it stays a complaint; a sighting of the release would make it an agency record."""
+    out, _, state = recs
+    assert out["326565"]["farm"]["record_kind"] == "complaint"
+    saved = copy.deepcopy(state["reports"]["326565"])
+    saved["row"]["FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS"] = "- BRRO WQM staff observed manure on the roadway"
+    r, _ = V.record("326565", saved, AT)
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["raw"]["record_kind_basis"] == ('DEQ\'s follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS): '
+                                             '"BRRO WQM staff observed manure on the roadway"')
+
 
 
 # ---------------------------------------------------------------- whole answers, saved records

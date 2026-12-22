@@ -143,3 +143,110 @@ def test_a_denial_before_a_drive_is_not_carried_into_the_entry():
     assert (w["answer"], w["words"]) == ("no", "No water bodies impacted")
     w = S.water_reached([], ["Dr. Smith reported that manure entered the creek."])
     assert w["answer"] == "yes"
+
+
+# ---------------------------------------------------------------- a water said harmed (the affirmative forms)
+
+VA_324717 = ("- at the bridge on Dairy View Road\n- BRRO WQM investigated while sampling in area\n- river heavily "
+             "impacted, dead fish observed from bridge\n- PREP responded, traced discharge to farm ditch\n- PREP returning "
+             "Wednesday, 8/5, to observe satellite lagoon")
+
+
+def test_virginia_deqs_follow_up_on_324717_is_a_yes_in_its_own_words():
+    """Virginia DEQ's own follow-up on report 324717 (a dairy's manure, a fish kill on the Banister River): "river
+    heavily impacted, dead fish observed from bridge". The record said "not stated"."""
+    w = S.water_reached([], [VA_324717])
+    assert w["answer"] == "yes" and w["words"] == "- river heavily impacted, dead fish observed from bridge"
+
+
+@pytest.mark.parametrize("text", [
+    "river heavily impacted, dead fish observed from bridge",
+    "Bear Creek heavily impacted.",
+    "Bear Creek was heavily impacted.",
+    "The creek was badly affected by the manure.",
+    "Bear Creek contaminated with manure.",
+    "The stream polluted by manure runoff.",
+    "Bear Creek was polluted.",
+    "The pond severely affected and fish dead.",
+])
+def test_a_water_said_impacted_affected_contaminated_or_polluted_is_a_yes(text):
+    assert S.water_reached([], [text])["answer"] == "yes"
+
+
+@pytest.mark.parametrize("text", [
+    "river possibly impacted",                          # a hedge
+    "The creek may have been impacted.",
+    "Unclear whether the creek was impacted.",
+    "The creek was reportedly impacted.",               # hearsay
+    "river allegedly polluted",
+    "Bear Creek presumably affected.",
+    "The field was heavily impacted.",                  # not a water
+    "The ditch heavily impacted.",
+    "The area was contaminated with manure.",
+    "The river impacted the lake.",                     # a water as the subject of an active verb
+    "river not impacted",                               # negated
+    "Diesel contaminated Bear Creek.",                  # another material
+])
+def test_hedges_hearsay_things_that_are_not_waters_and_negations_are_never_a_yes(text):
+    assert S.water_reached([], [text])["answer"] != "yes"
+
+
+def test_the_denials_keep_their_reading_of_reportedly():
+    # "No intakes or other waters of the state were reportedly impacted" stays the denial it was
+    assert S.water_reached([], ["No waterbodies or other waters of the state were reportedly impacted."])["answer"] == "no"
+
+
+@pytest.mark.parametrize("text, answer", [
+    # North Carolina DEQ on B&L Farms (July 16, 2020): a yes in its own words
+    ("DWR staff inspected B&L Farms, collected water samples and determined the lagoon failure resulted in wastewater "
+     "and solids/sludge spreading from the lagoon into farms, wetlands, and into an unnamed tributary in the Cape Fear "
+     "River Basin.", "yes"),
+    ("Manure spread into Bear Creek.", "yes"),
+    ("Manure was spread on the field.", "not stated"),        # land application names no water
+    ("Manure was spread near Bear Creek.", "not stated"),     # near a water is not into it
+    ("Manure did not spread into Bear Creek.", "not stated"),
+])
+def test_waste_spreading_into_a_water_is_an_entry(text, answer):
+    assert S.water_reached([], [text])["answer"] == answer
+
+
+@pytest.mark.parametrize("text, answer", [
+    # the water must be the clause's subject, never a word inside a name or something near a water
+    ("Soil near the creek heavily impacted.", "not stated"),
+    ("The company Millcreek affected.", "not stated"),
+    # a condition, an attribution, a field label with its own answer, a question, a purpose, a withdrawal
+    ("If the creek heavily impacted, call DEQ.", "not stated"),
+    ("The caller said the creek heavily impacted.", "not stated"),
+    ("Creek impacted: No.", "not stated"),
+    ("The creek heavily impacted, or only the soil?", "not stated"),
+    ("To keep the creek protected, the creek contaminated soil was removed.", "not stated"),
+    ("The creek heavily impacted, but this was not confirmed.", "not stated"),
+    ("The creek heavily impacted. This was not confirmed.", "not stated"),
+    # a place or time word after the participle still makes an entry
+    ("The creek contaminated downstream.", "yes"),
+    ("Bear Creek polluted for two miles.", "yes"),
+    ("Creek impacted: Yes.", "yes"),
+    # the plain denials of the same forms
+    ("The pond was not polluted.", "no"),
+    ("the creek was not impacted", "no"),
+    ("Bear Creek not contaminated.", "no"),
+    ("Soil near the creek was not polluted.", "not stated"),       # the soil's, not the creek's
+    # a denial and an entry of the same water disagree: not stated, as the denial forms already rule
+    ("Bear Creek was not polluted. Manure entered Bear Creek.", "not stated"),
+])
+def test_a_water_said_harmed_or_not_harmed_in_both_directions(text, answer):
+    assert S.water_reached([], [text])["answer"] == answer
+
+
+@pytest.mark.parametrize("text, answer", [
+    ("Soil near the creek was impacted.", "not stated"),
+    ("Soil near the creek was affected.", "not stated"),
+    ("Soil near the creek was contaminated.", "not stated"),
+    ("Soil near the creek was polluted.", "not stated"),
+    ("Bear Creek was impacted.", "yes"),
+    # a withdrawal belongs to the sentence it follows
+    ("The creek was polluted. This was not confirmed. The creek was polluted.", "yes"),
+    ("The creek was polluted. This was not confirmed.", "not stated"),
+])
+def test_the_subject_rule_holds_for_every_verb_with_its_auxiliary_and_a_withdrawal_by_position(text, answer):
+    assert S.water_reached([], [text])["answer"] == answer
