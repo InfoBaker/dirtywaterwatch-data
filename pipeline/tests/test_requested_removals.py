@@ -386,3 +386,30 @@ def test_record_backstop_preserves_other_identifier_in_feed(tmp_path):
     p.publish(tmp_path)
     assert p.enforce(tmp_path) == 0
     assert path.read_text() == body
+
+
+def test_a_field_request_removes_a_copied_number(tmp_path):
+    p = policy(entry('field', 'raw.contact', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'contact': 2025550147}, 'advice_text': 'Call 2025550147'}
+    p.register([row])
+    out = p.apply(row)
+    assert 'contact' not in out['raw'] and '2025550147' not in json.dumps(out)
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    assert '2025550147' not in (tmp_path / 'events.json').read_text()
+
+
+def test_a_field_request_removes_a_copied_name_held_as_a_key_and_its_number(tmp_path):
+    p = policy(entry('field', 'raw.contact', {'event_id': 'a:1'}))
+    row = {'source_id': 'a', 'event_id': 'a:1', 'raw': {'contact': {'Sample Farm LLC': {'phone': 2025550147}}},
+           'advice_text': 'Sample Farm LLC, call 2025550147'}
+    p.register([row])
+    out = p.apply(row)
+    assert 'contact' not in out['raw']
+    assert 'Sample Farm LLC' not in json.dumps(out) and '2025550147' not in json.dumps(out)
+    (tmp_path / 'events.json').write_text(json.dumps({'events': [row]}))
+    p.publish(tmp_path)
+    assert p.enforce(tmp_path) == 0
+    body = (tmp_path / 'events.json').read_text()
+    assert 'Sample Farm LLC' not in body and '2025550147' not in body
