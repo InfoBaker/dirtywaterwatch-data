@@ -322,6 +322,48 @@ def test_the_csv_address_comes_from_package_show_and_an_unchanged_date_reads_not
     assert e["last_run"]["outcome"] == "unchanged" and len(web.calls) == 1
 
 
+def test_californias_update_time_is_kept_with_its_zone(tmp_path):
+    # CKAN writes last_modified in UTC without a zone; the read keeps it whole, with its zone
+    e = run(CA, ca_web(), tmp_path)
+    assert e["last_good"]["source_updated"] == "2026-12-16T00:55:21.305199Z"
+    doc = json.loads((tmp_path / "ca-ciwqs-cafo.json").read_text())
+    assert {r["source_updated"] for r in doc["operations"]} == {"2026-12-16T00:55:21.305199Z"}
+
+
+def test_californias_time_that_changes_only_in_the_fraction_is_a_change(tmp_path):
+    run(CA, ca_web("2026-12-16T00:55:21.305199"), tmp_path)
+    web = ca_web("2026-12-16T00:55:21.999999")
+    e = run(CA, web, tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "accepted" and len(web.calls) == 2
+    assert e["last_good"]["source_updated"] == "2026-12-16T00:55:21.999999Z"
+
+
+def as_stored_before_the_zone(state: Path, value: str) -> None:
+    """The state as an earlier reader wrote it: the list time as CKAN gives it, with no zone."""
+    doc = json.loads((state / "ca-ciwqs-cafo.json").read_text())
+    index = json.loads((state / "index.json").read_text())
+    doc["source_updated"] = value
+    for r in doc["operations"]:
+        r["source_updated"] = value
+    index["ca-ciwqs-cafo"]["last_good"]["source_updated"] = value
+    (state / "ca-ciwqs-cafo.json").write_text(json.dumps(doc))
+    (state / "index.json").write_text(json.dumps(index))
+
+
+def test_californias_time_stored_without_a_zone_compares_by_its_whole_value(tmp_path):
+    run(CA, ca_web(), tmp_path)
+    as_stored_before_the_zone(tmp_path, "2026-12-16T00:55:21.305199")
+    web = ca_web("2026-12-16T00:55:21.305199")                # the same time: nothing to read
+    e = run(CA, web, tmp_path, "2026-12-29T07:41:00Z")
+    assert e["last_run"]["outcome"] == "unchanged" and len(web.calls) == 1
+    web = ca_web("2026-12-16T00:55:21.999999")                # a new time, by its fraction alone: read whole
+    e = run(CA, web, tmp_path, "2026-12-30T07:41:00Z")
+    assert e["last_run"]["outcome"] == "accepted" and len(web.calls) == 2
+    assert e["last_good"]["source_updated"] == "2026-12-16T00:55:21.999999Z"
+    web = ca_web("2026-12-16T00:55:21.999999")                # and the read after that compares the new form
+    assert run(CA, web, tmp_path, "2026-12-31T07:41:00Z")["last_run"]["outcome"] == "unchanged"
+
+
 def test_a_package_without_the_resource_fails(tmp_path):
     e = run(CA, lambda url, **kw: response(url, b'{"success": true, "result": {"resources": []}}'), tmp_path)
     assert e["failure"]["kind"] == "refused"
@@ -352,6 +394,43 @@ def test_the_log_line_names_counts_and_ids_only(tmp_path):
     assert not [w for w in words if w and w != "None" and w in line]
     assert "keys withheld (rows disagree) 71955;" in line          # a withheld operation is named by its key only
     assert "requests 2, bytes" in line                     # the count and one page of 2,000
+
+
+LEFT_OUT = "addresses left out (mail only)"
+
+
+def with_mail_only(rows, *keys):
+    rows = json.loads(json.dumps(rows))
+    for r in rows:
+        if str(r.get("progid")) in keys:
+            r["LocAddress"] = "PO Box 12"
+    return rows
+
+
+def test_each_read_counts_the_addresses_it_left_out_by_operation_id(tmp_path):
+    e = ia_good(tmp_path, with_mail_only(IA_ROWS, "66118"))
+    assert e["last_run"]["notes"][LEFT_OUT] == 1 and e["notes"][LEFT_OUT] == 1
+    assert e["last_run"]["addresses_left_out"] == ["ia-dnr-afo:66118"]
+    line = base.log_line(e)
+    assert f"notes {LEFT_OUT} 1" in line and f"{LEFT_OUT}: ia-dnr-afo:66118;" in line
+    assert "PO Box" not in line and "Box 12" not in line              # the operation's id, never the address
+    doc = json.loads((tmp_path / "ia-dnr-afo.json").read_text())
+    assert doc["notes"][LEFT_OUT] == 1
+    assert "PO Box 12" not in json.dumps(doc)
+
+
+def test_the_count_is_made_once_at_the_read_never_at_validation_or_a_later_read(tmp_path):
+    ia_good(tmp_path, with_mail_only(IA_ROWS, "66118"))
+    index, docs = base.load_generation(tmp_path)                     # validation applies the rule, counts nothing
+    assert docs["ia-dnr-afo.json"]["notes"][LEFT_OUT] == 1 and index["ia-dnr-afo"]["notes"][LEFT_OUT] == 1
+    e = ia_good(tmp_path, with_mail_only(IA_ROWS, "66118"), "2026-12-29T07:41:00Z")
+    assert e["last_run"]["notes"][LEFT_OUT] == 1 and e["last_run"]["addresses_left_out"] == ["ia-dnr-afo:66118"]
+
+
+def test_a_read_that_leaves_no_address_out_says_nothing_of_it(tmp_path):
+    e = ia_good(tmp_path)
+    assert LEFT_OUT not in e["last_run"]["notes"] and "addresses_left_out" not in e["last_run"]
+    assert LEFT_OUT not in base.log_line(e)
 
 
 def test_the_state_archive_restores_only_operations_state_files(tmp_path):

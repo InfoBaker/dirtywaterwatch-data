@@ -47,8 +47,11 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   source_updated}, held
   {read_at, count} or null, failure {at, kind, text} (the latest run's, null when it did not fail), last_run {at,
   outcome (accepted, accepted_after_hold, held, unchanged, failed), and for a read: rows_read, stated_count, count,
-  dropped, notes; requests, bytes}, dropped and notes (the latest accepted read's rows left out by reason, and other
-  counts) and left (departures, the latest LEFT_KEEP).
+  dropped, notes; requests, bytes; addresses_left_out, the operation ids whose address receives mail only and was
+  left out, when there are any}, dropped and notes (the latest accepted read's rows left out by reason, and other
+  counts, ADDRESS_LEFT_OUT among them) and left (departures, the latest LEFT_KEEP).
+  A reader may give same_update(stored, probed) to compare the last good read's source_updated with the probe's (a
+  time whose stored form changed); else the two are compared as they are.
 
 The run's log names counts and source ids only: no name, address or other field of a row.
 """
@@ -74,7 +77,7 @@ from urllib.parse import urlencode
 import requests
 
 from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
-from operations.schema import OperationError, check_operation
+from operations.schema import OperationError, check_operation, po_box, web_address, without_po_box
 
 STATE_DIR = BUILD_DIR / "operations"
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo")
@@ -389,10 +392,22 @@ def _write(path: Path, obj) -> None:
     tmp.replace(path)
 
 
+# the note a read carries for the addresses check_records left out (operations.schema.po_box): counted at the read
+# (run_source), named in the log by operation id only
+ADDRESS_LEFT_OUT = "addresses left out (mail only)"
+
+
 def check_records(records: list) -> list:
-    """Every record passes check_operation, ids are unique; sorted by operation_id."""
+    """Every record passes check_operation, ids are unique; sorted by operation_id. Before the check, rules that hold
+    for every list are applied to every record, so a reader gets them without calling anything: an address that is a
+    post office box is left out with its address_basis (operations.schema.without_po_box), and a record_url that is
+    not an http or https address is left out."""
     ids = set()
     for rec in records:
+        if isinstance(rec, dict):
+            without_po_box(rec)
+            if rec.get("record_url") is not None and not web_address(rec["record_url"]):
+                rec["record_url"] = None
         try:
             check_operation(rec)
         except OperationError as e:
@@ -590,11 +605,17 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     try:
         probed = mod.probe(ctx) or {}
         upd = probed.get("source_updated")
-        if (upd and last and not held and last.get("source_updated") == upd
+        same = getattr(mod, "same_update", None) or (lambda a, b: a == b)    # a reader's own comparison, if it has one
+        if (upd and last and not held and same(last.get("source_updated"), upd)
                 and last.get("version") == mod.VERSION and 0 <= _days(last.get("read_at"), ctx.read_at) < WHOLE_READ_DAYS):
             outcome = "unchanged"
         else:
             res = mod.read(ctx, probed)
+            # counted here, once a read: check_records leaves these addresses out, and counts nothing itself
+            left_out = sorted(str(r.get("operation_id")) for r in res.records
+                              if isinstance(r, dict) and po_box(r.get("address_as_written")))
+            if left_out:
+                res.notes = {**res.notes, ADDRESS_LEFT_OUT: len(left_out)}
             records = check_records(res.records)
             doc = _doc(sid, ctx, res, records, mod.VERSION)
             verdict = judge(last, held, len(records))
@@ -614,6 +635,8 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                 entry["dropped"], entry["notes"], entry["withheld_keys"] = res.dropped, res.notes, res.withheld
             this_read = {"rows_read": res.rows_read, "stated_count": res.stated_count, "count": len(records),
                          "dropped": res.dropped, "notes": res.notes, "withheld_keys": res.withheld}
+            if left_out:
+                this_read["addresses_left_out"] = left_out
     except ReadError as e:
         failure = {"at": ctx.read_at, "kind": e.kind, "text": error_detail(e)}
     except Exception:      # a reader's own fault: a fixed category, never the exception's text; the last good stays
@@ -653,6 +676,8 @@ def log_line(entry: dict) -> str:
                 parts.append(f"{k} " + ", ".join(f"{a} {b}" for a, b in sorted(r[k].items())))
         if r.get("withheld_keys"):
             parts.append("keys withheld (rows disagree) " + ", ".join(r["withheld_keys"]))
+        if r.get("addresses_left_out"):
+            parts.append(f"{ADDRESS_LEFT_OUT}: " + ", ".join(r["addresses_left_out"]))
     parts.append(f"last good {lg.get('count')} read {lg.get('read_at')}" if lg else "no last good read")
     parts.append(f"held {h['count']} read {h['read_at']}" if h else "nothing held")
     parts.append(f"failure {f['kind']}" if f else "no failure")

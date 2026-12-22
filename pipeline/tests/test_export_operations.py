@@ -26,7 +26,7 @@ FIX = Path(__file__).parent / "fixtures" / "operations"
 AT = "2026-12-22T07:41:00Z"
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 LIVE = {"operations": {"live_states": ["IA", "CA", "MT"]}}
-SOURCE_KEYS = {"source_id", "agency", "title", "data_date", "source_updated", "read_at", "probed_at", "last_good",
+SOURCE_KEYS = {"source_id", "agency", "title", "listed_as", "data_date", "source_updated", "read_at", "probed_at", "last_good",
                "held", "failure", "mapped", "mapped_reason"}
 REGISTRY = {"ia-dnr-afo": {"attribution": "Example Iowa Agency", "name": "Example Iowa list"},
             "ca-ciwqs-cafo": {"attribution": "Example California Agency", "name": "Example California list"},
@@ -153,7 +153,7 @@ def test_source_lines_from_the_registry_and_the_readers_index(tmp_path):
     result, out = run(tmp_path, fixture_records())
     src = read(out, "mt.json")["sources"][0]
     assert src == {"source_id": "mt-deq-cafo", "agency": "Example Montana Agency", "title": "Example Montana list",
-                   "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
+                   "listed_as": None, "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
                    "last_good": {"read_at": AT}, "held": None, "failure": None, "mapped": True, "mapped_reason": None}
 
 
@@ -163,7 +163,71 @@ def test_the_registry_files_name_each_source_when_none_is_passed(tmp_path):
         src = read(out, f"{st.lower()}.json")["sources"][0]
         import yaml
         row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
-        assert (src["agency"], src["title"]) == (row["attribution"], row["name"])
+        assert (src["agency"], src["title"], src["listed_as"]) == (row["attribution"], row["name"], row["listed_as"])
+        # in the index's source rows too, the same words
+        assert read(out, "index.json")[st]["sources"][0]["listed_as"] == row["listed_as"]
+
+
+# the agency's own term for an entry of each list, as its registry file gives it (lower case, singular, no article)
+LISTED_AS = {"ia-dnr-afo": "animal feeding operation", "ca-ciwqs-cafo": "confined animal facility",
+             "mt-deq-cafo": "concentrated animal feeding operation"}
+
+
+def test_each_registry_file_states_what_its_list_calls_an_entry():
+    import yaml
+    for sid, words in LISTED_AS.items():
+        row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
+        assert row["listed_as"] == words and OPS.listed_as(row, sid) == words
+
+
+def test_every_registry_file_that_gives_listed_as_gives_it_in_its_form():
+    import yaml
+    seen = 0
+    for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
+        row = yaml.safe_load(path.read_text())
+        if isinstance(row, dict) and "listed_as" in row:
+            seen += 1
+            assert OPS.listed_as(row, path.stem) == row["listed_as"]
+    assert seen >= len(LISTED_AS)
+
+
+@pytest.mark.parametrize("value", ["confined animal facility", "animal feeding operation", "feedlot"])
+def test_listed_as_is_carried_on_both_source_rows(tmp_path, value):
+    reg = {**REGISTRY, "ca-ciwqs-cafo": {**REGISTRY["ca-ciwqs-cafo"], "listed_as": value}}
+    result, out = run(tmp_path, fixture_records(), registry=reg)
+    assert read(out, "ca.json")["sources"][0]["listed_as"] == value
+    assert read(out, "index.json")["CA"]["sources"][0]["listed_as"] == value
+
+
+def test_a_source_file_without_listed_as_carries_none(tmp_path):
+    result, out = run(tmp_path, fixture_records())
+    assert read(out, "ca.json")["sources"][0]["listed_as"] is None
+    assert read(out, "index.json")["CA"]["sources"][0]["listed_as"] is None
+
+
+# every value outside the form: capitals, doubled or outer blanks, a hyphen or other mark, an article first or alone,
+# and each word a listing never carries
+BAD_LISTED_AS = ["Confined animal facility", "a confined animal facility", "the feedlot", "an operation", "a", "the",
+                 "confined  animal facility", " confined animal facility", "confined animal facility ", "the-feedlot",
+                 "confined-animal facility", "feedlot 2", "", 12, True, ["feedlot"],
+                 "polluter", "discharger", "polluting operation", "pollution source", "violation site", "violator",
+                 "release site", "spill site", "illegal feedlot", "unpermitted feedlot", "safe feedlot",
+                 "clean operation", "contaminated site", "uncontaminated site"]
+
+
+@pytest.mark.parametrize("value", BAD_LISTED_AS)
+def test_a_listed_as_outside_its_form_stops_the_export_naming_the_source_only(tmp_path, value):
+    reg = {**REGISTRY, "ca-ciwqs-cafo": {**REGISTRY["ca-ciwqs-cafo"], "listed_as": value}}
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, fixture_records(), registry=reg)
+    assert str(e.value) == "ca-ciwqs-cafo: the source file's listed_as is not in its form"
+    assert not (tmp_path / "out" / "operations").exists()        # nothing written: neither source row
+
+
+@pytest.mark.parametrize("value", BAD_LISTED_AS)
+def test_the_source_row_check_refuses_a_bad_listed_as_by_source_id(value):
+    with pytest.raises(ValueError, match="^ca-ciwqs-cafo: "):
+        OPS.listed_as({"listed_as": value}, "ca-ciwqs-cafo")
 
 
 # ------------------------------------------------------------------ drawn, by each rule
@@ -831,13 +895,29 @@ def test_free_text_in_a_time_field_is_published_nowhere(tmp_path):
 
 
 @pytest.mark.parametrize("value,published", [
-    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.305199"),     # CKAN's form (California)
+    ("2026-12-16T00:55:21.305199", "2026-12-16T00:55:21.305199"),     # a zone-less time kept from an earlier read
+    ("2026-12-16T00:55:21Z", "2026-12-16T00:55:21Z"),                 # a UTC time to the second
+    ("2026-12-16T00:55:21.305199Z", "2026-12-16T00:55:21.305199Z"),   # California's list time, whole, with its zone
+    ("2026-12-16T00:55:21.3Z", "2026-12-16T00:55:21.3Z"),
+    ("2026-12-16T00:55:21.Z", None), ("2026-12-16T00:55:21.3051991Z", None),
     ("2026-12-22T03:04:49Z", "2026-12-22T03:04:49Z"),                 # the pipeline's own form
     ("2026-12-22", "2026-12-22"),
     ("2026-02-30T00:00:00Z", None), ("2026-13-01", None), ("Dec. 22, 2026", None), ("", None), (20261222, None),
 ])
 def test_only_the_readers_time_forms_are_published(tmp_path, value, published):
     assert OPS.published_time(value) == published
+
+
+def test_californias_whole_list_time_is_published_and_read_as_utc(tmp_path):
+    whole = CA.updated("2026-12-16T00:55:21.305199")
+    sources = fixture_records()
+    sources["ca-ciwqs-cafo"] = ("CA", sources["ca-ciwqs-cafo"][1], whole)
+    result, out = run(tmp_path, sources)
+    for row in (read(out, "ca.json")["sources"][0], read(out, "index.json")["CA"]["sources"][0]):
+        assert row["source_updated"] == "2026-12-16T00:55:21.305199Z"
+        t = datetime.fromisoformat(row["source_updated"].replace("Z", "+00:00"))
+        assert t.utcoffset() == timedelta(0) and (t - timedelta(hours=8)).date().isoformat() == "2026-12-15"
+    assert {o["source_updated"] for o in read(out, "ca.json")["operations"]} == {"2026-12-16T00:55:21.305199Z"}
 
 
 @pytest.mark.parametrize("field", ["probed_at", "read_at"])

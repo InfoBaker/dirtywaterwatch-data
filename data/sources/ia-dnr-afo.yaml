@@ -28,6 +28,9 @@ description: "The Iowa Department of Natural Resources keeps a database of the s
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Iowa Department of Natural Resources"
+# listed_as: DNR's own term for an entry of the list: the layer's map service is named AnimalFeedingOperations and
+#   described as "Support data for the Animal Feeding Operation site selection" (MapServer?f=json, read 2026-12-22).
+listed_as: "animal feeding operation"
 enabled: true
 role: "permits"
 event_types: []

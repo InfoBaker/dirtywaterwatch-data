@@ -10,12 +10,25 @@ description: "The Montana Department of Environmental Quality keeps a map layer 
 #   the hourly refresh; nothing on the site reads it yet. editingInfo.lastEditDate is the change probe.
 # Measured 2026-12-22: 120 permits (permittype 'Concentrated Animal Feeding Operations'), 101 Effective, 19 Expired.
 #   A run is 3 requests and about 97 KB.
+# Type: the layer's siccode holds a Standard Industrial Classification code and DEQ's words for it ("0211  Beef
+#   Cattle Feedlots"); a record's type is DEQ's words, then the code: "Beef Cattle Feedlots (industry code 0211)".
+#   A code given without words takes DEQ's words for it, as the layer writes them beside each code (read 2026-12-22):
+#     0211 Beef Cattle Feedlots; 0212 Beef Cattle, Except Feedlots; 0213 Hogs; 0219 General Livestock;
+#     0241 Dairy Farms; 0251 Broiler, Fryer, And Roaster Chickens; 0252 Chicken Eggs; 0259 Poultry And Eggs;
+#     0272 Horses And Other Equines; 5154 Livestock
+#   and any other code alone reads "Industry code" and the code.
+# Dates: the layer's field aliases run their words together, so each date is labelled with the alias's words:
+#     effectivedate "Effective date"; expirationdate "Expiration date"; finaldeterminationissuancedate "Final
+#     determination issuance date"; lastinspectiondate "Last inspection date"
 # Left out of every record: the permittee and its contact's title; the address, city and ZIP code, because the layer's
 #   description and item information do not say whether they are the site's or the permittee's mailing address; the
 #   application's office fields (module docstring).
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Montana Department of Environmental Quality"
+# listed_as: DEQ's own term for an entry of the list: the permit type its layer gives every row read,
+#   "Concentrated Animal Feeding Operations" (permittype, read 2026-12-22).
+listed_as: "concentrated animal feeding operation"
 enabled: true
 role: "permits"
 event_types: []

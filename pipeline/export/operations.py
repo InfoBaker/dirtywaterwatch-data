@@ -40,8 +40,11 @@ out/operations/<st>.json  {state, sources, count, operations}
                            south-west corner ("n42.5_w096.5": latitude two digits, longitude three, one decimal
                            each); null with no point. A point outside its state's box keeps its own cell.
   sources     per source of the state: source_id; agency and title as the source's registry file
-              (data/sources/<source_id>.yaml attribution and name) gives them; data_date (the list's own data date
-              where the registry file declares one); source_updated (the source's own update time as the reader
+              (data/sources/<source_id>.yaml attribution and name) gives them; listed_as, the agency's own term for
+              an entry of its list as the registry file gives it (lower case, singular, no article: "animal feeding
+              operation", "confined animal facility"; null when the file gives none; any other form stops the
+              export, naming the source id: LISTED_AS, LISTED_AS_NEVER); data_date
+              (the list's own data date where the registry file declares one); source_updated (the source's own update time as the reader
               read it); read_at (the last whole read, whose records are listed) and last_good {read_at}; probed_at
               (the last time the change probe found the list unchanged); held {read_at} or null; failure {at, kind}
               or null (the latest run's, or the export's own word); mapped (false when the whole source is listed
@@ -81,12 +84,19 @@ VERSION_LENGTH = 12
 SWAP_FAILURE = "operations files could not be replaced whole"
 TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 # the forms the readers write a time in: the pipeline's UTC time (read_at, probed_at, failure times, ArcGIS edit dates),
-# CKAN's last_modified (California: "2026-12-16T00:55:21.305199") and a calendar date
+# a UTC time with its fraction of a second (California's CKAN last_modified, whole, with its zone), a zone-less time
+# (a read kept from before California's reader wrote the zone) and a calendar date
 TIME_FORMS = ((re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"), "%Y-%m-%dT%H:%M:%SZ"),
+              (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}Z"), "%Y-%m-%dT%H:%M:%S.%fZ"),
               (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}"), "%Y-%m-%dT%H:%M:%S.%f"),
               (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"), "%Y-%m-%dT%H:%M:%S"),
               (re.compile(r"\d{4}-\d{2}-\d{2}"), "%Y-%m-%d"))
 SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
+# a registry file's listed_as: lower-case words (letters only), single-spaced, with no article first
+LISTED_AS = re.compile(r"(?!(?:a|an|the)(?: |$))[a-z]+(?: [a-z]+)*")
+# words a listing never carries: a list's entry is named by the agency's own term, never by a charge or a verdict
+LISTED_AS_NEVER = frozenset({"discharger", "polluter", "polluting", "pollution", "violation", "violator", "release",
+                             "spill", "illegal", "unpermitted", "safe", "clean", "contaminated", "uncontaminated"})
 
 
 def live_states(rules: dict | None) -> list[str]:
@@ -251,6 +261,17 @@ def _text(v) -> str | None:
     return v.strip() or None if isinstance(v, str) else None
 
 
+def listed_as(reg: dict, sid: str) -> str | None:
+    """The registry file's listed_as; None when the file gives none. A value outside the form of LISTED_AS, or with a
+    word of LISTED_AS_NEVER, stops the export: the message names the source id, never the value."""
+    v = reg.get("listed_as")
+    if v is None:
+        return None
+    if not (isinstance(v, str) and LISTED_AS.fullmatch(v) and not LISTED_AS_NEVER.intersection(v.split(" "))):
+        raise ValueError(f"{sid}: the source file's listed_as is not in its form")
+    return v
+
+
 def lists_only_current(reg: dict) -> bool:
     """True only when the source's registry file says lists_only_current: true (a list of current permits alone, so
     an operation with no status is current)."""
@@ -287,6 +308,7 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
         "source_id": sid,
         "agency": _text(reg.get("attribution")),
         "title": _text(reg.get("name")),
+        "listed_as": listed_as(reg, sid),
         "data_date": data_date.isoformat() if data_date else None,
         "source_updated": updated,
         "read_at": read_at,

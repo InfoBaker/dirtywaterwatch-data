@@ -12,6 +12,11 @@ The record
                       field (or the source's own blank marker, named by the reader) is null
   address_basis       "location" when the source labels the address as the operation's own place, "not_stated" when
                       it does not say whose address it is; null with no address
+                      An address that receives mail only (a post office box or drawer, a private mailbox, a lock
+                      box, a route box, general delivery) is never an operation's place (po_box): every reader's
+                      records pass through without_po_box where records are checked (operations.base.check_records),
+                      which leaves such an address and its address_basis null and keeps the town and county; the
+                      check refuses one. Each read counts the addresses left out (operations.base.run_source).
   lat, lon            the source's point, both or neither, numbers as the source gives them
   point_basis         what the point marks, from the source's own field or documentation (POINT_BASIS)
   point_words         the source's own words for the reference point, as written (null when it has none)
@@ -28,7 +33,9 @@ The record
   permits             [{"number", "kind_as_written", "status_as_written", "dates_as_written", ...}] (PERMIT_KEYS)
   status_as_written, dates_as_written ({the source's own label: the date as written, or as a UTC date for a service
                       that gives epoch milliseconds})
-  receiving_water_as_written, record_url, link_ids ({name: id or [ids]}), source_updated, read_at
+  receiving_water_as_written, record_url (the agency's own page for the operation: an http or https address only),
+                      link_ids ({name: id or [ids]}), source_updated (with its zone when the source gives a time),
+                      read_at
   norm                {"family", "status", "class_as_listed"}: for filtering only (FAMILIES, STATUSES)
   key_basis           only for a source whose key is not a field of its own (none of the first readers)
 
@@ -40,6 +47,7 @@ from __future__ import annotations
 
 import math
 import re
+from urllib.parse import urlsplit
 
 POINT_BASIS = ("site", "entrance", "feature", "address_match", "section", "epa_facility", "not_stated", "none")
 FAMILIES = ("cattle", "swine", "poultry", "other", "mixed", "not_stated")
@@ -79,6 +87,65 @@ PHONE = re.compile(r"(?<![\dA-Za-z+])(?:\+?1[\s./-]*)?(?:\(\s*\d{3}\s*\)[\s./-]*
 TIME_KEYS = ("read_at", "source_updated")     # times the pipeline writes; every other string is checked, ids included
 SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
 READ_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+
+
+# An address that receives mail only. Anywhere in the text: a post office box ("P.O. Box 12", "PO BOX 12", "P O Box
+# 12", "POBox12", "PO Bx 12", "Post Office Box 12", "Post Office Bx 12", "POB 12"), a post office drawer or a drawer
+# with its number or letter ("Post Office Drawer 5", "PO Drawer 5", "Drawer 5", "Drawer A"), a private mailbox ("PMB
+# 12", "PMB A12", "Private Mailbox 12"), a lock box ("Lock Box 5", "Lockbox 5") or general delivery (not a road named
+# "General Delivery Rd"). Opening the text: "Box 12" or "Bx 12", after a rural route, a highway
+# contract or a star route or not ("RR 2 Box 12", "R.R. 2 - Box 12", "Rural Route 2 Box 12", "Route 2 Box 12", "Rt 3
+# Box 7", "RFD 2, Box 12", "HC 61 Box 5", "HCR 61 Box 5", "Highway Contract 61 Box 5", "Star Route 2 Box 5"). A street
+# whose name holds one of these words ("12 Boxelder Rd", "Box Canyon Rd", "Box Elder Rd", "12 Boxwood", "Boxcar Ln",
+# "Box Butte Ave", "5 Post Office Rd", "12 Drawbridge Rd", "Lockwood Dr", "1200 Example Avenue Box 3") is a place and
+# is kept.
+# A box's, drawer's or mailbox's own number: digits, or a letter alone or before digits ("12", "12A", "A", "A12"); a
+# word that goes on ("Drawer Ln", "Box Elder") is a street's name. General delivery is mail-only unless a street word
+# follows it ("General Delivery Rd" is a road).
+_ID = r"(?:\d|[A-Z](?:\d|\b))"
+_STREET = r"(?:Rd|Road|St|Street|Ave|Avenue|Ln|Lane|Dr|Drive|Blvd|Boulevard|Way|Ct|Court|Hwy|Highway|Pkwy|Parkway|Pl|Place|Trl|Trail|Cir|Circle|Ter|Terrace)"
+PO_BOX = re.compile(
+    r"\b(?:P\.?\s*O\.?\s*(?:B(?:o?x(?![a-z])|\.?\s*#?\s*\d)|Drawer(?![a-z]))"
+    r"|Post\s+Office\s+(?:Bo?x|Drawer)(?![a-z])"
+    r"|Drawer\s*#?\s*" + _ID +
+    r"|P\.?\s*M\.?\s*B\.?\s*#?\s*" + _ID + r"|Private\s+Mail\s*box(?![a-z])"
+    r"|Lock\s*Box\s*#?\s*" + _ID +
+    r"|General\s+Delivery(?![a-z])(?!\s+" + _STREET + r"\b))", re.I)
+ROUTE_BOX = re.compile(
+    r"\s*(?:(?:R\.?\s*R\.?|Rural\s+Route|Route|Rte\.?|Rt\.?|R\.?\s*F\.?\s*D\.?|H\.?\s*C\.?\s*R?\.?"
+    r"|Highway\s+Contract(?:\s+Route)?|Star\s+Route)\s*#?\s*\d+\s*[-,]?\s*)?"
+    r"Bo?x\s*#?\s*" + _ID, re.I)
+
+
+def po_box(text) -> bool:
+    """True when an address's text receives mail only: a post office box or drawer, a private mailbox, a lock box, a
+    route or highway contract box, general delivery (PO_BOX, ROUTE_BOX)."""
+    return isinstance(text, str) and bool(PO_BOX.search(text) or ROUTE_BOX.match(text))
+
+
+def without_po_box(rec: dict) -> dict:
+    """The record with an address that is a post office box left out (no address, no address_basis); the town and
+    county stay. Changed in place and returned."""
+    if isinstance(rec, dict) and po_box(rec.get("address_as_written")):
+        rec["address_as_written"] = None
+        rec["address_basis"] = None
+    return rec
+
+
+def web_address(v) -> bool:
+    """True for an http or https address with a host and no blank."""
+    if not isinstance(v, str) or any(c.isspace() for c in v):
+        return False
+    try:
+        parts = urlsplit(v)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:                       # an address the parser cannot read ("http://[::1")
+        return False
+
+
+def composed(text: str) -> str:
+    """A label a reader composes, its inner white space made single blanks. Never for a source's own text."""
+    return " ".join(text.split())
 
 
 class OperationError(ValueError):
@@ -170,6 +237,10 @@ def check_operation(rec) -> None:
             bad(f"{k} is blank or keeps trailing blanks")
     if rec["address_basis"] not in ((None,) if rec["address_as_written"] is None else ADDRESS_BASIS):
         bad("address_basis is not one of its values")
+    if po_box(rec["address_as_written"]):
+        bad("address_as_written is a post office box")
+    if rec["record_url"] is not None and not web_address(rec["record_url"]):
+        bad("record_url is not an http or https address")
     lat, lon = rec["lat"], rec["lon"]
     if (lat is None) != (lon is None):
         bad("lat and lon: one without the other")

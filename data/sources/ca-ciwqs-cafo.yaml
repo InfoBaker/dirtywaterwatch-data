@@ -14,6 +14,17 @@ description: "The State Water Resources Control Board publishes a weekly export 
 #   with a point); 52 measures name no facility and are left out. A run is 3 requests and about 2.7 MB.
 # Field meanings from the dataset's "Wastewater Facilities Permits & Orders Data Dictionary". Left out of every
 #   record: the operator's name and type, fee and program codes, staff titles and notes (module docstring).
+# Times: CKAN writes last_modified without a zone; it is UTC (data.ca.gov's own search finds the package by its
+#   zone-less metadata_modified read as UTC, with Z, and not read as Pacific time; read 2026-12-22), so the reader
+#   writes it whole, with its fraction of a second and its zone: "2026-12-16T00:55:21.305199Z".
+# The agency's page for a facility: the Water Boards' public CIWQS "Facility At-A-Glance" report, opened by the
+#   facility's place id, which is the list's facility_id:
+#   https://ciwqs.waterboards.ca.gov/ciwqs/readOnly/CiwqsReportServlet?inCommand=drilldown&reportName=facilityAtAGlance&placeID=<facility_id>
+#   The report is linked, with no sign-in, from https://www.waterboards.ca.gov/ciwqs/publicreports.html (read
+#   2026-12-22), and the facility names in CIWQS reports open it by this address form.
+# Status: the list gives a status per measure (Active or Historical) and none for the facility, so a record carries
+#   each measure's status as written and no facility status of its own; a facility with an Active measure is counted
+#   as current.
 # Animals: each measure's cafo_subtype as written, with its cafo_population labelled "Population", the column's
 #   heading read as words. The CAFO columns are not in the data dictionary, and the resource's data store labels
 #   each column with its own name (data.ca.gov/api/3/action/datastore_search?resource_id=
@@ -21,6 +32,10 @@ description: "The State Water Resources Control Board publishes a weekly export 
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "California State Water Resources Control Board"
+# listed_as: the Water Boards' own term for an entry of the list, from the resource's title "Confined Animal
+#   Facilities Regulated by the Water Boards" (data.ca.gov package_show, read 2026-12-22). The list holds fish
+#   hatcheries and a campus facility beside dairies and feedlots.
+listed_as: "confined animal facility"
 enabled: true
 role: "permits"
 event_types: []
