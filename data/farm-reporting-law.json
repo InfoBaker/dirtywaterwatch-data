@@ -308,7 +308,9 @@
     "published_text": "The department posts its pollution reports as a public map layer.",
     "barrier": "partial",
     "barrier_text": "The map layer of pollution reports is open to the public with no sign-in.",
-    "read_by_site": [],
+    "read_by_site": [
+      "va-deq-prep-manure"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
@@ -420,11 +422,13 @@
     "duty_cite": "MIG010000 Part I.C.1, II.C.6-7",
     "public_notice": "local_officials",
     "public_notice_text": "The local clerk and the county health department must be notified within 24 hours.",
-    "published": "none",
-    "published_text": "A search of the sites of the Michigan Department of Environment, Great Lakes, and Energy found no posted list of release reports.",
+    "published": "complaints_only",
+    "published_text": "The Michigan Department of Environment, Great Lakes, and Energy posts a file of the calls to its Pollution Emergency Alerting System hotline since 1987. The department replaces the file irregularly, so its newest calls can be some months old.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report that is not posted online can be requested under the state's Freedom of Information Act. The request must be in writing and describe the records in enough detail for the department to identify and locate them.",
-    "read_by_site": [],
+    "read_by_site": [
+      "mi-egle-peas-farm"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
@@ -438,6 +442,10 @@
       {
         "title": "Michigan EGLE Freedom of Information Act requests",
         "url": "https://www.michigan.gov/egle/contact/foia"
+      },
+      {
+        "title": "Michigan EGLE spills and release reporting questions: historical PEAS data",
+        "url": "https://www.michigan.gov/egle/faqs/environmental-assistance/spills-and-release-reporting"
       }
     ],
     "verified": true,
@@ -508,7 +516,9 @@
     "published_text": "The Illinois Emergency Management Agency posts its hazardous materials incident reports with a search and a full CSV download.",
     "barrier": "fields_withheld",
     "barrier_text": "Some contact fields are redacted in the posted reports.",
-    "read_by_site": [],
+    "read_by_site": [
+      "il-iema-hazmat-farm"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
@@ -1113,8 +1123,10 @@
     "published": "dated_rows",
     "published_text": "The department posts spill spreadsheets covering periods before and after Dec. 3, 2010.",
     "barrier": "partial",
-    "barrier_text": "The spreadsheets are open to the public with no sign-in. On Dec. 21, 2026, the current spreadsheet ran to Oct. 1, 2026.",
-    "read_by_site": [],
+    "barrier_text": "The spreadsheets are open to the public with no sign-in. On Dec. 21, 2026, the current spreadsheet ran to Sept. 30, 2026.",
+    "read_by_site": [
+      "in-idem-spills-farm"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {

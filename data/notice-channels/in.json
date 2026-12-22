@@ -5666,6 +5666,32 @@
   },
   {
    "state": "IN",
+   "operator_id": null,
+   "agency": "Indiana Department of Environmental Management",
+   "permit": null,
+   "checked": "2026-12-21",
+   "id": "in-idem-spill-log",
+   "name": "Indiana Department of Environmental Management (spill log)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://www.in.gov/idem/cleanups/investigation-and-cleanup-programs/emergency-response/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "in-idem-spills-farm",
+   "publishes": "documents",
+   "noun": "Spill log",
+   "note": "IDEM posts its spill log as two Excel files: one from Dec. 3, 2010, which it replaces from time to time (29,214 rows to Sept. 30, 2026, posted Nov. 2, 2026), and one with the earlier years. Each row is a report to IDEM's 24-hour spill line, or a complaint or referral it logged. We read both files once a day by their Last-Modified dates and publish each incident since 2000 whose material names manure or another livestock waste as a farm waste release.",
+   "sources": [
+    "in-idem-spills-farm"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "IN",
    "operator_id": "in-in0020215",
    "agency": null,
    "permit": "IN0020215",

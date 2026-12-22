@@ -30,7 +30,10 @@
 #                  the PDFs); month-precision totals, no request.
 #                  Virginia: va_alexrenew_cso (status layer snapshot state machine: poll every 15
 #                  minutes), va_deq_prep (DEQ PReP sewage reports, last 30 days; `--backfill` from
-#                  2025-01-01), va_richmond_cso (Richmond monthly workbooks; `--backfill` from
+#                  2025-01-01), va_deq_prep_manure (DEQ PReP reports that name manure: farm waste releases, one record
+#                  per report; the PReP table's count and rows each run, 2 requests; after va_deq_prep, whose events
+#                  file marks its sewage-related duplicates; state data/build/va-deq-prep-manure-state.json),
+#                  va_richmond_cso (Richmond monthly workbooks; `--backfill` from
 #                  January 2025), va_vdh_advisories (VDH issued/lifted releases; `--backfill` pages
 #                  back to 2025); va_waters is a helper ("not a feed"; `python -m ingest.va_waters`
 #                  re-extracts waters-va.json and the VA rows of waters-mid-atlantic.csv)
@@ -56,7 +59,10 @@
 #                  reports that started in the last 60 days; `--backfill [--from YEAR]` once, default from 2001,
 #                  resumable, about 18 minutes for 2001-2026) and mi_egle_beaches (EGLE MiEnviro's beach export:
 #                  every closure and contamination advisory since 1994 with EGLE's reason, one CSV a run; the beach
-#                  list at most once a day)
+#                  list at most once a day) and mi_egle_peas_farm (the PEAS hotline's call log, the calls about manure
+#                  or other livestock waste since 2000: farm waste complaints; the workbook's Last-Modified once a
+#                  day, the workbook when it changes; event mi-egle-peas-farm; state
+#                  data/build/mi-egle-peas-farm-state.json)
 #                  Washington: wa_ecology_spills (Ecology's sewage spill list, RCW 90.48.636: the whole layer every
 #                  run, every report since mid-2026, so no backfill) and the generic snapshot block
 #                  wa-kc-cso-status-csv (King County / Seattle CSO status file, events dated to the poll); EPA's
@@ -78,7 +84,10 @@
 #                  Illinois: echo_sewer_overflow_events (EPA's overflow tables, IL permits: the statewide record),
 #                  il_mwrd_possible_cso (MWRD's daily-reset map of possible CSO events, polled), il_mwrd_lake_reversals
 #                  (MWRD's table of reversals to Lake Michigan since 1985; needs pdftotext), il_idph_beachguard (IDPH's
-#                  list of beach advisories in effect and each listed beach's page); il_mwrd is a helper
+#                  list of beach advisories in effect and each listed beach's page) and il_iema_hazmat (IEMA's hazardous
+#                  materials incident reports of manure and other livestock waste: farm waste releases; the weekly CSV's
+#                  Last-Modified once a day, the file when it changes; event il-iema-hazmat-farm; state
+#                  data/build/il-iema-hazmat-farm-state.json); il_mwrd is a helper
 #                  Arizona: echo_sewer_overflow_events (EPA's overflow tables, AZ permits: the statewide record of
 #                  AZPDES overflows and bypasses, with ADEQ's waterbody identifiers named from
 #                  data/reference/az-adeq-wbids.json; scripts/az_adeq_wbids.py refreshes that file by hand)
@@ -224,7 +233,10 @@
 #                  ArcGIS block in-idem-cyanobacteria (IDEM's beach samples with IDEM's advisory level; ingest/
 #                  in_transforms.py); IDEM's outfall layer is data/outfalls-in.json (scripts/build_in_outfalls.py)
 #                  in_evansville_releases (EWSU SSO/CSSR history: source IDs, gallons, cause, minute start/end,
-#                  affected water; Central time, full history checked against yearly windows; CSO status separate).
+#                  affected water; Central time, full history checked against yearly windows; CSO status separate),
+#                  in_idem_spills (IDEM's two spill log workbooks, the rows naming manure or livestock waste: farm
+#                  waste releases; each workbook's Last-Modified once a day, a workbook when it changes; event
+#                  in-idem-spills-farm; state data/build/in-idem-spills-farm-state.json).
 #                  West Virginia: wv_echo_cso_monthly (EPA's monthly DMRs at combined sewer outlets: two permits report flow
 #                  at an outlet; month precision; a weekly cache in data/build) and wv_dep_hab_advisories (DEP's algal bloom
 #                  advisory map, three layers, poll-dated); outlets from DEP's layer (data/outfalls-wv.json, built by hand with

@@ -1,0 +1,32 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "in-idem-spills-farm"
+name: "Indiana Department of Environmental Management spill log: manure and livestock waste"
+url: "https://www.in.gov/dA/b72485673a/er_spills_report.xlsx?language_id=1"
+homepage: "https://www.in.gov/idem/cleanups/investigation-and-cleanup-programs/emergency-response/"
+kind: "xlsx"
+level: "state"
+# Read by ingest/in_idem_spills.py: IDEM's two spill log workbooks, er_spills_report.xlsx (reported from 2010-12-03,
+#   15 columns) and er_spills_report_old.xlsx (to 2010-12-03, 21 columns; read for incidents from 2000-01-01), each
+#   found by its header and read row by row. Kept are the rows whose material names manure or an animal's waste
+#   (Manure, Swine Waste, Hog Waste, Animal Waste, Dairy Waste and the like); odour and burning calls and dog manure are
+#   left out. One record per incident number; the log's repeated rows (a second receiving water, a later report) stay
+#   with it.
+# Measured 2026-12-21 (Last-Modified 2026-11-02 21:06 GMT, 2,643,929 bytes, 29,214 rows; and 2026-04-29 20:34 GMT,
+#   8,152,120 bytes, 69,374 rows): 422 incidents from the current file and 717 from the old (2000 to 2010), 1,139
+#   records; per year 2023 15, 2024 17, 2025 16, 2026 16 (to Sept. 28; complaints 11, 9, 12, 7). Spill Type marks a
+#   complaint or referral ("Emergency Response-Other", "Other"); a named Receiving Water on 436 records, "None" on 101.
+#   Times are Excel day numbers with no zone: read as Indiana's clock by county. No point, no operation, no narrative,
+#   no end.
+# Cost: one HEAD request for each workbook once a day (2), a workbook when its Last-Modified changes (one GET each).
+cadence: "each file's date once a day (two requests) and a file when the department posts a new one"
+license: "none stated (public records)"
+attribution: "Indiana Department of Environmental Management, spill log"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["IN"]
+access: ["xlsx"]
+access_detail: "The Indiana Department of Environmental Management posts its spill log as two Excel files, with no sign-in: one from Dec. 3, 2010, which the department replaces from time to time, and one with the earlier years. Each row is a report to the department's 24-hour spill line, or a complaint or referral the department logged, with the incident and report times, the place, the material, the amount and the receiving water. We publish the reports whose material names manure or another livestock waste, from 2000. The log names no farm and gives no cause, map point or end. A receiving water in the log is the water the report names (not a finding that the waste reached it)."
+machine_readable: true
+legal_basis: "327 IAC 2-6.1 and 327 IAC 19-13-4 (a reportable spill, or manure that reaches the waters of the state, is reported to the department within two hours)"
+checked: "2026-12-21"

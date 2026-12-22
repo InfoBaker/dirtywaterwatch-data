@@ -172,13 +172,14 @@
    "monitored": false,
    "unmonitored_reason": "feed_ingested",
    "publishes": "notices",
-   "note": "DEQ Pollution Response Program (PReP) reports, search page and API. Voluntary publication: overflows are reported to DEQ within 24 hours (Va. Code § 62.1-44.5 B; 9VAC25-31-190 L 6-7); routine permitted CSOs are not in PReP. Covers every operator in the state. (research/va/report.md §2)",
+   "note": "DEQ Pollution Response Program (PReP) reports, search page and API. Voluntary publication: overflows are reported to DEQ within 24 hours (Va. Code § 62.1-44.5 B; 9VAC25-31-190 L 6-7); routine permitted CSOs are not in PReP. Covers every operator in the state. (research/va/report.md §2) We also publish each report that names manure as a farm waste release. Reports that name manure only as an odor or as burning are left out.",
    "checked": "2026-11-03",
    "feed_source_id": "va-deq-prep",
    "noun": "Pollution Response Program reports",
    "sources": [
     "va-deq-prep-api",
-    "va-deq-prep-search-page"
+    "va-deq-prep-search-page",
+    "va-deq-prep-manure"
    ],
    "barrier": null
   },

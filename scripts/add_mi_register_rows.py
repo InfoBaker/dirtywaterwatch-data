@@ -46,6 +46,8 @@ LIST_PAGE = "https://mienviro.michigan.gov/ncore/external/overflow/list"
 LIST_SERVICE = "https://mienviro.michigan.gov/ncore/ss/ssolist"
 FEED = "mi-egle-mienviro-cso-sso-list"
 LAW = "mi-law-mcl-324-3112a"
+PEAS_FEED = "mi-egle-peas-farm"
+PEAS_PAGE = "https://www.michigan.gov/egle/faqs/environmental-assistance/spills-and-release-reporting"
 Q1 = ('MCL 324.3112a(1): "the person responsible for the sewer system shall immediately, but not more than 24 hours after '
       'the discharge begins, notify the department; local health departments ...; a daily newspaper of general '
       'circulation in the county or counties in which a municipality notified pursuant to subsection (4) is located; and '
@@ -87,6 +89,18 @@ AGENCY = [
               "statement. No e-mail alert for overflows exists. Covers every operator in the state. "
               "(research/mi/report.md §2.2)"),
      "sources": [FEED, LAW]},
+    {"id": "mi-egle-peas-hotline-log", "agency": "Michigan Department of Environment, Great Lakes, and Energy",
+     "name": "Michigan EGLE (Pollution Emergency Alerting System call log)", "channel_kind": "state_alert_page",
+     "urls": [PEAS_PAGE], "method": "html", "legal_basis": None, "basis_kind": "voluntary",
+     "monitored": False, "unmonitored_reason": "feed_ingested", "feed_source_id": PEAS_FEED, "publishes": "documents",
+     "noun": "Hotline call log", "checked": "2026-12-21",
+     "note": ("EGLE posts the calls logged by its Pollution Emergency Alerting System hotline since 1987 as one "
+              "workbook and replaces it irregularly; the file of Sept. 23, 2026, holds 73,091 rows, the newest of "
+              "Sept. 22, 2026. Anyone may call the hotline. Each row is a call as the dispatcher logged it: the call's "
+              "date and time, when the caller said the release occurred, the place, the material and the water named, "
+              "with no finding by EGLE. We read the file's date once a day and publish each call since 2000 about "
+              "manure or other livestock waste as a farm waste complaint."),
+     "sources": [PEAS_FEED]},
     {"id": "mi-egle-sewage-discharge-program", "agency": "Michigan Department of Environment, Great Lakes, and Energy",
      "name": "Michigan EGLE (SSO, CSO and RTB program page)", "channel_kind": "state_alert_page",
      "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
