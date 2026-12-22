@@ -356,7 +356,7 @@ def test_a_saved_incident_the_rule_no_longer_keeps_is_withdrawn(tmp_path):
     st["incidents"]["H-2026-1035"] = {"number": "H-2026-1035", "rows": rows, "first_seen_at": AT, "last_in_file_at": AT}
     st["file"]["checked_at"] = AT              # the next run is not due: it builds the records from state
     (tmp_path / "state.json").write_text(json.dumps(st))
-    code, out = run(tmp_path, file=None, at="2026-12-22T02:00:00Z")      # not due: from state
+    code, out = run(tmp_path, "--no-pages", file=None, at="2026-12-22T02:00:00Z")      # not due: from state
     assert "H-2026-1035" in out["meta"]["withdrawn"] and "H-2026-1035" not in {r["source_record_id"] for r in out["records"]}
     code, out = run(tmp_path, at="2026-12-29T01:00:00Z")
     assert "H-2026-1035" not in json.loads((tmp_path / "state.json").read_text())["incidents"]
@@ -412,17 +412,17 @@ def _no_pause(monkeypatch):
 
 def test_a_run_asks_once_a_day_and_downloads_only_a_new_posting(tmp_path):
     srv = Server(SAMPLE.read_bytes())
-    code, out = run(tmp_path, file=None, session=srv)
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv)
     assert srv.calls == ["HEAD", "GET"] and out["ok"] is True and out["meta"]["requests"] == 2
     assert out["meta"]["bytes"] == len(srv.body) and out["count"] == len(KEPT)
     srv.calls.clear()
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T02:00:00Z")     # an hour on: no request
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-22T02:00:00Z")     # an hour on: no request
     assert srv.calls == [] and out["meta"]["requests"] == 0 and out["ok"] is True
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T21:00:00Z")     # a day on, unchanged
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-22T21:00:00Z")     # a day on, unchanged
     assert srv.calls == ["HEAD"] and out["meta"]["requests"] == 1
     srv.calls.clear()
     srv.lm = "Mon, 28 Dec 2026 09:29:28 GMT"
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-28T21:00:00Z")     # the weekly posting
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-28T21:00:00Z")     # the weekly posting
     assert srv.calls == ["HEAD", "GET"] and out["ok"] is True
     assert json.loads((tmp_path / "state.json").read_text())["file"]["last_modified"] == "2026-12-28T09:29:28Z"
     assert not list(Path(M.tempfile.gettempdir()).glob("il-iema-*.csv.*"))
@@ -430,28 +430,28 @@ def test_a_run_asks_once_a_day_and_downloads_only_a_new_posting(tmp_path):
 
 def test_a_failed_check_or_download_keeps_the_records_and_waits_a_day(tmp_path):
     srv = Server(SAMPLE.read_bytes())
-    run(tmp_path, file=None, session=srv)
+    run(tmp_path, "--no-pages", file=None, session=srv)
     srv.calls.clear()
     srv.fail = "head"
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T21:00:00Z")
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-22T21:00:00Z")
     assert srv.calls == ["HEAD"] and out["ok"] is False and out["count"] == len(KEPT) and code == 0
     srv.calls.clear()
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T22:00:00Z")
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-22T22:00:00Z")
     assert srv.calls == [] and out["ok"] is False and "the check of" in out["error"]
     srv.fail, srv.lm, srv.length = None, "Mon, 28 Dec 2026 09:29:28 GMT", len(srv.body) + 100
-    code, out = run(tmp_path, file=None, session=srv, at="2026-12-28T21:00:00Z")    # a body short of its length
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv, at="2026-12-28T21:00:00Z")    # a body short of its length
     assert srv.calls == ["HEAD", "GET"] and out["ok"] is False and out["count"] == len(KEPT)
     assert json.loads((tmp_path / "state.json").read_text())["file"]["last_modified"] == "2026-12-21T09:29:28Z"
 
 
 def test_the_size_limit_the_redirect_and_the_request_budget(tmp_path, monkeypatch):
     srv = Server(SAMPLE.read_bytes(), length=M.MAX_BYTES + 1)
-    code, out = run(tmp_path, file=None, session=srv)
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv)
     assert code == 1 and out["ok"] is False and srv.answer.read == 0
     monkeypatch.setattr(M, "MAX_BYTES", 1000)
     (tmp_path / "x").mkdir()
     srv2 = Server(SAMPLE.read_bytes())
-    code, out = run(tmp_path / "x", file=None, session=srv2)
+    code, out = run(tmp_path / "x", "--no-pages", file=None, session=srv2)
     assert out["ok"] is False and "limit" in out["error"]
 
     class Moved(Server):
@@ -460,9 +460,9 @@ def test_the_size_limit_the_redirect_and_the_request_budget(tmp_path, monkeypatc
             return Answer(status=302, headers={"Location": "https://example.org/login"}, redirect=True)
     (tmp_path / "y").mkdir()
     srv3 = Moved(b"")
-    code, out = run(tmp_path / "y", file=None, session=srv3)
+    code, out = run(tmp_path / "y", "--no-pages", file=None, session=srv3)
     assert srv3.calls == ["HEAD"] and out["ok"] is False and code == 1
-    c = M.Requests(M.MAX_REQUESTS)
+    c = M.Requests(2)
     M.head_file(c, srv2)
     M.head_file(c, srv2)
     with pytest.raises(ValueError):
@@ -586,7 +586,7 @@ def test_noon_and_twelve_hour_clocks(text, want):
 
 def test_a_last_modified_the_reader_cannot_read_is_a_failed_check_and_never_printed(tmp_path, capsys):
     srv = Server(SAMPLE.read_bytes(), lm="HEADER_SENTINEL")
-    code, out = run(tmp_path, file=None, session=srv)
+    code, out = run(tmp_path, "--no-pages", file=None, session=srv)
     assert srv.calls == ["HEAD"] and out["ok"] is False
     assert "HEADER_SENTINEL" not in json.dumps(out) and "HEADER_SENTINEL" not in capsys.readouterr().out
     assert "HEADER_SENTINEL" not in (tmp_path / "state.json").read_text()
@@ -676,3 +676,144 @@ def test_the_override_and_the_exclusion_read_the_waste_and_the_area():
                                       "Runoff from a cattle feedlot with no cattle in the yard"])
 def test_a_number_sign_and_a_negation_of_another_part_keep_the_waste(material):
     assert M.line_kind(material) == "livestock"
+
+
+# ---------------------------------------------------------------- the incident pages (the point)
+
+def _page(num: str) -> str:
+    return (FIX / f"detail-{num}.html").read_text()
+
+
+def test_the_incident_page_gives_its_point_as_written():
+    """H-2026-0994: the site said "Location: not given in the report."; IEMA's own page gives Latitude 41.15211 and
+    Longutude -90.21056."""
+    got = M.detail_point(_page("H-2026-0994"), "H-2026-0994")
+    assert got == {"lat": 41.15211, "lon": -90.21056, "as_written": {"Latitude": "41.15211", "Longutude": "-90.21056"}}
+    assert M.detail_point(_page("H-2026-0980"), "H-2026-0980")["as_written"] == {"Latitude": "41.07695",
+                                                                                 "Longutude": "-89.92553"}
+    with pytest.raises(ValueError):
+        M.detail_point(_page("H-2026-0994"), "H-2026-0980")                  # not the incident asked for
+    zero = _page("H-2026-0994").replace(">41.15211<", ">0<").replace(">-90.21056<", ">0<")
+    assert M.detail_point(zero, "H-2026-0994") == {}
+    blank = _page("H-2026-0994").replace(">41.15211<", "><")
+    assert M.detail_point(blank, "H-2026-0994") == {}
+    away = _page("H-2026-0994").replace(">41.15211<", ">47.6<")              # outside Illinois
+    assert M.detail_point(away, "H-2026-0994") == {}
+
+
+class Pages(Server):
+    """IEMA's server with its incident pages: H-2026-0994's page as served, every other page with no point."""
+
+    def get(self, url, **kw):
+        if url.startswith(M.DETAIL_URL.split("{")[0]):
+            assert kw["allow_redirects"] is False
+            num = url.rsplit("=", 1)[1].replace("%20", " ")
+            self.calls.append(f"PAGE {num}")
+            body = _page("H-2026-0994") if num == "H-2026-0994" else (
+                _page("H-2026-0994").replace("H-2026-0994", num).replace(">41.15211<", "><")
+                .replace(">-90.21056<", "><"))
+            return Answer(body=body.encode())
+        return super().get(url, **kw)
+
+
+def test_a_run_reads_the_newest_incident_pages_within_its_budget_and_carries_the_point(tmp_path):
+    srv = Pages(SAMPLE.read_bytes())
+    code, out = run(tmp_path, file=None, session=srv)
+    pages = [c for c in srv.calls if c.startswith("PAGE")]
+    assert srv.calls[:2] == ["HEAD", "GET"] and len(pages) == M.DETAIL_BUDGET
+    assert out["meta"]["requests"] == 2 + M.DETAIL_BUDGET <= M.MAX_REQUESTS
+    assert pages[0] == "PAGE H-2026-0994"                                   # newest report first
+    r = {x["source_record_id"]: x for x in out["records"]}["H-2026-0994"]
+    assert (r["lat"], r["lon"], r["coord_source"]) == (41.15211, -90.21056, "source")
+    assert r["raw"]["point_as_written"] == {"Latitude": "41.15211", "Longutude": "-90.21056"}
+    assert "Latitude 41.15211 and Longutude -90.21056" in r["raw"]["point_basis"]
+    other = {x["source_record_id"]: x for x in out["records"]}["H-2026-0984"]
+    assert other["lat"] is None and "gives none either" in other["raw"]["point_basis"]
+    # the next run reads the next pages, never one already read, and the point stays
+    srv.calls.clear()
+    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T02:00:00Z")
+    again = [c for c in srv.calls if c.startswith("PAGE")]
+    assert srv.calls == again and len(again) == min(M.DETAIL_BUDGET, len(KEPT) - M.DETAIL_BUDGET)
+    assert not set(again) & set(pages)
+    r = {x["source_record_id"]: x for x in out["records"]}["H-2026-0994"]
+    assert r["lat"] == 41.15211
+    # once every page is read, a run asks for none
+    for t in ("2026-12-22T03:00:00Z", "2026-12-22T04:00:00Z", "2026-12-22T05:00:00Z"):
+        srv.calls.clear()
+        run(tmp_path, file=None, session=srv, at=t)
+    assert srv.calls == []
+
+
+def test_a_page_that_fails_is_tried_again_the_next_day_and_the_feed_stays_well(tmp_path):
+    class Down(Pages):
+        def get(self, url, **kw):
+            if url.startswith(M.DETAIL_URL.split("{")[0]):
+                self.calls.append("PAGE")
+                return Answer(status=503)
+            return super().get(url, **kw)
+    srv = Down(SAMPLE.read_bytes())
+    code, out = run(tmp_path, file=None, session=srv)
+    assert out["ok"] is True and len(out["meta"]["incident_pages"]["not_read"]) == 3
+    srv.calls.clear()
+    run(tmp_path, file=None, session=srv, at="2026-12-22T02:00:00Z")
+    assert srv.calls.count("PAGE") == M.DETAIL_BUDGET          # the next five; the failed ones wait a day
+    srv.calls.clear()
+    run(tmp_path, file=None, session=srv, at="2026-12-23T02:00:00Z")
+    assert "PAGE" in srv.calls
+
+
+def test_the_incidents_two_dates_keep_their_own_meaning():
+    """H-2026-0980: the release occurred Nov 9 (the start); IEMA took the report Nov 16 (reported_at)."""
+    t = M.times({"Incident Report Date": "11/16/2026 12:39:20 PM", "Date Time Occurred": "",
+                 "Date Time Incident Occurred ": "2026-11-09 11:00", "Check if Unknown (Occurrence)": "",
+                 "Date Time Discovered": "2026-11-09 11:00", "Check if Unknown (Discovered)": ""})
+    assert t["started_at"] == "2026-11-09T11:00:00-06:00" and t["started_basis"] == "occurred"
+    assert t["reported_at"] == "2026-11-16T12:39:00-06:00"
+
+
+def test_a_page_cut_short_or_re_laid_out_is_a_failed_read_and_a_whole_blank_page_gives_no_point():
+    page = _page("H-2026-0994")
+    cut = page[:page.index("Latitude")]                                       # truncated before Latitude
+    with pytest.raises(ValueError):
+        M.detail_point(cut, "H-2026-0994")
+    with pytest.raises(ValueError):                                           # no Longutude cell at all
+        M.detail_point(re.sub(r"<tr[^>]*>(?:(?!</tr>).)*Longutude(?:(?!</tr>).)*</tr>", "", page), "H-2026-0994")
+    with pytest.raises(ValueError):                                           # a value that is not a plain number
+        M.detail_point(page.replace(">41.15211<", ">41&deg; 9' N<"), "H-2026-0994")
+    wrapped = page.replace(">41.15211<", "><span class=v>41.15211</span><").replace(
+        ">-90.21056<", "><span class=v>-90.21056</span><")
+    assert M.detail_point(wrapped, "H-2026-0994")["as_written"] == {"Latitude": "41.15211", "Longutude": "-90.21056"}
+    blank = page.replace(">41.15211<", "><").replace(">-90.21056<", "><")
+    assert M.detail_point(blank, "H-2026-0994") == {}                         # whole, and gives none
+
+
+def test_a_failed_page_read_keeps_the_record_and_is_read_again(tmp_path):
+    class Flaky(Pages):
+        cut = True
+
+        def get(self, url, **kw):
+            if url.startswith(M.DETAIL_URL.split("{")[0]) and url.endswith("H-2026-0994") and self.cut:
+                self.calls.append("PAGE H-2026-0994")
+                page = _page("H-2026-0994")
+                return Answer(body=page[:page.index("Latitude")].encode())
+            return super().get(url, **kw)
+    srv = Flaky(SAMPLE.read_bytes())
+    code, out = run(tmp_path, file=None, session=srv)
+    r = {x["source_record_id"]: x for x in out["records"]}["H-2026-0994"]
+    assert r["lat"] is None and out["count"] == len(KEPT)
+    st = json.loads((tmp_path / "state.json").read_text())["details"]["H-2026-0994"]
+    assert "read_at" not in st and st["failures"] == 1
+    srv.cut = False
+    srv.calls.clear()
+    code, out = run(tmp_path, file=None, session=srv, at="2026-12-22T02:00:00Z")    # an hour on: read again
+    assert "PAGE H-2026-0994" in srv.calls
+    r = {x["source_record_id"]: x for x in out["records"]}["H-2026-0994"]
+    assert (r["lat"], r["lon"]) == (41.15211, -90.21056)
+
+
+def test_a_coordinate_cell_that_is_neither_blank_nor_a_number_is_a_failed_read():
+    page = _page("H-2026-0994")
+    for la, lo in (("", "unavailable"), ("unavailable", ""), ("unavailable", "unavailable"), ("41.15211", "n/a")):
+        with pytest.raises(ValueError):
+            M.detail_point(page.replace(">41.15211<", f">{la}<").replace(">-90.21056<", f">{lo}<"), "H-2026-0994")
+    assert M.detail_point(page.replace(">41.15211<", "><").replace(">-90.21056<", "><"), "H-2026-0994") == {}

@@ -1258,3 +1258,11 @@ def test_a_statement_in_capitals_is_read_through_its_reading_copy(text, answer, 
     assert (w["answer"], w["waterbody_text"], w["words"]) == (answer, water, words), w
     assert S.normalise_caps(text).lower() == text.lower() and len(S.normalise_caps(text)) == len(text)
     assert S.normalise_caps("Manure entered Bear Creek") == "Manure entered Bear Creek"     # mixed case as it is
+
+
+@pytest.mark.parametrize("material, animal", [
+    ("Horse manure", "horses"), ("Horse manure ", "horses"), ("Urine/manure from horses", "horses"),
+    ("equine manure", "horses"), ("Cattle/horse contaminated water/unknown", "mixed"), ("Manure", "not stated"),
+])
+def test_horse_manure_reads_as_horses(material, animal):
+    assert S.animal_of(material, None, None, [])[0] == animal

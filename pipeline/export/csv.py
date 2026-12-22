@@ -86,11 +86,14 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            "farm_cause", "farm_facility", "farm_fish_kill",
            # the source's words saying the waste entered a drain (a tile intake or line, a storm drain), added after
            # the farm columns so that a reader of the earlier columns by position is not moved
-           "farm_drain_entered"]
+           "farm_drain_entered",
+           # the source's own word for the state of its case, as written ("Closed or Completed"), last for the same
+           # reason
+           "farm_case_status"]
 # the farm block's key behind each farm column, in COLUMNS order
 FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
                     "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill",
-                    "drain_entered_words")
+                    "drain_entered_words", "case_status_as_written")
 DETAIL_COLUMNS = ("report_kind", "cause", "weather", "rainfall_in", "rainfall_label", "duration_text", "volume_qualifier",
                   "volume_method", "volume_to_water_gal", "overflow_point", "town")
 LATER_DETAIL_COLUMNS = ("resolution", "notes")

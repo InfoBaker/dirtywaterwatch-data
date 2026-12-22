@@ -587,3 +587,20 @@ def test_an_object_id_served_twice_across_one_cases_answers_is_a_failed_read(tmp
     assert {k: c["by_layer"].get("1") for k, c in after.items()} == {k: c["by_layer"].get("1") for k, c in before.items()}
     by = {r["source_record_id"]: r for r in out["records"]}
     assert by["2104EPA0000573"]["farm"]["fish_kill"] is True and out["count"] == 289
+
+
+def test_the_original_notice_opens_the_case_itself():
+    """"Read the original notice" opened the service's front page, from which a reader cannot reach the case; it is now
+    the layer's own query for the case number, in HTML (2611EPA0002142 read this way 2026-12-22: its MANURE DAIRY row)."""
+    assert O.case_url("2611EPA0002142", "0") == (
+        "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer/0/query?"
+        "where=casenumber%3D%272611EPA0002142%27&outFields=*&f=html")
+    assert O.case_url("2611EPA0002142", None) == O.SERVICE
+
+
+def test_every_record_links_its_own_case(recs):
+    out = recs[0] if isinstance(recs, tuple) else recs
+    rows = out.values() if isinstance(out, dict) else out
+    for r in rows:
+        assert r["source_url"] == O.case_url(r["source_record_id"], {"Spills_CurrentYear": "0",
+                                                                     "Spills_PreviousYears": "1"}[r["raw"]["layer"]])

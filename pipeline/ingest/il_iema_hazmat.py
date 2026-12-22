@@ -121,8 +121,17 @@ farm_release, status "unknown"; authority IEMA; source_url the incident's page)
     it is a placeholder ("Unknown", "N/A", "#5"); farm.animal by the shared animal rule (animal_of): the material,
     then the narrative fields, then the responsible party's name, then Caller Represents; farm.fish_kill by the
     Wisconsin reader's rule (fish_kill_of) on the narrative fields.
-  - No point: the file has no latitude or longitude; the incident's street, city and county, the milepost and the
-    PLSS section, township and range stay in raw (raw.county places the record on the state's lists).
+  - The point: the file has no latitude or longitude, but IEMA's page for the incident (HazmatDetails.aspx) gives
+    "Latitude" and "Longutude" (IEMA's spelling) where the call taker entered them: H-2026-0994 41.15211, -90.21056.
+    A kept incident's page is read once it is read whole (read_detail, DETAIL_BUDGET pages a run, newest report
+    first): a page cut short, re-laid-out (no Latitude or Longutude cell, a value that is not a plain number) or not
+    the incident's own is a failed read, the saved record kept and the page tried again 1, 2, 4 ... up to
+    DETAIL_RETRY_H hours later; only a whole page whose cells are blank or zero is read as giving no point. The point
+    is carried as given (coord_source "source", the two values
+    as written in raw.point_as_written), when the page is the incident's own (its Incident Number) and the point lies
+    in Illinois's box (IL_BOX); a blank, a zero or a point outside the box is none. The street, city and county, the
+    milepost and the PLSS section, township and range stay in raw (raw.county places the record on the state's
+    lists).
   - raw.row: the incident's first record row by its column names, as served; raw.other_rows: for each further row,
     the columns that differ from the first (the agency notified, its time and how, another material's columns);
     raw.agencies_notified: the agencies in the file's order; raw.materials: each material line. The caller, the
@@ -134,7 +143,9 @@ What a run costs (meta.requests)
   temporary file as it is received and held to MAX_BYTES (a stated Content-Length over the limit is refused before
   the body is read; a body that passes the limit, or ends short of its stated length, is dropped). So an hourly run
   makes no request, one run a day makes 1 (a few hundred bytes), and the run after the weekly posting 2 (97 MB, and
-  two passes over the file: about 15 seconds each on this machine). At most MAX_REQUESTS (2) a run. Both requests go
+  two passes over the file: about 15 seconds each on this machine). The incident pages: at most DETAIL_BUDGET (5)
+  a run (about 28 KB each), only for kept incidents whose page has not been read, so a run makes none once every
+  page is read and about one a week after (a new incident). At most MAX_REQUESTS (7) a run. Both requests go
   directly to IEMA's server, with no redirect followed. Last-Modified is kept as ISO UTC; a header the reader cannot
   read as an HTTP date is a failed check, and its text is never kept or printed.
 
@@ -144,6 +155,7 @@ Run from pipeline/: python -m ingest.il_iema_hazmat [--at ISO] [--state PATH] [-
 from __future__ import annotations
 
 import csv
+import html
 import os
 import re
 import sys
@@ -174,7 +186,11 @@ AUTHORITY = "Illinois Emergency Management Agency, hazardous materials incident 
 ENCODING = "cp1252"
 CHECK_H = 20                # the file's Last-Modified is asked once in this many hours
 MAX_BYTES = 400_000_000     # a file larger than this is refused (97 MB on 2026-12-22)
-MAX_REQUESTS = 2            # a run's requests: the HEAD and the file
+DETAIL_BUDGET = 5           # incident pages read a run (the point), newest report first
+DETAIL_RETRY_H = 24         # a failed page read is tried again after this many hours
+MAX_DETAIL_BYTES = 2_000_000    # an incident page larger than this is refused (about 28 KB)
+MAX_REQUESTS = 2 + DETAIL_BUDGET    # a run's requests: the HEAD, the file and the incident pages
+IL_BOX = (36.9, 42.6, -91.6, -87.0)     # Illinois's latitudes and longitudes, a little wide: a point outside is none
 MAX_FIELD = 1_000_000       # characters in one field (the longest narrative is far shorter)
 MAX_ROWS = 2_000_000        # rows of the file (101,567 on 2026-12-22)
 BACKFILL_FROM = "2000-01-01"
@@ -707,8 +723,9 @@ TIME_NOTE = ("The file's times are read as Illinois (Central) time; the file sta
              "the minute. A time of exactly midnight, or a date with no readable time, is read as the day.")
 
 
-def make_record(rid: str, saved: dict, at: str) -> dict | None:
-    """The farm_release record of a saved incident, or None when the rule does not keep it."""
+def make_record(rid: str, saved: dict, at: str, detail: dict | None = None) -> dict | None:
+    """The farm_release record of a saved incident, or None when the rule does not keep it. detail: what IEMA's page
+    for the incident gave (state details; read_detail)."""
     rows = saved.get("rows") or []
     rec_rows, frags = split_rows(rows)
     if not rec_rows:
@@ -792,8 +809,20 @@ def make_record(rid: str, saved: dict, at: str) -> dict | None:
         raw["no_longer_listed_since"] = saved["left_file_at"][:10]
         raw["last_seen_in_file"] = (saved.get("last_in_file_at") or "")[:10] or None
     material = "; ".join(dict.fromkeys(ln["Name"].strip() for ln in material_lines(rows) if ln["Name"].strip()))
+    lat = lon = None
+    page = detail if isinstance(detail, dict) else {}
+    if page.get("lat") is not None and page.get("lon") is not None:
+        lat, lon = page["lat"], page["lon"]
+        raw["point_as_written"] = page.get("as_written")
+        raw["point_basis"] = (f"IEMA's page for the incident gives Latitude {page['as_written']['Latitude']} and "
+                              f"Longutude {page['as_written']['Longutude']} (read {page['read_at'][:10]}); the point "
+                              "is carried as given")
+    elif page.get("read_at"):
+        raw["point_basis"] = ("The file gives the place by street, county and survey section (PLSS), with no latitude "
+                              "or longitude; IEMA's page for the incident gives none either.")
     return event(source_id=SOURCE_ID, source_record_id=rid, event_type="farm_release", status="unknown",
-                 waterbody_text=w.get("waterbody_text"), lat=None, lon=None, coord_source=None,
+                 waterbody_text=w.get("waterbody_text"), lat=lat, lon=lon,
+                 coord_source="source" if lat is not None else None,
                  started_at=t["started_at"], ended_at=None, time_precision=t["precision"] or t["reported_precision"],
                  reported_at=t["reported_at"], published_at=None, source_updated_at=None,
                  fetched_at=saved.get("last_in_file_at") or at, material=material or None,
@@ -901,8 +930,9 @@ def records(state: dict, at: str) -> tuple[list[dict], list[str]]:
     """(records, withdrawn): one record per saved incident the rule keeps, newest report first; a saved incident the
     rule no longer keeps is withdrawn here too, before the next read removes it."""
     out, off = [], []
+    details = state.get("details") or {}
     for rid, saved in sorted((state.get("incidents") or {}).items()):
-        rec = make_record(rid, saved, at)
+        rec = make_record(rid, saved, at, details.get(rid))
         if rec is None:
             off.append(rid)
         else:
@@ -980,6 +1010,102 @@ def download_file(counter: Requests, dest: Path, session=None) -> int:
         r.close()
 
 
+# ---------------------------------------------------------------- the incident pages (the point)
+
+# a labelled cell of the page and the cell after it, whatever markup the value is wrapped in
+PAGE_FIELD = re.compile(r"(?is)>\s*(Incident Number|Latitude|Longutude|Longitude)\s*:\s*</td>\s*<td[^>]*>(.*?)</td>")
+PAGE_END = re.compile(r"(?i)</html>\s*$")
+NUMBER_TEXT = re.compile(r"^-?\d{1,3}(?:\.\d+)?$")
+
+
+def detail_point(body: str, number: str) -> dict:
+    """{lat, lon, as_written} from IEMA's page for an incident, or {} when the page is whole and gives no point: the
+    Latitude and Longutude cells are there and blank or zero, or the point lies outside IL_BOX. ValueError (a failed
+    read: the saved record stays and the page is read again) when the page is cut short (no closing </html>), is not
+    the incident's own (its Incident Number), lacks the Latitude or Longutude cell, or holds a value that is not a
+    plain number."""
+    if not PAGE_END.search(body or ""):
+        raise ValueError("the incident page ends before its close")
+    got = {}
+    for m in PAGE_FIELD.finditer(body or ""):
+        value = html.unescape(re.sub(r"<[^>]+>", " ", m.group(2)))
+        got.setdefault(m.group(1).title().replace("Longitude", "Longutude"), " ".join(value.split()))
+    if (got.get("Incident Number") or "").replace(" ", "-") != number.replace(" ", "-"):
+        raise ValueError("the incident page does not name the incident asked for")
+    if "Latitude" not in got or "Longutude" not in got:
+        raise ValueError("the incident page lacks its Latitude or Longutude cell")
+    la, lo = got["Latitude"], got["Longutude"]
+    if any(v and not NUMBER_TEXT.match(v) for v in (la, lo)):
+        # a cell that is not blank and not a number ("unavailable", "41 deg N"), even beside a blank one: a failed read
+        raise ValueError("the incident page's Latitude or Longutude is not a plain number")
+    if not la or not lo:
+        return {}
+    lat, lon = float(la), float(lo)
+    if lat == 0 or lon == 0:
+        return {}
+    s, n, w, e = IL_BOX
+    if not (s <= lat <= n and w <= lon <= e):
+        return {}
+    return {"lat": lat, "lon": lon, "as_written": {"Latitude": la, "Longutude": lo}}
+
+
+def detail_due(state: dict, recs: list[dict], at: str) -> list[str]:
+    """The kept incidents whose page has not been read (or whose last read failed DETAIL_RETRY_H hours ago or more),
+    newest report first."""
+    details = state.get("details") or {}
+    due = []
+    for r in recs:                      # records() order: newest report first
+        d = details.get(r["source_record_id"]) or {}
+        if d.get("read_at"):
+            continue
+        wait = min(DETAIL_RETRY_H, 2 ** max(int(d.get("failures") or 1) - 1, 0))     # 1, 2, 4 ... 24 hours
+        if d.get("failed_at") and _hours_since(d["failed_at"], at) < wait:
+            continue
+        due.append(r["source_record_id"])
+    return due
+
+
+def read_detail(counter: Requests, number: str, session=None) -> str:
+    """One incident page by one GET, counted, held to MAX_DETAIL_BYTES; no redirect followed."""
+    time.sleep(PAUSE_S)
+    _take(counter)
+    r = (session or requests).get(DETAIL_URL.format(num=quote(number)), headers=HEADERS, timeout=(20, 60),
+                                  stream=True, allow_redirects=False)
+    try:
+        if r.is_redirect:
+            raise ValueError("the incident page answered with a redirect")
+        r.raise_for_status()
+        body = b""
+        for piece in r.iter_content(1 << 16):
+            body += piece
+            if len(body) > MAX_DETAIL_BYTES:
+                raise ValueError("the incident page passed its size limit")
+        return body.decode("utf-8", errors="replace")
+    finally:
+        r.close()
+
+
+def read_details(state: dict, recs: list[dict], counter: Requests, at: str, session=None) -> tuple[int, list[str]]:
+    """Up to DETAIL_BUDGET incident pages (detail_due), each saved in state details: the point or that the page gives
+    none, or the failure. Returns (pages read, errors)."""
+    details = state.setdefault("details", {})
+    numbers = {r["source_record_id"]: r["raw"]["incident_number"] for r in recs}
+    n, errors = 0, []
+    for rid in detail_due(state, recs, at)[:DETAIL_BUDGET]:
+        if counter.spent:
+            break                       # the run's budget is spent: the page waits for the next run
+        try:
+            point = detail_point(read_detail(counter, numbers[rid], session), numbers[rid])
+        except (requests.RequestException, ValueError) as e:
+            prev = details.get(rid) or {}
+            details[rid] = {**prev, "failed_at": at, "failures": int(prev.get("failures") or 0) + 1}
+            errors.append(f"incident page {numbers[rid]}: {error_text(e)}")
+            continue
+        details[rid] = {"read_at": at, **point}           # a whole page: its point, or that it gives none
+        n += 1
+    return n, errors
+
+
 # ---------------------------------------------------------------- the run
 
 def _hours_since(a: str | None, b: str) -> float:
@@ -1033,11 +1159,24 @@ def main(argv=None, session=None) -> int:
         # the failed check stays in every run's output until a check succeeds
         errors.append(f"file: the check of {lf.get('at')} failed ({lf.get('reason')}); the next check is due "
                       f"{CHECK_H} hours after it")
-    write_json(state_path, state)
     recs, off = records(state, at)
+    pages = 0
+    if not saved_file and "--no-pages" not in argv:
+        pages, page_errors = read_details(state, recs, counter, at, session)
+        if pages or page_errors:
+            recs, off = records(state, at)
+        # a page that cannot be read is tried again the next day; it is noted, never a failed feed
+        page_note = page_errors[:3]
+    else:
+        page_note = []
+    write_json(state_path, state)
     info = state.get("file") or {}
     st = info.get("stats") or {}
     meta = {"registry_ids": [SOURCE_ID], "url": URL, "requests": counter.made, "bytes": size,
+            "incident_pages": {"read_this_run": pages, "read": sum(1 for d in (state.get("details") or {}).values()
+                                                                    if d.get("read_at")),
+                               "with_point": sum(1 for r in recs if r.get("lat") is not None),
+                               "not_read": page_note},
             "file": {"note": note, **{k: v for k, v in info.items() if k != "stats"}},
             "file_counts": {k: v for k, v in st.items() if k not in ("left_out", "withdrawn")},
             "left_out": st.get("left_out"), "withdrawn": sorted(set(st.get("withdrawn") or []) | set(off)),
@@ -1049,7 +1188,8 @@ def main(argv=None, session=None) -> int:
             "backfill_from": BACKFILL_FROM, "time_reading": "Illinois's clock (America/Chicago)",
             "errors": errors[:5],
             "cadence": f"the file's Last-Modified once in {CHECK_H} hours (one HEAD request), the file when it changes "
-                       "(one GET, about weekly)"}
+                       f"(one GET, about weekly), and up to {DETAIL_BUDGET} incident pages a run until each kept "
+                       "incident's page is read"}
     if not state.get("incidents"):
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors) or "no file read yet", meta=meta, path=out)
     elif errors:

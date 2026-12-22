@@ -72,6 +72,7 @@ Cadence: hourly (records appear within minutes of a call; DEQ updates volume and
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import json
 import re
 import sys
@@ -719,6 +720,62 @@ def mark_duplicates(records: list[dict]) -> int:
     return n
 
 
+FARM_SOURCE_ID = "va-deq-prep-manure"
+FARM_EVENTS = EVENTS_DIR / f"{FARM_SOURCE_ID}.json"
+FARM_BASIS = ("this reader could not read the report as a typed sewer report, and the report names manure: the farm "
+              "waste reader of the same program publishes it under the same report number")
+FARM_UNUSABLE = "farm events file: could not be used, so no record is marked a farm record's duplicate in this run"
+
+
+def held_for_review(rec: dict) -> bool:
+    """The one test both Virginia readers use for a sewage record that yields to the farm waste record of the same
+    report (va_deq_prep_manure imports it): a record with no type ("unknown": not a sewer-overflow category) or with a
+    parse_error (a typed record a field of which was not read). A typed record read whole never yields: the farm
+    record yields to it."""
+    return rec.get("event_type") == "unknown" or bool(rec.get("parse_error"))
+
+
+def farm_can_colour(rec: dict) -> bool:
+    """Whether a farm waste record can colour a water: an agency record (never a complaint) that names a water and
+    does not say the water was not reached."""
+    farm = rec.get("farm") if isinstance(rec.get("farm"), dict) else {}
+    return farm.get("record_kind") == "agency_record" and bool(rec.get("waterbody_text")) \
+        and farm.get("water_reached") != "no"
+
+
+def farm_ids(path=None) -> tuple[set, str | None]:
+    """(the event ids of the farm waste reader's records that can colour a water (farm_can_colour), a fixed note or
+    None): whether or not a record is marked a duplicate (that mark is the earlier run's; this run's sewage record
+    decides it). A held sewage record yields only to these, so where the farm record is a complaint or names no water
+    the sewage record stays the one that colours. An empty set and the note FARM_UNUSABLE when the file is missing,
+    cannot be read, is not an events file or holds any entry that is not an object with an event id."""
+    try:
+        doc = json.loads(Path(path or FARM_EVENTS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set(), FARM_UNUSABLE
+    recs = doc.get("records") if isinstance(doc, dict) else None
+    if not isinstance(recs, list) or not all(isinstance(r, dict) and isinstance(r.get("event_id"), str)
+                                             and r["event_id"] for r in recs):
+        return set(), FARM_UNUSABLE
+    return {r["event_id"] for r in recs if farm_can_colour(r)}, None
+
+
+def yield_to_farm(records: list[dict], farm: set) -> int:
+    """A record held for review (held_for_review) whose report the farm waste reader publishes
+    (va-deq-prep-manure:<report>) is that record's duplicate, so one report is shown once (PReP 324717, a dairy's
+    manure fish kill on the Banister River DEQ marks sewage-related). A record read whole never yields, and a record
+    already another's duplicate keeps its link. Run after mark_duplicates. Returns the number marked."""
+    n = 0
+    for r in records:
+        want = f"{FARM_SOURCE_ID}:{r['source_record_id']}"
+        if held_for_review(r) and not r.get("duplicate_of") and not (r["raw"].get("duplicates")) \
+                and want in farm:
+            r["duplicate_of"] = want
+            r["raw"]["duplicate_basis"] = [FARM_BASIS]
+            n += 1
+    return n
+
+
 # ---------------------------------------------------------------- fetching
 
 class Blocked(Exception):
@@ -903,8 +960,12 @@ def main(argv=None) -> int:
             rec["raw"]["point"] = pt
     records = sorted(by_id.values(), key=lambda r: (r.get("started_at") or r.get("reported_at") or ""), reverse=True)
     n_dup = mark_duplicates(records)
+    farm, farm_note = farm_ids()
+    n_farm = yield_to_farm(records, farm)
+    meta["farm_file_note"] = farm_note
     c = Counter(r["event_type"] for r in records)
     meta.update({"fetched_reports": len(reps), "records_total": len(records), "duplicates_marked": n_dup,
+                 "duplicates_of_farm_records": n_farm,
                  "by_type": dict(c), "with_point": sum(1 for r in records if r.get("lat") is not None),
                  "with_water_slug": sum(1 for r in records if r.get("water_slugs")),
                  "errors": errors or None, "statewide": True})

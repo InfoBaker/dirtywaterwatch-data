@@ -503,14 +503,15 @@ def test_the_public_record_keeps_the_block_and_the_slim_copy_keeps_two_keys():
 def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tmp_path, monkeypatch):
     from export import csv as C
     farm_cols = ["farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity",
-                 "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered"]
+                 "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered",
+                 "farm_case_status"]
     assert C.COLUMNS[-len(farm_cols):] == farm_cols
     assert C.COLUMNS[-len(farm_cols) - 1] == "place_precision_m"
     monkeypatch.setattr(S, "_STATES", {"MA"})
     block = {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "swine",
              "water_reached": "yes", "quantity_as_written": "3,000 gallons", "recovered_as_written": "2,500 gallons",
              "cause_as_written": "Hose failure", "facility_as_written": "Example Farms", "fish_kill": True,
-             "drain_entered_words": "Manure entered intake"}
+             "drain_entered_words": "Manure entered intake", "case_status_as_written": "Closed or Completed"}
     rows = []
     for rid, et, kw in (("1", "sso", {}), ("2", "farm_release", {"farm": block})):
         e = event(source_id="ma-test", source_record_id=rid, event_type=et, status="ended",
@@ -523,7 +524,7 @@ def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tm
     assert got["2"]["category"] == "farm"
     assert [got["2"][c] for c in farm_cols] == ["agency_record", "Manure", "swine", "yes", "3,000 gallons",
                                                 "2,500 gallons", "Hose failure", "Example Farms", "true",
-                                                "Manure entered intake"]
+                                                "Manure entered intake", "Closed or Completed"]
     assert [got["1"][c] for c in farm_cols] == [""] * len(farm_cols)
 
 
@@ -712,3 +713,27 @@ def test_reasons_and_stops_on_a_farm_record_speak_of_the_release():
                                       "and local beach or shellfish advisories.")):
         assert X.stop_text({"cut_reason": cut}, 40.0, "farm") == farm_words
         assert X.stop_text({"cut_reason": cut}, 40.0) == X.STOP_TEXT[cut].format(cap=40.0)
+
+
+def test_the_farm_no_end_sentence_says_what_the_status_build_does():
+    """A record with no status and no end: caution for up to 14 days from its report, then the end not confirmed, both
+    stopping 30 days after the release began. A release begun Dec. 1 and reported Dec. 25 gets six days of caution and
+    no end-not-confirmed time: both stop on Dec. 31."""
+    text = REAL["farm"]["no_end"]["text"]
+    u = REAL["unresolved"]
+    assert text == ("For a farm waste release whose record states no status and no end, we show our caution for up to "
+                    f"{u['unknown_status_yellow_days']} days from its report, then mark the end as not confirmed. Both "
+                    f"stop {u['unresolved_yellow_days']} days after the release began.")
+    rules = copy.deepcopy(RULES)
+    rules["unresolved"] = u
+    start, told = datetime(2026, 12, 1, 15, tzinfo=UTC), datetime(2026, 12, 25, 15, tzinfo=UTC)
+    late = farm("late", status="unknown", started_at=iso(start), reported_at=iso(told))
+    ivs = S._event_intervals(late, "MA", datetime(2027, 3, 1, tzinfo=UTC), None, rules)
+    coloured = [(iv["rule"], iv["start"], iv["end"]) for iv in ivs if iv["rule"] != "end_never_reported"]
+    assert coloured == [("no_end", told, start + timedelta(days=30))]
+    # reported the day it began: 14 days of caution, then the end not confirmed to day 30
+    prompt = farm("prompt", status="unknown", started_at=iso(start), reported_at=iso(start))
+    ivs = S._event_intervals(prompt, "MA", datetime(2027, 3, 1, tzinfo=UTC), None, rules)
+    coloured = [(iv["rule"], iv["start"], iv["end"]) for iv in ivs if iv["rule"] != "end_never_reported"]
+    assert coloured == [("no_end", start, start + timedelta(days=14)),
+                        ("unresolved", start + timedelta(days=14), start + timedelta(days=30))]

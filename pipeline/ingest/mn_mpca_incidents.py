@@ -51,7 +51,8 @@ Records (one per selected row; event id mn-mpca-incidents-farm:<Incident_ID>; ev
     no colour and is never traced (build/status.py farm_complaint).
   - started_at: the Incident_Date ("Date when the incident occurred"), at day precision, Central time
     (raw.started_basis "incident"); the workbook gives no report time and no end. Incident_Status and Closure_Type
-    are the case's state and stay in raw.row; a closed case is not the end of a release.
+    are the case's state and stay in raw.row; a closed case is not the end of a release. Incident_Status is also kept
+    as written in farm.case_status_as_written ("Closed or Completed"), the source's word, never the record's status.
   - water_reached "not stated" on every record: the workbook has no water field and no narrative, and no water name
     is taken from the location text. A row whose Incident_Types holds "Fish Kill" sets farm.fish_kill true and nothing
     else.
@@ -551,6 +552,9 @@ def make_record(rid: str, saved: dict, dup_of: str | None, wb: dict, at: str) ->
         farm["facility_as_written"] = facility
     if FISH_KILL.search(types or ""):
         farm["fish_kill"] = True
+    case_status = row.get("Incident_Status")
+    if isinstance(case_status, str) and case_status.strip():
+        farm["case_status_as_written"] = case_status      # MPCA's word for its case, as written; never the status
     lat, lon = _coord(row.get("Latitude")), _coord(row.get("Longitude"))
     method = row.get("Coord_method")
     said = saved.get("latitude_definition") or ((wb.get("stats") or {}).get("definitions") or {}).get("Latitude")

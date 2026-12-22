@@ -2978,6 +2978,11 @@ HAND: list[dict] = [
              "name, so 24 of them had no water record (KS go-live audit 2026-11-15, P2-4). The USGS NHD high-resolution "
              "flowlines carry Jersey Creek as GNIS 478633, 5.6 km in seven flowlines in Kansas City, Kansas, with its "
              "culverted and artificial-path stretches, to the Missouri River."),
+    dict(name="Ladder Creek", state="KS", kind="stream", source="nhd", gnis_id="485353",
+         why="KDHE's stream and lake advisory of June 25, 2026 names Ladder Creek and its unnamed tributaries from the "
+             "Scott-Wichita county line to Scott Lake in Scott County; no report of an outfall names the creek, so the "
+             "automatic passes never built it and the open advisory coloured no water. NHDPlus V2.1 carries Ladder "
+             "Creek as GNIS 485353 from the Colorado line through Greeley, Wichita and Scott counties to Lake Scott."),
     dict(name="Scajaquada Creek", state="NY", kind="stream", source="nhd", service="hr", gnis_id="964557", supersede=True,
          why="NY DEC's sewage-release reports (Cheektowaga's and Depew's pump stations and sewers, 370 reports) name "
              "Scajaquada Creek at points 7 to 18 km up the creek from the 4.9 km the NHDPlus V2.1 network gives "

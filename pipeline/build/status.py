@@ -326,7 +326,8 @@ def red_rule_for(ev: dict, state: str | None, rules: dict) -> dict:
 
 
 def farm_animal(ev: dict) -> str:
-    """The farm block's animal (cattle, swine, poultry, mixed); "not stated" or none reads as mixed."""
+    """The farm block's animal for the caution rule (data/rules.json yellow farm_release by_animal: cattle, swine,
+    poultry, mixed); an animal the rule does not list (horses), "not stated" or none reads as mixed."""
     farm = ev.get("farm") if isinstance(ev.get("farm"), dict) else {}
     a = farm.get("animal")
     return a if a in ("cattle", "swine", "poultry", "mixed") else "mixed"
@@ -4250,6 +4251,10 @@ def event_intervals(ev: dict, state: str | None, now: datetime, water: dict | No
         tz = event_zone(ev, state)
         adv_from = parse_time(raw["_advisory_from"], tz)
         s0 = parse_time(ev.get("started_at"), tz) or parse_time(ev.get("reported_at"), tz)
+        if s0 is None and farm_advice:
+            # a farm release that states neither its start nor when the agency was told: its clock runs from the
+            # authority's first publication (ingest/nc_deq_press_releases.py), never from the later advice
+            s0 = parse_time(ev.get("published_at"), tz)
         if adv_from is not None and s0 is not None and adv_from > s0:
             before = raw.get("_before_advisory") if isinstance(raw.get("_before_advisory"), dict) else {}
             prior_raw = {k: v for k, v in raw.items() if k not in ("_advisory_from", "_before_advisory",

@@ -598,18 +598,21 @@ OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source 
 #   record_kind          agency_record (an agency's spill record, a permittee's report the agency logged, an agency
 #                        finding) or complaint (a hotline call, a citizen complaint, an allegation not yet confirmed);
 #                        set from the source's own field, never guessed from text
-#   animal               cattle, swine, poultry, mixed or "not stated", read from the material or facility words
+#   animal               cattle, swine, poultry, horses, mixed or "not stated", read from the material or facility words
 #   water_reached        the source's own answer: yes, no or "not stated"
 #   fish_kill            true or false when the source says, else absent
 #   *_as_written, animal_basis, water_reached_words: the source's words, quoted
+#   case_status_as_written  the source's own word for the state of its case ("Closed or Completed", Minnesota's
+#                        Incident_Status), as written; never the record's status, which the rules set
 #   drain_entered_words  the source's words saying the waste entered a tile intake or line, a drain tile, an intake, a
 #                        storm drain or a storm sewer, quoted; with water_reached "not stated" the status build traces
 #                        the record from its point on them; never beside water_reached "no" (a no is final)
 FARM_RECORD_KINDS = ("agency_record", "complaint")
-FARM_ANIMALS = ("cattle", "swine", "poultry", "mixed", "not stated")
+FARM_ANIMALS = ("cattle", "swine", "poultry", "horses", "mixed", "not stated")
 FARM_WATER_REACHED = ("yes", "no", "not stated")
 FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", "quantity_as_written",
-                  "recovered_as_written", "cause_as_written", "facility_as_written", "drain_entered_words")
+                  "recovered_as_written", "cause_as_written", "facility_as_written", "drain_entered_words",
+                  "case_status_as_written")
 FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_KEYS
 
 

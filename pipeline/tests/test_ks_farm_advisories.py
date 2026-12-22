@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import json
+
 from ingest import ks_kdhe_stream_advisories as A
 from tests.test_ingest_ks import FIX, _feed, _mo_ks_build
 
@@ -86,8 +88,8 @@ def test_a_feeding_operation_advisory_stays_kdhes_advisory_and_is_also_farm_wast
     assert r["raw"]["cause"] == "livestock waste" and r["raw"]["_also_categories"] == ["farm"]
     assert r["raw"]["facility_as_written"] == "a confined feeding facility"
     assert "quantity_as_written" not in r["raw"] and "fish_kill" not in r["raw"]
-    assert r["advice_text"] == ("KDHE stream advisory for McIntyre Creek in Pottawatomie County after a livestock waste "
-                                "discharge: avoid contact with the water until KDHE rescinds it.")
+    # KDHE's description advises nothing: the advice is empty, never a sentence of this site's
+    assert r["advice_text"] is None
 
 
 def test_the_operation_the_volume_and_a_fish_kill_are_kept_as_written():
@@ -97,15 +99,70 @@ def test_the_operation_the_volume_and_a_fish_kill_are_kept_as_written():
     assert raw["quantity_as_written"] == "an estimated 50,000 gallons" and raw["fish_kill"] is True
 
 
-def test_a_hand_row_with_feedlots_is_also_farm_waste():
+def test_a_hand_row_reads_its_facts_from_kdhes_words_never_from_the_note():
+    url = "https://www.kdhe.ks.gov/m/NewsFlash/Home/Detail/2004"
     row = {"release": "2004", "url": "https://www.kdhe.ks.gov/CivicAlerts.aspx?aid=2004", "title": None,
-           "published": "2026-06-25", "entered": "2026-11-15", "entered_from": "the release as indexed",
+           "advice": None, "excerpts": [{"text": "The source of the elevated bacteria is due to an intense precipitation "
+                                                 "event over confined feeding facilities in the watershed.", "url": url}],
+           "published": "2026-06-25", "entered": "2026-11-15", "entered_from": "the release",
            "county": "Scott County", "waters": ["Ladder Creek", "Scott Lake"], "cause": "livestock waste",
-           "note": "Ladder Creek from the Scott-Wichita county line to Scott Lake, for E. coli after rain over feedlots"}
+           "note": "Summary: for E. coli after rain over feedlots"}
     recs, _ = A.run(_feed(), [], AT, [row])
     assert len(recs) == 2
     for r in recs:
-        assert r["raw"]["_also_categories"] == ["farm"] and r["raw"]["facility_as_written"] == "feedlots"
+        assert r["raw"]["_also_categories"] == ["farm"]
+        assert r["raw"]["facility_as_written"] == "confined feeding facilities"      # KDHE's words, not "feedlots"
+        assert r["advice_text"] is None and r["raw"]["source_excerpts"] == row["excerpts"]
+
+
+def test_the_real_hand_rows_quote_only_kdhes_words_with_their_address():
+    """The live records printed "KDHE stream advisory for Scott Lake in Scott County after a livestock waste discharge:
+    avoid contact ..." in quotation marks as KDHE's advice; KDHE wrote no such sentence. Every hand row's quoted field
+    is KDHE's words with the address it was read at, and the advice is empty where KDHE's advice was not read."""
+    rows = A.hand_rows()
+    for row in rows:
+        A.hand_quotes(row)
+        for k in A.QUOTED:
+            v = row.get(k)
+            for q in (v if isinstance(v, list) else [v] if v else []):
+                assert q["url"].startswith("https://www.kdhe.ks.gov/") and q["text"].strip()
+    recs, _ = A.run(_feed(), [], AT, rows)
+    by = {r["source_record_id"]: r for r in recs}
+    for rid in ("2004-laddercreek", "2004-scottlake"):
+        r = by[rid]
+        assert r["advice_text"] is None
+        assert "livestock waste discharge" not in json.dumps(r)
+        assert r["raw"]["facility_as_written"] == "confined feeding facilities"
+        assert r["raw"]["reported_at_precision"] == r["raw"]["published_at_precision"] == "day"
+        assert r["reported_at"] == r["published_at"] == r["started_at"] == "2026-06-25"
+        assert r["raw"]["source_excerpts"][0]["url"] == "https://www.kdhe.ks.gov/m/NewsFlash/Home/Detail/2004"
+
+
+@pytest.mark.parametrize("bad", [
+    {"advice": "Avoid contact with the water."},                                   # a bare string: no address
+    {"advice": {"text": "Avoid contact with the water."}},                         # no address
+    {"title": {"text": "Stream Advisory Issued", "url": "kdhe"}},                  # not an address
+    {"excerpts": [{"text": "", "url": "https://www.kdhe.ks.gov/x"}]},              # empty words
+    {"excerpts": {"text": "words", "url": "https://www.kdhe.ks.gov/x"}},           # not a list
+])
+def test_a_hand_row_with_a_quoted_field_and_no_address_is_refused(bad):
+    row = {"release": "9", "url": "https://www.kdhe.ks.gov/CivicAlerts.aspx?aid=9", "published": "2026-06-25",
+           "entered": "2026-12-22", "county": "Scott County", "waters": ["Example Creek"], **bad}
+    with pytest.raises(ValueError):
+        A.hand_records(row)
+
+
+@pytest.mark.parametrize("desc, advice", [
+    ("KDHE has issued a stream advisory for McIntyre Creek after a wastewater discharge from a confined feeding "
+     "facility.", None),
+    ("KDHE has issued a stream advisory for Example Creek. The public should avoid contact with the water. Pets "
+     "should not drink it.", "The public should avoid contact with the water. Pets should not drink it."),
+    ("KDHE recommends no swimming in Example Lake until further notice.",
+     "KDHE recommends no swimming in Example Lake until further notice."),
+    ("KDHE will lift the advisory once follow-up testing confirms the water is safe for recreational contact.", None),
+])
+def test_the_advice_is_kdhes_own_sentences_letter_for_letter_or_nothing(desc, advice):
+    assert A.advice_in(desc) == advice
 
 
 def test_the_real_hand_file_row_is_also_farm_waste():
@@ -128,11 +185,12 @@ def test_a_record_saved_under_the_old_rule_is_made_again_from_its_saved_text_at_
     for k in A.FARM_FACTS:
         raw.pop(k, None)
     raw["cause"] = "sewage"                                     # the class the earlier rule gave it (wastewater)
-    old[0]["advice_text"] = A.advice_of("McIntyre Creek", "Pottawatomie County", "sewage")
+    old[0]["advice_text"] = ("KDHE stream advisory for McIntyre Creek in Pottawatomie County after a sewage or "
+                             "wastewater discharge: avoid contact with the water until KDHE rescinds it.")
     later, _ = A.run(_feed(), old, "2026-11-20T18:00:00Z")      # the feed no longer holds the release
     r = later[0]
     assert r["raw"]["cause"] == "livestock waste" and r["raw"]["_also_categories"] == ["farm"]
-    assert "after a livestock waste discharge" in r["advice_text"]
+    assert r["advice_text"] is None                             # the built sentence is gone at the next run
     assert r["started_at"] == first[0]["started_at"] and r["status"] == "advisory_active"
 
 
@@ -239,3 +297,14 @@ def test_a_description_ending_for_e_coli_names_only_its_waters():
 ])
 def test_a_farm_owned_system_named_in_full_is_set_aside_whole(text, cause):
     assert A.cause_of(text) == cause
+
+
+def test_the_advice_is_one_passage_with_everything_between_its_first_and_last_advising_sentences():
+    text = "Avoid swimming. This applies only near the outfall. Pets should not drink the water."
+    assert A.advice_in(text) == text                                        # the qualification stays
+    assert A.advice_in("KDHE issued an advisory. Avoid swimming. This applies only near the outfall. Pets should not "
+                       "drink the water. Testing continues.") == text
+    assert A.advice_in("KDHE issued an advisory.\n Avoid   swimming.") == "Avoid   swimming."      # as written
+    raw = "KDHE issued an advisory. Avoid   swimming.\nThis applies only near the outfall.  Pets should not drink it."
+    assert A.advice_in(raw) == "Avoid   swimming.\nThis applies only near the outfall.  Pets should not drink it."
+    assert A.advice_in(raw) in raw

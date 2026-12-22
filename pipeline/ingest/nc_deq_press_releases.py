@@ -55,15 +55,21 @@ One record per event
   its date, kind (report, violation, penalty, lift), title, address and how it was tied.
 
 Record (event_type farm_release, farm.record_kind agency_record)
-  - reported_at and published_at the first release's publication day (day precision; the list gives no time).
+  - published_at the first release's publication day (day precision; the list gives no time). reported_at only
+    where a release says when the agency was told (NOTIFIED: "DWR was notified on December 21, 2020"; the words in
+    raw.reported_words); a release that says it only as a weekday ("notified Friday evening") gives none.
   - started_at only from a clause whose date describes the release's occurrence, onset or discovery (START): the
     event noun (breach, failure, rupture, spill, release, discharge, overflow), its operation if named, then
     "occurred", "happened", "began", "started" or "was discovered", and the date with or without "on" ("The spill began
     early Saturday, Feb. 15", "The spill was discovered on April 30": raw.started_basis is the clause's word, "occurred" for "occurred" or
     "happened", "began" for "began" or "started", "discovered"; raw.started_basis_note says it in a phrase). "was reported
     on" is the report, "was stopped on" no start, and a date that may be another act's ("Inspectors investigated the
-    spill on February 17, 2025", "responded to a ... rupture on May 30, 2022") reads none: the words stay quoted. A year the text gives is used; the publication year completes a date
-    only when the text gives none; a weekday that disagrees with the date, or a day after the publication, reads none.
+    spill on February 17, 2025", "responded to a ... rupture on May 30, 2022") reads none: the words stay quoted. The
+    release's own date of the event, written before the event noun, is a start too (START_DATED: "related to a June 12
+    animal waste lagoon breach", "a December 21 animal waste lagoon failure"; raw.started_basis "occurred"). A year
+    the text gives is used; with none, the publication's year, or the year before when that puts the day in a later
+    month than the publication (a January release's "December 21" is the December before it); a weekday that disagrees with the
+    date, or a day after the publication, reads none.
     ended_at only from the source's own end (END: "continued until early Sunday, Feb. 16", "<event> ended on").
     Otherwise none; no end is invented.
   - status unknown (ended with a stated end). Current public advice to stay out of or avoid a named water (ADVICE:
@@ -169,6 +175,24 @@ DATE = rf"(?:{WEEKDAY},?\s+)?{MONTH}\s+(?P<day>\d{{1,2}})(?:,?\s+(?P<year>\d{{4}
 # the report and "was stopped on" no start
 START = re.compile(rf"\b{EVENT_NOUN}\s+(?:(?:from|at|of)\s+[^.;]{{0,60}}?\s+)?(?P<verb>occurred|happened|began|started|was\s+discovered|were\s+discovered)"
                    rf"\s+(?:(?:early|late)\s+)?(?:on\s+)?{DATE}", re.I)
+# the release's own date of the event written before its noun: "related to a June 12 animal waste lagoon breach", "the
+# June 12 animal waste lagoon breach", "a December 21 animal waste lagoon failure": between the date and the noun only
+# words that describe the release itself (EVENT_MODIFIER, at most four), so "The June 12 press release", "a June 12
+# report about the lagoon breach" and "a June 12 inspection of the spill" date no release; a sentence that denies or
+# plans the event (EVENT_NOT_HAPPENED) dates none
+EVENT_MODIFIER = (r"(?:animal|hog|swine|poultry|dairy|cattle|livestock|waste|wastewater|lagoon|manure|liquid|untreated|"
+                  r"storage|structural|pipe|recirculation|irrigation|spray|dam|berm|embankment|wall|farm)")
+START_DATED = re.compile(rf"\b(?:an?|the)\s+{DATE}\s+(?:{EVENT_MODIFIER}\s+){{0,4}}{EVENT_NOUN}\b", re.I)
+EVENT_NOT_HAPPENED = re.compile(r"\b(?:no|not|never|n't|nor|without|plan\w*|propos\w*|schedul\w*|will|would|could|"
+                                r"may|might|if|unless|prevent\w*|avoid\w*)\b", re.I)
+# the release says when the agency was told, on one whole date: "DWR was notified on December 21, 2020". The subject is
+# the agency by the names the releases use (DWR, DEQ, the Division or Department, of Water Resources or of
+# Environmental Quality); the date has its year and is a single day ("December 20-21" gives none)
+_AGENCY = (r"(?:DWR|DEQ|NCDEQ|(?:the\s+)?(?:N\.?C\.?\s+)?(?:Division|Department)(?:\s+of\s+(?:Water\s+Resources|"
+           r"Environmental\s+Quality))?(?:\s+\((?:DWR|DEQ)\))?)")
+NOTIFIED = re.compile(rf"(?:^|[.;]\s+|\n|\b(?:and|after|when)\s+)(?P<who>{_AGENCY})\s+(?:was|were)\s+"
+                      rf"(?:notified|called|told)\s+(?:on\s+)?{DATE}(?!\s*(?:-|\u2013|to|and|through|until|or)\s*"
+                      r"(?:\d|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b))", re.I)
 # the source's own end: "continued until <date>", "<event noun> ended on <date>"
 END = re.compile(rf"\b(?:continued\s+until|{EVENT_NOUN}\s+(?:ended|ceased)\s+on)\s+(?:(?:early|late)\s+(?:on\s+)?)?"
                  rf"{DATE}", re.I)
@@ -350,6 +374,8 @@ def day_of(m: re.Match, published: str) -> str | None:
     it gives disagrees with the date, or the day is after the publication."""
     pub = date.fromisoformat(published)
     d = _day(int(m.group("year")) if m.group("year") else pub.year, m.group("mon"), m.group("day"))
+    if d is not None and d > pub and not m.group("year") and d.month > pub.month:
+        d = _day(pub.year - 1, m.group("mon"), m.group("day"))     # a January release's "December 21"
     if d is None or d > pub or (m.group("wd") and d.strftime("%A") != m.group("wd")):
         return None
     return d.isoformat()
@@ -358,7 +384,9 @@ def day_of(m: re.Match, published: str) -> str | None:
 def started_word(start_words: str) -> str:
     """The start clause's word as the other farm readers write it: "discovered", "began" or "occurred"."""
     m = START.search(start_words or "")
-    verb = m.group("verb").lower() if m else ""
+    if m is None:
+        return "occurred"                  # START_DATED: the release's own date of the event
+    verb = m.group("verb").lower()
     if "discovered" in verb:
         return "discovered"
     return "began" if verb in ("began", "started") else "occurred"
@@ -375,6 +403,22 @@ def dates_of(text: str, published: str) -> dict:
             out.update(started=d, start_words=m.group(0),
                        started_basis=("the day the release says the release was discovered" if discovered
                                       else "the day the release says the release happened or began"))
+            break
+    if not out.get("started"):
+        for m in START_DATED.finditer(text):
+            d = day_of(m, published)
+            # the whole sentence: a denial or a plan before or after the date ("The June 12 lagoon breach did not
+            # occur") dates no release
+            tail = re.split(r"[.;](?:\s+|$)", text[m.end():])[0]
+            said = re.split(r"[.;]\s+", text[:m.start()])[-1] + m.group(0) + tail
+            if d and not EVENT_NOT_HAPPENED.search(said):
+                out.update(started=d, start_words=m.group(0),
+                           started_basis="the day the release gives as the date of the release")
+                break
+    for m in NOTIFIED.finditer(text):
+        d = day_of(m, published) if m.group("year") else None
+        if d:
+            out.update(notified=d, notified_words=text[m.start("who"):m.end()])
             break
     for m in END.finditer(text):
         d = day_of(m, published)
@@ -540,6 +584,7 @@ def record_of(g: list[dict], at: str, seen: dict) -> dict:
     roles = {k: list(dict.fromkeys(q for r in g for q in r["facts"]["quantities"][k]))
              for k in ("released", "reached", "recovered", "capacity", "other")}
     started, start_rel = _first(g, "started")
+    notified, notified_rel = _first(g, "notified")
     ended, end_rel = _first(g, "ended")
     advice, advice_rel = _first(g, "advice")
     lift = next((r for r in g if r["facts"]["kind"] == "lift" and advice_rel is not None
@@ -573,8 +618,8 @@ def record_of(g: list[dict], at: str, seen: dict) -> dict:
            "notices": notices, "release_texts": {r["url"]: r["text"] for r in g},
            "dateline": {"city": first.get("city"), "date": first.get("dateline_date")},
            "time_zone": TZ_NAME,
-           "date_basis": ("reported_at is the day DEQ published its first release about the event (the list gives no "
-                          "time); started_at and ended_at only where the release states the day"),
+           "date_basis": ("published_at is the day DEQ published its first release about the event (the list gives "
+                          "no time); reported_at, started_at and ended_at only where a release states the day"),
            "record_basis": ("DEQ's own press release about a release its Division of Water Resources investigated; not "
                             "the operator's press release under N.C. Gen. Stat. 143-215.10C(h)")}
     for k, name in (("reached", "quantity_reached_as_written"), ("capacity", "capacity_as_written")):
@@ -586,6 +631,8 @@ def record_of(g: list[dict], at: str, seen: dict) -> dict:
         raw["started_basis_note"] = start_rel["facts"]["started_basis"]
     if end_rel:
         raw["end_words"] = end_rel["facts"]["end_words"]
+    if notified_rel:
+        raw["reported_words"] = notified_rel["facts"]["notified_words"]
     if w["answer"] == "no":
         raw["_no_water_reason"] = f'the release says: "{w["words"]}"'
     if w.get("hedged_words"):
@@ -617,7 +664,7 @@ def record_of(g: list[dict], at: str, seen: dict) -> dict:
     estimate = "estimated" if said and ESTIMATE_WORD.search(said) else "unknown"
     return event(source_id=SOURCE_ID, source_record_id=re.sub(r"^.*?/press-releases/", "", first["url"]).replace("/", "-"),
                  event_type="farm_release", status=status, waterbody_text=waterbody, started_at=started,
-                 ended_at=end, time_precision="day", reported_at=first["published"], published_at=first["published"],
+                 ended_at=end, time_precision="day", reported_at=notified, published_at=first["published"],
                  source_updated_at=g[-1]["published"] if len(g) > 1 else None, fetched_at=at,
                  material=farm.get("material_as_written"), volume_gal=_volume(qty), volume_text=qty,
                  estimate_flag=estimate, authority=AUTHORITY, advice_text=advice, source_url=first["url"], raw=raw,
@@ -634,7 +681,7 @@ def records(state: dict, at: str) -> tuple[list[dict], dict]:
             not_kept[r["reason"]] = not_kept.get(r["reason"], 0) + 1
     seen = state.get("seen_on_list") or {}
     recs = [record_of(g, at, seen) for g in groups_of(kept)]
-    return sorted(recs, key=lambda r: (r["reported_at"], r["event_id"]), reverse=True), not_kept
+    return sorted(recs, key=lambda r: (r["published_at"], r["event_id"]), reverse=True), not_kept
 
 
 def unread_saved(saved: list[dict], state: dict) -> list[str]:

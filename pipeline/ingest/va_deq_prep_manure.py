@@ -41,7 +41,9 @@ Selection
 Records (one per IR_NUMBER; event id va-deq-prep-manure:<IR_NUMBER>; event_type farm_release, status "unknown", no
 end, no point: the table has none)
   - record_kind agency_record when DEQ's own fields record a finding: WATERBODY_STATUS "Impacted" or "Threatened",
-    DEQ's INCIDENT_TYPES coding a fish kill ("Fish Kill (FKL)": 324717), or a CLOSURE_REASON that states a violation, enforcement or a compliance or corrective action DEQ verified
+    DEQ's INCIDENT_TYPES coding a fish kill ("Fish Kill (FKL)": 324717), DEQ's follow-up summary saying its own staff
+    saw it (STAFF_SAW: "BRRO WQM staff observed while on monitoring run", 326565; an investigation alone, a team that is
+    not DEQ's or a line that denies it says nothing), or a CLOSURE_REASON that states a violation, enforcement or a compliance or corrective action DEQ verified
     (FINDING_CLOSURES: "Appropriate compliance actions completed and verified by DEQ." and "Corrective actions
     taken by Resp. Party. Verified complete by DEQ. No additional actions required.", each an action DEQ verified,
     which presupposes a release DEQ found; or a clause with FINDING_WORDS and no denial: "No violation observed." and "Violation ruled
@@ -75,10 +77,16 @@ end, no point: the table has none)
   - fish_kill true when DEQ's INCIDENT_TYPES lists a fish kill ("Fish Kill", "Fish Kill (FKL)"); else absent.
   - A report DEQ marks sewage-related (SEWAGE_RELATED "Y") whose record va-deq-prep:<IR_NUMBER> is in the sewage
     reader's events file (--sewage-events) is that record's duplicate (duplicate_of, raw.duplicate_basis), listed and
-    colouring nothing; the link is saved with the report (and dropped when a usable file no longer holds the record or
+    colouring nothing, only while that record is one the sewage reader publishes as a typed report: a record it holds
+    for review (event_type "unknown" or a parse_error: "not a sewer-overflow category ... kept for review", 324717, a
+    dairy's manure fish kill DEQ marks sewage-related) is no record to yield to, so the farm record is the one
+    published and placed, and the sewage reader marks its held record the farm record's duplicate
+    (va_deq_prep.yield_to_farm); the link is saved with the report (and dropped when a usable file no longer holds the record or
     the report is now left out). A file that is missing, cannot be read or is not an events file changes no link: a
     link saved from an earlier run stands whatever the row now says, no new one is made, and the feed's health is
     false with a fixed message.
+  - source_url opens the report itself: the layer's own query for its IR_NUMBER in the service's HTML form
+    (record_url), never the layer's front page.
   - The county or city (FIPS_CITY_COUNTY "019/Bedford County" -> raw.county "Bedford County"), the address, DEQ's
     region and every other field as served stay in raw.row; raw.state VA.
 
@@ -185,6 +193,49 @@ TIME_NOTE = ("The table's times are Virginia's clock time plus five hours all ye
 LIMITS = ("A pollution report DEQ logged that names manure among its materials. The table gives the incident and "
           "received times, the materials, the caller's description and DEQ's follow-up, the address and the name of a "
           "water when one was entered; it gives no point and no end of the release.")
+# DEQ's follow-up summary saying its own staff saw the release: a line that opens with DEQ's names for itself and its
+# offices and programs as its follow-up summaries write them (DEQ_NAMES: in the 72 saved reports DEQ 27 times, PREP 6,
+# BRRO 2, WQM 2, VRO 2, VPA 1), up to three of them, then staff, an inspector or an investigator if named, then a verb
+# of seeing ("BRRO WQM staff observed while on monitoring run", 326565). A team DEQ does not name itself by ("FARM staff
+# observed"), an investigation alone ("DEQ investigated the complaint"), a denial before the verb ("No BRRO staff
+# observed") and a sighting that is not of the release say nothing: what follows the verb must name the release by the
+# shared rules' material words or a release word (RELEASE_SEEN: "observed manure in the ditch", "saw the discharge";
+# never "observed clear water" or "observed while on monitoring run"), with no denial or other reporter before it
+# (STAFF_NOT_RELEASE: "observed no discharge", "observed the caller reporting manure")
+DEQ_NAMES = r"(?:DEQ|PREP|PReP|BRRO|WQM|VRO|VPA)"
+STAFF_SAW = re.compile(rf"^\W*(?-i:{DEQ_NAMES})(?:\s+(?-i:{DEQ_NAMES})){{0,2}}\s+(?:(?:staff|inspectors?|investigators?)\s+)?"
+                       r"(?:observed|saw|witnessed)\b", re.I)
+STAFF_DENIED = re.compile(r"\b(?:no|not|never|nor|without|unable|cannot)\b|n't", re.I)
+RELEASE_SEEN = re.compile(rf"{S.MATERIAL_WORD.pattern}|\b(?:wastes?|waste\s*water|discharg\w*|releas\w*|run-?off|"
+                          r"spill\w*|overflow\w*)\b", re.I)
+STAFF_NOT_RELEASE = re.compile(r"^\s*(?:(?:no|none|nothing|not|neither|nor)\b|n't|"
+                               r"(?:the|a|an)\s+(?:caller|complainant|reporter|resident|neighbou?r|citizen)s?\b)|"
+                               r"\breport(?:ing|ed|s)?\b", re.I)
+
+
+def staff_saw(summary: str | None) -> str | None:
+    """The line of DEQ's follow-up summary that says DEQ's staff saw the release (STAFF_SAW, then RELEASE_SEEN), as
+    written, or None; a denial (STAFF_DENIED) before the verb, or a denial or another reporter (STAFF_NOT_RELEASE)
+    between the verb and the release word, says nothing."""
+    for line in re.split(r"[\n.;]+", summary or ""):
+        m = STAFF_SAW.search(line)
+        if not m or STAFF_DENIED.search(line[:m.end()]):
+            continue
+        tail = line[m.end():]
+        seen = RELEASE_SEEN.search(tail)
+        if seen and seen.groupdict().get("other") is None and not STAFF_NOT_RELEASE.search(tail[:seen.start()]):
+            return line.strip(" -\t")
+    return None
+
+
+def record_url(ir: str) -> str:
+    """The layer's own query for one report (its IR_NUMBER, a text field), in the service's HTML form: an address that
+    opens that report's row."""
+    from urllib.parse import quote
+    where = quote("IR_NUMBER='" + ir + "'", safe="")
+    return f"{LAYER}/query?where={where}&outFields=*&f=html"
+
+
 SEWAGE_UNUSABLE = ("sewage events file: could not be used, so no new duplicate of a sewage record is marked; the "
                    "links saved earlier stand")
 
@@ -388,6 +439,9 @@ def finding(row: dict) -> str | None:
     types = clean(row.get("INCIDENT_TYPES"))
     if types and FISH_KILL.search(types):
         return f'DEQ\'s incident types (INCIDENT_TYPES): "{types}"'
+    saw = staff_saw(clean(row.get("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS")))
+    if saw:
+        return f'DEQ\'s follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS): "{saw}"'
     reason = clean(row.get("CLOSURE_REASON"))
     if reason and (key(reason) in FINDING_CLOSURES or finding_words(reason)):
         return f'DEQ\'s closure reason (CLOSURE_REASON): "{reason}"'
@@ -560,13 +614,26 @@ def record(ir: str, saved: dict, at: str,
                  published_at=None, source_updated_at=None, fetched_at=saved.get("last_seen_at") or at,
                  material=clean(row.get("MATERIALS_INVOLVED")), volume_gal=q.get("volume_gal"),
                  volume_text=q.get("volume_text"), estimate_flag="estimated" if q else "unknown",
-                 authority=AUTHORITY, advice_text=None, source_url=LAYER, raw=raw, parse_error=None, farm=farm,
+                 authority=AUTHORITY, advice_text=None, source_url=record_url(ir), raw=raw, parse_error=None, farm=farm,
                  duplicate_of=dup), None
 
 
+def yields_to(rec: dict) -> bool:
+    """Whether a farm record yields to this sewage record of the same report: a record read whole
+    (SEWAGE.held_for_review false) always; a held record only while it is typed, so it colours, and has not yet marked
+    itself the farm record's duplicate (the sewage reader reads the farm file of the run before, so on the run a report
+    first appears the held record still stands): then the farm record yields for that run and the held one yields at
+    the next. A held record with no type colours nothing, so the farm record stands. One of the two always colours,
+    never both."""
+    if not SEWAGE.held_for_review(rec):
+        return True
+    return rec.get("event_type") != "unknown" and not (rec.get("duplicate_of") or "").startswith(f"{SOURCE_ID}:")
+
+
 def sewage_ids(path: Path) -> set | None:
-    """The event ids of the sewage reader's events file, or None when the file is missing, cannot be read or is not
-    an object whose records are a list of objects that each carry an event id."""
+    """The event ids of the sewage reader's events file that a farm record yields to (yields_to), or None when the
+    file is missing, cannot be read or is not an object whose records are a list of objects that each carry an event
+    id."""
     try:
         doc = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -575,7 +642,7 @@ def sewage_ids(path: Path) -> set | None:
     if not isinstance(recs, list) or not all(isinstance(r, dict) and isinstance(r.get("event_id"), str)
                                              and r["event_id"] for r in recs):
         return None
-    return {r["event_id"] for r in recs}
+    return {r["event_id"] for r in recs if yields_to(r)}
 
 
 def records(state: dict, at: str, sewer: set | frozenset | None = frozenset()) -> tuple[list[dict], dict]:

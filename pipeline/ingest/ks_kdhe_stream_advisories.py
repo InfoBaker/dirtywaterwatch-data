@@ -21,16 +21,20 @@ Record rules
     read; a title with "Advisory" that is neither a boil water nor a blue-green algae release and is not read is
     counted in meta (unread_advisory_titles), so a new wording becomes visible (go-live audit 2026-11-15 P2-1).
   - Hand-entered releases (HAND_FILE, data/sources/ks-kdhe-stream-advisories-hand.json): an advisory issued before
-    the feed's window, whose release page answers 403, entered by hand from the release's indexed text with its
-    public address and date (go-live audit 2026-11-15 P1-1). Each row opens the same records as a feed issue, at the
+    the feed's window, whose release page answers 403, entered by hand from the release's text with its public address
+    and date. A field of a row that is KDHE's words ("title", "advice", "excerpts")
+    holds them letter for letter with the address they were read at ({"text", "url"}; hand_quotes refuses a row that
+    lacks one); where the words were not read the field is empty. The cause and the facts kept as written are read
+    from those words only, never from the row's own note. Each row opens the same records as a feed issue, at the
     release's day (time_precision day: no time is invented), raw.hand_entry citing the row; it is confirmed at every
     read while no rescission is on record, so it never ages out with the feed window, and it is lifted only by a
     rescission read in the feed or a rescission entered in the row ("rescission": {date, url, title}).
   - An issue opens one record: event_type beach_advisory (the advisory category: a water contact advisory, not a
     discharge report), status advisory_active, started_at the release's pubDate (time_precision minute: the time KDHE
     published it, the latest the advisory can have begun; raw.start_basis), published_at the same, raw.cause by the
-    cause rule below; advice_text built from those facts (advice_of), never the description. raw.advisory_extent "named_water" and raw.advisory_noun "Stream
-    advisory": it colours the waters the title names (waterbody_text the first, raw.waters all), in raw.county.
+    cause rule below; advice_text is KDHE's own words: one passage of the description from its first sentence that
+    advises (advice_in: "avoid", "should not", "recommend", "refrain", "no swimming") to its last, everything between
+    kept, letter for letter, else empty, never a sentence of this site's. raw.advisory_extent "named_water" and raw.advisory_noun "Stream advisory": it colours the waters the title names (waterbody_text the first, raw.waters all), in raw.county.
   - Cause (cause_of, on the title and the description; fixed words, never a model). "sewage" when the text names
     sewage, a sewer, a city's, town's or district's plant, lagoon or collection system, a lift station or a manhole
     (Joplin's "sewage" advisory); else "livestock waste" when it names a confined or animal feeding facility or
@@ -70,8 +74,7 @@ Record rules
   - The feed's offsets read -0600 in October as in November (KDHE's server states Central Standard Time year-round);
     the time is kept as stated, raw.offset_note says so.
 
-Privacy: a release's description is never saved: the records keep the facts read from it (waters, county, cause)
-and advice built from them; titles are scrubbed (safe_text); the raw save keeps the same facts (safe_feed).
+Records are published as the source wrote them: the description is kept in raw; the advice is KDHE's own sentences.
 Run from pipeline/:  python -m ingest.ks_kdhe_stream_advisories [--file feed.xml]
 """
 from __future__ import annotations
@@ -264,15 +267,49 @@ def desc_waters(desc: str) -> list[str]:
     return [w for w in ws if re.search(r"\b(?:Creek|River|Lake|Reservoir|Branch|Fork|Inlet|Pond)\b", w)]
 
 
-CAUSE_TEXT = {"sewage": "after a sewage or wastewater discharge", "livestock waste": "after a livestock waste discharge",
-              "not stated": "(KDHE's release states no cause this site reads)"}
+ADVISES = re.compile(r"\bavoid|\bshould\s+(?:not|avoid|refrain|stay)|\brecommend|\brefrain|\burge[sd]?\b|"
+                     r"\bno\s+(?:swimming|wading|water\s+contact|contact)\b|\bstay\s+out\b", re.I)
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u201c\"])")
 
 
-def advice_of(w: str | None, county: str | None, cause: str) -> str:
-    """The advice kept: built from the facts read (KDHE's level, the water, the county, the cause), never the release's
-    own description, which can name people or places (re-review P1-9)."""
-    where = " in ".join(x for x in (w, county) if x) or "the waters the release names"
-    return f"KDHE stream advisory for {where} {CAUSE_TEXT[cause]}: avoid contact with the water until KDHE rescinds it."
+def advice_in(text: str | None) -> str | None:
+    """The advice in KDHE's own words: one passage of the release's text, from its first sentence that advises the
+    public (ADVISES) to its last, with every sentence between kept ("Avoid swimming. This applies only near the
+    outfall. Pets should not drink the water." whole), sliced from the text as written, its white space included; None
+    when no sentence advises. Never sentences joined across a gap, and never a sentence of this site's."""
+    text = text or ""
+    spans, at = [], 0
+    for m in SENTENCE.finditer(text):
+        spans.append((at, m.start()))
+        at = m.end()
+    spans.append((at, len(text)))
+    said = [(a, b) for a, b in spans if ADVISES.search(text[a:b])]
+    if not said:
+        return None
+    return text[said[0][0]:said[-1][1]].strip()           # sliced from KDHE's text, every character between kept
+
+
+QUOTED = ("title", "advice", "excerpts")
+
+
+def hand_quotes(row: dict) -> None:
+    """A hand row's fields that hold KDHE's words ("title", "advice", "excerpts": each {"text", "url"}, excerpts a list
+    of them) carry the address each was read at; a bare string or a quotation without its address is refused."""
+    for k in QUOTED:
+        v = row.get(k)
+        if v is None:
+            continue
+        if (k == "excerpts") != isinstance(v, list):
+            raise ValueError(f"hand-entered KDHE release {row.get('release')}: {k} has the wrong shape")
+        for q in v if isinstance(v, list) else [v]:
+            if not (isinstance(q, dict) and isinstance(q.get("text"), str) and q["text"].strip()
+                    and isinstance(q.get("url"), str) and q["url"].startswith("https://")):
+                raise ValueError(f"hand-entered KDHE release {row.get('release')}: {k} must be KDHE's words with the "
+                                 "address they were read at (text and url)")
+
+
+def quote_text(v) -> str | None:
+    return v.get("text") if isinstance(v, dict) else None
 
 
 def issue_records(it: dict, waters: list[str], county: str | None) -> list[dict]:
@@ -288,7 +325,7 @@ def issue_records(it: dict, waters: list[str], county: str | None) -> list[dict]
         out.append(event(
             source_id=SOURCE_ID, source_record_id=f"{aid}-{key(w)}" if w else aid, event_type="beach_advisory",
             status="advisory_active", waterbody_text=w, started_at=at, time_precision="minute", published_at=at,
-            reported_at=at, authority=AUTHORITY, advice_text=advice_of(w, county, cause), source_url=it["link"],
+            reported_at=at, authority=AUTHORITY, advice_text=advice_in(desc), source_url=it["link"],
             raw={"state": "KS", "time_zone": zones.kansas_zone(county=county), "title": safe_text(it["title"]),
                  "description": desc, "release": aid, "waters": [w] if w else [], "release_waters": ws, "county": county,
                  "cause": cause, "advisory_extent": "named_water",
@@ -312,10 +349,12 @@ def migrate(r: dict) -> None:
     for k in FORBIDDEN_RAW:
         raw.pop(k, None)
     raw["title"] = safe_text(raw.get("title"))
-    if raw.get("hand_entry") or raw.get("advisory_extent") != "named_water" or not raw.get("description"):
+    if raw.get("hand_entry"):
+        return
+    r["advice_text"] = advice_in(raw.get("description"))     # KDHE's own sentences or nothing, at every run
+    if raw.get("advisory_extent") != "named_water" or not raw.get("description"):
         return
     set_cause(raw, f"{raw.get('title') or ''} {raw['description']}")
-    r["advice_text"] = advice_of(r.get("waterbody_text"), raw.get("county"), raw["cause"])
 
 
 
@@ -469,15 +508,14 @@ def regional_record(it: dict) -> dict:
     aid = re.sub(r"\D", "", it["link"].rsplit("aid=", 1)[-1]) or key(it["title"])
     counties = counties_of(f"{it['title']} {it['description']}")
     cause = cause_of(f"{it['title']} {it['description']}")
-    where = ", ".join(counties) if counties else "the counties the release names"
     r = event(
         source_id=SOURCE_ID, source_record_id=aid, event_type="beach_advisory", status="advisory_active",
         waterbody_text=None, started_at=at, time_precision="minute", published_at=at, reported_at=at,
         authority=AUTHORITY, source_url=it["link"],
-        advice_text=f"KDHE regional advisory for waters in {where} {CAUSE_TEXT[cause]}: avoid contact with the water "
-                    "until KDHE rescinds it.",
+        advice_text=advice_in(it["description"]),
         raw={"state": "KS", "time_zone": zones.kansas_zone(county=counties[0] if len(counties) == 1 else None),
-             "title": safe_text(it["title"]), "release": aid, "waters": [], "release_waters": [], "county": None,
+             "title": safe_text(it["title"]), "description": it["description"], "release": aid, "waters": [],
+             "release_waters": [], "county": None,
              "counties": counties, "cause": cause, "advisory_extent": "regional", "advisory_noun": "Regional advisory",
              "offset_note": OFFSET_NOTE, "_placement": "named_water_only",
              "start_basis": "the time KDHE published the advisory; it may have begun earlier the same day",
@@ -493,26 +531,32 @@ def hand_rows(path: Path | None = None) -> list[dict]:
 
 def hand_records(row: dict) -> list[dict]:
     """The records of a release entered by hand (module docstring): the same records a feed issue opens, at the
-    release's day (day precision), cited to the release's public address, marked as entered by hand."""
+    release's day (day precision for the start, the publication and the report: no time of day is invented), cited to
+    the release's public address, marked as entered by hand. What is shown as KDHE's words (the title, the advice, the
+    excerpts) is KDHE's words with the address each was read at (hand_quotes), or empty."""
     day = row["published"]
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
         raise ValueError(f"hand-entered KDHE release {row.get('release')}: published must be a day (YYYY-MM-DD)")
+    hand_quotes(row)
     aid, county, cause = str(row["release"]), row.get("county"), row.get("cause") or "not stated"
     hand = {k: row.get(k) for k in ("release", "url", "other_urls", "published", "entered", "entered_from", "note")}
+    excerpts = [dict(q) for q in row.get("excerpts") or []]
+    words = " ".join(t for t in [quote_text(row.get("title"))] + [q["text"] for q in excerpts] if t)
     out = []
     for w in row["waters"]:
         out.append(event(
             source_id=SOURCE_ID, source_record_id=f"{aid}-{key(w)}", event_type="beach_advisory",
             status="advisory_active", waterbody_text=w, started_at=day, time_precision="day", published_at=day,
-            reported_at=day, authority=AUTHORITY, advice_text=advice_of(w, county, cause), source_url=row["url"],
-            raw={"state": "KS", "time_zone": zones.kansas_zone(county=county), "title": safe_text(row.get("title")),
-                 "description": row.get("description"), "release": aid, "waters": [w], "release_waters": list(row["waters"]), "county": county,
+            reported_at=day, authority=AUTHORITY, advice_text=quote_text(row.get("advice")), source_url=row["url"],
+            raw={"state": "KS", "time_zone": zones.kansas_zone(county=county), "title": quote_text(row.get("title")),
+                 "description": None, "source_excerpts": excerpts, "reported_at_precision": "day",
+                 "published_at_precision": "day", "release": aid, "waters": [w], "release_waters": list(row["waters"]), "county": county,
                  "cause": cause, "advisory_extent": "named_water", "advisory_noun": row.get("noun") or "Stream advisory",
                  "_placement": "named_water_only", "hand_entry": hand,
                  "start_basis": (f"KDHE's release, read by hand on {row['entered']}: the day KDHE published it "
                                  "(no time of day is given; it may have begun earlier)"),
                  "time_basis": "the release's publication day as indexed; KDHE's release page answers 403"}))
-        set_cause(out[-1]["raw"], " ".join(str(row.get(k) or "") for k in ("title", "description", "note")), cause)
+        set_cause(out[-1]["raw"], words, cause)
     return out
 
 
@@ -524,7 +568,9 @@ def apply_hand(rows: list[dict], recs: dict, at: str) -> int:
         for r in hand_records(row):
             cur = recs.setdefault(r["event_id"], r)
             if cur is not r:
-                cur["raw"]["hand_entry"] = r["raw"]["hand_entry"]
+                for k in ("hand_entry", "title", "description", "source_excerpts", "reported_at_precision",
+                          "published_at_precision"):
+                    cur["raw"][k] = r["raw"][k]
                 take_cause(cur["raw"], r["raw"])
                 cur["advice_text"] = r["advice_text"]
             lift = row.get("rescission")
