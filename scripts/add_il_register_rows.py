@@ -97,6 +97,19 @@ OWN_PAGES = {
                            "(il-evanston-cso-plan)")},
 }
 AGENCY = [
+    {"id": "il-iema-hazmat-reports", "agency": "Illinois Emergency Management Agency and Office of Homeland Security",
+     "name": "Illinois Emergency Management Agency (hazardous materials incident reports)", "channel_kind": "feed",
+     "urls": ["https://public.iema.state.il.us/FOIAHazMatSearch/",
+              "https://public.iema.state.il.us/FOIAHazMatSearch/WeeklyDownload/Hazmat-Reports.csv"],
+     "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,
+     "unmonitored_reason": "feed_ingested", "feed_source_id": "il-iema-hazmat-farm", "publishes": "notices",
+     "noun": "Incident reports", "checked": "2026-12-22",
+     "note": ("IEMA's search of its hazardous materials incident reports, with a weekly CSV of every report since 1987 "
+              "and a page for each incident. A livestock waste release is reported to Illinois EPA through IEMA "
+              "(35 Ill. Adm. Code 580.105). The file holds the calls of operators and haulers that report such a "
+              "release. We read the CSV and publish the incidents whose material is manure or another livestock waste. "
+              "The file gives no map point."),
+     "sources": ["il-iema-hazmat-farm"]},
     {"id": "il-epa-echo-overflow-events", "agency": "U.S. Environmental Protection Agency (ECHO)",
      "name": "U.S. Environmental Protection Agency (ECHO Sewer Overflow and Bypass Event reports)", "channel_kind": "feed",
      "urls": ["https://echo.epa.gov/tools/data-downloads/sewer-overflow-download-summary"], "method": "html",

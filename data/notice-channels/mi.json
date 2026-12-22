@@ -9829,6 +9829,32 @@
    ],
    "barrier": null
   },
+ {
+  "state": "MI",
+  "operator_id": null,
+  "agency": "Michigan Department of Environment, Great Lakes, and Energy",
+  "permit": null,
+  "checked": "2026-12-21",
+  "id": "mi-egle-peas-hotline-log",
+  "name": "Michigan EGLE (Pollution Emergency Alerting System call log)",
+  "channel_kind": "state_alert_page",
+  "urls": [
+   "https://www.michigan.gov/egle/faqs/environmental-assistance/spills-and-release-reporting"
+  ],
+  "method": "html",
+  "legal_basis": null,
+  "basis_kind": "voluntary",
+  "monitored": false,
+  "unmonitored_reason": "feed_ingested",
+  "feed_source_id": "mi-egle-peas-farm",
+  "publishes": "documents",
+  "noun": "Hotline call log",
+  "note": "EGLE posts the calls logged by its Pollution Emergency Alerting System hotline since 1987 as one workbook and replaces it irregularly; the file of Sept. 23, 2026, holds 73,091 rows, the newest of Sept. 22, 2026. Anyone may call the hotline. Each row is a call as the dispatcher logged it: the call's date and time, when the caller said the release occurred, the place, the material and the water named, with no finding by EGLE. We read the file's date once a day and publish each call since 2000 about manure or other livestock waste as a farm waste complaint.",
+  "sources": [
+   "mi-egle-peas-farm"
+  ],
+  "barrier": null
+ },
   {
    "state": "MI",
    "operator_id": null,

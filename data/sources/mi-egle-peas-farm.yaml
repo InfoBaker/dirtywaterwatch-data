@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "mi-egle-peas-farm"
+name: "Michigan EGLE Pollution Emergency Alerting System: hotline calls about manure and livestock waste"
+url: "https://www.michigan.gov/egle/-/media/Project/Websites/egle/Documents/Programs/ESD/Spill-Release-Reporting/Historical-PEAS-Data.xlsx"
+homepage: "https://www.michigan.gov/egle/faqs/environmental-assistance/spills-and-release-reporting"
+kind: "xlsx"
+level: "state"
+# Read by ingest/mi_egle_peas_farm.py: EGLE's workbook of the calls logged by the Pollution Emergency Alerting System
+#   (PEAS) hotline since 1987 (sheet "PEAS Data All", one row per material of a call, 17 columns), read row by row; kept
+#   are the calls taken from 2000-01-01 whose Material Released names manure or another livestock waste, by fixed rules
+#   on the text (five classes: farm release, a feeding operation named with no material, an odor or air release, milk,
+#   and not farm waste; only the first is kept, the others are counted).
+# Measured on the file of 2026-09-23 (Last-Modified 2026-09-23 19:45:10 GMT, 12,163,844 bytes, 73,091 rows, calls
+#   1987-01-01 to 2026-09-22): 655 farm release calls from 2000 on (per year 2023 30, 2024 23, 2025 30, 2026 35 to
+#   2026-09-17); left out from 2000 on: 21 feeding operations named with no material, 67 odor or air, 90 milk, 274 not
+#   farm waste. The call's date on every row and its time on 653, the date it occurred on 539, no end, no point, no
+#   narrative, no responsible party; a water named on 382, often with a hedge. Each row is a call as the dispatcher
+#   logged it: a complaint, never coloured.
+# Cost: one HEAD request a day; the workbook (one GET, 12 MB) only when its Last-Modified changes.
+cadence: "the file's date once a day (one request) and the file when the agency posts a new one, irregularly"
+license: "none stated (public records)"
+attribution: "Michigan Department of Environment, Great Lakes, and Energy, Pollution Emergency Alerting System"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MI"]
+access: ["xlsx"]
+access_detail: "The Michigan Department of Environment, Great Lakes, and Energy posts the calls logged by its Pollution Emergency Alerting System hotline since 1987 as one Excel file, with no sign-in. The department replaces the file irregularly, so its newest calls can be some months old. Anyone may call the hotline, including a farm reporting a spill and a neighbor reporting a concern. Each row is a call as the dispatcher logged it: the date and time of the call, when the caller said the release occurred, the place, the material and the water named. The file records no finding by the department, so we list each call about manure or other livestock waste as a complaint. The rows give no end, no point and no responsible party."
+machine_readable: true
+legal_basis: "Mich. Admin. Code R 324.2007 (notice of a release of a polluting material to the department's Pollution Emergency Alerting System); MIG010000 (a concentrated animal feeding operation reports a release verbally within 24 hours)"
+checked: "2026-12-21"

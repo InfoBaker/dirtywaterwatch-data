@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [row.Caller, row.On Scene Contact, "row.Facility Manager ", "row.Facility Manager Phone # ", caller, other_rows.Caller, other_rows.On Scene Contact, "other_rows.Facility Manager ", "other_rows.Facility Manager Phone # "], customer_identifier: [], description: [narrative, row.Narrative, row.Follow-Up, row.Cause of Release, row.Containment cleanup actions and plans, row.Public Health Risks and or Precautions Taken, row_tails, fragments]}
+id: "il-iema-hazmat-farm"
+name: "Illinois Emergency Management Agency hazardous materials incident reports: livestock waste"
+url: "https://public.iema.state.il.us/FOIAHazMatSearch/WeeklyDownload/Hazmat-Reports.csv"
+homepage: "https://public.iema.state.il.us/FOIAHazMatSearch/"
+kind: "csv"
+level: "state"
+# Read by ingest/il_iema_hazmat.py: the weekly CSV of every hazardous materials incident report since 1987 (one row per
+#   agency notified and per material, 82 columns), streamed from disk twice; the incidents whose material is manure or
+#   another livestock waste are kept, one record per incident number, with the times, the place by address, county and
+#   PLSS, the medium the release entered, the amounts, the cause, the narrative and the agencies notified, as IEMA
+#   entered them. The file's quoting is not escaped: a row's tail after a comma inside a narrative is kept as served.
+# Measured 2026-12-21: 101,567 rows, 75,294 incident numbers; 382 incidents from 2000 name an animal, manure, a lagoon,
+#   effluent, a feedlot, silage or a carcass in their material, and by fixed rules 316 are livestock waste (2023 4,
+#   2024 1, 2025 3, 2026 3); 36 are processing or packing waste (five in 2026 from one pork plant), 15 name a lagoon or
+#   effluent with no livestock source, 12 are not livestock waste (silage, feed) and 3 are carcasses. No latitude or
+#   longitude in the file. The medium lists Water on 54 of the 316.
+# Cost: one HEAD a day (a few hundred bytes); the file (97 MB) only when its Last-Modified changes, about weekly; two
+#   passes over the file take a few seconds.
+cadence: "the file's Last-Modified once a day (1 request); the file when it changes, about weekly (1 request, 97 MB)"
+license: "none stated (public records)"
+attribution: "Illinois Emergency Management Agency and Office of Homeland Security"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["IL"]
+access: ["csv"]
+access_detail: "The agency's public search of its hazardous materials incident reports, with a weekly CSV of every report since 1987 and a page for each incident. No sign-in. Each report is the agency's record of a call to its communications center, sent to Illinois EPA and the other agencies it lists: a livestock operation's or a hauler's own report of a release, a road crew's or a member of the public's. We publish the incidents from 2000 whose material is manure or another livestock waste. Waste from meat-packing and processing plants, carcasses, silage, and a lagoon or effluent whose record names no livestock source are left out. The file gives the place by street, county and survey section."
+machine_readable: true
+legal_basis: "35 Ill. Adm. Code 580.105 (a livestock waste release is reported to Illinois EPA through the Illinois Emergency Management Agency)"
+checked: "2026-12-22"
