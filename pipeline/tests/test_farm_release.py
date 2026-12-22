@@ -831,7 +831,7 @@ QTY, MAT, FAC = "About 300 gallons by Harlow Bend", "Liquid manure from the Tams
 FARM_TEXTS = {"quantity": "Harlow Bend", "material": "Tamsin barn", "facility": "Brindlewood"}
 
 
-def _export_farm_world(tmp_path, monkeypatch, entries, withheld=False):
+def _export_farm_world(tmp_path, monkeypatch, entries, withheld=False, raw=None):
     """Run the exporter itself (export.build.export) on one farm release and one sewage report in a test bay, with a
     synthetic request list; returns the output folder and the release's event id. withheld: the release's source file
     is marked as one the publication leaves out (meta.distribution_discouraged)."""
@@ -850,7 +850,7 @@ def _export_farm_world(tmp_path, monkeypatch, entries, withheld=False):
              "material_as_written": MAT, "quantity_as_written": QTY, "facility_as_written": FAC, "fish_kill": True}
     release = common.event(source_id="ri-farm-test", source_record_id="r1", event_type="farm_release",
                            status="unknown", started_at=at, fetched_at=at, water_slugs=[slug], farm=block,
-                           raw={"state": "RI"})
+                           raw=raw or {"state": "RI"})
     other = common.event(source_id="ri-test", source_record_id="kept", event_type="sso", status="ongoing",
                          started_at=at, fetched_at=at, water_slugs=[slug], raw={"state": "RI"})
     farm_file = {"source_id": "ri-farm-test", "fetched_at": at, "ok": True, "count": 1, "records": [release]}
@@ -958,6 +958,80 @@ def test_a_field_request_on_one_farm_text_field_leaves_no_copy(tmp_path, monkeyp
     assert short[0]["farm"]["material_as_written"] == MAT and short[0]["farm"]["facility_as_written"] == FAC
     full = json.loads(files["events/" + X.event_file_name(eid)])
     assert "quantity_as_written" not in full["farm"] and full["farm"]["material_as_written"] == MAT
+
+
+@pytest.mark.parametrize("scope", [{}, {"scope": {"event_id": "ri-farm-test:r1"}},
+                                   {"scope": {"source_id": "ri-farm-test"}}])
+def test_a_field_request_on_the_whole_farm_block_leaves_no_copy_and_the_export_whole(tmp_path, monkeypatch, scope):
+    """A request naming the block itself: the exporter finishes, the block and its words are gone from every file,
+    the record and the other report stay, and every count is still a number. With a scope nothing outside the
+    block is rewritten. Without one the bare key names every key so spelled, in records and settings alike, and
+    the text those keys hold."""
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [{"kind": "field", "match": "farm", **scope}])
+    assert eid == "ri-farm-test:r1"
+    files = _emitted(out)
+    for name, body in files.items():
+        for words in FARM_TEXTS.values():
+            assert words.lower().encode() not in body.lower(), (name, words)
+        if scope:
+            assert b"[removed on request]" not in body, name
+    events = json.loads(files["events.json"])
+    assert type(events["count"]) is int and events["count"] == len(events["events"]) == 2
+    short = [e for e in events["events"] if e["event_id"] == eid]
+    assert len(short) == 1 and "farm" not in short[0] and short[0]["event_type"] == "farm_release"
+    assert "farm" not in json.loads(files["events/" + X.event_file_name(eid)])
+    kept = [e for e in events["events"] if e["event_id"] != eid]
+    assert len(kept) == 1 and kept[0]["source_id"] == "ri-test"
+
+    def numbers_only(value, name):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in ("count", "n", "total") and child is not None:
+                    assert isinstance(child, (int, float)) and not isinstance(child, bool), (name, key, child)
+                numbers_only(child, name)
+        elif isinstance(value, list):
+            for child in value:
+                numbers_only(child, name)
+    for name, body in files.items():
+        if name.endswith(".json"):
+            numbers_only(json.loads(body), name)
+
+
+SOURCE_ROW = {"state": "RI", "row": {"Source_name": FAC, "Amount": QTY, "Head": 40}}
+ONE_EVENT = {"scope": {"event_id": "ri-farm-test:r1"}}
+
+
+def test_a_block_request_alone_leaves_the_same_words_in_the_source_row(tmp_path, monkeypatch, capsys):
+    """The source's own row holds the facility and the amount too. A request naming the farm block removes the
+    block; what the row holds stays until it is named, and the last check says so by the request's id."""
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [{"kind": "field", "match": "farm", **ONE_EVENT}],
+                                  raw=SOURCE_ROW)
+    files = _emitted(out)
+    full = json.loads(files["events/" + X.event_file_name(eid)])
+    assert "farm" not in full and full["raw"]["row"] == SOURCE_ROW["row"]
+    assert "test-request-1 names a nested object" in capsys.readouterr().out
+    assert all(b"[removed on request]" not in body for body in files.values())
+
+
+def test_a_block_request_with_its_copies_named_leaves_no_copy(tmp_path, monkeypatch):
+    """The block, and the two fields of the source row that hold the same words, each named: no file the exporter
+    writes keeps the words, the row's number stays a number, and nothing else is rewritten."""
+    from export import build as X
+    out, eid = _export_farm_world(tmp_path, monkeypatch, [
+        {"kind": "field", "match": "farm", **ONE_EVENT},
+        {"kind": "field", "match": "raw.row.Source_name", **ONE_EVENT},
+        {"kind": "field", "match": "raw.row.Amount", **ONE_EVENT}], raw=SOURCE_ROW)
+    files = _emitted(out)
+    for name, body in files.items():
+        for words in FARM_TEXTS.values():
+            assert words.lower().encode() not in body.lower(), (name, words)
+        assert b"[removed on request]" not in body, name
+    full = json.loads(files["events/" + X.event_file_name(eid)])
+    assert "farm" not in full and full["raw"]["row"] == {"Head": 40} and full["raw"]["state"] == "RI"
+    events = json.loads(files["events.json"])
+    assert type(events["count"]) is int and events["count"] == len(events["events"]) == 2
 
 
 def test_a_record_request_on_a_farm_release_leaves_no_copy(tmp_path, monkeypatch):

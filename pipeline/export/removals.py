@@ -5,6 +5,18 @@ Field matches are dotted paths or bare keys. Record matches are literal source t
 or identifiers on inputs; derived outputs use removed identities only. Scopes use source_id and/or event_id; unknown provenance is treated
 conservatively so a derived quote cannot escape a request. Known other records stay.
 
+A field request removes the field from the records in its scope: one with a scope removes it only from a record
+known to be the one named, never from an object that names no record. The value the request names is then removed
+from copies. A text value (or each text item of a list) is removed wherever the request reaches. A number is
+removed from the rest of the same record only, and whole: a number equal to it goes with its key (in a list its
+place stays, empty), and its digits are replaced where they stand as a whole number in a text value (no letter or
+digit beside them, not a piece of another number); no number is ever partly rewritten or turned into text by a
+field request. A row built from several events, which lists them (event_ids and the like), loses a number removed
+from one of them; its own numbers are no event's. A nested object (a block) is removed whole and nothing inside it is looked for elsewhere:
+its key names and values are the record's structure as much as its words, so a copy is removed by naming the field
+that holds it (a dotted path) or by a text request; the last check prints a warning naming each such request by
+its id. True, false, null and a value with no letter or digit are not text.
+
 A feeding operation's record is identified by its operation_id (<source_id>:<source key>) as an event's is by its
 event_id. A scope may name one operation_id (with source_id, which must agree); it reaches that operation's record,
 copies nested inside it, and copies with no identity, never an event's record or another operation's. A field request
@@ -21,6 +33,7 @@ import io
 import json
 import re
 import hashlib
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from common import DATA_DIR
@@ -30,6 +43,8 @@ REMOVED = '[removed on request]'
 DROP = object()
 # A scalar that names a removed operation: the row or unidentified object holding it goes with it.
 WITHDRAW = object()
+# A number equal to one a field request removed from the same record: its key goes; in a list its place stays, empty.
+ABSENT = object()
 OPERATION_ID = re.compile(r'[^\s:]+:\S+')
 
 
@@ -43,6 +58,65 @@ def strings(obj):
             yield from strings(value)
     elif obj is not None:
         yield str(obj)
+
+
+NUMERAL = re.compile(r'-?\d+(?:\.\d+)?')
+
+
+def named_values(value):
+    """The values a field request names: the field's own text or number, or each one in a list.
+
+    A nested object is a block: it goes whole, and nothing inside it is a named value. True, false and null are
+    not text.
+    """
+    if isinstance(value, (list, tuple)):
+        for child in value:
+            yield from named_values(child)
+    elif value is None or isinstance(value, (bool, dict)):
+        return
+    else:
+        yield value
+
+
+def holds_block(value):
+    """A nested object, or a list that holds one."""
+    return isinstance(value, dict) or (isinstance(value, (list, tuple)) and any(holds_block(v) for v in value))
+
+
+def exact_number(value):
+    """One spelling for one number, compared exactly: 42, 42.0 and "042" are the same; no rounding through a float."""
+    try:
+        number = Decimal(str(value).strip())
+        if not number.is_finite():
+            return str(value).strip().lower()
+        return '%d/%d' % number.as_integer_ratio()          # exact at any length
+    except (InvalidOperation, ValueError):
+        return str(value).strip().lower()
+
+
+def whole_number(numeral):
+    """A pattern finding one number where it stands whole in text.
+
+    No letter or digit beside it (so never inside an identifier, a word or a number written with an exponent), and
+    not a piece of a longer or another number: not the digits after a decimal point or before one, not a group of
+    a number written with thousands separators (1,200 holds neither 1 nor 200), not an exponent (1e-12), and not
+    the digits of a negative number (-12 is not 12; a hyphen after a letter or digit, as in 2026-12-21, is no minus
+    sign). A comma that only separates two numbers (42.5,-93.5) does not join them.
+    """
+    before = r'(?<![^\W_])(?<!\d\.)' + (r'(?<!\d,)' if re.match(r'\d{3}(?!\d)', numeral) else '')
+    if not numeral.startswith('-'):
+        before += r'(?<!\d[eE][+-])(?<![^\w]-)(?<!^-)'
+    after = r'(?![^\W_])(?!\.\d)' + ('' if '.' in numeral else r'(?!,\d{3}(?!\d))')
+    return before + re.escape(numeral) + after
+
+
+def listed_events(obj):
+    """The events a derived row says it was built from (a place put together from reports, for one)."""
+    ids = []
+    for key in ('_all_event_ids', 'event_ids', 'source_event_ids'):
+        if isinstance(obj.get(key), list):
+            ids += [v for v in obj[key] if isinstance(v, str) and v]
+    return tuple(dict.fromkeys(ids))
 
 
 class RemovalList:
@@ -87,7 +161,15 @@ class RemovalList:
                                 'source_id': e['match'].split(':', 1)[0]})}
         self.removed_by = {eid: {e['id'] for e in self.entries if e['kind'] == 'record' and e['match'] == eid}
                            for eid in self.removed_ids}
+        # Text values a field request names itself: removed wherever the request reaches.
         self.field_texts = {e['id']: set() for e in self.entries if e['kind'] == 'field'}
+        # Per record (see identities): the numbers a removed field held, as written, and every way a removed
+        # number is written as a value.
+        self.record_numbers = {e['id']: {} for e in self.entries if e['kind'] == 'field'}
+        self.record_values = {e['id']: {} for e in self.entries if e['kind'] == 'field'}
+        self.text_entries = [e for e in self.entries if e['kind'] == 'text']
+        # Field requests found naming a nested object: named in a warning at the last check.
+        self.block_requests = set()
         self.aliases = {}
         self.alias_scopes = {}
         self.path_aliases = {}
@@ -129,11 +211,18 @@ class RemovalList:
                 if sid:
                     ctx['source_id'] = str(sid)
             elif obj.get('source_id'):
-                if not (inherited.get('operation_id') and inherited.get('source_id') == str(obj['source_id'])):
-                    # A nested object repeating its operation's source stays the operation's.
+                if not ((inherited.get('operation_id') or inherited.get('event_id'))
+                        and inherited.get('source_id') == str(obj['source_id'])):
+                    # A nested object repeating its record's source stays that record's.
                     ctx = {'source_id': str(obj['source_id'])}
+            if not obj.get('event_id') and not obj.get('operation_id'):
+                listed = listed_events(obj)
+                if listed:
+                    # A row built from several events holds copies of their numbers (see identities).
+                    ctx['event_ids'] = listed
         reverse = {v: k for k, v in self.aliases.items()}
-        return {k: reverse.get(v, v) for k, v in ctx.items()}
+        return {k: tuple(reverse.get(i, i) for i in v) if k == 'event_ids' else reverse.get(v, v)
+                for k, v in ctx.items()}
 
     def scoped(self, e, ctx):
         oid = e.get('scope', {}).get('operation_id')
@@ -206,9 +295,76 @@ class RemovalList:
                 self.remove_id(target, [entry_id])
 
     def field_scoped(self, e, ctx):
-        # A field request on one operation removes the field from that operation's own record only.
-        oid = e.get('scope', {}).get('operation_id')
-        return self.scoped(e, ctx) and (oid is None or ctx.get('operation_id') == oid)
+        # A field request with a scope removes the field only from a record known to be the one it names: an
+        # operation's own record, or a record whose event and source are the ones named. An object that names no
+        # record keeps its keys; the removed text is still replaced in it.
+        scope = e.get('scope', {})
+        if not self.scoped(e, ctx):
+            return False
+        if 'operation_id' in scope:
+            return ctx.get('operation_id') == scope['operation_id']
+        return all(ctx.get(key) == value for key, value in scope.items())
+
+    @staticmethod
+    def events_of(ctx):
+        """The events a context is a record of: its own, or the ones a derived row lists."""
+        return (ctx['event_id'],) if ctx.get('event_id') else tuple(ctx.get('event_ids', ()))
+
+    def identities(self, ctx):
+        """The records whose removed numbers a context may hold copies of: an event's (each one a derived row
+        lists), an operation's, or both for an event listed in an operation's record."""
+        return tuple([f'event_id:{i}' for i in self.events_of(ctx)]
+                     + ([f"operation_id:{ctx['operation_id']}"] if ctx.get('operation_id') else []))
+
+    @staticmethod
+    def owner(ctx):
+        """The one record a field is removed from: an event's own record, else an operation's own. A row built
+        from several events owns nothing: its numbers are no event's."""
+        if ctx.get('event_id'):
+            return (f"event_id:{ctx['event_id']}",)
+        return (f"operation_id:{ctx['operation_id']}",) if ctx.get('operation_id') else ()
+
+    def learn(self, e, value, ctx):
+        """Remember the values a field request names, and for a number the record it was removed from."""
+        own = self.owner(ctx)
+        if holds_block(value):
+            self.block_requests.add(e['id'])
+        for item in named_values(value):
+            if isinstance(item, (int, float)):
+                for record in own:
+                    self.record_numbers[e['id']].setdefault(record, set()).add(str(item))
+                    self.record_values[e['id']].setdefault(record, set()).add(exact_number(item))
+                continue
+            item = str(item)
+            if not any(ch.isalnum() for ch in item):
+                continue
+            self.field_texts[e['id']].add(item)
+            if NUMERAL.fullmatch(item.strip()):
+                # A number the source wrote as text: a number equal to it in the same record is its copy.
+                for record in own:
+                    self.record_values[e['id']].setdefault(record, set()).add(exact_number(item))
+
+    def record_pattern(self, e, own):
+        """Finds, in a text value of the same record, the numbers a field request removed from it."""
+        numbers = set()
+        for record in own:
+            numbers |= self.record_numbers[e['id']].get(record, set())
+        if not numbers:
+            return None
+        return re.compile('|'.join(whole_number(n) for n in sorted(numbers, key=lambda n: (-len(n), n))))
+
+    def number_request(self, number, ctx):
+        """The field request that removed this number from the record it stands in, if one did."""
+        own = self.identities(ctx)
+        if not own:
+            return None
+        exact = exact_number(number)
+        for e in self.entries:
+            # A number is kept per record only where the request removed it, so finding it there is the reach.
+            if e['kind'] == 'field' and any(
+                    exact in self.record_values[e['id']].get(record, ()) for record in own):
+                return e
+        return None
 
     def field(self, e, path, key):
         equal = (lambda a, b: a == b) if e.get('case_sensitive') else (lambda a, b: a.casefold() == b.casefold())
@@ -270,7 +426,7 @@ class RemovalList:
                     p = f'{path}.{k}' if path else str(k)
                     for e in self.entries:
                         if e['kind'] == 'field' and self.field_scoped(e, ctx) and self.field(e, p, str(k)):
-                            self.field_texts[e['id']].update(s for s in strings(v) if s)
+                            self.learn(e, v, ctx)
                     visit(v, ctx, p)
             elif isinstance(value, list):
                 for v in value:
@@ -340,29 +496,40 @@ class RemovalList:
         match = rx.fullmatch if e['kind'] == 'record' and re.fullmatch(r'[^\s:]+:[^\s]+', e['match']) else rx.search
         return any(match(s) for s in strings(obj))
 
-    def text(self, value, ctx, check=False, entries=None):
+    def text(self, value, ctx, check=False, entries=None, key=False):
+        """Replace requested text in one string (check: name the first request that still matches it).
+
+        key: the string is a key name. Keys are a record's structure: a removed number is looked for in values
+        only.
+        """
+        own = () if key else self.identities(ctx)
         for e in self.entries if entries is None else entries:
-            if not self.scoped(e, ctx):
-                continue
             if e['kind'] == 'record':
                 continue
-            patterns = ([self.patterns[e['id']]] if e['kind'] == 'text' else
-                        [re.compile(re.escape(s), 0 if e.get('case_sensitive') else re.I)
-                         for s in sorted(self.field_texts.get(e['id'], ()), key=len, reverse=True) if s])
+            patterns = [] if not self.scoped(e, ctx) else (
+                [self.patterns[e['id']]] if e['kind'] == 'text' else
+                [re.compile(re.escape(s), 0 if e.get('case_sensitive') else re.I)
+                 for s in sorted(self.field_texts.get(e['id'], ()), key=len, reverse=True) if s])
             for rx in patterns:
                 if rx.search(value):
                     if check:
                         return e['id']
                     value = rx.sub(lambda m: e.get('replacement', REMOVED), value)
+            # A removed number is kept per record, so it is looked for wherever that record's copies stand.
+            rx = self.record_pattern(e, own) if e['kind'] == 'field' and own else None
+            if rx is not None and rx.search(value):
+                if check:
+                    return e['id']
+                value = rx.sub(lambda m: e.get('replacement', REMOVED), value)
         return None if check else value
 
     def apply(self, obj):
         if not self.entries and not self.removed_ids:
             return obj
         result = self._walk(obj, {})
-        return None if result is DROP else result
+        return None if result is DROP or result is ABSENT else result
 
-    def _walk(self, obj, ctx, path='', check=False, hits=None, records=True, cells=False):
+    def _walk(self, obj, ctx, path='', check=False, hits=None, records=True, cells=False, compact=False):
         ctx = self.context(obj, ctx)
         if isinstance(obj, dict):
             feature = obj.get('type') == 'Feature' and isinstance(obj.get('properties'), dict)
@@ -426,10 +593,12 @@ class RemovalList:
                 p = f'{path}.{k}' if path else str(k)
                 request = next((e for e in self.entries if e['kind'] == 'field' and self.field_scoped(e, ctx)
                                 and self.field(e, p, str(k))), None)
-                if request and check and cells and v == '' and not self.text(str(k), ctx, check=True):
-                    # A CSV cell left empty in a column kept for other rows holds nothing to withdraw.
+                if (request and check and ((cells and v == '') or (compact and v is None))
+                        and not self.text(str(k), ctx, check=True, key=True)):
+                    # A cell left empty in a column kept for other rows (a CSV cell, a null in the compact index)
+                    # holds nothing to withdraw.
                     continue
-                hit = request['id'] if request else self.text(str(k), ctx, check=True)
+                hit = request['id'] if request else self.text(str(k), ctx, check=True, key=True)
                 if hit:
                     if check:
                         hits.add(hit)
@@ -437,9 +606,9 @@ class RemovalList:
                         return DROP
                     if request:
                         continue
-                new_key = self.text(self.reference(str(k), ctx), ctx)
+                new_key = self.text(self.reference(str(k), ctx), ctx, key=True)
                 child_hits = set() if check else None
-                value = self._walk(v, ctx, p, check, child_hits, records)
+                value = self._walk(v, ctx, p, check, child_hits, records, compact=compact)
                 if check:
                     hits.update(child_hits)
                 if check and child_hits and (eid or feature or (oid and any(
@@ -453,6 +622,8 @@ class RemovalList:
                     # An object holding a value that names a removed operation goes whole, never left
                     # published without the identifier.
                     return DROP
+                if value is ABSENT:
+                    continue
                 if value is DROP:
                     # A remaining scalar match removes its containing record.
                     if check and not isinstance(v, (dict, list)):
@@ -492,7 +663,11 @@ class RemovalList:
                     return DROP
             out = []
             for v in obj:
-                value = self._walk(v, ctx, path, check, hits, records)
+                value = self._walk(v, ctx, path, check, hits, records, compact=compact)
+                if value is ABSENT:
+                    # A list keeps its places: the removed number leaves an empty one.
+                    out.append(None)
+                    continue
                 if value is DROP and interval:
                     return DROP
                 if value is not DROP and value is not WITHDRAW:
@@ -511,6 +686,23 @@ class RemovalList:
                 if check:
                     hits.update(self.entries_for(named or {obj}))
                 return WITHDRAW
+            if not isinstance(original, str):
+                # A number is whole: a field request removes it, with its key, only where it equals a number that
+                # request removed from the same record; it never rewrites part of a number or puts text where a
+                # number stood. A text request reads its digits.
+                request = self.number_request(original, ctx)
+                if check:
+                    hit = request['id'] if request else self.text(obj, ctx, check=True, entries=self.text_entries)
+                    if hit:
+                        hits.add(hit)
+                        return DROP
+                    return original
+                if request:
+                    return ABSENT
+                # A number is no identifier: it is never exchanged for an identifier's replacement. Where a text
+                # request rewrites its digits the result is text, and every request reads it.
+                out = self.text(obj, ctx, entries=self.text_entries)
+                return original if out == obj else self.text(out, ctx)
             if check:
                 hit = self.text(obj, ctx, check=True)
                 if hit:
@@ -554,8 +746,8 @@ class RemovalList:
                 compact = isinstance(obj, dict) and isinstance(obj.get('fields'), list) and isinstance(obj.get('rows'), list)
                 if compact:
                     obj['rows'] = [dict(zip(obj['fields'], r)) for r in obj['rows']]
-                out = self._walk(obj, {}, check=check, hits=hits, records=False)
-                if out is DROP or out is WITHDRAW:
+                out = self._walk(obj, {}, check=check, hits=hits, records=False, compact=compact)
+                if out is DROP or out is WITHDRAW or out is ABSENT:
                     return None, hits
                 if compact:
                     out['fields'] = [k for k in out['fields'] if not any(
@@ -683,6 +875,10 @@ class RemovalList:
             # With no request there is nothing to withdraw and no output is read.
             return 0
         self.check_operations_contract(root)
+        for entry_id in sorted(self.block_requests):
+            # Said every time: nobody should take a block request for more than it is.
+            print(f'::warning::requested removal: entry {entry_id} names a nested object; it is removed whole and '
+                  'nothing inside it is looked for elsewhere')
         count = 0
         # Filenames are publication too, including URL-encoded event identifiers.
         before = len(self.retired_files)
@@ -695,7 +891,10 @@ class RemovalList:
                 filename = path.relative_to(root).as_posix()
                 for request in self.entries:
                     filename = self.patterns[request['id']].sub('[removed]', filename)
-                    for value in self.field_texts.get(request['id'], ()):
+                    held = set(self.field_texts.get(request['id'], ()))
+                    for values in self.record_numbers.get(request['id'], {}).values():
+                        held |= values
+                    for value in sorted(held, key=lambda v: (-len(v), v)):
                         filename = re.sub(re.escape(value), '[removed]', filename, flags=re.I)
                 for entry_id in sorted(hits):
                     print(f'::warning::requested removal: {filename} entry {entry_id}')
