@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ne-dwee-lwc"
+name: "Nebraska DWEE livestock waste control facility locations"
+url: "https://giscat.ne.gov/agencyext/rest/services/NDEE_LWC_Facility_Locations/MapServer/0"
+homepage: "https://giscat.ne.gov/agencyext/rest/services/NDEE_LWC_Facility_Locations/MapServer"
+kind: "arcgis"
+level: "state"
+description: "The Nebraska Department of Water, Energy, and Environment publishes a map layer of the locations of livestock waste control facilities. Each row is one facility with its number, name, address, town, county, map point, a classification and an active or inactive status. The layer gives no animal kind, head count or permit. It does not record releases."
+# Read by pipeline/operations/ne_dwee_lwc.py in the weekly operations run (.github/workflows/operations.yml), not by
+#   the hourly refresh. The layer gives no data date (a MapServer layer without editingInfo); it is read whole each
+#   week.
+# One record per FACILITY_ID (each appears once on 2026-12-22). The point is the layer's LATITUDE and LONGITUDE. The
+#   layer's description is blank and defines no field; its name, Facility Locations, does not say what a point marks,
+#   so the point basis is not stated.
+# Status table (any other word stops the read): Active -> in force; Inactive -> not in force.
+# CLASSIFICATION is carried as written (Large, Medium, Small, Class I to Class IV on 2026-12-22); the layer does not
+#   define the words.
+# Measured 2026-12-22: 14,381 rows and operations; 11,703 Active, 2,678 Inactive; every row has a point inside the
+#   state's box. A run is 10 requests and about 5.3 MB.
+# Left out of every record: the state (Nebraska on every row), the ZIP code, two blank coordinate columns (module
+#   docstring).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Nebraska Department of Water, Energy, and Environment"
+# listed_as: the agency's own term for an entry of the list: the department titles the layer for its Livestock Waste Control facility locations.
+listed_as: "livestock waste control facility"
+enabled: true
+role: "permits"
+event_types: []
+states: ["NE"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Title 130, Nebraska Administrative Code (livestock waste control regulations)"
+checked: "2026-12-22"

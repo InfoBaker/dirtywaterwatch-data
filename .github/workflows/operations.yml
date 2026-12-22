@@ -1,8 +1,10 @@
 name: Feeding operation lists
 # Weekly: the state agencies' lists of animal feeding operations, read by pipeline/operations/ (one reader a source:
-# Iowa DNR's AFO layer, California's CIWQS export, Montana DEQ's CAFO permits). Keyless public services. The result,
-# data/build/operations/<source>.json and index.json (each source's last good read, a held read and the latest
-# failure, with their times; pipeline/operations/base.py), is restored from and saved to R2 state/operations.tar.gz
+# Iowa DNR's AFO layer, California's CIWQS export, Montana DEQ's CAFO permits, Minnesota MPCA's feedlots, South
+# Carolina DES's livestock permits, Nebraska DWEE's livestock waste control facilities, Indiana IDEM's confined feeding
+# operations, Maryland MDE's animal feeding operation permits, New York DEC's CAFO layer). Keyless public services. The
+# result, data/build/operations/<source>.json and index.json (each source's last good read, a held read and the
+# latest failure, with their times; pipeline/operations/base.py), is restored from and saved to R2 state/operations.tar.gz
 # only. Nothing else reads it yet.
 # A file at R2 state/PAUSE pauses it like the refresh: nothing is fetched or saved.
 # Its own concurrency group: it writes only its own R2 object (never state/build.tar.gz, never current/), so it never
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo or mt-deq-cafo); empty reads every source"
+        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo, mt-deq-cafo, mn-mpca-feedlots, sc-des-livestock, ne-dwee-lwc, in-idem-cfo, md-mde-afo or ny-dec-cafo); empty reads every source"
         required: false
         default: ''
   schedule:
@@ -32,7 +34,7 @@ permissions:
 jobs:
   operations:
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # three sources, about 15 requests and 20 MB (2026-12-22)
+    timeout-minutes: 60   # nine sources, about 60 requests and 95 MB (2026-12-22)
     env:
       PYTHONUNBUFFERED: '1'
     steps:

@@ -1,0 +1,51 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "in-idem-cfo"
+name: "Indiana IDEM Confined Feeding Operations"
+url: "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operations/FeatureServer/2080"
+homepage: "https://www.in.gov/idem/cfo/"
+kind: "arcgis"
+level: "state"
+description: "The Indiana Department of Environmental Management keeps a map layer of the confined feeding operations it regulates under the state's Confined Feeding Control Law. Each row is one site with its name, physical address, county, farm size as CFO or CAFO, approval number and dates, federal discharge permit number and type where it has one, the number of animals of each kind, and a map point. The layer has no status column; it holds the operations IDEM regulates. It does not record releases. The layer carries the date of its last edit."
+# Read by pipeline/operations/in_idem_cfo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. editingInfo.lastEditDate is the change probe (2026-04-19 when read 2026-12-22).
+# Measured 2026-12-22: the layer's count 1,755 rows; 1,748 operations: 4 site ids (master_ai_id) appear twice, 1 pair
+#   agrees on every field the record uses and is folded, 3 pairs differ in the name and are withheld (6 rows). 1,747
+#   have a point; 1 has none. A run is 4 requests and about 2.3 MB.
+# Status table: the layer has no status column. Every record's status is not stated, and lists_only_current is true
+#   on the layer's portal item (lists_only_current_basis below: its address, the date read and IDEM's sentence, in
+#   the present tense, that the data set consists of the operations IDEM regulates; the same item says it "Contains
+#   locations of all regulated animal confined feeding operations (CFO) in Indiana").
+#   affidavit_status describes the construction-completion affidavit, not the operation, and is not read.
+# Point: the attributes' y_coord_standard_value and x_coord_standard_value as given; the layer does not say what the
+#   point marks (point basis not stated).
+# Animals: one entry per head column above zero, labelled "Number of animals handled", IDEM's own phrase for these
+#   numbers ("number and types of animals handled", the same portal item). The field aliases repeat the column names
+#   in capitals; each column's kind in plain words:
+#     nursery_pigs -> "Nursery pigs"; finishers -> "Finishers"; sows -> "Sows"; boars -> "Boars";
+#     beef_cattle -> "Beef cattle"; beef_calves -> "Beef calves"; dairy_cattle -> "Dairy cattle";
+#     dairy_calves -> "Dairy calves"; veal_calves -> "Veal calves"; diary_heifers -> "Dairy heifers" (the layer's own
+#     spelling of the column); layers -> "Layers"; pullets -> "Pullets"; broilers -> "Broilers"; poults -> "Poults";
+#     turkeys -> "Turkeys"; ducks -> "Ducks"; sheep -> "Sheep"; horses -> "Horses".
+# Left out of every record: the ZIP code and the second address line, the county number, the public land survey, the
+#   program code, a second IDEM id, and the application, plan, notice and affidavit dates (module docstring). The layer
+#   carries no owner, contact, mailing address, telephone number or e-mail address.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+lists_only_current: true
+lists_only_current_basis:
+  url: "https://gisdata.in.gov/portal/sharing/rest/content/items/3ee9d7dc77374fddaf8a01adc3c56d0a?f=json"
+  read: "2026-12-22"
+  quote: "This dataset consists of Confined Feeding Operations - i.e. A swine, chicken, turkey, beef or dairy agri-business that has large enough numbers of animals that IDEM regulates for environmental concerns, as defined by IC 13-18-10 of the Indiana Code."
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Indiana Department of Environmental Management"
+# listed_as: the agency's own term for an entry of the list: IDEM titles the data set "Confined Feeding Operations".
+listed_as: "confined feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["IN"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 1,000 rows a request."
+machine_readable: true
+legal_basis: "IC 13-18-10 (confined feeding operations) and 327 IAC 19"
+checked: "2026-12-22"

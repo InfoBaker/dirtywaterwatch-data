@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import math
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 POINT_BASIS = ("site", "entrance", "feature", "address_match", "section", "epa_facility", "not_stated", "none")
 FAMILIES = ("cattle", "swine", "poultry", "other", "mixed", "not_stated")
@@ -62,6 +62,11 @@ STATE_BOX = {
     "MT": (-116.10, 44.31, -103.99, 49.05),
     "MN": (-97.29, 43.45, -89.44, 49.43),
     "MO": (-95.82, 35.94, -89.05, 40.66),
+    "NE": (-104.11, 39.95, -95.26, 43.06),
+    "SC": (-83.41, 31.98, -78.45, 35.27),
+    "IN": (-88.15, 37.72, -84.73, 41.81),
+    "MD": (-79.54, 37.84, -75.00, 39.77),
+    "NY": (-79.81, 40.45, -71.81, 45.07),
 }
 
 TEXT_KEYS = ("name_as_written", "address_as_written", "town_as_written", "county_as_written", "point_words",
@@ -79,11 +84,60 @@ PERMIT_KEYS = ("number", "type_as_written", "kind_as_written", "status_as_writte
 ANIMAL_KEYS = ("label", "kind", "count")
 NORM_KEYS = ("family", "status", "class_as_listed")
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+# Contact text: a value that reads as an e-mail address or a telephone number in any of the forms below is never part
+# of a record (check_operation fails it; operations.base.blank_contact_cells blanks such a cell before a reader maps
+# it). One place for every reader: email_in(), phone_in() and reads_as_contact().
+# an e-mail address, the at sign with or without blanks round it and round each dot of the domain
+EMAIL = re.compile(r"[\w.+-]+\s*@\s*[\w-]+(?:\s*\.\s*[\w-]+)+")
+_AT = r"(?:[(\[{<]\s*at\s*[)\]}>])"
+_DOT = r"(?:[(\[{<]\s*dot\s*[)\]}>]|\s+dot\s+)"
+# an e-mail address written in words: the at sign, "(at)" or [at] with a dot or a dot word ("owner @ example (dot)
+# org"), or " at " with a dot word ("owner at example dot org")
+EMAIL_WORDS = re.compile(
+    rf"[\w.+-]+\s*(?:@|{_AT})\s*[\w-]+(?:\s*(?:\.|{_DOT})\s*[\w-]+)+"
+    rf"|[\w.+-]+\s+at\s+[\w-]+(?:\s*\.\s*[\w-]+)*\s*{_DOT}\s*[\w-]+", re.IGNORECASE)
 # a North American telephone number in any common written form: ten digits run together or split by any run of
 # blanks, dots, hyphens or slashes, the area code in parentheses with or without blanks, a leading 1 or +1; digits
-# that run on from letters (an agency's site id such as AREA0000000001) are not read as one
+# that run on from letters (an agency's site id such as AREA0000000001) are not read as one. A run of ten digits
+# inside a name is taken for a telephone number: the cell is blanked and counted, whatever the digits were meant to be
 PHONE = re.compile(r"(?<![\dA-Za-z+])(?:\+?1[\s./-]*)?(?:\(\s*\d{3}\s*\)[\s./-]*|\d{3}[\s./-]*)\d{3}[\s./-]*\d{4}(?!\d)")
+# a seven-digit local number with a separator (555-0101, 555.0101, 555 0101, or any run of blanks: 555  0101), or
+# with its first three digits in parentheses ((555) 0101, (555)0101), an extension after it or not; never a part of a
+# longer run of digits, letters, hyphens or slashes (a ZIP+4 code, a date, a permit number). A year or a road number
+# in a name ("Farm 1999", "County Road 555 Farm") has no such second part and is kept
+PHONE_LOCAL = re.compile(r"(?<![\w+./-])(?:\d{3}(?:-|\.|[^\S\r\n]+)|\(\s*\d{3}\s*\)[^\S\r\n]*[./-]?[^\S\r\n]*)"
+                         r"\d{4}(?![\w/]|[.-]\d)")
+# a number after a telephone word: phone, telephone, tel, cell, mobile, fax, call, ext, extension (two digits or more)
+PHONE_WORD = re.compile(r"\b(?:tele)?phone|\b(?:tel|cell|mobile|fax|call|ext|extension)\b", re.IGNORECASE)
+PHONE_WORD_NUMBER = re.compile(r"\s*(?:no\.?|number|#)?\s*[.:#]?\s*\(?\+?\d[\d\s().-]*\d")
+
+
+def _forms(s: str) -> tuple[str, ...]:
+    """The value and its web-address decoding (an e-mail address inside a link, percent-encoded once or twice)."""
+    once = unquote_plus(s)
+    return (s, once, unquote_plus(once)) if once != s else (s,)
+
+
+def email_in(s: str) -> bool:
+    """True when the text reads as an e-mail address in any form above, inside a web address included."""
+    return any(EMAIL.search(v) or EMAIL_WORDS.search(v) for v in _forms(s))
+
+
+def phone_in(s: str) -> bool:
+    """True when the text reads as a telephone number in any form above."""
+    for v in _forms(s):
+        if PHONE.search(v) or PHONE_LOCAL.search(v):
+            return True
+        if any(PHONE_WORD_NUMBER.match(v, m.end()) for m in PHONE_WORD.finditer(v)):
+            return True
+    return False
+
+
+def reads_as_contact(s) -> bool:
+    """True when a text value reads as an e-mail address or a telephone number (the one check every reader uses)."""
+    return isinstance(s, str) and (email_in(s) or phone_in(s))
+
+
 TIME_KEYS = ("read_at", "source_updated")     # times the pipeline writes; every other string is checked, ids included
 SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
 READ_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
@@ -150,6 +204,11 @@ def composed(text: str) -> str:
 
 class OperationError(ValueError):
     """A record that fails the check; its message names the field and the rule, never a value."""
+
+
+class ContactText(OperationError):
+    """A record whose every other rule holds and one of whose values reads as a telephone number or an e-mail address
+    (the last rule check_operation applies): operations.base sets such a saved read aside rather than stop."""
 
 
 def as_written(v):
@@ -301,11 +360,11 @@ def check_operation(rec) -> None:
         if rec["type_as_written"] is not None or not isinstance(t, list) or len(t) < 2 \
                 or not all(isinstance(x, str) and _trimmed(x) for x in t):
             bad("types_as_written is not a list of two or more types with no single type")
-    for s in _strings({k: v for k, v in rec.items() if k not in TIME_KEYS}):
-        if EMAIL.search(s):
-            bad("a value reads as an e-mail address")
-        if PHONE.search(s):
-            bad("a value reads as a telephone number")
+    for s in _strings({k: v for k, v in rec.items() if k not in TIME_KEYS}):     # the last rule (ContactText)
+        if email_in(s):
+            raise ContactText("a value reads as an e-mail address")
+        if phone_in(s):
+            raise ContactText("a value reads as a telephone number")
 
 
 def family_of(families) -> str:

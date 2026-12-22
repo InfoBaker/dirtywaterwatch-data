@@ -1,0 +1,53 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "mn-mpca-feedlots"
+name: "Minnesota MPCA Feedlots in Minnesota"
+url: "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_pca/env_feedlots/FeatureServer/0"
+homepage: "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_pca/env_feedlots/FeatureServer"
+kind: "arcgis"
+level: "state"
+description: "The Minnesota Pollution Control Agency publishes a map layer of the state's animal feedlots, refreshed daily from its database. Each row is one feedlot site with its name, physical address, county, map point, active or inactive status, feedlot type, most recent registration and permit, the number of animals of each kind and the total animal units. The agency notes that a feedlot may be active with no animals. It does not record releases."
+# Read by pipeline/operations/mn_mpca_feedlots.py in the weekly operations run (.github/workflows/operations.yml), not
+#   by the hourly refresh. The layer gives no data date (no editingInfo); it is read whole each week.
+# Field meanings from the dataset's metadata "Feedlots in Minnesota" (https://operations.gis.data.mn.gov/api/
+#   publicdownload/download/299/metadata.pdf, read 2026-12-22).
+# Never asked for, so never read: the owner's and the contact person's names, telephone numbers and mailing
+#   addresses that the layer also carries. The read names the columns it uses; a row holding any other column stops
+#   the read. A cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+# One record per item_id (the agency interest id, a hyphen, the feedlot site's subject item id; one agency interest
+#   can hold several sites, each its own record, the agency interest id kept as mn_ai_id).
+# Status table (any other word stops the read): active -> in force; inactive -> not in force.
+# Point: the method first (Address Matching House Number -> matched from the address; the Public Land Survey methods
+#   -> the land section; Zip Code Centroid -> not stated), then the reference point (General Location and Center of
+#   Feature Represented -> the site; Primary Entrance and Driveway at Street -> the site entrance; any other word ->
+#   not stated, the word kept).
+# Animals: one entry per head-count column above zero, labelled "Number of animals" (the metadata defines each column
+#   as "<kind> - actual number of animals"); the kind is the definition's words before that:
+#     cattle_dl "Dairy cattle less than 1000 pounds"; heifer_d "Dairy cattle - heifers"; calf_d "Dairy cattle -
+#     calves"; cattle_db "Dairy cattle greater than 1000 pounds"; steer_b "Beef cattle - slaughter/stock"; heifer_b
+#     "Beef cattle - feeder/heifer"; cow_calf_b "Beef cattle - cow/calf pairs"; calf_b "Beef cattle - calves";
+#     bull_mature "Bulls"; veal_calf "Veal calves"; swine_big "Swine greater than 300 pounds"; swine_medium "Swine
+#     55-300 pounds"; swine_little "Swine less than 55 pounds"; horse "Horses"; sheep "Sheep or lambs"; chx_lm
+#     "Chickens - liquid manure"; chx_b_big "Chickens - broilers greater than 5 pounds"; chx_b_little "Chickens -
+#     broilers less than 5 pounds"; chx_l_big "Chickens - layers greater than 5 pounds"; chx_l_little "Chickens -
+#     layers less than 5 pounds"; turkey_big "Turkeys greater than 5 pounds"; turkey_little "Turkeys less than 5
+#     pounds"; duck "Ducks - dry manure"; duck_lm "Ducks - liquid manure"; alpacas "Alpacas"; bison "Bison/buffalo";
+#     bison_calf "Bison calf"; camels "Camels"; deer "Deer"; donkey_mule "Donkeys/mules"; elk "Elk"; emus_ostriches
+#     "Emus/ostriches"; peacocks "Peacocks"; fowl "Fowl"; foxes "Foxes"; geese "Geese"; goats "Goats"; goats_small
+#     "Small goats"; ponies "Horses - mini horses/ponies"; llamas "Llamas"; mink "Mink"; rabbits "Rabbits";
+#     reindeer_caribou "Reindeer/caribou"; unknown "All other types of animals".
+# Measured 2026-12-22: 38,384 rows and operations (each item_id once); 28,814 active, 9,570 inactive; every row has
+#   a point inside the state's box. A run is 22 requests and about 63 MB.
+cadence: "weekly"
+license: "none stated; the metadata's redistribution note gives the right to use the data for any purpose"
+attribution: "Minnesota Pollution Control Agency"
+# listed_as: the agency's own term for an entry of the list: MPCA titles the data set "Feedlots in Minnesota".
+listed_as: "feedlot"
+enabled: true
+role: "permits"
+event_types: []
+states: ["MN"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Minnesota Rules chapter 7020 (animal feedlots)"
+checked: "2026-12-22"

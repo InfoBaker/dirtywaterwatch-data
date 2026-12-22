@@ -1,0 +1,111 @@
+{
+ "name": "Livestock Operations - View",
+ "type": "Feature Layer",
+ "maxRecordCount": 4000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "PrmtPrmturl",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtRefProgramAreaDescr",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtPrmtNum",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtPrmtTypeDescr",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtRefPrmtCatgDescr",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtRefPrmtStatDescr",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PrmtIssueDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "PrmtEfctvDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "PrmtExprDate",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "PrmtPrmt",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SiteName",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SiteAddr",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SiteLatitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "SiteLongitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "SiteCnty",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SiteRefDistrtCode",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "AgFacPrmtSummary",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsManTyp",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsPrmtDesc",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsIntgrt",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsNormAnmlDispl",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsGrowArea",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsEmergAnmlDspl",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DtlsMassBurial",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "shape",
+   "type": "esriFieldTypeGeometry"
+  }
+ ]
+}

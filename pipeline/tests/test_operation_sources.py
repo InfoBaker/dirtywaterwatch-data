@@ -143,9 +143,9 @@ def test_each_form_says_what_the_list_gives_and_nothing_a_list_does_not_say():
         if r["state"] in ("DC", "PR"):
             assert "statewide" not in low
     assert rows["VT"]["status_text"].endswith("give names and towns (checked Dec. 22, 2026).")
-    assert rows["MD"]["status_text"] == ("The Maryland Department of the Environment publishes its animal feeding "
-                                         "operation permits as open data (checked Dec. 22, 2026). Our map does not "
-                                         "show it yet.")
+    assert rows["FL"]["status_text"] == ("The Florida Department of Environmental Protection publishes a map of "
+                                         "permitted animal feeding operations (checked Dec. 22, 2026). Our map does "
+                                         "not show it yet.")
     assert rows["CT"]["status_text"] == ("EPA's permit file is the only public list of feeding operations we have "
                                          "read for Connecticut (checked Dec. 22, 2026).")
     assert rows["TN"]["status_text"] == ("EPA's permit file is the only public list of feeding operations we have "

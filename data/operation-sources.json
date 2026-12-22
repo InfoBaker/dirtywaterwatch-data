@@ -157,11 +157,11 @@
   },
   {
    "state": "IN",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": ["in-idem-cfo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Indiana Department of Environmental Management publishes a map layer of confined feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -207,11 +207,11 @@
   },
   {
    "state": "MD",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": ["md-mde-afo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Maryland Department of the Environment publishes its animal feeding operation permits as open data (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -237,11 +237,13 @@
   },
   {
    "state": "MN",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "mn-mpca-feedlots"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Minnesota Pollution Control Agency publishes a file of the state's feedlots with their locations (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -299,11 +301,13 @@
   },
   {
    "state": "NE",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "ne-dwee-lwc"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Nebraska Department of Water, Energy, and Environment publishes a map layer of livestock waste control facilities (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -349,11 +353,11 @@
   },
   {
    "state": "NY",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": ["ny-dec-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The New York State Department of Environmental Conservation publishes a map layer of concentrated animal feeding operations (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },
@@ -419,11 +423,13 @@
   },
   {
    "state": "SC",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": [
+    "sc-des-livestock"
+   ],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The South Carolina Department of Environmental Services publishes a map layer of livestock operations (checked Dec. 22, 2026). Our map does not show it yet.",
+   "status_text": null,
    "request": null,
    "checked": "2026-12-22"
   },

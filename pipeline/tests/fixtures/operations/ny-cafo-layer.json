@@ -1,0 +1,47 @@
+{
+ "name": "Concentrated Animal Feeding Operations (CAFOs)",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "FACILITY_SIZE",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_SIZE"
+  },
+  {
+   "name": "FM_REG",
+   "type": "esriFieldTypeString",
+   "alias": "FM_REG"
+  },
+  {
+   "name": "SPDES_ID",
+   "type": "esriFieldTypeString",
+   "alias": "SPDES_ID"
+  },
+  {
+   "name": "FACILITY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_NAME"
+  },
+  {
+   "name": "LAT",
+   "type": "esriFieldTypeDouble",
+   "alias": "LAT"
+  },
+  {
+   "name": "LON",
+   "type": "esriFieldTypeDouble",
+   "alias": "LON"
+  },
+  {
+   "name": "MOREINFO",
+   "type": "esriFieldTypeString",
+   "alias": "MOREINFO"
+  }
+ ]
+}

@@ -1,0 +1,759 @@
+{
+ "name": "Feedlots",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "objectid",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "item_id",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ai_id",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "int_doc_id",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "si_cat",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "si_id",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "program_list",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "status_fdlt",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "activity_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "num_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "co_num_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "title_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "type_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "start_d_reg",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "end_d_reg",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "active_reg",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "permit_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "activity_per",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "num_per",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "title_per",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "type_per",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "start_d_per",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "end_d_per",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "cafo_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "phone_owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "addr_m_owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "city_m_owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "state_m_owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "zip_m_owner",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "phone_contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "addr_m_contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "city_m_contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "state_m_contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "zip_m_contact",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "addr_p_feedlot",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "city_p_feedlot",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "state_p_feedlot",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "zip_p_feedlot",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "county_code",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "county_name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "cong_dist",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "house_dist",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "senate_dist",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc8",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc8_name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc10",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc10_name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc12",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "huc12_name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "dwsma_code",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "dwsma_name",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "loc_desc",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "trdsqq",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "pls_township",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "range",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "range_dir",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "section",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "quarters",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "latitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "longitude",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "method_code",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "method_desc",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ref_code",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ref_desc",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "verified_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "collection_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "open_lot_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "building_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "pasture_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "lq_store_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "lq_s_close_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "sol_store_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "sol_s_close_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "river_stream_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "shoreland_flag",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "h_well_distance",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "m_well_distance",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "last_animal_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "waterbody_type_code",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "au_count",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "animal_count",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "primary_stock",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "birds_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "bovines_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "deerelk_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "goatsheep_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "horses_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "lamaalpac_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "pigs_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "other_au",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "cattle_dl",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "heifer_d",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "calf_d",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "cattle_db",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "steer_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "heifer_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "cow_calf_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "calf_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "bull_mature",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "veal_calf",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "swine_big",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "swine_medium",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "swine_little",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "horse",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "sheep",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "chx_lm",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "chx_b_big",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "chx_b_little",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "chx_l_big",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "chx_l_little",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "turkey_big",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "turkey_little",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "duck",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "duck_lm",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "alpacas",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "bison",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "bison_calf",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "camels",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "deer",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "donkey_mule",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "elk",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "emus_ostriches",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "peacocks",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "fowl",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "foxes",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "geese",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "goats",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "goats_small",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "ponies",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "llamas",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "mink",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "rabbits",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "reindeer_caribou",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "unknown",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_cat_dl",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_hef_d",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_calf_d",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_cat_db",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_steer_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_hef_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_cwcal_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_calf_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_bull_mature",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_veal_calf",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_swine_b",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_swine_m",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_swine_l",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_horse",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_sheep",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_chx_lm",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_chx_bbig",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_chx_blittle",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_chx_lbig",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_chx_llittle",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_turk_big",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_turk_little",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_duck",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_duck_lm",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_alpacas",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_bison",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_bison_calf",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_camels",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_deer",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_donkey_mule",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_elk",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_emus_ostriches",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_peacocks",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_fowl",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_foxes",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_geese",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_goats",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_goats_small",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_ponies",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_llamas",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_mink",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_rabbits",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_reindeer_caribou",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "au_unknown",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "category_fdlt",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "type_fdlt",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "reg_required",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "reg_current",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "per_class",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "per_active",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "npdes_sds",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

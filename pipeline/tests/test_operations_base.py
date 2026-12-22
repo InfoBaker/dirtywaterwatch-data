@@ -455,7 +455,7 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
     rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 503), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == 3
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 9
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 
@@ -847,3 +847,59 @@ def test_a_last_whole_read_dated_after_the_runs_clock_forces_a_whole_read(tmp_pa
     web = mt_web()
     e = run(MT, web, tmp_path, "2026-12-29T07:41:00Z")               # the clock moved back: a negative age
     assert e["last_run"]["outcome"] == "accepted" and len(web.calls) == 3
+
+
+# ------------------------------------------------------------------ a saved read the record check now refuses
+
+def test_a_saved_iowa_read_holding_an_e_mail_is_set_aside_and_the_other_sources_untouched(tmp_path):
+    state = tmp_path / "root/data/build/operations"
+    ia_good(state)
+    run(MT, mt_web(), state)
+    doc = json.loads((state / "ia-dnr-afo.json").read_text())
+    doc["operations"][0]["name_as_written"] = "Example Farm owner@example.org"   # kept under an older check
+    (state / "ia-dnr-afo.json").write_text(json.dumps(doc))
+    mt_before = (state / "mt-deq-cafo.json").read_bytes()
+    mt_entry = json.loads((state / "index.json").read_text())["mt-deq-cafo"]
+    # pack keeps no refused read; the run that meets it first sets it aside and goes on
+    assert base.pack(tmp_path / "a.tar.gz", tmp_path / "root") == 1
+    e = run(MT, mt_web(1797908689786 + 1000), state, "2026-12-29T07:41:00Z")
+    assert e["failure"] is None and e["set_aside_now"] == {"ia-dnr-afo": 16}
+    line = base.log_line(e)
+    assert "saved read set aside (record check): ia-dnr-afo 16 operations" in line and "example.org" not in line
+    index = json.loads((state / "index.json").read_text())
+    assert index["ia-dnr-afo"]["last_good"] is None and index["ia-dnr-afo"]["set_aside"] == {"count": 16}
+    assert not (state / "ia-dnr-afo.json").exists()
+    assert "example.org" not in "".join(p.read_text() for p in state.iterdir())
+    # Iowa is read whole on its next run, as if it had no last good read
+    e = ia_good(state, at="2026-12-29T08:41:00Z")
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted" and "set_aside_now" not in e
+    index = json.loads((state / "index.json").read_text())
+    assert "set_aside" not in index["ia-dnr-afo"] and index["ia-dnr-afo"]["last_good"]["count"] == 16
+    assert index["mt-deq-cafo"]["last_good"]["read_at"] == "2026-12-29T07:41:00Z"
+
+
+def test_a_refused_saved_read_in_an_archive_is_restored_set_aside(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    ia_good(state)
+    run(MT, mt_web(), state)
+    assert base.pack(tmp_path / "a.tar.gz", root) == 0
+    # the archive as an older check kept it: Iowa's first record holds an e-mail address
+    raw = io.BytesIO()
+    with tarfile.open(tmp_path / "a.tar.gz", "r:gz") as src, tarfile.open(fileobj=raw, mode="w:gz") as dst:
+        for m in src.getmembers():
+            data = src.extractfile(m).read() if m.isfile() else None
+            if m.name.endswith("ia-dnr-afo.json"):
+                doc = json.loads(data)
+                doc["operations"][0]["name_as_written"] = "Example Farm owner@example.org"
+                data = json.dumps(doc).encode()
+                m.size = len(data)
+            dst.addfile(m, io.BytesIO(data) if data is not None else None)
+    (tmp_path / "b.tar.gz").write_bytes(raw.getvalue())
+    dst_root = tmp_path / "dst"
+    assert base.restore(tmp_path / "b.tar.gz", dst_root) == 0
+    got = dst_root / "data/build/operations"
+    index = json.loads((got / "index.json").read_text())
+    assert index["ia-dnr-afo"]["set_aside"] == {"count": 16} and not (got / "ia-dnr-afo.json").exists()
+    assert (got / "mt-deq-cafo.json").read_bytes() == (state / "mt-deq-cafo.json").read_bytes()
+    assert "example.org" not in "".join(p.read_text() for p in got.iterdir())
