@@ -110,7 +110,7 @@ def test_an_earlier_operations_folder_goes_when_no_state_is_live(tmp_path):
 
 def test_the_repository_rules_name_the_states_whose_lists_were_read_against_the_agencies_records():
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert rules["operations"]["live_states"] == ["CA", "IA", "MT", "NE"] and OPS.live_states(rules) == ["CA", "IA", "MT", "NE"]
+    assert rules["operations"]["live_states"] == ["CA", "IA", "MD", "MN", "MT", "NE", "SC"] and OPS.live_states(rules) == ["CA", "IA", "MD", "MN", "MT", "NE", "SC"]
     # every state named has a list this code reads (data/operation-sources.json status "read")
     rows = {r["state"]: r for r in json.loads((ROOT / "data" / "operation-sources.json").read_text())["jurisdictions"]}
     assert all(rows[st]["status"] == "read" and rows[st]["sources"] for st in rules["operations"]["live_states"])
@@ -566,7 +566,7 @@ def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
     assert live_rules(rules, {"IA"})["operations"] == {"live_states": ["IA"]}
     # as the repository's rules stand
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert live_rules(rules, {"IA", "CA", "MT", "NE"})["operations"]["live_states"] == ["CA", "IA", "MT", "NE"]
+    assert live_rules(rules, {"IA", "CA", "MT", "NE", "MD", "MN", "SC"})["operations"]["live_states"] == ["CA", "IA", "MD", "MN", "MT", "NE", "SC"]
 
 
 # ------------------------------------------------------------------ the hourly refresh restores the lists read only
