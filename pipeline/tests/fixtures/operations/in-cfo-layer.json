@@ -1,0 +1,266 @@
+{
+ "name": "Confined Feeding Operations",
+ "type": "Feature Layer",
+ "maxRecordCount": 1000,
+ "objectIdField": "objectid",
+ "editingInfo": {
+  "lastEditDate": 1776560400000
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "master_ai_id",
+   "type": "esriFieldTypeInteger",
+   "alias": "MASTER_AI_ID"
+  },
+  {
+   "name": "alternate_ai_id",
+   "type": "esriFieldTypeString",
+   "alias": "ALTERNATE_AI_ID"
+  },
+  {
+   "name": "alternate_ai_name",
+   "type": "esriFieldTypeString",
+   "alias": "ALTERNATE_AI_NAME"
+  },
+  {
+   "name": "parish_or_county_code",
+   "type": "esriFieldTypeString",
+   "alias": "PARISH_OR_COUNTY_CODE"
+  },
+  {
+   "name": "parish_or_county_desc",
+   "type": "esriFieldTypeString",
+   "alias": "PARISH_OR_COUNTY_DESC"
+  },
+  {
+   "name": "physical_address_line_1",
+   "type": "esriFieldTypeString",
+   "alias": "PHYSICAL_ADDRESS_LINE_1"
+  },
+  {
+   "name": "physical_address_line_2",
+   "type": "esriFieldTypeString",
+   "alias": "PHYSICAL_ADDRESS_LINE_2"
+  },
+  {
+   "name": "physical_address_municipallity",
+   "type": "esriFieldTypeString",
+   "alias": "PHYSICAL_ADDRESS_MUNICIPALLITY"
+  },
+  {
+   "name": "physical_address_zip",
+   "type": "esriFieldTypeString",
+   "alias": "PHYSICAL_ADDRESS_ZIP"
+  },
+  {
+   "name": "section_desc",
+   "type": "esriFieldTypeString",
+   "alias": "SECTION_DESC"
+  },
+  {
+   "name": "township_code",
+   "type": "esriFieldTypeString",
+   "alias": "TOWNSHIP_CODE"
+  },
+  {
+   "name": "range_code",
+   "type": "esriFieldTypeString",
+   "alias": "RANGE_CODE"
+  },
+  {
+   "name": "y_coord_standard_value",
+   "type": "esriFieldTypeDouble",
+   "alias": "Y_COORD_STANDARD_VALUE"
+  },
+  {
+   "name": "x_coord_standard_value",
+   "type": "esriFieldTypeDouble",
+   "alias": "X_COORD_STANDARD_VALUE"
+  },
+  {
+   "name": "sub_program_code",
+   "type": "esriFieldTypeString",
+   "alias": "SUB_PROGRAM_CODE"
+  },
+  {
+   "name": "farm_size_desc",
+   "type": "esriFieldTypeString",
+   "alias": "FARM_SIZE_DESC"
+  },
+  {
+   "name": "app_received_date",
+   "type": "esriFieldTypeDate",
+   "alias": "APP_RECEIVED_DATE"
+  },
+  {
+   "name": "approval_date",
+   "type": "esriFieldTypeDate",
+   "alias": "APPROVAL_DATE"
+  },
+  {
+   "name": "effective_date",
+   "type": "esriFieldTypeDate",
+   "alias": "EFFECTIVE_DATE"
+  },
+  {
+   "name": "approval_number",
+   "type": "esriFieldTypeString",
+   "alias": "APPROVAL_NUMBER"
+  },
+  {
+   "name": "npdes_permit_nbr",
+   "type": "esriFieldTypeString",
+   "alias": "NPDES_PERMIT_NBR"
+  },
+  {
+   "name": "npdes_issued_date",
+   "type": "esriFieldTypeDate",
+   "alias": "NPDES_ISSUED_DATE"
+  },
+  {
+   "name": "npdes_type",
+   "type": "esriFieldTypeString",
+   "alias": "NPDES_TYPE"
+  },
+  {
+   "name": "transition_to_cfo",
+   "type": "esriFieldTypeString",
+   "alias": "TRANSITION_TO_CFO"
+  },
+  {
+   "name": "mmp_app_recvd",
+   "type": "esriFieldTypeDate",
+   "alias": "MMP_APP_RECVD"
+  },
+  {
+   "name": "mmp_issue_date",
+   "type": "esriFieldTypeDate",
+   "alias": "MMP_ISSUE_DATE"
+  },
+  {
+   "name": "notice_due_date",
+   "type": "esriFieldTypeDate",
+   "alias": "NOTICE_DUE_DATE"
+  },
+  {
+   "name": "notice_recvd_date",
+   "type": "esriFieldTypeDate",
+   "alias": "NOTICE_RECVD_DATE"
+  },
+  {
+   "name": "affidavit_due_date",
+   "type": "esriFieldTypeDate",
+   "alias": "AFFIDAVIT_DUE_DATE"
+  },
+  {
+   "name": "affidavit_recvd_date",
+   "type": "esriFieldTypeDate",
+   "alias": "AFFIDAVIT_RECVD_DATE"
+  },
+  {
+   "name": "affidavit_status",
+   "type": "esriFieldTypeString",
+   "alias": "AFFIDAVIT_STATUS"
+  },
+  {
+   "name": "nursery_pigs",
+   "type": "esriFieldTypeDouble",
+   "alias": "NURSERY_PIGS"
+  },
+  {
+   "name": "finishers",
+   "type": "esriFieldTypeDouble",
+   "alias": "FINISHERS"
+  },
+  {
+   "name": "sows",
+   "type": "esriFieldTypeDouble",
+   "alias": "SOWS"
+  },
+  {
+   "name": "boars",
+   "type": "esriFieldTypeDouble",
+   "alias": "BOARS"
+  },
+  {
+   "name": "beef_cattle",
+   "type": "esriFieldTypeDouble",
+   "alias": "BEEF_CATTLE"
+  },
+  {
+   "name": "beef_calves",
+   "type": "esriFieldTypeDouble",
+   "alias": "BEEF_CALVES"
+  },
+  {
+   "name": "dairy_cattle",
+   "type": "esriFieldTypeDouble",
+   "alias": "DAIRY_CATTLE"
+  },
+  {
+   "name": "dairy_calves",
+   "type": "esriFieldTypeDouble",
+   "alias": "DAIRY_CALVES"
+  },
+  {
+   "name": "veal_calves",
+   "type": "esriFieldTypeDouble",
+   "alias": "VEAL_CALVES"
+  },
+  {
+   "name": "diary_heifers",
+   "type": "esriFieldTypeDouble",
+   "alias": "DIARY_HEIFERS"
+  },
+  {
+   "name": "layers",
+   "type": "esriFieldTypeDouble",
+   "alias": "LAYERS"
+  },
+  {
+   "name": "pullets",
+   "type": "esriFieldTypeDouble",
+   "alias": "PULLETS"
+  },
+  {
+   "name": "broilers",
+   "type": "esriFieldTypeDouble",
+   "alias": "BROILERS"
+  },
+  {
+   "name": "poults",
+   "type": "esriFieldTypeDouble",
+   "alias": "POULTS"
+  },
+  {
+   "name": "turkeys",
+   "type": "esriFieldTypeDouble",
+   "alias": "TURKEYS"
+  },
+  {
+   "name": "ducks",
+   "type": "esriFieldTypeDouble",
+   "alias": "DUCKS"
+  },
+  {
+   "name": "sheep",
+   "type": "esriFieldTypeDouble",
+   "alias": "SHEEP"
+  },
+  {
+   "name": "horses",
+   "type": "esriFieldTypeDouble",
+   "alias": "HORSES"
+  },
+  {
+   "name": "globalid",
+   "type": "esriFieldTypeGlobalID",
+   "alias": "GLOBALID"
+  }
+ ]
+}

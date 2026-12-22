@@ -1,0 +1,190 @@
+{
+ "id": "s4e3-7tuu",
+ "name": "Maryland Department of the Environment - LMA Resource Management Program, Animal Feeding Operations Division(AFO) -  Permits",
+ "rowsUpdatedAt": 1797862026,
+ "columns": [
+  {
+   "fieldName": "document"
+  },
+  {
+   "fieldName": "ai_id"
+  },
+  {
+   "fieldName": "permit_type"
+  },
+  {
+   "fieldName": "permit_class"
+  },
+  {
+   "fieldName": "alternate_ai_id"
+  },
+  {
+   "fieldName": "npdes"
+  },
+  {
+   "fieldName": "registration_no"
+  },
+  {
+   "fieldName": "agency_interest"
+  },
+  {
+   "fieldName": "street_address"
+  },
+  {
+   "fieldName": "city_state_zip"
+  },
+  {
+   "fieldName": "mailing_street_address"
+  },
+  {
+   "fieldName": "mailing_city_state_zip"
+  },
+  {
+   "fieldName": "county"
+  },
+  {
+   "fieldName": "latitude"
+  },
+  {
+   "fieldName": "longitude"
+  },
+  {
+   "fieldName": "new_technology"
+  },
+  {
+   "fieldName": "organic"
+  },
+  {
+   "fieldName": "noi_received"
+  },
+  {
+   "fieldName": "effective_start_date"
+  },
+  {
+   "fieldName": "effective_end_date"
+  },
+  {
+   "fieldName": "withdrawn_date"
+  },
+  {
+   "fieldName": "cnmp_received"
+  },
+  {
+   "fieldName": "cnmp_expires"
+  },
+  {
+   "fieldName": "nmp_received"
+  },
+  {
+   "fieldName": "nmp_expires"
+  },
+  {
+   "fieldName": "conservation_plan_received"
+  },
+  {
+   "fieldName": "web_registration_status"
+  },
+  {
+   "fieldName": "deadline_to_submit_written"
+  },
+  {
+   "fieldName": "deadline_to_request_hearing"
+  },
+  {
+   "fieldName": "public_hearing_date"
+  },
+  {
+   "fieldName": "public_hearing_location"
+  },
+  {
+   "fieldName": "contested_case_hearing_expires"
+  },
+  {
+   "fieldName": "contested_case_hearing"
+  },
+  {
+   "fieldName": "contested_case_hearing_date"
+  },
+  {
+   "fieldName": "contested_case_hearing_1"
+  },
+  {
+   "fieldName": "initial_renewal_notif_received"
+  },
+  {
+   "fieldName": "initial_renewal_notif_reviewed"
+  },
+  {
+   "fieldName": "date_fee_paid"
+  },
+  {
+   "fieldName": "amount_paid"
+  },
+  {
+   "fieldName": "date_fee_reimbursed"
+  },
+  {
+   "fieldName": "amount_reimbursed"
+  },
+  {
+   "fieldName": "proposed_building_qty"
+  },
+  {
+   "fieldName": "existing_building_qty"
+  },
+  {
+   "fieldName": "acres_controlled"
+  },
+  {
+   "fieldName": "chickens_not_laying_hens"
+  },
+  {
+   "fieldName": "laying_hens_dry_manure"
+  },
+  {
+   "fieldName": "chickens_liquid_manure"
+  },
+  {
+   "fieldName": "dairy_cattle"
+  },
+  {
+   "fieldName": "cattle_includes_heifers"
+  },
+  {
+   "fieldName": "veal"
+  },
+  {
+   "fieldName": "sheep_and_lambs"
+  },
+  {
+   "fieldName": "ducks_dry_manure"
+  },
+  {
+   "fieldName": "ducks_liquid_manure"
+  },
+  {
+   "fieldName": "horses"
+  },
+  {
+   "fieldName": "swine_55_lbs"
+  },
+  {
+   "fieldName": "swine_55_lbs_1"
+  },
+  {
+   "fieldName": "turkeys"
+  },
+  {
+   "fieldName": "farm_name"
+  },
+  {
+   "fieldName": "permit_category"
+  },
+  {
+   "fieldName": "permit_status"
+  },
+  {
+   "fieldName": "administratively_extended"
+  }
+ ]
+}

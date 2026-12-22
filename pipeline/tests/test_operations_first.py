@@ -972,3 +972,14 @@ def test_composed_labels_are_single_spaced():
 
 def test_the_readers_versions_are_raised_so_the_next_run_reads_each_list_whole():
     assert (IA.VERSION, CA.VERSION, MT.VERSION) == (4, 4, 3)
+
+
+def test_the_shared_contact_blanking_changes_nothing_in_the_first_three_readers_results():
+    # operations.base.blank_contact_groups is the one way the readers that fold rows blank a contact cell; over these
+    # readers' fixtures (each row its own group, every text column read; California's coordinates are numbers written
+    # as text and are read as numbers, never blanked) it blanks nothing and every result is the same
+    for build, rows, cols in ((ia, IA_ROWS, [c for c, (k, _n) in IA.COLUMNS.items() if k == "text"]),
+                              (mt, MT_ROWS, [c for c, (k, _n) in MT.COLUMNS.items() if k == "text"]),
+                              (ca, CA_ROWS, [c for c in CA.NEEDED if not c.endswith("_decimal_degrees")])):
+        groups, n = base.blank_contact_groups({i: [a] for i, a in enumerate(rows)}, cols)
+        assert n == 0 and build([g[0] for g in groups.values()]) == build(rows)

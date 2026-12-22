@@ -1,0 +1,67 @@
+{
+ "name": "LWC_Facility_Locations",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "FACILITY_ID",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "LATITUDE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LONGITUDE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "DDLat",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "DDLon",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "Shape",
+   "type": "esriFieldTypeGeometry"
+  },
+  {
+   "name": "FACILITY_NAME",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY_ADDRESS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY_CITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY_STATE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY_ZIPCODE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CLASSIFICATION",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ACTIVITY_STATUS",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

@@ -38,7 +38,13 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   read is accepted, the operation ids that left since the last good read are logged in the index with the date.
   State that cannot be read whole (a file cut short, empty or malformed; a file the index does not hold; an index
   entry whose file is missing or whose count or time disagrees with it) stops the source with the failure
-  state_unreadable and writes nothing; "no state" is only a source the index has never held. Each run writes the
+  state_unreadable and writes nothing; "no state" is only a source the index has never held. One exception: a saved
+  read whose records keep every rule but the last, a value that reads as a telephone number or an e-mail address
+  (schema.ContactText: a read kept under an older form of that check), is set aside at load. That source's saved
+  files (last good and held) are dropped from the generation, its index entry keeps no read and says
+  set_aside {count}, the run's log names the source id and the count, and the source is read whole on its next run
+  as if it had no last good read; set_aside goes when a read is accepted. Every other source is untouched, and the
+  export finds no read of that source to list until then. Each run writes the
   whole state as a new generation beside the old one (<dir>.next), reads it back and validates it, then swaps it in;
   any failure leaves the old generation and its index as they were (state_write). pack packs only a valid generation
   and restore restores only one, whole.
@@ -77,12 +83,13 @@ from urllib.parse import urlencode
 import requests
 
 from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
-from operations.schema import OperationError, check_operation, po_box, web_address, without_po_box
+from operations.schema import ContactText, OperationError, check_operation, po_box, web_address, without_po_box
 
 STATE_DIR = BUILD_DIR / "operations"
-READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo")
+READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
+           "in_idem_cfo", "md_mde_afo", "ny_dec_cafo")
 PAUSE_S = 1.0
-MAX_REQUESTS = 30            # a source's requests in one run (Iowa needs 9)
+MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
 HOLD_SHARE = 0.90
 ACCEPT_SHARE = 0.02
@@ -257,12 +264,16 @@ def check_fields(fields, columns: dict) -> None:
 
 
 def arcgis_rows(ctx: Context, layer: str, where: str, order: str, page: int, count: int,
-                columns: dict | None = None) -> list[dict]:
+                columns: dict | None = None, out_fields: tuple[str, ...] | None = None) -> list[dict]:
     """Every row's attributes, by resultOffset pages ordered by the object-id field; checked against count, and each
-    page's declared fields against columns."""
+    page's declared fields against columns. out_fields names the only columns asked for (the object-id field is
+    added); None asks for every column. A layer that also carries contact columns is read with out_fields, so those
+    columns are never fetched; a row that holds a column not asked for fails the read."""
     rows, seen = [], set()
+    asked = None if out_fields is None else tuple(dict.fromkeys((order, *out_fields)))
+    fields = "*" if asked is None else ",".join(asked)
     while len(rows) < count:
-        q = {"where": where, "outFields": "*", "returnGeometry": "false", "orderByFields": f"{order} ASC",
+        q = {"where": where, "outFields": fields, "returnGeometry": "false", "orderByFields": f"{order} ASC",
              "resultOffset": len(rows), "resultRecordCount": page, "f": "json"}
         d = fetch_json(ctx, f"{layer}/query?" + urlencode(q))
         feats = d.get("features")
@@ -277,6 +288,8 @@ def arcgis_rows(ctx: Context, layer: str, where: str, order: str, page: int, cou
             a = f.get("attributes") if isinstance(f, dict) else None
             if not isinstance(a, dict) or a.get(order) is None:
                 raise ReadError("not_json", "a row has no attributes or no object id")
+            if asked is not None and not set(a) <= set(asked):
+                raise ReadError("columns", "a row holds a column the reader did not ask for")
             if a[order] in seen:
                 raise ReadError("count_mismatch", "a page repeated a row already read")
             seen.add(a[order])
@@ -344,6 +357,41 @@ def check_columns(rows: list[dict], columns: dict) -> None:
                 continue
             if not TYPES[kind](v):
                 raise ReadError("columns", "a column the reader uses holds a value of another type")
+
+
+CONTACT_NOTE = "cells left blank: they read as a telephone number or e-mail address"
+
+
+def blank_contact_cells(rows: list[dict], columns, keep=()) -> tuple[list[dict], int]:
+    """(rows, count): copies of the rows in which every text cell of the named columns that reads as a telephone
+    number or an e-mail address (operations.schema.reads_as_contact, the check every record passes) is blank, and how
+    many cells were blanked. Such a value is never read into a record (a list's name field that also holds a contact's
+    number or address, for instance); the rest of the row is read as written. A name holding a run of ten digits is
+    taken for a telephone number and blanked with the rest. keep names columns left as they are (a key, checked by
+    its own pattern)."""
+    from operations.schema import reads_as_contact
+    out, n = [], 0
+    for a in rows:
+        b = dict(a)
+        for c in columns:
+            v = b.get(c)
+            if c not in keep and reads_as_contact(v):
+                b[c] = None
+                n += 1
+        out.append(b)
+    return out, n
+
+
+def blank_contact_groups(groups: dict, columns, keep=()) -> tuple[dict, int]:
+    """({key: rows}, count): blank_contact_cells over each group's rows. Every reader that folds rows into one
+    operation calls it after comparing a group's rows as the list gives them (a group whose rows disagree is withheld
+    and never reaches it), and before any record is made: Minnesota, South Carolina, Nebraska, Indiana, Maryland and
+    New York, each in its build(). A reader that does not fold rows can pass each row as its own group."""
+    out, n = {}, 0
+    for k, rows in groups.items():
+        out[k], m = blank_contact_cells(rows, columns, keep)
+        n += m
+    return out, n
 
 
 def bounded_int(v, lo: int, hi: int, what: str) -> int:
@@ -425,7 +473,9 @@ SUMMARY_KEYS = ("read_at", "count", "stated_count", "rows_read", "source_updated
 HELD_KEYS = ("read_at", "count")
 
 
-def _check_doc(doc, sid: str) -> None:
+def _check_doc(doc, sid: str) -> bool:
+    """Raise StateError when the file does not hold a whole read; True when it does and a record fails only the last
+    rule (ContactText), so the read is set aside."""
     bad = StateError("state_unreadable", "a state file does not hold a whole read")
     if not isinstance(doc, dict) or set(doc) != DOC_KEYS or doc["source_id"] != sid:
         raise bad
@@ -434,41 +484,66 @@ def _check_doc(doc, sid: str) -> None:
         raise bad
     if not isinstance(doc["read_at"], str) or not isinstance(doc["version"], int):
         raise bad
-    try:
-        check_records(ops)
-    except ReadError as e:
-        raise bad from e
-    if any(r["source_id"] != sid for r in ops):
-        raise bad
+    refused, ids = False, set()
+    for rec in ops:
+        try:
+            check_operation(rec)
+        except ContactText:          # every other rule of the record holds
+            refused = True
+        except OperationError as e:
+            raise bad from e
+        if rec["operation_id"] in ids or rec["source_id"] != sid:
+            raise bad
+        ids.add(rec["operation_id"])
+    return refused
 
 
-def validate_generation(index, docs: dict) -> None:
+def validate_generation(index, docs: dict) -> dict:
     """The index and the files agree: every file belongs to a source the index holds, every last good and held read
-    the index names is there whole with the count and time the index gives, and nothing else is."""
+    the index names is there whole with the count and time the index gives, and nothing else is. A source whose saved
+    read fails only the last record rule is set aside here (module docstring), in index and docs as given; returns
+    {source_id: operations set aside}."""
     if not isinstance(index, dict):
         raise StateError("state_unreadable", "the state index is not an object")
+    set_aside = {}
     for name in docs:
         m = DOC_NAME.fullmatch(name)
         if not m or m.group(1) not in index:
             raise StateError("state_unreadable", "a state file belongs to no source of the index")
-    for sid, e in index.items():
+    for sid, e in list(index.items()):
         if not isinstance(e, dict) or e.get("source_id") != sid or not ENTRY_KEYS <= set(e) \
                 or not isinstance(e.get("last_run"), dict) or not {"at", "outcome"} <= set(e["last_run"]):
             raise StateError("state_unreadable", "an index entry is incomplete")
-        if e["last_good"] is None and e["held"] is None and e["last_run"]["outcome"] != "failed":
+        if "set_aside" in e and not _set_aside_ok(e):
+            raise StateError("state_unreadable", "an index entry's set_aside is malformed")
+        if e["last_good"] is None and e["held"] is None and e["last_run"]["outcome"] != "failed" \
+                and "set_aside" not in e:
             raise StateError("state_unreadable", "an index entry names no read")
+        refused = False
         for kind, name, keys in (("last_good", f"{sid}.json", SUMMARY_KEYS), ("held", f"{sid}.held.json", HELD_KEYS)):
             summary, doc = e[kind], docs.get(name)
             if (summary is None) != (doc is None):
                 raise StateError("state_unreadable", "the index and the state files disagree")
             if doc is not None:
-                _check_doc(doc, sid)
+                refused = _check_doc(doc, sid) or refused
                 if not isinstance(summary, dict) or set(summary) != set(keys) \
                         or any(summary[k] != doc[k] for k in keys):
                     raise StateError("state_unreadable", "the index and the state files disagree")
+        if refused:
+            n = sum(docs.pop(name)["count"] for name in (f"{sid}.json", f"{sid}.held.json") if name in docs)
+            index[sid] = {**e, "last_good": None, "held": None, "set_aside": {"count": n}}
+            set_aside[sid] = n
+    return set_aside
 
 
-def _read_generation(state_dir: Path) -> tuple[dict, dict]:
+def _set_aside_ok(e: dict) -> bool:
+    v = e["set_aside"]
+    return (isinstance(v, dict) and set(v) == {"count"} and isinstance(v["count"], int)
+            and not isinstance(v["count"], bool) and v["count"] > 0 and e["last_good"] is None and e["held"] is None)
+
+
+def _read_generation(state_dir: Path, set_aside: dict | None = None) -> tuple[dict, dict]:
+    """(index, docs), validated; a saved read set aside is reported in set_aside when given, else refused."""
     try:
         if not state_dir.exists():
             return {}, {}
@@ -481,13 +556,17 @@ def _read_generation(state_dir: Path) -> tuple[dict, dict]:
         docs = {name: _parse(p.read_bytes()) for name, p in files.items()}
     except OSError as e:
         raise StateError("state_unreadable", "the state could not be read") from e
-    validate_generation(index, docs)
+    aside = validate_generation(index, docs)
+    if aside and set_aside is None:
+        raise StateError("state_unreadable", "a saved read fails the record check")
+    if set_aside is not None:
+        set_aside.update(aside)
     return index, docs
 
 
 def _valid(path: Path) -> bool:
     try:
-        index, _docs = _read_generation(path)
+        index, _docs = _read_generation(path, {})
     except StateError:
         return False
     return bool(index)
@@ -515,11 +594,13 @@ def recover(state_dir: Path) -> None:
         raise StateError("state_unreadable", "an unfinished swap could not be recovered") from e
 
 
-def load_generation(state_dir: Path) -> tuple[dict, dict]:
+def load_generation(state_dir: Path, set_aside: dict | None = None) -> tuple[dict, dict]:
     """(index, {file name: document}) of the state directory, validated whole, after recovering an unfinished swap.
-    No directory, or an empty one, is no state; anything else that cannot be read whole raises StateError."""
+    No directory, or an empty one, is no state; anything else that cannot be read whole raises StateError. With
+    set_aside (a dict), a saved read the record check refuses only for contact text is set aside in what is returned
+    and named there ({source_id: count}); without it, such a state raises StateError."""
     recover(state_dir)
-    return _read_generation(state_dir)
+    return _read_generation(state_dir, set_aside)
 
 
 def commit_generation(state_dir: Path, index: dict, docs: dict) -> None:
@@ -594,8 +675,9 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     index) is written whole or not at all; state that cannot be read whole stops the source and saves nothing."""
     sid = mod.SOURCE_ID
     good, heldname = f"{sid}.json", f"{sid}.held.json"
+    aside = {}
     try:
-        index, docs = load_generation(state_dir)
+        index, docs = load_generation(state_dir, aside)
     except StateError as e:
         return _failed(mod, ctx, e.kind, error_detail(e), {"source_id": sid, "state": mod.STATE})
     kept = copy.deepcopy(index.get(sid)) or {"source_id": sid, "state": mod.STATE, "last_good": None, "held": None}
@@ -630,6 +712,7 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                             {"date": ctx.read_at[:10], "count": len(gone), "operation_ids": gone}])[-LEFT_KEEP:]
                 docs[good] = doc
                 docs.pop(heldname, None)
+                entry.pop("set_aside", None)
                 outcome = ("accepted_after_hold" if held and abs(len(records) - held["count"])
                            <= ACCEPT_SHARE * held["count"] else "accepted")
                 entry["dropped"], entry["notes"], entry["withheld_keys"] = res.dropped, res.notes, res.withheld
@@ -661,7 +744,7 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
         commit_generation(state_dir, dict(sorted(index.items())), docs)
     except StateError as e:
         return _failed(mod, ctx, e.kind, error_detail(e), kept)      # the generation that was kept, not this one
-    return {**entry, "saved": True}
+    return {**entry, "saved": True, **({"set_aside_now": aside} if aside else {})}
 
 
 def log_line(entry: dict) -> str:
@@ -681,6 +764,11 @@ def log_line(entry: dict) -> str:
     parts.append(f"last good {lg.get('count')} read {lg.get('read_at')}" if lg else "no last good read")
     parts.append(f"held {h['count']} read {h['read_at']}" if h else "nothing held")
     parts.append(f"failure {f['kind']}" if f else "no failure")
+    for sid, n in sorted((entry.get("set_aside_now") or {}).items()):
+        parts.append(f"saved read set aside (record check): {sid} {n} operations")
+    if entry.get("set_aside") and entry["source_id"] not in (entry.get("set_aside_now") or {}):
+        parts.append(f"saved read set aside (record check): {entry['source_id']} {entry['set_aside']['count']} "
+                     "operations, no read accepted since")
     if entry.get("saved") is False:
         parts.append("state not saved")
     parts.append(f"requests {r['requests']}, bytes {r['bytes']}")
@@ -717,7 +805,7 @@ def pack(out: Path, root: Path = ROOT) -> int:
     """Pack the state when it is a whole, valid generation; else pack nothing (exit 1)."""
     state = root / "data/build/operations"
     try:
-        index, docs = load_generation(state)
+        index, docs = load_generation(state)         # a saved read the record check refuses is never packed
     except StateError as e:
         print(f"not packed: {error_detail(e)}")
         return 1
@@ -778,12 +866,14 @@ def restore(src: Path, root: Path = ROOT) -> int:
         print("not restored: the archive holds no source")
         return 1
     try:
-        validate_generation(index, files)
+        aside = validate_generation(index, files)       # a refused saved read is restored set aside
         commit_generation(root / "data/build/operations", index, files)
     except StateError as e:
         print(f"not restored: {error_detail(e)}")
         return 1
     print(f"restored {len(files) + 1} operations state files")
+    for sid, n in sorted(aside.items()):
+        print(f"saved read set aside (record check): {sid} {n} operations")
     return 0
 
 

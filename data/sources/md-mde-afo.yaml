@@ -1,0 +1,52 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "md-mde-afo"
+name: "Maryland MDE Animal Feeding Operations permits (Maryland Open Data)"
+url: "https://opendata.maryland.gov/resource/s4e3-7tuu.csv"
+homepage: "https://opendata.maryland.gov/d/s4e3-7tuu"
+kind: "csv"
+level: "state"
+description: "The Maryland Department of the Environment publishes its animal feeding operation permits as open data, updated daily. Each row is one site with the farm's name, street address, county, permit type, registration and federal discharge permit numbers, permit status and dates, the number of animals of each kind, and a map point where the site has one. A permit is listed as Issued or Expired. The data set does not record releases. It carries the date of its last update."
+# Read by pipeline/operations/md_mde_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. rowsUpdatedAt (api/views/s4e3-7tuu.json) is the change probe (2026-12-21T14:07:06Z when read
+#   2026-12-22).
+# Measured 2026-12-22: count(*) 681, the CSV 681 rows; 681 operations (ai_id, one row per site). Issued 495, Expired
+#   186. 535 have a point (Issued 391, Expired 144); 146 have none and are listed, not mapped. A run is 3 requests and
+#   about 0.4 MB.
+# Status table (permit_status, "PERMIT STATUS"): Issued -> in force; Expired -> not in force; any other word stops the
+#   read. The data set holds both, so it is not a list of current permits alone.
+# Point: latitude and longitude as numbers; the data set does not say what the point marks (point basis not stated).
+# Address: none kept. The data set's metadata (https://opendata.maryland.gov/api/views/s4e3-7tuu.json, read
+#   2026-12-22) labels the column street_address only by its heading, "STREET ADDRESS"; its column description is
+#   blank, and neither the data set's description nor its other metadata says whose address it is. An address is kept
+#   only where the agency says it is the operation's location, so neither street_address nor city_state_zip
+#   ("CITY, STATE ZIP") is kept. The county is kept as written; "UNKNOWN" is the column's blank.
+# Animals: one entry per head column above zero. The headings name the kind of animal and give no word for what the
+#   number is, so each entry's label and kind are both the heading in plain words (printed once):
+#     chickens_not_laying_hens (CHICKENS- NOT LAYING HENS-DRY) -> "Chickens other than laying hens, dry manure";
+#     laying_hens_dry_manure (LAYING HENS - DRY MANURE) -> "Laying hens, dry manure";
+#     chickens_liquid_manure (CHICKENS - LIQUID MANURE) -> "Chickens, liquid manure";
+#     dairy_cattle (DAIRY CATTLE) -> "Dairy cattle"; cattle_includes_heifers (CATTLE - INCLUDES HEIFERS) -> "Cattle,
+#     including heifers"; veal (VEAL) -> "Veal calves"; sheep_and_lambs (SHEEP AND LAMBS) -> "Sheep and lambs";
+#     ducks_dry_manure (DUCKS - DRY MANURE) -> "Ducks, dry manure"; ducks_liquid_manure (DUCKS - LIQUID MANURE) ->
+#     "Ducks, liquid manure"; horses (HORSES) -> "Horses"; swine_55_lbs (SWINE >= 55 LBS) -> "Swine 55 pounds or
+#     more"; swine_55_lbs_1 (SWINE < 55 LBS) -> "Swine under 55 pounds"; turkeys (TURKEYS) -> "Turkeys".
+# Left out of every record: the street address and the city, state and ZIP code (above); the mailing street address
+#   and mailing city, state and ZIP code; the site name column
+#   (it repeats the farm name); a second MDE id; the permit class and category; the administrative extension flag;
+#   the notice, plan, comment, hearing, fee and renewal dates and amounts; building counts and acres (module
+#   docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+# listed_as: the agency's own term for an entry of the list: the department titles the data set for its Animal Feeding Operation permits.
+listed_as: "animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["MD"]
+access: ["api", "csv"]
+access_detail: "Public Socrata data set on Maryland Open Data, no login; the whole file as CSV in one request."
+machine_readable: true
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-22"

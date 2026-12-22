@@ -1,0 +1,82 @@
+[
+ {
+  "OBJECTID": 1,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "8",
+  "SPDES_ID": "NYA00E901",
+  "FACILITY_NAME": "Example Valley Dairy",
+  "LAT": 42.501,
+  "LON": -76.501,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 2,
+  "FACILITY_SIZE": "Medium",
+  "FM_REG": "6",
+  "SPDES_ID": "NYA00E902",
+  "FACILITY_NAME": "Example Hill Farm ",
+  "LAT": 42.502,
+  "LON": -76.502,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 3,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "8",
+  "SPDES_ID": "NYA00E903",
+  "FACILITY_NAME": "Example Lake Dairy",
+  "LAT": 45.3,
+  "LON": -74.0,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 4,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "8",
+  "SPDES_ID": "NYA00E904",
+  "FACILITY_NAME": "Example Twin Dairy",
+  "LAT": 42.504,
+  "LON": -76.504,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 5,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "Region Example",
+  "SPDES_ID": "NYA00E904",
+  "FACILITY_NAME": "Example Twin Dairy",
+  "LAT": 42.504,
+  "LON": -76.504,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 6,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "8",
+  "SPDES_ID": "NYA00E906",
+  "FACILITY_NAME": "Example Split Dairy",
+  "LAT": 42.506,
+  "LON": -76.506,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 7,
+  "FACILITY_SIZE": "Medium",
+  "FM_REG": "8",
+  "SPDES_ID": "NYA00E906",
+  "FACILITY_NAME": "Example Split Dairy",
+  "LAT": 42.506,
+  "LON": -76.506,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ },
+ {
+  "OBJECTID": 8,
+  "FACILITY_SIZE": "Large",
+  "FM_REG": "8",
+  "SPDES_ID": "NY-0000",
+  "FACILITY_NAME": "Example Bad Key Dairy",
+  "LAT": 42.508,
+  "LON": -76.508,
+  "MOREINFO": "https://dec.ny.gov/regulatory/permits-licenses/wastewater-stormwater-water-withdrawal/spdes-permit-program/concentrated-animal-feeding-operations"
+ }
+]

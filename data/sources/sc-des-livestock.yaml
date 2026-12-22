@@ -1,0 +1,49 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "sc-des-livestock"
+name: "South Carolina DES water permits: livestock operations"
+url: "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServer/17"
+homepage: "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServer"
+kind: "arcgis"
+level: "state"
+description: "The South Carolina Department of Environmental Services keeps a map layer of the agricultural permits its water program issues. Each row is one version of a permit, with its number, category, type, status and dates, and the site's name, address, county and map point. The type names the kind of animal and, for some permits, a size band in pounds of normal live weight. The layer also lists permits for manure brokers, land appliers, composting and other waste handling, which are counted apart from feeding operations. The layer has no column for head counts. It does not record releases."
+# Read by pipeline/operations/sc_des_livestock.py in the weekly operations run (.github/workflows/operations.yml), not
+#   by the hourly refresh. The layer gives no data date (a MapServer layer without editingInfo); it is read whole each
+#   week.
+# One record per site. The layer has no site column; each row's link into the department's permitting system
+#   (PrmtPrmturl) names the site by its siteId, the agency's own key for the site, and that id is the record's key
+#   (the link itself is not kept). A site's rows are the versions (issued, superseded, in effect, closed) of each
+#   permit at the site, each kept under permits with its own number, status, type and dates. A site is withheld and
+#   named in the log, counted by reason, when its rows differ on the site's name, address, county or point, or when
+#   one of its permit numbers also stands at another site or on a row whose link names no site; such a row is
+#   counted as "no site id in the permit link".
+# Status of a record: one version's word (every row's word is checked first), chosen in force first, then a word
+#   that decides nothing, then the others, latest issue date then latest effective date among versions of one kind.
+#   The table (any other word stops the read):
+#     In Effect, Extended, Termination in Process -> in force
+#     Stayed, In Process -> not stated
+#     Closed, Terminated, Superseded, Not Issued, Expired, Expired (Inactive), Issued (Not In Effect) -> not in force
+# Left out as not feeding operations (counted by reason): the categories WTR-Agricultural Applier/Broker,
+#   WTR-Agricultural Integrator and WTR-Agricultural Waste Handling, and the types Manure Broker, Land Applier,
+#   Composting Facility, Composter, Stacking Shed, Agricultural Wastewater Facility and Agricultural Waste Handling
+#   Facility.
+# Measured 2026-12-22: 3,112 rows of 2,502 permit numbers at 2,473 sites, every row with a site id and no permit
+#   number at two sites; 612 rows left out as other kinds of permit; 2,175 operations (14 sites hold two or more
+#   feeding-operation permit numbers), 865 in force, every one with a point (3 points outside the state's box, kept
+#   and marked); no site withheld. A run is 3 requests and about 2.9 MB.
+# Left out of every record: the permittee (an owner's own name on many rows: never asked for), the permit system
+#   link, the regional office, and the staff summaries and details (barns, manure type, integrator company, mortality
+#   disposal, growing area) (module docstring).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "South Carolina Department of Environmental Services"
+# listed_as: the agency's own term for an entry of the list: the department titles the layer "Livestock Operations".
+listed_as: "livestock operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["SC"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 4,000 rows a request."
+machine_readable: true
+legal_basis: "S.C. Code Ann. Regs. 61-43 (standards for the permitting of agricultural animal facilities)"
+checked: "2026-12-22"

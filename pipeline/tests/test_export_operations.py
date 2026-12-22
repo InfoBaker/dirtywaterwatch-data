@@ -698,13 +698,21 @@ def test_no_status_is_drawn_only_on_a_list_of_current_permits(tmp_path, flag, dr
     assert read(out, "index.json")["IA"]["count_drawn"] == 1 + drawn
 
 
-def test_no_reader_source_declares_a_list_of_current_permits_and_any_declaration_is_true_or_absent():
+def test_only_the_lists_without_a_status_column_declare_current_permits_and_any_declaration_is_true_or_absent():
     import yaml
+    declared = set()
     for name in base.READERS:
         sid = __import__(f"operations.{name}", fromlist=["SOURCE_ID"]).SOURCE_ID
         row = yaml.safe_load((ROOT / "data" / "sources" / f"{sid}.yaml").read_text())
-        assert "lists_only_current" not in row                   # all three give a status
+        if "lists_only_current" in row:
+            assert row["lists_only_current"] is True, sid          # true or absent, never false or a word
+            assert row["lists_only_current_basis"]["quote"], sid   # the agency's own sentence, quoted
+            declared.add(sid)
         assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
+    # the one list whose agency says, in the present tense, that the operations it lists are regulated now; New
+    # York's layer gives no status either, and DEC's text does not say its farms are covered now, so it declares
+    # nothing and none of its operations is drawn
+    assert declared == {"in-idem-cfo"}
 
 
 @pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False)])
