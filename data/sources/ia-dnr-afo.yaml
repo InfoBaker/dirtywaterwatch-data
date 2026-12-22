@@ -13,6 +13,13 @@ description: "The Iowa Department of Natural Resources keeps a database of the s
 #   Inactive. A run is 9 requests and about 15.7 MB. The layer's pages are ordered by uniqueID, its object-id field.
 # Left out of every record: DNR field office, legislative districts, PLSS, HUC, plan flags, the staff member who
 #   placed the point and staff comments on it (module docstring).
+# Animals: one entry per head-count column above zero, labelled "Head", DNR's word for the number on its facility
+#   page (programs.iowadnr.gov/afoemmp/Facility/FacilitySummaryByID, the "Head" column and "Number of Head", read
+#   2026-12-22). The layer's field aliases repeat the column names (LAYER?f=json, read 2026-12-22). Each column's
+#   kind is DNR's species word on the same page:
+#     Swine -> "Swine"; CattleDair -> "Dairy cattle"; CattleBeef -> "Beef cattle"; Chickens -> "Chickens";
+#     Turkeys -> "Turkeys"; SheepLGoat -> "Sheep, lamb, goats"; Horses -> "Horses"; Other -> "Other animals"
+#     (DNR's page has no species word for this column).
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Iowa Department of Natural Resources"
