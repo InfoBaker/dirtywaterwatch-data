@@ -553,6 +553,69 @@ def test_text_that_is_not_utf8_fails():
     assert e.value.kind == "malformed"
 
 
+# the classes an answer can be cut with (requests' own, and urllib3's and http.client's when no requests class wraps
+# them), each with the network kind operations.base gives it; none leaves the reader as anything but a ReadError
+CUTS = [
+    (lambda: requests.exceptions.ChunkedEncodingError("Example Road"), "connection_cut"),
+    (lambda: requests.ConnectionError(__import__("urllib3").exceptions.ReadTimeoutError(None, "u", "Example")),
+     "timeout"),
+    (lambda: __import__("urllib3").exceptions.ProtocolError("Example", __import__("http.client").client
+                                                             .IncompleteRead(b"")), "connection_cut"),
+    (lambda: __import__("urllib3").exceptions.IncompleteRead(5, 10), "connection_cut"),
+    (lambda: __import__("urllib3").exceptions.ReadTimeoutError(None, "u", "Example"), "timeout"),
+    (lambda: __import__("http.client").client.IncompleteRead(b"Example"), "connection_cut"),
+    (lambda: __import__("socket").timeout("Example"), "timeout"),
+]
+
+
+class CutHost(Host):
+    """EPA's host whose answers break after their first bytes, with the given class, from the response's own stream."""
+
+    def __init__(self, data, error, after=0):
+        super().__init__(data)
+        self.error, self.after = error, after
+
+    def __call__(self, url, headers=None, **kw):
+        r = super().__call__(url, headers, **kw)
+        if len(self.calls) <= self.after:
+            return r
+        body, error = r._content, self.error
+
+        def iter_content(n):
+            yield body[:10]
+            raise error()
+        r.iter_content = iter_content
+        return r
+
+
+@pytest.mark.parametrize("error,kind", CUTS)
+@pytest.mark.parametrize("after", [0, 1])          # the tail's answer (_body), or a member's range (member_bytes)
+def test_an_answer_cut_while_read_is_a_network_kind(error, kind, after):
+    host = CutHost(archive(), error, after)
+    with pytest.raises(base.ReadError) as e:
+        read(host)
+    assert e.value.kind == kind and "Example" not in str(e.value)
+    assert len(host.calls) == after + 1              # not asked again
+
+
+@pytest.mark.parametrize("error,kind", [*CUTS, (lambda: requests.ConnectTimeout("Example"), "no_connection")])
+def test_a_request_that_fails_on_the_network_is_a_network_kind(error, kind):
+    def host(url, **kw):
+        raise error()
+    with pytest.raises(base.ReadError) as e:
+        read(host)
+    assert e.value.kind == kind and "Example" not in str(e.value)
+
+
+def test_the_transports_own_fault_is_its_fixed_kind():
+    def host(url, **kw):
+        raise KeyError("Example Road")
+    with pytest.raises(base.ReadError) as e:
+        read(host)
+    assert e.value.kind == "transport" and "Example" not in str(e.value)
+    assert re.fullmatch(r"KeyError at test_operations_epa\.py:\d+", e.value.raised)
+
+
 def test_request_budget_is_kept():
     with pytest.raises(base.ReadError) as e:
         read(Host(archive()), cap=2)

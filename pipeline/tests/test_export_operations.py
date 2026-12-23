@@ -732,6 +732,24 @@ def test_a_held_read_and_a_reader_failure_are_named_by_time_and_fixed_word_only(
     assert result["failures"] == [("ia-dnr-afo", published)]
 
 
+@pytest.mark.parametrize("kind", ["error", "transport"])
+def test_the_class_and_place_of_an_unexpected_error_never_reach_an_exported_file(tmp_path, kind):
+    state = tmp_path / "state"
+    write_state(state, ia_only(invented("99959")))
+    index = json.loads((state / "index.json").read_text())
+    index["ia-dnr-afo"]["failure"] = {"at": "2026-12-29T07:41:00Z", "kind": kind,
+                                      "text": "the reader stopped on an unexpected error",
+                                      "raised": "KeyError at us_epa_icis_cafo.py:538"}
+    (state / "index.json").write_text(json.dumps(index))
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
+    src = read(out, "ia.json")["sources"][0]
+    assert src["failure"] == {"at": "2026-12-29T07:41:00Z", "kind": kind}
+    blob = b"".join(p.read_bytes() for p in out.rglob("*") if p.is_file()) + OPS.summary(result).encode()
+    for text in (b"KeyError", b"us_epa_icis_cafo.py", b":538", b"raised"):
+        assert text not in blob
+    assert result["failures"] == [("ia-dnr-afo", kind)]
+
+
 def test_a_source_id_the_index_names_without_a_registry_file_is_never_read(tmp_path):
     state = tmp_path / "state"
     write_state(state, {**ia_only(invented("99960")), "ia-example-list": ("IA", [

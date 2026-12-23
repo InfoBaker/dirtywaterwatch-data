@@ -21,7 +21,9 @@ A run reads three members of the archive by HTTP range requests, never the whole
   (only the CAFO rows are kept in memory), with If-Match (the archive's ETag) or If-Unmodified-Since (its
   Last-Modified), so an archive that changes during the read fails it; every member's CRC-32 and size are checked
   against the directory. Every request goes through the pipeline's shared transport (common.http_get), counted against
-  the source's request budget. Measured 2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
+  the source's request budget. A request or an answer that fails on the network has the kind operations.base's fetch
+  gives it (network_kind: no_connection, timeout, connection_cut or request) and is not asked again. Measured
+  2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
 
 The count check: every distinct CAF permit number of the components file is accounted for, as an operation, a row
 left out by reason (dropped), or a key withheld; a CAF permit with no current permit row fails the read.
@@ -116,9 +118,9 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
-from common import error_category, http_get
-from operations.base import (CONTACT_NOTE, HEADERS, PAUSE_S, ReadError, ReadResult, UnknownWord,
-                             blank_contact_cells)
+from common import http_get
+from operations.base import (CONTACT_NOTE, HEADERS, NETWORK_ERRORS, PAUSE_S, ReadError, ReadResult, UnknownWord,
+                             blank_contact_cells, raised_at, request_failed)
 from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
@@ -209,8 +211,12 @@ def _get(ctx, start: int, end: int | None, archive: dict | None = None):
                      timeout=(20, 300), stream=True, allow_redirects=False, request_budget=ctx.meter)
     except BotCheck as e:
         raise ReadError("bot_check", "the host answered a bot check; not retried") from e
-    except (requests.RequestException, OSError) as e:
-        raise ReadError("request", f"the request failed ({error_category(e)})") from e
+    except NETWORK_ERRORS as e:
+        raise request_failed(e) from e
+    except ReadError:
+        raise
+    except Exception as e:      # the transport's own fault: a fixed kind of its own, apart from a reader's (error)
+        raise ReadError("transport", "the transport stopped on an unexpected error", raised_at(e)) from e
     if r.status_code == 412:
         r.close()
         raise ReadError("refused", "the archive changed during the read")
@@ -239,8 +245,8 @@ def _body(ctx, r, want: int) -> bytes:
             if n > want:
                 raise ReadError("malformed", "the range answer is longer than the range")
             parts.append(piece)
-    except (requests.RequestException, OSError) as e:
-        raise ReadError("request", f"the answer was cut ({error_category(e)})") from e
+    except NETWORK_ERRORS as e:     # cut or timed out while the answer was read
+        raise request_failed(e) from e
     finally:
         r.close()
     ctx.meter.bytes += n
@@ -414,8 +420,8 @@ def member_bytes(ctx, archive: dict, name: str):
                     if out > zi.file_size:
                         raise ReadError("malformed", "a member unpacks to more than its stated size")
                     yield chunk
-        except (requests.RequestException, OSError) as e:
-            raise ReadError("request", f"the answer was cut ({error_category(e)})") from e
+        except NETWORK_ERRORS as e:     # cut or timed out while the answer was read (not asked again here)
+            raise request_failed(e) from e
         except zlib.error as e:
             raise ReadError("malformed", "a member could not be unpacked") from e
         finally:
