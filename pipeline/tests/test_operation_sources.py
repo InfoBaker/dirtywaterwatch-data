@@ -115,9 +115,10 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
-# changes over to them (Tennessee's to its own list; Nevada's permit layer and Connecticut's milk producer licenses, each
-# to be named beside EPA's file), once GitHub's runner has read it
-READ_NOT_SHOWN = {"CT": ["ct-doag-milk-producers"], "NV": ["nv-ndep-bwpc-cafo"], "TN": ["tn-tdec-cafo"]}
+# changes over to them (Tennessee's to its own list; the others, each to be named beside EPA's file), once GitHub's
+# runner has read it
+READ_NOT_SHOWN = {"CT": ["ct-doag-milk-producers"], "ID": ["id-isda-dairies", "id-isda-feedlots"],
+                  "NV": ["nv-ndep-bwpc-cafo"], "TN": ["tn-tdec-cafo"], "UT": ["ut-ugrc-updes-cafo"]}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = {"tn-tdec-cafo"}
 
@@ -376,4 +377,7 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     rows = {r["state"]: r for r in ROWS}
     assert all(rows[st]["sources"] == [EPA] for st in READ_NOT_SHOWN)
     assert CHANGE_OVER <= waiting
-    assert named == {"ga-epd-gag930000"} and declared == named | (waiting - CHANGE_OVER)
+    assert named == {"ga-epd-gag930000"}
+    assert waiting - CHANGE_OVER == {"ct-doag-milk-producers", "nv-ndep-bwpc-cafo", "id-isda-feedlots", "id-isda-dairies",
+                                     "ut-ugrc-updes-cafo"}
+    assert declared == named | (waiting - CHANGE_OVER)

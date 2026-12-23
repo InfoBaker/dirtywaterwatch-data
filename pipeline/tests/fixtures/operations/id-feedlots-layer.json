@@ -1,0 +1,76 @@
+{
+ "name": "Feedlots (ISDA)",
+ "maxRecordCount": 2000,
+ "copyrightText": "ID Dept of Agriculture, Example.Person Dec 3, 2015\n\nDEQ GIS Group - Updates 9/20/23",
+ "editingInfo": {
+  "lastEditDate": 1706563113158,
+  "schemaLastEditDate": 1706563113158,
+  "dataLastEditDate": 1706563113158
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "FACILITY_N",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY_A",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "OPR_TYPE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CAPACTY",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "OPR_SIZE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LONG_DMS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LAT_DMS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DD_LAT",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "DD_LONG",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "DATUM",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CONTAMINANT",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Override",
+   "type": "esriFieldTypeBlob"
+  },
+  {
+   "name": "RuleID",
+   "type": "esriFieldTypeInteger"
+  }
+ ]
+}
