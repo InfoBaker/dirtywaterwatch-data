@@ -5813,6 +5813,32 @@
    "barrier": "print_only"
   },
   {
+   "id": "nc-deq-afo-complaint-lists",
+   "state": "NC",
+   "operator_id": null,
+   "agency": "NC Department of Environmental Quality",
+   "name": "NC Department of Environmental Quality (agricultural complaint lists)",
+   "permit": null,
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/agricultural-complaint-data"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "nc-deq-afo-complaints-violations",
+   "publishes": "documents",
+   "noun": "Complaint lists",
+   "note": "The Division of Water Resources posts a list for each period of the complaints about animal feeding operations in which it determined a violation, as a PDF or Word file, since Nov. 1, 2018. State law keeps other complaints about agricultural operations confidential (G.S. 143-215.9D). Each row gives the incident or enforcement number, the date the complaint was received, the county, the regional office, the address and the permit number. We read the page and each list's date once a day and publish each row as a farm waste complaint.",
+   "checked": "2026-12-23",
+   "sources": [
+    "nc-deq-afo-complaints-violations"
+   ],
+   "barrier": null
+  },
+  {
    "id": "nc-deq-press-releases",
    "state": "NC",
    "operator_id": null,

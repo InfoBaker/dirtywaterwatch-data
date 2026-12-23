@@ -1,0 +1,45 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "nc-deq-afo-complaints-violations"
+name: "North Carolina DEQ complaints about animal feeding operations with a violation found"
+url: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/agricultural-complaint-data"
+homepage: "https://www.deq.nc.gov/about/divisions/water-resources/water-quality-permitting/animal-feeding-operations/agricultural-complaint-data"
+kind: "pdf"
+level: "state"
+# Read by ingest/nc_deq_afo_complaints.py: the Division of Water Resources' "Agricultural Complaint Data" page and each
+#   "List of Complaints in Table Format" it links, one per period, a PDF or a Word file (.docx), with seven columns:
+#   incident or enforcement number, date received, number of complaints with violations determined, county, region,
+#   address and permit number. A period with none reads "No violations determined" on the page and has no list.
+# The page quotes G.S. 143-215.9D: complaints against agricultural operations "shall be considered confidential records
+#   unless and until a determination of a violation has occurred", and says what the lists hold: "The second set of
+#   tables below include a list of complaints about agricultural operations where a violation related to the complaint
+#   has been determined." So the lists hold only complaints in which DEQ determined a violation; the others are
+#   confidential and not listed. The page says the lists cover the previous six
+#   months and are updated at least monthly, so a period's list can be replaced; on 2026-12-23 it linked every list from
+#   Nov. 1, 2018 on.
+# Measured 2026-12-23 (19 lists, 16 PDF and 3 Word, 1,890,257 bytes in all; six periods with none: July 2023 to March
+#   2024, October to December 2024, January to June 2026): 99 rows, 98 records (NOV-2022-PC-0237 is listed twice in
+#   one list). By date received: 2018 7, 2019 21, 2020 12, 2021 11, 2022 16, 2023 3, 2024 5, 2025 6, 2026 2; 15 rows of
+#   the first list give "Multiple" (several dates) and no number. Codes: PC 39, DV 13, WQ 10, SS 1, 2T 1 (the first
+#   list's 14 incident numbers and its 20 rows with no number carry none). Three dates fall outside their list's period as the page gives it.
+# Every row is a complaint with a violation determined: no column says what was released or whether water was reached.
+#   The type code of the number takes the words of DEQ's annual reports ("Discharge Violations (DV)", "Permit Conditions
+#   Violations (PC)", "Stream Standard Violations (SS)", "Other Water Quality Violations (WQ)"); the same reports count
+#   discharges apart from those that reached surface waters, so a DV row is a complaint like every other. 2T has no
+#   words there and stays a code.
+# A point only from coordinates written in the address cell (3 records). The point DEQ's list of permitted animal
+#   facilities gives for a row's permit number (operations source nc-deq-afo; 31 records on 2026-12-23) stays in the
+#   record's raw data and is not drawn.
+# Cost: once a day the page (91 KB) and one conditional request per list (304 when unchanged): 20 requests; a list is
+#   read whole only when its address, date or bytes change (the first run: 20 requests, about 2 MB).
+cadence: "the page and each list's date once a day (one request each); a list when the department changes it"
+license: "none stated (public records)"
+attribution: "North Carolina Department of Environmental Quality, Division of Water Resources"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["NC"]
+access: ["html", "pdf"]
+access_detail: "The North Carolina Department of Environmental Quality posts lists of the complaints about animal feeding operations in which it determined a violation, one list for each period, as a PDF or Word file. State law keeps other complaints about agricultural operations confidential (G.S. 143-215.9D). Each row gives the incident or enforcement number, the date the department received the complaint, the county, the regional office, the address and the permit number. The department can replace a period's list when it updates it. We list each row as a complaint."
+machine_readable: false
+legal_basis: "N.C. Gen. Stat. 143-215.9D (complaints against agricultural operations, and the records of their investigation, are confidential until a violation is determined)"
+checked: "2026-12-23"
