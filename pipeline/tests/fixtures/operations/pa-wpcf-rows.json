@@ -1,0 +1,287 @@
+[
+ {
+  "attributes": {
+   "OBJECTID": 11,
+   "PRIMARY_FACILITY_ID": 900101.0,
+   "SUB_FACILITY_ID": 100.0,
+   "SUB_FACILITY_TYPE": "STORAGE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.6,
+   "y": 40.6
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 12,
+   "PRIMARY_FACILITY_ID": 900101.0,
+   "SUB_FACILITY_ID": 300.0,
+   "SUB_FACILITY_TYPE": "PRODUCTION SERVICE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.5,
+   "y": 40.5
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 13,
+   "PRIMARY_FACILITY_ID": 900101.0,
+   "SUB_FACILITY_ID": 50.0,
+   "SUB_FACILITY_TYPE": "DISCHARGE POINT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.4,
+   "y": 40.4
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 21,
+   "PRIMARY_FACILITY_ID": 900102.0,
+   "SUB_FACILITY_ID": 205.0,
+   "SUB_FACILITY_TYPE": "STORAGE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.3,
+   "y": 40.3
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 22,
+   "PRIMARY_FACILITY_ID": 900102.0,
+   "SUB_FACILITY_ID": 203.0,
+   "SUB_FACILITY_TYPE": "STORAGE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": null
+ },
+ {
+  "attributes": {
+   "OBJECTID": 23,
+   "PRIMARY_FACILITY_ID": 900102.0,
+   "SUB_FACILITY_ID": 201.0,
+   "SUB_FACILITY_TYPE": "INTERNAL MONITORING POINT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.2,
+   "y": 40.2
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 24,
+   "PRIMARY_FACILITY_ID": 900102.0,
+   "SUB_FACILITY_ID": 207.0,
+   "SUB_FACILITY_TYPE": "STORAGE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.35,
+   "y": 40.35
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 31,
+   "PRIMARY_FACILITY_ID": 900103.0,
+   "SUB_FACILITY_ID": 301.0,
+   "SUB_FACILITY_TYPE": "DISCHARGE POINT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -75.5,
+   "y": 40.5
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 41,
+   "PRIMARY_FACILITY_ID": 900104.0,
+   "SUB_FACILITY_ID": 401.0,
+   "SUB_FACILITY_TYPE": "PRODUCTION SERVICE UNIT",
+   "PRIMARY_FACILITY_KIND": "EXAMPLE OTHER KIND",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.5,
+   "y": 40.5
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 51,
+   "PRIMARY_FACILITY_ID": 900105.0,
+   "SUB_FACILITY_ID": 501.0,
+   "SUB_FACILITY_TYPE": "PRODUCTION SERVICE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -75.5,
+   "y": 40.5
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 52,
+   "PRIMARY_FACILITY_ID": 900105.0,
+   "SUB_FACILITY_ID": 502.0,
+   "SUB_FACILITY_TYPE": "STORAGE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.5,
+   "y": 40.7
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 61,
+   "PRIMARY_FACILITY_ID": 900106.0,
+   "SUB_FACILITY_ID": 601.0,
+   "SUB_FACILITY_TYPE": "LAND DISCHARGE",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": 0,
+   "y": 0
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 71,
+   "PRIMARY_FACILITY_ID": 900107.0,
+   "SUB_FACILITY_ID": 701.0,
+   "SUB_FACILITY_TYPE": "PRODUCTION SERVICE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.5,
+   "y": 40.5
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 81,
+   "PRIMARY_FACILITY_ID": 900108.0,
+   "SUB_FACILITY_ID": 801.0,
+   "SUB_FACILITY_TYPE": "TREATMENT PLANT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.1,
+   "y": 40.1
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 82,
+   "PRIMARY_FACILITY_ID": 900108.0,
+   "SUB_FACILITY_ID": 801.0,
+   "SUB_FACILITY_TYPE": "TREATMENT PLANT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.15,
+   "y": 40.15
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 91,
+   "PRIMARY_FACILITY_ID": 900199.0,
+   "SUB_FACILITY_ID": 901.0,
+   "SUB_FACILITY_TYPE": "PRODUCTION SERVICE UNIT",
+   "PRIMARY_FACILITY_KIND": "CONCENTRATED ANIMAL FEED OPERATION",
+   "PRIMARY_FACILITY_NAME": "EXAMPLE LAYER FARM",
+   "CLIENT_NAME": "Example Permittee",
+   "ORGANIZATION_NAME": "Example Organization",
+   "SITE_NAME": "Example Site",
+   "COMPLIANCE": "NO"
+  },
+  "geometry": {
+   "x": -76.5,
+   "y": 40.5
+  }
+ }
+]

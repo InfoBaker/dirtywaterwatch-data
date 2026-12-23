@@ -1,0 +1,77 @@
+{
+ "currentVersion": 10.71,
+ "id": 0,
+ "name": "Water Pollution Control Facility",
+ "type": "Feature Layer",
+ "description": "",
+ "geometryType": "esriGeometryPoint",
+ "maxRecordCount": 2000,
+ "advancedQueryCapabilities": {
+  "supportsPagination": true,
+  "supportsOrderBy": true
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "ORGANIZATION_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "ORGANIZATION_NAME",
+   "length": 80
+  },
+  {
+   "name": "CLIENT_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "CLIENT_NAME",
+   "length": 80
+  },
+  {
+   "name": "SITE_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "SITE_NAME",
+   "length": 80
+  },
+  {
+   "name": "PRIMARY_FACILITY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "PRIMARY_FACILITY_NAME",
+   "length": 60
+  },
+  {
+   "name": "PRIMARY_FACILITY_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "PRIMARY_FACILITY_ID"
+  },
+  {
+   "name": "SUB_FACILITY_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "SUB_FACILITY_ID"
+  },
+  {
+   "name": "PRIMARY_FACILITY_KIND",
+   "type": "esriFieldTypeString",
+   "alias": "PRIMARY_FACILITY_KIND",
+   "length": 40
+  },
+  {
+   "name": "SUB_FACILITY_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "SUB_FACILITY_TYPE",
+   "length": 40
+  },
+  {
+   "name": "COMPLIANCE",
+   "type": "esriFieldTypeString",
+   "alias": "COMPLIANCE",
+   "length": 3
+  },
+  {
+   "name": "SHAPE",
+   "type": "esriFieldTypeGeometry",
+   "alias": "SHAPE"
+  }
+ ]
+}

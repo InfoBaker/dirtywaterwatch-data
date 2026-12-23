@@ -206,8 +206,11 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["AR"]["read_by_site"] == ["ar-deq-complaints-livestock", "ar-deq-complaints-livestock-legacy"]
     assert LAW["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", "md-mde-fish-kills-farm"]
     assert LAW["MD"]["published"] == "enforcement_only"
+    assert LAW["KS"]["read_by_site"] == ["ks-kdhe-spills-farm"]
+    assert LAW["OR"]["read_by_site"] == ["or-deq-oers-spills-farm"]
+    assert LAW["TN"]["read_by_site"] == ["tn-tdec-complaints-animal-waste"]
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
-                                                                 "NY", "GA", "TX", "CT", "AR", "MD"}
+                                                                 "NY", "GA", "TX", "CT", "AR", "MD", "KS", "OR", "TN"}
 
 
 @pytest.mark.parametrize("st", LIVE)
@@ -638,7 +641,13 @@ def test_unsettled_posting_and_access_fields_stay_unprinted_and_unverified():
     wy, tn = LAW["WY"], LAW["TN"]
     for f in ("published", "barrier"):
         assert wy[f] is None and wy[f + "_text"] is None and f in wy["unverified"]
-    assert tn["published"] is None and tn["published_text"] is None and "published" in tn["unverified"]
+    # Tennessee's posting is settled by the complaint list the site reads (DWR Complaints, from 2009 on)
+    assert tn["published"] == "complaints_only" and "published" not in tn["unverified"]
+    assert tn["published_text"].startswith("The Tennessee Department of Environment and Conservation's Division of "
+                                           "Water Resources posts the complaints it receives, from 2009 on,")
+    assert "Agricultural and animal waste is one of its concerns." in tn["published_text"]
+    assert "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250" in {s["url"] for s in tn["sources"]}
+    assert tn["unverified"] == ["barrier"] and not tn["verified"] and tn["checked"] == "2026-12-23"
     me = LAW["ME"]
     assert "barrier" in me["unverified"] and not me["verified"] and me["barrier"] == "partial"
     assert "A copy of a report can be requested from the department under the state's Freedom of Access Act." \

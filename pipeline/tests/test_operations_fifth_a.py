@@ -1,7 +1,8 @@
 """Readers of two lists without points: Pennsylvania DEP's report of concentrated animal feeding operations (a CSV
-export of a report) and Wisconsin DNR's search of its concentrated animal feeding operation permits (a JSON search
-service answered by HTML tables), on invented rows in each list's own columns and value forms
-(fixtures/operations/pa-cafo.csv, wi-cafo-rows.json). Every name, place and number in them is invented. Expected
+export of a report, with the department's own points from its facility layer) and Wisconsin DNR's search of its
+concentrated animal feeding operation permits (a JSON search service answered by HTML tables), on invented rows in
+each list's own columns and value forms (fixtures/operations/pa-cafo.csv, pa-wpcf-rows.json, pa-wpcf-layer.json,
+agency-counties/pa-counties.json, wi-cafo-rows.json). Every name, place and number in them is invented. Expected
 mappings are written out here, never read from the readers' own tables.
 Run from pipeline/: python -m pytest tests/test_operations_fifth_a.py -q
 """
@@ -10,7 +11,9 @@ from __future__ import annotations
 import copy
 import html
 import json
+import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
@@ -18,7 +21,7 @@ import yaml
 from requests.structures import CaseInsensitiveDict
 
 from export import operations as export_ops
-from operations import base, schema, pa_dep_cafo as PA, wi_dnr_cafo as WI
+from operations import agency_points as AP, base, counties as CO, schema, pa_dep_cafo as PA, wi_dnr_cafo as WI
 from operations.schema import KEYS, check_operation
 
 FIX = Path(__file__).parent / "fixtures" / "operations"
@@ -26,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]
 AT = "2026-12-22T07:41:00Z"
 LATER = "2026-12-29T07:41:00Z"
 PA_CSV = (FIX / "pa-cafo.csv").read_bytes()
+PA_LAYER = json.loads((FIX / "pa-wpcf-layer.json").read_text())
+PA_POINTS = json.loads((FIX / "pa-wpcf-rows.json").read_text())
 WI_ROWS = json.loads((FIX / "wi-cafo-rows.json").read_text())
 
 
@@ -33,6 +38,7 @@ WI_ROWS = json.loads((FIX / "wi-cafo-rows.json").read_text())
 def _direct(monkeypatch):
     monkeypatch.delenv("WEBSHARE_API", raising=False)
     monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+    monkeypatch.setattr(CO, "COUNTY_DIR", FIX / "agency-counties")     # invented squares, never the real files
 
 
 def response(url: str, body: bytes, status: int = 200, kind: str = "text/csv") -> requests.Response:
@@ -64,14 +70,58 @@ def registry(sid: str) -> dict:
 
 # ------------------------------------------------------------------ Pennsylvania
 
-class Report:
-    """The report server: a GET answers the CSV export."""
+class DepLayer:
+    """The department's facility layer: its description, the count and offset pages of the fixture rows for the ids
+    and kind a where names, with only the columns asked for and the geometry only when asked for. rows, layer and the
+    keyword arguments change the answer for a fault."""
 
-    def __init__(self, body: bytes = PA_CSV, status: int = 200):
+    def __init__(self, rows=None, layer=None, sr=4326, count_offset=0, extra_field=None):
+        self.rows = PA_POINTS if rows is None else rows
+        self.layer = PA_LAYER if layer is None else layer
+        self.sr, self.count_offset, self.extra_field, self.wheres = sr, count_offset, extra_field, []
+
+    def matching(self, where: str) -> list:
+        m = re.fullmatch(r"PRIMARY_FACILITY_KIND = '([A-Z ]+)' AND PRIMARY_FACILITY_ID IN \(([\d,]+)\)", where)
+        assert m, where
+        ids = {float(i) for i in m.group(2).split(",")}
+        return sorted((f for f in self.rows if f["attributes"]["PRIMARY_FACILITY_KIND"] == m.group(1)
+                       and f["attributes"]["PRIMARY_FACILITY_ID"] in ids), key=lambda f: f["attributes"]["OBJECTID"])
+
+    def __call__(self, url, **kw):
+        parts = urlsplit(url)
+        q = {k: v[0] for k, v in parse_qs(parts.query).items()}
+        if not parts.path.endswith("/query"):
+            return response(url, json.dumps(self.layer).encode(), kind="application/json")
+        self.wheres.append(q["where"])
+        feats = self.matching(q["where"])
+        if q.get("returnCountOnly") == "true":
+            return response(url, json.dumps({"count": len(feats) + self.count_offset}).encode(), kind="application/json")
+        assert q["orderByFields"] == "OBJECTID ASC" and q["outSR"] == "4326" and q["returnGeometry"] == "true"
+        off, n = int(q["resultOffset"]), int(q["resultRecordCount"])
+        want = q["outFields"].split(",") + ([self.extra_field] if self.extra_field else [])
+        fields = {f["name"]: f for f in self.layer["fields"]}
+        page = []
+        for f in feats[off:off + n]:
+            feat = {"attributes": {k: f["attributes"][k] for k in want}}
+            if f["geometry"] is not None:
+                feat["geometry"] = f["geometry"]
+            page.append(feat)
+        body = {"fields": [fields[k] for k in want], "spatialReference": {"wkid": self.sr}, "features": page}
+        return response(url, json.dumps(body).encode(), kind="application/json")
+
+
+class Report:
+    """The report server (a GET of REPORT answers the CSV export) and the department's facility layer (DepLayer)."""
+
+    def __init__(self, body: bytes = PA_CSV, status: int = 200, layer=None):
         self.body, self.status, self.calls = body, status, []
+        self.layer = layer or DepLayer()
 
     def __call__(self, url, **kw):
         self.calls.append((url, "data" in kw or "json" in kw))
+        if url.startswith(PA.POINT_LAYER):
+            return self.layer(url, **kw)
+        assert url == PA.REPORT
         return response(url, self.body, self.status)
 
 
@@ -103,10 +153,15 @@ def test_pennsylvania_reads_one_get_of_the_whole_file(tmp_path):
     web = Report()
     e = run(PA, web, tmp_path)
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
-    assert web.calls == [(PA.REPORT, False)]
-    assert PA.REPORT.endswith("WMS_CAFO_Details_Ext&rs:Format=CSV")
+    # the report first, then the layer's description, one list of ids' count and its rows: GETs only
+    assert [u for u, _post in web.calls] == [PA.REPORT, f"{PA.POINT_LAYER}?f=json", *[web.calls[i][0] for i in (2, 3)]]
+    assert not any(post for _u, post in web.calls)
+    assert all(u.startswith(f"{PA.POINT_LAYER}/query?") for u, _ in web.calls[2:])
+    # the report server's URL access over plain http, the address the department's CAFO page links; no redirect
+    assert PA.REPORT == ("http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
+                         "&rs:Command=Render&rs:Format=CSV")
     r = e["last_run"]
-    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (17, 17, 7, 1)
+    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (17, 17, 7, 4)
     assert r["dropped"] == {"rows of one id that disagree": 2}
     assert e["withheld_keys"] == ["900107"]
     line = base.log_line(e)
@@ -254,11 +309,138 @@ def test_pennsylvania_federal_numbers_in_link_ids_and_another_form_counted():
     assert notes["permit numbers not in the federal form"] == 1
 
 
-def test_pennsylvania_has_no_point_and_is_listed_not_mapped():
+def test_pennsylvania_the_report_gives_no_point_of_its_own():
     recs, _, notes, _ = pa()
     for r in recs.values():
         assert (r["lat"], r["lon"], r["point_basis"]) == (None, None, "none")
     assert notes["operations without a point"] == 7
+
+
+def pa_read(tmp_path, layer=None):
+    """A whole read through run_source; (the saved records by id, the run's index entry)."""
+    e = run(PA, Report(layer=layer), tmp_path)
+    if e["failure"] is not None:
+        return None, e
+    doc = json.loads((tmp_path / f"{PA.SOURCE_ID}.json").read_text())
+    return {r["source_key"]: r for r in doc["operations"]}, e
+
+
+def test_pennsylvania_takes_the_departments_point_by_the_sub_facility_order(tmp_path):
+    recs, e = pa_read(tmp_path)
+    got = {k: (r["lat"], r["lon"], r["point_basis"], r["point_words"]) for k, r in recs.items()}
+    assert got == {
+        "900101": (40.5, -76.5, "not_stated", "PRODUCTION SERVICE UNIT"),   # before a storage unit of a lower id
+        "900102": (40.3, -76.3, "not_stated", "STORAGE UNIT"),     # the lowest storage unit with a point (205)
+        "900103": (40.5, -75.5, "not_stated", "DISCHARGE POINT"),  # the one type it has, in its own county
+        "900104": (None, None, "none", None),                      # a row of another kind only
+        "900105": (None, None, "none", None),                      # the chosen point lies in another county
+        "900106": (None, None, "none", None),                      # zero is no coordinate
+        "900108": (None, None, "none", None),                      # two rows of the chosen sub-facility disagree
+    }
+    for r in recs.values():
+        assert r.get("point_method_as_written") is None and "point_outside_box" not in r
+    notes = e["last_run"]["notes"]
+    assert {k: notes[k] for k in notes if k.startswith(("points kept", "ids ", "agency's point", "operations without"))
+            or k == AP.NOT_A_COORDINATE} == {
+        AP.KEPT: 3, AP.NO_ROW: 1, AP.SEVERAL_ROWS: 1, AP.NOT_A_COORDINATE: 1, AP.PREFIX + CO.OUTSIDE_COUNTY: 1,
+        "points kept at the department's production service unit": 1,
+        "points kept at the department's storage unit": 1,
+        "points kept at the department's discharge point": 1,
+        "operations without a point": 4}
+
+
+def test_pennsylvania_the_sub_facility_order_is_written_out():
+    assert PA.SUB_TYPES == ("PRODUCTION SERVICE UNIT", "STORAGE UNIT", "TREATMENT PLANT", "MANURE MANAGEMENT",
+                            "AGRICULTURAL ACTIVITIES", "PUMP STATION", "INTERNAL MONITORING POINT", "LAND DISCHARGE",
+                            "DISCHARGE POINT", "GROUNDWATER MONITORING POINT")
+    # each type before every later one, whatever the sub-facility ids and the rows' order
+    for i, first in enumerate(PA.SUB_TYPES):
+        for later in PA.SUB_TYPES[i + 1:]:
+            rows = [{"OBJECTID": 1, "PRIMARY_FACILITY_ID": 900101.0, "SUB_FACILITY_ID": 9.0,
+                     "SUB_FACILITY_TYPE": later, "_x": -76.1, "_y": 40.1},
+                    {"OBJECTID": 2, "PRIMARY_FACILITY_ID": 900101.0, "SUB_FACILITY_ID": 99.0,
+                     "SUB_FACILITY_TYPE": first, "_x": -76.2, "_y": 40.2}]
+            for order in (rows, rows[::-1]):
+                assert [(c["words"], c["lat"]) for c in PA.chosen(order)] == [(first, 40.2)]
+
+
+def test_pennsylvania_a_sub_facility_type_outside_the_table_stops_the_read(tmp_path):
+    assert run(PA, Report(), tmp_path)["failure"] is None
+    rows = copy.deepcopy(PA_POINTS)
+    rows[2]["attributes"]["SUB_FACILITY_TYPE"] = "EXAMPLE NEW TYPE"
+    e = run(PA, Report(layer=DepLayer(rows)), tmp_path, LATER)
+    assert e["failure"]["kind"] == "unknown_word" and e["last_good"]["read_at"] == AT
+
+
+@pytest.mark.parametrize("layer,kind", [
+    (lambda: DepLayer(count_offset=1), "page_short"),               # fewer rows than the layer's count
+    (lambda: DepLayer(sr=3857), "malformed"),                       # points not in WGS84 degrees
+    (lambda: DepLayer(extra_field="CLIENT_NAME"), "columns"),       # a column not asked for
+    (lambda: DepLayer(layer={**PA_LAYER, "fields": [{**f, "type": "esriFieldTypeString"}
+                                                     if f["name"] == "PRIMARY_FACILITY_ID" else f
+                                                     for f in PA_LAYER["fields"]]}), "columns"),
+    (lambda: DepLayer(layer={**PA_LAYER, "maxRecordCount": 0}), "malformed"),
+    (lambda: DepLayer(rows=[dict(f, attributes={**f["attributes"], "SUB_FACILITY_ID": 100.5})
+                            if f["attributes"]["OBJECTID"] == 11 else f for f in PA_POINTS]), "malformed"),
+])
+def test_pennsylvania_a_fault_of_the_layer_keeps_the_last_good(tmp_path, layer, kind):
+    assert run(PA, Report(), tmp_path)["failure"] is None
+    e = run(PA, Report(layer=layer()), tmp_path, LATER)
+    assert e["failure"]["kind"] == kind and e["last_good"]["read_at"] == AT and e["last_good"]["count"] == 7
+
+
+def test_pennsylvania_a_row_of_an_id_not_asked_for_stops_the_read(tmp_path):
+    class Stray(DepLayer):
+        def matching(self, where):                  # the layer's count and pages both hold the stray row
+            got = super().matching(where)
+            return got + [f for f in self.rows if f["attributes"]["PRIMARY_FACILITY_ID"] == 900199.0]
+
+    e = run(PA, Report(layer=Stray()), tmp_path)
+    assert e["failure"]["kind"] == "malformed"
+
+
+def test_pennsylvania_the_layer_is_asked_for_the_reports_ids_and_three_fields_only(tmp_path):
+    web = Report()
+    assert run(PA, web, tmp_path)["failure"] is None
+    asked = [parse_qs(urlsplit(u).query) for u, _ in web.calls if "/query?" in u]
+    assert {a["where"][0] for a in asked} == {
+        "PRIMARY_FACILITY_KIND = 'CONCENTRATED ANIMAL FEED OPERATION' AND PRIMARY_FACILITY_ID IN "
+        "(900101,900102,900103,900104,900105,900106,900108)"}             # the withheld 900107 is never asked for
+    rows = [a for a in asked if "returnCountOnly" not in a]
+    assert [a["outFields"][0] for a in rows] == ["OBJECTID,PRIMARY_FACILITY_ID,SUB_FACILITY_ID,SUB_FACILITY_TYPE"]
+    saved = (tmp_path / f"{PA.SOURCE_ID}.json").read_text()
+    for word in ("Example Permittee", "Example Organization", "Example Site", "EXAMPLE LAYER FARM", "900199"):
+        assert word not in saved
+
+
+def test_pennsylvania_the_ids_are_asked_in_lists_that_keep_each_get_short():
+    ids = [str(517384 + 7 * i) for i in range(493)]
+    wheres = PA.point_wheres(ids)
+    from urllib.parse import urlencode
+    assert len(wheres) == 4 and all(len(urlencode({"where": w})) <= PA.POINT_WHERE_MAX for w in wheres)
+    got = [int(x) for w in wheres for x in re.search(r"IN \(([\d,]+)\)", w).group(1).split(",")]
+    assert got == sorted(int(i) for i in ids)
+    # the longest ids the report's key allows still give a GET under 2,048 characters with every other parameter
+    q = {"outFields": "OBJECTID,PRIMARY_FACILITY_ID,SUB_FACILITY_ID,SUB_FACILITY_TYPE", "returnGeometry": "true",
+         "outSR": "4326", "orderByFields": "OBJECTID ASC", "resultOffset": 999999, "resultRecordCount": 10000,
+         "f": "json"}
+    for w in PA.point_wheres([str(999_999_999 - i) for i in range(300)]):
+        assert len(urlencode({"where": w, **q})) < 2048
+    with pytest.raises(base.ReadError):
+        PA.point_wheres([])
+
+
+def test_give_points_carries_a_rows_own_words_only_when_every_row_gives_the_same():
+    rec = schema.operation("pa-dep-cafo", "900101", "PA", name_as_written="EXAMPLE FARM", county_as_written="Sample",
+                           point_basis="none", read_at=AT,
+                           norm={"family": "not_stated", "status": "not_stated", "class_as_listed": None})
+    row = {"id": "900101", "lat": 40.5, "lon": -76.5, "county": None}
+    out, tally = AP.give_points([rec], [{**row, "words": "STORAGE UNIT"}], "not_stated")
+    assert out[0]["point_words"] == "STORAGE UNIT" and tally == {AP.KEPT: 1}
+    out, _ = AP.give_points([rec], [row], "not_stated")                  # Kentucky's and Mississippi's rows: none
+    assert out[0]["point_words"] is None and out[0]["lat"] == 40.5
+    out, _ = AP.give_points([rec], [{**row, "words": "STORAGE UNIT"}, {**row, "words": "PUMP STATION"}], "not_stated")
+    assert out[0]["point_words"] is None and out[0]["lat"] == 40.5
 
 
 @pytest.mark.parametrize("body,kind", [
@@ -548,16 +730,27 @@ def test_records_pass_the_shared_check_with_every_key(mod):
 def test_source_files_name_the_reader_and_ask_for_epa_points(mod):
     reg = registry(mod.SOURCE_ID)
     assert reg["id"] == mod.SOURCE_ID and reg["states"] == [mod.STATE] and reg["role"] == "permits"
-    assert reg["cadence"] == "weekly" and reg["enabled"] is True and reg["checked"] == "2026-12-22"
+    assert reg["cadence"] == "weekly" and reg["enabled"] is True
+    assert reg["checked"] == ("2026-12-23" if mod is PA else "2026-12-22")
     assert "does not record releases" in reg["description"] and "no map location" in reg["description"]
     assert not any(w in reg["name"] for w in ("page", "search", "Search", "API", "report", "SSRS"))
-    assert reg["points_from_epa"] is True
+    # Wisconsin's records take EPA's point; Pennsylvania's take the department's own, one point source
+    assert reg.get("points_from_epa") is (None if mod is PA else True)
+    assert reg["url"] == (PA.REPORT if mod is PA else reg["url"])
     assert "lists_only_current" not in reg
     # Wisconsin's list gives a status (Current, Expired); Pennsylvania's report has no status column
     assert ("gives_no_status" in reg) is (mod is PA)
     assert export_ops.listed_as(reg, mod.SOURCE_ID) == "concentrated animal feeding operation"
     note = reg.get("note")
     assert note is None or (len(note) <= 220 and note.endswith("."))
+
+
+def test_pennsylvanias_source_file_and_reader_say_nothing_of_where_they_were_measured_from():
+    """The public files name the source, its measurements and their dates; never the machine a measurement was made
+    from."""
+    text = (ROOT / "data" / "sources" / "pa-dep-cafo.yaml").read_text() + (PA.__doc__ or "")
+    for word in ("this Mac", " Mac ", "Mac's", "laptop", "this machine", "locally", "proxy helper"):
+        assert word not in text, word
 
 
 def test_fixtures_hold_invented_names_only():

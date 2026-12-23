@@ -1,16 +1,18 @@
 id: "pa-dep-cafo"
 name: "Pennsylvania DEP Concentrated Animal Feeding Operation Details"
-url: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext&rs:Format=CSV"
-homepage: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
+url: "http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext&rs:Command=Render&rs:Format=CSV"
+homepage: "http://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
 kind: "csv"
 level: "state"
-description: "The Pennsylvania Department of Environmental Protection publishes a report of concentrated animal feeding operations and their permits. Each entry gives the facility's name and its department id, the permit number and category, the location address, municipality and county, the total animal equivalent units, the kinds of animals kept and the permit's latest issue date. The report gives no map location. It does not record releases."
+description: "The Pennsylvania Department of Environmental Protection publishes a report of concentrated animal feeding operations and their permits. Each entry gives the facility's name and its department id, the permit number and category, the location address, municipality and county, the total animal equivalent units, the kinds of animals kept and the permit's latest issue date. The report gives no map location; the points come from the department's map layer of water pollution control facilities. It does not record releases."
 # Read by pipeline/operations/pa_dep_cafo.py in the weekly operations run (operations.base READERS), not by the
 #   hourly refresh; nothing on the site reads it yet: Pennsylvania's registry row still names EPA's permit file, so
-#   this read is exported nowhere until the weekly run has an accepted read of it. The department's report server did
-#   not answer two direct requests from GitHub's runner on Dec. 23, 2026 (no connection within 20 seconds, at 01:30
-#   and 10:14 UTC), so the read depends on the shared transport's second route, through its proxies. One GET of the report server's own CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/
-#   CW/SSRS). The report gives no data date, so it would be read whole each week.
+#   this read is exported nowhere until the weekly run has an accepted read of it. One GET of the report server's own
+#   CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/CW/SSRS) by its URL access (rs:Command=Render,
+#   rs:Format=CSV) over plain http, the scheme of the address the department's CAFO page links. The server's https
+#   addresses have given GitHub's runner no connection within 20 seconds since Dec. 22, 2026; the http address
+#   answered the runner on Dec. 23, 2026 (runner probe: HTTP 200, 390,441 bytes of text/csv, in 9 seconds). The request carries the transport's public headers only, no credential, and
+#   follows no redirect. The report gives no data date, so it is read whole each week.
 # Measured on the whole file of 2026-12-20 (the report server answered no connection on 2026-12-22): 1,428 rows, one a
 #   facility, animal type and permit type; 493 facilities (PRIMARY_FACILITY_ID), each with one permit number; 6
 #   permits carry two permit types. A run is 1 request and about 0.4 MB. The file ends with one empty line; an empty
@@ -25,8 +27,22 @@ description: "The Pennsylvania Department of Environmental Protection publishes 
 # Address: LOCATION_ADDRESS, the location's street address (address_basis location). Town: MUNICIPALITY, the
 #   department's municipality of the facility. County: COUNTY. The postal city, state and ZIP code of the location
 #   (LOCATION_ADDRESS_CITY_STATE_ZIP) are not read.
-# Point: none. No point is made. points_from_epa below asks the export to give a record with no point of its own the
-#   facility location EPA's ICIS-NPDES permit file gives for the record's federal permit number (link_ids.npdes_permit).
+# Point: the department's own. After the report, the reader asks the department's map layer of water pollution
+#   control facilities (gis.dep.pa.gov, CleanWater/WQDS_WaterPollutionControlFacilities/MapServer/0, eFACTS data, one
+#   row a sub-facility) for the report's facility ids (PRIMARY_FACILITY_ID) alone, rows of the kind CONCENTRATED
+#   ANIMAL FEED OPERATION, by GETs (lists of ids within 1,500 encoded characters; each list's count first), asking
+#   only the facility id, the sub-facility id and type, and the geometry in WGS84 degrees. Measured 2026-12-23
+#   (through the transport's data-centre proxies): 1,995 CAFO rows of 663 facility
+#   ids; the sub-facility types, by rows: INTERNAL MONITORING POINT 867, STORAGE UNIT 483, DISCHARGE POINT 318,
+#   PRODUCTION SERVICE UNIT 196, LAND DISCHARGE 89, GROUNDWATER MONITORING POINT 28, TREATMENT PLANT 11,
+#   AGRICULTURAL ACTIVITIES 1, MANURE MANAGEMENT 1, PUMP STATION 1. One point a facility, chosen by that type in a
+#   fixed order (production service unit, storage unit, treatment plant, manure management, agricultural
+#   activities, pump station, internal monitoring point, land discharge, discharge point, groundwater monitoring
+#   point; another type fails the read), then the lowest sub-facility id whose geometry is a coordinate. The point is
+#   kept only inside the county the report names or within 500 m of its outline (data/reference/pa-counties.json),
+#   else none; each case is counted. point_basis not_stated with the chosen sub-facility type as the layer writes it
+#   in point_words: the layer does not say what part of a sub-facility its point marks. The layer's names,
+#   permittees (CLIENT_NAME, ORGANIZATION_NAME), site names, statuses and COMPLIANCE are never asked for.
 # Permit numbers: PERMIT_NO is already in the federal form (PAG and six digits for a PAG-12 general permit coverage,
 #   PA0 and six digits for an individual permit); 493 of 493 numbers have that form, 480 of them are CAFO permit
 #   numbers in EPA's ICIS-NPDES file (permits read 2026-12-20). Each record carries its number in link_ids.npdes_permit.
@@ -47,11 +63,7 @@ attribution: "Pennsylvania Department of Environmental Protection"
 # listed_as: the agency's own term for an entry of the list: the report is titled "CAFO Details", and the permit
 #   types it writes name concentrated animal feed operations ("PAG-12 Concentrated Animal Feed Operations").
 listed_as: "concentrated animal feeding operation"
-# points_from_epa: a record with no point of its own may take the facility location in EPA's ICIS-NPDES permit file
-#   for its federal permit number (link_ids.npdes_permit), labelled as EPA's.
-#   EPA's point is used only where it lies in the county the list names (inside the county's Census outline in
-#   data/reference/pa-counties.json or within 500 m of it); a state with no county file there is given none.
-points_from_epa: true
+# points_from_epa is not declared: the department's own point is the one point source of these records.
 gives_no_status: true
 gives_no_status_basis:
   read: "2026-12-20"
@@ -68,5 +80,5 @@ access: ["csv"]
 access_detail: "Public report server, no login; the report's own CSV export, read whole."
 machine_readable: true
 legal_basis: "Pennsylvania Clean Streams Law and 25 Pa. Code chapter 92a (NPDES permits, including CAFOs)"
-checked: "2026-12-22"
+checked: "2026-12-23"
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}

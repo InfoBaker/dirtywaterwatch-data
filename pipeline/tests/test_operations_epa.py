@@ -984,8 +984,9 @@ def ms_record(key, numbers):
 
 
 def test_the_numbers_asked_are_those_of_the_asking_lists_saved_reads():
-    # the registered readers' source files that say points_from_epa: true
-    assert EPA.asking_sources() == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
+    # the registered readers' source files that say points_from_epa: true (Pennsylvania's records take the
+    # department's own point, so its file does not ask)
+    assert EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
     ms_doc = {"operations": [ms_record("1001", ["MSG990101"]), ms_record("1002", ["MSG990104", "MSG990105"]),
                              ms_record("1003", ["NOT A NUMBER"])]}
     other = {"operations": [{"link_ids": {"npdes_permit": "KYG990001"}}]}
@@ -1001,13 +1002,13 @@ def test_the_lists_that_ask_run_before_the_reader_that_answers(monkeypatch, tmp_
     import yaml
     mods = {importlib.import_module(f"operations.{n}").SOURCE_ID: i for i, n in enumerate(base.READERS)}
     # every source file that says points_from_epa: true, not one list alone: each one whose reader is registered
-    # comes before EPA's reader and is asked, Pennsylvania's among them (registered, its row still naming EPA's file);
-    # no source file that asks belongs to a reader that is not registered
+    # comes before EPA's reader and is asked; no source file that asks belongs to a reader that is not registered
+    # (Pennsylvania's takes the department's own point and does not ask)
     sources = Path(__file__).resolve().parents[2] / "data" / "sources"
     flagged = sorted(r["id"] for p in sources.glob("*.yaml")
                      if isinstance(r := yaml.safe_load(p.read_text()), dict) and r.get("points_from_epa") is True)
     registered = [s for s in flagged if s in mods]
-    assert registered == EPA.asking_sources() == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
+    assert registered == EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
     assert all(mods[s] < mods[EPA.SOURCE_ID] for s in registered)
     assert sorted(set(flagged) - set(mods)) == []
     order = []

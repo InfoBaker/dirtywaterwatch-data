@@ -53,6 +53,27 @@ def test_the_cause_rule_reads_feeding_operations_as_livestock_waste_and_wastewat
     assert A.cause_of(text) == cause
 
 
+@pytest.mark.parametrize("text, cause, facility", [
+    # "confined feeding" and "confined animal feeding" before any word, or none, name a feeding operation
+    ("a discharge at a confined feeding site", "livestock waste", "a confined feeding site"),
+    ("runoff from a confined animal feeding area", "livestock waste", "a confined animal feeding area"),
+    ("a release from a confined animal feeding lot", "livestock waste", "a confined animal feeding lot"),
+    ("runoff from an animal feeding area reached the creek", "livestock waste", "an animal feeding area"),
+    ("KDHE traced the bacteria to confined feeding in the watershed.", "livestock waste", None),
+    ("a wastewater discharge from a CAFO", "livestock waste", "a CAFO"),
+    # a city's or a plant's wastewater stays sewage, and the word feeding alone names nothing
+    ("a discharge from the City of Lyons wastewater treatment plant", "sewage", None),
+    ("an overflow at the city's wastewater lagoon near a confined feeding site", "sewage", None),
+    ("a release of wastewater after a feeding pump failed", "not stated", None),
+    ("the fish feeding area of the lake", "not stated", None)])
+def test_confined_feeding_before_any_word_is_a_feeding_operation_and_a_city_plant_stays_sewage(text, cause, facility):
+    assert A.cause_of(text) == cause
+    raw = {}
+    A.set_cause(raw, text)
+    assert raw.get("_also_categories") == (["farm"] if cause == "livestock waste" else None)
+    assert raw.get("facility_as_written") == facility
+
+
 def test_sewage_named_beside_a_feeding_operation_stays_sewage():
     assert A.cause_of("sewage from the city's plant and runoff from a feedlot") == "sewage"
 

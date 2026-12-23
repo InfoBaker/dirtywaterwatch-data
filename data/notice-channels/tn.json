@@ -10783,6 +10783,32 @@
    "operator_id": null,
    "agency": "Tennessee Department of Environment and Conservation",
    "permit": null,
+   "checked": "2026-12-23",
+   "id": "tn-tdec-dwr-complaints",
+   "name": "Tennessee Department of Environment and Conservation, Division of Water Resources",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "tn-tdec-complaints-animal-waste",
+   "publishes": "documents",
+   "noun": "Complaints about agricultural and animal waste",
+   "note": "TDEC's DWR Complaints lists the complaints the Division of Water Resources receives, from 2009 on, with no sign-in: the day received, the site, the county and field office, the permit number where one applies, the subject and the division's status, and a page for each complaint. On Dec. 23, 2026, the subject \"Ag / Animal Waste\" held 768 complaints, received from 2009 to 2026. We read every complaint under that subject in the first run and once a week, and the last three months' once a day, and publish each as a farm waste complaint, with the division's status as written. (tn-tdec-complaints-animal-waste)",
+   "sources": [
+    "tn-tdec-complaints-animal-waste"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "TN",
+   "operator_id": null,
+   "agency": "Tennessee Department of Environment and Conservation",
+   "permit": null,
    "checked": "2026-11-07",
    "id": "tn-tdec-events-map",
    "name": "Tennessee Department of Environment and Conservation, Division of Water Resources",
