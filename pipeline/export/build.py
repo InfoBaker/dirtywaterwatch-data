@@ -25,6 +25,16 @@ Files:
                      event_id with every character outside [A-Za-z0-9._-] written as ~XX, the
                      UTF-8 bytes in upper-case hex (':' -> ~3A, '/' -> ~2F, '~' -> ~7E). The
                      encoding is reversible and needs no escaping in a URL; see event_file_name().
+                     A farm waste record whose source declares the number it carries (its source file's
+                     operation_tie) and whose number names exactly one listing of its own state's operations file
+                     carries listed_operation {operation_id, state, number_name, number, drawn, status_as_written}:
+                     the listing's id and state, the agency's own name for the number, the number as the record
+                     wrote it (trimmed), and the listing's drawn mark and status as written; never the listing's
+                     name; absent when the record does not tie (export/operation_links.py: decided on the records and
+                     the lists as read, for published records in a state of rules.json operations.live_states, and
+                     kept only when no removal request removed or changed either side in any form it is written in).
+                     events.json carries it as well, and the CSV downloads its listed_operation_id and
+                     listed_operation_number. The listing carries the record's event id in its releases.
   waters.json        index of tracked waters: status now, since, reasons, event and outfall
                      counts, launches, covering sources and their health
   overlays.geojson   tracked waters' geometry (openboatlaunch out/water/<slug>.json, simplified
@@ -83,7 +93,8 @@ Files:
                      status, operator, permit and outfall, receiving water, water record, the rain caution of its
                      operator and the monthly marks; the map's points and the Worker's live layer
   operations/        <st>.json and index.json: the feeding operations the state agencies list, for the states in
-                     rules.json operations.live_states only (export/operations.py; none while that list is empty)
+                     rules.json operations.live_states only (export/operations.py; none while that list is empty);
+                     each listing's releases names the farm waste records tied to it (export/operation_links.py)
   history.json      hourly strips for the last 90 days (build/status.py) plus the intervals
   dischargers.json   data/dischargers.json when it exists, else research/*/dischargers.json merged
                      by npdes_permit; with the outfalls of all its permits from the registry (every
@@ -137,6 +148,7 @@ from export import assessments as assess_mod
 from export import detail as detail_mod
 from export import outfalls as outfalls_mod
 from export import operations as operations_mod
+from export import operation_links as links_mod
 
 SIMPLIFY_DEG = 20 / 111_320          # ~20 m
 COORD_DIGITS = 5                     # ~1 m
@@ -1894,12 +1906,28 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     inputs = [files, events, st, hist, waters, outfalls, registry, dis]
     for value in inputs:
         removals.register(value)
+    # the farm waste sources that tie a record to a listed operation (export/operation_links.py), from their source
+    # files as committed: a request never reaches them
+    ties = links_mod.load_declarations(DATA_DIR / "sources")
+    before_events, before_st = events, st           # as read, before the requests (operation_links)
     files, events, st, hist, waters, outfalls, registry, dis = [filtered(v) for v in inputs]
+    # each tie is decided on the records as read, and kept only when no request changed the record or its placement
+    farm_as_read = links_mod.records_as_read(before_events, ties)
+    changed_farm = links_mod.changed_records(before_events, (before_st or {}).get("placements"), events,
+                                             st.get("placements"), ties)
+    del before_events, before_st
     placements = st.get("placements") or {}
     redactor = PublicRecords()
     swaps_of = {}
     detail_mod.enrich(events, duplicates={i for i, pl in placements.items() if (pl or {}).get("duplicate_of")})
     phase_done("enrichment")
+    # the feeding operations the state agencies list (export/operations.py), for the states in rules.json
+    # operations.live_states only, built with the requests applied before anything is counted; each farm waste record
+    # is tied to a listing by the number both carry as its file is written (export/operation_links.py), and the
+    # operations files are written with the ties below
+    operations_ready = operations_mod.prepare(rules=status_mod.load_rules(), registry=registry)
+    linker = links_mod.Linker(operations_ready, ties, changed_farm, farm_as_read, removals)
+    phase_done("operations_read")
 
     # intervals each event set (from the history), by event
     effects = defaultdict(list)
@@ -1936,6 +1964,9 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
             seen.add(e["event_id"])
             pl = placements.get(e["event_id"]) or {}
             rec = public_record(e, pl, redactor, swaps_of.get(e["event_id"], ()))
+            tie = linker.link(rec)          # a farm waste record and the listing that carries its number
+            if tie:
+                rec["listed_operation"] = tie
             wording.update(note_wording(rec))
             full = dict(rec)
             full["status_effects"] = effects.get(e["event_id"], [])
@@ -2160,9 +2191,11 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     print(f"export: {outfalls_mod.summary(outfall_points)}; {len(outfall_unplaced)} official combined sewer outfalls "
           "with no point and no water (unplaced)")
     phase_done("outfalls")
-    # the feeding operations the state agencies list (export/operations.py), for the states in rules.json
-    # operations.live_states only; requests are applied to the records before anything is counted
-    print(f"export: {operations_mod.summary(operations_mod.export(OUT_DIR, rules=status_mod.load_rules(), registry=registry))}")
+    # the feeding operations prepared above, each listing with the farm waste records tied to it (releases), written once
+    linker.apply(operations_ready)
+    print(f"export: {operations_mod.summary(operations_mod.finish(operations_ready, OUT_DIR, farm_ids=linker.farm_ids))}")
+    for line in linker.summary():
+        print(f"export: {line}")
     phase_done("operations")
 
     # sources

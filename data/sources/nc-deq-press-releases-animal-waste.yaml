@@ -26,3 +26,12 @@ access_detail: "The North Carolina Department of Environmental Quality posts its
 machine_readable: false
 legal_basis: "N.C. Gen. Stat. 143-215.10C(h) (the operator's press release to the county's news media within 48 hours of a discharge of 1,000 gallons or more of animal waste to surface water)"
 checked: "2026-12-21"
+# The number a press release shares with a listed animal facility (pipeline/export/operation_links.py): DEQ's
+#   individual permit (AWS, AWC or AWI and digits, "permit number" in the release's words; raw.permits), which the
+#   permitted animal facility list carries in link_ids.nc_permit. The general permit AWG100000 covers many farms and
+#   never ties.
+operation_tie:
+  fields: [raw.permits]
+  list_key: nc_permit
+  number_name: "permit number"
+  never: [AWG100000]

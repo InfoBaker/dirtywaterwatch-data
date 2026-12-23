@@ -40,3 +40,11 @@ access_detail: "The Tennessee Department of Environment and Conservation's Divis
 machine_readable: true
 legal_basis: "Tenn. Comp. R. & Regs. 0400-40-05-.07(2)(o) (a permit holder reports noncompliance to TDEC); the complaint list is the division's own publication"
 checked: "2026-12-23"
+# The number a complaint shares with a listed operation (pipeline/export/operation_links.py): the list's "Permit No"
+#   (raw.permit_no, the cell trimmed), which Tennessee's layer, EPA's permit file, carries in link_ids.npdes_permit for
+#   a federal permit (TN0 and digits). TDEC's own operating permits (TNA and digits) and its Site ID are on no list.
+operation_tie:
+  fields: [raw.permit_no]
+  list_key: npdes_permit
+  number_name: "permit number"
+  never: []

@@ -136,12 +136,29 @@ def _sources(value):
                 _refuse()
 
 
-def check_operations_shape(relative, payload):
+def _releases(operation, farm_ids):
+    """An operation's releases: a list of distinct event ids (non-empty text); with farm_ids given (the exporter's
+    own check), present on every operation and each id one of the farm waste records the export wrote."""
+    if 'releases' not in operation:
+        if farm_ids is not None:
+            _refuse()
+        return
+    ids = operation['releases']
+    if not isinstance(ids, list) or not all(isinstance(i, str) and i for i in ids) or len(set(ids)) != len(ids):
+        _refuse()
+    if farm_ids is not None and not set(ids) <= set(farm_ids):
+        _refuse()
+
+
+def check_operations_shape(relative, payload, farm_ids=None):
     """Raise ValueError(CONTRACT_FAILURE) unless the payload at this path under operations/ has its published shape.
 
     - operations/<st>.json: {state, sources, count, operations}; each operation an object carrying operation_id,
       source_id and source_key, with operation_id == source_id + ":" + source_key, and no copy of an operation
-      (an object with operation_id or source_key, or a list of operations) nested inside it.
+      (an object with operation_id or source_key, or a list of operations) nested inside it; its releases, where it
+      carries them, a list of distinct event ids. farm_ids (the exporter's own check before and after it writes: the
+      event ids of the farm waste records the export wrote): every operation carries releases, and a releases id
+      that names no such record fails.
     - operations/index.json: per state {count_drawn, count_listed, count_not_in_force, sources[, box]
       [, detail_version]} and no operation-level content; detail_version is 8 to 16 lower-case hexadecimal digits.
     A payload emptied by a removal (null) passes. Any other file or shape fails.
@@ -177,3 +194,4 @@ def check_operations_shape(relative, payload):
             _refuse()
         if any(_holds_operation(v) for v in operation.values()):
             _refuse()
+        _releases(operation, farm_ids)
