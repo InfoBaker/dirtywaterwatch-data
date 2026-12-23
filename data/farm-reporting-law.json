@@ -76,11 +76,13 @@
     "public_notice": "none_found",
     "public_notice_text": "A search of the cited rules found no duty to notify the public.",
     "published": "dated_rows",
-    "published_text": "The Maine Department of Environmental Protection posts its HOSS incident tables for bulk download. A search of the tables' material and narrative fields found no report naming manure from 2023 to 2026.",
+    "published_text": "The Maine Department of Environmental Protection posts its HOSS incident tables for bulk download. A search of the tables' narratives, products and call log found 11 reports or calls from 2003 to 2024 that name manure or another livestock waste as released.",
     "barrier": "partial",
     "barrier_text": "The bulk tables are open to the public with no sign-in. A search of the tables' material codes found none for manure. A manure release can be found by searching each report's free text. A copy of a report can be requested from the department under the state's Freedom of Access Act. The act opens public records to any person.",
-    "read_by_site": [],
-    "checked": "2026-12-22",
+    "read_by_site": [
+      "me-dep-hoss-spills-farm"
+    ],
+    "checked": "2026-12-23",
     "sources": [
       {
         "title": "Maine individual permit for a concentrated animal feeding operation, ME0036986 (May 1, 2026)",
@@ -786,11 +788,14 @@
     "public_notice": "press_release",
     "public_notice_text": "The system's owner must send a press release immediately for a spill of 1,000 gallons or more, or for a smaller spill that presents a substantial threat to public health. The system's owner must immediately post warning signs where the spill is likely to reach and the public has access.",
     "published": "dated_rows",
-    "published_text": "The Clean Water Branch posts sewage spill events with dates, places and descriptions. Four of its events, from 2018 and 2019, describe animal waste from a dairy reaching gulches on the island of Hawaii. A search of its events from 2023 to 2026 found none naming livestock waste. The department's Hazard Evaluation and Emergency Response Office posts closed incident records. Two of them, from 1996 and 1997, name cow manure.",
+    "published_text": "The Clean Water Branch posts sewage spill events with dates, places and descriptions. Four of its events, from 2018 and 2019, describe animal waste from a dairy reaching gulches on the island of Hawaii. A search of its events from 2023 to 2026 found none naming livestock waste. The department's Hazard Evaluation and Emergency Response Office posts closed incident records. Four of them name livestock waste as released: cow manure in 1996 and 1997, pig waste in 2004, and a dairy's wastewater lagoon overflow in 2019 that the branch also posted.",
     "barrier": "partial",
     "barrier_text": "The lists are open to the public with no sign-in. A search of the Clean Water Branch's list found no written reports submitted by wastewater systems.",
-    "read_by_site": [],
-    "checked": "2026-12-22",
+    "read_by_site": [
+      "hi-doh-cwb-farm",
+      "hi-doh-iheer-farm"
+    ],
+    "checked": "2026-12-23",
     "sources": [
       {
         "title": "Hawaii Administrative Rules 11-62, Appendices",

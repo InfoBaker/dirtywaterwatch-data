@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [row.description]}
+id: "hi-doh-cwb-farm"
+name: "Hawaii Department of Health sewage spill advisories that name livestock waste"
+url: "https://eha-cloud.doh.hawaii.gov/cwb/api/events"
+homepage: "https://eha-cloud.doh.hawaii.gov/cwb/"
+kind: "api"
+level: "state"
+# Read by ingest/hi_doh_cwb_farm.py: the Clean Water Branch's events service (the same service the sewage reader
+#   hi-doh-cwb-events-api reads), asked for every event of type "Sewage Spill" in one answer (type and maxResults;
+#   Accept: application/json). Fixed rules keep an advisory whose own words name livestock waste with a release (manure,
+#   an animal's or livestock's waste, a piggery, feedlot or livestock farm, a dairy with its lagoon or retention pond),
+#   and count the rest by reason. The sewage reader leaves each such event to this reader.
+# Measured 2026-12-23: the service's five types hold 1,919 events (Sewage Spill 332, Brown Water Advisory 1,179, Beach
+#   Advisory 235, Beach Notification 156, Permit Exceedance 17). Only Sewage Spill events name livestock waste as the
+#   waste released: the Brown Water Advisories' "animal fecal matter" is their closing list of what runoff may carry,
+#   and the other types' "fecal" is fecal indicator bacteria. Of the 332 Sewage Spill events (2009-01-06 to
+#   2026-11-26): 4 records (ids 631, 734, 880, 938: the Big Island Dairy discharges at Ookala, 2018 and 2019); left
+#   out 327 that name no livestock waste and 1 that names a dairy with no livestock waste (id 855, 2018, a milk plant's
+#   wastewater).
+# The window is the Department's own: posted to cancelled (postedDate to closedDate, UTC in the service, written in
+#   Hawaii time). The events give no point; the water's name is read from the Department's place fields as the sewage
+#   reader reads it.
+# Cost: 1 request once a day (about 625 KB); none on the hours between.
+cadence: "one request once a day"
+license: "none stated"
+attribution: "Hawaii Department of Health, Clean Water Branch"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["HI"]
+access: ["api", "json"]
+access_detail: "The Hawaii Department of Health's Clean Water Branch posts its sewage spill advisories with no sign-in: the place, a description, the cause and the dates each advisory was posted and cancelled. A record here is one advisory whose own words name livestock waste as the waste released. The advisory's dates are the department's own window for the water."
+machine_readable: true
+legal_basis: "HAR 11-62 Appendix B (the owner of a wastewater system reports a spill to the Clean Water Branch); HAR 11-62-3 defines wastewater to include animal and agricultural waste"
+checked: "2026-12-23"

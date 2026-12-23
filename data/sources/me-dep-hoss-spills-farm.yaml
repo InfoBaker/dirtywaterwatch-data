@@ -1,0 +1,44 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [narrative, log_note]}
+id: "me-dep-hoss-spills-farm"
+name: "Maine DEP spill reports that name manure or livestock waste"
+url: "https://www.maine.gov/dep/ftp/hoss/"
+homepage: "https://www.maine.gov/dep/hoss/search.php"
+kind: "csv"
+level: "state"
+# Read by ingest/me_dep_hoss_spills_farm.py: the Department of Environmental Protection's bulk tables of its spill
+#   reports (HOSS), https://www.maine.gov/dep/ftp/hoss/, as the readme (2014) and the code sheet it names
+#   (hosscodesheet.pdf) define them: spill_report.txt (the final reports), spill_report_narrative.zip (the responders'
+#   narratives; the newest spill_report_narrative.txt in it), report_product_found.txt, report_inc_medium.txt,
+#   spill_log.txt (the log of calls: the reported date, and a note for a call with no final report yet) and
+#   report_spill_point.txt (a CSV of points with LATITUDE and LONGITUDE, last written 2024-03-16).
+#   report_contact.txt is not read: a release record needs no contact list.
+# The directory's own notice (These_files_are_public_information.txt):
+#   "Documents shared at maine.gov/dep/ftp are publicly available and are updatable only by authorized State of Maine
+#   staff."
+# Selection by fixed rules (no model): a product found that names manure; a sentence of the narrative or the log note
+#   that says manure or another livestock waste was released (spilled, discharged, washed, dumped ...), or that
+#   identifies the reported material as manure. Left out and counted by reason: oil, fuel or hydraulic fluid from a
+#   manure truck, spreader or pit pump; manure used as a cleanup or soil material; named only as a place, a smell, a
+#   possibility or a concern; a report whose media are only the air.
+# Measured 2026-12-23 (export of 2026-12-19): 102,331 reports, 75,996 narratives, 104,612 product rows, 110,638 log rows
+#   (8,337 calls with no final report). 67 reports or calls name manure or a livestock waste (2 in products, 61
+#   narratives, 5 more in log notes): 11 records from 2000 (2003 2, 2004 1, 2005 1, 2006 2, 2008 1, 2015 2, 2022 1,
+#   2024 1), 2 of them complaints (a report whose medium is "None", which the code sheet defines as "NO SPILL HAS
+#   OCCURED", and a call with no final report); the rule keeps 2 more from 1998 and 1999 (before 2000).
+# record_kind: complaint for a report whose medium is only "None" or a call with no final report; agency_record for
+#   DEP's final report of a release. Times: days only (the tables give MM/DD/YYYY), read as days in Maine.
+# Cost: 6 conditional requests once a day (a few kilobytes when nothing changed). A changed file answers whole; the
+#   files that answered 304 are then asked again whole: 6 requests when every file changed, 7 to 11 when some did,
+#   about 95 MB in all after an export.
+cadence: "a conditional request per file once a day; the six files whole after an export"
+license: "none stated (public information)"
+attribution: "Maine Department of Environmental Protection"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["ME"]
+access: ["csv", "zip"]
+access_detail: "The Maine Department of Environmental Protection posts its spill reports for bulk download, with no sign-in: the responder's narrative, the products found, the media affected, the town and the dates. A record here is one report or logged call since 2000 whose own words name manure or another livestock waste as released. A call the department logged with no final report, and a report the department coded as no spill, are listed as complaints."
+machine_readable: true
+legal_basis: "MEPDES permit ME0036986, Special Condition I.2 (a concentrated animal feeding operation reports a discharge to DEP within 24 hours)"
+checked: "2026-12-23"

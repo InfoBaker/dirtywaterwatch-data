@@ -151,7 +151,18 @@
 #                  Hawaii: hi_doh_cwb_events (the Department of Health Clean Water Branch's events endpoint, the newest
 #                  500 advisories every run: sewage spill and permit exceedance advisories in the Department's own
 #                  window, Brown Water Advisories as rainfall advisories, beach advisories and retest notices; placed
-#                  by the names the notices give, per island; no history backfill: the endpoint ignores paging)
+#                  by the names the notices give, per island; no history backfill: the endpoint ignores paging; an
+#                  advisory the farm reader keeps is left to it) and hi_doh_cwb_farm (the same service's Sewage Spill
+#                  advisories whose own words name livestock waste, whole since 2009: farm waste releases in the
+#                  Department's own window; one request once a day; state data/build/hi-doh-cwb-farm-state.json),
+#                  then hi_doh_iheer_farm (the Hazard Evaluation and Emergency Response Office's incidents whose own
+#                  words name livestock waste, from 2000: the whole list, one request once a week; sorted order
+#                  matters: it marks its copies of a Clean Water Branch farm advisory duplicate_of that record, so it
+#                  runs after hi_doh_cwb_farm; state data/build/hi-doh-iheer-farm-state.json)
+#                  Maine: me_dep_hoss_spills_farm (DEP's bulk spill tables: the reports, narratives and log notes that
+#                  name manure or another livestock waste released, from 2000: farm waste releases, one record per spill
+#                  number; six conditional requests once a day and the six files whole after an export; state
+#                  data/build/me-dep-hoss-spills-farm-state.json)
 #                  Alabama: al_adem_sso (ADEM's SSO report layers: every report filed through AEPACS since 2012, posted
 #                  within minutes, with the live map's received time and cause; the last 60 days each hour, the whole
 #                  layer every 20 hours) and al_adem_beaches (ADEM and ADPH's coastal beach monitoring layer: an
