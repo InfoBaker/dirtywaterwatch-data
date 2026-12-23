@@ -256,3 +256,117 @@ def test_partial_attribute_refresh_preserves_saved_reach_and_retries(monkeypatch
     _, retried = R.run_traces([o],40,R.Budget(0,0),force=True,log=lambda msg:None)
     assert retried[o['key']]['segments'] == saved['segments']
     assert 'last_attempt' not in retried[o['key']]
+
+
+# ------------------------------------------------------------------ run as a module (python -m build.reaches)
+
+# The refresh runs `python -m build.reaches`: the file is then the module __main__, while tidal_outfalls imports
+# build.reaches by its package name. A fresh interpreter, started from pipeline/ as the Makefile starts it, runs the
+# module the way -m does (runpy, run_name "__main__"), with the build folder under the test's folder and every
+# transport replaced: NLDI's answers carry the rate header the case gives, and upstream-main navigation answers 429.
+# When the running module's load_waters call arrives, its inputs are replaced with two candidates: a Delaware River
+# outlet (the tidal-outfall rule applies) and an ordinary one after it.
+MAIN_RUN = r'''
+import json, sys, runpy, warnings
+from pathlib import Path
+import common
+common.BUILD_DIR = Path(sys.argv[1])
+remaining = sys.argv[2]
+import requests
+from export.removals import RemovalList
+from build.removal_inputs import ACTIVE
+ACTIVE.set(RemovalList([]))                  # no removal list read: this run publishes nothing
+from build import status as S
+from build import rain_sso
+asked = []
+
+
+class Answer:
+    def __init__(self, url):
+        self.status_code = 429 if "/navigation/UM/" in url else 200
+        self.headers = {"X-RateLimit-Remaining": remaining}
+
+    def json(self):
+        return {"features": [{"id": 1, "geometry": {"type": "LineString", "coordinates": [[-75, 40.02], [-75, 40]]}}]}
+
+    def raise_for_status(self):
+        pass
+
+
+def get(self, url, **kw):
+    asked.append(url)
+    return Answer(url)
+
+
+requests.Session.get = get
+attrs = {1: {"comid": 1, "hydroseq": 300, "gnis_name": "Delaware River", "tidal": 1, "wbareacomid": 1,
+             "wbarea_ftype": 460, "fcode": 55800}}
+cands = [{"key": "xx0000001-001", "permit": "XX0000001", "outfall": "001", "water_slug": "delaware-river-pa",
+          "lat": 40.01, "lon": -75.0, "name": None, "sources": ["test"]},
+         {"key": "xx0000002-001", "permit": "XX0000002", "outfall": "001", "water_slug": None,
+          "lat": 41.01, "lon": -76.0, "name": None, "sources": ["test"]}]
+
+
+def inputs():
+    G = sys._getframe(1).f_globals          # the running module's own namespace
+    G["NLDI_PAUSE_S"] = 0
+
+    def start(o, rec, npdes_id, prev, dist):
+        rec.update(method="test", start_comid=1)
+        return G["lines_of"](G["nldi_get"](f"{G['NLDI']}/comid/{o['permit']}/navigation/DM/flowlines?distance={dist}"))
+
+    def index(cands, skipped, cached, live, run):
+        (common.BUILD_DIR / "run.json").write_text(json.dumps(run))
+        return {"counts": {"total": len(cands)}}
+
+    G.update(registry_outfalls=lambda: [], candidate_outfalls=lambda **kw: [dict(c) for c in cands],
+             retire_closed=lambda *a: [], retire_stale=lambda *a, **kw: {}, event_points=lambda: [],
+             stretch_points=lambda: [], tidal_due_points=lambda *a: [], run_shorelines=lambda *a, **kw: {},
+             write_index=index, build_gauges=lambda: {}, _start_nldi=start, _start_walk=start,
+             fetch_attrs=lambda comids: {c: attrs[c] for c in comids if c in attrs},
+             river_trace=lambda lines, attrs, cap, tidal: {"segments": [], "cut_reason": "tidal_at_outfall",
+                                                           "length_km": 0.0, "river": "Delaware River"})
+    return {}
+
+
+S.load_waters = inputs
+S.with_outline_areas = lambda waters, shore: waters
+S.EVENTS_DIR = common.BUILD_DIR / "no-events"
+rain_sso.trace_points = lambda waters: []
+sys.argv = ["build.reaches", "--no-flows"]
+warnings.simplefilter("ignore", RuntimeWarning)
+code = 0
+try:
+    runpy.run_module("build.reaches", run_name="__main__", alter_sys=True)
+except SystemExit as e:
+    code = e.code
+print("ASKED " + json.dumps(asked))
+print("EXIT " + json.dumps(code))
+'''
+
+
+@pytest.mark.parametrize("remaining,reason", [("50", "deferred to preserve the NLDI request reserve"),
+                                              ("500", "NLDI 429 for")])
+def test_run_as_a_module_stops_tracing_on_the_tidal_outfall_rate_limit(tmp_path, remaining, reason):
+    # 50 left: the run's own count is under the reserve, so upstream-main is never asked; 500 left: it is asked
+    # and answers 429. Either way RateLimited reaches the handler meant for it and the run's tracing stops there:
+    # no failed trace is saved for the Delaware outlet and the next outlet is left for a later run.
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("WEBSHARE_API", "WEBSHARE_SOCKET", "GITHUB_ACTIONS", "PYTHONPATH")}
+    p = subprocess.run([sys.executable, "-B", "-c", MAIN_RUN, str(tmp_path), remaining],
+                       cwd=Path(R.__file__).parent.parent, env=env, capture_output=True, text=True, timeout=120)
+    out = {ln.split(" ", 1)[0]: json.loads(ln.split(" ", 1)[1]) for ln in p.stdout.splitlines()
+           if ln.startswith(("ASKED ", "EXIT "))}
+    assert out.get("EXIT") == 0, p.stdout + p.stderr
+    um = [u for u in out["ASKED"] if "/navigation/UM/" in u]
+    assert len(um) == (0 if remaining == "50" else 1), out["ASKED"]
+    assert not any("XX0000002" in u for u in out["ASKED"]), out["ASKED"]
+    assert not (tmp_path / "reaches" / "xx0000001-001.json").exists()
+    run = json.loads((tmp_path / "run.json").read_text())
+    assert run["stopped"].startswith("NLDI rate limit") and reason in run["stopped"], run
+    assert run["traced"] == 0 and run["left"] == 2
