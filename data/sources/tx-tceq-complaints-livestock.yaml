@@ -38,3 +38,13 @@ access_detail: "The Texas Commission on Environmental Quality posts the complain
 machine_readable: true
 legal_basis: null
 checked: "2026-12-23"
+# The number a complaint shares with a listed operation (pipeline/export/operation_links.py): TCEQ's Regulated Entity
+#   Number (the rows' rn, kept with the entity's name in raw.regulated_entities), which Texas's list of concentrated
+#   animal feeding operations carries in link_ids.tceq_rn. The number of TCEQ's placeholder entity, named "GENERIC
+#   INCIDENT ZIP CODE <zip>", stands for a ZIP code and never ties.
+operation_tie:
+  fields: [raw.regulated_entities.rn]
+  list_key: tceq_rn
+  number_name: "regulated entity number"
+  never: []
+  never_where: {name: "GENERIC INCIDENT"}

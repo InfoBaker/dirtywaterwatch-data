@@ -27,6 +27,13 @@ so scoped removes the field from that operation's own record only, and names lat
 or absent). A removed operation's identifier anywhere else, in any letter case (a value, a list, a key, a string, a
 file name), or its source key inside its own source's payload, withdraws what holds it whole; the last check fails if
 one remains. Payloads under operations/ must have the published shape (export/operation_counts.py) or the export stops.
+
+A farm waste record's link to a listed operation (its `listed_operation`, and its CSV cells listed_operation_id and
+listed_operation_number: export/operation_links.py) is the record's own field, never a copy of the operation's record:
+a request scoped to the record reaches inside it, one scoped to the operation does not, and record requests by
+literal text never read it (as an operation's `releases` is not its source text). A request or a removed operation
+that would change the link removes the whole link (both CSV cells) and leaves the record and its row. `changes()`
+tells, without changing anything, whether the requests would change an object as the last pass reads it.
 """
 from __future__ import annotations
 
@@ -49,6 +56,9 @@ WITHDRAW = object()
 # A number equal to one a field request removed from the same record: its key goes; in a list its place stays, empty.
 ABSENT = object()
 OPERATION_ID = re.compile(r'[^\s:]+:\S+')
+# A record's link to a listed operation (export/operation_links.py): the record's own field, removed whole.
+LINK = 'listed_operation'
+LINK_CELLS = ('listed_operation_id', 'listed_operation_number')
 
 
 def strings(obj):
@@ -205,9 +215,12 @@ class RemovalList:
         except (ValueError, TypeError):
             raise ValueError('invalid removal list (contents withheld)') from None
 
-    def context(self, obj, inherited):
+    def context(self, obj, inherited, key=None):
         ctx = dict(inherited)
-        if isinstance(obj, dict):
+        if isinstance(obj, dict) and key == LINK and inherited.get('event_id') and not obj.get('event_id'):
+            # A record's link to a listed operation is the record's own field, not the operation's record.
+            pass
+        elif isinstance(obj, dict):
             if obj.get('event_id'):
                 ctx = {'event_id': str(obj['event_id'])}
                 sid = obj.get('source_id') or self.sources.get(ctx['event_id'])
@@ -401,6 +414,20 @@ class RemovalList:
         # An operation's releases name other records; they are not its source text.
         return {k: v for k, v in obj.items() if k != 'releases'}
 
+    @staticmethod
+    def event_text(obj):
+        # A record's link to a listed operation names another record; it is not the record's source text.
+        return {k: v for k, v in obj.items() if k != LINK} if isinstance(obj, dict) else obj
+
+    def changes(self, obj):
+        """True when the requests would change this object as the export's last pass reads it, or remove it. A probe:
+        a copy is walked; nothing is registered or learned, and no identifier is withdrawn."""
+        if not self.entries:
+            return False
+        import copy
+        out = self._walk(copy.deepcopy(obj), {}, records=False)
+        return out is DROP or out is WITHDRAW or out is ABSENT or out != obj
+
     def register(self, obj, *, records=True):
         """Learn identities and removed field values before any derived payload is written."""
         if not self.entries:
@@ -420,14 +447,14 @@ class RemovalList:
         identities(obj)
 
         def visit(value, ctx, path=''):
-            ctx = self.context(value, ctx)
+            ctx = self.context(value, ctx, path.rsplit('.', 1)[-1] if path else None)
             if isinstance(value, dict):
                 for e in self.entries:
                     if (records and e['kind'] == 'record' and self.scoped(e, ctx) and value.get('event_id')
                             and 'operation_id' not in e.get('scope', {})):
                         # Only source records carry source_record_id. Status reasons
                         # carry event_id too, but their generated text is not input.
-                        target = value if 'source_record_id' in value else str(value['event_id'])
+                        target = self.event_text(value) if 'source_record_id' in value else str(value['event_id'])
                         if (self.matches(e, target) if isinstance(target, dict)
                                 else self.patterns[e['id']].fullmatch(target)):
                             self.remove_id(str(value['event_id']), [e['id']])
@@ -452,8 +479,8 @@ class RemovalList:
         visit(obj, {})
         self.register_identifiers(obj)
 
-    def register_identifiers(self, obj, ctx=None):
-        ctx = self.context(obj, ctx or {})
+    def register_identifiers(self, obj, ctx=None, key=None):
+        ctx = self.context(obj, ctx or {}, key)
         if isinstance(obj, dict):
             eid = obj.get('event_id')
             if eid:
@@ -468,7 +495,7 @@ class RemovalList:
                 if key in ('id', 'slug', 'key', 'source_id', 'discharger_id', 'water_slug', 'outfall_id') and isinstance(value, str):
                     if self.text(value, ctx) != value:
                         self.add_alias(value, self.safe_id(value), ctx)
-                self.register_identifiers(value, ctx)
+                self.register_identifiers(value, ctx, key)
         elif isinstance(obj, list):
             for value in obj:
                 self.register_identifiers(value, ctx)
@@ -559,13 +586,15 @@ class RemovalList:
         return None if result is DROP or result is ABSENT else result
 
     def _walk(self, obj, ctx, path='', check=False, hits=None, records=True, cells=False, compact=False):
-        ctx = self.context(obj, ctx)
+        ctx = self.context(obj, ctx, path.rsplit('.', 1)[-1] if path else None)
         if isinstance(obj, dict):
             feature = obj.get('type') == 'Feature' and isinstance(obj.get('properties'), dict)
             if feature:
                 ctx = self.context(obj['properties'], ctx)
             eid = str((obj['properties'] if feature else obj).get('event_id', ''))
-            oid = '' if eid else str((obj['properties'] if feature else obj).get('operation_id') or '')
+            # a record's link to a listed operation names the operation; it is no operation's record
+            link = path.rsplit('.', 1)[-1] in (LINK, *LINK_CELLS) and bool(ctx.get('event_id'))
+            oid = '' if eid or link else str((obj['properties'] if feature else obj).get('operation_id') or '')
             # Cached event-derived registries/traces are indivisible inputs. Rebuilding
             # them from surviving events is preferable to retaining a copied name/count.
             provenance = (obj.get('_all_event_ids') or obj.get('event_ids') or obj.get('source_event_ids')
@@ -586,7 +615,8 @@ class RemovalList:
                     # Published derivations are withdrawn by identity only. Source
                     # text selects records during the input registration pass.
                     if (self.patterns[e['id']].fullmatch(eid) or
-                            (records and not check and eid not in self.sources and self.matches(e, obj))):
+                            (records and not check and eid not in self.sources
+                             and self.matches(e, self.event_text(obj)))):
                         if check:
                             hits.add(e['id'])
                         if eid:
@@ -606,7 +636,26 @@ class RemovalList:
                         self.remove_id(oid, [e['id']])
                         return DROP
             out = {}
+            link_gone = False
             for k, v in obj.items():
+                if (str(k) == LINK or str(k) in LINK_CELLS) and ctx.get('event_id'):
+                    # A record's link to a listed operation: a request or a removed operation that would change it
+                    # takes the whole link away (both CSV cells) and leaves the record and its row.
+                    p = f'{path}.{k}' if path else str(k)
+                    link_hits = set()
+                    value = self._walk(v, ctx, p, check, link_hits, records, compact=compact)
+                    request = next((e for e in self.entries if e['kind'] == 'field' and self.field_scoped(e, ctx)
+                                    and self.field(e, p, str(k))), None)
+                    key_hit = self.text(str(k), ctx, check=True, key=True)
+                    if (value is DROP or value is WITHDRAW or value is ABSENT or value != v or link_hits or request
+                            or key_hit):
+                        if check:
+                            hits.update(link_hits | ({request['id']} if request else set())
+                                        | ({key_hit} if key_hit else set()) or {LINK})
+                        link_gone = True
+                        continue
+                    out[k] = value
+                    continue
                 if k == 'source_record_id' and self.reference(eid, ctx) != eid:
                     v = self.reference(eid, ctx).split(':', 1)[-1]
                 if str(k) in self.removed_ids:
@@ -660,6 +709,10 @@ class RemovalList:
                         return DROP
                     continue
                 out[new_key] = value
+            if link_gone:
+                # the link goes whole: the record's listed_operation and both CSV cells
+                for key in (LINK, *LINK_CELLS):
+                    out.pop(key, None)
             for key in ('events', 'records', 'rows', 'waters', 'dischargers', 'outfalls', 'features', 'operations'):
                 if (isinstance(obj.get(key), (list, dict)) and key in out and 'count' in out
                         and obj.get('count') == len(obj[key])):

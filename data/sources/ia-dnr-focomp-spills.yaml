@@ -28,3 +28,12 @@ access_detail: "Public pages, no login: a search form answered by POST (session 
 machine_readable: false
 legal_basis: "567 IAC 65.2 (anyone handling manure from an animal feeding operation reports a release to DNR within six hours; a written report within 30 days if DNR asks for one)"
 checked: "2026-12-21"
+# The number a spill record shares with a listed feeding operation (pipeline/export/operation_links.py): DNR's state
+#   facility ID, StFacID on the spill page (raw.st_fac_id, as the page's form holds it), which Iowa's animal feeding
+#   operation list carries in link_ids.ia_st_fac_id. The spill and site pages print the site as "<name> - <number>";
+#   DNR's site search names the number State Facility ID.
+operation_tie:
+  fields: [raw.st_fac_id]
+  list_key: ia_st_fac_id
+  number_name: "state facility ID"
+  never: []

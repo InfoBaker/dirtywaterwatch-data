@@ -26,3 +26,14 @@ access_detail: "The Minnesota Pollution Control Agency posts its public incident
 machine_readable: true
 legal_basis: "Minn. Stat. 115.061 (every person notifies the agency immediately of a discharge of a substance under its control that may pollute the waters of the state)"
 checked: "2026-12-21"
+# The number an incident record shares with a listed feedlot (pipeline/export/operation_links.py): MPCA's agency
+#   interest ID, the workbook's AI_ID_source ("The Tempo agency interest ID for the source of the incident") and
+#   AI_ID_Location ("... for the place where this incident occurred"), as the row gives them (raw.row), which the
+#   feedlot list carries in link_ids.mn_ai_id. MPCA's own definition says the source's ID may stand for the place of
+#   the incident or for the company responsible, such as a trucking company; a record ties only when the feedlot list
+#   carries the same ID.
+operation_tie:
+  fields: [raw.row.AI_ID_source, raw.row.AI_ID_Location]
+  list_key: mn_ai_id
+  number_name: "agency interest ID"
+  never: []

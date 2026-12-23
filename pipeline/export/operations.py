@@ -83,6 +83,15 @@ out/operations/<st>.json  {state, sources, count, operations}
               detail_cell  the half-open 0.5 degree cell holding the point rounded to 5 decimals, named by its signed
                            south-west corner ("n42.5_w096.5": latitude two digits, longitude three, one decimal
                            each); null with no point. A point outside its state's box keeps its own cell.
+                           And a third, by the agencies' numbers (export/operation_links.py):
+              releases     the event ids of the farm waste records tied to the listing because both agencies'
+                           records carry the same number (the record's source declares the number in its source file,
+                           operation_tie; a record ties only to a listing of its own state, and only when its number
+                           names exactly one listing), the newest record first by its start (else its report,
+                           publication or sample time), then by event id; [] when none. Each id is a farm waste record
+                           the export wrote (operation_counts.check_operations_shape with farm_ids). A tie a removal
+                           request touched on either side is not made. The record carries the tie as listed_operation
+                           (export/build.py, events/<f>.json).
   sources     per source of the state: source_id; agency and title as the source's registry file
               (data/sources/<source_id>.yaml attribution and name) gives them; gives_no_status, true when the
               registry file says gives_no_status: true, else false; listed_as, the agency's own term for
@@ -101,7 +110,13 @@ out/operations/<st>.json  {state, sources, count, operations}
 out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, sources, box, detail_version}}
   box             [west, south, east, north] of the state's drawn points (a point outside the state's box is never
                   drawn), null when none is drawn
-  detail_version  a short hash of everything a popup prints: the state's operations and its source lines
+  detail_version  a short hash of everything a popup prints: the state's operations (their releases included) and its
+                  source lines, and each tied farm waste record's times, time precision and kind (agency record or
+                  complaint): it changes when a listing's ties change or a tied record's start or kind changes
+
+The export runs in two halves: prepare() builds every payload with the requests applied (before the event files are
+written), the farm waste records are tied to the listings as each record's file is written (export/build.py,
+export/operation_links.py), and finish() writes the files with their releases. export() is both halves with no tie.
 """
 from __future__ import annotations
 
@@ -625,10 +640,14 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
 
 # ------------------------------------------------------------------ payloads
 
-def detail_version(operations: list, sources: list | None = None) -> str:
-    """A short hash of everything a popup prints: the operations and their source lines (agency, title, dates)."""
-    text = json.dumps({"operations": operations, "sources": sources or []}, ensure_ascii=False, sort_keys=True,
-                      separators=(",", ":"))
+def detail_version(operations: list, sources: list | None = None, releases: dict | None = None) -> str:
+    """A short hash of everything a popup prints: the operations (their releases included) and their source lines
+    (agency, title, dates); and, where records tie to a listing, each tied record's times and kind (releases:
+    {event id: {...}}, export/operation_links.py), which the popup prints beside the record's id."""
+    doc = {"operations": operations, "sources": sources or []}
+    if releases:
+        doc["releases"] = releases
+    text = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:VERSION_LENGTH]
 
 
@@ -683,14 +702,20 @@ def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> se
 
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
           sources_of: dict[str, str], rows: dict | None = None, epa_points: tuple | None = None,
-          point_tally: dict | None = None, beside_tally: dict | None = None) -> tuple[dict, dict, set]:
+          point_tally: dict | None = None, beside_tally: dict | None = None,
+          changed: set | None = None, as_read: dict | None = None) -> tuple[dict, dict, set]:
     """({ST: state payload}, index payload, unmapped source ids) for the live states. rows: data/operation-sources.json
     {ST: row}, whose `sources` alone decide whose records a state's file carries (own_sources_of,
     national_sources_of), the national sources first. epa_points: what
     load_epa_points gave ((None, "points file missing") when not given); point_tally collects, per state, the count
-    of each case of give_epa_points; beside_tally, per state, the count of each case of beside_epa_records."""
+    of each case of give_epa_points; beside_tally, per state, the count of each case of beside_epa_records; changed
+    collects the operation ids whose record a removal request changed (operation_links.changed_operations: the
+    record after the requests differs from its form before them); as_read collects, per state, each listing as read,
+    before the requests, as (operation_id, source_key, link_ids): a farm waste record's tie is decided on the lists
+    as read, so a request never makes one (export/operation_links.py). Every listing's releases is [] here
+    (export/operation_links.py sets them)."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
-    kept_of = {}
+    kept_of, read_of = {}, {}
     pts, why = epa_points if epa_points is not None else (None, "points file missing")
     for st in states:
         own = own_sources_of(st, sources_of, rows, registry)
@@ -715,10 +740,21 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                     # reads before the requests (a request that removes a record's ids never shows it twice)
                     tally = (beside_tally if beside_tally is not None else {}).setdefault(st, {})
                     records = beside_epa_records(records, epa_numbers, tally)
+                read_of[sid] = records          # as read: before the requests
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
                 kept_of[sid] = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
+                if changed is not None and records is not None and kept is not records:
+                    # a listing a request changed ties to no farm waste record (export/operation_links.py)
+                    from export.operation_links import changed_operations
+                    changed.update(changed_operations(records, kept_of[sid]))
             kept = kept_of[sid]
+            if as_read is not None:
+                # this state's listings of the source as read (a national source's: this state's records only)
+                as_read.setdefault(st, []).extend(
+                    (o.get("operation_id"), o.get("source_key"), o.get("link_ids") or {})
+                    for o in read_of.get(sid) or []
+                    if isinstance(o, dict) and (sid not in national or o.get("state") == st))
             if kept is not None and sid in national:
                 # a national source: this state's records only, each a copy (a record's drawn mark is set per file)
                 kept = [dict(o) for o in kept if o.get("state") == st]
@@ -737,6 +773,7 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
         for o in ops:
             o["drawn"] = is_drawn(o, unmapped, current, no_status)
             o["detail_cell"] = cell(o.get("lat"), o.get("lon"))
+            o["releases"] = []
         ops.sort(key=lambda o: str(o.get("operation_id")))
         payloads[st] = {"state": st, "sources": sources, "count": 0, "operations": ops}
         out_index[st] = {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "sources": sources,
@@ -778,7 +815,7 @@ def _remove(p: Path) -> None:
         raise ValueError(SWAP_FAILURE)
 
 
-def _check_folder(folder: Path, names: list[str]) -> None:
+def _check_folder(folder: Path, names: list[str], farm_ids: set | None = None) -> None:
     """The folder holds exactly these files, each whole JSON in its published shape."""
     if sorted(x.name for x in folder.iterdir()) != sorted(names):
         raise ValueError(SWAP_FAILURE)
@@ -787,14 +824,17 @@ def _check_folder(folder: Path, names: list[str]) -> None:
             payload = json.loads((folder / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise ValueError(SWAP_FAILURE) from None
-        check_operations_shape(f"operations/{name}", payload)
+        check_operations_shape(f"operations/{name}", payload, farm_ids)
 
 
-def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = None) -> list[Path]:
+def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = None,
+          farm_ids: set | None = None) -> list[Path]:
     """Every payload checked against the published shape, written and checked in a temporary folder outside out/ and
-    data/build/, then put in place of out/operations/ and checked again there (module docstring: Staging)."""
+    data/build/, then put in place of out/operations/ and checked again there (module docstring: Staging). farm_ids:
+    the event ids of the farm waste records the export wrote; given, every listing must carry releases and each id
+    in it must be one of them (operation_counts.check_operations_shape)."""
     for st, payload in payloads.items():
-        check_operations_shape(f"operations/{st.lower()}.json", payload)
+        check_operations_shape(f"operations/{st.lower()}.json", payload, farm_ids)
     check_operations_shape("operations/index.json", index)
     out_dir = Path(out_dir)
     final = out_dir / "operations"
@@ -813,13 +853,13 @@ def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = 
                                           encoding="utf-8")
         except OSError:
             raise ValueError(SWAP_FAILURE) from None
-        _check_folder(stage, list(files))
+        _check_folder(stage, list(files), farm_ids)
         _remove(final)
         try:
             final.mkdir(parents=True)
             for name in files:
                 shutil.move(stage / name, final / name)
-            _check_folder(final, list(files))
+            _check_folder(final, list(files), farm_ids)
         except (OSError, ValueError):
             shutil.rmtree(final, ignore_errors=True)
             raise ValueError(SWAP_FAILURE) from None
@@ -828,11 +868,13 @@ def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = 
     return [final / name for name in files]
 
 
-def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | None = None,
-           registry: dict | None = None, now: datetime | None = None, stage_root: Path | None = None,
-           operation_rows: dict | None = None) -> dict:
-    """Write the operations files for the live states; returns a summary of counts (no record content).
-    operation_rows: data/operation-sources.json as {ST: row} (read from the file when None)."""
+def prepare(state_dir: Path = STATE_DIR, rules: dict | None = None, registry: dict | None = None,
+            now: datetime | None = None, operation_rows: dict | None = None) -> dict:
+    """The export's first half: the live states' payloads and index, built from the readers' state with the requests
+    applied and counted, not yet written. {states, payloads, index, unmapped, changed (the operation ids a request
+    changed), as_read (per state, each listing as read before the requests: build), older, tally, beside}; states []
+    and nothing else when no state is live. The farm waste records are tied
+    to these listings (export/operation_links.py) before finish() writes them."""
     if rules is None:
         try:
             rules = json.loads((DATA_DIR / "rules.json").read_text(encoding="utf-8"))
@@ -841,9 +883,7 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
     now = now or datetime.now(UTC)
     states = live_states(rules)
     if not states:
-        retire(out_dir)
-        _remove(Path(out_dir) / "operations")
-        return {"states": [], "files": 0}
+        return {"states": []}
     if operation_rows is None:
         from export.coverage import load_operation_sources
         operation_rows = load_operation_sources()
@@ -851,12 +891,38 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
     raw = _read_json(Path(state_dir) / "index.json") if (Path(state_dir) / "index.json").is_file() else None
     sources_of = known_sources(raw if isinstance(raw, dict) else {}, ids)
     national = national_wanted(states, sources_of, operation_rows)
-    older = set()
+    older, changed, as_read = set(), set(), {}
     index, loaded = load_state(state_dir, set(states), ids, national, older)
     tally, beside = {}, {}
     payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of, operation_rows,
-                                          load_epa_points(state_dir, index, loaded), tally, beside)
-    files = write(out_dir, payloads, out_index, stage_root)
+                                          load_epa_points(state_dir, index, loaded), tally, beside, changed, as_read)
+    return {"states": states, "payloads": payloads, "index": out_index, "unmapped": unmapped, "changed": changed,
+            "as_read": as_read, "older": older, "tally": tally, "beside": beside}
+
+
+def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | None = None,
+           registry: dict | None = None, now: datetime | None = None, stage_root: Path | None = None,
+           operation_rows: dict | None = None) -> dict:
+    """Write the operations files for the live states with no farm waste record tied (every releases []); returns a
+    summary of counts (no record content). operation_rows: data/operation-sources.json as {ST: row} (read from the
+    file when None). The site's export (export/build.py) calls prepare(), ties the farm waste records and then
+    finish()."""
+    return finish(prepare(state_dir, rules, registry, now, operation_rows), out_dir, stage_root)
+
+
+def finish(prepared: dict, out_dir: Path = OUT_DIR, stage_root: Path | None = None,
+           farm_ids: set | None = None) -> dict:
+    """The export's second half: write what prepare() built (with each listing's releases as the join set them) and
+    return the summary of counts; with no live state, remove out/operations/. farm_ids: the event ids of the farm
+    waste records the export wrote (write)."""
+    states = prepared.get("states") or []
+    if not states:
+        retire(out_dir)
+        _remove(Path(out_dir) / "operations")
+        return {"states": [], "files": 0}
+    payloads, out_index = prepared["payloads"], prepared["index"]
+    older, tally, beside = prepared["older"], prepared["tally"], prepared["beside"]
+    files = write(out_dir, payloads, out_index, stage_root, farm_ids)
     return {"states": states, "files": len(files),
             "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
                        for st in states},
