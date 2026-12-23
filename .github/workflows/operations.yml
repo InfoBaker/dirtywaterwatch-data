@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo, mt-deq-cafo, mn-mpca-feedlots, sc-des-livestock, ne-dwee-lwc, in-idem-cfo, md-mde-afo, ny-dec-cafo, fl-dep-afo, mi-egle-cafo, mo-dnr-afo, nc-deq-afo, nm-env-dairy, oh-epa-cafo, tx-tceq-cafo, wa-wsda-dairies, ms-mdeq-afo, ky-eec-kndop, il-iepa-afo, de-dnrec-cafo-notices, wv-dep-cafo, me-dep-cafo, wi-dnr-cafo, az-deq-afo, or-oda-cafo, vt-aafm-lfo-mfo, pa-dep-cafo or us-epa-icis-cafo); empty reads every source"
+        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo, mt-deq-cafo, mn-mpca-feedlots, sc-des-livestock, ne-dwee-lwc, in-idem-cfo, md-mde-afo, ny-dec-cafo, fl-dep-afo, mi-egle-cafo, mo-dnr-afo, nc-deq-afo, nm-env-dairy, oh-epa-cafo, tx-tceq-cafo, wa-wsda-dairies, ms-mdeq-afo, ky-eec-kndop, il-iepa-afo, de-dnrec-cafo-notices, wv-dep-cafo, me-dep-cafo, wi-dnr-cafo, az-deq-afo, or-oda-cafo, vt-aafm-lfo-mfo, pa-dep-cafo, ga-epd-gag930000 or us-epa-icis-cafo); empty reads every source"
         required: false
         default: ''
   schedule:

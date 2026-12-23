@@ -1,0 +1,67 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ga-epd-gag930000"
+name: "Georgia EPD General NPDES Permit for Animal Feeding Operations (GAG930000): list of covered facilities"
+url: "https://epd.georgia.gov/document/document/gag930000-general-npdes-permit-animal-feeding-operations-2022/download"
+homepage: "https://epd.georgia.gov/document/document/gag930000-general-npdes-permit-animal-feeding-operations-2022/download"
+kind: "pdf"
+level: "state"
+description: "The Georgia Environmental Protection Division's 2022 General NPDES Permit for Animal Feeding Operations opens with a list of the facilities covered under the general permit when the division reissued it. Each entry gives a facility's name and its permit number. The list gives no map point, address, county, animal type or count, date or status. It does not record releases."
+data_date: "2022-11-18"
+# Read by pipeline/operations/ga_epd_gag930000.py in the weekly operations run, not by the hourly refresh. A run reads
+#   one PDF package of 81 pages (pypdf), the general permit GAG930000 as the division posts it, each page headed
+#   "General NPDES Permit GAG930000 November 2022". Its first page ("SUMMARY PAGE") holds the list "List of Facilities
+#   Covered under the Existing General NPDES Permit": numbered rows, each a facility's name and its permit number in
+#   parentheses. The document gives no data date beyond its own, so it is read whole each week. A package under a new
+#   address or in another layout is added to the reader by hand.
+# Measured 2026-12-23: 662,977 bytes; 10 rows, numbered 1 to 10, permit numbers GAG930004, GAG930005 and
+#   GAG930061 to GAG930068; 10 operations, none with a point, so none is drawn. A run is 1 request.
+# data_date: the package's own date, the day the division's director signed the permit (11/18/2022, under the
+#   signature on the permit's first page, page 18 of the package; its "Issuance Date:" line is blank). The permit
+#   "shall become effective on December 1, 2022" and expires at midnight Nov. 30, 2027.
+# Status: the list has no status column. Every record's status is not stated, and gives_no_status is true: the site
+#   says the list gives no status (gives_no_status_basis below). The list names the facilities covered under the
+#   permit in force before the 2022 reissue; no other public data of the division was read to check which coverages
+#   continue, so lists_only_current is not declared.
+# Name: the list's one name column (the division calls each row a facility), as written: the text between the row's
+#   number and its permit number.
+# Permit: the number in parentheses, a coverage under the general permit (GAG93 and four digits); kind_as_written
+#   "General NPDES Permit for Animal Feeding Operations", the permit's name on the summary page. link_ids: npdes_permit
+#   (the number, already in the federal form) and master_general_permit GAG930000 (the summary page's "NPDES Permit
+#   No."). 10 of 10 records carry a federal permit number.
+# Point: none; the list gives no location, address or county. points_from_epa is not declared: the export's use of
+#   EPA's point needs the county a list names, and this list names none.
+# Left out of every record: nothing; the list holds only the names and the numbers. It carries no owner, contact,
+#   mailing address, telephone number or e-mail address.
+# Record link: none.
+# Contact text: a name that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Georgia Environmental Protection Division"
+# listed_as: the agency's own term for an entry of the list: the heading "List of Facilities Covered under the
+#   Existing General NPDES Permit".
+listed_as: "facility"
+# note: what the list is, for a reader of the site (its date is the reissue's).
+note: "The list names the facilities covered under the general permit when the division reissued it in November 2022."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file, which Georgia's row also names. The export leaves
+#   out of this list every record whose federal permit number (link_ids.npdes_permit) is one of EPA's records of
+#   Georgia, so a facility on both lists is shown once, as EPA's record (on 2026-12-22 EPA's file held GAG930004,
+#   GAG930005 and GAG930061 for Georgia, each with a point; the other seven are on no other list the site shows).
+beside_epa: true
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-23"
+  list:
+    url: "https://epd.georgia.gov/document/document/gag930000-general-npdes-permit-animal-feeding-operations-2022/download"
+    page: 1
+    heading: "List of Facilities Covered under the Existing General NPDES Permit"
+    row_form: "<number>. <facility name> (<permit number>)"
+  status_column: "none"
+enabled: true
+role: "permits"
+event_types: []
+states: ["GA"]
+access: ["pdf"]
+access_detail: "Public PDF on the division's website, no login; the list is on the first of the package's 81 pages."
+machine_readable: false
+legal_basis: "Georgia Water Quality Control Act (Georgia Laws 1964, p. 416, as amended) and the Federal Water Pollution Control Act (33 U.S.C. 1251 et seq.), as the permit cites them; Rules and Regulations of the State of Georgia 391-3-6-.21"
+checked: "2026-12-23"

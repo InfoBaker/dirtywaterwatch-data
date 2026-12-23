@@ -794,11 +794,11 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
                                                 else None)
         assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
     # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
-    # Pennsylvania's report too, and no agency says its list holds current permits only; Washington's layer says it
-    # holds every active dairy
+    # Pennsylvania's report and Georgia's list of covered facilities neither, and no agency says its list holds
+    # current permits only; Washington's layer says it holds every active dairy
     assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
                                                              "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo",
-                                                             "pa-dep-cafo"}
+                                                             "pa-dep-cafo", "ga-epd-gag930000"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -1301,8 +1301,10 @@ def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path
 
 
 def test_the_repository_rows_decide_each_states_sources():
-    """Each row names either sources of the state's own or EPA's file, never both; the export carries exactly what the
-    row names. Wisconsin and Oregon name their own lists, so EPA's records of them are not exported."""
+    """Each row names either sources of the state's own or EPA's file, never both, but for a list whose registry file
+    declares beside_epa (Georgia's); the export carries exactly what the row names. Wisconsin and Oregon name their
+    own lists, so EPA's records of them are not exported."""
+    import yaml
     from export.coverage import load_operation_sources
     rows = load_operation_sources()
     sources_of = OPS.known_sources({})
@@ -1312,8 +1314,11 @@ def test_the_repository_rows_decide_each_states_sources():
     for st, r in rows.items():
         own = OPS.own_sources_of(st, sources_of, rows)
         national = OPS.national_sources_of(st, sources_of, rows)
-        assert not (own and national), st
+        assert not (own and national) or all(OPS.beside_epa(yaml.safe_load(
+            (ROOT / "data" / "sources" / f"{s}.yaml").read_text())) for s in own), st
         assert national == ([EPA_ID] if st in named else [])
+    assert (OPS.own_sources_of("GA", sources_of, rows), OPS.national_sources_of("GA", sources_of, rows)) == (
+        ["ga-epd-gag930000"], [EPA_ID])
     assert OPS.own_sources_of("WI", sources_of, rows) == ["wi-dnr-cafo"]
     assert OPS.own_sources_of("OR", sources_of, rows) == ["or-oda-cafo"]
 
@@ -1982,6 +1987,8 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
         "or-oda-cafo": "The lists name only the operations whose permit renewals the department put out for public "
                        "comment on Sept. 3 and Oct. 20, 2026.",
         "wi-dnr-cafo": "Wisconsin's list names each permit by its permittee, the person or company that holds it.",
+        "ga-epd-gag930000": "The list names the facilities covered under the general permit when the division reissued "
+                            "it in November 2022.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
@@ -2091,3 +2098,176 @@ def test_a_folded_name_two_counties_share_gives_no_point(tmp_path, monkeypatch, 
     spaced_counties(tmp_path, monkeypatch)
     op, result = one_ms(written, 33.5, -88.5, tmp_path / "run")
     assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.COUNTY_NOT_FOUND: 1}}
+
+
+# ------------------------------------------------------------------ a list beside EPA's permit file
+
+GA_ID = "ga-epd-gag930000"
+GA_ROWS = {"GA": {"state": "GA", "sources": [EPA_ID, GA_ID]}, "KS": {"state": "KS", "sources": [EPA_ID]}}
+GA_LIVE = ["GA", "KS"]
+
+
+def ga_registry(beside=True):
+    entry = {"attribution": "Example Georgia Agency", "name": "Example Georgia list", "gives_no_status": True}
+    return {**EPA_REGISTRY, GA_ID: {**entry, "beside_epa": True} if beside else entry}
+
+
+def epa_ga(key, status="in_force", words="Effective", lat=33.1, lon=-83.2):
+    return operation(EPA_ID, key, "GA", name_as_written=f"Example {key} Dairy", lat=lat, lon=lon,
+                     point_basis="epa_facility", status_as_written=words, read_at=AT,
+                     link_ids={"npdes_permit": key}, norm={"family": "not_stated", "status": status,
+                                                          "class_as_listed": None})
+
+
+def ga_listed(key, numbers=None):
+    numbers = [key] if numbers is None else numbers
+    links = {} if not numbers else {"npdes_permit": numbers[0] if len(numbers) == 1 else numbers}
+    return operation(GA_ID, key, "GA", name_as_written=f"Example Covered Dairy {key[-2:]}", point_basis="none",
+                     permits=[{"number": n, "kind_as_written": "Example general permit"} for n in numbers],
+                     link_ids=links, read_at=AT,
+                     norm={"family": "not_stated", "status": "not_stated", "class_as_listed": None})
+
+
+def ga_sources(epa=True):
+    """EPA's read (its own fixture records and two Georgia permits: one in force, one expired) and Georgia's list of
+    six: two numbers EPA's file holds (one written as a list of one), two it lacks, one of another number's form and
+    one record with no federal permit number."""
+    listed = [ga_listed("GAG939901"), ga_listed("GAG939902", ["GAG939902"]), ga_listed("GAG939961"),
+              ga_listed("GAG939962"), ga_listed("GAG939963", ["NOT-A-NUMBER"]), ga_listed("X1", [])]
+    listed[1]["link_ids"]["npdes_permit"] = ["GAG939902"]
+    out = {GA_ID: ("GA", listed, None)}
+    if epa:
+        out[EPA_ID] = ("US", epa_records() + [epa_ga("GAG939901"),
+                                              epa_ga("GAG939902", "not_in_force", "Expired", 33.2, -83.3)], None)
+    return out
+
+
+def ga_export(tmp_path, registry=None, sources=None, requests=None):
+    state = tmp_path / "state"
+    write_state(state, ga_sources() if sources is None else sources)
+    out = tmp_path / "out"
+    policy = RemovalList(requests) if requests is not None else None
+    if policy is not None:
+        for p in sorted(state.iterdir()):
+            policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": GA_LIVE}},
+                            registry=ga_registry() if registry is None else registry, now=NOW,
+                            operation_rows=GA_ROWS)
+    finally:
+        ACTIVE.reset(token)
+    return result, out
+
+
+def test_a_list_beside_epas_file_keeps_what_epas_file_lacks_and_drops_the_rest_counted(tmp_path):
+    result, out = ga_export(tmp_path)
+    ga = read(out, "ga.json")
+    ids = [o["operation_id"] for o in ga["operations"]]
+    assert ids == sorted([f"{EPA_ID}:GAG939901", f"{EPA_ID}:GAG939902", f"{GA_ID}:GAG939961", f"{GA_ID}:GAG939962",
+                          f"{GA_ID}:GAG939963", f"{GA_ID}:X1"])
+    # EPA's line first, then the state's own list
+    assert [s["source_id"] for s in ga["sources"]] == [EPA_ID, GA_ID]
+    assert read(out, "index.json")["GA"]["sources"] == ga["sources"]
+    assert result["beside_epa"] == {"GA": {"listed in EPA's file too": 2, "not in EPA's file": 2,
+                                           "no federal permit number": 2}}
+    line = OPS.summary(result)
+    assert ("beside EPA's file GA: listed in EPA's file too 2, no federal permit number 2, not in EPA's file 2"
+            in line)
+    assert "Example" not in line and "GAG9399" not in line
+    for name in ("ga.json", "ks.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+def test_epas_records_are_unchanged_beside_the_list(tmp_path):
+    result, out = ga_export(tmp_path)
+    alone, alone_out = ga_export(tmp_path / "alone", sources={EPA_ID: ga_sources()[EPA_ID]},
+                                 registry=ga_registry())
+    epa_beside = [o for o in read(out, "ga.json")["operations"] if o["source_id"] == EPA_ID]
+    epa_alone = [o for o in read(alone_out, "ga.json")["operations"] if o["source_id"] == EPA_ID]
+    assert epa_beside == epa_alone and len(epa_beside) == 2
+    assert read(out, "ks.json") == read(alone_out, "ks.json")
+    saved = {r["operation_id"]: r for r in ga_sources()[EPA_ID][1]}
+    for o in epa_beside:
+        assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell")} == saved[o["operation_id"]]
+
+
+def test_the_counts_are_the_sum_of_what_is_kept(tmp_path):
+    result, out = ga_export(tmp_path)
+    ga, index = read(out, "ga.json"), read(out, "index.json")["GA"]
+    ops = ga["operations"]
+    assert ga["count"] == index["count_listed"] == len(ops) == 6
+    # EPA's permit in force with a point is drawn; the list's records have no point; the list gives no status
+    assert index["count_drawn"] == sum(o["drawn"] for o in ops) == 1
+    assert index["count_not_in_force"] == sum(o["norm"]["status"] == "not_in_force" for o in ops) == 1
+    assert result["counts"]["GA"] == {"count_drawn": 1, "count_listed": 6, "count_not_in_force": 1}
+
+
+def test_a_record_with_no_federal_permit_number_is_kept(tmp_path):
+    result, out = ga_export(tmp_path)
+    kept = {o["source_key"] for o in read(out, "ga.json")["operations"] if o["source_id"] == GA_ID}
+    assert {"X1", "GAG939963"} <= kept                    # no number, and a number not of the federal form
+    assert {"GAG939961", "GAG939962"} <= kept and not {"GAG939901", "GAG939902"} & kept
+
+
+def test_without_the_declaration_the_list_is_exported_whole(tmp_path):
+    """The rule is the declaration's: a list whose registry file does not say beside_epa: true loses no record (a row
+    naming it beside EPA's file is refused by tests/test_operation_sources.py, never by the export)."""
+    result, out = ga_export(tmp_path, registry=ga_registry(beside=False))
+    listed = [o for o in read(out, "ga.json")["operations"] if o["source_id"] == GA_ID]
+    assert len(listed) == 6 and result["beside_epa"] == {}
+    assert "beside EPA's file" not in OPS.summary(result)
+
+
+def test_with_no_read_of_epas_file_the_list_is_kept_whole_and_counted(tmp_path):
+    result, out = ga_export(tmp_path, sources=ga_sources(epa=False))
+    ga = read(out, "ga.json")
+    assert [o["source_id"] for o in ga["operations"]] == [GA_ID] * 6
+    assert result["beside_epa"] == {"GA": {"EPA's file not read": 6}}
+    assert result["failures"] == [(EPA_ID, "state_missing")]
+
+
+def test_a_row_without_epas_file_leaves_a_declared_list_whole(tmp_path):
+    state = tmp_path / "state"
+    write_state(state, ga_sources())
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": ["GA"]}}, registry=ga_registry(),
+                        now=NOW, operation_rows={"GA": {"state": "GA", "sources": [GA_ID]}})
+    ga = read(out, "ga.json")
+    assert [o["source_id"] for o in ga["operations"]] == [GA_ID] * 6 and result["beside_epa"] == {}
+    assert [s["source_id"] for s in ga["sources"]] == [GA_ID]
+
+
+def test_a_request_removing_epas_record_never_brings_the_lists_record_into_view(tmp_path):
+    requests = [{"id": "ga-1", "added": "2026-12-23", "kind": "record", "match": f"{EPA_ID}:GAG939901"}]
+    result, out = ga_export(tmp_path, requests=requests)
+    ids = {o["operation_id"] for o in read(out, "ga.json")["operations"]}
+    assert f"{EPA_ID}:GAG939901" not in ids and f"{GA_ID}:GAG939901" not in ids
+    assert read(out, "index.json")["GA"]["count_listed"] == 5
+    assert result["beside_epa"]["GA"]["listed in EPA's file too"] == 2
+
+
+def test_the_beside_words_are_fixed():
+    assert OPS.BESIDE_CASES == ("listed in EPA's file too", "not in EPA's file", "no federal permit number",
+                                "EPA's file not read")
+    assert OPS.BESIDE_DROPPED == OPS.BESIDE_CASES[0]
+    assert OPS.beside_epa({"beside_epa": True}) and not OPS.beside_epa({"beside_epa": "true"})
+    assert not OPS.beside_epa({})
+
+
+@pytest.mark.parametrize("fields", [("link_ids", "permits"), ("link_ids.npdes_permit",)])
+def test_a_request_removing_the_lists_ids_never_shows_its_record_twice(tmp_path, fields):
+    """A field request that takes link_ids, its permit number (which also takes the number out of the record's id) or
+    the permit lines off the list's record of a number EPA's file lists: the list's saved read is compared before the
+    requests, so the record stays out of view."""
+    requests = [{"id": f"ga-{i}", "added": "2026-12-23", "kind": "field", "match": f,
+                 "scope": {"operation_id": f"{GA_ID}:GAG939901"}} for i, f in enumerate(fields, 2)]
+    result, out = ga_export(tmp_path, requests=requests)
+    payload = read(out, "ga.json")
+    ids = [o["operation_id"] for o in payload["operations"]]
+    assert f"{EPA_ID}:GAG939901" in ids and len(ids) == 6
+    assert [o["source_id"] for o in payload["operations"]].count(GA_ID) == 4
+    assert not any(o["source_id"] == GA_ID and o["name_as_written"] == "Example Covered Dairy 01"
+                   for o in payload["operations"])
+    assert result["beside_epa"] == {"GA": {"listed in EPA's file too": 2, "not in EPA's file": 2,
+                                           "no federal permit number": 2}}
