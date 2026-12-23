@@ -54,8 +54,10 @@ lists_only_current_basis:
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Washington State Department of Agriculture"
-# listed_as: the agency's own term for an entry of the list: the department titles the layer "Washington Licensed Cow Milk Dairy Farms".
-listed_as: "licensed cow milk dairy farm"
+# listed_as: the agency's own term for an entry of the list: the layer's field definitions call each entry "the dairy"
+#   ("Indicates whether the dairy is currently licensed ...", "... the initial licensing of the dairy."); the
+#   department titles the layer "Washington Licensed Cow Milk Dairy Farms".
+listed_as: "dairy"
 enabled: true
 role: "permits"
 event_types: []
