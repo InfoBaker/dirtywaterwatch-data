@@ -6,8 +6,8 @@ kind: "csv"
 level: "state"
 description: "The Pennsylvania Department of Environmental Protection publishes a report of concentrated animal feeding operations and their permits. Each entry gives the facility's name and its department id, the permit number and category, the location address, municipality and county, the total animal equivalent units, the kinds of animals kept and the permit's latest issue date. The report gives no map location; the points come from the department's map layer of water pollution control facilities. It does not record releases."
 # Read by pipeline/operations/pa_dep_cafo.py in the weekly operations run (operations.base READERS), not by the
-#   hourly refresh; nothing on the site reads it yet: Pennsylvania's registry row still names EPA's permit file, so
-#   this read is exported nowhere until the weekly run has an accepted read of it. One GET of the report server's own
+#   hourly refresh; Pennsylvania's registry row (data/operation-sources.json) names it, so the site shows this list
+#   for Pennsylvania and EPA's records of the state are not exported. One GET of the report server's own
 #   CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/CW/SSRS) by its URL access (rs:Command=Render,
 #   rs:Format=CSV) over plain http, the scheme of the address the department's CAFO page links. The server's https
 #   addresses have given GitHub's runner no connection within 20 seconds since Dec. 22, 2026; the http address
