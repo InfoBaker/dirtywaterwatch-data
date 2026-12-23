@@ -38,7 +38,8 @@ Record rules
   - Cause (cause_of, on the title and the description; fixed words, never a model). "sewage" when the text names
     sewage, a sewer, a city's, town's or district's plant, lagoon or collection system, a lift station or a manhole
     (Joplin's "sewage" advisory); else "livestock waste" when it names a confined or animal feeding facility or
-    operation, a CAFO, a feedlot or feed yard, a dairy, a hog, swine, cattle or poultry operation, livestock, manure or
+    operation ("confined feeding" or "confined animal feeding" before any word: a site, an area, a lot), a CAFO, a
+    feedlot or feed yard, a dairy, a hog, swine, cattle or poultry operation, livestock, manure or
     animal waste ("wastewater discharge from a confined feeding facility", McIntyre Creek, 2026-10-07; "water
     contamination from a confined animal feeding facility", South Fork Nemaha River, 2023-07-13; "E. coli after rain
     over feedlots", Ladder Creek, 2026-06-25); else "sewage" when it names a treatment plant, a wastewater plant or a
@@ -181,11 +182,13 @@ def key(s: str) -> str:
 SEWAGE = re.compile(r"\bsewage\b|\bsewers?\b|\bcollection\s+system|\blift\s+station|\bmanholes?\b|"
                     r"\b(?:city|town|municipal|district)(?:'s|\u2019s)?\s+(?:[\w-]+\s+){0,3}?(?:plant|lagoons?|"
                     r"collection\s+system|sewer)\b", re.I)
-OPERATION = (r"\bconfined\s+(?:animal\s+)?feeding\s+(?:facilit(?:y|ies)|operations?)|"
-             r"\banimal\s+feeding\s+(?:facilit(?:y|ies)|operations?)|\bCAFOs?\b|\bfeed\s*lots?\b|"
+OPERATION = (r"\bconfined\s+(?:animal\s+)?feeding\s+(?:facilit(?:y|ies)|operations?|sites?|areas?|lots?|yards?|pens?)|"
+             r"\banimal\s+feeding\s+(?:facilit(?:y|ies)|operations?|sites?|areas?|lots?)|\bCAFOs?\b|\bfeed\s*lots?\b|"
              r"\bfeed\s*yards?\b|\bdair(?:y|ies)\b|"
              r"\b(?:hog|swine|cattle|poultry)\s+(?:operations?|farms?|facilit(?:y|ies)|confinements?|lagoons?)\b")
-FEEDING = re.compile(OPERATION + r"|\blivestock\b|\bmanure\b|\banimal\s+waste\b", re.I)
+# "confined feeding" or "confined animal feeding" before any word, or none, is KDHE's name for a feeding operation
+FEEDING = re.compile(OPERATION + r"|\bconfined\s+(?:animal\s+)?feeding\b|\blivestock\b|\bmanure\b|\banimal\s+waste\b",
+                     re.I)
 PLANT = re.compile(r"\btreatment\s+(?:plant|facilit(?:y|ies)|lagoons?)\b|"
                    r"\bwaste\s*water\s+(?:plant|facilit(?:y|ies)|lagoons?|system)\b|\blagoons?\b", re.I)
 # what a release says of a feeding operation, its volume and a fish kill, kept as written on a livestock record

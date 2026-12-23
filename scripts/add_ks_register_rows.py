@@ -90,6 +90,16 @@ AGENCY = [
               "0,0; KDHE warns some points are legal-section centroids miles from the spill). Municipal sewer "
               "overflows are not in it in any number, so it is not read as a sewage record; watched for availability."),
      "sources": ["ks-kdhe-spills-dasc"]},
+    {"id": "ks-kdhe-spills-viewer", "agency": KDHE, "name": f"{KDHE} (reported spill locations)", "channel_kind": "feed",
+     "urls": ["https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_viewer_public/MapServer/0"], "method": "json",
+     "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": "ks-kdhe-spills-farm", "publishes": "notices", "noun": "Reported spills", "checked": "2026-12-23",
+     "note": ("KDHE's public map of the spills reported to it, updated nightly: 32,484 spills on Dec. 23, 2026. An animal "
+              "waste discharge is reported to KDHE by telephone within two hours (K.A.R. 28-18-8(c)). We read the map "
+              "once a day and publish each spill since 2000 whose material or KDHE's notes name manure or another "
+              "livestock waste, or whose waste line comes from a livestock operation the record names. Many points are "
+              "approximate or missing."),
+     "sources": ["ks-kdhe-spills-farm"]},
     {"id": "ks-kdhe-monitoring-sites", "agency": KDHE, "name": f"{KDHE} (monitoring stations map)",
      "channel_kind": "state_alert_page", "urls": [], "method": None, "legal_basis": None, "basis_kind": "voluntary",
      "monitored": False, "unmonitored_reason": "other", "publishes": "none", "records": False,

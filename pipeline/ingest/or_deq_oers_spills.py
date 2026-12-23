@@ -273,12 +273,17 @@ def build(rows: list[dict], fetched_at: str) -> tuple[list[dict], dict]:
     return recs, stats
 
 
-def query(sess: requests.Session) -> list[dict]:
+def query_params(where: str, offset: int) -> dict:
+    """The layer query's parameters for one page of the rows `where` selects, every field, in OBJECTID order (the farm
+    reader, ingest/or_deq_oers_spills_farm.py, sends the same request for its own rows)."""
+    return {"where": where, "outFields": "*", "orderByFields": "OBJECTID", "returnGeometry": "false",
+            "resultOffset": offset, "resultRecordCount": PAGE, "f": "json"}
+
+
+def query(sess: requests.Session, where: str = WHERE) -> list[dict]:
     rows, off = [], 0
     while True:
-        r = http_get(f"{LAYER}/query", get=sess.get, headers=HEADERS, timeout=TIMEOUT, params={
-            "where": WHERE, "outFields": "*", "orderByFields": "OBJECTID", "returnGeometry": "false",
-            "resultOffset": off, "resultRecordCount": PAGE, "f": "json"})
+        r = http_get(f"{LAYER}/query", get=sess.get, headers=HEADERS, timeout=TIMEOUT, params=query_params(where, off))
         r.raise_for_status()
         d = r.json()
         if "error" in d:

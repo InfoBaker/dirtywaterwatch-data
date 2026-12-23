@@ -129,8 +129,10 @@ AGENCY = [
      "publishes": "notices", "noun": "Spills reported to OERS, 2013 to March 2025",
      "note": ("A frozen ArcGIS layer of every spill reported to OERS and verified by DEQ, 2013-07-24 to 2025-03-27: "
               "2,371 sewage spills with DEQ's point, the report date and time and gallons. Read as an archive; the "
-              "layer's edits are checked each refresh. No successor found. (research/or/sources.json)"),
-     "sources": ["or-deq-oers-spills-2013-2025"]},
+              "layer's edits are checked each refresh. No successor found. (research/or/sources.json) We also publish "
+              "each incident whose material is animal waste or whose title or narrative names manure or another "
+              "livestock waste as a farm waste release, or as a complaint when DEQ's title or narrative reports one."),
+     "sources": ["or-deq-oers-spills-2013-2025", "or-deq-oers-spills-farm"]},
     {"id": "or-oha-hab-advisories", "agency": "Oregon Health Authority",
      "name": "Oregon Health Authority (cyanobacteria recreational use advisories)", "channel_kind": "feed",
      "urls": ["https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/HABs_Advisories_(Points)/FeatureServer/0"],
