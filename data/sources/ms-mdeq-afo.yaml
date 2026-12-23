@@ -1,0 +1,59 @@
+id: "ms-mdeq-afo"
+name: "Mississippi DEQ Animal Feeding Operation General Permit Coverages"
+url: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
+homepage: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
+kind: "html"
+level: "state"
+description: "The Mississippi Department of Environmental Quality offers a search of the permits and coverages it lists as active. For animal feeding operations it lists coverages under three general permits: one for concentrated animal feeding operations, one for poultry operations and one for dry litter poultry operations. Each entry gives the operation's name, its department id, the coverage number and type, a city and a county. The list gives no map point, street address, animal count or date. It does not record releases."
+# Read by pipeline/operations/ms_mdeq_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The search is a form: one GET of the form, then one POST of it for each of the three permit
+#   types (General Permit - CAFO, General Permit - Poultry AFO, General Permit - Dry Litter Poultry AFO). The source
+#   gives no data date, so it is read whole each week.
+# Measured 2026-12-22: 42 + 1,095 + 168 = 1,305 coverages, each answer's rows equal to the count the page states;
+#   1,297 operations (AI ID); 8 hold both a poultry and a dry litter coverage. None has a point: each is listed, not
+#   mapped. A run is 4 requests and about 1.3 MB. The search says it returns at most 5000 permits: an answer whose
+#   stated count reaches 5,000 fails the read, as it may be cut short (the largest answer on 2026-12-22 was 1,095).
+# Status: the list has no status column. The search's title is "Active Permit & Coverage Search", but the list is not
+#   declared a list of current coverages alone (lists_only_current): on six operations' own pages read 2026-12-22
+#   (ai_info.aspx?ai=761, 2051, 6657, 18307, 40388 and 1453) the "Active Coverages Available Online" part agreed
+#   with the search, but three of them (6657, 18307, 1453) gave the poultry coverage an end date of 10/31/2026, before
+#   the read, while the search listed it. Every record's status is not stated, and gives_no_status is true: the
+#   site says the list gives no status (gives_no_status_basis below). No record has a point, so none is drawn.
+# Name: the list's one name column, which the department heads "Agency Interest Name".
+# Town: the column "City". On the six pages above it was the city of the operation's physical address each time (and
+#   differed from the mailing city on three). The list gives no street address, so none is kept.
+# Point: none. No point is taken from another source and none is made.
+# Animals: none. Family: the two poultry permit types are poultry; "General Permit - CAFO" names no animal.
+# Placeholders: a city, county or permit number that is only "Address Unknown", "Unknown", "TBD", "N/A", "NA",
+#   "Not Available" or "None" is left blank (one permit number read "NOT AVAILABLE" on 2026-12-22).
+# Record link: ai_info.aspx?ai=<AI ID>, the operation's own page; the six pages above each showed that operation's
+#   record, served whole, with no sign-in. A run never reads those pages: they carry a mailing address and staff
+#   telephone numbers.
+# Left out of every record: nothing else; the search answers only AI ID, Agency Interest Name, Permit #, Permit Type,
+#   City and County.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Mississippi Department of Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the department names its search for permits and
+#   coverages, and these entries are coverages under its animal feeding operation general permits.
+listed_as: "general permit coverage"
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-22"
+  search_title:
+    url: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
+    quote: "Active Permit & Coverage Search"
+  status_column: "none"
+  operation_pages_read: 6
+  operation_pages_with_an_end_date_before_the_read: 3
+enabled: true
+role: "permits"
+event_types: []
+states: ["MS"]
+access: ["html"]
+access_detail: "Public search form, no login; one answer a permit type, each a single table with its count."
+machine_readable: false
+legal_basis: null
+checked: "2026-12-22"
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}

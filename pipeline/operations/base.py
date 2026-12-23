@@ -86,13 +86,14 @@ from urllib.parse import urlencode
 import requests
 
 from common import BROWSER_HEADERS, BUILD_DIR, ROOT, error_category, error_detail, http_get, now_iso
-from operations.schema import (ContactText, OperationError, check_operation, placeholder, po_box, web_address,
-                               mark_outside_box, without_placeholders, without_po_box)
+from operations.schema import (ContactText, OperationError, check_operation, mark_outside_box, no_address,
+                               placeholder, po_box, web_address, without_placeholders, without_po_box)
 
 STATE_DIR = BUILD_DIR / "operations"
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
            "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
-           "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies")
+           "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies", "ms_mdeq_afo", "ky_eec_kndop",
+           "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "us_epa_icis_cafo")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
@@ -735,8 +736,9 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
             if left_out:
                 res.notes = {**res.notes, ADDRESS_LEFT_OUT: len(left_out)}
             # likewise the placeholders check_records leaves out: counted in the read's notes, for every reader
-            for note, key in ((PLACEHOLDER_ADDRESSES, "address_as_written"), (PLACEHOLDER_TOWNS, "town_as_written")):
-                n = sum(1 for r in res.records if isinstance(r, dict) and placeholder(r.get(key)))
+            for note, key, rule in ((PLACEHOLDER_ADDRESSES, "address_as_written", no_address),
+                                    (PLACEHOLDER_TOWNS, "town_as_written", placeholder)):
+                n = sum(1 for r in res.records if isinstance(r, dict) and rule(r.get(key)))
                 if n:
                     res.notes = {**res.notes, note: n}
             records = check_records(res.records)

@@ -1,0 +1,66 @@
+[
+ {
+  "AI ID": "1001",
+  "Agency Interest Name": "Example Hog Farm",
+  "Permit #": "MSG220901",
+  "Permit Type": "General Permit - CAFO",
+  "City": "Exampleton",
+  "County": "Sample"
+ },
+ {
+  "AI ID": "1002",
+  "Agency Interest Name": "Example Swine Unit",
+  "Permit #": "MSG220902",
+  "Permit Type": "General Permit - CAFO",
+  "City": "Testville",
+  "County": "Sample"
+ },
+ {
+  "AI ID": "2001",
+  "Agency Interest Name": "Example Poultry Farm",
+  "Permit #": "MSG200901",
+  "Permit Type": "General Permit - Poultry AFO",
+  "City": "Exampleton",
+  "County": "Demo"
+ },
+ {
+  "AI ID": "2002",
+  "Agency Interest Name": "Example Broiler Farm",
+  "Permit #": "MSG200902",
+  "Permit Type": "General Permit - Poultry AFO",
+  "City": "Sampleburg",
+  "County": "Demo"
+ },
+ {
+  "AI ID": "2003",
+  "Agency Interest Name": "Example Layer Farm",
+  "Permit #": "MSG200903",
+  "Permit Type": "General Permit - Poultry AFO",
+  "City": "Testville",
+  "County": "Demo"
+ },
+ {
+  "AI ID": "2003",
+  "Agency Interest Name": "Example Layer Farm",
+  "Permit #": "MSG200903",
+  "Permit Type": "General Permit - Dry Litter Poultry AFO",
+  "City": "Testville",
+  "County": "Demo"
+ },
+ {
+  "AI ID": "2004",
+  "Agency Interest Name": "Example Pullet Farm",
+  "Permit #": "NOT AVAILABLE",
+  "Permit Type": "General Permit - Poultry AFO",
+  "City": "Unknown",
+  "County": "Sample"
+ },
+ {
+  "AI ID": "31",
+  "Agency Interest Name": "Example Litter Farm",
+  "Permit #": "MSG200904",
+  "Permit Type": "General Permit - Dry Litter Poultry AFO",
+  "City": "D'Example",
+  "County": "Sample"
+ }
+]

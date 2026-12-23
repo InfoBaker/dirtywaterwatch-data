@@ -1,0 +1,146 @@
+[
+ {
+  "OBJECTID": 1,
+  "BOWID": "W9900000001",
+  "Longitude": -89.222222,
+  "County": "Example",
+  "HUC12": "999900000001",
+  "Species_Types": "Swine ",
+  "Latitude": 40.111111
+ },
+ {
+  "OBJECTID": 2,
+  "BOWID": "W9900000002",
+  "Longitude": -88.5432,
+  "County": "Sample",
+  "HUC12": "",
+  "Species_Types": "Dairy",
+  "Latitude": 41.2345
+ },
+ {
+  "OBJECTID": 3,
+  "BOWID": "W9900000003",
+  "Longitude": -90.123,
+  "County": "Example",
+  "HUC12": "999900000002",
+  "Species_Types": "Cattle",
+  "Latitude": 39.876
+ },
+ {
+  "OBJECTID": 4,
+  "BOWID": "W9900000004",
+  "Longitude": -89.45,
+  "County": "Sampleton",
+  "HUC12": "",
+  "Species_Types": "Turkeys",
+  "Latitude": 38.55
+ },
+ {
+  "OBJECTID": 5,
+  "BOWID": "W9900000005",
+  "Longitude": -88.00001,
+  "County": "Example",
+  "HUC12": "999900000003",
+  "Species_Types": "Layer (Dry System)",
+  "Latitude": 40.00001
+ },
+ {
+  "OBJECTID": 6,
+  "BOWID": "W9900000006",
+  "Longitude": -88.9,
+  "County": "Sample",
+  "HUC12": "",
+  "Species_Types": "Chickens (Dry System)",
+  "Latitude": 37.9
+ },
+ {
+  "OBJECTID": 7,
+  "BOWID": "W9900000007",
+  "Longitude": -90.5,
+  "County": "Sampleton",
+  "HUC12": "999900000004",
+  "Species_Types": "Swine ",
+  "Latitude": 40.5
+ },
+ {
+  "OBJECTID": 8,
+  "BOWID": "W9900000007",
+  "Longitude": -90.5,
+  "County": "Sampleton",
+  "HUC12": "999900000004",
+  "Species_Types": "Swine ",
+  "Latitude": 40.5
+ },
+ {
+  "OBJECTID": 9,
+  "BOWID": "W9900000008",
+  "Longitude": -89.01,
+  "County": "Example",
+  "HUC12": "999900000005",
+  "Species_Types": "Swine ",
+  "Latitude": 41.01
+ },
+ {
+  "OBJECTID": 10,
+  "BOWID": "W9900000008",
+  "Longitude": -89.06,
+  "County": "Example",
+  "HUC12": "999900000006",
+  "Species_Types": "Swine ",
+  "Latitude": 41.03
+ },
+ {
+  "OBJECTID": 11,
+  "BOWID": "W9900000009",
+  "Longitude": -89.9,
+  "County": "Sample",
+  "HUC12": "",
+  "Species_Types": "Dairy",
+  "Latitude": 42.1
+ },
+ {
+  "OBJECTID": 12,
+  "BOWID": "W9900000009",
+  "Longitude": -89.9,
+  "County": "Sample",
+  "HUC12": "",
+  "Species_Types": "Dairy",
+  "Latitude": 42.1
+ },
+ {
+  "OBJECTID": 13,
+  "BOWID": "W9900000009",
+  "Longitude": -89.9,
+  "County": "Sample",
+  "HUC12": "",
+  "Species_Types": "Dairy",
+  "Latitude": 42.1
+ },
+ {
+  "OBJECTID": 14,
+  "BOWID": "W9900000010",
+  "Longitude": -89.5,
+  "County": "Example",
+  "HUC12": "",
+  "Species_Types": "Cattle",
+  "Latitude": 43.2
+ },
+ {
+  "OBJECTID": 15,
+  "BOWID": "W9900000011",
+  "Longitude": -89.5,
+  "County": "Unknown",
+  "HUC12": "",
+  "Species_Types": "Swine ",
+  "Latitude": 39.5
+ },
+ {
+  "OBJECTID": 16,
+  "BOWID": "W9900000012",
+  "Longitude": -89.6,
+  "County": "555-555-0101",
+  "HUC12": "",
+  "Species_Types": "Swine ",
+  "Latitude": 39.6
+ }
+]

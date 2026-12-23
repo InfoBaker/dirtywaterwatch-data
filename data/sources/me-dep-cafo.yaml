@@ -1,0 +1,56 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "me-dep-cafo"
+name: "Maine DEP MEPDES licences of concentrated animal feeding operations"
+url: "https://gis.maine.gov/mapservices/rest/services/dep/MainePollutantDischargeEliminationSystem/MapServer/0"
+homepage: "https://gis.maine.gov/mapservices/rest/services/dep/MainePollutantDischargeEliminationSystem/MapServer"
+kind: "arcgis"
+level: "state"
+description: "The Maine Department of Environmental Protection publishes a map layer of the facilities it licenses to discharge under the Maine Pollutant Discharge Elimination System. The layer does not mark which facilities are concentrated animal feeding operations. This list holds the licences that the department's own licence documents or EPA's permit file identify as such, five in December 2026. Each row gives the facility's name, its licence numbers and status, town, county, receiving water and a map point. The layer gives no animal types or counts. It does not record releases."
+# Read by pipeline/operations/me_dep_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (a MapServer with no editing information), so it is read whole
+#   each week.
+# How the list is formed: the layer has no field that marks a concentrated animal feeding operation and no animal
+#   field, and DEP's state licence series W-0090xx also holds licences of other kinds (28 rows read 2026-12-22). The
+#   reader asks the layer for the MEPDES numbers in the table below and no other; a licence not in the table is not
+#   read. A licence is added to the table, with its citation, as a change to the reader.
+#   MEPDES number  where it is identified as a concentrated animal feeding operation                   day read
+#   ME0036986      DEP's permit of May 1, 2026, headed "CONCENTRATED ANIMAL FEEDING OPERATION ME0036986
+#                  W009024", https://www.epa.gov/system/files/documents/2026-05/finalme0036986permit-2026.pdf  2026-12-22
+#   ME0037095      EPA's ICIS-NPDES permit file (https://echo.epa.gov/files/echodownloads/npdes_downloads.zip,
+#                  build of 2026-12-20): a permit component CAF (concentrated animal feeding operation)        2026-12-22
+#   ME0037109      the same file: a permit component CAF                                                       2026-12-22
+#   ME0037117      the same file: a permit component CAF                                                       2026-12-22
+#   ME0037125      the same file: a permit component CAF                                                       2026-12-22
+# Measured 2026-12-22: the layer holds all five, each with a point, each STATUS ACTIVE. A run is 3 requests and
+#   about 17 KB.
+# Status table (STATUS): ACTIVE -> in force; INACTIVE, RETIRED -> not in force (every word the whole layer held on
+#   2026-12-22); any other word stops the read. The layer holds inactive and retired licences, so it is not a list
+#   of current licences alone.
+# Point: LATITUDE and LONGITUDE, which the layer gives as text, read as the numbers they write; the layer does not say
+#   what the point marks (point basis not stated). LOCATION_M ("LOCATION METHOD", CALCULATED) is kept as the point's
+#   method.
+# Name: SITE_NAME, the column the layer calls FACILITY. The company (COMPANY_NAME) is a separate column and is never
+#   asked for.
+# Address: none kept. ADDRESS_1 is labelled only ADDRESS, and the layer does not say whose address it is; it is never
+#   asked for. Town (CITY, "TOWN") and county as written.
+# Receiving water: WATERBODY as written; "No mapped outfall" names no water and is left out (3 of 5 on 2026-12-22).
+# Left out of every record: COMPANY_NAME, ADDRESS_1, MUNICIPAL_WWTF, FACILITY_RATING_CODE (the discharge's major or
+#   minor rating), DISTRICT_NAME, LOCATION_A (the point's stated accuracy), DATA_SOURC, GPS_DATE, COMMENT,
+#   LICENSED_FLOW, MAJOR_WATERSHED, HUC8_NAME, HUC8_ID, OBJECTID.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Maine Department of Environmental Protection"
+# listed_as: the agency's own term for an entry of the list: its licence of ME0036986 is headed "Concentrated Animal
+#   Feeding Operation".
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["ME"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; the five licence numbers in one request."
+machine_readable: true
+legal_basis: "38 M.R.S. 413 and 06-096 C.M.R. ch. 521 section 6 (concentrated animal feeding operations), through DEP's MEPDES permits and waste discharge licences, and 40 CFR 122.23"
+checked: "2026-12-22"

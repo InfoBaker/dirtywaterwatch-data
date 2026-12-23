@@ -1,0 +1,127 @@
+{
+ "name": "Facility",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "SITE_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY"
+  },
+  {
+   "name": "MUNICIPAL_WWTF",
+   "type": "esriFieldTypeString",
+   "alias": "MUNICIPAL_WWTF"
+  },
+  {
+   "name": "COMPANY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "COMPANY NAME"
+  },
+  {
+   "name": "NEPDES_LICENSE_ID",
+   "type": "esriFieldTypeString",
+   "alias": "MEPDES ID"
+  },
+  {
+   "name": "MAINE_LICENSE_ID",
+   "type": "esriFieldTypeString",
+   "alias": "MAINE_LICENSE_ID"
+  },
+  {
+   "name": "FACILITY_RATING_CODE",
+   "type": "esriFieldTypeString",
+   "alias": "CATEGORY"
+  },
+  {
+   "name": "STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "STATUS"
+  },
+  {
+   "name": "ADDRESS_1",
+   "type": "esriFieldTypeString",
+   "alias": "ADDRESS"
+  },
+  {
+   "name": "CITY",
+   "type": "esriFieldTypeString",
+   "alias": "TOWN"
+  },
+  {
+   "name": "COUNTY_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY"
+  },
+  {
+   "name": "DISTRICT_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "DISTRICT"
+  },
+  {
+   "name": "LOCATION_A",
+   "type": "esriFieldTypeString",
+   "alias": "LOCATION ACCURACY"
+  },
+  {
+   "name": "LOCATION_M",
+   "type": "esriFieldTypeString",
+   "alias": "LOCATION METHOD"
+  },
+  {
+   "name": "DATA_SOURC",
+   "type": "esriFieldTypeString",
+   "alias": "DATA SOURCE"
+  },
+  {
+   "name": "GPS_DATE",
+   "type": "esriFieldTypeDate",
+   "alias": "GPS_DATE"
+  },
+  {
+   "name": "LATITUDE",
+   "type": "esriFieldTypeString",
+   "alias": "LATITUDE"
+  },
+  {
+   "name": "LONGITUDE",
+   "type": "esriFieldTypeString",
+   "alias": "LONGITUDE"
+  },
+  {
+   "name": "COMMENT",
+   "type": "esriFieldTypeString",
+   "alias": "COMMENT"
+  },
+  {
+   "name": "LICENSED_FLOW",
+   "type": "esriFieldTypeDouble",
+   "alias": "LICENSED FLOW (MGD)"
+  },
+  {
+   "name": "WATERBODY",
+   "type": "esriFieldTypeString",
+   "alias": "WATERBODY"
+  },
+  {
+   "name": "MAJOR_WATERSHED",
+   "type": "esriFieldTypeString",
+   "alias": "MAJOR_WATERSHED"
+  },
+  {
+   "name": "HUC8_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "HUC8_NAME"
+  },
+  {
+   "name": "HUC8_ID",
+   "type": "esriFieldTypeString",
+   "alias": "HUC8_ID"
+  }
+ ]
+}

@@ -412,7 +412,7 @@ def test_michigan_points_are_the_sites_kept_outside_the_box_and_none_without_a_p
 def test_michigan_drawn_are_permits_in_effect_or_extended_with_a_point():
     recs, *_ = mi()
     assert sorted(k for k, r in recs.items() if is_drawn(r)) == \
-        ["MI0099002", "MIG990001", "MIG990004", "MIG990005", "MIG990006", "MIG990008"]
+        ["MI0099002", "MIG990001", "MIG990004", "MIG990005", "MIG990008"]      # MIG990006 is outside the box
 
 
 @pytest.mark.parametrize("key", ["MIG99000", "MIG9900011", "MI009900", "mig990001", "owner@example.org",
@@ -524,14 +524,23 @@ def test_missouri_an_unknown_permit_type_stops_the_read(word):
         mo(with_row(MO_ROWS, "PERMIT_ID", "MOGS19904", P_TYPE=word))
 
 
+def mo_method(ref, method):
+    return f"Place Coordinates Were Established: {ref}; Method Used to Determine Coordinates: {method}"
+
+
 def test_missouri_the_point_is_the_primary_features_and_its_basis_comes_from_the_reference_and_method():
     recs, *_ = mo()
-    want = {"MOG019901": ("feature", "Outfall Pipe", "Interpolation from map", 38.501, -92.501),
-            "MO0099902": ("site", "Center of Operations", "GPS, Carrier Phase, Static Mode (SA Off)", 38.502, -92.502),
-            "MOGS19903": ("feature", "Wastewater Lagoon", "Interpolation from photography", 38.503, -92.503),
-            "MOGS19904": ("not_stated", "Gate Post", "Interpolation from map", 38.504, -92.504),
-            "MOGS19905": ("not_stated", "Outfall Pipe", "Estimated", 38.505, -92.505),
-            "MOGS19907": ("site", "Center of Facility or Site", "Interpolation from map", 38.507, -97.0)}
+    want = {"MOG019901": ("feature", "Land Application Site", mo_method("Outfall Pipe", "Interpolation from map"),
+                          38.501, -92.501),
+            "MO0099902": ("site", "Center of Operations",
+                          mo_method("Center of Operations", "GPS, Carrier Phase, Static Mode (SA Off)"),
+                          38.502, -92.502),
+            "MOGS19903": ("feature", "Land Application Site",
+                          mo_method("Wastewater Lagoon", "Interpolation from photography"), 38.503, -92.503),
+            "MOGS19904": ("not_stated", "Gate Post", mo_method("Gate Post", "Interpolation from map"), 38.504, -92.504),
+            "MOGS19905": ("not_stated", "Outfall Pipe", mo_method("Outfall Pipe", "Estimated"), 38.505, -92.505),
+            "MOGS19907": ("site", "Center of Facility or Site",
+                          mo_method("Center of Facility or Site", "Interpolation from map"), 38.507, -97.0)}
     for key, (basis, words, method, lat, lon) in want.items():
         r = recs[key]
         assert (r["point_basis"], r["point_words"], r["point_method_as_written"], r["lat"], r["lon"]) == \
@@ -540,16 +549,75 @@ def test_missouri_the_point_is_the_primary_features_and_its_basis_comes_from_the
     assert recs["MOGS19906"]["lat"] is None and recs["MOGS19906"]["point_basis"] == "none"
 
 
-def test_missouri_animals_are_the_primary_features_numbers_with_dnrs_label_and_no_total_is_made():
-    recs, *_ = mo()
+@pytest.mark.parametrize("ftype", ["Land Application Site", "Other", "Outfall", "Receiving Water Monitoring",
+                                   "Storm Water Outfall"])
+def test_missouri_a_feature_point_is_named_by_the_features_own_type_not_by_where_its_coordinates_were_set(ftype):
+    recs, _d, notes, _w = mo(with_row(MO_ROWS, "OBJECTID", 1, PF_TYPE=ftype))
     r = recs["MOG019901"]
+    assert (r["point_basis"], r["point_words"]) == ("feature", ftype)
+    assert "Outfall Pipe" in r["point_method_as_written"] and "feature types outside the table" not in notes
+    assert set(MO.POINT_FEATURE_TYPES) == {"Land Application Site", "Other", "Outfall", "Receiving Water Monitoring",
+                                           "Storm Water Outfall"}
+
+
+@pytest.mark.parametrize("ftype", ["Lagoon", "outfall", "Feed Bunk"])
+def test_missouri_a_feature_type_outside_the_layers_words_is_not_stated_kept_and_counted(ftype):
+    recs, dropped, notes, _w = mo(with_row(MO_ROWS, "OBJECTID", 1, PF_TYPE=ftype))
+    r = recs["MOG019901"]
+    assert (r["point_basis"], r["point_words"]) == ("not_stated", ftype)
+    assert notes["feature types outside the table"] == 1
+    assert not any(ftype in why for why in (*dropped, *notes))
+
+
+def test_missouri_a_feature_with_no_type_or_a_contact_in_its_type_has_no_word():
+    for value in (None, "Call 573-555-0101"):
+        recs, _d, notes, _w = mo(with_row(MO_ROWS, "OBJECTID", 1, PF_TYPE=value))
+        r = recs["MOG019901"]
+        assert (r["point_basis"], r["point_words"]) == ("feature", None), value
+        assert "feature types outside the table" not in notes
+    # a site's point keeps the reference words whatever the feature's type
+    recs, *_ = mo(with_row(MO_ROWS, "OBJECTID", 4, PF_TYPE="Lagoon"))
+    assert (recs["MO0099902"]["point_basis"], recs["MO0099902"]["point_words"]) == ("site", "Center of Operations")
+
+
+MO_LABEL = "Total number of animals for the permitted feature"
+
+
+def test_missouri_animals_are_every_features_numbers_with_dnrs_label_a_repeat_said_once_and_no_total_made():
+    recs, *_ = mo()
+    r = recs["MOG019901"]          # feature 002 repeats 001's herd; feature 003 lists 9,000 swine under 55 pounds
     assert r["animals_as_written"] == [
-        {"label": "Total number of animals for the permitted feature", "kind": "Swine over 55 pounds", "count": 3000},
-        {"label": "Total number of animals for the permitted feature", "kind": "Swine under 55 pounds", "count": 2000}]
+        {"label": MO_LABEL, "kind": "Swine over 55 pounds", "count": 3000},
+        {"label": MO_LABEL, "kind": "Swine under 55 pounds", "count": 2000},
+        {"label": MO_LABEL, "kind": "Swine under 55 pounds", "count": 9000}]
     assert r["animal_units_as_written"] == 1400
     assert recs["MOGS19905"]["animals_as_written"] == [] and recs["MOGS19905"]["animal_units_as_written"] is None
     assert recs["MOGS19905"]["norm"]["family"] == "not_stated"
     assert recs["MOGS19906"]["norm"]["family"] == "other" and recs["MOGS19907"]["norm"]["family"] == "poultry"
+
+
+def test_missouri_the_primary_features_animals_come_first_then_the_others_by_dnrs_feature_number():
+    zero = {c: 0 for c, _k, _f in MO_KINDS}
+    rows = with_row(MO_ROWS, "OBJECTID", 2, **{**zero, "BEEF": 40, "P_FEAT_ID": "009"})
+    rows = with_row(rows, "OBJECTID", 3, **{**zero, "DAIRY": 50, "P_FEAT_ID": "004"})
+    r = mo(rows)[0]["MOG019901"]
+    assert [(a["kind"], a["count"]) for a in r["animals_as_written"]] == [
+        ("Swine over 55 pounds", 3000), ("Swine under 55 pounds", 2000), ("Mature dairy cows", 50),
+        ("Beef cattle, feeder cows or cow-calf pairs", 40)]
+    assert r["norm"]["family"] == "mixed"
+    assert mo(list(reversed(rows)))[0]["MOG019901"] == r
+
+
+def test_missouri_a_primary_feature_with_no_animals_shows_the_other_features():
+    zero = {c: 0 for c, _k, _f in MO_KINDS}
+    other = dict(next(a for a in MO_ROWS if a["OBJECTID"] == 8), OBJECTID=99, PRIMARY_PF="N", PF_TYPE="Other",
+                 P_FEAT_ID="002", **{**zero, "SW_OVR_55": 7000})
+    recs, dropped, *_ = mo([*MO_ROWS, other])
+    r = recs["MOGS19905"]
+    assert r["animals_as_written"] == [{"label": MO_LABEL, "kind": "Swine over 55 pounds", "count": 7000}]
+    assert r["norm"]["family"] == "swine" and r["animal_units_as_written"] is None
+    assert r["lat"] == 38.505                                         # still drawn at its primary feature
+    assert dropped["features other than the permit's primary feature (Other)"] == 2
 
 
 @pytest.mark.parametrize("col,kind,family", MO_KINDS)
@@ -578,6 +646,37 @@ def test_missouri_permit_dates_class_receiving_water_and_links():
     assert all(x["record_url"] is None and x["type_as_written"] is None for x in recs.values())
 
 
+MO_STATE_GENERAL = "General Operating Permit, State No-Discharge Concentrated Animal Feeding Operation (CAFO)"
+
+
+def test_missouri_the_permit_kind_follows_the_type_and_the_numbers_series():
+    recs, _d, notes, _w = mo()
+    kinds = {k: r["permits"][0]["kind_as_written"] for k, r in recs.items()}
+    assert kinds == {"MOG019901": "NPDES General Permit Covered Facility (GPCF)", "MO0099902": "NPDES Site Specific",
+                     **{k: MO_STATE_GENERAL for k in ("MOGS19903", "MOGS19904", "MOGS19905", "MOGS19906",
+                                                     "MOGS19907")}}
+    assert not any("NPDES" in kinds[k] for k in kinds if k.startswith("MOGS"))
+    assert "permits whose type and number series the kind table does not hold" not in notes
+
+
+@pytest.mark.parametrize("key,code", [("MOGS19904", "SITE"), ("MO0099902", "GPCF"), ("MOG019901", "SITE")])
+def test_missouri_a_type_and_series_the_table_does_not_hold_keeps_the_code_and_is_counted(key, code):
+    recs, _d, notes, _w = mo(with_row(MO_ROWS, "PERMIT_ID", key, P_TYPE=code))
+    assert recs[key]["permits"][0]["kind_as_written"] == code
+    assert notes["permits whose type and number series the kind table does not hold"] == 1
+
+
+@pytest.mark.parametrize("code,number,npdes", [("GPCF", "MOG019901", True), ("GPCF", "MOGS19903", False),
+                                               ("SITE", "MO0099902", True)])
+def test_missouri_the_kind_says_npdes_exactly_where_the_number_is_an_npdes_number(code, number, npdes):
+    assert set(MO.PERMIT_KIND) == {("GPCF", "MOG0"), ("GPCF", "MOGS1"), ("SITE", "MO0")}
+    assert ("NPDES" in MO.permit_kind(code, number)) is npdes
+    assert bool(MO.NPDES.fullmatch(number)) is npdes
+    for (c, ser), words in MO.PERMIT_KIND.items():       # every pair of the table, by a number of its series
+        sample = {"MOG0": "MOG012345", "MOGS1": "MOGS12345", "MO0": "MO0123456"}[ser]
+        assert ("NPDES" in words) is bool(MO.NPDES.fullmatch(sample)), (c, ser)
+
+
 def test_missouri_keeps_no_address_or_town_and_a_placeholder_county_is_left_blank():
     recs, *_ = mo()
     assert all(r["address_as_written"] is None and r["town_as_written"] is None for r in recs.values())
@@ -587,7 +686,7 @@ def test_missouri_keeps_no_address_or_town_and_a_placeholder_county_is_left_blan
 def test_missouri_drawn_are_effective_permits_with_a_point():
     recs, *_ = mo()
     assert sorted(k for k, r in recs.items() if is_drawn(r)) == \
-        ["MO0099902", "MOG019901", "MOGS19904", "MOGS19905", "MOGS19907"]
+        ["MO0099902", "MOG019901", "MOGS19904", "MOGS19905"]                   # MOGS19907 is outside the box
 
 
 def test_missouri_a_permit_with_two_primary_features_or_features_that_disagree_is_withheld():
@@ -759,6 +858,13 @@ def test_each_source_file_names_its_reader_state_agency_and_status_table_and_cla
     assert "lists_only_current" not in reg and "lists_only_current_basis" not in reg
     mod = {"fl": FL, "mi": MI, "mo": MO}[sid[:2]]
     assert mod.SOURCE_ID == sid and mod.STATE == state and reg["url"] == mod.LAYER
+
+
+def test_missouri_the_source_is_named_by_dnrs_title_of_the_layer_without_npdes():
+    reg = yaml.safe_load((SOURCES / "mo-dnr-afo.yaml").read_text())
+    assert reg["name"] == "Missouri DNR Concentrated Animal Feeding Operations"
+    assert MO_LAYER["name"] == "Concentrated Animal Feeding Operations"
+    assert "NPDES" not in reg["name"] and "federal or state operating permits" in reg["description"]
 
 
 @pytest.mark.parametrize("sid", sorted(SOURCE_FILES))

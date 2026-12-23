@@ -46,9 +46,11 @@ def _direct(monkeypatch):
 @pytest.mark.parametrize("name", base.READERS)
 def test_every_reader_has_its_states_box_and_a_source_file(name):
     mod = base.load(name)
-    assert mod.STATE in schema.STATE_BOX
-    w, s, e, n = schema.STATE_BOX[mod.STATE]
-    assert w < e and s < n
+    # a national reader (EPA's permit file): every jurisdiction its records can be of
+    for st in getattr(mod, "JURISDICTIONS", None) if mod.STATE == "US" else (mod.STATE,):
+        assert st in schema.STATE_BOX
+        w, s, e, n = schema.STATE_BOX[st]
+        assert w < e and s < n
     assert (SOURCES / f"{mod.SOURCE_ID}.yaml").is_file()
 
 
@@ -170,9 +172,10 @@ def test_indiana_has_no_status_column_so_every_record_is_not_stated_on_a_list_th
     assert issued["page"] == "https://www.in.gov/idem/cfo/resources/pending-and-issued-cfo-permits"
     assert issued["file"].startswith("https://www.in.gov/") and issued["file"].split("?")[0].endswith(".xls")
     assert issued["listed_sites_whose_latest_project_is_an_approval_voidance"] == 68
-    # every fixture operation with a point is drawn on this list
+    # every fixture operation with a point inside the state's box is drawn on this list
     drawn = [k for k, r in recs.items() if is_drawn(r, set(), set(), {"in-idem-cfo"})]
-    assert sorted(drawn) == sorted(k for k, r in recs.items() if r["lat"] is not None) and len(drawn) == 8
+    assert sorted(drawn) == sorted(k for k, r in recs.items()
+                                   if r["lat"] is not None and not r.get("point_outside_box")) and len(drawn) == 7
 
 
 def test_indiana_names_that_differ_only_in_runs_of_blanks_are_one_operation():
@@ -353,7 +356,8 @@ def test_new_york_has_no_status_column_so_every_record_with_a_point_is_drawn_on_
     no_status = {"ny-dec-cafo"} if gives_no_status(reg) else set()
     assert not any(is_drawn(r, set(), set()) for r in recs.values())          # without the flag: listed only
     drawn = [k for k, r in recs.items() if is_drawn(r, set(), set(), no_status)]
-    assert len(drawn) == 4 and sorted(drawn) == sorted(k for k, r in recs.items() if r["lat"] is not None)
+    assert len(drawn) == 3 and sorted(drawn) == sorted(k for k, r in recs.items()
+                                                       if r["lat"] is not None and not r.get("point_outside_box"))
     # DEC's sentence is a definition of the program, said so in the source file
     text = re.sub(r"\s*\n#\s*", " ", (SOURCES / "ny-dec-cafo.yaml").read_text())
     assert '"CAFOs are covered under the CAFO General Permit"' in text and "a definition of the program" in text

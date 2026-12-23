@@ -1,0 +1,72 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "us-epa-icis-cafo"
+name: "EPA ICIS-NPDES permits with a concentrated animal feeding operation component"
+url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
+homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
+kind: "csv"
+level: "federal"
+description: "The U.S. Environmental Protection Agency publishes its national file of Clean Water Act discharge permits from the Integrated Compliance Information System. The rows kept are the permits EPA marks with a concentrated animal feeding operation component, in every state that sends them. Each is one permit or coverage under a general permit, with the facility's name, street address, city, map point, permit type, status and dates. The file gives no animal kind or head count. It does not record releases. The file's date is its last update."
+# Read by pipeline/operations/us_epa_icis_cafo.py in the weekly operations run, not by the hourly refresh; nothing on
+#   the site reads it yet. The archive's Last-Modified is the change probe (Sun, 20 Dec 2026 20:34:43 GMT when read
+#   2026-12-22). The archive (361,582,688 bytes) is never downloaded whole: its directory and three members are read by
+#   HTTP range requests (NPDES_PERM_COMPONENTS.csv, ICIS_PERMITS.csv, ICIS_FACILITIES.csv), each member's check sum
+#   verified. A run is 7 requests and about 180 MB (measured 2026-12-22: 299 seconds on a home connection).
+# Field meanings and codes: EPA's "ICIS-NPDES Download Summary and Data Element Dictionary" (the homepage above, "Last
+#   updated on June 11, 2026", read 2026-12-22). The download holds every permit whose current version has a status
+#   code, so it is not a list of current permits alone.
+# Selection: COMPONENT_TYPE_CODE CAF (COMPONENT_TYPE_DESC "CAFO") in NPDES_PERM_COMPONENTS.csv. One record per permit
+#   number (NPDES_ID). Master general permits (NGP "NPDES Master General Permit", SNN "State Issued Master General
+#   Permit (Non-NPDES)") are the permits others are covered under: left out, counted.
+# The current version: VERSION_NMBR 0 (the dictionary: "A '0' indicates the most recent or current permit version").
+#   Its status and type decide the record; earlier versions are not kept.
+# Status table (PERMIT_STATUS_CODE, in the dictionary's words): EFF Effective and ADC Administratively Continued -> in
+#   force; EXP Expired, NON Not Needed, PND Pending, RET Retired, TRM Terminated -> not in force; a blank code -> not
+#   stated, with no words, whatever the permit's type (never counted as not in force). Any other code stops the read.
+# Permit type (PERMIT_TYPE_CODE) in the dictionary's words: NPD NPDES Individual Permit, GPC General Permit Covered
+#   Facility, SIN Individual State Issued Permit (Non-NPDES), IIU Individual IU Permit (Non-NPDES), APR Associated
+#   Permit Record, UFT Unpermitted Facility; NGP and SNN as above. Any other code stops the read. Only NPD and GPC (an
+#   NPDES permit or coverage under one) are read as operations; a row of any other type is left out, counted by its
+#   type.
+# Measured 2026-12-22 (archive of 2026-12-20): 6,741 CAF permit numbers; 59 master general permits left out. The
+#   counts of operations, in force, not in force, with no status code, with a point and of states are to be measured
+#   at the next read, now that permits whose type is not an NPDES permit are left out (they were counted among the
+#   operations on 2026-12-22).
+# Name: FACILITY_NAME ("the name of the facility"); else the current version's PERMIT_NAME ("the name of the facility
+#   having the [NPDES] permit"). The file has no owner or permittee name column among the three members read.
+# Address: LOCATION_ADDRESS ("The street address of the facility") and CITY ("the city in which the facility is
+#   located"), the facility's location. "UNKNOWN", "TBD", "N/A" and like placeholders are no address. A post office
+#   box or route box is never kept as the place: address and city left out (163 on 2026-12-22, before permits of
+#   other types were left out; to be measured at the next read).
+# Point: GEOCODE_LATITUDE and GEOCODE_LONGITUDE ("The latitude [longitude] of the facility or permit holder as
+#   maintained in ICIS-NPDES"): EPA's facility point, which can be a mailing address. A point outside its state's box
+#   is kept and noted (24 on 2026-12-22, 14 of them in Oklahoma, before permits of
+#   other types were left out; to be measured at the next read).
+# County: COUNTY_CODE, the state's letters and the county's FIPS digits ("NY001"); no county name in the file. Kept as
+#   an id (county_code).
+# Dates: the current version's original issue, issue, effective, expiration, retirement and termination dates, written
+#   year-month-day from the file's MM/DD/YYYY.
+# Receiving water: STATE_WATER_BODY_NAME ("The state's name for the water body into which the effluent is
+#   discharged"), as written (1,762 of 6,682 on 2026-12-22, before permits of other types
+#   were left out; to be measured at the next read).
+# Record link: none (ECHO's facility report is built by script). Ids kept: the permit number, the Facility Registry
+#   Service number (FACILITY_UIN), the master general permit number, the county code.
+# Left out of every record: the download's other members (inspections, violations, enforcement, data groups, NAICS,
+#   SIC, feature coordinates) are never read; of the three read, ICIS_FACILITY_INTEREST_ID, FACILITY_TYPE_CODE (the
+#   ownership type), SUPPLEMENTAL_ADDRESS_TEXT, ZIP, IMPAIRED_WATERS, the flow numbers and flags, the issuing agency
+#   and its type, the state water body code, the HUC-12 names and the earlier permit versions (module docstring).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "U.S. government work (public domain)"
+attribution: "U.S. Environmental Protection Agency"
+# listed_as: the agency's own term for an entry of the list: EPA names the component for concentrated animal feeding
+#   operations (40 CFR 122.23).
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
+access: ["csv"]
+access_detail: "Public ZIP archive of CSV files on EPA's ECHO download page, no login; read by HTTP range requests."
+machine_readable: true
+legal_basis: "Clean Water Act section 402; 40 CFR 122.23 (concentrated animal feeding operations) and 122.28 (general permits)"
+checked: "2026-12-22"

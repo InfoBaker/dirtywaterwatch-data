@@ -58,14 +58,26 @@ def invented(key, name="Example Hollow Farm", status="in_force", lat=42.01234, l
     return operation("ia-dnr-afo", key, "IA", **fields)
 
 
-def write_state(state_dir: Path, sources: dict, read_at=AT, run=None, probed_at=None) -> None:
-    """sources: {source_id: (state, records, source_updated)}: a whole generation as the readers write it."""
+def reader_version(sid: str) -> int:
+    """The version the source's reader writes today (1 for a source with no reader here)."""
+    import importlib
+    for name in base.READERS:
+        mod = importlib.import_module(f"operations.{name}")
+        if mod.SOURCE_ID == sid:
+            return mod.VERSION
+    return 1
+
+
+def write_state(state_dir: Path, sources: dict, read_at=AT, run=None, probed_at=None, versions=None) -> None:
+    """sources: {source_id: (state, records, source_updated)}: a whole generation as the readers write it, each saved
+    read at its reader's present version unless `versions` {source_id: version} says otherwise."""
     state_dir.mkdir(parents=True, exist_ok=True)
     index = {}
     for sid, (st, records, upd) in sources.items():
         records = sorted(records, key=lambda r: r["operation_id"])
         doc = {"source_id": sid, "read_at": read_at, "count": len(records), "stated_count": len(records),
-               "rows_read": len(records), "source_updated": upd, "version": 1, "dropped": {}, "notes": {},
+               "rows_read": len(records), "source_updated": upd,
+               "version": (versions or {}).get(sid, reader_version(sid)), "dropped": {}, "notes": {},
                "operations": records}
         (state_dir / f"{sid}.json").write_text(json.dumps(doc))
         index[sid] = {"source_id": sid, "state": st,
@@ -297,14 +309,24 @@ def test_cells_are_half_open_half_degree_boxes_named_by_the_signed_south_west_co
     assert OPS.cell(lat, lon) == want
 
 
-def test_a_point_outside_the_states_box_keeps_its_own_cell_and_stays_out_of_the_box(tmp_path):
+def test_a_point_outside_the_states_box_is_listed_with_its_point_and_cell_and_is_not_drawn(tmp_path):
     inside = invented("99961", lat=41.75, lon=-93.25)
     outside = invented("99962", lat=41.2, lon=-97.4)           # west of Iowa's box
-    assert outside["point_outside_box"] is True
-    result, out = run(tmp_path, ia_only(inside, outside), rules=IA_LIVE)
+    sign_lost = invented("99966", lat=42.1, lon=93.5)           # the longitude without its minus sign
+    corner = invented("99967", lat=90.0, lon=180.0)             # a placeholder point
+    for r in (outside, sign_lost, corner):
+        assert r["point_outside_box"] is True
+    result, out = run(tmp_path, ia_only(inside, outside, sign_lost, corner), rules=IA_LIVE)
     ops = ops_of(out)
-    assert ops["99962"]["detail_cell"] == "n41.0_w097.5" and ops["99962"]["drawn"] is True
-    assert read(out, "index.json")["IA"]["box"] == [-93.25, 41.75, -93.25, 41.75]
+    assert ops["99962"]["detail_cell"] == "n41.0_w097.5" and ops["99962"]["drawn"] is False
+    for key, (lat, lon) in (("99962", (41.2, -97.4)), ("99966", (42.1, 93.5)), ("99967", (90.0, 180.0))):
+        o = ops[key]                                             # listed, in the download, point as given, marked
+        assert (o["lat"], o["lon"], o["point_outside_box"], o["drawn"]) == (lat, lon, True, False)
+    assert ops["99961"]["drawn"] is True
+    index = read(out, "index.json")["IA"]
+    assert (index["count_drawn"], index["count_listed"]) == (1, 4)
+    assert index["box"] == [-93.25, 41.75, -93.25, 41.75]
+    assert result["counts"]["IA"]["count_drawn"] == 1
 
 
 def test_a_saved_read_from_before_a_box_change_exports_with_the_mark_set_from_the_present_box(tmp_path):
@@ -668,7 +690,7 @@ def test_a_source_of_a_state_that_is_not_live_is_never_read(tmp_path, monkeypatc
     write_state(state, fixture_records())
     seen = []
     real = OPS.read_source
-    monkeypatch.setattr(OPS, "read_source", lambda d, sid, e: seen.append(sid) or real(d, sid, e))
+    monkeypatch.setattr(OPS, "read_source", lambda d, sid, e, older=None: seen.append(sid) or real(d, sid, e, older))
     result, out = run(tmp_path, state_dir=state, rules=IA_LIVE)
     assert seen == ["ia-dnr-afo"] and result["failures"] == []
 
@@ -744,9 +766,10 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
         assert OPS.no_status_kind(row, sid) == ("current" if sid in current else "no_status" if sid in no_status
                                                 else None)
         assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
-    # New York's and Indiana's layers and North Carolina's list have no status column, and no agency says its list
-    # holds current permits only; Washington's layer says it holds every active dairy
-    assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo"}
+    # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
+    # and no agency says its list holds current permits only; Washington's layer says it holds every active dairy
+    assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
+                                                             "ms-mdeq-afo"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -760,6 +783,7 @@ def test_is_drawn_for_the_three_kinds_of_source():
     assert is_drawn(rec, {"ia-dnr-afo"}, set(), {"ia-dnr-afo"}) is False           # not mapped
     assert is_drawn({**rec, "lat": None}, set(), set(), {"ia-dnr-afo"}) is False   # no point
     assert is_drawn(rec, set(), set(), {"other-list"}) is False                    # another source's flag
+    assert is_drawn({**rec, "point_outside_box": True}, set(), set(), {"ia-dnr-afo"}) is False  # outside the box
     for status, drawn in (("in_force", True), ("not_in_force", False)):
         assert is_drawn({**rec, "norm": {"status": status}}, set(), set(), {"ia-dnr-afo"}) is drawn
 
@@ -833,9 +857,9 @@ def test_new_york_and_indiana_fixtures_are_drawn_from_their_source_files(tmp_pat
         payload = read(out, f"{st}.json")
         assert payload["sources"][0]["gives_no_status"] is True
         drawn = [o for o in payload["operations"] if o["drawn"]]
-        assert len(drawn) == sum(1 for r in recs if r["lat"] is not None) > 0
+        assert len(drawn) == sum(1 for r in recs if r["lat"] is not None and not r.get("point_outside_box")) > 0
         assert read(out, "index.json")[st.upper()]["count_not_in_force"] == 0
-    assert result["counts"]["IN"]["count_drawn"] == 8 and result["counts"]["NY"]["count_drawn"] == 4
+    assert result["counts"]["IN"]["count_drawn"] == 7 and result["counts"]["NY"]["count_drawn"] == 3
 
 
 @pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False)])
@@ -1147,8 +1171,260 @@ def test_the_third_lists_fixtures_export_with_their_eight_states_live(tmp_path):
         assert index[st]["count_drawn"] == sum(1 for o in payload["operations"] if o["drawn"])
         assert index[st]["count_drawn"] > 0 and index[st]["box"] is not None
         assert {o["operation_id"] for o in payload["operations"]} == {r["operation_id"] for r in recs}
-    # North Carolina's list gives no status: each operation with a point is drawn; Washington's holds current
-    # dairies only: each one with a point is drawn
+    # North Carolina's list gives no status: each operation with a point inside the state's box is drawn;
+    # Washington's holds current dairies only: each one with a point inside the box is drawn
     for st in ("NC", "WA"):
         ops = read(out, f"{st.lower()}.json")["operations"]
-        assert [o["drawn"] for o in ops] == [o["lat"] is not None for o in ops]
+        assert [o["drawn"] for o in ops] == [o["lat"] is not None and not o.get("point_outside_box") for o in ops]
+
+
+# ------------------------------------------------------------------ a national source: EPA's permit file
+
+EPA_ID = "us-epa-icis-cafo"
+EPA_REGISTRY = {**REGISTRY, EPA_ID: {"attribution": "Example Federal Agency", "name": "Example national list"}}
+
+
+def epa_records():
+    """The EPA reader's own fixture records (invented), of CO, DE, FL, KS, NE, NY, OK, PR, TX, VA and WY."""
+    import test_operations_epa as E
+    return list(E.build()[0].values())
+
+
+def epa_run(tmp_path, live, rows, extra=None):
+    sources = {EPA_ID: ("US", epa_records(), None), **(extra or {})}
+    write_state(tmp_path / "state", sources)
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=tmp_path / "state", rules={"operations": {"live_states": live}},
+                        registry=EPA_REGISTRY, now=NOW, operation_rows=rows)
+    return result, out
+
+
+def test_a_national_source_is_split_by_each_records_state_where_the_row_names_it(tmp_path):
+    rows = {"KS": {"state": "KS", "sources": [EPA_ID]}, "CO": {"state": "CO", "sources": [EPA_ID]},
+            "PR": {"state": "PR", "sources": [EPA_ID]}, "WY": {"state": "WY", "sources": []}}
+    result, out = epa_run(tmp_path, ["KS", "CO", "PR", "WY"], rows)
+    by_state = {}
+    for r in epa_records():
+        by_state.setdefault(r["state"], []).append(r["operation_id"])
+    for st in ("KS", "CO", "PR"):
+        payload = read(out, f"{st.lower()}.json")
+        assert [o["operation_id"] for o in payload["operations"]] == sorted(by_state[st])
+        assert all(o["state"] == st and o["source_id"] == EPA_ID for o in payload["operations"])
+        assert [s["source_id"] for s in payload["sources"]] == [EPA_ID]
+        assert payload["count"] == len(by_state[st]) == read(out, "index.json")[st]["count_listed"]
+    # Kansas' permit is in force with a point: drawn; Colorado's is not in force; Puerto Rico's in force with a point
+    assert read(out, "index.json")["KS"]["count_drawn"] == 1 and read(out, "index.json")["CO"]["count_drawn"] == 0
+    assert read(out, "index.json")["CO"]["count_not_in_force"] == 1 and read(out, "index.json")["PR"]["count_drawn"] == 1
+    # a row that does not name the source: none of the file's records, and no source line
+    wy = read(out, "wy.json")
+    assert wy["operations"] == [] and wy["sources"] == [] and by_state["WY"]
+    assert result["failures"] == []
+
+
+def test_an_epa_record_of_a_state_with_its_own_list_read_is_never_exported(tmp_path):
+    """Nebraska has a reader of its own list: EPA's Nebraska record is never written, even where the row names EPA."""
+    ne = operation("ne-dwee-lwc", "99001", "NE", name_as_written="Example Prairie Farm", lat=41.4, lon=-99.1,
+                   point_basis="not_stated", status_as_written="Active", read_at=AT,
+                   norm={"family": "cattle", "status": "in_force", "class_as_listed": None})
+    rows = {"NE": {"state": "NE", "sources": ["ne-dwee-lwc", EPA_ID]}, "KS": {"state": "KS", "sources": [EPA_ID]}}
+    assert any(r["state"] == "NE" for r in epa_records())
+    result, out = epa_run(tmp_path, ["NE", "KS"], rows, {"ne-dwee-lwc": ("NE", [ne], None)})
+    payload = read(out, "ne.json")
+    assert [o["operation_id"] for o in payload["operations"]] == ["ne-dwee-lwc:99001"]
+    assert [s["source_id"] for s in payload["sources"]] == ["ne-dwee-lwc"]
+    assert EPA_ID not in json.dumps(read(out, "index.json")["NE"])
+    # with the state's own list missing from the readers' state, its reader still decides: EPA's record stays out
+    result, out = epa_run(tmp_path / "again", ["NE"], rows)
+    assert read(out, "ne.json")["operations"] == [] and result["failures"] == [("ne-dwee-lwc", "state_missing")]
+
+
+def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path, monkeypatch):
+    seen = []
+    real = OPS.read_source
+    monkeypatch.setattr(OPS, "read_source", lambda d, sid, e, older=None: seen.append(sid) or real(d, sid, e, older))
+    epa_run(tmp_path, ["WY"], {"WY": {"state": "WY", "sources": []}})
+    assert EPA_ID not in seen
+    epa_run(tmp_path / "again", ["WY"], {"WY": {"state": "WY", "sources": [EPA_ID]}})
+    assert seen.count(EPA_ID) == 1
+
+
+def test_the_repository_rows_never_name_epas_file_for_a_state_with_a_reader_of_its_own():
+    from export.coverage import load_operation_sources
+    rows = load_operation_sources()
+    sources_of = OPS.known_sources({})
+    own = {st for st in sources_of.values() if st != OPS.NATIONAL}
+    named = {st for st, r in rows.items() if EPA_ID in r.get("sources", [])}
+    assert named and not named & own
+    for st in own:
+        assert OPS.national_sources_of(st, sources_of, rows) == []
+    for st in named:
+        assert OPS.national_sources_of(st, sources_of, rows) == [EPA_ID]
+
+
+# ------------------------------------------------------------------ EPA's saved read missing, held, failed or stale
+
+EPA_ROWS = {"KS": {"state": "KS", "sources": [EPA_ID]}, "CO": {"state": "CO", "sources": [EPA_ID]},
+            "IA": {"state": "IA", "sources": ["ia-dnr-afo"]}}
+EPA_LIVE = ["CO", "IA", "KS"]
+
+
+def epa_state(tmp_path):
+    """EPA's read and Iowa's own list, whole, as the readers write them; returns the state folder."""
+    ia = fixture_records()["ia-dnr-afo"]
+    write_state(tmp_path / "state", {EPA_ID: ("US", epa_records(), None), "ia-dnr-afo": ia})
+    return tmp_path / "state"
+
+
+def epa_export(tmp_path, state, now=NOW):
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": EPA_LIVE}}, registry=EPA_REGISTRY,
+                        now=now, operation_rows=EPA_ROWS)
+    return result, out
+
+
+def iowa_untouched(out, result):
+    ia = read(out, "ia.json")
+    assert ia["operations"] and [s["source_id"] for s in ia["sources"]] == ["ia-dnr-afo"]
+    assert ia["sources"][0]["failure"] is None and ia["sources"][0]["mapped"] is True
+    assert result["counts"]["IA"]["count_listed"] == len(ia["operations"])
+    for name in ("ia.json", "ks.json", "co.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+@pytest.mark.parametrize("how", ["no_entry", "no_file", "unreadable_file", "bad_record_state", "no_state_record"])
+def test_epas_read_missing_or_broken_never_stops_the_export_and_the_log_names_it(tmp_path, how):
+    state = epa_state(tmp_path)
+    index = json.loads((state / "index.json").read_text())
+    if how == "no_entry":
+        del index[EPA_ID]
+        (state / "index.json").write_text(json.dumps(index))
+        (state / f"{EPA_ID}.json").unlink()
+    elif how == "no_file":
+        (state / f"{EPA_ID}.json").unlink()
+    elif how == "unreadable_file":
+        (state / f"{EPA_ID}.json").write_text("{not json")
+    else:
+        doc = json.loads((state / f"{EPA_ID}.json").read_text())
+        if how == "bad_record_state":
+            doc["operations"][0]["state"] = "Kansas"
+        else:
+            del doc["operations"][0]["state"]
+        (state / f"{EPA_ID}.json").write_text(json.dumps(doc))
+    result, out = epa_export(tmp_path, state)
+    iowa_untouched(out, result)
+    word = {"no_entry": "state_missing", "no_file": "state_missing", "unreadable_file": "state_unreadable"}.get(
+        how, "record_check")
+    for st in ("KS", "CO"):
+        payload = read(out, f"{st.lower()}.json")
+        assert payload["operations"] == [] and payload["count"] == 0
+        assert [(s["source_id"], s["failure"]["kind"], s["read_at"]) for s in payload["sources"]] == [
+            (EPA_ID, word, None)]
+    line = OPS.summary(result)
+    assert f"failures {EPA_ID} {word}" in line
+    assert f"written without the records of {EPA_ID} in CO, {EPA_ID} in KS" in line
+
+
+def test_epas_held_read_lists_the_last_good_read_never_the_held_one_and_the_log_names_it(tmp_path):
+    state = epa_state(tmp_path)
+    index = json.loads((state / "index.json").read_text())
+    index[EPA_ID]["held"] = {"read_at": "2026-12-29T07:41:00Z", "count": 1}
+    (state / "index.json").write_text(json.dumps(index))
+    result, out = epa_export(tmp_path, state, now=datetime(2026, 12, 29, 9, 0, tzinfo=UTC))
+    iowa_untouched(out, result)
+    ks = read(out, "ks.json")
+    assert [o["operation_id"] for o in ks["operations"]] == sorted(
+        r["operation_id"] for r in epa_records() if r["state"] == "KS")
+    assert ks["sources"][0]["held"] == {"read_at": "2026-12-29T07:41:00Z"}
+    assert ks["sources"][0]["read_at"] == AT                       # the last good read, not the held one
+    assert f"held, last good read listed {EPA_ID}" in OPS.summary(result)
+
+
+def test_epas_failed_read_keeps_its_last_good_read_and_the_log_names_the_failure(tmp_path):
+    state = epa_state(tmp_path)
+    index = json.loads((state / "index.json").read_text())
+    index[EPA_ID]["failure"] = {"at": "2026-12-29T07:41:00Z", "kind": "refused"}
+    (state / "index.json").write_text(json.dumps(index))
+    result, out = epa_export(tmp_path, state, now=datetime(2026, 12, 29, 9, 0, tzinfo=UTC))
+    iowa_untouched(out, result)
+    ks = read(out, "ks.json")
+    assert ks["operations"] and ks["sources"][0]["failure"] == {"at": "2026-12-29T07:41:00Z", "kind": "refused"}
+    assert f"failures {EPA_ID} refused" in OPS.summary(result)
+
+
+def test_epas_stale_read_is_listed_and_never_drawn_and_the_log_names_it(tmp_path):
+    state = epa_state(tmp_path)
+    later = datetime(2027, 4, 1, 9, 0, tzinfo=UTC)                 # more than 90 days after the last read
+    result, out = epa_export(tmp_path, state, now=later)
+    ks = read(out, "ks.json")
+    assert ks["operations"] and not any(o["drawn"] for o in ks["operations"])
+    assert (ks["sources"][0]["mapped"], ks["sources"][0]["mapped_reason"]) == (False, "unread_90_days")
+    assert read(out, "index.json")["KS"]["count_drawn"] == 0 and read(out, "index.json")["KS"]["box"] is None
+    for name in ("ia.json", "ks.json", "co.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+    line = OPS.summary(result)
+    assert "listed, not drawn " in line and f"{EPA_ID} unread_90_days" in line.split("listed, not drawn ")[1]
+
+
+def test_a_request_to_remove_an_epa_record_of_one_state_leaves_the_other_states_records(tmp_path):
+    state = epa_state(tmp_path)
+    ks_ids = sorted(r["operation_id"] for r in epa_records() if r["state"] == "KS")
+    co_ids = sorted(r["operation_id"] for r in epa_records() if r["state"] == "CO")
+    assert ks_ids and co_ids
+    policy = RemovalList([{"id": "epa-1", "added": "2026-12-22", "kind": "record", "match": ks_ids[0]}])
+    for p in sorted(state.iterdir()):
+        policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        result, out = epa_export(tmp_path, state)
+    finally:
+        ACTIVE.reset(token)
+    assert ks_ids[0] not in json.dumps(read(out, "ks.json")) and ks_ids[0] not in OPS.summary(result)
+    assert [o["operation_id"] for o in read(out, "ks.json")["operations"]] == ks_ids[1:]
+    assert [o["operation_id"] for o in read(out, "co.json")["operations"]] == co_ids
+    assert read(out, "index.json")["KS"]["count_listed"] == len(ks_ids) - 1
+    iowa_untouched(out, result)
+
+
+# ------------------------------------------------------------------ a saved read made by an older reader
+
+def test_the_lowest_saved_read_versions_that_may_be_exported():
+    from operations import mo_dnr_afo as MO, us_epa_icis_cafo as EPA
+    assert OPS.MIN_SAVED_VERSION == {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
+    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == OPS.MIN_SAVED_VERSION[EPA_ID]
+
+
+@pytest.mark.parametrize("version,exported", [(1, False), (2, True)])
+def test_a_missouri_read_saved_by_an_older_reader_is_a_missing_read_and_the_other_states_export(tmp_path, version,
+                                                                                               exported):
+    import test_operations_third_a as A
+    mo = list(A.mo()[0].values())
+    sources = {"mo-dnr-afo": ("MO", mo, None), "ia-dnr-afo": ("IA", [invented("99961")], None)}
+    state = tmp_path / "state"
+    write_state(state, sources, versions={"mo-dnr-afo": version})
+    result, out = run(tmp_path, rules={"operations": {"live_states": ["IA", "MO"]}}, registry=None, state_dir=state)
+    assert set(ops_of(out, "ia")) == {"99961"}                       # the other state is written whole
+    payload = read(out, "mo.json")
+    src = payload["sources"][0]
+    assert src["source_id"] == "mo-dnr-afo"
+    line = OPS.summary(result)
+    if exported:
+        assert len(payload["operations"]) == len(mo) > 0 and src["read_at"] == AT and src["failure"] is None
+        assert result["older_reads"] == [] and OPS.OLDER_READ not in line
+    else:
+        assert payload["operations"] == [] and payload["count"] == 0
+        assert src["read_at"] is None and src["failure"]["kind"] == "state_missing"
+        assert src["mapped_reason"] == "not_available"
+        assert result["older_reads"] == ["mo-dnr-afo"]
+        assert f"{OPS.OLDER_READ}: mo-dnr-afo" in line and ("MO", "mo-dnr-afo") in result["without_records"]
+
+
+@pytest.mark.parametrize("version,exported", [(2, False), (3, True)])
+def test_an_epa_read_saved_before_the_federal_permit_rule_is_not_exported(tmp_path, version, exported):
+    sources = {EPA_ID: ("US", epa_records(), None)}
+    write_state(tmp_path / "state", sources, versions={EPA_ID: version})
+    result = OPS.export(tmp_path / "out", state_dir=tmp_path / "state",
+                        rules={"operations": {"live_states": ["KS"]}}, registry=EPA_REGISTRY, now=NOW,
+                        operation_rows={"KS": {"state": "KS", "sources": [EPA_ID]}})
+    ks = read(tmp_path / "out", "ks.json")
+    assert bool(ks["operations"]) is exported
+    assert result["older_reads"] == ([] if exported else [EPA_ID])

@@ -1,11 +1,13 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "mo-dnr-afo"
-name: "Missouri DNR NPDES Animal Feeding Operations"
+# name: DNR's title of the layer, "Concentrated Animal Feeding Operations" (LAYER?f=json, read 2026-12-22); the layer
+#   holds NPDES and state no-discharge permits alike (the permit kind below), so "NPDES" is not part of the name.
+name: "Missouri DNR Concentrated Animal Feeding Operations"
 url: "https://gis.dnr.mo.gov/host/rest/services/waste/NPDES_AnimalFeedingOperations/MapServer/0"
 homepage: "https://info.mo.gov/dnr/DNR_GIS/metadata/WASTE.NPDES_AFO.xml"
 kind: "arcgis"
 level: "state"
-description: "The Missouri Department of Natural Resources keeps a map layer of the permitted features of animal feeding operations with federal or state operating permits, such as land application sites and outfalls. Each permit is shown at its primary feature, with the facility's name, county, permit number, type and status, permit dates, size class, the receiving stream and the animals counted at that feature. A permit is listed as Effective or Expired. The layer does not record releases. The department updates it as needed."
+description: "The Missouri Department of Natural Resources keeps a map layer of the permitted features of animal feeding operations with federal or state operating permits, such as land application sites and outfalls. Each permit is shown at its primary feature, with the facility's name, county, permit number, type and status, permit dates, size class, the receiving stream and the animals counted at each of the permit's features. A permit is listed as Effective or Expired. The layer does not record releases. The department updates it as needed."
 # Read by pipeline/operations/mo_dnr_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
 #   site reads it yet. The layer gives no data date (a MapServer with no editing information), so it is read whole
 #   each week. DNR's metadata (the homepage above, dated 2026-02-09, read 2026-12-22) defines every field and gives
@@ -22,21 +24,52 @@ description: "The Missouri Department of Natural Resources keeps a map layer of 
 #   longitude column). Point basis from REFPTTEXT ("Description of the place for which coordinates were established"):
 #   "Outfall Pipe" and "Wastewater Lagoon" feature, "Center of Operations" and "Center of Facility or Site" site; the
 #   methods DNR's metadata names (HCOLLTEXT: GPS in two modes, interpolation from a map or a photograph) keep that
-#   basis; a word outside these tables is not stated, kept and counted.
+#   basis; a word outside these tables is not stated, kept and counted. REFPTTEXT says where the coordinates were
+#   set, not what the feature is: where it makes the point the permitted feature, the point's word is the feature's
+#   type, PF_TYPE ("Type of permitted feature"; the field's values over all 1,421 rows, groupBy read 2026-12-22: Land
+#   Application Site, Other, Outfall, Receiving Water Monitoring, Storm Water Outfall). A type outside these is not
+#   stated, kept and counted. The download keeps both words with DNR's field aliases: "Place Coordinates Were
+#   Established: Outfall Pipe; Method Used to Determine Coordinates: Interpolation from map".
 # Name and address: FAC_NAME ("Name of the facility"). FAC_ADD1 is "Main address for the facility" and FAC_CITY "City
 #   for the facility mailing address": the metadata does not say the address is the facility's location, so neither
 #   is kept. FAC_COUNTY ("County where the facility is located") is kept.
-# Animals: the primary feature's head columns above zero, labelled "Total number of animals for the permitted
+# Animals: the head columns above zero of every feature of the permit, the primary feature's first and then the
+#   others in the order of DNR's feature number (P_FEAT_ID, "Alphanumeric identifier for the permitted feature"),
+#   each labelled "Total number of animals for the permitted
 #   feature" (DNR's aliases), each kind in DNR's metadata words: BEEF -> "Beef cattle, feeder cows or cow-calf pairs";
 #   DAIRY -> "Mature dairy cows"; BROILERS -> "Broilers, pullets or turkey poults on dry litter"; LAYERS -> "Laying
 #   hens or broilers on a wet system"; PULLETS -> "Pullets"; TURKEYS -> "Turkeys in the growout phase"; SW_OVR_55 ->
 #   "Swine over 55 pounds"; SW_UND_55 -> "Swine under 55 pounds"; GOAT -> "Sheep, lambs or goats"; HORSE -> "Horses".
-#   A permit's other features may repeat or split these numbers; no total is made.
-# Codes in words: P_TYPE (GPCF "NPDES General Permit Covered Facility (GPCF)", SITE "NPDES Site Specific") from DNR's
-#   metadata; AFOCLASS ("Class IA", "Class IB", "Class IC") is kept as written.
+#   A pair of kind and count that an earlier feature already gave is said once (a permit whose features each repeat
+#   one herd shows it once); nothing is added up, and two counts of one kind on two features are both listed.
+# Permit kind: from P_TYPE and the permit number's series together; read 2026-12-22, the 527 permits are GPCF on
+#   MOGS1.... numbers 482, GPCF on MOG0.... numbers 26 and SITE on MO0...... numbers 19.
+#   - GPCF, MOG0: "NPDES General Permit Covered Facility (GPCF)", DNR's metadata for the code (homepage above). DNR's
+#     master general permit MO-G010000 "provides coverage under the National Pollutant Discharge Elimination System
+#     (NPDES) regulations" (https://dnrservices.mo.gov/env/wpp/permits/issued/docs/G010000.pdf, page 3, read
+#     2026-12-22; the 2023 edition's coverage documents say the same, e.g. docs/G010903.pdf, read 2026-12-22).
+#   - GPCF, MOGS1: "General Operating Permit, State No-Discharge Concentrated Animal Feeding Operation (CAFO)": the
+#     permit's title on its first page ("General Operating Permit") and DNR's heading for permit MO-GS10000 ("State
+#     No-Discharge Concentrated Animal Feeding Operation (CAFO)",
+#     https://dnr.mo.gov/water/business-industry-other-entities/permits-certification-engineering-fees/wastewater/
+#     state-no-discharge-concentrated-animal-feeding-operation-cafo-mo-gs10000,
+#     effective 2023-02-14, expires 2028-02-13, read 2026-12-22; the same words describe the facility on page 1 of
+#     https://dnrservices.mo.gov/env/wpp/permits/issued/docs/GS10000.pdf, read 2026-12-22). Its coverage is under the
+#     Missouri Clean Water Law: the master permit is for CAFOs that "do not seek coverage under a National Pollution
+#     Discharge Elimination System (NPDES) permit" (GS10000.pdf, page 3), and the 2023 edition's coverage documents
+#     say a CAFO with two discharges of one cause "would be required to seek coverage under a NPDES permit"
+#     (e.g. docs/GS10640.pdf, read 2026-12-22). DNR's metadata gloss of GPCF, which names NPDES, is not used here.
+#   - SITE, MO0: "NPDES Site Specific", DNR's metadata for the code; DNR's issued site-specific permits are in
+#     compliance with the Missouri Clean Water Law "and the Federal Water Pollution Control Act" and authorized under
+#     "the National Pollutant Discharge Elimination System" (docs/0107026.pdf and docs/0116866.pdf, page 1, read
+#     2026-12-22).
+#   Any other pair keeps the code as the list writes it (never the word NPDES) and is counted. The NPDES permit
+#   number in link_ids (MO0123456 and MOG012345 forms) agrees with the table.
+# Codes in words: AFOCLASS ("Class IA", "Class IB", "Class IC") is kept as written.
 # Left out of every record: the owner's and the continuing authority's names and addresses, the facility's telephone
-#   number, street address, mailing city and ZIP code, the non-primary features, and the storage, manure, acreage,
-#   flow, watershed, district, survey, UTM, accuracy and industry code columns (module docstring).
+#   number, street address, mailing city and ZIP code, the non-primary features' points and fields other than their
+#   head counts, and the storage, manure, acreage, flow, watershed, district, survey, UTM, accuracy and industry code
+#   columns (module docstring).
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
 cadence: "weekly"
 license: "For public use (DNR's metadata)"

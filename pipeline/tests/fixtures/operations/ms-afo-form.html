@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Example search form</title></head>
+<body>
+<form method="post" action="./epd-active-permits-and-coverages.aspx" id="form1">
+<div class="aspNetHidden">
+<input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" id="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="/wEPDwUKExampleViewState00000000000000000000" />
+</div>
+<div class="aspNetHidden">
+<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="00000000" />
+<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="/wEdAAExampleEventValidation0000000000" />
+</div>
+<table id="uxSearchTable" class="searchbox" cellspacing="0" border="0" style="border-collapse:collapse;">
+<tr><td>Name:</td><td><input name="uxName" type="text" id="uxName" /></td></tr>
+<tr><td>City:</td><td><select name="uxCity$uxCity" id="uxCity_uxCity">
+<option value="$$$">ALL</option>
+<option value="Exampleton">Exampleton</option>
+</select></td></tr>
+<tr><td>Permit Type:</td><td><select name="uxPermitType" id="uxPermitType">
+<option value="">ALL</option>
+<option value="General Permit - CAFO">General Permit - CAFO</option>
+<option value="General Permit - Construction">General Permit - Construction</option>
+<option value="General Permit - Dairy CAFO">General Permit - Dairy CAFO</option>
+<option value="General Permit - Dry Litter Poultry AFO">General Permit - Dry Litter Poultry AFO</option>
+<option value="General Permit - Poultry AFO">General Permit - Poultry AFO</option>
+<option value="General Permit - Poultry CAFO">General Permit - Poultry CAFO</option>
+<option value="General Permit - Swine CAFO">General Permit - Swine CAFO</option>
+</select></td></tr>
+<tr><td>Sort By:</td><td><select name="uxSort" id="uxSort">
+<option value="PNUMBER">Permit Number</option>
+<option value="PTYPE">Permit Type</option>
+</select></td></tr>
+</table>
+<input type="submit" name="uxSubmit" value="SEARCH" id="uxSubmit" class="btn" />
+<ul><li> This search will return a maximum of 5000 permits.</li></ul>
+</form>
+</body>
+</html>

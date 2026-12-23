@@ -1,0 +1,43 @@
+{
+ "name": "Animal Feeding Operations Inventory",
+ "type": "Feature Layer",
+ "description": "",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "BOWID",
+   "type": "esriFieldTypeString",
+   "alias": "BOWID"
+  },
+  {
+   "name": "Longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Longitude"
+  },
+  {
+   "name": "County",
+   "type": "esriFieldTypeString",
+   "alias": "County"
+  },
+  {
+   "name": "HUC12",
+   "type": "esriFieldTypeString",
+   "alias": "HUC12"
+  },
+  {
+   "name": "Species_Types",
+   "type": "esriFieldTypeString",
+   "alias": "Species/Types"
+  },
+  {
+   "name": "Latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Latitude"
+  }
+ ]
+}

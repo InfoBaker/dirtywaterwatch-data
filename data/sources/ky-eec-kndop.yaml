@@ -1,0 +1,60 @@
+id: "ky-eec-kndop"
+name: "Kentucky Energy and Environment Cabinet Issued Agriculture Approvals"
+url: "https://dep.gateway.ky.gov/eSearch.WebApi/api/IssuedApprovals/Search"
+homepage: "https://dep.gateway.ky.gov/eSearch/Approvals/Issued"
+kind: "api"
+level: "state"
+description: "The Kentucky Energy and Environment Cabinet's Department for Environmental Protection lists the approvals it has issued. For animal feeding operations these are Kentucky No Discharge Operational Permit agriculture approvals, new, renewed or modified, and agriculture construction approvals. Each entry gives the operation's name, its cabinet id, its municipality and county, the type of approval, the date issued and the approval's latest milestone, such as Approval Issued, Terminated or Authorization Inactivated, with its date. The list gives no map point, street address, animal count or end date. It does not record releases."
+# Read by pipeline/operations/ky_eec_kndop.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. One POST of the search for each approval type (KNDOP Agriculture New, KNDOP Agriculture Renewal,
+#   KNDOP Agriculture Mod, Agriculture Construction), every other field null; each answer is the whole list for that
+#   type. The service gives no data date and no count of its own, so it is read whole each week and the count is the
+#   answers' own rows.
+# Measured 2026-12-22: 374 + 1,626 + 6 + 306 = 2,312 approvals for 1,158 operations (Agency Interest Id). None has a
+#   point: each is listed, not mapped. A run is 4 requests and about 0.9 MB.
+# Column names: the Issued Approvals page's own (its script js/Approvals/IssuedApprovals.js, read 2026-12-22):
+#   Agency Interest Id, Agency Interest Name, Municipality, County, Program, Activity Type, Issued Date, Milestone,
+#   Milestone Date.
+# Status, from the approval in force: an operation's KNDOP approvals are versions of one coverage, and an earlier
+#   version keeps its own milestone ("Approval Issued") after a later one ends. The version in force is the latest
+#   KNDOP approval by Issued Date; approvals of one date are told apart by the greatest Activity Year, then Activity
+#   Number, each only where every tied approval gives it; tied approvals that still disagree on Milestone or
+#   Milestone Date withhold the operation (counted). Its Milestone maps: Approval Issued -> in force; Authorization Inactivated,
+#   Terminated, Permit Terminated, No Approval Required and Application Withdrawn -> not in force; any other word stops
+#   the read. Measured 2026-12-22: in force 959; Authorization Inactivated 50, Terminated 24, Permit Terminated 12, No
+#   Approval Required 2 (not in force 88). The list gives no end date for an approval.
+# Construction approvals: an operation with only Agriculture Construction approvals (111 on 2026-12-22) holds no
+#   operating coverage in the list, so its status is not stated; its approvals' milestones (Approval Issued,
+#   Construction Completed, No Approval Required, Terminated, Application Withdrawn) are kept on its approval lines.
+# Not declared a list of current approvals (lists_only_current): it holds terminated and inactivated approvals.
+# Name: the list's one name column, which the cabinet heads "Agency Interest Name".
+# Town: the column "Municipality". The list gives no street address, so none is kept.
+# Point: none. No point is taken from another source and none is made.
+# Animals: none in the list. Family: not stated.
+# Approvals: each is kept with its Activity Type, Milestone, Issued Date and Milestone Date (written YYYY-MM-DD); the
+#   list has no permit number column.
+# Record link: the cabinet's agency details page, agencydetails?agencyid=<Agency Interest Id>; five such pages opened
+#   2026-12-22 (9283, 9508, 10722, 99556, 189367) each showed that operation's id, name and county, served with the
+#   page, with no sign-in. A run never reads them.
+# Placeholders: a municipality or county that is only "Address Unknown", "Unknown", "TBD", "N/A", "NA", "Not
+#   Available" or "None" is left blank (none on 2026-12-22).
+# Left out of every record: Program ("Wastewater" on every row), ActivityCode ("APE" on every row), ActivityYear and
+#   ActivityNum (used only to order approvals issued the same day), DetailRows (the number of documents offered) and
+#   LastIssuedDays (a search field). The rows carry no owner, contact, mailing address, telephone number or e-mail
+#   address.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Kentucky Energy and Environment Cabinet"
+# listed_as: the agency's own term for an entry of the list: the cabinet's page lists "Issued Approvals".
+listed_as: "issued approval"
+enabled: true
+role: "permits"
+event_types: []
+states: ["KY"]
+access: ["api"]
+access_detail: "Public search service behind the cabinet's Issued Approvals page, no login; one answer an approval type, each the whole list."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-22"
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
