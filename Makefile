@@ -2,7 +2,10 @@
 #   make setup     create pipeline/.venv (requests, pyyaml, shapely, pytest)
 #   make ingest    run every feed module in pipeline/ingest/ (helpers marked "not a feed" and
 #                  INGEST_SKIP are left out), then the modules in INGEST_EXTRA (conditions); one
-#                  failing feed does not stop the others. New York: ny_beaches_habs, ny_sprtk,
+#                  failing feed does not stop the others. New York: ny_beaches_habs, ny_dec_spills_farm
+#                  (DEC's spill incidents on data.ny.gov whose material names manure or another livestock waste:
+#                  farm waste releases, one record per spill; the count and the rows once a day, 2 requests; event
+#                  ny-dec-spills-farm; state data/build/ny-dec-spills-farm-state.json), ny_sprtk,
 #                  ny_sprtk_history, ny_sprtk_web, nyc_dep_advisories (sorted order matters:
 #                  ny_sprtk_history and ny_sprtk_web dedupe against the ny_sprtk events file, so they
 #                  must run after ny_sprtk; ny_sprtk_history, the older workbook of 2013 to August 2021,

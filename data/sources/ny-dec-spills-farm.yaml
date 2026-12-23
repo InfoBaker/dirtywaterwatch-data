@@ -1,0 +1,42 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ny-dec-spills-farm"
+name: "New York DEC spill incidents that name manure or livestock waste"
+url: "https://data.ny.gov/resource/u44d-k5fk.json"
+homepage: "https://data.ny.gov/Energy-Environment/Spill-Incidents/u44d-k5fk"
+kind: "api"
+level: "state"
+# Read by ingest/ny_dec_spills_farm.py: the Department of Environmental Conservation's "Spill Incidents" dataset on
+#   data.ny.gov (u44d-k5fk; one row per material of a spill, 20 fields), the rows dated from 2000-01-01 whose
+#   material_name holds a spelling of manure, an animal or farm word, or a near miss that is counted (milk, whey, silage,
+#   lagoon): the service's count of rows and spills, then the rows (one answer). Fixed rules keep a material that names
+#   manure in any spelling, animal or livestock waste or feces, dairy waste or farm waste, and count the rest by reason.
+#   One record per spill_number.
+# DEC's words on the dataset (https://data.ny.gov/api/views/u44d-k5fk.json, read 2026-12-23): "Data is entered from
+#   each spill incident as reported. NYSDEC is unable to field check and verify all reported information"; "Posting
+#   Frequency: Daily"; "Spills are added to the data set typically within 72 hours of the date they are reported." The
+#   column waterbody: "Name of surface water body affected by the spill. Filled in when resource affected is surface
+#   water." A spill with waterbody filled is DEC's record that surface water is the resource affected; every other
+#   spill is a report to the state's spill hotline as entered (a complaint).
+# What the dataset holds: the spill and received dates (days only), the place as written, the material, the quantity
+#   and the amount recovered, DEC's source and cause, and the water affected. Who reported a spill, the caller's and
+#   DEC's remarks, the time of day and a point are in DEC's bulk archive (https://extapps.dec.ny.gov/fs/data/spills.zip,
+#   about 289 MB a day); DEC's spills database search
+#   (https://appfactory.dec.ny.gov/DERExternalSearch/SpillsSearch) shows the time of day and the resource affected.
+#   Neither is read here.
+# Measured 2026-12-23: 1,216 rows of 1,207 spills from 2000 (2000-01-11 to 2026-12-14); 707 records, 177 of them with
+#   waterbody filled (DEC's surface-water record) and 530 complaints; left out 500 spills (milk, whey and other dairy
+#   products 434, other animal materials 40, not farm waste 15, silage 6, feces of no livestock animal 4, manure named
+#   only as a smell 1). Records dated 2023 54, 2024 45, 2025 47, 2026 55.
+# Cost: 2 requests once a day (the count, a few bytes, and the rows, about 590 KB); none on the hours between.
+cadence: "the count and the rows once a day (2 requests)"
+license: "none stated (public records)"
+attribution: "New York State Department of Environmental Conservation"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["NY"]
+access: ["api", "json"]
+access_detail: "The New York State Department of Environmental Conservation posts its spill incidents on the state's open data site each day, with no sign-in. A spill appears there typically within 72 hours of its report. A record here is one spill whose material names manure or another livestock waste: the dates of the spill and of the report, the place, the material, the amount, and the water affected when DEC entered one. DEC states that it enters each spill as reported and is unable to field check and verify all reported information. A spill with a water entered is listed as DEC's record that surface water was affected; every other spill is listed as a complaint. Who reported a spill, the remarks, the time of day and the location's coordinates are in DEC's bulk spill archive."
+machine_readable: true
+legal_basis: "6 NYCRR 750-2.7 and GP-0-22-001 Part IV.B (a concentrated animal feeding operation reports a release to DEC's regional office within 24 hours)"
+checked: "2026-12-23"
