@@ -1,0 +1,43 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "wv-dep-cafo"
+name: "West Virginia DEP NPDES permits for concentrated animal feeding operations"
+url: "https://tagis.dep.wv.gov/arcgis/rest/services/WVDEP_enterprise/water_resources/MapServer/2"
+homepage: "https://tagis.dep.wv.gov/arcgis/rest/services/WVDEP_enterprise/water_resources/MapServer"
+kind: "arcgis"
+level: "state"
+description: "The West Virginia Department of Environmental Protection publishes a map layer of the water discharge permits it issues, among them permits for concentrated animal feeding operations. Each row is one permit with the facility's name, the permit number, the permit's latest action, such as Renewed, its issue and expiration dates, the receiving stream and a map point. The layer gives no animal types or counts and no address. It does not record releases."
+# Read by pipeline/operations/wv_dep_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The rows read are those whose subcategory (sub_desc) is CAFO. The layer gives no data date (a
+#   MapServer with no editing information), so it is read whole each week.
+# Measured 2026-12-22: the layer's count for sub_desc 'CAFO' 3 (of 87,269 rows); 3 operations, each with a point.
+#   A run is 3 requests and about 9 KB.
+# Status table (t_c_desc, the permit's latest action, every word the whole layer held on 2026-12-22):
+#   New, Renewed, Extended, Reinstated, Modified, Re-Activated after Release -> in force;
+#   Inactive (OWR), Permit Voided for Nonpayment of Fee -> not in force; blank -> not stated; any other word stops
+#   the read. The CAFO rows: Renewed 2, Permit Voided for Nonpayment of Fee 1. The layer holds voided permits, so it
+#   is not a list of current permits alone. statusflag is a one-letter code the layer does not define ("O" on every
+#   row of the layer); it is not kept.
+# Point: latitude and longitude as given; the layer does not say what the point marks (point basis not stated).
+# Dates: issuedate, expiredate, start_date and end_date are text "YYYY/MM/DD" in the layer, written YYYY-MM-DD under
+#   the column names in words; "NA" is no date.
+# Name: fac_name, the facility's name. The responsible party (resp_name, resp_id) is a separate column and is never
+#   asked for.
+# Left out of every record: resp_name and resp_id, statusflag, the sewage-plant and flow columns (sludge_ton,
+#   customers, dist_acres, des_flow_q, avg_flow_q, major_flag), huc and rs_code (codes the layer does not define),
+#   objectid. The layer has no animal, address, town or county column.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "West Virginia Department of Environmental Protection"
+# listed_as: the agency's own term for an entry of the list: the layer's permit subcategory, CAFO.
+listed_as: "concentrated animal feeding operation"
+enabled: true
+role: "permits"
+event_types: []
+states: ["WV"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "W. Va. Code 22-11 (Water Pollution Control Act) and 47 CSR 10, through DEP's NPDES permits, and 40 CFR 122.23"
+checked: "2026-12-22"

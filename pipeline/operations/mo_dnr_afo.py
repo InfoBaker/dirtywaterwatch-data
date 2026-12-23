@@ -1,5 +1,5 @@
-"""Missouri DNR's NPDES animal feeding operations (the Water Protection Program's map layer) -> data/build/operations/
-mo-dnr-afo.json.
+"""Missouri DNR's concentrated animal feeding operations (the Water Protection Program's map layer, of NPDES and state
+no-discharge permits) -> data/build/operations/mo-dnr-afo.json.
 
 Source (registry mo-dnr-afo; public, no sign-in, no token)
   LAYER, "Concentrated Animal Feeding Operations" in DNR's "NPDES_AnimalFeedingOperations" map service. The layer's
@@ -19,7 +19,8 @@ Rows and operations
   Every row is one permitted feature of a permit (a land application site, an outfall, another feature). The record is
   the permit (PERMIT_ID, "Unique permit identification number"), drawn at its primary feature (PRIMARY_PF "Y":
   "Indicates if permitted feature is the primary outfall for the permit"): the primary feature is kept whatever its
-  type, and the permit's other features are left out, counted by their type. On 2026-12-22 each of the 527 permits
+  type, and the permit's other features are not drawn, counted by their type (their head counts join the
+  record's animals, below). On 2026-12-22 each of the 527 permits
   had exactly one primary feature. A permit is not published (counted, named in the log by permit) when it has no
   primary feature or more than one, or when its rows disagree on a field of the permit (PERMIT_FIELDS: the name,
   county, status, permit type and category, class and permit dates; on 2026-12-22 no permit's rows disagreed). Each
@@ -39,19 +40,32 @@ Record (operations/schema.py)
               Operations" and "Center of Facility or Site" site; then the method (HCOLLTEXT, "the method used to
               determine the coordinates") by METHOD: the four methods DNR's metadata names (GPS in two modes,
               interpolation from a map or a photograph) leave the reference's basis as it is. A reference or method
-              word outside these tables is not_stated, the word kept and counted. The words are kept in point_words
-              and point_method_as_written.
-  animals     the primary feature's head columns above zero, each {label, kind, count}: the label is DNR's own words
-              for the number ("Total number of animals for the permitted feature": the field aliases' "Total Number
-              of Animals (...) for Permitted Feature"); the kind is the column's animal in DNR's metadata words, in
-              plain form (KIND). The layer gives the animals per feature, and a permit's features may repeat or
-              split them; the record carries the primary feature's numbers, and no total is made.
+              word outside these tables is not_stated, the word kept and counted. REFPTTEXT says where the
+              coordinates were set, not what the feature is: where the basis is feature, point_words is the
+              primary feature's type as DNR writes it (PF_TYPE, "Type of permitted feature": POINT_FEATURE_TYPES,
+              the field's five values; none where the row gives no type); a type outside that table makes the basis
+              not_stated, the type kept and counted. Otherwise point_words is the reference words.
+              point_method_as_written keeps both words under DNR's field aliases: "Place Coordinates Were
+              Established: <REFPTTEXT>; Method Used to Determine Coordinates: <HCOLLTEXT>".
+  animals     the head columns above zero of every feature of the permit, the primary feature's first and then the
+              others in the order of DNR's feature number (P_FEAT_ID, "Alphanumeric identifier for the permitted
+              feature"), each {label, kind, count}: the label is DNR's own words for the number ("Total number of
+              animals for the permitted feature": the field aliases' "Total Number of Animals (...) for Permitted
+              Feature"); the kind is the column's animal in DNR's metadata words, in plain form (KIND). A pair of kind
+              and count that an earlier feature already gave is said once (features often repeat one herd); nothing
+              is added up. family follows every kind listed.
               animal_units_as_written PF_TOTALAU ("Total number of animal units for this permitted feature"); 0 is
               DNR's "Not applicable" and is left out.
   class       AFOCLASS as written ("Class IA", "Class IB", "Class IC": DNR's metadata defines the classes by animal
               units), as norm.class_as_listed.
-  permits     one: number PERMIT_ID; kind P_TYPE in DNR's words (PERMIT_KIND: GPCF "NPDES General Permit Covered
-              Facility (GPCF)", SITE "NPDES Site Specific"); type P_CAT as written; status STATUS.
+  permits     one: number PERMIT_ID; kind from P_TYPE and the number's series together (PERMIT_KIND), in DNR's
+              words: GPCF on an MOG0 number "NPDES General Permit Covered Facility (GPCF)" (DNR's metadata for the
+              code; master general permit MO-G010000 gives NPDES coverage); GPCF on an MOGS1 number "General Operating
+              Permit, State No-Discharge Concentrated Animal Feeding Operation (CAFO)" (the title and the heading of
+              DNR's state no-discharge master general permit MO-GS10000, whose coverage is under the Missouri Clean
+              Water Law, not NPDES); SITE on an MO0 number "NPDES Site Specific". Any other pair keeps the code as
+              written, never with the word NPDES, and is counted. The NPDES pattern of link_ids agrees with the table.
+              type P_CAT as written; status STATUS.
   dates       PF_INITIAL "Date permit first issued", PF_ISSUE "Date permit issued" (DNR: "Date the permit was last
               issued"), PF_EXPIRE "Date permit expires": UTC dates of the layer's epoch milliseconds.
   status      STATUS ("Permit Status"): Effective in force, Expired not in force; any other word, on any row, fails
@@ -76,9 +90,10 @@ is left blank and counted (operations.base.blank_contact_groups), so one such ce
 Fields not kept, and why
   OWN_* (the facility owner's name and address), CA_* (the continuing authority's name, mailing address and level),
   FAC_PHONE (the facility's telephone number), FAC_ADD1, FAC_ADD2, FAC_CITY, FAC_ZIP, FAC_ZIP4 (above); the
-  non-primary features (above); the storage structure, manure volume, acreage and flow columns; the watershed, water
-  body class, legislative district, public land survey, UTM and coordinate accuracy columns; SIC and NAICS codes;
-  P_FEAT_ID, GIS_LOC_ID, TOTAL_PF, REGION, ISSUE_AUTH, CAFO_REAS, NMP, NMP_DATE, PF_ACTIVE (a feature's own date),
+  non-primary features' points and fields other than their head counts (above); the storage structure, manure
+  volume, acreage and flow columns; the watershed, water body class, legislative district, public land survey, UTM and
+  coordinate accuracy columns; SIC and NAICS codes;
+  GIS_LOC_ID, TOTAL_PF, REGION, ISSUE_AUTH, CAFO_REAS, NMP, NMP_DATE, PF_ACTIVE (a feature's own date),
   OBJECTID. None of these is asked for.
 """
 from __future__ import annotations
@@ -94,19 +109,34 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "mo-dnr-afo"
 STATE = "MO"
-VERSION = 1
+VERSION = 2
 LAYER = "https://gis.dnr.mo.gov/host/rest/services/waste/NPDES_AnimalFeedingOperations/MapServer/0"
 METADATA = "https://info.mo.gov/dnr/DNR_GIS/metadata/WASTE.NPDES_AFO.xml"
 WHERE = "1=1"
 KEY = re.compile(r"MO(?:\d{7}|G\d{6}|GS\d{5})")
 NPDES = re.compile(r"MO(?:\d{7}|G\d{6})")
 STATUS = {"Effective": "in_force", "Expired": "not_in_force"}
-PERMIT_KIND = {"GPCF": "NPDES General Permit Covered Facility (GPCF)", "SITE": "NPDES Site Specific"}
+# P_TYPE's codes (DNR's metadata); any other code, on any row, stops the read
+PERMIT_TYPES = ("GPCF", "SITE")
+# a permit number's series: its letters and first digit (on 2026-12-22 the list held MOGS1 482, MOG0 26, MO0 19)
+SERIES = (("MOGS1", re.compile(r"MOGS1\d{4}")), ("MOG0", re.compile(r"MOG0\d{5}")), ("MO0", re.compile(r"MO0\d{6}")))
+# the permit's kind by (P_TYPE, series) in DNR's own words (cited in data/sources/mo-dnr-afo.yaml): GPCF is DNR's code
+# for coverage under a general permit of either series, and only MOG0 coverage is NPDES coverage; a pair the table
+# does not hold keeps the code as the list writes it, and is counted
+PERMIT_KIND = {("GPCF", "MOG0"): "NPDES General Permit Covered Facility (GPCF)",
+               ("GPCF", "MOGS1"): "General Operating Permit, State No-Discharge Concentrated Animal Feeding Operation "
+                                  "(CAFO)",
+               ("SITE", "MO0"): "NPDES Site Specific"}
 REF_POINT = {"Outfall Pipe": "feature", "Wastewater Lagoon": "feature", "Center of Operations": "site",
              "Center of Facility or Site": "site"}
 # DNR's metadata names these methods; none says the point is not the feature's place, so the reference decides
 METHOD = {"GPS, Carrier Phase, Static Mode (SA Off)", "GPS, Carrier Phase, Static Mode (SA on)",
           "Interpolation from map", "Interpolation from photography"}
+# the layer's own words for a feature's type (PF_TYPE, "Type of permitted feature"; every value of the field over all
+# 1,421 rows, groupBy read 2026-12-22): where the point is the permitted feature, its type is the point's word
+POINT_FEATURE_TYPES = ("Land Application Site", "Other", "Outfall", "Receiving Water Monitoring", "Storm Water Outfall")
+# DNR's own labels (the field aliases) for the two words of how the point was made, kept together in the record
+REF_LABEL, METHOD_LABEL = "Place Coordinates Were Established", "Method Used to Determine Coordinates"
 PLACEHOLDERS = {"address unknown", "unknown", "tbd", "n/a", "not available", "none"}
 ANIMAL_LABEL = "Total number of animals for the permitted feature"
 KIND = {"BEEF": "Beef cattle, feeder cows or cow-calf pairs", "DAIRY": "Mature dairy cows",
@@ -124,7 +154,7 @@ COLUMNS = {"PERMIT_ID": ("text", True), "PRIMARY_PF": ("text", True), "PF_TYPE":
            "STATUS": ("text", True), "P_TYPE": ("text", True), "P_CAT": ("text", True), "AFOCLASS": ("text", True),
            "PF_INITIAL": ("date", True), "PF_ISSUE": ("date", True), "PF_EXPIRE": ("date", True),
            "PF_TOTALAU": ("int", True), "REC_STREAM": ("text", True), "REFPTTEXT": ("text", True),
-           "HCOLLTEXT": ("text", True), **{h: ("int", True) for h in HEADS}}
+           "HCOLLTEXT": ("text", True), "P_FEAT_ID": ("text", True), **{h: ("int", True) for h in HEADS}}
 # the fields of the permit: every row (feature) of one permit must give the same
 PERMIT_FIELDS = ("FAC_NAME", "FAC_COUNTY", "STATUS", "P_TYPE", "P_CAT", "AFOCLASS", "PF_INITIAL", "PF_ISSUE",
                  "PF_EXPIRE", "MODNR_ID")
@@ -187,21 +217,72 @@ def placeholder(v) -> bool:
 
 # ------------------------------------------------------------------ mapping
 
+def series(key: str | None) -> str | None:
+    """The series of a permit number (SERIES), or None for a number of no series the table names."""
+    return next((name for name, pat in SERIES if pat.fullmatch(key or "")), None)
+
+
+def permit_kind(code: str | None, key: str | None) -> str | None:
+    """The permit's kind in DNR's words for its type and series; the code as written where the table has no pair."""
+    return PERMIT_KIND.get((code, series(key)), code)
+
+
 def point_basis(ref: str | None, method: str | None) -> str:
     if method and method not in METHOD:       # a method outside the table: not stated, whatever the reference says
         return "not_stated"
     return REF_POINT.get(ref, "not_stated")
 
 
-def record(a: dict, read_at: str) -> dict:
+def point_of(ref: str | None, method: str | None, ftype: str | None, has_point: bool) -> tuple[str, str | None]:
+    """(point_basis, point_words): where the reference words make the point the permitted feature, the words are the
+    feature's type as DNR writes it (POINT_FEATURE_TYPES), none where the row gives no type; a type outside that
+    table is not_stated with the type kept as written. Otherwise the reference words, as before."""
+    if not has_point:
+        return "none", ref
+    basis = point_basis(ref, method)
+    if basis != "feature":
+        return basis, ref
+    if ftype is None or ftype in POINT_FEATURE_TYPES:
+        return "feature", ftype
+    return "not_stated", ftype
+
+
+def method_as_written(ref: str | None, method: str | None) -> str | None:
+    """Where the coordinates were established and how, each under DNR's own label, as the layer writes them."""
+    parts = [f"{label}: {v}" for label, v in ((REF_LABEL, ref), (METHOD_LABEL, method)) if v is not None]
+    return "; ".join(parts) or None
+
+
+def feature_order(a: dict) -> tuple:
+    """A feature's place after the primary one: DNR's feature number (none last), then its head counts, so the order
+    never depends on the order rows come in."""
+    fid = as_written(a["P_FEAT_ID"])
+    return fid is None, fid or "", tuple(a[h] or 0 for h in HEADS)
+
+
+def animals_of(features: list[dict]) -> list[dict]:
+    """The head counts above zero of each feature in turn, a (kind, count) pair an earlier feature gave said once."""
+    out, seen = [], set()
+    for a in features:
+        for h in HEADS:
+            if a[h] is not None and a[h] > 0 and (h, a[h]) not in seen:
+                seen.add((h, a[h]))
+                out.append({"label": ANIMAL_LABEL, "kind": KIND[h], "count": a[h]})
+    return out
+
+
+def record(a: dict, read_at: str, others: list[dict] = ()) -> dict:
+    """The permit at its primary feature a; others are the permit's other features, for their animals."""
     key = as_written(a["PERMIT_ID"])
     status = as_written(a["STATUS"])
-    heads = [h for h in HEADS if a[h] is not None and a[h] > 0]
+    animals = animals_of([a, *sorted(others, key=feature_order)])
+    families = {FAMILY_OF[h] for h in HEADS for x in animals if x["kind"] == KIND[h]}
     lat, lon = a[Y], a[X]
     has_point = lat is not None and lon is not None
     ref, method = as_written(a["REFPTTEXT"]), as_written(a["HCOLLTEXT"])
+    basis, words = point_of(ref, method, as_written(a["PF_TYPE"]), has_point)
     kind = as_written(a["P_TYPE"])
-    permit = {"number": key, "kind_as_written": PERMIT_KIND.get(kind, kind), "type_as_written": as_written(a["P_CAT"]),
+    permit = {"number": key, "kind_as_written": permit_kind(kind, key), "type_as_written": as_written(a["P_CAT"]),
               "status_as_written": status}
     county = None if placeholder(a["FAC_COUNTY"]) else a["FAC_COUNTY"]
     links = {"permit": key}
@@ -213,14 +294,13 @@ def record(a: dict, read_at: str) -> dict:
         SOURCE_ID, key, STATE,
         name_as_written=a["FAC_NAME"], county_as_written=county,
         lat=lat if has_point else None, lon=lon if has_point else None,
-        point_basis=point_basis(ref, method) if has_point else "none",
-        point_words=ref, point_method_as_written=method,
-        animals_as_written=[{"label": ANIMAL_LABEL, "kind": KIND[h], "count": a[h]} for h in heads],
+        point_basis=basis, point_words=words, point_method_as_written=method_as_written(ref, method),
+        animals_as_written=animals,
         animal_units_as_written=a["PF_TOTALAU"] or None,
         permits=[{k: v for k, v in permit.items() if v is not None}], status_as_written=status,
         dates_as_written={label: d for k, label in DATES if (d := epoch_date(a[k]))},
         receiving_water_as_written=a["REC_STREAM"], link_ids=links, read_at=read_at,
-        norm={"family": family_of(FAMILY_OF[h] for h in heads), "status": STATUS[status],
+        norm={"family": family_of(families), "status": STATUS[status],
               "class_as_listed": as_written(a["AFOCLASS"])})
 
 
@@ -230,7 +310,7 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
     for a in rows:              # every row's status and permit type first: a row set aside below included
         if as_written(a["STATUS"]) not in STATUS:
             raise UnknownWord("status (STATUS)")
-        if as_written(a["P_TYPE"]) not in PERMIT_KIND:
+        if as_written(a["P_TYPE"]) not in PERMIT_TYPES:
             raise UnknownWord("permit type (P_TYPE)")
     groups, dropped = {}, {}
     for a in rows:
@@ -258,17 +338,27 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
     # the rows of one permit are compared as the layer gives them; only then is a contact cell blanked
     kept, blanked = blank_contact_groups({k: [a] for k, a in primary.items()}, TEXT)
     placeholders = sum(1 for rs in kept.values() if placeholder(rs[0]["FAC_COUNTY"]))
-    out = [record(rs[0], read_at) for rs in kept.values()]
+    pairs = [(rs[0], record(rs[0], read_at, [x for x in groups[k] if x is not primary[k]]))
+             for k, rs in kept.items()]
+    out = [r for _a, r in pairs]
+    placed = [a for a, r in pairs if r["lat"] is not None]
     notes = {CONTACT_NOTE: blanked,
+             "permits whose type and number series the kind table does not hold":
+                 sum(1 for rs in kept.values()
+                     if (as_written(rs[0]["P_TYPE"]), series(as_written(rs[0]["PERMIT_ID"]))) not in PERMIT_KIND),
              "placeholders left blank": placeholders,
              "operations without a point": sum(1 for r in out if r["lat"] is None),
              "points outside the state's box": sum(1 for r in out if r.get("point_outside_box")),
              "points that are not coordinates": sum(1 for r in out if r.get("point_not_a_coordinate")),
-             "reference words outside the table": sum(1 for r in out if r["lat"] is not None and r["point_words"]
-                                                      and r["point_words"] not in REF_POINT),
-             "method words outside the table": sum(1 for r in out if r["lat"] is not None
-                                                   and r.get("point_method_as_written")
-                                                   and r["point_method_as_written"] not in METHOD)}
+             "reference words outside the table": sum(1 for a in placed if as_written(a["REFPTTEXT"])
+                                                      and as_written(a["REFPTTEXT"]) not in REF_POINT),
+             "method words outside the table": sum(1 for a in placed if as_written(a["HCOLLTEXT"])
+                                                   and as_written(a["HCOLLTEXT"]) not in METHOD),
+             "feature types outside the table": sum(1 for a in placed
+                                                    if point_basis(as_written(a["REFPTTEXT"]),
+                                                                   as_written(a["HCOLLTEXT"])) == "feature"
+                                                    and as_written(a["PF_TYPE"]) is not None
+                                                    and as_written(a["PF_TYPE"]) not in POINT_FEATURE_TYPES)}
     return out, dropped, {k: n for k, n in notes.items() if n}, sorted(withheld)
 
 

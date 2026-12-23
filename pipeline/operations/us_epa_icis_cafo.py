@@ -1,0 +1,651 @@
+"""EPA's ICIS-NPDES permit file, the permits with the CAFO component -> data/build/operations/us-epa-icis-cafo.json.
+
+Source (registry us-epa-icis-cafo; public, no sign-in, no key; U.S. government data)
+  ZIP_URL, the ICIS-NPDES national download of EPA's Enforcement and Compliance History Online (ECHO). Field meanings
+  and codes: "ICIS-NPDES Download Summary and Data Element Dictionary" (DICTIONARY, "Last updated on June 11, 2026",
+  read 2026-12-22). The download holds every permit whose current version has a permit status code (the dictionary:
+  "Data were selected based on a single criterion: that the ICIS-NPDES Permit Status (PERMIT_STATUS) for the current
+  permit version is equal to any non-null value"), so it is not a list of current permits alone (every status is in
+  it). The file is national: one read gives every state, the District of Columbia and Puerto Rico, and each record
+  carries its own state.
+
+A run reads three members of the archive by HTTP range requests, never the whole archive:
+  1. the archive's last TAIL_BYTES (a suffix range): the size, Last-Modified and ETag from the answer's headers, and the
+     archive's directory (one more range when the directory begins before the tail). Last-Modified is the change
+     probe: an unchanged archive is not read again (operations.base).
+  2. NPDES_PERM_COMPONENTS.csv: the permit numbers with COMPONENT_TYPE_CODE CAF (COMPONENT_TYPE_DESC "CAFO"); the
+     number of distinct such permit numbers is the count the read is checked against.
+  3. ICIS_PERMITS.csv: those permits' rows, one per permit version.
+  4. ICIS_FACILITIES.csv: those permits' facility rows.
+  Each member is read in ranges of at most CHUNK_BYTES, streamed through the inflater and the CSV reader row by row
+  (only the CAFO rows are kept in memory), with If-Match (the archive's ETag) or If-Unmodified-Since (its
+  Last-Modified), so an archive that changes during the read fails it; every member's CRC-32 and size are checked
+  against the directory. Every request goes through the pipeline's shared transport (common.http_get), counted against
+  the source's request budget. Measured 2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
+
+The count check: every distinct CAF permit number of the components file is accounted for, as an operation, a row
+left out by reason (dropped), or a key withheld; a CAF permit with no current permit row fails the read.
+
+Record (operations/schema.py), one per permit number
+  source_key  NPDES_ID (EXTERNAL_PERMIT_NMBR), the permit's number (KEY: two letters and seven letters or digits).
+  state       the facility's STATE_CODE ("the state postal abbreviation for the state in which the facility is
+              located"); where the permit has no facility row, the permit number's first two letters. A permit whose
+              state is not one of the fifty states, the District of Columbia or Puerto Rico (JURISDICTIONS) is left
+              out, counted.
+  name        FACILITY_NAME ("the name of the facility"); where the permit has no facility row or the name is blank,
+              the current version's PERMIT_NAME ("the name of the facility having the [NPDES] permit"). No owner,
+              permittee or contact name: the download's other members are never read.
+  address     LOCATION_ADDRESS ("The street address of the facility": address_basis location) and CITY ("the name of
+              the city in which the facility is located"). A placeholder (PLACEHOLDER: "UNKNOWN", "TBD", "N/A" and
+              the like) is no address and no town. An address that receives mail only (a post office box, a route
+              box, general delivery: operations.schema.po_box) is never the operation's place: the address and its
+              town are left out, counted. SUPPLEMENTAL_ADDRESS_TEXT and ZIP are not kept.
+  county      not kept as a name: the file gives COUNTY_CODE ("the FIPS county code in which the facility is
+              located"), written as the state's two letters and the county's three FIPS digits ("NY001" form on
+              2026-12-22), with no county name; the code is kept as written in link_ids (county_code).
+  point       GEOCODE_LATITUDE and GEOCODE_LONGITUDE ("The latitude [longitude] of the facility or permit holder as
+              maintained in ICIS-NPDES"): point_basis epa_facility, which the site prints as the facility location in
+              EPA's permit file, which can be a mailing address. A pair that is not two numbers, or 0 and 0, is no
+              point (counted). A point outside its state's box is kept and noted (schema.STATE_BOX). A point beside an
+              address left out as mail only is kept (EPA does not say how it was made) and counted.
+  status      the current version's PERMIT_STATUS_CODE (VERSION_NMBR 0: "A '0' indicates the most recent or current
+              permit version"), in EPA's own words by STATUS: Effective (EFF) and Administratively Continued (ADC) in
+              force; Expired (EXP), Not Needed (NON), Pending (PND), Retired (RET) and Terminated (TRM) not in force.
+              A blank code gives no status: it has no words and is not stated, whatever the permit's type; never
+              counted as not in force (240 records on 2026-12-22, unpermitted facility records among them, which
+              are left out by their type, below). Any other code stops the read, on any version. Earlier versions
+              never decide the status or the type.
+  permits     one line: the permit number, its kind in EPA's words for the current version's PERMIT_TYPE_CODE (TYPE),
+              and its status in words. Master general permits (NGP "NPDES Master General Permit", SNN "State Issued
+              Master General Permit (Non-NPDES)") are permits that others are covered under, never an operation: left
+              out, counted. Only an NPDES permit type is read as an operation (FEDERAL: NPD "NPDES Individual
+              Permit", GPC "General Permit Covered Facility"); a row of any other type of TYPE (SIN "Individual State
+              Issued Permit (Non-NPDES)", IIU "Individual IU Permit (Non-NPDES)", APR "Associated Permit Record",
+              UFT "Unpermitted Facility") is left out, counted by EPA's words for its type. A code outside TYPE
+              stops the read.
+  dates       the current version's dates under EPA's element names in words (DATES), written YYYY-MM-DD from the
+              file's MM/DD/YYYY; a date in another form is kept as written and counted.
+  receiving water  the current version's STATE_WATER_BODY_NAME ("The state's name for the water body into which the
+              effluent is discharged"), as written.
+  animals     none: the download holds no table of animals or head counts (its members, read 2026-12-22, are the
+              facility, permit, component, feature coordinate, NAICS, SIC, inspection, violation and enforcement
+              files). norm.family not_stated; norm.class_as_listed none.
+  record_url  none: ECHO's facility report is a page built by script; the ids are in link_ids.
+  link_ids    npdes_permit (the permit number), frs_id (FACILITY_UIN, the Facility Registry Service's number),
+              master_general_permit (MASTER_EXTERNAL_PERMIT_NMBR, "the Master General Permit for a General Permit
+              Covered Facility"), county_code (COUNTY_CODE), where each is given.
+
+Rows of one permit number that disagree (two current versions, or two facility rows, that differ in a field the
+record uses) are not published: counted, named in the log by permit number. Repeated identical rows are one.
+
+Contact text: every text cell the record uses that reads as a telephone number or an e-mail address
+(operations.schema.reads_as_contact) is left blank and counted (operations.base.blank_contact_cells).
+
+Fields not kept, and why
+  The download's contact, inspection, violation and enforcement members are never read. Of the three read:
+  ICIS_FACILITY_INTEREST_ID (a system id), FACILITY_TYPE_CODE (the ownership type), SUPPLEMENTAL_ADDRESS_TEXT ("the
+  name of the supplemental location": a free name), ZIP, IMPAIRED_WATERS (an ATTAINS class of the receiving water);
+  ACTIVITY_ID, FACILITY_TYPE_INDICATOR, MAJOR_MINOR_STATUS_FLAG, the flow numbers, STATE_WATER_BODY (a code),
+  AGENCY_TYPE_CODE, ISSUING_AGENCY, the compliance, DMR, RNC, TMDL, eDMR and pretreatment flags, RAD_WBD_HUC12S; the
+  earlier permit versions (history: they decide nothing in the record).
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+import struct
+import zipfile
+import zlib
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+
+import requests
+
+from common import error_category, http_get
+from operations.base import (CONTACT_NOTE, HEADERS, PAUSE_S, ReadError, ReadResult, UnknownWord,
+                             blank_contact_cells)
+from operations.schema import STATE_BOX, as_written, operation, po_box
+
+SOURCE_ID = "us-epa-icis-cafo"
+STATE = "US"                 # national: each record carries its own state (JURISDICTIONS)
+VERSION = 3                  # 3: only NPDES permit types are read as operations (FEDERAL)
+ZIP_URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
+DICTIONARY = "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
+TAIL_BYTES = 262_144         # the archive's directory sits in its last bytes (about 2 KB on 2026-12-22)
+CHUNK_BYTES = 50_000_000     # one range answer (operations.base.MAX_BYTES is 60,000,000)
+LOCAL_EXTRA_MAX = 4_096      # a member's local header's extra field, at most (20 bytes on 2026-12-22)
+ARCHIVE_MAX = 2_000_000_000
+MEMBER_MAX = 2_000_000_000   # a member unpacked (ICIS_PERMITS.csv 393 MB on 2026-12-22)
+COMPONENTS, PERMITS, FACILITIES = "NPDES_PERM_COMPONENTS.csv", "ICIS_PERMITS.csv", "ICIS_FACILITIES.csv"
+CAFO = "CAF"
+
+# the fifty states, the District of Columbia and Puerto Rico
+JURISDICTIONS = ("AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
+                 "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC",
+                 "ND", "OH", "OK", "OR", "PA", "PR", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI",
+                 "WY")
+
+# PERMIT_STATUS_CODE in EPA's words (DICTIONARY: "ICIS-NPDES designates a permit as Effective (EFF), Administratively
+# Continued (ADC), Expired (EXP), Not Needed (NON), Pending (PND), Retired (RET), or Terminated (TRM)") -> norm.status
+STATUS = {"EFF": ("Effective", "in_force"), "ADC": ("Administratively Continued", "in_force"),
+          "EXP": ("Expired", "not_in_force"), "NON": ("Not Needed", "not_in_force"),
+          "PND": ("Pending", "not_in_force"), "RET": ("Retired", "not_in_force"),
+          "TRM": ("Terminated", "not_in_force"), "": (None, "not_stated")}
+# PERMIT_TYPE_CODE in EPA's words (DICTIONARY, PERMIT_TYPE_DESC's valid values)
+TYPE = {"NPD": "NPDES Individual Permit", "NGP": "NPDES Master General Permit",
+        "GPC": "General Permit Covered Facility", "SNN": "State Issued Master General Permit (Non-NPDES)",
+        "IIU": "Individual IU Permit (Non-NPDES)", "SIN": "Individual State Issued Permit (Non-NPDES)",
+        "APR": "Associated Permit Record", "UFT": "Unpermitted Facility"}
+MASTER = ("NGP", "SNN")      # master general permits: others are covered under them; never an operation
+# the types that are an NPDES (federal discharge) permit or coverage under one, by the dictionary's words: "NPDES
+# Individual Permit" and "General Permit Covered Facility" (coverage under an NPDES general permit). Every other type
+# is not an NPDES permit: "(Non-NPDES)" in its own words (SIN, IIU), no permit (UFT "Unpermitted Facility") or a
+# record associated with a permit and not itself one (APR "Associated Permit Record"). The site says of every record
+# of this file that it holds a federal discharge permit, so a row of another type is left out, counted by its type.
+FEDERAL = ("NPD", "GPC")
+NOT_FEDERAL = "permits whose type is not an NPDES permit"
+# the current version's dates, under EPA's element names in words
+DATES = (("ORIGINAL_ISSUE_DATE", "Original issue date"), ("ISSUE_DATE", "Issue date"),
+         ("EFFECTIVE_DATE", "Effective date"), ("EXPIRATION_DATE", "Expiration date"),
+         ("RETIREMENT_DATE", "Retirement date"), ("TERMINATION_DATE", "Termination date"))
+US_DATE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+KEY = re.compile(r"[A-Z]{2}[A-Z0-9]{7}")
+FRS = re.compile(r"\d{12}")
+COUNTY = re.compile(r"[A-Z]{2}\d{3}|\d{5}")   # "NY001": the state's letters and the county's FIPS digits
+NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)")
+PLACEHOLDER = re.compile(r"(?:address\s+)?(?:unknown|unk|tbd|n/?a|none|not\s+available|not\s+applicable|"
+                         r"no\s+address|[-.?0]+)", re.IGNORECASE)
+
+COMPONENT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "COMPONENT_TYPE_CODE", "COMPONENT_TYPE_DESC")
+PERMIT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "VERSION_NMBR", "PERMIT_TYPE_CODE", "PERMIT_STATUS_CODE", "PERMIT_NAME",
+                  "STATE_WATER_BODY_NAME", "MASTER_EXTERNAL_PERMIT_NMBR", *(c for c, _ in DATES))
+FACILITY_COLUMNS = ("NPDES_ID", "FACILITY_UIN", "FACILITY_NAME", "LOCATION_ADDRESS", "CITY", "COUNTY_CODE",
+                    "STATE_CODE", "GEOCODE_LATITUDE", "GEOCODE_LONGITUDE")
+# text cells blanked when one reads as a telephone number or an e-mail address (keys, codes and numbers have rules)
+PERMIT_TEXT = ("PERMIT_NAME", "STATE_WATER_BODY_NAME")
+FACILITY_TEXT = ("FACILITY_NAME", "LOCATION_ADDRESS", "CITY")
+
+ADDRESS_MAIL_ONLY = "addresses that receive mail only, left out with their town"
+
+
+# ------------------------------------------------------------------ the archive by ranges
+
+def _get(ctx, start: int, end: int | None, archive: dict | None = None):
+    """One range request through the shared transport, PAUSE_S after the previous one, counted. end None asks for the
+    archive's last `start` bytes (a suffix range)."""
+    from http_fallback import BotCheck
+    if ctx.meter.requests:
+        ctx.sleep(PAUSE_S)
+    if not ctx.meter.take():
+        raise ReadError("budget", "the source's request budget for the run is spent")
+    headers = {**HEADERS, "Accept": "*/*", "Accept-Encoding": "identity",
+               "Range": f"bytes=-{start}" if end is None else f"bytes={start}-{end}"}
+    if archive:
+        if archive.get("etag") and not archive["etag"].startswith("W/"):
+            headers["If-Match"] = archive["etag"]
+        elif archive.get("last_modified"):
+            headers["If-Unmodified-Since"] = archive["last_modified"]
+    try:
+        r = http_get(ZIP_URL, get=ctx.get or requests.get, source_id=ctx.source_id, headers=headers,
+                     timeout=(20, 300), stream=True, allow_redirects=False, request_budget=ctx.meter)
+    except BotCheck as e:
+        raise ReadError("bot_check", "the host answered a bot check; not retried") from e
+    except (requests.RequestException, OSError) as e:
+        raise ReadError("request", f"the request failed ({error_category(e)})") from e
+    if r.status_code == 412:
+        r.close()
+        raise ReadError("refused", "the archive changed during the read")
+    if r.status_code != 206:
+        r.close()
+        raise ReadError("refused", f"the source answered HTTP {r.status_code} to a range request")
+    return r
+
+
+def _content_range(r) -> tuple[int, int, int]:
+    m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", (r.headers.get("Content-Range") or "").strip())
+    if not m:
+        raise ReadError("malformed", "the range answer names no byte range")
+    a, b, size = (int(x) for x in m.groups())
+    if not (0 <= a <= b < size <= ARCHIVE_MAX):
+        raise ReadError("malformed", "the range answer's byte range is not within the archive")
+    return a, b, size
+
+
+def _body(ctx, r, want: int) -> bytes:
+    """The whole answer of a small range (the tail, the directory), exactly `want` bytes."""
+    try:
+        parts, n = [], 0
+        for piece in r.iter_content(1 << 16):
+            n += len(piece)
+            if n > want:
+                raise ReadError("malformed", "the range answer is longer than the range")
+            parts.append(piece)
+    except (requests.RequestException, OSError) as e:
+        raise ReadError("request", f"the answer was cut ({error_category(e)})") from e
+    finally:
+        r.close()
+    ctx.meter.bytes += n
+    if n != want:
+        raise ReadError("malformed", "the range answer is shorter than the range")
+    return b"".join(parts)
+
+
+def http_time(v) -> str | None:
+    """An HTTP date (Last-Modified) as a UTC time, or None."""
+    try:
+        t = parsedate_to_datetime(v)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if t is None or t.tzinfo is None:
+        return None
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class _Tail(io.RawIOBase):
+    """The archive as zipfile sees it: its size, with only the bytes from `offset` on known."""
+
+    def __init__(self, size: int, offset: int, data: bytes):
+        self.size, self.offset, self.data, self.pos = size, offset, data, 0
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, off, whence=0):
+        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.size + off
+        return self.pos
+
+    def readinto(self, b):
+        if self.pos >= self.size:
+            return 0
+        if self.pos < self.offset:
+            raise _Before(self.pos)
+        piece = self.data[self.pos - self.offset:self.pos - self.offset + len(b)]
+        b[:len(piece)] = piece
+        self.pos += len(piece)
+        return len(piece)
+
+
+class _Before(Exception):
+    def __init__(self, pos):
+        super().__init__("before the tail")
+        self.pos = pos
+
+
+def directory(size: int, offset: int, data: bytes) -> dict:
+    """{member name: ZipInfo} from the archive's last bytes; _Before(pos) when the directory begins before them."""
+    try:
+        with zipfile.ZipFile(_Tail(size, offset, data)) as z:
+            return {i.filename: i for i in z.infolist()}
+    except _Before:
+        raise
+    except (zipfile.BadZipFile, ValueError, OSError, struct.error, EOFError) as e:
+        raise ReadError("malformed", "the archive's directory could not be read") from e
+
+
+def archive_info(ctx) -> dict:
+    """{size, etag, last_modified, source_updated, members}: one suffix range (two when the directory is longer)."""
+    r = _get(ctx, TAIL_BYTES, None)
+    a, b, size = _content_range(r)
+    if b != size - 1:
+        r.close()
+        raise ReadError("malformed", "the suffix range does not end at the archive's end")
+    info = {"size": size, "etag": (r.headers.get("ETag") or "").strip() or None,
+            "last_modified": (r.headers.get("Last-Modified") or "").strip() or None}
+    data = _body(ctx, r, b - a + 1)
+    if not (info["etag"] or info["last_modified"]):
+        raise ReadError("malformed", "the archive gives neither an ETag nor a Last-Modified date")
+    try:
+        members = directory(size, a, data)
+    except _Before as before:
+        if a - before.pos > CHUNK_BYTES:
+            raise ReadError("too_large", "the archive's directory is larger than one range") from None
+        r2 = _get(ctx, before.pos, a - 1, info)
+        a2, b2, size2 = _content_range(r2)
+        if (a2, b2, size2) != (before.pos, a - 1, size):
+            r2.close()
+            raise ReadError("malformed", "the range answer is not the range asked for")
+        data = _body(ctx, r2, b2 - a2 + 1) + data
+        try:
+            members = directory(size, a2, data)
+        except _Before:
+            raise ReadError("malformed", "the archive's directory could not be read") from None
+    info["members"] = members
+    info["source_updated"] = http_time(info["last_modified"])
+    return info
+
+
+class _Stream(io.RawIOBase):
+    """Bytes from a generator, for io.TextIOWrapper."""
+
+    def __init__(self, gen):
+        self.gen, self.rest = gen, b""
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        while not self.rest:
+            try:
+                self.rest = next(self.gen)
+            except StopIteration:
+                return 0
+        n = min(len(b), len(self.rest))
+        b[:n] = self.rest[:n]
+        self.rest = self.rest[n:]
+        return n
+
+
+def member_bytes(ctx, archive: dict, name: str):
+    """The member unpacked, piece by piece, from ranges of at most CHUNK_BYTES; its CRC-32 and size checked."""
+    zi = archive["members"].get(name)
+    if zi is None:
+        raise ReadError("columns", "the archive holds no member the reader reads")
+    if zi.compress_type not in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED) or zi.flag_bits & 0x1:
+        raise ReadError("malformed", "a member is packed in a form the reader does not read")
+    if zi.file_size > MEMBER_MAX:
+        raise ReadError("too_large", "a member unpacked is larger than the reader's limit")
+    start = zi.header_offset
+    stop = min(start + 30 + len(zi.orig_filename.encode("utf-8")) + LOCAL_EXTRA_MAX + zi.compress_size,
+               archive["size"]) - 1
+    inflate = zlib.decompressobj(-15) if zi.compress_type == zipfile.ZIP_DEFLATED else None
+    head, data_at, left = b"", None, zi.compress_size
+    crc, out = 0, 0
+    pos = start
+    while pos <= stop and left > 0:
+        end = min(pos + CHUNK_BYTES - 1, stop)
+        r = _get(ctx, pos, end, archive)
+        a, b, size = _content_range(r)
+        if (a, b, size) != (pos, end, archive["size"]):
+            r.close()
+            raise ReadError("malformed", "the range answer is not the range asked for")
+        got = 0
+        try:
+            for piece in r.iter_content(1 << 20):
+                got += len(piece)
+                if got > end - pos + 1:
+                    raise ReadError("malformed", "the range answer is longer than the range")
+                ctx.meter.bytes += len(piece)
+                if data_at is None:
+                    head += piece
+                    if len(head) < 30:
+                        continue
+                    sig, n_name, n_extra = struct.unpack("<I22xHH", head[:30])
+                    if sig != 0x04034B50:
+                        raise ReadError("malformed", "a member's local header is not where the directory says")
+                    if n_extra > LOCAL_EXTRA_MAX:
+                        raise ReadError("malformed", "a member's local header is longer than the reader reads")
+                    data_at = 30 + n_name + n_extra
+                    if len(head) < data_at:
+                        data_at = None
+                        continue
+                    piece, head = head[data_at:], b""
+                piece = piece[:left]
+                left -= len(piece)
+                if not piece:
+                    continue
+                chunk = inflate.decompress(piece) if inflate else piece
+                if chunk:
+                    crc, out = zlib.crc32(chunk, crc), out + len(chunk)
+                    if out > zi.file_size:
+                        raise ReadError("malformed", "a member unpacks to more than its stated size")
+                    yield chunk
+        except (requests.RequestException, OSError) as e:
+            raise ReadError("request", f"the answer was cut ({error_category(e)})") from e
+        except zlib.error as e:
+            raise ReadError("malformed", "a member could not be unpacked") from e
+        finally:
+            r.close()
+        if got != end - pos + 1 and left > 0:
+            raise ReadError("malformed", "the range answer is shorter than the range")
+        pos = end + 1
+    if inflate:
+        try:
+            tail = inflate.flush()
+        except zlib.error as e:
+            raise ReadError("malformed", "a member could not be unpacked") from e
+        if tail:
+            crc, out = zlib.crc32(tail, crc), out + len(tail)
+            yield tail
+        if not inflate.eof:
+            raise ReadError("malformed", "a member's packed data ends early")
+    if left or out != zi.file_size or crc != zi.CRC:
+        raise ReadError("malformed", "a member's size or check sum differs from the archive's directory")
+
+
+def member_rows(ctx, archive: dict, name: str, columns: tuple, keep):
+    """(rows kept as {column: cell} of `columns`, rows read): every row of the member is read (quoting strict, each
+    row with the header's cells); keep(row) chooses the rows kept."""
+    text = io.TextIOWrapper(io.BufferedReader(_Stream(member_bytes(ctx, archive, name)), 1 << 20),
+                            encoding="utf-8-sig", newline="")
+    try:
+        reader = csv.reader(text, strict=True)
+        head = next(reader, None)
+        if not head or not all(head) or len(set(head)) != len(head):
+            raise ReadError("columns", "a member's header has a blank or repeated column")
+        if not set(columns) <= set(head):
+            raise ReadError("columns", "a column the reader uses is missing")
+        at = [head.index(c) for c in columns]
+        kept, n = [], 0
+        for cells in reader:
+            if len(cells) != len(head):
+                raise ReadError("malformed", "a row's cells do not match the header")
+            n += 1
+            row = {c: cells[i] for c, i in zip(columns, at)}
+            if keep(row):
+                kept.append(row)
+    except csv.Error as e:
+        raise ReadError("malformed", "a member's quoting is malformed") from e
+    except UnicodeDecodeError as e:
+        raise ReadError("malformed", "a member is not UTF-8 text") from e
+    return kept, n
+
+
+# ------------------------------------------------------------------ records
+
+def date_in_words(v: str) -> tuple[str | None, bool]:
+    """(the date as YYYY-MM-DD, True) from MM/DD/YYYY; (as written, False) for another form; (None, True) for none."""
+    v = as_written(v)
+    if v is None:
+        return None, True
+    m = US_DATE.fullmatch(v)
+    if m:
+        mm, dd, yyyy = m.groups()
+        try:
+            datetime(int(yyyy), int(mm), int(dd))
+            return f"{yyyy}-{mm}-{dd}", True
+        except ValueError:
+            pass
+    return v, False
+
+
+def place(v: str) -> str | None:
+    """An address or town as written; a placeholder is none."""
+    v = as_written(v)
+    return None if v is None or PLACEHOLDER.fullmatch(v.strip()) else v
+
+
+def coordinate(v: str):
+    v = (v or "").strip()
+    if not v:
+        return None
+    if not NUMBER.fullmatch(v):
+        return ...
+    return float(v)
+
+
+def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_updated: str | None,
+           counts: dict) -> dict:
+    words, status = STATUS[p["PERMIT_STATUS_CODE"]]
+    kind = TYPE[p["PERMIT_TYPE_CODE"]]
+    name = (as_written(f["FACILITY_NAME"]) if f else None) or as_written(p["PERMIT_NAME"])
+    address = town = None
+    lat = lon = None
+    links = {"npdes_permit": key}
+    if f:
+        address, town = place(f["LOCATION_ADDRESS"]), place(f["CITY"])
+        if po_box(address):
+            address = town = None
+            counts[ADDRESS_MAIL_ONLY] = counts.get(ADDRESS_MAIL_ONLY, 0) + 1
+            counts["points beside an address that receives mail only"] = (
+                counts.get("points beside an address that receives mail only", 0)
+                + bool(as_written(f["GEOCODE_LATITUDE"])))
+        la, lo = coordinate(f["GEOCODE_LATITUDE"]), coordinate(f["GEOCODE_LONGITUDE"])
+        if la is ... or lo is ... or (la is None) != (lo is None) or (la == 0 and lo == 0):
+            counts["points that are not a pair of numbers, or zero"] = (
+                counts.get("points that are not a pair of numbers, or zero", 0) + 1)
+        else:
+            lat, lon = la, lo
+        if FRS.fullmatch(f["FACILITY_UIN"] or ""):
+            links["frs_id"] = f["FACILITY_UIN"]
+        if COUNTY.fullmatch(f["COUNTY_CODE"] or ""):
+            links["county_code"] = f["COUNTY_CODE"]
+    master = as_written(p["MASTER_EXTERNAL_PERMIT_NMBR"])
+    if master and KEY.fullmatch(master):
+        links["master_general_permit"] = master
+    dates = {}
+    for col, label in DATES:
+        d, ok = date_in_words(p[col])
+        if d is not None:
+            dates[label] = d
+            if not ok:
+                counts["dates kept as written (not MM/DD/YYYY)"] = counts.get("dates kept as written (not MM/DD/YYYY)", 0) + 1
+    has_point = lat is not None
+    box = STATE_BOX.get(state)                 # a state with no box: the shared record check refuses the record
+    outside = bool(box) and has_point and -90 <= lat <= 90 and -180 <= lon <= 180 and not (
+        box[0] <= lon <= box[2] and box[1] <= lat <= box[3])
+    rec = operation(
+        SOURCE_ID, key, state,
+        name_as_written=name, address_as_written=address, address_basis="location" if address else None,
+        town_as_written=town, county_as_written=None,
+        lat=lat, lon=lon, point_basis="epa_facility" if has_point else "none",
+        point_outside_box=True if outside else None,
+        permits=[{k: v for k, v in {"number": key, "kind_as_written": kind, "status_as_written": words}.items() if v}],
+        status_as_written=words, dates_as_written=dates,
+        receiving_water_as_written=p["STATE_WATER_BODY_NAME"], record_url=None, link_ids=links,
+        source_updated=source_updated, read_at=read_at,
+        norm={"family": "not_stated", "status": status, "class_as_listed": None})
+    return rec
+
+
+def _agree(rows: list[dict], columns) -> bool:
+    return len({tuple(as_written(r[c]) for c in columns) for r in rows}) == 1
+
+
+def build(components: list[dict], permits: list[dict], facilities: list[dict], read_at: str,
+          source_updated: str | None = None) -> tuple[list[dict], dict, dict, list, dict]:
+    """(records, dropped by reason, notes, withheld keys, per-state counts) from the three members' CAFO rows; independent
+    of row order. Raises when a CAF permit has no current version, or a status or type code is unknown."""
+    for p in permits:                # every version's codes first: a version that decides nothing included
+        if p["PERMIT_STATUS_CODE"] not in STATUS:
+            raise UnknownWord("status code (PERMIT_STATUS_CODE)")
+        if p["PERMIT_TYPE_CODE"] not in TYPE:
+            raise UnknownWord("permit type code (PERMIT_TYPE_CODE)")
+    ids = {c["EXTERNAL_PERMIT_NMBR"] for c in components if c["COMPONENT_TYPE_CODE"] == CAFO}
+    dropped, counts, withheld = {}, {}, []
+
+    def drop(why, n=1):
+        dropped[why] = dropped.get(why, 0) + n
+
+    current, earlier = {}, 0
+    for p in permits:
+        k = p["EXTERNAL_PERMIT_NMBR"]
+        if k not in ids:
+            continue
+        if p["VERSION_NMBR"].strip() == "0":
+            current.setdefault(k, []).append(p)
+        else:
+            earlier += 1
+    fac = {}
+    for f in facilities:
+        if f["NPDES_ID"] in ids:
+            fac.setdefault(f["NPDES_ID"], []).append(f)
+    missing = ids - set(current)
+    if missing:
+        raise ReadError("count_mismatch", f"{len(missing)} CAFO permits have no current version in the permit file")
+    out = []
+    p_used = ("PERMIT_TYPE_CODE", "PERMIT_STATUS_CODE", "PERMIT_NAME", "STATE_WATER_BODY_NAME",
+              "MASTER_EXTERNAL_PERMIT_NMBR", *(c for c, _ in DATES))
+    for k in sorted(ids):
+        if not KEY.fullmatch(k):
+            drop("key outside its pattern")
+            continue
+        ps, fs = current[k], fac.get(k, [])
+        if not _agree(ps, p_used) or (fs and not _agree(fs, FACILITY_COLUMNS)):
+            withheld.append(k)
+            continue
+        p, f = ps[0], (fs[0] if fs else None)
+        if p["PERMIT_TYPE_CODE"] in MASTER:
+            drop("master general permits (not an operation)")
+            continue
+        if p["PERMIT_TYPE_CODE"] not in FEDERAL:
+            # counted by EPA's fixed words for the type (TYPE), never a raw cell
+            drop(f"{NOT_FEDERAL}: {TYPE[p['PERMIT_TYPE_CODE']]}")
+            continue
+        st = (f["STATE_CODE"].strip() if f else "") or k[:2]
+        if st not in JURISDICTIONS:
+            drop("outside the fifty states, the District of Columbia and Puerto Rico")
+            continue
+        if f and st != k[:2]:
+            counts["facility state differs from the permit number's letters"] = (
+                counts.get("facility state differs from the permit number's letters", 0) + 1)
+        if not f:
+            counts["permits with no facility row (state from the permit number)"] = (
+                counts.get("permits with no facility row (state from the permit number)", 0) + 1)
+        (p,), n_p = blank_contact_cells([p], PERMIT_TEXT)
+        fb, n_f = blank_contact_cells([f], FACILITY_TEXT) if f else ([None], 0)
+        counts[CONTACT_NOTE] = counts.get(CONTACT_NOTE, 0) + n_p + n_f
+        out.append(record(k, st, p, fb[0], read_at, source_updated, counts))
+    if withheld:
+        drop("permits whose rows disagree", len(withheld))
+    notes = {**counts, "earlier permit versions not kept": earlier,
+             "operations without a point": sum(1 for r in out if r["lat"] is None),
+             "points outside the state's box": sum(1 for r in out if r.get("point_outside_box")),
+             "points that are not coordinates": sum(1 for r in out if r.get("point_not_a_coordinate"))}
+    return out, dropped, {k: n for k, n in notes.items() if n}, sorted(withheld), by_state(out)
+
+
+def by_state(records: list[dict]) -> dict:
+    """{state: {"permits", "in_force", "not_in_force", "not_stated", "with_point", "in_force_with_point"}}."""
+    t = {}
+    for r in records:
+        s = t.setdefault(r["state"], {"permits": 0, "in_force": 0, "not_in_force": 0, "not_stated": 0,
+                                       "with_point": 0, "in_force_with_point": 0})
+        s["permits"] += 1
+        live = r["norm"]["status"] == "in_force"
+        s[r["norm"]["status"]] += 1
+        s["with_point"] += r["lat"] is not None
+        s["in_force_with_point"] += live and r["lat"] is not None
+    return dict(sorted(t.items()))
+
+
+# ------------------------------------------------------------------ the reader
+
+def probe(ctx) -> dict:
+    """The archive's Last-Modified (the change probe) and its directory, kept for the read."""
+    info = archive_info(ctx)
+    return {"source_updated": info["source_updated"], "archive": info}
+
+
+def read(ctx, probed: dict) -> ReadResult:
+    archive = probed.get("archive") or archive_info(ctx)
+    components, n_c = member_rows(ctx, archive, COMPONENTS, COMPONENT_COLUMNS,
+                                  lambda c: c["COMPONENT_TYPE_CODE"] == CAFO)
+    ids = {c["EXTERNAL_PERMIT_NMBR"] for c in components}
+    if not ids:
+        raise ReadError("empty", "the components file names no CAFO permit")
+    permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, lambda p: p["EXTERNAL_PERMIT_NMBR"] in ids)
+    facilities, _n = member_rows(ctx, archive, FACILITIES, FACILITY_COLUMNS, lambda f: f["NPDES_ID"] in ids)
+    records, dropped, notes, withheld, _states = build(components, permits, facilities, ctx.read_at,
+                                                      archive["source_updated"])
+    accounted = len(records) + sum(dropped.values())
+    if accounted != len(ids):
+        raise ReadError("count_mismatch", f"{accounted} permits accounted for where the file names {len(ids)}")
+    return ReadResult(records=records, stated_count=len(ids), rows_read=len(components), dropped=dropped,
+                      source_updated=archive["source_updated"], notes=notes, withheld=withheld)

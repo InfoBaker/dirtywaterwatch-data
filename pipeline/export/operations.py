@@ -8,7 +8,15 @@ summary agree and every record passes the record check (operations/schema.py). A
 unreadable, or whose records fail the check, contributes nothing and is named in its state's `sources` with the
 failure word state_missing, state_unreadable or record_check. A list is written whole or not at all, and the export
 never stops because a list could not be read. Only fixed words and pipeline times are copied from the readers' index
-(a failure kind outside operations.base.FAILURE_KINDS is "unknown"; a source id must have a registry file).
+(a failure kind outside operations.base.FAILURE_KINDS is "unknown"; a source id must have a registry file). A saved
+read whose version is below its source's MIN_SAVED_VERSION (made by an older reader that printed something untrue) is
+a read that is missing (state_missing), and the log line names the source.
+
+A national source (a reader whose STATE is NATIONAL, "US": EPA's permit file) holds records of many states, each
+with its own `state`. It is read once and split by each record's state, and a state's file carries its records only
+where that state's row of data/operation-sources.json names the source in its `sources` and no reader of the state's
+own list exists (an operation is never shown twice, from a state's list and from EPA's); in every other state its
+records are never written.
 
 Removal requests (export/removals.py) are applied to each source's records, and to each source line, before anything
 is counted or derived; then the counts are set from the records that remain (export/operation_counts.py
@@ -33,7 +41,10 @@ A run that stops at a point leaves:
 
 out/operations/<st>.json  {state, sources, count, operations}
   operations  the readers' records as they are, sorted by operation_id, each with two fields added by fixed rule:
-              drawn        true when the record has a point (lat and lon), its source is mapped, and norm.status is
+              drawn        true when the record has a point (lat and lon) not marked outside its state's box
+                           (point_outside_box: listed and downloadable with its point and the mark, never drawn,
+                           since a point outside the state's extent is not where the operation is), its source is
+                           mapped, and norm.status is
                            in_force, or not_stated on a source whose registry file says lists_only_current: true (a
                            list of current permits alone) or gives_no_status: true (a list with no status column
                            whose agency does not say it holds current permits only: every record's status is not
@@ -58,8 +69,8 @@ out/operations/<st>.json  {state, sources, count, operations}
               export), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the export)
               or not_available (no records could be read); null when mapped.
 out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, sources, box, detail_version}}
-  box             [west, south, east, north] of the state's drawn points (points outside the state's box left out),
-                  null when none is drawn
+  box             [west, south, east, north] of the state's drawn points (a point outside the state's box is never
+                  drawn), null when none is drawn
   detail_version  a short hash of everything a popup prints: the state's operations and its source lines
 """
 from __future__ import annotations
@@ -98,9 +109,18 @@ TIME_FORMS = ((re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"), "%Y-%m-%dT%H
               (re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"), "%Y-%m-%dT%H:%M:%S"),
               (re.compile(r"\d{4}-\d{2}-\d{2}"), "%Y-%m-%d"))
 SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
+NATIONAL = "US"                                 # the STATE of a reader whose records are of many states
 # a registry file's listed_as: lower-case words (letters only), single-spaced, with no article first
 LISTED_AS = re.compile(r"(?!(?:a|an|the)(?: |$))[a-z]+(?: [a-z]+)*")
 # words a listing never carries: a list's entry is named by the agency's own term, never by a charge or a verdict
+# The lowest version of a source's reader whose saved read may be exported, by source id (the saved document's
+# `version`, operations/base.py). A saved read made by an older reader that printed something untrue is treated as a
+# read that is missing: its state's file forms without that source's records, and the log line names the source.
+#   mo-dnr-afo 2: version 1 wrote a permit kind with "NPDES" on Missouri's state (non-NPDES) permits.
+#   us-epa-icis-cafo 3: versions 1 and 2 read permits whose type is not an NPDES permit (a state-issued permit, an
+#     unpermitted facility) as operations, which the site describes as holding a federal discharge permit.
+MIN_SAVED_VERSION = {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
+OLDER_READ = "saved read older than the reader, not exported"
 LISTED_AS_NEVER = frozenset({"discharger", "polluter", "polluting", "pollution", "violation", "violator", "release",
                              "spill", "illegal", "unpermitted", "safe", "clean", "contaminated", "uncontaminated"})
 
@@ -206,9 +226,20 @@ def _read_json(path: Path):
         return ...
 
 
-def read_source(state_dir: Path, sid: str, entry) -> tuple[list | None, str | None]:
+def saved_too_old(sid: str, doc) -> bool:
+    """True when the saved read's version is below MIN_SAVED_VERSION for its source (a version that is not a whole
+    number counts as below it)."""
+    least = MIN_SAVED_VERSION.get(sid)
+    if least is None:
+        return False
+    v = doc.get("version") if isinstance(doc, dict) else None
+    return not (isinstance(v, int) and not isinstance(v, bool) and v >= least)
+
+
+def read_source(state_dir: Path, sid: str, entry, older: set | None = None) -> tuple[list | None, str | None]:
     """(records, None) for a whole last good read, or (None, failure word). Whatever a record holds, its source is
-    left out whole (record_check), never the export stopped and never part of a list kept."""
+    left out whole (record_check), never the export stopped and never part of a list kept. A saved read older than
+    MIN_SAVED_VERSION is a read that is missing (state_missing), and its source id is added to `older`."""
     from operations import base
     if not isinstance(entry, dict) or not isinstance(entry.get("last_good"), dict):
         return None, "state_missing"
@@ -216,6 +247,10 @@ def read_source(state_dir: Path, sid: str, entry) -> tuple[list | None, str | No
     if not path.is_file():
         return None, "state_missing"
     doc = _read_json(path)
+    if doc is not ... and saved_too_old(sid, doc):
+        if older is not None:
+            older.add(sid)
+        return None, "state_missing"
     try:
         if (doc is ... or not isinstance(doc, dict) or not base.doc_keys_ok(doc) or doc.get("source_id") != sid
                 or not isinstance(doc.get("operations"), list) or doc.get("count") != len(doc["operations"])
@@ -233,19 +268,21 @@ def read_source(state_dir: Path, sid: str, entry) -> tuple[list | None, str | No
     return records, None
 
 
-def load_state(state_dir: Path = STATE_DIR, states=None, registry_ids=None) -> tuple[dict, dict]:
+def load_state(state_dir: Path = STATE_DIR, states=None, registry_ids=None, national=frozenset(),
+               older: set | None = None) -> tuple[dict, dict]:
     """(index, {source_id: (records or None, failure word or None)}) for every known source of the given states (all
-    states when None); a source of another state is never read."""
+    states when None) and for the national sources named in `national`; a source of another state is never read.
+    `older` collects the sources whose saved read is older than MIN_SAVED_VERSION (read_source)."""
     raw = _read_json(Path(state_dir) / "index.json") if (Path(state_dir) / "index.json").is_file() else None
     index = raw if isinstance(raw, dict) else {}
     out = {}
     for sid, st in known_sources(index, registry_ids).items():
-        if states is not None and st not in states:
+        if states is not None and st not in states and not (st == NATIONAL and sid in national):
             continue
         if raw is ...:
             out[sid] = (None, "state_unreadable")
         else:
-            out[sid] = read_source(state_dir, sid, index.get(sid))
+            out[sid] = read_source(state_dir, sid, index.get(sid), older)
     return index, out
 
 
@@ -373,18 +410,41 @@ def box_of(operations: list) -> list | None:
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
+def national_sources_of(st: str, sources_of: dict[str, str], rows: dict | None) -> list[str]:
+    """The national sources whose records a state's file carries: those its row of data/operation-sources.json names
+    in `sources`, and none at all when a reader of the state's own list exists."""
+    if any(s_st == st for s_st in sources_of.values()):
+        return []
+    row = (rows or {}).get(st)
+    named = row.get("sources") if isinstance(row, dict) and isinstance(row.get("sources"), list) else []
+    return sorted({s for s in named if isinstance(s, str) and sources_of.get(s) == NATIONAL})
+
+
+def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> set[str]:
+    """The national sources some live state's file carries (national_sources_of)."""
+    return {sid for st in states for sid in national_sources_of(st, sources_of, rows)}
+
+
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
-          sources_of: dict[str, str]) -> tuple[dict, dict, set]:
-    """({ST: state payload}, index payload, unmapped source ids) for the live states."""
+          sources_of: dict[str, str], rows: dict | None = None) -> tuple[dict, dict, set]:
+    """({ST: state payload}, index payload, unmapped source ids) for the live states. rows: data/operation-sources.json
+    {ST: row}, which decides where a national source's records are written (national_sources_of)."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
+    kept_of = {}
     for st in states:
-        sids = sorted(s for s, s_st in sources_of.items() if s_st == st)
+        own = sorted(s for s, s_st in sources_of.items() if s_st == st)
+        national = national_sources_of(st, sources_of, rows)
         ops, sources = [], []
-        for sid in sids:
+        for sid in own + national:
             records, failure = loaded.get(sid, (None, "state_missing"))
-            # requests first: nothing is counted or derived from a removed record or field
-            kept = filtered(records) if records is not None else None
-            kept = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
+            if sid not in kept_of:
+                # requests first: nothing is counted or derived from a removed record or field
+                kept = filtered(records) if records is not None else None
+                kept_of[sid] = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
+            kept = kept_of[sid]
+            if kept is not None and sid in national:
+                # a national source: this state's records only, each a copy (a record's drawn mark is set per file)
+                kept = [dict(o) for o in kept if o.get("state") == st]
             reg = registry_row(sid, registry)
             kind = no_status_kind(reg, sid)
             if kind == "no_status":
@@ -488,8 +548,10 @@ def write(out_dir: Path, payloads: dict, index: dict, stage_root: Path | None = 
 
 
 def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | None = None,
-           registry: dict | None = None, now: datetime | None = None, stage_root: Path | None = None) -> dict:
-    """Write the operations files for the live states; returns a summary of counts (no record content)."""
+           registry: dict | None = None, now: datetime | None = None, stage_root: Path | None = None,
+           operation_rows: dict | None = None) -> dict:
+    """Write the operations files for the live states; returns a summary of counts (no record content).
+    operation_rows: data/operation-sources.json as {ST: row} (read from the file when None)."""
     if rules is None:
         try:
             rules = json.loads((DATA_DIR / "rules.json").read_text(encoding="utf-8"))
@@ -501,23 +563,48 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
         retire(out_dir)
         _remove(Path(out_dir) / "operations")
         return {"states": [], "files": 0}
-    index, loaded = load_state(state_dir, set(states), set(registry) if registry is not None else None)
-    sources_of = known_sources(index, set(registry) if registry is not None else None)
-    payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of)
+    if operation_rows is None:
+        from export.coverage import load_operation_sources
+        operation_rows = load_operation_sources()
+    ids = set(registry) if registry is not None else None
+    raw = _read_json(Path(state_dir) / "index.json") if (Path(state_dir) / "index.json").is_file() else None
+    sources_of = known_sources(raw if isinstance(raw, dict) else {}, ids)
+    national = national_wanted(states, sources_of, operation_rows)
+    older = set()
+    index, loaded = load_state(state_dir, set(states), ids, national, older)
+    payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of, operation_rows)
     files = write(out_dir, payloads, out_index, stage_root)
     return {"states": states, "files": len(files),
             "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
                        for st in states},
             "failures": sorted({s["source_id"]: s["failure"]["kind"] for p in payloads.values()
                                 for s in p["sources"] if s["failure"]}.items()),
-            "unmapped": sorted(unmapped)}
+            "held": sorted({s["source_id"] for p in payloads.values() for s in p["sources"] if s["held"]}),
+            "unmapped": sorted({s["source_id"]: s["mapped_reason"] for p in payloads.values()
+                                for s in p["sources"] if not s["mapped"]}.items()),
+            "without_records": sorted({(st, s["source_id"]) for st, p in payloads.items() for s in p["sources"]
+                                       if s["read_at"] is None}),
+            "older_reads": sorted(older)}
 
 
 def summary(result: dict) -> str:
-    """One log line from the summary: postal codes, counts, source ids and fixed failure words only."""
+    """One log line from the summary: postal codes, counts, source ids and fixed words only. It names every source
+    that failed (its failure word), every state written without a source's records (no whole read to list), every
+    source whose saved read is older than the lowest version that may be exported (MIN_SAVED_VERSION), every
+    source whose newer read is held (its last good read is listed) and every source listed and not drawn (its
+    reason: stale, unread_90_days, not_available)."""
     if not result["states"]:
         return "no state is live for feeding operations; nothing written"
     parts = [f"{st} {c['count_drawn']} drawn of {c['count_listed']}" for st, c in result["counts"].items()]
     if result["failures"]:
         parts.append("failures " + ", ".join(f"{s} {k}" for s, k in result["failures"]))
+    if result.get("without_records"):
+        parts.append("written without the records of " + ", ".join(f"{s} in {st}"
+                                                                    for st, s in result["without_records"]))
+    if result.get("older_reads"):
+        parts.append(f"{OLDER_READ}: " + ", ".join(result["older_reads"]))
+    if result.get("held"):
+        parts.append("held, last good read listed " + ", ".join(result["held"]))
+    if result.get("unmapped"):
+        parts.append("listed, not drawn " + ", ".join(f"{s} {k}" for s, k in result["unmapped"]))
     return "feeding operations: " + "; ".join(parts)

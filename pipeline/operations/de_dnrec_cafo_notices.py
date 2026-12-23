@@ -1,0 +1,503 @@
+"""Delaware DNREC's public notices of applications for CAFO general permit coverage -> data/build/operations/
+de-dnrec-cafo-notices.json.
+
+Source (registry de-dnrec-cafo-notices; public web pages, no sign-in, no token)
+  The Department of Natural Resources and Environmental Control (DNREC) posts a public notice each time a batch of
+  farms applies for coverage under its general permits for concentrated animal feeding operations, with the
+  Department of Agriculture's Nutrient Management Program. TAG, the department's page of pages tagged "cafo", lists
+  every such notice with the other CAFO notices (a draft permit, a hearing) and each notice's Spanish and Haitian
+  Creole copies. A notice of applications says, in the department's words (the notice WR20260399, read 2026-12-22):
+  "hereby give notice that the following farms have applied for coverage under the National Pollutant Discharge
+  Elimination System (NPDES) General Concentrated Animal Feeding Operation (CAFO) Permits", and below its table
+  "DNREC proposes to authorize General NPDES CAFO permit coverage ... to the above referenced farms". So a row is a
+  farm that applied for coverage, named in the notice on the notice's date; the notice does not say whether coverage
+  was granted, and nothing here says so.
+  The notices are HTML pages; the shared base reads ArcGIS layers and CSV files, so this module reads the tag page and
+  each notice's table itself (TableParser), through the shared fetch (operations.base.fetch: the pipeline's transport,
+  its pause and its request budget).
+
+A run: the tag page, every further tag page its pagination links to, then every English notice they list (11 requests on 2026-12-22: the tag page and ten notices;
+about 0.8 MB). A notice page that is the host's firewall answer ("Request Rejected", served with status 200 to some
+networks) fails the read (refused), as does a tag page without its "Pages Tagged With" heading or with no notice.
+
+Which notices are read
+  - A notice whose text holds STATUS_SENTENCE ("the following farms have applied for coverage") and a table whose
+    header is HEADER: each farm row is read (five notices on 2026-12-22: 2021-11-17, 2022-03-23, 2024-12-04,
+    2025-09-03, 2026-10-21; 162 farms).
+  - A notice with that sentence and no such table: published before 2021 (the notice of 2019-01-30, whose farms are
+    written as blocks of text, not a table) it is not read and is counted; published later it fails the read
+    (columns), as the table's form changed.
+  - A notice with such a table and without the sentence fails the read (unknown_word): its rows would be a status the
+    reader does not know.
+  - Any other notice (a draft permit, a hearing) holds no farms and is counted, when the page carries its own
+    "Published:" line or a "DNREC Notice No.": a listed page with neither and no farm table (a "temporarily
+    unavailable" answer, an error page) fails the read (malformed), so no partial list of farms is ever kept.
+  - The Spanish and Haitian Creole copies (addresses ending -espanol/ or -kreyol/) repeat an English notice and are
+    not read.
+
+The table: Farm Name and Address | Owner/Operator Name and Address | Animal Type | Animal Number | Watershed. A farm
+with a second kind of animal has a second row holding only Animal Type and Animal Number (the other cells span both
+rows). Cell text is read as the page shows it: each line (a <br> ends one) with its white space made single blanks,
+the line trimmed (HTML collapses white space when it shows a page).
+
+Record (operations/schema.py)
+  source_key  the notice gives no permit, application or farm number. A farm is recognized across notices by its
+              name and town, each folded (fold): lower case, apostrophes dropped, other punctuation and runs of
+              blanks made one blank, and a word of four or more letters ending in a single "s" without it, so
+              "Example Older Farms" and "Example Older Farm, " are one farm. The key is "f" and the first 16
+              hexadecimal digits of the SHA-256 of the folded name and folded town joined by a line feed (key_basis
+              "farm name and town, case, punctuation and a plural ending folded").
+              Still two records: a farm whose name changes by more than that folding (a word added, dropped or
+              spelled otherwise), or that moves town.
+              Never one record: rows of one folded name and town whose street lines (the farm cell's lines between
+              the name and the town, with case, apostrophes, punctuation and blanks folded only: no plural ending
+              dropped, nothing taken from a house number) differ, in one notice or across notices; none of them is
+              published (counted; the key, never the name, in the log), as the notices cannot say whether they are
+              one farm or two. The street lines are compared only and never kept in a record.
+              A farm named in more than one notice is one operation, read from the latest notice (by its published
+              date), the earlier notices listed in its link ids. Rows of one key in the same latest notice are one
+              operation only when they agree on every cell read; else none is published (counted).
+  name        the first line of the Farm Name and Address cell, as written. Where the notice names a person as the
+              farm, that is the notice's own text and is kept as written.
+  town        the last line of that cell ("Town, DE 19933"): the text before ", DE"; a last line of another form is
+              no town (counted). The street line(s) between are never read. No county: the notice gives none.
+  animals     one entry per row, {label "Animal Number", kind, count}: the kind is the Animal Type as written,
+              except the codes C, L and T, which are written in words ("Chickens", "Laying hens", "Turkeys") when the
+              notice itself defines them ("125,000 chickens (C), 82,000 laying hens (L), or 55,000 turkeys (T)",
+              every farm notice on 2026-12-22); a code the notice does not define stays as written (counted). The
+              count is the number the cell writes with its thousands separators ("306,000" is 306000); a cell of
+              another form is kept as written (counted).
+  status      "applied for coverage", the notice's own words (STATUS_SENTENCE); norm.status not_stated (the notice
+              says the farms applied, not that coverage is in force), so no record is drawn as in force by its
+              status. No point in any case.
+  dates       "Published" and, where the notice gives it, "Comments due": the notice's own lines ("Published: Oct.
+              21, 2026", "Comments Due: Nov. 20, 2026") written YYYY-MM-DD; a notice without a "Published" line
+              (the notice of 2019) takes the date part of the page's own datePublished.
+  point       none: the notices give no map point (point_basis none; listed, not mapped).
+  norm        family from the kinds by KIND_FAMILY (chickens, laying hens, turkeys poultry; beef and dairy cows
+              cattle; horses other); a kind the table does not hold counts as none (counted); class none.
+  link_ids    dnrec_notice: the notice's own number ("DNREC Notice No. WR20260399"), or, for a notice with no
+              number, the last part of its address; a list, latest first, when the farm is in several notices.
+  record_url  none: a notice lists many farms and is not one operation's own record.
+
+Fields not kept, and why
+  The Owner/Operator Name and Address cell (a person's or company's name and mailing address): never read; the
+  parser drops the cell as it reads the row. The farm's street address: compared to tell farms apart (above), never
+  kept (the farm's name and town are kept). Watershed: the operation record has no field for a watershed (it is not a receiving water: the notices say
+  "There are currently no known existing production area discharge points at these farms"). The notices' contact
+  lines (the departments' addresses, telephone numbers and e-mail addresses) are never read.
+
+Contact text: every cell the record uses that reads as a telephone number or an e-mail address is left blank and
+counted (operations.base.blank_contact_groups).
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
+
+from operations.base import CONTACT_NOTE, ReadError, ReadResult, UnknownWord, blank_contact_groups, fetch
+from operations.schema import family_of, operation
+
+SOURCE_ID = "de-dnrec-cafo-notices"
+STATE = "DE"
+VERSION = 2
+SITE = "https://dnrec.delaware.gov"
+TAG = SITE + "/tag/cafo/"
+TAG_PAGE = re.compile(re.escape(TAG) + r"page/\d{1,3}/")
+TAG_HEADING = 'Pages Tagged With: "cafo"'
+TRANSLATION = re.compile(r"-(?:espanol|kreyol)/?$")
+# a notice page's address: /public-notices/<name>/ or a dated post /YYYY/MM/DD/<name>/
+NOTICE_PATH = re.compile(r"/(?:public-notices/[a-z0-9-]+|\d{4}/\d{2}/\d{2}/[a-z0-9-]+)/?")
+HEADER = ("Farm Name and Address", "Owner/Operator Name and Address", "Animal Type", "Animal Number", "Watershed")
+FARM, OWNER, KIND, NUMBER, WATERSHED = range(5)
+STATUS_SENTENCE = "the following farms have applied for coverage"
+STATUS_WORDS = "applied for coverage"
+TEXT_FARM = "Farm Name and Address:"     # an older notice's farm in text (no table) opens with this label
+TEXT_BEFORE = date(2021, 1, 1)           # a notice of applications without a table, published before this, is counted
+# the codes a notice defines in its sentence on CAFO sizes ("125,000 chickens (C), 82,000 laying hens (L), or 55,000
+# turkeys (T)"): the code in words only when that notice's text holds the code's own definition
+CODES = {"C": ("Chickens", "chickens (C)"), "L": ("Laying hens", "laying hens (L)"), "T": ("Turkeys", "turkeys (T)")}
+KIND_FAMILY = {"chicken": "poultry", "chickens": "poultry", "laying hens": "poultry", "turkeys": "poultry",
+               "turkey": "poultry", "beef cow": "cattle", "beef cows": "cattle", "dairy cow": "cattle",
+               "dairy cows": "cattle", "horse": "other", "horses": "other"}
+COUNT = re.compile(r"\d{1,3}(?:,\d{3})+|\d+")
+TOWN = re.compile(r"(?P<town>.+?),\s*DE\.?(?:\s+\d{5}(?:-\d{4})?)?")
+MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
+                                      "dec"), 1)}
+DAY = r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s+(\d{4})"
+PUBLISHED = re.compile(r"Published:\s*" + DAY)
+COMMENTS_DUE = re.compile(r"Comments Due:\s*" + DAY)
+DATE_PUBLISHED = re.compile(r'"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2})T')
+NOTICE_NO = re.compile(r"DNREC Notice No\.\s*(WR\d{6,10})")
+KEY_BASIS = "farm name and town, case, punctuation and a plural ending folded"
+
+
+def line(text: str) -> str:
+    """A line of a cell as the page shows it: white space made single blanks, trimmed."""
+    return " ".join(text.split())
+
+
+class TableParser(HTMLParser):
+    """The page's visible text, its links inside <h2> headings and all its links, and its tables as rows of cells (each cell a list of
+    lines, a <br> ending a line), with each cell's rowspan. Scripts and styles are not text."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.text, self.links, self.all_links, self.tables = [], [], [], []
+        self._hidden, self._h2, self._row, self._cell, self._table = 0, 0, None, None, None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in ("script", "style", "template"):
+            self._hidden += 1
+        elif tag == "h2":
+            self._h2 += 1
+        elif tag == "a" and a.get("href"):
+            self.all_links.append(a["href"])
+            if self._h2:
+                self.links.append(a["href"])
+        elif tag == "table":
+            self._table = []
+            self.tables.append(self._table)
+        elif tag == "tr" and self._table is not None:
+            self._row = []
+            self._table.append(self._row)
+        elif tag in ("td", "th") and self._row is not None:
+            try:
+                span = int(a.get("rowspan") or 1)
+            except ValueError:
+                span = 1
+            self._cell = {"lines": [""], "rowspan": max(1, min(span, 50))}
+            self._row.append(self._cell)
+        elif tag == "br":
+            if self._cell is not None:
+                self._cell["lines"].append("")
+            self.text.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "template"):
+            self._hidden = max(0, self._hidden - 1)
+        elif tag == "h2":
+            self._h2 = max(0, self._h2 - 1)
+        elif tag in ("td", "th"):
+            self._cell = None
+        elif tag == "tr":
+            self._row, self._cell = None, None
+        elif tag == "table":
+            self._table, self._row, self._cell = None, None, None
+
+    def handle_data(self, data):
+        if self._hidden:
+            return
+        self.text.append(data)
+        if self._cell is not None:
+            self._cell["lines"][-1] += data
+
+    def visible(self) -> str:
+        return line(" ".join(self.text))
+
+
+def parse(body: bytes) -> TableParser:
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ReadError("malformed", "a page is not UTF-8 text") from e
+    if re.search(r"<title>\s*Request Rejected\s*</title>", text[:2000], re.I):
+        raise ReadError("refused", "the host answered its request-rejected page")
+    p = TableParser()
+    p.page_published = page_published(text)
+    p.feed(text)
+    p.close()
+    return p
+
+
+def page_published(text: str) -> str | None:
+    """The page's own datePublished (its structured data), the date part; None when absent or not a date."""
+    m = DATE_PUBLISHED.search(text)
+    if not m:
+        return None
+    try:
+        return date.fromisoformat(m.group(1)).isoformat()
+    except ValueError:
+        return None
+
+
+def notice_links(p: TableParser) -> tuple[list[str], list[str], int, int]:
+    """(notice addresses in the page's order, further tag pages, translations skipped, other pages not read) from a
+    tag page. A notice is read only from a link in the page's headings, an address of NOTICE_PATH's form on the
+    department's own host; a further tag page (TAG_PAGE's form: the page's pagination, "Next", page numbers) from any
+    link on the page."""
+    if TAG_HEADING not in p.visible():
+        raise ReadError("malformed", "the tag page does not carry its heading")
+    notices, pages, skipped, others = [], [], 0, 0
+    for href in p.all_links:
+        url = urljoin(TAG, href)
+        if TAG_PAGE.fullmatch(url) and url not in pages:
+            pages.append(url)
+    for href in p.links:
+        url = urljoin(TAG, href)
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.netloc != urlsplit(SITE).netloc:
+            continue
+        if TAG_PAGE.fullmatch(url):
+            continue
+        elif not NOTICE_PATH.fullmatch(parts.path) or parts.query or parts.fragment:
+            others += 1
+        elif TRANSLATION.search(parts.path):
+            skipped += 1
+        elif url not in notices:
+            notices.append(url)
+    return notices, pages, skipped, others
+
+
+def day(m) -> str | None:
+    if not m:
+        return None
+    month = MONTHS.get(m.group(1)[:3].lower())
+    if month is None:
+        raise ReadError("malformed", "a notice's date has a month the reader does not know")
+    try:
+        return date(int(m.group(3)), month, int(m.group(2))).isoformat()
+    except ValueError as e:
+        raise ReadError("malformed", "a notice's date is not a calendar date") from e
+
+
+def grid(table: list) -> list[list]:
+    """The table's rows with every spanned cell filled in: [[(lines, spanned)] * columns]. A cell carried down from a
+    row above is marked spanned."""
+    out, carry = [], {}
+    for row in table:
+        cells, col, it = [], 0, iter(row)
+        while True:
+            if col in carry:
+                lines, left = carry[col]
+                cells.append((lines, True))
+                if left > 1:
+                    carry[col] = (lines, left - 1)
+                else:
+                    del carry[col]
+                col += 1
+                continue
+            c = next(it, None)
+            if c is None:
+                break
+            cells.append((c["lines"], False))
+            if c["rowspan"] > 1:
+                carry[col] = (c["lines"], c["rowspan"] - 1)
+            col += 1
+        out.append(cells)
+    return out
+
+
+def header_of(row) -> tuple:
+    return tuple(line(" ".join(lines)) for lines, _ in row)
+
+
+def cell(lines) -> str | None:
+    return line(" ".join(lines)) or None
+
+
+def farms_of(table: list) -> tuple[list[dict], int]:
+    """(farms, second rows) of a farm table: each farm {name, town, town_read, rows: [(kind, number)], watershed}.
+    The Owner/Operator cell and the street lines are never kept."""
+    rows = grid(table)
+    farms, second = [], 0
+    for cells in rows[1:]:
+        if not any(cell(lines) for lines, _ in cells):
+            continue
+        if len(cells) != len(HEADER):
+            raise ReadError("columns", "a farm row does not have the table's five cells")
+        cells[OWNER] = ([], cells[OWNER][1])              # never read
+        if cells[FARM][1]:                                 # the farm cell spans from the row above: a second kind
+            if not farms:
+                raise ReadError("malformed", "a second-kind row has no farm above it")
+            farms[-1]["rows"].append((cell(cells[KIND][0]), cell(cells[NUMBER][0])))
+            second += 1
+            continue
+        lines = [x for x in (line(t) for t in cells[FARM][0]) if x]
+        if not lines:
+            raise ReadError("malformed", "a farm row has no farm name")
+        m = TOWN.fullmatch(lines[-1]) if len(lines) > 1 else None
+        street = fold_street(" ".join(lines[1:-1] if m else lines[1:]))     # compared only, never kept in a record
+        farms.append({"name": lines[0], "town": m.group("town") if m else None, "town_read": bool(m), "street": street,
+                      "rows": [(cell(cells[KIND][0]), cell(cells[NUMBER][0]))],
+                      "watershed": cell(cells[WATERSHED][0])})
+    return farms, second
+
+
+def read_notice(url: str, p: TableParser) -> dict:
+    """{url, id, published, comments_due, kind: farms|text|none, farms, second, codes}."""
+    text = p.visible()
+    published = day(PUBLISHED.search(text)) or getattr(p, "page_published", None)
+    tables = [t for t in p.tables if t and header_of(grid(t)[0]) == HEADER]
+    has_sentence = STATUS_SENTENCE in text
+    m = NOTICE_NO.search(text)
+    n = {"url": url, "id": m.group(1) if m else urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1],
+         "published": published, "comments_due": day(COMMENTS_DUE.search(text)), "farms": [], "second": 0,
+         "codes": {code: words for code, (words, definition) in CODES.items() if definition in text}}
+    if tables and not has_sentence:
+        raise UnknownWord("notice sentence for its farms")
+    if not tables:
+        # the missing-notice check comes first: a page with no published line, no notice number and no farm listed
+        # in text holds no notice, whatever sentence or structured date it carries
+        if not (PUBLISHED.search(text) or m or (has_sentence and TEXT_FARM in text)):
+            raise ReadError("malformed", "a listed notice page carries no farm table, no published line and no "
+                                         "notice number")
+        if has_sentence:
+            if published is None or date.fromisoformat(published) >= TEXT_BEFORE:
+                raise ReadError("columns", "a notice of applications holds no farm table of the known columns")
+            n["kind"] = "text"
+        else:
+            n["kind"] = "none"
+        return n
+    if published is None:
+        raise ReadError("malformed", "a notice with farms gives no published date")
+    for t in tables:
+        farms, second = farms_of(t)
+        n["farms"] += farms
+        n["second"] += second
+    n["kind"] = "farms"
+    return n
+
+
+def fold(text: str | None) -> str:
+    """A name or town folded for recognizing one farm across notices: lower case; an apostrophe dropped;
+    every other mark of punctuation a blank; blanks made single; a word of four or more letters ending in a single
+    "s" loses it ("Farms" is "farm", "Example's" is "example"; "Ross" stays "ross")."""
+    words = re.sub(r"[^0-9a-z]+", " ", (text or "").casefold().replace("'", "").replace("\u2019", "")).split()
+    return " ".join(w[:-1] if len(w) >= 4 and w.endswith("s") and not w.endswith("ss") else w for w in words)
+
+
+def fold_street(text: str | None) -> str:
+    """A street line folded for comparison only: lower case; an apostrophe dropped; every other mark of punctuation a
+    blank; blanks made single. No plural ending is dropped and nothing is taken from a house number ("600S" stays
+    "600s")."""
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", (text or "").casefold().replace("'", "").replace("\u2019", "")).split())
+
+
+def key_of(name: str, town: str | None) -> str:
+    return "f" + hashlib.sha256(f"{fold(name)}\n{fold(town)}".encode()).hexdigest()[:16]
+
+
+def animal(kind: str | None, number: str | None, codes: dict) -> tuple[dict | None, dict]:
+    """({label, kind, count} or None for an empty row, counts for the notes)."""
+    counted = {}
+    if kind is None and number is None:
+        return None, counted
+    words = kind
+    if kind in CODES:
+        if kind in codes:
+            words = codes[kind]
+            counted["animal codes written in words (the notice defines them)"] = 1
+        else:
+            counted["animal codes kept as written (not defined in the notice)"] = 1
+    count = None
+    if number is not None:
+        if COUNT.fullmatch(number):
+            count = int(number.replace(",", ""))
+        else:
+            count = number
+            counted["animal numbers kept as written (not a number)"] = 1
+    return {k: v for k, v in {"label": "Animal Number", "kind": words, "count": count}.items() if v is not None}, \
+        counted
+
+
+def build(notices: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list, int]:
+    """(records, dropped by reason, notes, withheld keys, farm rows read) from the notices read; independent of the
+    order the notices are listed in."""
+    dropped, notes, rows = {}, {}, []
+
+    def note(k, n=1):
+        if n:
+            notes[k] = notes.get(k, 0) + n
+
+    for n in notices:
+        note("notices read")
+        note({"text": "notices before 2021 that list farms in text, not a table (not read)",
+              "none": "notices with no farm table", "farms": "notices with a farm table"}[n["kind"]])
+        note("second-kind rows", n["second"])
+        rows += [(n, f) for f in n["farms"]]
+    groups = {}
+    for n, f in rows:
+        groups.setdefault(key_of(f["name"], f["town"]), []).append((n, f))
+    chosen, withheld, two_streets = {}, [], []
+    for key, items in groups.items():
+        if len({f["street"] for _, f in items}) > 1:
+            two_streets.append(key)                     # one name and town at two street addresses: one farm or two
+            continue
+        items = sorted(items, key=lambda x: (x[0]["published"], x[0]["url"]), reverse=True)
+        latest = [(n, f) for n, f in items if n["published"] == items[0][0]["published"]]
+        if len({(tuple(f["rows"]), f["watershed"]) for _, f in latest}) > 1:
+            withheld.append(key)
+            continue
+        note("rows folded into another row's operation", len(latest) - 1)
+        ids = list(dict.fromkeys(n["id"] for n, _ in items))
+        note("farms named in more than one notice", len(ids) > 1)
+        chosen[key] = (latest[0][0], latest[0][1], ids)
+    # the cells a record uses, as the notice gives them: a cell that reads as a contact is left blank and counted
+    cells = {k: [{"name": f["name"], "town": f["town"], **{f"kind{i}": a for i, (a, _) in enumerate(f["rows"])},
+                  **{f"number{i}": b for i, (_, b) in enumerate(f["rows"])}}] for k, (_, f, _) in chosen.items()}
+    kept, blanked = blank_contact_groups(cells, sorted({c for rs in cells.values() for c in rs[0]}))
+    note(CONTACT_NOTE, blanked)
+    records = []
+    for key, (n, f, ids) in chosen.items():
+        c = kept[key][0]
+        note("towns not read (the cell's last line is not a town and state)", not f["town_read"])
+        animals, families = [], set()
+        for i in range(len(f["rows"])):
+            a, counted = animal(c.get(f"kind{i}"), c.get(f"number{i}"), n["codes"])
+            for k, v in counted.items():
+                note(k, v)
+            if a is None:
+                continue
+            animals.append(a)
+            fam = KIND_FAMILY.get((a.get("kind") or "").lower())
+            note("animal kinds with no family in the table", fam is None)
+            families.add(fam)
+        dates = {k: v for k, v in (("Published", n["published"]), ("Comments due", n["comments_due"])) if v}
+        records.append(operation(
+            SOURCE_ID, key, STATE,
+            name_as_written=c["name"], town_as_written=c["town"], point_basis="none", animals_as_written=animals,
+            status_as_written=STATUS_WORDS, dates_as_written=dates,
+            link_ids={"dnrec_notice": ids[0] if len(ids) == 1 else ids}, key_basis=KEY_BASIS, read_at=read_at,
+            norm={"family": family_of({x for x in families if x}), "status": "not_stated", "class_as_listed": None}))
+    if withheld:
+        dropped["rows of one farm that disagree"] = sum(len(groups[k]) for k in withheld)
+    if two_streets:
+        dropped["rows of one farm name and town at different street addresses"] = sum(len(groups[k])
+                                                                                      for k in two_streets)
+    withheld += two_streets
+    note("operations without a point", len(records))
+    return records, dropped, notes, sorted(withheld), len(rows)
+
+
+def probe(ctx) -> dict:
+    return {}
+
+
+def read(ctx, probed: dict) -> ReadResult:
+    """The tag page (and any further tag pages it links), then each notice it lists; the request budget bounds it."""
+    urls, pages, skipped, others = notice_links(parse(fetch(ctx, TAG)))
+    seen = {TAG}
+    while pages:
+        page = pages.pop(0)
+        if page in seen:
+            continue
+        seen.add(page)
+        more, further, more_skipped, more_others = notice_links(parse(fetch(ctx, page)))
+        urls += [u for u in more if u not in urls]
+        pages += further
+        skipped, others = skipped + more_skipped, others + more_others
+    if not urls:
+        raise ReadError("empty", "the tag page lists no notice")
+    notices = [read_notice(u, parse(fetch(ctx, u))) for u in urls]
+    records, dropped, notes, withheld, farm_rows = build(notices, ctx.read_at)
+    for k, n in (("notice copies in other languages (not read)", skipped),
+                 ("other tagged pages (not notices, not read)", others)):
+        if n:
+            notes[k] = n
+    return ReadResult(records=records, stated_count=farm_rows, rows_read=farm_rows, dropped=dropped, notes=notes,
+                      withheld=withheld)

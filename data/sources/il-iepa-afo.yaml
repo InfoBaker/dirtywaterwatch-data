@@ -1,0 +1,67 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "il-iepa-afo"
+name: "Illinois EPA Animal Feeding Operations Inventory"
+url: "https://geoservices.epa.illinois.gov/arcgis/rest/services/Water/AnimalFeedingOperationInventory/MapServer/0"
+homepage: "https://geoservices.epa.illinois.gov/arcgis/rest/services/Water/AnimalFeedingOperationInventory/MapServer"
+kind: "arcgis"
+level: "state"
+description: "The Illinois Environmental Protection Agency publishes a map layer titled Animal Feeding Operations Inventory. Each row has an identifier, a county, the kind of animal and a map point. The layer gives no operation names, addresses, animal counts, permits, statuses or dates. It does not record releases."
+# Read by pipeline/operations/il_iepa_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The layer gives no data date (a MapServer with no editing information), so it is read whole
+#   each week.
+# What the agency says (read 2026-12-22): the map service is named "AnimalFeedingOperationInventory" (map name "Animal
+#   Feeding Operation Inventory") and its one layer "Animal Feeding Operations Inventory". The service's description,
+#   service description, copyright text and item summary, description and access information are blank; the layer's
+#   description and copyright text are blank. The field aliases repeat the column names except Species_Types, whose
+#   alias is "Species/Types"; no field has a description or a domain. The agency does not say what an entry is beyond
+#   the layer's name, what a point marks, whether the inventory holds only current operations, or how current it is;
+#   the layer gives no update date. Illinois EPA's CAFO page (epa.illinois.gov/topics/water-quality/
+#   watershed-management/cafos.html, read 2026-12-22) does not mention the inventory.
+# Name: the layer has no name column, so no record has a name. Each is known by its identifier, county and kind of
+#   animal.
+# Status: the list gives no status. The layer has no status column and the agency says nothing about whether the
+#   listed operations are current, so lists_only_current is not declared and gives_no_status is true: every record's
+#   status is not stated, each operation with a point is drawn, and the site says the list gives no status
+#   (gives_no_status_basis below).
+# Key: BOWID, the agency's identifier ("W" and ten digits; the field's alias is BOWID and the agency does not expand
+#   it; it is the layer's display field). Rows that share an identifier are one operation when they agree on county,
+#   kind of animal and point; rows that share an identifier and differ are not published, counted and named in the
+#   log by identifier. Measured 2026-12-22: 603 rows, 597 identifiers; 5 identifiers repeat, on 11 rows (6 rows more
+#   than identifiers). One identifier is on three rows that agree (one operation); four identifiers are on two rows
+#   each whose points differ by 0.02 to 6.3 km (8 rows, not published: the layer does not say which point is the
+#   operation's or whether the identifier covers two sites).
+# Measured 2026-12-22: the layer's count 603; 593 operations, each with a point inside the state's box; 8 rows
+#   withheld, 2 rows folded. Kind of animal: Swine 467, Dairy 52, Cattle 51, Turkeys 19, Layer (Dry System) 2,
+#   Chickens (Dry System) 2. A run is 2 requests and about 106 KB.
+# Point: Latitude and Longitude as given; the layer does not say what the point marks (point basis not stated).
+# Animals: Species_Types as written under the label "Species/Types", with no count (the layer gives none). Family:
+#   Swine -> swine; Dairy, Cattle -> cattle; Turkeys, Layer (Dry System), Chickens (Dry System) -> poultry; any
+#   other word stops the read.
+# County: as written; a placeholder (Unknown, N/A, TBD, Not Available, None) is no county and is counted.
+# Left out of every record: HUC12 (a 12-digit hydrologic unit code, blank on 335 rows; the layer does not say whose
+#   watershed it is), OBJECTID and Shape. The layer carries no owner, contact, mailing address, telephone number or
+#   e-mail address.
+# Record links: none; the layer links to no page per operation. The identifier is kept in link_ids (il_bow_id).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Illinois Environmental Protection Agency"
+# listed_as: the agency's own term for an entry of the list: the agency titles the layer "Animal Feeding Operations Inventory".
+listed_as: "animal feeding operation"
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-22"
+  layer:
+    url: "https://geoservices.epa.illinois.gov/arcgis/rest/services/Water/AnimalFeedingOperationInventory/MapServer/0"
+    name: "Animal Feeding Operations Inventory"
+  status_column: "none"
+  layer_description: "blank"
+enabled: true
+role: "permits"
+event_types: []
+states: ["IL"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Illinois Environmental Protection Act and 35 Ill. Adm. Code part 502 (agriculture related pollution)"
+checked: "2026-12-22"

@@ -11,7 +11,8 @@ The counts:
 - `count_drawn`: those in force, or with no status stated on a list that holds current permits only (its registry
   file says lists_only_current: true) or on a list that gives no status (its registry file says gives_no_status:
   true), with both coordinates, from a source that is mapped (the exporter names each of these sets of sources; the
-  unmapped ones are listed but not drawn, such as a stale list).
+  unmapped ones are listed but not drawn, such as a stale list), and whose point is not marked outside its state's
+  box (point_outside_box: listed and in the download with the point as the source gives it, never drawn).
 """
 from __future__ import annotations
 
@@ -29,11 +30,18 @@ def _coordinate(value):
 def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset(), no_status_sources=frozenset()):
     """unmapped_sources, current_sources, no_status_sources: sets (callers below read any iterable into one set
     once). A record with no status stated is drawn on a list of current permits (current_sources) and on a list that
-    gives no status (no_status_sources); on any other list it is listed and not drawn."""
+    gives no status (no_status_sources); on any other list it is listed and not drawn.
+
+    A record whose point is marked outside its state's box (point_outside_box: the state's extent with its margin,
+    operations/schema.py) is never drawn: such a point is not where the operation is (a longitude that lost its minus
+    sign, a placeholder such as latitude 90, longitude 180), and the map would place a square in another state or on
+    another continent. The record stays listed and in the download, with its point as the source gives it and the
+    mark."""
     status = (operation.get('norm') or {}).get('status')
     sid = operation.get('source_id')
     return ((status == 'in_force' or (status == 'not_stated' and (sid in current_sources or sid in no_status_sources)))
             and _coordinate(operation.get('lat')) and _coordinate(operation.get('lon'))
+            and operation.get('point_outside_box') is not True
             and sid not in unmapped_sources)
 
 

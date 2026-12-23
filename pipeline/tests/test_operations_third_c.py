@@ -376,7 +376,7 @@ def test_washington_has_no_licence_status_so_every_record_is_not_stated_on_a_lis
     assert basis["quote"].startswith("This dataset includes all active cow dairy milking facilities.")
     assert basis["read"] == "2026-12-22" and basis["url"].startswith("https://services3.arcgis.com/")
     drawn = [k for k, r in recs.items() if is_drawn(r, (), {"wa-wsda-dairies"})]
-    assert sorted(drawn) == ["9001", "9002", "9003-9004", "9005", "9006", "9007"]
+    assert sorted(drawn) == ["9001", "9002", "9003-9004", "9005", "9007"]   # 9006 is outside the box
     assert not any(is_drawn(r) for r in recs.values())        # without the declaration nothing is drawn
 
 

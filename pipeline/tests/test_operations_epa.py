@@ -1,0 +1,559 @@
+"""EPA's ICIS-NPDES permit file reader (the permits with the CAFO component), on invented rows in the three members'
+own columns and value forms (fixtures/operations/epa-icis-*.csv), packed here into a ZIP archive and served by range
+requests the way EPA's host answers them. Every name, place, number, telephone number and permit number in them is
+invented. Expected mappings are written out here, never read from the reader's own tables.
+
+The shared record check's boxes (operations.schema.STATE_BOX) cover every jurisdiction this national file holds.
+Run from pipeline/: python -m pytest tests/test_operations_epa.py -q
+"""
+from __future__ import annotations
+
+import copy
+import csv
+import io
+import json
+import re
+import zipfile
+import zlib
+from pathlib import Path
+
+import pytest
+import requests
+from requests.structures import CaseInsensitiveDict
+
+from operations import base, schema, us_epa_icis_cafo as EPA
+
+FIX = Path(__file__).parent / "fixtures" / "operations"
+AT = "2026-12-22T07:41:00Z"
+MODIFIED = "Sun, 20 Dec 2026 20:34:43 GMT"
+ETAG = '"5596c5e0-158d4a60"'
+MEMBERS = {EPA.COMPONENTS: "epa-icis-components.csv", EPA.PERMITS: "epa-icis-permits.csv",
+           EPA.FACILITIES: "epa-icis-facilities.csv"}
+# values the fixtures carry in columns the reader never reads, and contact-like text it must never keep
+NEVER = ("c/o Example Owner", "00000-0000", "Example State Agency", "Example class", "999999999999 - Example Creek",
+         "555-555-0101", "555-555-0102", "PO BOX 12", "Mailtown", "Rt 2 Box 7", "Ridgeton", "UNKNOWN", "TBD")
+
+
+@pytest.fixture(autouse=True)
+def _no_proxy(monkeypatch):
+    monkeypatch.delenv("WEBSHARE_API", raising=False)
+    monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+
+
+def rows(name, columns):
+    with open(FIX / MEMBERS[name], newline="", encoding="utf-8") as fh:
+        return [{c: r[c] for c in columns} for r in csv.DictReader(fh)]
+
+
+def fixture_rows():
+    return (rows(EPA.COMPONENTS, EPA.COMPONENT_COLUMNS), rows(EPA.PERMITS, EPA.PERMIT_COLUMNS),
+            rows(EPA.FACILITIES, EPA.FACILITY_COLUMNS))
+
+
+def build(c=None, p=None, f=None):
+    c0, p0, f0 = fixture_rows()
+    recs, dropped, notes, withheld, states = EPA.build(copy.deepcopy(c if c is not None else c0),
+                                                       copy.deepcopy(p if p is not None else p0),
+                                                       copy.deepcopy(f if f is not None else f0), AT,
+                                                       "2026-12-20T20:34:43Z")
+    return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld, states
+
+
+def archive(members=None, pad=0, stored=False) -> bytes:
+    """A ZIP of the fixture members (and any others), with `pad` bytes of another member first."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED) as z:
+        if pad:
+            z.writestr("NPDES_INSPECTIONS.csv", bytes(range(256)) * (pad // 256), compress_type=zipfile.ZIP_STORED)
+        for name, body in (members or {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}).items():
+            z.writestr(name, body)
+    return buf.getvalue()
+
+
+class Host:
+    """EPA's host as seen by range requests: 206 with Content-Range, the archive's ETag and Last-Modified; If-Match
+    answered 412 when the ETag differs."""
+
+    def __init__(self, data: bytes, etag=ETAG, modified=MODIFIED, status=None, cut=False):
+        self.data, self.etag, self.modified, self.status, self.cut = data, etag, modified, status, cut
+        self.calls = []
+
+    def __call__(self, url, headers=None, **kw):
+        h = dict(headers or {})
+        self.calls.append(h)
+        r = requests.Response()
+        r.url = url
+        size = len(self.data)
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", h.get("Range", ""))
+        if h.get("If-Match") and h["If-Match"] != self.etag:
+            r.status_code, r._content = 412, b""
+        elif self.status:
+            r.status_code, r._content = self.status, self.data
+        else:
+            a, b = m.groups()
+            start, end = (max(size - int(b), 0), size - 1) if a == "" else (int(a), min(int(b), size - 1))
+            body = self.data[start:end + 1]
+            if self.cut:
+                body = body[: len(body) // 2]
+            r.status_code, r._content = 206, body
+            r.headers = CaseInsensitiveDict({"Content-Range": f"bytes {start}-{end}/{size}", "ETag": self.etag,
+                                             "Last-Modified": self.modified})
+            r._content_consumed = True
+            return r
+        r._content_consumed = True
+        r.headers = CaseInsensitiveDict({"ETag": self.etag, "Last-Modified": self.modified})
+        return r
+
+
+def ctx(host, cap=30):
+    return base.Context(source_id=EPA.SOURCE_ID, read_at=AT, meter=base.Meter(cap), get=host, sleep=lambda s: None)
+
+
+def read(host, **kw):
+    c = ctx(host, **kw)
+    probed = EPA.probe(c)
+    return EPA.read(c, probed), c
+
+
+# ------------------------------------------------------------------ records
+
+def test_one_record_per_cafo_permit_and_the_count_check():
+    recs, dropped, notes, withheld, _ = build()
+    assert sorted(recs) == ["COG990003", "FLG990015", "KSG990001", "MDG990011", "NE0990002", "NYG990010",
+                            "OK0990004", "PRG990007", "TXG990005", "VAG990012", "WYG990006"]
+    assert dropped == {"master general permits (not an operation)": 2,
+                       "outside the fifty states, the District of Columbia and Puerto Rico": 1,
+                       "permits whose rows disagree": 1,
+                       "permits whose type is not an NPDES permit: Individual State Issued Permit (Non-NPDES)": 1,
+                       "permits whose type is not an NPDES permit: Unpermitted Facility": 1,
+                       "permits whose type is not an NPDES permit: Associated Permit Record": 1}
+    assert withheld == ["PAG990009"]
+    # 18 distinct CAF permit numbers: 11 records + 7 accounted for; the stormwater permit is never read
+    assert len(recs) + sum(dropped.values()) == 18
+    assert "KSR990013" not in recs
+
+
+def test_status_from_epa_codes_written_out():
+    expected = {"KSG990001": ("Administratively Continued", "in_force"), "NE0990002": ("Effective", "in_force"),
+                "COG990003": ("Expired", "not_in_force"), "OK0990004": (None, "not_stated"),
+                "TXG990005": ("Terminated", "not_in_force"), "WYG990006": ("Effective", "in_force"),
+                "PRG990007": ("Administratively Continued", "in_force"), "NYG990010": ("Pending", "not_in_force"),
+                "MDG990011": ("Not Needed", "not_in_force"), "VAG990012": ("Retired", "not_in_force"),
+                "FLG990015": ("Effective", "in_force")}
+    recs = build()[0]
+    assert {k: (r["status_as_written"], r["norm"]["status"]) for k, r in recs.items()} == expected
+    assert {k: r["permits"][0].get("status_as_written") for k, r in recs.items()} == {
+        k: v[0] for k, v in expected.items()}
+
+
+@pytest.mark.parametrize("kind", ["GPC", "NPD"])
+def test_a_blank_status_code_is_not_stated_whatever_the_type_and_never_counted_not_in_force(kind):
+    c, p, f = fixture_rows()
+    p = [dict(x, PERMIT_STATUS_CODE="", PERMIT_TYPE_CODE=kind) if x["EXTERNAL_PERMIT_NMBR"] == "KSG990001" else x
+         for x in p]
+    recs, _d, _n, _w, states = build(p=p)
+    r = recs["KSG990001"]
+    assert r["norm"]["status"] == "not_stated" and r["status_as_written"] is None
+    assert states["KS"]["not_in_force"] == 0 and states["KS"]["not_stated"] == 1 and states["KS"]["in_force"] == 0
+
+
+@pytest.mark.parametrize("kind", ["SIN", "IIU", "APR", "UFT"])
+def test_a_permit_whose_type_is_not_an_npdes_permit_is_left_out_and_counted_by_its_type(kind):
+    """The site says of every record of EPA's file that it holds a federal discharge permit: only NPDES types are
+    read as operations (NPD, GPC); any other type is left out and counted in EPA's words for the type."""
+    c, p, f = fixture_rows()
+    p = [dict(x, PERMIT_TYPE_CODE=kind) if x["EXTERNAL_PERMIT_NMBR"] == "NE0990002" else x for x in p]
+    recs, dropped, *_ = build(p=p)
+    assert "NE0990002" not in recs
+    assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "UFT", "APR"))
+    assert all(r["permits"][0]["kind_as_written"] in ("NPDES Individual Permit", "General Permit Covered Facility")
+               for r in recs.values())
+    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION >= 3
+
+
+@pytest.mark.parametrize("address,town", [("(UNKNOWN ADDRESS)", "(UNKNOWN CITY)"), ("CONFIDENTIAL", "Exampleton")])
+def test_epa_placeholders_in_parentheses_and_confidential_are_no_address(address, town):
+    c, p, f = fixture_rows()
+    f = [dict(x, LOCATION_ADDRESS=address, CITY=town) if x["NPDES_ID"] == "NE0990002" else x for x in f]
+    r = build(f=f)[0]["NE0990002"]
+    assert (r["address_as_written"], r["address_basis"]) == (None, None)
+    assert r["town_as_written"] == (None if town.startswith("(") else town)
+
+
+def test_a_permit_type_outside_the_table_stops_the_read():
+    c, p, f = fixture_rows()
+    p = [dict(x, PERMIT_TYPE_CODE="ZZQ") if x["EXTERNAL_PERMIT_NMBR"] == "NE0990002" else x for x in p]
+    with pytest.raises(base.UnknownWord):
+        build(p=p)
+
+
+def test_the_current_version_decides_status_and_kind():
+    """COG990003: version 0 is an expired general-permit coverage; its version 1 (older) was an effective individual
+    permit. EPA: version 0 is the most recent or current version."""
+    r = build()[0]["COG990003"]
+    assert r["norm"]["status"] == "not_in_force" and r["status_as_written"] == "Expired"
+    assert r["permits"] == [{"number": "COG990003", "kind_as_written": "General Permit Covered Facility",
+                             "status_as_written": "Expired"}]
+    assert r["dates_as_written"]["Effective date"] == "2015-05-01"
+    assert build()[2]["earlier permit versions not kept"] == 3
+
+
+def test_kind_words_from_the_permit_type_column():
+    recs = build()[0]
+    kinds = {k: r["permits"][0]["kind_as_written"] for k, r in recs.items()}
+    assert kinds["NE0990002"] == "NPDES Individual Permit"
+    assert kinds["OK0990004"] == "NPDES Individual Permit"
+    assert kinds["FLG990015"] == "General Permit Covered Facility"
+    assert set(kinds.values()) == {"NPDES Individual Permit", "General Permit Covered Facility"}
+    assert kinds["KSG990001"] == "General Permit Covered Facility"
+    assert all(r["permits"][0]["number"] == k for k, r in recs.items())
+
+
+def test_dates_written_year_month_day_and_other_forms_kept():
+    recs, _d, notes, *_ = build()
+    assert recs["KSG990001"]["dates_as_written"] == {
+        "Original issue date": "2004-07-01", "Issue date": "2019-07-01", "Effective date": "2019-07-01",
+        "Expiration date": "2024-06-30"}
+    assert recs["TXG990005"]["dates_as_written"]["Original issue date"] == "2019"
+    assert recs["TXG990005"]["dates_as_written"]["Termination date"] == "2022-10-15"
+    assert notes["dates kept as written (not MM/DD/YYYY)"] == 1
+    assert recs["NYG990010"]["dates_as_written"] == {}
+
+
+def test_name_is_the_facilitys_address_is_the_location():
+    r = build()[0]["KSG990001"]
+    assert r["name_as_written"] == "Example Prairie Feedyard"
+    assert (r["address_as_written"], r["address_basis"], r["town_as_written"]) == (
+        "1200 Example Road", "location", "Exampleton")
+    assert r["county_as_written"] is None
+    assert r["link_ids"] == {"npdes_permit": "KSG990001", "frs_id": "110099999001", "county_code": "KS999",
+                             "master_general_permit": "KSG990000"}
+    assert r["record_url"] is None
+
+
+def test_placeholders_are_no_address_and_no_town():
+    r = build()[0]["PRG990007"]
+    assert (r["address_as_written"], r["address_basis"], r["town_as_written"]) == (None, None, None)
+    for word in ("Address Unknown", "Unknown", "TBD", "N/A", "Not Available", "None", "unk", "-", "0"):
+        assert EPA.place(word) is None, word
+    assert EPA.place("12 Unknown Creek Road") == "12 Unknown Creek Road"
+
+
+def test_mail_only_address_never_the_place():
+    recs, _d, notes, *_ = build()
+    for k in ("NE0990002", "VAG990012"):          # a post office box; a route box
+        r = recs[k]
+        assert (r["address_as_written"], r["address_basis"], r["town_as_written"]) == (None, None, None), k
+        assert r["lat"] is not None and r["point_basis"] == "epa_facility"
+    assert notes[EPA.ADDRESS_MAIL_ONLY] == 2
+    assert notes["points beside an address that receives mail only"] == 2
+
+
+def test_point_is_epas_facility_point():
+    recs, _d, notes, *_ = build()
+    r = recs["KSG990001"]
+    assert (r["lat"], r["lon"], r["point_basis"]) == (38.12345, -98.54321, "epa_facility")
+    assert r["point_words"] is None and "point_outside_box" not in r
+
+
+def test_point_outside_the_state_box_kept_and_noted():
+    recs, _d, notes, *_ = build()
+    r = recs["OK0990004"]
+    assert (r["lat"], r["lon"], r.get("point_outside_box")) == (36.8, 101.0, True)
+    assert notes["points outside the state's box"] == 1
+
+
+def test_no_point_from_zero_a_word_or_a_blank():
+    recs, _d, notes, *_ = build()
+    for k in ("NYG990010", "FLG990015", "TXG990005", "WYG990006"):
+        assert (recs[k]["lat"], recs[k]["lon"], recs[k]["point_basis"]) == (None, None, "none"), k
+    assert notes["points that are not a pair of numbers, or zero"] == 2
+    assert notes["operations without a point"] == 4
+
+
+def test_no_facility_row_state_and_name_from_the_permit():
+    recs, _d, notes, *_ = build()
+    r = recs["WYG990006"]
+    assert (r["state"], r["name_as_written"], r["address_as_written"]) == ("WY", "Example Sheep Lot", None)
+    assert notes["permits with no facility row (state from the permit number)"] == 1
+
+
+def test_state_is_where_the_facility_is():
+    recs, _d, notes, *_ = build()
+    assert recs["MDG990011"]["state"] == "DE"
+    assert notes["facility state differs from the permit number's letters"] == 1
+    assert {r["state"] for r in recs.values()} == {"KS", "NE", "CO", "OK", "TX", "WY", "PR", "NY", "DE", "VA", "FL"}
+
+
+def test_contact_text_never_reaches_a_record():
+    recs, _d, notes, *_ = build()
+    text = json.dumps(list(recs.values()))
+    for v in NEVER:
+        assert v not in text, v
+    assert notes[base.CONTACT_NOTE] == 2
+    # the facility name that read as a telephone number is blank: the permit's own name is used
+    assert recs["NYG990010"]["name_as_written"] == "Example Hills Dairy"
+    assert recs["FLG990015"]["name_as_written"] is None
+
+
+def test_no_animals_family_not_stated():
+    for r in build()[0].values():
+        assert r["animals_as_written"] == [] and r["norm"] == {"family": "not_stated", "status": r["norm"]["status"],
+                                                              "class_as_listed": None}
+        assert r["type_as_written"] is None and r["county_as_written"] is None
+
+
+def test_receiving_water_as_written():
+    recs = build()[0]
+    assert recs["NE0990002"]["receiving_water_as_written"] == "Example River"
+    assert recs["PRG990007"]["receiving_water_as_written"] == "Rio Ejemplo"
+    assert recs["COG990003"]["receiving_water_as_written"] is None
+
+
+def test_unknown_status_or_type_stops_the_read_on_any_version():
+    c, p, f = fixture_rows()
+    p2 = copy.deepcopy(p)
+    next(x for x in p2 if x["EXTERNAL_PERMIT_NMBR"] == "KSG990001" and x["VERSION_NMBR"] == "1")[
+        "PERMIT_STATUS_CODE"] = "XYZ"
+    with pytest.raises(base.UnknownWord):
+        EPA.build(c, p2, f, AT)
+    p3 = copy.deepcopy(p)
+    p3[0]["PERMIT_TYPE_CODE"] = "ZZZ"
+    with pytest.raises(base.UnknownWord):
+        EPA.build(c, p3, f, AT)
+
+
+def test_a_cafo_permit_with_no_current_version_fails_the_count():
+    c, p, f = fixture_rows()
+    p = [x for x in p if not (x["EXTERNAL_PERMIT_NMBR"] == "NE0990002")]
+    with pytest.raises(base.ReadError) as e:
+        EPA.build(c, p, f, AT)
+    assert e.value.kind == "count_mismatch"
+
+
+def test_ids_and_records_stable_in_another_row_order():
+    c, p, f = fixture_rows()
+    a = build()[0]
+    b = build(list(reversed(c)), list(reversed(p)), list(reversed(f)))[0]
+    assert a == b
+
+
+def test_repeated_identical_rows_are_one():
+    c, p, f = fixture_rows()
+    recs = build(c + c[:3], p + [p[0]], f + [f[0]])[0]
+    assert recs == build()[0]
+
+
+def test_disagreeing_facility_rows_withheld():
+    c, p, f = fixture_rows()
+    extra = dict(next(x for x in f if x["NPDES_ID"] == "KSG990001"), GEOCODE_LATITUDE="38.2")
+    recs, dropped, _n, withheld, _s = build(f=f + [extra])
+    assert "KSG990001" not in recs and withheld == ["KSG990001", "PAG990009"]
+    assert dropped["permits whose rows disagree"] == 2
+
+
+def test_per_state_table():
+    states = build()[4]
+    assert states["KS"] == {"permits": 1, "in_force": 1, "not_in_force": 0, "not_stated": 0, "with_point": 1,
+                            "in_force_with_point": 1}
+    assert states["OK"] == {"permits": 1, "in_force": 0, "not_in_force": 0, "not_stated": 1, "with_point": 1,
+                            "in_force_with_point": 0}
+    assert states["WY"] == {"permits": 1, "in_force": 1, "not_in_force": 0, "not_stated": 0, "with_point": 0,
+                            "in_force_with_point": 0}
+    assert sum(s["permits"] for s in states.values()) == 11
+
+
+def test_the_shared_boxes_cover_every_jurisdiction():
+    assert len(EPA.JURISDICTIONS) == 52 and set(EPA.JURISDICTIONS) == set(schema.STATE_BOX)
+    assert "DC" in EPA.JURISDICTIONS and "PR" in EPA.JURISDICTIONS
+    for st in EPA.JURISDICTIONS:
+        w, s, e, n = schema.STATE_BOX[st]
+        assert -180 <= w < e <= 180 and -90 <= s < n <= 90, st
+    # a few places inside their boxes (invented points at known towns' latitudes)
+    for st, lat, lon in (("KS", 38.5, -98.0), ("PR", 18.2, -66.5), ("HI", 21.3, -157.8), ("AK", 61.2, -149.9),
+                         ("DC", 38.9, -77.03), ("WY", 42.9, -106.3), ("TX", 31.0, -100.0), ("FL", 25.8, -80.2)):
+        assert schema.in_box(st, lat, lon), st
+
+
+def test_records_of_other_states_need_their_boxes_in_the_shared_table(monkeypatch):
+    """Without its state's box the shared check refuses a record."""
+    rec = build()[0]["KSG990001"]
+    monkeypatch.delitem(schema.STATE_BOX, "KS")
+    with pytest.raises(schema.OperationError):
+        schema.check_operation(copy.deepcopy(rec))
+
+
+# ------------------------------------------------------------------ the archive by ranges
+
+def test_read_by_ranges_whole():
+    host = Host(archive())
+    res, c = read(host)
+    assert res.stated_count == 18 and res.rows_read == 19 and len(res.records) == 11
+    assert res.source_updated == "2026-12-20T20:34:43Z"
+    assert res.withheld == ["PAG990009"]
+    assert c.meter.requests == 4                    # the tail, then one range per member
+    assert all(h["Range"].startswith("bytes=") for h in host.calls)
+    assert all(h.get("If-Match") == ETAG for h in host.calls[1:])
+    assert all(h.get("Accept-Encoding") == "identity" for h in host.calls)
+    recs = {r["source_key"]: r for r in base.check_records(res.records)}
+    assert recs == build()[0]
+    assert c.meter.bytes > 0
+
+
+def test_read_in_small_ranges(monkeypatch):
+    monkeypatch.setattr(EPA, "CHUNK_BYTES", 200)
+    res, c = read(Host(archive()))
+    assert len(res.records) == 11 and c.meter.requests > 6
+
+
+def test_stored_members_read_too():
+    res, _c = read(Host(archive(stored=True)))
+    assert len(res.records) == 11
+
+
+def test_directory_before_the_tail_takes_one_more_range(monkeypatch):
+    monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
+    res, c = read(Host(archive(pad=4096)))
+    assert len(res.records) == 11 and c.meter.requests == 5
+
+
+def test_last_modified_is_the_change_probe():
+    c = ctx(Host(archive()))
+    p = EPA.probe(c)
+    assert p["source_updated"] == "2026-12-20T20:34:43Z" and c.meter.requests == 1
+    assert set(p["archive"]["members"]) == set(MEMBERS)
+
+
+def test_without_etag_if_unmodified_since_is_sent():
+    host = Host(archive(), etag="")
+    read(host)
+    assert all(h.get("If-Unmodified-Since") == MODIFIED and "If-Match" not in h for h in host.calls[1:])
+
+
+def test_archive_changed_during_the_read_is_refused():
+    host = Host(archive())
+    c = ctx(host)
+    p = EPA.probe(c)
+    host.etag = '"another"'
+    with pytest.raises(base.ReadError) as e:
+        EPA.read(c, p)
+    assert e.value.kind == "refused"
+
+
+def test_a_host_that_ignores_the_range_is_refused():
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(), status=200))
+    assert e.value.kind == "refused"
+
+
+def test_an_answer_cut_short_fails():
+    host = Host(archive())
+    c = ctx(host)
+    p = EPA.probe(c)
+    host.cut = True
+    with pytest.raises(base.ReadError) as e:
+        EPA.read(c, p)
+    assert e.value.kind == "malformed"
+
+
+def test_a_member_whose_check_sum_differs_fails():
+    data = bytearray(archive(stored=True))
+    body = (FIX / MEMBERS[EPA.PERMITS]).read_bytes()
+    at = bytes(data).index(body)
+    data[at + 10] ^= 1                                # one byte of the stored permits member changed
+    with pytest.raises(base.ReadError) as e:
+        read(Host(bytes(data)))
+    assert e.value.kind == "malformed"
+
+
+def test_a_missing_member_or_column_fails():
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive({k: v for k, v in members.items() if k != EPA.FACILITIES})))
+    assert e.value.kind == "columns"
+    bad = dict(members)
+    bad[EPA.FACILITIES] = bad[EPA.FACILITIES].replace(b"GEOCODE_LATITUDE", b"LATITUDE", 1)
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(bad)))
+    assert e.value.kind == "columns"
+
+
+def test_a_row_with_another_cell_count_fails():
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    members[EPA.FACILITIES] += b"1,KSG990099,extra\r\n"
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(members)))
+    assert e.value.kind == "malformed"
+
+
+def test_text_that_is_not_utf8_fails():
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    members[EPA.PERMITS] = members[EPA.PERMITS].replace(b"Example Dairy", b"Example D\xe9iry", 1)
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(members)))
+    assert e.value.kind == "malformed"
+
+
+def test_request_budget_is_kept():
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive()), cap=2)
+    assert e.value.kind == "budget"
+
+
+def test_no_cafo_permit_is_empty():
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    members[EPA.COMPONENTS] = b'"EXTERNAL_PERMIT_NMBR","COMPONENT_TYPE_CODE","COMPONENT_TYPE_DESC"\r\n' \
+                              b'"KSR990013","SWC","Stormwater Construction"\r\n'
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(members)))
+    assert e.value.kind == "empty"
+
+
+# ------------------------------------------------------------------ through the shared run
+
+def test_run_source_saves_then_finds_the_archive_unchanged(tmp_path):
+    host = Host(archive())
+    e = base.run_source(EPA, ctx(host), tmp_path / "operations")
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted" and e["saved"] is True
+    assert e["last_good"]["count"] == 11 and e["last_good"]["stated_count"] == 18
+    line = base.log_line(e)
+    assert "us-epa-icis-cafo: accepted" in line and "Example" not in line
+    assert "permits whose type is not an NPDES permit: Unpermitted Facility 1" in line
+    doc = json.loads((tmp_path / "operations" / "us-epa-icis-cafo.json").read_text())
+    assert doc["count"] == 11
+    again = base.run_source(EPA, base.Context(source_id=EPA.SOURCE_ID, read_at="2026-12-29T07:41:00Z",
+                                              meter=base.Meter(), get=host, sleep=lambda s: None),
+                            tmp_path / "operations")
+    assert again["last_run"]["outcome"] == "unchanged" and again["last_run"]["requests"] == 1
+
+
+def test_run_source_without_the_boxes_fails_the_record_check(tmp_path, monkeypatch):
+    monkeypatch.delitem(schema.STATE_BOX, "KS")
+    e = base.run_source(EPA, ctx(Host(archive())), tmp_path / "operations")
+    assert e["failure"]["kind"] == "record_check"
+
+
+def test_module_constants():
+    assert EPA.SOURCE_ID == "us-epa-icis-cafo" and schema.SOURCE_ID.fullmatch(EPA.SOURCE_ID)
+    assert EPA.ZIP_URL == "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
+    assert EPA.CHUNK_BYTES <= base.MAX_BYTES
+    assert set(EPA.STATUS) == {"EFF", "ADC", "EXP", "NON", "PND", "RET", "TRM", ""}
+    assert set(EPA.TYPE) == {"NPD", "NGP", "GPC", "SNN", "IIU", "SIN", "APR", "UFT"}
+
+
+def test_fixtures_are_invented():
+    text = "".join((FIX / f).read_text() for f in MEMBERS.values())
+    assert re.findall(r"\b[A-Z]{2}[A-Z0-9]{7}\b", text) and all(
+        k[3:5] == "99" for k in re.findall(r"\b[A-Z]{2}[A-Z0-9]{7}\b", text))
+    for name in re.findall(r"(?m)^[^,]*,[A-Z]{2}[A-Z0-9]{7},[^,]*,[^,]*,([^,]*)", (FIX / MEMBERS[EPA.FACILITIES]).read_text()):
+        assert name == "" or name.startswith("Example"), name
+
+
+def test_source_file():
+    import yaml
+    reg = yaml.safe_load((Path(__file__).resolve().parents[2] / "data/sources/us-epa-icis-cafo.yaml").read_text())
+    assert reg["id"] == EPA.SOURCE_ID and reg["url"] == EPA.ZIP_URL and reg["homepage"] == EPA.DICTIONARY
+    assert reg["role"] == "permits" and reg["level"] == "federal" and reg["cadence"] == "weekly"
+    assert set(reg["states"]) <= set(EPA.JURISDICTIONS) and "lists_only_current" not in reg
+    assert reg["listed_as"] == "concentrated animal feeding operation"
+    assert not re.search(r"\b(safe|safer|we|our)\b", reg["description"], re.IGNORECASE)

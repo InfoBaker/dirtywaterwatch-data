@@ -17,9 +17,11 @@ The record
                       records pass through without_po_box where records are checked (operations.base.check_records),
                       which leaves such an address and its address_basis null and keeps the town and county; the
                       check refuses one. Each read counts the addresses left out (operations.base.run_source).
-                      A placeholder for a missing address or town ("Address Unknown", "TBD", "N/A": PLACEHOLDERS) is
+                      A placeholder for a missing address or town ("Address Unknown", "TBD", "N/A", "(Unknown City)",
+                      "Confidential": PLACEHOLDERS, with or without parentheses around the whole value) is
                       no address and no town: without_placeholders leaves it null where records are checked, and the
-                      check refuses one.
+                      check refuses one. So is an address that is only "Rural Route", "RR" or "Route" with no number
+                      (route_alone): no address, with its address_basis null.
   lat, lon            the source's point, both or neither, numbers as the source gives them
   point_basis         what the point marks, from the source's own field or documentation (POINT_BASIS)
   point_words         the source's own words for the reference point, as written (null when it has none)
@@ -242,25 +244,46 @@ def without_po_box(rec: dict) -> dict:
 
 
 # A placeholder a list writes where it has no address or no town: the whole value, in any letter case, blanks and a
-# closing full stop aside, is one of these. One closed list for every reader. A longer text that holds one of the
-# words ("12 Unknown Rd") is an address and is kept.
+# closing full stop aside, with or without parentheses around it ("(UNKNOWN ADDRESS)", "(Unknown City)"), is one of
+# these. One closed list for every reader. A longer text that holds one of the words ("12 Unknown Rd", "Confidential
+# Farm Road") is an address and is kept.
 PLACEHOLDERS = frozenset({"address unknown", "unknown", "tbd", "n/a", "na", "none", "not available",
-                          "not applicable"})
+                          "not applicable", "unknown address", "unknown city", "confidential"})
 
 
 def placeholder(text) -> bool:
-    """True when a text is a placeholder for a missing address or town (PLACEHOLDERS)."""
+    """True when a text is a placeholder for a missing address or town (PLACEHOLDERS), with or without parentheses
+    around the whole value."""
     if not isinstance(text, str):
         return False
-    t = " ".join(text.split()).lower()
-    return t.removesuffix(".").rstrip() in PLACEHOLDERS
+    t = " ".join(text.split()).lower().removesuffix(".").rstrip()
+    if t.startswith("(") and t.endswith(")"):
+        t = t[1:-1].strip().removesuffix(".").rstrip()
+    return t in PLACEHOLDERS
+
+
+# A mail route with nothing after it: the whole address is "Rural Route", "RR" (or "R.R.") or "Route", in any letter
+# case, blanks and a closing full stop aside. It names no route number and no place, so it is no address, like a
+# placeholder. A route with its number ("RR 2", "Route 66") is the list's own location text and is kept; a route or a
+# street followed by a box receives mail only (po_box).
+ROUTE_ALONE = re.compile(r"(?:Rural\s+Route|R\.?\s*R|Route)\.?", re.I)
+
+
+def route_alone(text) -> bool:
+    """True when an address is only "Rural Route", "RR" or "Route", with no number (ROUTE_ALONE)."""
+    return isinstance(text, str) and bool(ROUTE_ALONE.fullmatch(" ".join(text.split())))
+
+
+def no_address(text) -> bool:
+    """True when an address is a placeholder (placeholder) or a mail route with nothing after it (route_alone)."""
+    return placeholder(text) or route_alone(text)
 
 
 def without_placeholders(rec: dict) -> dict:
-    """The record with a placeholder address (and its address_basis) or town left out. Changed in place and
-    returned."""
+    """The record with a placeholder address or a bare mail route (no_address; and its address_basis) or a
+    placeholder town left out. Changed in place and returned."""
     if isinstance(rec, dict):
-        if placeholder(rec.get("address_as_written")):
+        if no_address(rec.get("address_as_written")):
             rec["address_as_written"] = None
             rec["address_basis"] = None
         if placeholder(rec.get("town_as_written")):
@@ -394,7 +417,7 @@ def check_operation(rec) -> None:
         bad("address_basis is not one of its values")
     if po_box(rec["address_as_written"]):
         bad("address_as_written is a post office box")
-    if placeholder(rec["address_as_written"]) or placeholder(rec["town_as_written"]):
+    if no_address(rec["address_as_written"]) or placeholder(rec["town_as_written"]):
         bad("address_as_written or town_as_written is a placeholder")
     if rec["record_url"] is not None and not web_address(rec["record_url"]):
         bad("record_url is not an http or https address")

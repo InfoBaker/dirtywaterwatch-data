@@ -1,0 +1,16 @@
+ICIS_FACILITY_INTEREST_ID,NPDES_ID,FACILITY_UIN,FACILITY_TYPE_CODE,FACILITY_NAME,LOCATION_ADDRESS,SUPPLEMENTAL_ADDRESS_TEXT,CITY,COUNTY_CODE,STATE_CODE,ZIP,GEOCODE_LATITUDE,GEOCODE_LONGITUDE,IMPAIRED_WATERS
+8800001,KSG990001,110099999001,POF,Example Prairie Feedyard,1200 Example Road,c/o Example Owner,Exampleton,KS999,KS,00000-0000,38.12345,-98.54321,Example class
+8800003,KSG990000,110099999003,POF,Example Livestock General Permit,,c/o Example Owner,,,KS,00000-0000,,,Example class
+8800004,NE0990002,110099999004,POF,Example Hog Farm,PO BOX 12,c/o Example Owner,Mailtown,NE999,NE,00000-0000,41.5,-99.25,Example class
+8800005,COG990003,110099999005,POF,Example Dairy,400 Example Lane,c/o Example Owner,Sampleburg,CO999,CO,00000-0000,40.200001,-104.700002,Example class
+8800007,OK0990004,110099999007,POF,Example Poultry Unit,9 Example Trail,c/o Example Owner,Testville,OK999,OK,00000-0000,36.8,101.0,Example class
+8800008,TXG990005,110099999008,POF,Example Cattle Pens,77 Example Highway,c/o Example Owner,Demo City,TX999,TX,00000-0000,,,Example class
+8800010,PRG990007,110099999010,POF,Example Vaqueria,UNKNOWN,c/o Example Owner,TBD,PR999,PR,00000-0000,18.25,-66.5,Example class
+8800011,GUG990008,110099999011,POF,Example Island Farm,1 Example Way,c/o Example Owner,Example Village,GU999,GU,00000-0000,13.4,144.8,Example class
+8800012,PAG990009,110099999012,POF,Example Valley Farm,5 Example Pike,c/o Example Owner,Exampleboro,PA999,PA,00000-0000,40.1,-76.3,Example class
+8800014,NYG990010,110099999014,POF,Example Hills Dairy 555-555-0101,88 Example Road,c/o Example Owner,Sampletown,NY999,NY,00000-0000,0,0,Example class
+8800015,MDG990011,110099999015,POF,Example Shore Poultry,3 Example Neck Road,c/o Example Owner,Example Shore,DE999,DE,00000-0000,38.7,-75.5,Example class
+8800016,VAG990012,110099999016,POF,Example Ridge Turkeys,Rt 2 Box 7,c/o Example Owner,Ridgeton,VA999,VA,00000-0000,38.4,-78.9,Example class
+8800018,KSR990013,110099999018,POF,Example Construction Site,1 Build Road,c/o Example Owner,Exampleton,KS999,KS,00000-0000,38.0,-98.0,Example class
+8800019,IAG990014,110099999019,POF,Example State Livestock General Permit,,c/o Example Owner,,,IA,00000-0000,,,Example class
+8800020,FLG990015,110099999020,POF,,2 Example Grove Road,c/o Example Owner,N/A,FL999,FL,00000-0000,27.5,north,Example class

@@ -899,14 +899,18 @@ from operations.schema import PLACEHOLDERS, placeholder, without_placeholders  #
 
 PLACEHOLDER_TEXTS = ["Address Unknown", "ADDRESS UNKNOWN", "address unknown.", "Unknown", "UNKNOWN", "TBD", "tbd.",
                      "N/A", "n/a", "NA", "None", "NONE", "Not Available", "not applicable", "  TBD  ",
-                     "Address  Unknown", "Not Applicable."]
+                     "Address  Unknown", "Not Applicable.", "(UNKNOWN ADDRESS)", "(UNKNOWN CITY)", "(Unknown)",
+                     "( unknown address )", "Unknown Address", "unknown city", "CONFIDENTIAL", "Confidential",
+                     "(Confidential)", "(TBD.)", "(N/A)"]
 NOT_PLACEHOLDERS = ["12 Unknown Rd", "Unknown Road", "TBD Farm Lane", "1200 Example Road", "NA Example Farms",
-                    "Nashville", "Nonesuch Rd", "N/A Road", "Address Unknown 12", "Unknownville"]
+                    "Nashville", "Nonesuch Rd", "N/A Road", "Address Unknown 12", "Unknownville",
+                    "Confidential Farm Road", "12 Confidential Lane", "(UNKNOWN ADDRESS) 12", "Unknown City Road",
+                    "(Example Road)", "12 (Unknown) Rd"]
 
 
 def test_the_placeholders_are_one_closed_list():
     assert PLACEHOLDERS == {"address unknown", "unknown", "tbd", "n/a", "na", "none", "not available",
-                            "not applicable"}
+                            "not applicable", "unknown address", "unknown city", "confidential"}
 
 
 @pytest.mark.parametrize("text", PLACEHOLDER_TEXTS)
@@ -943,6 +947,38 @@ def test_the_check_refuses_a_placeholder_address_or_town():
         r[field] = "Address Unknown"
         with pytest.raises(OperationError, match="placeholder"):
             check_operation(r)
+
+
+# a mail route with nothing after it: no address (a route with its number, or a street then a box, is unchanged)
+ROUTE_ALONE_TEXTS = ["Rural Route", "RURAL ROUTE", "rural route.", "  Rural   Route ", "RR", "rr", "RR.", "R.R.",
+                     "Route", "ROUTE", "route."]
+
+
+@pytest.mark.parametrize("text", ROUTE_ALONE_TEXTS)
+def test_a_mail_route_with_no_number_is_no_address_and_the_town_stays(text):
+    from operations.schema import route_alone
+    assert route_alone(text) is True and po_box(text) is False
+    r = good()
+    r.update(address_as_written=text.strip(), address_basis="location")
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (None, None)
+    assert (kept["town_as_written"], kept["county_as_written"]) == (good()["town_as_written"],
+                                                                     good()["county_as_written"])
+    r = good()
+    r.update(address_as_written=text.strip(), address_basis="location")
+    with pytest.raises(OperationError, match="placeholder"):
+        check_operation(r)
+
+
+@pytest.mark.parametrize("text", ["RR 2", "Rural Route 2", "Route 2", "Route 66", "12 Route 9", "Route 2 Example Rd",
+                                  "Rural Route Road", "1200 Example Avenue Box 3", "1200 120th Street, Box 120"])
+def test_a_route_with_its_number_or_a_street_then_a_box_is_still_kept(text):
+    from operations.schema import route_alone
+    assert route_alone(text) is False
+    r = good()
+    r.update(address_as_written=text, address_basis="location")
+    kept = base.check_records([r])[0]
+    assert (kept["address_as_written"], kept["address_basis"]) == (text, "location")
 
 
 def test_a_new_reader_gets_the_rule_where_records_are_checked_without_calling_it():

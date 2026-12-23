@@ -1,0 +1,127 @@
+{
+ "name": "All Permits",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "objectid",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "permit_id",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_ID"
+  },
+  {
+   "name": "fac_name",
+   "type": "esriFieldTypeString",
+   "alias": "FAC_NAME"
+  },
+  {
+   "name": "issuedate",
+   "type": "esriFieldTypeString",
+   "alias": "ISSUEDATE"
+  },
+  {
+   "name": "expiredate",
+   "type": "esriFieldTypeString",
+   "alias": "EXPIREDATE"
+  },
+  {
+   "name": "sub_desc",
+   "type": "esriFieldTypeString",
+   "alias": "SUB_DESC"
+  },
+  {
+   "name": "t_c_desc",
+   "type": "esriFieldTypeString",
+   "alias": "T_C_DESC"
+  },
+  {
+   "name": "statusflag",
+   "type": "esriFieldTypeString",
+   "alias": "STATUSFLAG"
+  },
+  {
+   "name": "perm_type",
+   "type": "esriFieldTypeString",
+   "alias": "PERM_TYPE"
+  },
+  {
+   "name": "latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "LATITUDE"
+  },
+  {
+   "name": "longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "LONGITUDE"
+  },
+  {
+   "name": "start_date",
+   "type": "esriFieldTypeString",
+   "alias": "START_DATE"
+  },
+  {
+   "name": "end_date",
+   "type": "esriFieldTypeString",
+   "alias": "END_DATE"
+  },
+  {
+   "name": "resp_name",
+   "type": "esriFieldTypeString",
+   "alias": "RESP_NAME"
+  },
+  {
+   "name": "resp_id",
+   "type": "esriFieldTypeString",
+   "alias": "RESP_ID"
+  },
+  {
+   "name": "sludge_ton",
+   "type": "esriFieldTypeString",
+   "alias": "SLUDGE_TON"
+  },
+  {
+   "name": "customers",
+   "type": "esriFieldTypeString",
+   "alias": "CUSTOMERS"
+  },
+  {
+   "name": "dist_acres",
+   "type": "esriFieldTypeString",
+   "alias": "DIST_ACRES"
+  },
+  {
+   "name": "des_flow_q",
+   "type": "esriFieldTypeString",
+   "alias": "DES_FLOW_Q"
+  },
+  {
+   "name": "avg_flow_q",
+   "type": "esriFieldTypeString",
+   "alias": "AVG_FLOW_Q"
+  },
+  {
+   "name": "major_flag",
+   "type": "esriFieldTypeString",
+   "alias": "MAJOR_FLAG"
+  },
+  {
+   "name": "huc",
+   "type": "esriFieldTypeString",
+   "alias": "HUC"
+  },
+  {
+   "name": "rstream",
+   "type": "esriFieldTypeString",
+   "alias": "RSTREAM"
+  },
+  {
+   "name": "rs_code",
+   "type": "esriFieldTypeString",
+   "alias": "RS_CODE"
+  }
+ ]
+}

@@ -248,7 +248,8 @@ def test_north_carolina_has_no_status_column_so_its_list_gives_no_status_and_is_
     assert basis["permits_whose_expiration_date_is_before_the_lists_date"] == 99
     check_no_status_given(list(recs.values()), "nc-deq-afo")          # no record gives a status
     drawn = [k for k, r in recs.items() if is_drawn(r, set(), set(), {"nc-deq-afo"})]
-    assert sorted(drawn) == sorted(k for k, r in recs.items() if r["lat"] is not None) and drawn
+    assert sorted(drawn) == sorted(k for k, r in recs.items()
+                                   if r["lat"] is not None and not r.get("point_outside_box")) and drawn
     assert not [k for k, r in recs.items() if is_drawn(r)]          # without the flag none is drawn
 
 
