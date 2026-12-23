@@ -209,8 +209,12 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["KS"]["read_by_site"] == ["ks-kdhe-spills-farm"]
     assert LAW["OR"]["read_by_site"] == ["or-deq-oers-spills-farm"]
     assert LAW["TN"]["read_by_site"] == ["tn-tdec-complaints-animal-waste"]
+    assert LAW["HI"]["read_by_site"] == ["hi-doh-cwb-farm", "hi-doh-iheer-farm"]
+    assert LAW["HI"]["published"] == "dated_rows"
+    assert LAW["ME"]["read_by_site"] == ["me-dep-hoss-spills-farm"]
+    assert LAW["ME"]["published"] == "dated_rows"
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
-                                                                 "NY", "GA", "TX", "CT", "AR", "MD", "KS", "OR", "TN"}
+                                                                 "NY", "GA", "TX", "CT", "AR", "MD", "KS", "OR", "TN", "HI", "ME"}
 
 
 @pytest.mark.parametrize("st", LIVE)
@@ -538,6 +542,11 @@ def test_the_facts_settled_from_the_official_texts_stay_settled():
     assert ("Four of its events, from 2018 and 2019, describe animal waste from a dairy reaching gulches on the "
             "island of Hawaii.") in hi["published_text"]
     assert "A search of its events from 2023 to 2026 found none naming livestock waste." in hi["published_text"]
+    assert ("Four of them name livestock waste as released: cow manure in 1996 and 1997, pig waste in 2004, and a "
+            "dairy's wastewater lagoon overflow in 2019 that the branch also posted.") in hi["published_text"]
+    assert "Two of them, from 1996 and 1997, name cow manure." not in hi["published_text"]
+    assert hi["checked"] == LAW["ME"]["checked"] == "2026-12-23"
+    assert "found no report naming manure from 2023 to 2026" not in LAW["ME"]["published_text"]
     assert "found none naming a dairy, manure or livestock" not in printed(hi)
     assert "director of health determines" in hi["duty"] and "11-62-7.1(c)" in hi["duty_cite"]
     assert "duty" not in hi["unverified"]           # the farm qualifier is found in the department's posted rule
@@ -605,7 +614,8 @@ def test_the_rules_that_do_not_reach_manure_stay_out():
 SCOPED_ABSENCE = {
     "MA": ["A search of the state's rules found no statewide duty to report a manure release.",
            "A search of the site names on the list found none naming manure."],
-    "ME": ["A search of the tables' material and narrative fields found no report naming manure from 2023 to 2026.",
+    "ME": ["A search of the tables' narratives, products and call log found 11 reports or calls from 2003 to 2024 that "
+           "name manure or another livestock waste as released.",
            "A search of the tables' material codes found none for manure."],
     "NH": ["A search of the map layer's fields found none identifying the material released."],
     "RI": ["A search of 41 of its summaries from 2023 to 2026 found no case involving manure or livestock."],

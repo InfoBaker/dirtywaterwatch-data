@@ -31,6 +31,9 @@ SC_FAC_ROWS = json.loads((FIX / "sc-facilities-rows.json").read_text())
 SC_FAC_LAYER = json.loads((FIX / "sc-facilities-layer.json").read_text())
 NE_ROWS = json.loads((FIX / "ne-lwc-rows.json").read_text())
 NE_LAYER = json.loads((FIX / "ne-lwc-layer.json").read_text())
+# Nebraska's facilities service (one row per facility and program; tests/test_operations_ne_facilities.py)
+NE_FAC_ROWS = json.loads((FIX / "ne-facilities-rows.json").read_text())
+NE_FAC_LAYER = json.loads((FIX / "ne-facilities-layer.json").read_text())
 # every contact value the fixtures carry in a column no reader reads
 DUMMIES = ("Example Owner", "Example Contact", "555-555-0101", "555-555-0102", "555-555-0103", "Example Mail Road",
            "Mailtown", "example.staff@example.org", "Example registration title", "Example permit title",
@@ -98,19 +101,30 @@ def response(url: str, obj, status: int = 200) -> requests.Response:
     return r
 
 
+def program_rows(where, a) -> bool:
+    """Nebraska's facilities service answering the reader's clause (Program = '<word>'); any other clause, every row."""
+    m = re.fullmatch(r"Program = '(\w+)'", where or "")
+    return m is None or a["Program"] == m.group(1)
+
+
 class Layer:
     """An ArcGIS layer answering its description, the count and offset pages from the fixture rows, with only the
-    columns asked for (or every column, when ignore_fields: a server that ignores outFields). facilities: the layer
-    that answers South Carolina's layer 28 (its addresses end in /MapServer/28)."""
+    columns asked for (or every column, when ignore_fields: a server that ignores outFields). where, when given, keeps
+    the rows the query's clause asks for. facilities answers by address: a request to South Carolina's layer 28 (an
+    address ending in /MapServer/28) when it is given, and a request to Nebraska's facilities service (NE.FACILITIES),
+    by default a Layer of that service's fixture rows (False: none), never by this layer's rows."""
 
-    def __init__(self, rows, layer, page=None, ignore_fields=False, facilities=None):
+    def __init__(self, rows, layer, page=None, ignore_fields=False, where=None, facilities=None):
         self.layer = dict(layer, **({"maxRecordCount": page} if page else {}))
         self.oid = next(f["name"] for f in layer["fields"] if f["type"] == "esriFieldTypeOID")
         self.rows = sorted(rows, key=lambda a: a[self.oid])
         self.fields = {f["name"]: f for f in layer["fields"]}
-        self.ignore_fields, self.calls, self.facilities = ignore_fields, [], facilities
+        self.ignore_fields, self.calls = ignore_fields, []
+        self.where, self.facilities = where, facilities
 
     def __call__(self, url, **kw):
+        if self.facilities is not False and url.startswith(NE.FACILITIES):
+            return (self.facilities or ne_facilities())(url, **kw)
         self.calls.append(url)
         parts = urlsplit(url)
         if self.facilities is not None and parts.path.rstrip("/").removesuffix("/query").endswith("/MapServer/28"):
@@ -118,13 +132,20 @@ class Layer:
         q = {k: v[0] for k, v in parse_qs(parts.query).items()}
         if not parts.path.endswith("/query"):
             return response(url, self.layer)
+        rows = [a for a in self.rows if self.where is None or self.where(q.get("where"), a)]
         if q.get("returnCountOnly") == "true":
-            return response(url, {"count": len(self.rows)})
+            return response(url, {"count": len(rows)})
         assert q["orderByFields"] == f"{self.oid} ASC"
         off, n = int(q["resultOffset"]), int(q["resultRecordCount"])
-        want = list(self.rows[0]) if self.ignore_fields or q["outFields"] == "*" else q["outFields"].split(",")
-        page = [{k: a[k] for k in want} for a in self.rows[off:off + n]]
+        want = list(rows[0]) if self.ignore_fields or q["outFields"] == "*" else q["outFields"].split(",")
+        page = [{k: a[k] for k in want} for a in rows[off:off + n]]
         return response(url, {"fields": [self.fields[k] for k in want], "features": [{"attributes": a} for a in page]})
+
+
+def ne_facilities(rows=None, **kw) -> Layer:
+    """Nebraska's facilities service: its fixture rows (fixtures/operations/ne-facilities-rows.json), answering the
+    reader's where clause."""
+    return Layer(NE_FAC_ROWS if rows is None else rows, NE_FAC_LAYER, where=program_rows, facilities=False, **kw)
 
 
 def run(mod, web, state: Path, at=AT) -> dict:

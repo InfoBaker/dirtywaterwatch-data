@@ -5,10 +5,33 @@ url: "https://giscat.ne.gov/agencyext/rest/services/NDEE_LWC_Facility_Locations/
 homepage: "https://giscat.ne.gov/agencyext/rest/services/NDEE_LWC_Facility_Locations/MapServer"
 kind: "arcgis"
 level: "state"
-description: "The Nebraska Department of Water, Energy, and Environment publishes a map layer of the locations of livestock waste control facilities. Each row is one facility with its number, name, address, town, county, map point, a classification and an active or inactive status. The layer gives no animal kind, head count or permit. It does not record releases."
+description: "The Nebraska Department of Water, Energy, and Environment publishes a map layer of the locations of livestock waste control facilities. Each row is one facility with its number, name, address, town, county, map point, a classification and an active or inactive status. For the same facility number, the department's facilities service gives the livestock waste control program's IDs with the status of each, and the kinds of animal where its Program Interests entry names animals only. Neither gives a head count or records a release."
 # Read by pipeline/operations/ne_dwee_lwc.py in the weekly operations run (.github/workflows/operations.yml), not by
 #   the hourly refresh. The layer gives no data date (a MapServer layer without editingInfo); it is read whole each
-#   week.
+#   week. Then the department's facilities service is read whole for its livestock waste control rows:
+#   https://dweegis.nebraska.gov/weesr/rest/services/FacilitiesExternal/FeatureServer/0 (layer "Facilities", the data
+#   of the department's Facilities Map; one row per facility and program; no data date), where Program = 'LWC', and
+#   only FacilityID, Program, ProgramID, ProgramStatus and ProgramInterests are asked for. A failure of either fails
+#   the read, and the last good read stays.
+# The service, measured 2026-12-23: 160,328 rows in 33 programs, 17,446 of them LWC rows (Active 11,086, Inactive
+#   6,360) for 13,629 facility numbers; 13,509 of the layer's 14,381 numbers have one or more LWC rows, 872 have none;
+#   120 numbers of the service (123 rows) are not in the layer and are not used. Its field aliases: "Facility ID",
+#   "Program", "Program ID", "Program Status", "Program Interests"; no field has a domain.
+# Permits: one entry for each distinct Program ID of a facility's LWC rows, as written, with the program's word "LWC"
+#   as its kind and the Program Status as written (Active or Inactive). The record's own status stays the layer's
+#   ACTIVITY_STATUS. Rows of one Program ID that disagree on the status give that entry no status. A Program ID that
+#   holds no digit is a word in the number's place (NPDES GENERAL PERMIT 532 rows, GENERAL OPEN LOT 437,
+#   NOTIFICATIONS 6, two misspellings) and gives no entry. Program IDs in the federal form (NE0 or NEG and six
+#   digits: 2,824 rows) are also kept as the record's federal permit numbers.
+# Animals: Program Interests is a free-text field. Beside kinds of animal it holds permit notes ("NPDES - Exempt"),
+#   states of a site ("Never Built"), sizes, references to other facility numbers and people's names. An entry is kept
+#   only when it names animals and nothing else (no digit; every word an animal word, a word for a kind of them
+#   such as feeder or weaned, or "and" or "or"; at least one animal word): 9,427 of the 13,262 rows with an entry on
+#   2026-12-23. The label, Program Interests, is the field's alias; another alias stops the read. The department joins kinds with "&", "and", commas, slashes and
+#   hyphens, no one separator, so each entry is kept whole as written, with no count (the field gives none).
+# Record link: none. The service's document link (AllFacilityDocuments, the department's public access viewer, by
+#   facility number) answered three real numbers on 2026-12-23 with the same script shell of 2,802 bytes, naming no
+#   facility and no document.
 # One record per FACILITY_ID (each appears once on 2026-12-22). The point is the layer's LATITUDE and LONGITUDE. The
 #   layer's description is blank and defines no field; its name, Facility Locations, does not say what a point marks,
 #   so the point basis is not stated.
@@ -16,9 +39,10 @@ description: "The Nebraska Department of Water, Energy, and Environment publishe
 # CLASSIFICATION is carried as written (Large, Medium, Small, Class I to Class IV on 2026-12-22); the layer does not
 #   define the words.
 # Measured 2026-12-22: 14,381 rows and operations; 11,703 Active, 2,678 Inactive; every row has a point inside the
-#   state's box. A run is 10 requests and about 5.3 MB.
-# Left out of every record: the state (Nebraska on every row), the ZIP code, two blank coordinate columns (module
-#   docstring).
+#   state's box. A run is 10 requests of the layer and 11 of the service (2026-12-23).
+# Left out of every record: the state (Nebraska on every row), the ZIP code, two blank coordinate columns, and every
+#   column of the service but the five above: its names, addresses, points, location notes and document links
+#   (module docstring).
 cadence: "weekly"
 license: "none stated (public records)"
 attribution: "Nebraska Department of Water, Energy, and Environment"
@@ -29,7 +53,7 @@ role: "permits"
 event_types: []
 states: ["NE"]
 access: ["arcgis", "api"]
-access_detail: "Public ArcGIS MapServer layer, no login; 2,000 rows a request."
+access_detail: "Public ArcGIS MapServer layer and the department's public facilities feature service, no login; 2,000 rows a request."
 machine_readable: true
 legal_basis: "Title 130, Nebraska Administrative Code (livestock waste control regulations)"
-checked: "2026-12-22"
+checked: "2026-12-23"

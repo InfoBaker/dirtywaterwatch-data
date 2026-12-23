@@ -339,6 +339,32 @@
    "barrier": null
   },
   {
+   "id": "me-dep-hoss-spill-tables",
+   "state": "ME",
+   "operator_id": null,
+   "agency": "Maine Department of Environmental Protection",
+   "name": "Maine Department of Environmental Protection (spill reports for bulk download)",
+   "permit": null,
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://www.maine.gov/dep/ftp/hoss/"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "me-dep-hoss-spills-farm",
+   "publishes": "documents",
+   "noun": "Spill reports",
+   "checked": "2026-12-23",
+   "note": "DEP posts its spill reports each week as bulk tables: the final reports, the responders' narratives, the products found, the media affected, the log of calls and points. We check the files once a day and read them whole after an export, and publish each report or logged call since 2000 whose own words name manure or another livestock waste as released: 11 on 2026-12-23, from 2003 to 2024.",
+   "sources": [
+    "me-dep-hoss-spills-farm"
+   ],
+   "barrier": null
+  },
+  {
    "id": "me-dep-rss",
    "state": "ME",
    "operator_id": null,

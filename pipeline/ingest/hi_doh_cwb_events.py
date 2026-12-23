@@ -81,6 +81,9 @@ Record rules
   - History: the endpoint holds the newest 500, so the previous run's records are carried; an event that leaves the
     list keeps its record. An answer with fewer than half the events of the last good read, or not the expected
     shape, is an outage (ok false, the records kept).
+  - Farm waste: an event the farm reader keeps (ingest/hi_doh_cwb_farm.py, kept_event: a Sewage Spill advisory whose own
+    words name livestock waste, such as the dairy discharges of 2018 and 2019) is that reader's record and is left out
+    here, read or carried, so no event is listed twice (meta.left_to_farm_reader).
 
 Not computed for Hawaii: the radar rainfall caution (the MRMS grid covers the contiguous states only; Hawaii has no
 combined sewers). A model pass could later classify place texts the rules leave unplaced; it would never supply a place
@@ -611,9 +614,15 @@ def to_record(row: dict, fetched_at: str, waters: Waters, prev: dict | None = No
 # ---------------------------------------------------------------- the whole read
 
 def build(doc: dict, fetched_at: str, previous: list[dict] = (), waters: Waters | None = None) -> tuple[list[dict], dict]:
+    from ingest import hi_doh_cwb_farm as farm      # imported here: the farm reader imports this module
     waters = waters or Waters(load_hi_waters(), national_slugs())
     rows = [safe_row(e) for e in (doc.get("list") or []) if isinstance(e, dict) and e.get("id") is not None]
-    prev = {r["source_record_id"]: r for r in previous if r.get("source_id") == SOURCE_ID}
+    to_farm = sorted({str(r["id"]) for r in rows if farm.kept_event(r)} |
+                     {str(r.get("source_record_id")) for r in previous if r.get("source_id") == SOURCE_ID
+                      and farm.kept_event((r.get("raw") or {}).get("row"))}, key=lambda x: (len(x), x))
+    rows = [r for r in rows if str(r["id"]) not in to_farm]
+    prev = {r["source_record_id"]: r for r in previous if r.get("source_id") == SOURCE_ID
+            and str(r.get("source_record_id")) not in to_farm}
     out, seen = [], set()
     for row in rows:
         rid = str(row["id"])
@@ -639,6 +648,7 @@ def build(doc: dict, fetched_at: str, previous: list[dict] = (), waters: Waters 
             "named_unplaced": sum(1 for r in out if r["waterbody_text"] and not r["water_slugs"]),
             "no_water_named": sum(1 for r in out if not r["waterbody_text"]),
             "never_read": list(NEVER_READ), "licence": "none stated (the endpoint is undocumented)",
+            "left_to_farm_reader": to_farm,
             "rain_caution": "not computed for Hawaii (the radar grid covers the contiguous states only)"}
     return out, meta
 

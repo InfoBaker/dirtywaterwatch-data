@@ -970,8 +970,9 @@ def test_every_reader_of_the_second_wave_is_at_its_version():
     from operations import mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock
     # Indiana 3: names that differ only in runs of blanks are one operation, so a withheld operation is published;
     # 4: IDEM's farm id first among the permits, the approval number under its column's name
+    # Nebraska 3: the program ids, their status and the animal kinds from the department's facilities service
     assert {m.SOURCE_ID: m.VERSION for m in (IN, MD, NY, mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock)} == {
-        "in-idem-cfo": 4, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
+        "in-idem-cfo": 4, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 3,
         "sc-des-livestock": 4}
 
 
