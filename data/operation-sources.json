@@ -1,5 +1,5 @@
 {
- "_doc": "One row for each state, the District of Columbia and Puerto Rico: the public lists of animal feeding operations found for it and whether the site reads them. sources: the registry ids of the lists read (data/sources/<id>.yaml); EPA's national permit file (us-epa-icis-cafo) is named only where no list of the state's own is read and the file holds at least one of its permits, and the operations export writes a state's records from that file only where its row names it. status: read (a reader runs on the list), list_with_points (a public list with map points, no reader yet), list_without_points, names_only (names and towns only), stale (the newest public list is more than three years old), blocked (a list exists behind a barrier such as a bot check), list_none_in_force (a list was read and holds no permit in force), epa_only (EPA's permit file is the only list read for it), none_found (no public statewide list found by the search on the date checked). barrier: the obstacle met on the agency's own page (the notice-channel register's words: bot_wall, login_required, no_web_page, print_only, image_only, not_verified), with barrier_text, one public sentence, or null when status_text says it. status_text: the public sentence for every status but read (the site prints a read list's counts): what the list gives, or, for none_found, what the search found, said as a search, and for epa_only, the one list read, after what the state publishes that is not read yet where there is such a list. request: the records request for the list, when one has been sent. The export copies each row to coverage.json (farm_operations); pipeline/tests/test_operation_sources.py checks the file.",
+ "_doc": "One row for each state, the District of Columbia and Puerto Rico: the public lists of animal feeding operations found for it and whether the site reads them. sources: the registry ids of the lists read (data/sources/<id>.yaml); EPA's national permit file (us-epa-icis-cafo) is named only where no list of the state's own is read and the file holds at least one of its permits, and the operations export writes a state's records from that file only where its row names it. status: read (a reader runs on the list), list_with_points (a public list with map points, no reader yet), list_without_points, names_only (names and towns only), stale (the newest public list is more than three years old), blocked (a list exists behind a barrier such as a bot check), list_none_in_force (a list was read and holds no permit in force), epa_only (EPA's permit file is the only list read for it), none_found (no public statewide list found by the search on the date checked). barrier: the obstacle met on the agency's own page (the notice-channel register's words: bot_wall, login_required, no_web_page, print_only, image_only, not_verified), with barrier_text, one public sentence, or null when status_text says it. status_text: the public sentence for every status but read (the site prints a read list's counts): what the list gives, or, for none_found, what the search found, said as a search, and for epa_only, what the state publishes that is not read yet, with the date checked, where there is such a list, or else that EPA's permit file is the only list read (the site prints it and barrier_text after EPA's list, which the page names and counts). request: the records request for the list, when one has been sent. The export copies each row to coverage.json (farm_operations); pipeline/tests/test_operation_sources.py checks the file.",
  "jurisdictions": [
   {
    "state": "AK",
@@ -143,7 +143,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Idaho Department of Environmental Quality's feedlot and dairy map layers carry Idaho State Department of Agriculture data from 2015 and 2017; we read EPA's permit file for Idaho (checked Dec. 22, 2026).",
+   "status_text": "The Idaho Department of Environmental Quality posts feedlot and dairy map layers with Idaho State Department of Agriculture data from 2015 and 2017 (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -389,7 +389,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Oklahoma Department of Agriculture, Food and Forestry's list of discharge-permitted feeding operations gives permit numbers, names and counties; we read EPA's permit file for Oklahoma (checked Dec. 22, 2026).",
+   "status_text": "The Oklahoma Department of Agriculture, Food and Forestry posts a list of discharge-permitted feeding operations with permit numbers, names and counties (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -451,7 +451,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "South Dakota's Department of Agriculture and Natural Resources posts a map that counts 441 feeding operation permits without naming them; we read EPA's permit file for South Dakota (checked Dec. 22, 2026).",
+   "status_text": "South Dakota's Department of Agriculture and Natural Resources posts a map that counts 441 feeding operation permits without naming them (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -483,7 +483,7 @@
    "status": "epa_only",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Utah Geospatial Resource Center's map layer of discharge permit sites lists feeding operations whose expiration dates have all passed; we read EPA's permit file for Utah (checked Dec. 22, 2026).",
+   "status_text": "The Utah Geospatial Resource Center's map layer of discharge permit sites lists feeding operations whose expiration dates have all passed (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -493,7 +493,7 @@
    "status": "epa_only",
    "barrier": "bot_wall",
    "barrier_text": "The Department of Environmental Quality's permit spreadsheet refused our automated requests (checked Dec. 22, 2026).",
-   "status_text": "Virginia's Department of Environmental Quality posts a spreadsheet of individual discharge permits that lists eight for feeding operations; we read EPA's permit file for Virginia (checked Dec. 22, 2026).",
+   "status_text": "Virginia's Department of Environmental Quality posts a spreadsheet of individual discharge permits that lists eight for feeding operations (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },

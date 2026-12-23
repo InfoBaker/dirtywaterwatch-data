@@ -46,8 +46,14 @@ def epa_only_sentence(st):
 
 
 def epa_after_a_list(st):
-    """The end of an epa_only sentence that first says what the state publishes that is not read yet."""
+    """The older end of an epa_only sentence, after what the state publishes that is not read yet: kept by the rows in
+    OLDER_EPA_ONLY_FORM only."""
     return f"; we read EPA's permit file for {cov.STATE_NAMES[st]} (checked Dec. 22, 2026)."
+
+
+# epa_only rows whose sentence keeps the older form (what the state publishes, then "we read EPA's permit file"); each
+# is pinned word for word below and changes with the state's own list
+OLDER_EPA_ONLY_FORM = {"GA", "PA"}
 
 
 def sentences(row):
@@ -95,11 +101,14 @@ def test_every_row_has_its_keys_and_values(row):
     if row["status"] == "none_found":
         assert row["status_text"] == none_found_sentence(row["state"])
     elif row["status"] == "epa_only":
-        # the one list read for it, said as what was read: never that the state has no list of its own; where the
-        # state publishes a list not read yet, what it is first
-        assert row["status_text"] == epa_only_sentence(row["state"]) or (
-            row["status_text"].endswith(epa_after_a_list(row["state"]))
-            and len(row["status_text"]) > len(epa_after_a_list(row["state"])) + 20)
+        # the site prints the sentence under EPA's list, which the page already names and counts: where the state
+        # publishes a list not read yet, what it is, with the date, and EPA's file is not named again; otherwise that
+        # EPA's file is the one list read. Never that the state has no list of its own.
+        if row["state"] not in OLDER_EPA_ONLY_FORM:
+            assert row["status_text"] == epa_only_sentence(row["state"]) or (
+                row["status_text"].endswith(f" {CHECKED_AP}") and "EPA" not in row["status_text"]
+                and cov.STATE_NAMES[row["state"]] in row["status_text"]
+                and len(row["status_text"]) > len(CHECKED_AP) + 40), row["state"]
         assert "found no" not in row["status_text"] and "lists the state's" not in row["status_text"]
     elif row["status"] != "read":
         assert sentences(row)[0].endswith(CHECKED_AP)
@@ -202,11 +211,9 @@ def test_the_rows_searched_again_on_dec_22_say_what_was_found():
         "GA": ("epa_only", "Georgia's 2022 general permit for animal feeding operations lists 10 covered facilities by "
                "name and permit number; we read EPA's permit file for Georgia (checked Dec. 22, 2026)."),
         "SD": ("epa_only", "South Dakota's Department of Agriculture and Natural Resources posts a map that counts 441 "
-               "feeding operation permits without naming them; we read EPA's permit file for South Dakota (checked "
-               "Dec. 22, 2026)."),
+               "feeding operation permits without naming them (checked Dec. 22, 2026)."),
         "VA": ("epa_only", "Virginia's Department of Environmental Quality posts a spreadsheet of individual discharge "
-               "permits that lists eight for feeding operations; we read EPA's permit file for Virginia (checked "
-               "Dec. 22, 2026)."),
+               "permits that lists eight for feeding operations (checked Dec. 22, 2026)."),
     }
     for st, (status, text) in want.items():
         assert (rows[st]["status"], rows[st]["status_text"]) == (status, text), st
@@ -255,28 +262,46 @@ def test_coverage_json_states_get_farm_operations_beside_farm_law(tmp_path):
     assert "farm_operations" not in out["states"]["MT"]
 
 
-def test_the_four_states_whose_own_list_is_not_shown_say_what_it_gives_and_that_epas_file_is_read():
-    """Idaho, Utah, Oklahoma and Pennsylvania: EPA's permit file is the list shown for each; each sentence keeps
-    what was found of the state's own list on the dated check, then says EPA's file is read. (Pennsylvania's reader
-    is built; its report server did not answer on Dec. 23, 2026, so it is not registered. Oregon's and Wisconsin's
-    rows name their own lists since those were read on the weekly run.)"""
+def test_the_four_states_whose_own_list_is_not_shown_say_what_it_gives():
+    """Idaho, Utah, Oklahoma and Pennsylvania: EPA's permit file is the list shown for each; each sentence says what
+    was found of the state's own list on the dated check. Idaho's, Utah's and Oklahoma's say that alone (the site
+    prints them under EPA's list); Pennsylvania's keeps the older form. (Pennsylvania's reader is built; its report
+    server did not answer on Dec. 23, 2026, so it is not registered. Oregon's and Wisconsin's rows name their own
+    lists since those were read on the weekly run.)"""
     rows = {r["state"]: r for r in ROWS}
     want = {
-        "ID": "The Idaho Department of Environmental Quality's feedlot and dairy map layers carry Idaho State "
-              "Department of Agriculture data from 2015 and 2017; we read EPA's permit file for Idaho (checked Dec. 22, "
-              "2026).",
+        "ID": "The Idaho Department of Environmental Quality posts feedlot and dairy map layers with Idaho State "
+              "Department of Agriculture data from 2015 and 2017 (checked Dec. 22, 2026).",
         "UT": "The Utah Geospatial Resource Center's map layer of discharge permit sites lists feeding operations whose "
-              "expiration dates have all passed; we read EPA's permit file for Utah (checked Dec. 22, 2026).",
-        "OK": "The Oklahoma Department of Agriculture, Food and Forestry's list of discharge-permitted feeding "
-              "operations gives permit numbers, names and counties; we read EPA's permit file for Oklahoma (checked "
-              "Dec. 22, 2026).",
+              "expiration dates have all passed (checked Dec. 22, 2026).",
+        "OK": "The Oklahoma Department of Agriculture, Food and Forestry posts a list of discharge-permitted feeding "
+              "operations with permit numbers, names and counties (checked Dec. 22, 2026).",
         "PA": "Pennsylvania's Department of Environmental Protection reports the names, permits, addresses and animal "
               "types of concentrated animal feeding operations; we read EPA's permit file for Pennsylvania (checked "
               "Dec. 22, 2026).",
     }
     for st, text in want.items():
         assert (rows[st]["status"], rows[st]["sources"], rows[st]["status_text"]) == ("epa_only", [EPA], text), st
-        assert text.endswith(epa_after_a_list(st))
+        assert text.endswith(epa_after_a_list(st)) == (st in OLDER_EPA_ONLY_FORM), st
+
+
+def test_an_epa_only_sentence_says_once_that_epas_file_is_read():
+    """The site prints an epa_only row's sentences under EPA's list, which already says EPA lists the state's
+    operations: a sentence on what the state posts says that alone, with its date; the rows with no list of the
+    state's own keep the one sentence that EPA's file is the only list read; barrier_text is its own sentence."""
+    rows = {r["state"]: r for r in ROWS}
+    own_list = {"ID", "OK", "SD", "UT", "VA"}
+    for st in own_list:
+        text = rows[st]["status_text"]
+        assert rows[st]["status"] == "epa_only" and text.endswith(f" {CHECKED_AP}"), st
+        assert "EPA" not in text and "we read" not in text and text.count(CHECKED_AP) == 1, st
+    for st in ("CO", "CT", "KS", "NH", "NV", "TN", "WY"):
+        assert (rows[st]["status"], rows[st]["status_text"]) == ("epa_only", epa_only_sentence(st)), st
+    epa_only = {r["state"] for r in ROWS if r["status"] == "epa_only"}
+    assert epa_only == own_list | OLDER_EPA_ONLY_FORM | {"CO", "CT", "KS", "NH", "NV", "TN", "WY"}
+    # "we read EPA's permit file" is said by no other row, and never in a barrier sentence
+    assert {r["state"] for r in ROWS if "we read EPA" in (r["status_text"] or "")} == OLDER_EPA_ONLY_FORM
+    assert not [r["state"] for r in ROWS if "EPA" in (r["barrier_text"] or "")]
 
 
 def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
