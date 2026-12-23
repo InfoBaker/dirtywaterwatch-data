@@ -779,7 +779,7 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
     rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 30
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 31
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 
@@ -1461,3 +1461,123 @@ def test_run_as_a_module_keeps_the_kind_of_the_readers_read_error(tmp_path):
     entry = json.loads((tmp_path / "operations" / "index.json").read_text())["xx-test-timeout"]
     assert entry["failure"]["kind"] == "timeout" and "raised" not in entry["failure"]
     assert "Example" not in p.stdout and "Example" not in json.dumps(entry)
+
+
+# ------------------------------------------------------------------ a read that keeps one session
+
+class _ApexHost(requests.adapters.BaseAdapter):
+    """An Oracle APEX host as the transport meets it directly: the page redirects into a session and sets the
+    session's cookie; the CSV answers only a request that carries that cookie."""
+
+    def __init__(self):
+        super().__init__()
+        self.seen = []
+
+    def send(self, request, **kw):
+        self.seen.append((request.url, request.headers.get("Cookie")))
+        if request.url == "https://apex.example/f?p=1:1":
+            return self._answer(request, 302, b"", {"Location": "https://apex.example/f?p=1:1:777",
+                                                    "Set-Cookie": "ORA_WWV_APP_1=example; Path=/; Secure"})
+        if request.url == "https://apex.example/f?p=1:1:777":
+            return self._answer(request, 200, b"<html>the page</html>")
+        ok = request.headers.get("Cookie") == "ORA_WWV_APP_1=example"
+        return self._answer(request, 200 if ok else 403, b"a,b\n1,2\n" if ok else b"no session")
+
+    @staticmethod
+    def _answer(request, status, body, headers=None):
+        import http.client
+        import types
+        import urllib3
+        raw = urllib3.response.HTTPResponse(body=io.BytesIO(body), headers=headers or {}, status=status,
+                                            preload_content=False)
+        msg = http.client.HTTPMessage()
+        for k, v in (headers or {}).items():
+            msg[k] = v
+        raw._original_response = types.SimpleNamespace(msg=msg, isclosed=lambda: False)
+        return requests.adapters.HTTPAdapter().build_response(request, raw)
+
+    def close(self):
+        pass
+
+
+def _session_ctx(get=None) -> base.Context:
+    return base.Context(source_id="tn-example-list", read_at="2026-12-22T07:41:00Z", meter=base.Meter(), get=get,
+                        sleep=lambda s: None)
+
+
+def test_session_context_gives_one_requests_session_and_keeps_the_reads_meter():
+    ctx = _session_ctx()
+    s = base.session_context(ctx)
+    assert isinstance(getattr(s.get, "__self__", None), requests.Session)
+    assert s.meter is ctx.meter and s.asked_twice is ctx.asked_twice and s.sleep is ctx.sleep
+    assert (s.source_id, s.read_at) == (ctx.source_id, ctx.read_at) and ctx.get is None
+    fake = _session_ctx(get=lambda url, **kw: None)
+    assert base.session_context(fake) is fake                  # a test's getter is kept
+
+
+def test_fetch_hands_the_transport_the_sessions_own_getter(monkeypatch):
+    """The transport keys its session handling (a proxied first page's exit and cookies kept for the read's later
+    requests, data/residential-proxy-hosts.json "session": true) on a requests.Session's bound get: the default
+    getter, requests.get, is a plain function and opens no session there."""
+    seen = []
+
+    def http_get(url, get=None, **kw):
+        seen.append(get)
+        return response(url, b"x", 200)
+    monkeypatch.setattr(base, "http_get", http_get)
+    s = base.session_context(_session_ctx())
+    base.fetch(s, "https://apex.example/f?p=1:1", redirects=True)
+    base.fetch(s, "https://apex.example/f?p=1:1:777:CSV")
+    assert seen[0].__self__ is seen[1].__self__ and isinstance(seen[0].__self__, requests.Session)
+    base.fetch(_session_ctx(), "https://apex.example/f?p=1:1")
+    assert seen[2] is requests.get and not hasattr(seen[2], "__self__")
+
+
+def test_a_direct_read_in_one_session_carries_the_cookie_the_pages_redirect_set():
+    host = _ApexHost()
+    s = base.session_context(_session_ctx())
+    s.get.__self__.mount("https://apex.example/", host)
+    assert base.fetch(s, "https://apex.example/f?p=1:1", redirects=True) == b"<html>the page</html>"
+    assert base.fetch(s, "https://apex.example/f?p=1:1:777:CSV") == b"a,b\n1,2\n"
+    assert host.seen[-1] == ("https://apex.example/f?p=1:1:777:CSV", "ORA_WWV_APP_1=example")
+    assert s.meter.requests == 3          # the page, its redirect hop (the transport counts it) and the CSV
+    # without the session, the CSV goes without the cookie and is refused
+    plain = requests.Session()
+    plain.mount("https://apex.example/", host)
+    with pytest.raises(base.ReadError) as e:
+        base.fetch(_session_ctx(get=plain.get), "https://apex.example/f?p=1:1:777:CSV")
+    assert e.value.kind == "refused"
+
+
+class _Pinned:
+    """A reader whose read opens a proxy session at its host (the transport's pin), then succeeds or fails."""
+    SOURCE_ID, STATE, VERSION = "tn-example-list", "TN", 1
+
+    def __init__(self, fail=False):
+        self.fail = fail
+
+    def probe(self, ctx):
+        return {}
+
+    def read(self, ctx, probed):
+        http_fallback._set_pin(self.SOURCE_ID, "apex.example", {"tier": "proxy-datacenter", "attempt": 0,
+                                                                "jar": requests.cookies.RequestsCookieJar()})
+        http_fallback._note_barrier(self.SOURCE_ID, "session cookie at apex.example is never sent through a proxy")
+        if self.fail:
+            raise base.ReadError("refused", "the source answered HTTP 403")
+        from operations.schema import operation
+        return base.ReadResult(records=[operation(self.SOURCE_ID, "1", "TN", lat=None, lon=None, point_basis="none",
+                                                  read_at=ctx.read_at, norm={"family": "not_stated",
+                                                                             "status": "not_stated",
+                                                                             "class_as_listed": None})],
+                               stated_count=1, rows_read=1)
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_run_source_ends_the_reads_proxy_sessions_accepted_or_not(tmp_path, fail):
+    e = base.run_source(_Pinned(fail), _session_ctx(), tmp_path)
+    assert http_fallback._pin_of("tn-example-list", "apex.example") is None
+    assert http_fallback.take_barriers("tn-example-list") == []
+    # the barrier note is kept with a failure only
+    assert (e["failure"] or {}).get("barrier") == (
+        "session cookie at apex.example is never sent through a proxy" if fail else None)

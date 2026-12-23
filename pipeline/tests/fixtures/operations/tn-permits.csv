@@ -1,0 +1,19 @@
+Permit No,Site Name,Permittee Name,Project Name,Permit Type,Status,Rating,Location,City,County,EFO Name,Issued Date,Effective Date,Expiration Date
+TNA009901,Example Ridge Poultry,Example Holder One LLC,,CAFO,Active,N/A,100 Example Road,Exampleton,Sample,Example Field Office,01-MAR-2021,01-APR-2021,31-MAR-2026
+TN0099902,Example Valley Dairy,Example Holder Two,,CAFO-Individual,Reissuance,Minor,200 Sample Lane,Sampleville,Other,Example Field Office,15-JUN-2018,01-JUL-2018,30-JUN-2023
+SOPC09903,Example Hollow Farm,Example Holder Three,Example Former Name Farm,CAFO-NoD,Active,N/A,300 Example Pike,Exampleton,Sample,Example Field Office,09-JUN-2026,09-JUN-2026,30-SEP-2027
+SOPCE9904,Example Creek Finishers,Example Holder Four,,CAFO-NoDE,Inactive,N/A,400 Example Bend,Sampleville,Other,Example Field Office,28-MAY-2010,01-JUN-2010,31-JUL-2020
+SOPCD9905,Example Hill Cattle,Example Holder Five,,CAFO-I,New,N/A,500 Example Gap,Exampleton,Sample,Example Field Office,,,
+SOP-09906,Example Pasture Farm,Example Holder Six,,CAFO-SOP,Incomplete,N/A,600 Example Cove,Exampleton,Sample,Example Field Office,,,
+SOPC09907,Example Bottom Site,Example Holder Seven,,CAFO,Denial,N/A,700 Example Run,Sampleville,Other,Example Field Office,,,
+TNA090000,Example State,General Example Permit for Concentrated Animal Feeding Operations,,CAFO,Inactive,N/A,"Example Tower, 7th Floor",Exampleton,Statewide,Statewide,06-AUG-2004,07-AUG-2004,05-AUG-2009
+TEST0001,"Example Demo Company
+
+Demo site.",Example Holder Eight,,CAFO,Inactive,N/A,800 Example Way,Exampleton,Sample,Example Field Office,,,
+TNA009908,Example Twice Farm,Example Holder Nine,,CAFO,Inactive,N/A,900 Example Ridge,Exampleton,Sample,Example Field Office,02-FEB-2015,02-FEB-2015,01-FEB-2020
+TNA009908,Example Twice Farm,Example Holder Nine,,CAFO,Inactive,N/A,900 Example Ridge,Exampleton,Sample,Example Field Office,02-FEB-2015,02-FEB-2015,01-FEB-2020
+TNA009909,Example First Name Farm,Example Holder Ten,,CAFO,Active,N/A,1000 Example Trail,Exampleton,Sample,Example Field Office,03-MAR-2022,03-MAR-2022,02-MAR-2027
+TNA009909,Example Second Name Farm,Example Holder Ten,,CAFO,Active,N/A,1000 Example Trail,Exampleton,Sample,Example Field Office,03-MAR-2022,03-MAR-2022,02-MAR-2027
+SOPC09910,,Example Holder Eleven,Example Project Farm,CAFO-NoD,Inactive,N/A,PO Box 12,Unknown,Sample,Example Field Office,04-APR-2016,04-APR-2016,03-APR-2021
+SOPC09911,Example Contact Farm,Example Holder Twelve,,CAFO-NoD,Inactive,N/A,Call 555-555-0101,Exampleton,Sample,Example Field Office,05-MAY-2017,05-MAY-2017,04-MAY-2022
+TN0099912,  Example Space Farm,Example Holder Thirteen,,CAFO-Individual,Inactive,Minor,1200 Example Circle,Sampleville,Other,Example Field Office,06-JUN-2008,06-JUN-2008,05-JUN-2013

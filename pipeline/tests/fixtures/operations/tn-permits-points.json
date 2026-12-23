@@ -1,0 +1,100 @@
+[
+ {
+  "attributes": {
+   "OBJECTID": 1,
+   "PERMIT_NUMBER": "TNA009901",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO",
+   "SITE_ID": 990001.0,
+   "LATITUDE": 36.0,
+   "LONGITUDE": -86.5,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Sample"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 2,
+   "PERMIT_NUMBER": "TN0099902",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO-Individual",
+   "SITE_ID": 990002.0,
+   "LATITUDE": 36.0,
+   "LONGITUDE": -86.5,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Other"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 3,
+   "PERMIT_NUMBER": "SOPC09903",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO-NoD",
+   "SITE_ID": 990003.0,
+   "LATITUDE": 35.75,
+   "LONGITUDE": -86.25,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Sample"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 4,
+   "PERMIT_NUMBER": "SOPCD9905",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO-I",
+   "SITE_ID": 990004.0,
+   "LATITUDE": null,
+   "LONGITUDE": null,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Sample"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 5,
+   "PERMIT_NUMBER": "SOPC09999",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO-NoD",
+   "SITE_ID": 990005.0,
+   "LATITUDE": 36.1,
+   "LONGITUDE": -86.7,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Example"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 6,
+   "PERMIT_NUMBER": "TNA009909",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO",
+   "SITE_ID": 990006.0,
+   "LATITUDE": 36.2,
+   "LONGITUDE": -86.2,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Sample"
+  }
+ },
+ {
+  "attributes": {
+   "OBJECTID": 7,
+   "PERMIT_NUMBER": "SOPC09907",
+   "PERMITTEE_NAME": "Example Layer Holder",
+   "PERMITTING_ACTION": "Active",
+   "PERMIT_TYPE": "CAFO",
+   "SITE_ID": 990007.0,
+   "LATITUDE": 35.9,
+   "LONGITUDE": -85.5,
+   "SITE_LOCATION": "1 Example Layer Road",
+   "COUNTY": "Other"
+  }
+ }
+]
