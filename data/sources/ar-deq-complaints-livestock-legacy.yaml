@@ -1,0 +1,40 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [complainant_description, investigation, location, selection_words, investigation_retold]}
+id: "ar-deq-complaints-livestock-legacy"
+name: "Arkansas DEQ older complaints about livestock waste at a water"
+url: "https://adeq.state.ar.us/complaints/searches/deq.aspx"
+homepage: "https://adeq.state.ar.us/complaints/searches/deq.aspx"
+kind: "html"
+level: "state"
+# Read by ingest/ar_deq_complaints_livestock_legacy.py: DEQ's search of complaints and inspections, the division's
+#   system before SEEK (complaints to Oct. 22, 2024; SEEK, read by ar-deq-complaints-livestock, holds those from Oct.
+#   23, 2024). The form is posted as the page posts it, by farm word (17 stems) and year (2000 to 2024), 500 a page,
+#   the page's "Recs Found" checked; a window with more than a page is asked again in halves. One record per complaint
+#   number. Kept: a complaint of a water medium (W, WN, WS, WU, AG) whose description passes the SEEK reader's rule
+#   (livestock waste at or moving toward a water). The detail page of each kept complaint adds the division's coded
+#   fields and, where given, its latitude and longitude.
+#   The downloadable Access database (CompInsp_web.zip, about 66 MB, 414 MB expanded) is not read.
+# Record kind: a complaint, except where the division's own investigation text says waste reached a water (by the
+#   shared clause rules, with sentences that retell the complainant taken out first): then the division's record.
+# Measured 2026-12-23 (the reader's first run: 425 queries and 200 detail pages, 625 requests, within 25 minutes):
+#   1,938 complaints hold a farm word, received 2003-03-20 to 2024-10-22 (the search holds none of them before 2003);
+#   1,088 of a water medium (W 551, WN 407, WS 130; no AG or WU complaint holds a farm word);
+#   200 kept (by year 2006 7, 2007 14, 2008 9, 2009 14, 2010 9, 2011 9, 2012 5, 2013 12, 2014 12, 2015 15, 2016 12,
+#   2017 16, 2018 12, 2019 14, 2020 9, 2021 11, 2022 4, 2023 10, 2024 6); 1 the division's record (its investigation
+#   says dairy waste water discharges by a ravine to an unnamed tributary of Beaver Lake), 199 complaints. Left out:
+#   850 not of a water medium, 358 no farm word in the description, 264 no livestock waste named, 118 livestock waste
+#   at no water, 41 dead animals alone, 38 odor or dust alone, 31 construction of animal houses, 20 litter as rubbish,
+#   18 food processing residuals. After Oct. 22, 2024 the search holds air complaints only (176 in 2025, none in 2026).
+# Cost: the first run about 625 requests (1 s apart, the division's answers taking about 2 s); then 17 queries and the
+#   detail pages of changed complaints a run.
+cadence: "the whole history in the first runs (425 queries, 25 minutes a run), then the queries of one year a run"
+license: "none stated (public records)"
+attribution: "Arkansas Division of Environmental Quality, complaints and inspections search"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["AR"]
+access: ["html"]
+access_detail: "The Arkansas Division of Environmental Quality shows the complaints its older system received, through Oct. 22, 2024, in a public search with no sign-in. Each complaint gives the day it was received, the facility or place named, the address, the media, the complainant's description and the division's investigation text. We list the water complaints whose description names livestock waste, such as manure or poultry litter, at or moving toward a water. A complaint is listed in the complainant's words, unless the division's investigation text says waste reached a water; then the record is the division's, with its sentence quoted. Complaints about odor or dust alone, the construction of animal houses, dead animals or food processing residuals are left out."
+machine_readable: false
+legal_basis: null
+checked: "2026-12-23"

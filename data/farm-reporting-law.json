@@ -1274,7 +1274,10 @@
     "published_text": "The division posts an emergency response incident search covering incidents after January 2008. The search offers downloads in Microsoft Access format.",
     "barrier": "partial",
     "barrier_text": "Farm release reports are few in the incident search.",
-    "read_by_site": [],
+    "read_by_site": [
+      "ar-deq-complaints-livestock",
+      "ar-deq-complaints-livestock-legacy"
+    ],
     "checked": "2026-12-22",
     "sources": [
       {
@@ -1296,6 +1299,14 @@
       {
         "title": "Arkansas DEQ emergency response incidents",
         "url": "https://adeq.state.ar.us/complaints/searches/er_incidents.aspx"
+      },
+      {
+        "title": "Arkansas DEQ SEEK complaints search",
+        "url": "https://adeq.state.ar.us/complaints/searches/"
+      },
+      {
+        "title": "Arkansas DEQ complaints and inspections search",
+        "url": "https://adeq.state.ar.us/complaints/searches/deq.aspx"
       }
     ],
     "verified": true,

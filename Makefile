@@ -226,8 +226,15 @@
 #                  Arkansas: ar_deq_overflow_incidents (DEQ's Reported Noncompliance Incident Data, an HTML form
 #                  search read by start-day window, each window's count checked: every SSO, bypass, upset and
 #                  unpermitted discharge since 2025, day precision; ingest/ar_transforms.py), the generic JSON block
-#                  ar-deq-hab-advisories (DEQ's bloom advisories with the days posted and lifted) and
-#                  ar_adh_swim_beaches (the Department of Health's closed swim beaches, a standing list)
+#                  ar-deq-hab-advisories (DEQ's bloom advisories with the days posted and lifted),
+#                  ar_adh_swim_beaches (the Department of Health's closed swim beaches, a standing list),
+#                  ar_deq_complaints_livestock (DEQ's SEEK complaints: the water pollution complaints whose description
+#                  names livestock waste at a water, as farm waste complaints; the newest page once a day, every page
+#                  once a week; event ar-deq-complaints-livestock; state data/build/ar-deq-complaints-livestock-state.json)
+#                  and ar_deq_complaints_livestock_legacy (DEQ's older complaint search, to Oct. 22, 2024: the same
+#                  rule by farm word and year from 2000, the division's investigation text deciding an agency record;
+#                  the whole history in the first run or two, 25 minutes a run, then one year a run; event
+#                  ar-deq-complaints-livestock-legacy; state data/build/ar-deq-complaints-livestock-legacy-state.json)
 #                  Wisconsin: wi_mmsd_storm_updates (the Milwaukee Metropolitan Sewerage District's Storm Update posts:
 #                  the overflows it reports to the DNR, dated by the post, two list pages a run; the DNR publishes none)
 #                  and wi_dnr_beach_health (DNR's Beach Health map layer: the advisories and closures in effect, algae
@@ -370,6 +377,9 @@ export FEED_CAP_ingest_ga_epd_cts_animal_operations ?= 1560
 # (ny_dec_spills_app.WALL_S) while it reads the whole backlog in its first run or two; its cap is that limit with
 # room for the dataset's own read, so the reader ends on its own and writes its file
 export FEED_CAP_ingest_ny_dec_spills_farm ?= 1680
+# DEQ's older Arkansas complaint search reads its whole history in its first runs, 25 minutes a run (its own limit,
+# ingest/ar_deq_complaints_livestock_legacy.py WALL_S), each query saved as it is read; then a few minutes a run
+export FEED_CAP_ingest_ar_deq_complaints_livestock_legacy ?= 1560
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0

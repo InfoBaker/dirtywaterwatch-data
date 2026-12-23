@@ -17,7 +17,8 @@ The law (research/ar/report.md in the site repository; research/ar/profile.json 
         response plan provides for warning signs): the operator's own pages were not searched one by one.
   - Agencies: DEQ's incident search and its Access download, DEQ's harmful algal bloom advisories and its e-mail lists,
     the Department of Health's closed swim beaches, the Corps of Engineers Little Rock District's swim beach closures
-    (403 to this site's client), DEQ's complaints search (SEEK).
+    (403 to this site's client), DEQ's complaints search (SEEK), read by the ar-deq-complaints-livestock feed for the
+    water pollution complaints that name livestock waste at a water (checked 2026-12-23).
 Each URL was answered on 2026-11-14 with one request with the project user agent, except where the row says not.
 A rerun replaces every ar- row it makes. Validated before writing.
 """
@@ -43,6 +44,10 @@ HAB_PAGE = "https://adeq.state.ar.us/water/planning/hab/"
 HAB_JSON = "https://adeq.state.ar.us/water/planning/hab/advisories.json"
 LISTS = "https://www.adeq.state.ar.us/poa/pi/emaillists.aspx"
 SEEK = "https://adeq.state.ar.us/complaints/searches/"
+SEEK_FEED = "ar-deq-complaints-livestock"
+SEEK_CHECKED = "2026-12-23"
+LEGACY = "https://adeq.state.ar.us/complaints/searches/deq.aspx"
+LEGACY_FEED = "ar-deq-complaints-livestock-legacy"
 ADH = ("https://healthy.arkansas.gov/programs-services/public-health-safety/marine-sanitation/"
        "arkansas-swim-beach-program/")
 USACE = "https://www.swl.usace.army.mil/Home/Swim-Beach-Closures/"
@@ -87,13 +92,28 @@ AGENCY = [
      "note": ("DEQ's e-mail lists, news releases among them; harmful algal bloom advisories are announced by release. "
               "The advisories themselves are read from the ar-deq-hab-advisories file. (ar-deq-email-lists)"),
      "sources": ["ar-deq-email-lists"]},
-    {"id": "ar-deq-seek-complaints", "agency": DEQ, "name": DEQ, "channel_kind": "state_alert_page", "urls": [SEEK],
-     "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "other",
-     "publishes": "unknown", "records": False, "noun": "Complaints search",
-     "note": ("DEQ's SEEK complaints search (complaints submitted on or after 2024-10-23): the public's reports, which "
-              "carry complainants' names and addresses; not read until a safe-field review is done. A complaint is not a "
-              "confirmed discharge. (ar-deq-seek-complaints)"),
-     "sources": ["ar-deq-seek-complaints"]},
+    {"id": "ar-deq-seek-complaints", "agency": DEQ, "name": f"{DEQ} (complaints search)",
+     "channel_kind": "state_alert_page", "urls": [SEEK], "method": "json", "legal_basis": None,
+     "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": SEEK_FEED, "publishes": "documents", "noun": "Complaints search", "checked": SEEK_CHECKED,
+     "note": ("DEQ shows the complaints it receives in its SEEK complaints search, with no sign-in; the page says "
+              "complaints submitted on or after Oct. 23, 2024, are viewable there. Each complaint gives the day it "
+              "was received, its type, the county, the site's address and the complainant's description, with no "
+              "finding by the division. We read the search once a day and list each water pollution complaint whose "
+              "description names livestock waste at or moving toward a water as a farm waste complaint."),
+     "sources": [SEEK_FEED]},
+    {"id": "ar-deq-legacy-complaints", "agency": DEQ, "name": f"{DEQ} (older complaints search)",
+     "channel_kind": "state_alert_page", "urls": [LEGACY], "method": "html", "legal_basis": None,
+     "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": LEGACY_FEED, "publishes": "documents", "noun": "Older complaints search",
+     "checked": SEEK_CHECKED,
+     "note": ("DEQ's older complaint search shows the complaints its system took to Oct. 22, 2024, with no sign-in: the"
+              " complaint's day, the facility or place named, the address, the media, the complainant's description and"
+              " the division's investigation text, and a detail page with the division's coded fields. We read it by "
+              'farm word and year from 2000 and list each water complaint whose description names livestock waste at or'
+              " moving toward a water, as a farm waste complaint, or as the division's record where its investigation "
+              'text says waste reached a water.'),
+     "sources": [LEGACY_FEED]},
     {"id": "ar-adh-swim-beach-status", "agency": "Arkansas Department of Health",
      "name": "Arkansas Department of Health, Arkansas Swim Beach Program", "channel_kind": "local_health_page",
      "urls": [ADH], "method": "html", "legal_basis": None, "basis_kind": "voluntary", "monitored": False,

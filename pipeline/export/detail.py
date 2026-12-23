@@ -409,6 +409,8 @@ _mt_density.with_record = True
 
 
 SOURCES: dict[str, dict] = {
+    # Arkansas DEQ's complaints: the division's own word for the record ("Complaint") and the complainant's description
+    "ar-deq-complaints-livestock": {"report_kind": text("form_type"), "description": text("complainant_description")},
     "ca-swrcb-esmr": {"duration_text": text("duration_text"), "notes": text("comments"),
                       "description": text("date_basis"),
                       "location_description": text("location_description")},

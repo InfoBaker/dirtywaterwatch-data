@@ -1,0 +1,39 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [complainant_description, selection_words, row.submCmplntDescr]}
+id: "ar-deq-complaints-livestock"
+name: "Arkansas DEQ complaints about livestock waste at a water"
+url: "https://report.dokku.node.eeintranet.org/api/seek/complaint/complaint"
+homepage: "https://adeq.state.ar.us/complaints/searches/"
+kind: "json"
+level: "state"
+# Read by ingest/ar_deq_complaints_livestock.py: the data service behind DEQ's SEEK complaints search, asked as the
+#   search page asks it (top=100, skip, sortby=submRcvdDate,desc, the page's own Origin and Referer). A daily read of
+#   the newest page (one call most days, at most three) and a whole read once a week, checked against the service's own
+#   count. One record per complaint number (COMPLAINT-NNNNN). Kept: a complaint whose type includes Water Pollution and
+#   whose description names livestock waste (manure, poultry litter, an animal's waste, a lagoon, runoff from an animal
+#   operation) at or moving toward a water, by fixed rules on the text. Left out and counted: odor or dust alone, the
+#   construction of animal houses, dead animals alone, food processing residuals, household rubbish called litter,
+#   livestock waste at no water, and complaints that name no livestock waste.
+# Coverage, as the search page states it (https://adeq.state.ar.us/complaints/searches/): complaints "submitted on or
+#   after October 23rd, 2024, will be viewable in this search". The first complaint the service holds was received
+#   2024-10-22. The division's older complaint search (before October 23, 2024) is not read here.
+# Measured 2026-12-23 (whole read, 36 calls): 3,594 complaints received 2024-10-22 to 2026-12-22, 987 of a type that
+#   includes Water Pollution; 37 kept (2024 3, 2025 13, 2026 21); of the other 950 water complaints, 906 name no farm
+#   word, 21 name a farm word but no livestock waste, 7 speak of the construction of animal houses, 4 of dead animals
+#   alone, 4 of livestock waste at no water, 4 of food processing residuals, 3 of litter as rubbish and 1 of an odor
+#   alone. Each row gives the day received, the type, the county, the site's address as given and the complainant's
+#   description; no point, no water field, no operation, no outcome, no release date. Every row is "Completed", which
+#   records no finding: every record is a complaint, never colored or traced, its water answer "not stated".
+# Cost: a daily call of about 90 KB; a whole read once a week of 36 calls, about 3 MB (one page of 100 a call, two
+#   seconds apart).
+cadence: "the newest complaints once a day (one call) and every complaint once a week (36 calls)"
+license: "none stated (public records)"
+attribution: "Arkansas Division of Environmental Quality, SEEK complaints search"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["AR"]
+access: ["api", "json"]
+access_detail: "The Arkansas Division of Environmental Quality shows the complaints it receives in a public search, with no sign-in. The search page says complaints \"submitted on or after October 23rd, 2024, will be viewable in this search.\" Each complaint gives the day it was received, its type, the county, the site's address and the complainant's description. The search records no finding by the division, so each record here is a complaint in the complainant's words. We list the water pollution complaints whose description names livestock waste, such as manure or poultry litter, at or moving toward a water. Complaints about odor or dust alone, the construction of animal houses, dead animals or food processing residuals are left out."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-23"
