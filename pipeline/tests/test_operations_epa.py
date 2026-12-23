@@ -590,21 +590,268 @@ class CutHost(Host):
 
 @pytest.mark.parametrize("error,kind", CUTS)
 @pytest.mark.parametrize("after", [0, 1])          # the tail's answer (_body), or a member's range (member_bytes)
-def test_an_answer_cut_while_read_is_a_network_kind(error, kind, after):
+def test_an_answer_cut_twice_is_a_network_kind(error, kind, after):
     host = CutHost(archive(), error, after)
+    c = ctx(host)
     with pytest.raises(base.ReadError) as e:
-        read(host)
+        EPA.read(c, EPA.probe(c)) if after else EPA.probe(c)
     assert e.value.kind == kind and "Example" not in str(e.value)
-    assert len(host.calls) == after + 1              # not asked again
+    assert len(host.calls) == after + 2              # the rest of the range asked once, cut again: not asked a third time
+    size = len(host.data)
+    first = (size - min(EPA.TAIL_BYTES, size), size - 1) if after == 0 else \
+        tuple(int(x) for x in re.fullmatch(r"bytes=(\d+)-(\d+)", host.calls[-2]["Range"]).groups())
+    assert host.calls[-1]["Range"] == f"bytes={first[0] + 10}-{first[1]}"     # from the first byte not yet received
+    assert len(c.asked_twice) == 1
 
 
 @pytest.mark.parametrize("error,kind", [*CUTS, (lambda: requests.ConnectTimeout("Example"), "no_connection")])
 def test_a_request_that_fails_on_the_network_is_a_network_kind(error, kind):
+    calls = []
+
     def host(url, **kw):
+        calls.append(kw)
         raise error()
     with pytest.raises(base.ReadError) as e:
         read(host)
     assert e.value.kind == kind and "Example" not in str(e.value)
+    assert len(calls) == 2                           # the tail asked once more, then the failure is the read's
+
+
+# ------------------------------------------------------------------ a range asked once more
+
+class Flaky(Host):
+    """EPA's host with a plan for some requests, by number from 1: ("cut", n) gives the first n bytes of the answer and
+    then a network error (error) from its stream; ("raise", exception) answers nothing; ("status", code) answers that
+    status; ("from", n) answers the range from n bytes later than asked."""
+
+    def __init__(self, data, plan, error=lambda: requests.exceptions.ChunkedEncodingError("Example Road")):
+        super().__init__(data)
+        self.plan, self.error = plan, error
+
+    def __call__(self, url, headers=None, **kw):
+        how, arg = self.plan.get(len(self.calls) + 1, (None, None))
+        if how == "raise":
+            self.calls.append(dict(headers or {}))
+            raise arg()
+        asked = dict(headers or {})
+        if how == "from":
+            a, b = re.fullmatch(r"bytes=(\d+)-(\d+)", asked["Range"]).groups()
+            headers = {**asked, "Range": f"bytes={int(a) + arg}-{b}"}
+        r = super().__call__(url, headers, **kw)
+        self.calls[-1] = asked
+        if how == "status":
+            r.status_code = arg
+        if how == "cut":
+            body, error = r._content, self.error
+
+            def iter_content(n):
+                yield body[:arg]
+                raise error()
+            r.iter_content = iter_content
+        return r
+
+
+def flaky_read(host, cap=30):
+    slept = []
+    c = base.Context(source_id=EPA.SOURCE_ID, read_at=AT, meter=base.Meter(cap), get=host, sleep=slept.append)
+    return EPA.read(c, EPA.probe(c)), c, slept
+
+
+def uncut():
+    return {r["source_key"]: r for r in base.check_records(read(Host(archive()))[0].records)}
+
+
+def ranges(host):
+    return [h["Range"] for h in host.calls]
+
+
+@pytest.mark.parametrize("call, given", [(1, 10), (1, 100), (2, 10), (2, 300), (3, 1), (4, 500)])
+def test_a_range_cut_on_the_network_is_asked_once_more_from_the_next_byte(call, given):
+    """call 1 is the tail (a suffix range), 2 to 4 the three members' ranges; 10 bytes is inside a member's local
+    header, more is inside its packed data."""
+    host = Flaky(archive(), {call: ("cut", given)})
+    res, c, slept = flaky_read(host)
+    assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
+    assert len(host.calls) == 5 and c.meter.requests == 5 and len(c.asked_twice) == 1
+    first, again = ranges(host)[call - 1], ranges(host)[call]
+    if call == 1:
+        size = len(archive())
+        start = size - min(EPA.TAIL_BYTES, size)
+        assert first == f"bytes=-{EPA.TAIL_BYTES}" and again == f"bytes={start + given}-{size - 1}"
+        assert host.calls[call].get("If-Match") == ETAG      # the rest of the tail belongs to the same archive
+    else:
+        a, b = re.fullmatch(r"bytes=(\d+)-(\d+)", first).groups()
+        assert again == f"bytes={int(a) + given}-{b}"
+    assert slept.count(base.RETRY_PAUSE_S) == 1 and base.RETRY_PAUSE_S == 20.0
+
+
+def test_the_line_counts_the_range_asked_twice(tmp_path):
+    host = Flaky(archive(), {3: ("cut", 300)})
+    e = base.run_source(EPA, ctx(host), tmp_path / "operations")
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    assert e["last_run"]["requests"] == 5 and e["last_run"]["asked_twice"] == 1
+    assert base.log_line(e).endswith("requests 5, bytes " + str(e["last_run"]["bytes"]) + ", requests asked twice 1")
+    assert e["last_run"]["bytes"] == ctx_bytes_uncut()
+
+
+def ctx_bytes_uncut():
+    _res, c = read(Host(archive()))
+    return c.meter.bytes
+
+
+def test_each_range_is_asked_once_more_on_its_own():
+    host = Flaky(archive(), {2: ("cut", 10), 4: ("cut", 300)})
+    res, c, _slept = flaky_read(host)
+    assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
+    assert len(host.calls) == 6 and len(c.asked_twice) == 2
+
+
+def test_the_directory_before_the_tail_is_asked_once_more_too(monkeypatch):
+    monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
+    host = Flaky(archive(pad=4096), {2: ("cut", 50)})
+    res, c, _slept = flaky_read(host)
+    assert len(res.records) == 11 and len(host.calls) == 6 and len(c.asked_twice) == 1
+    a, b = re.fullmatch(r"bytes=(\d+)-(\d+)", ranges(host)[1]).groups()
+    assert ranges(host)[2] == f"bytes={int(a) + 50}-{b}"
+
+
+@pytest.mark.parametrize("plan, kind", [
+    ({1: ("raise", lambda: requests.ConnectTimeout("Example"))}, "no_connection"),
+    ({3: ("raise", lambda: requests.ReadTimeout("Example"))}, "timeout"),
+    ({2: ("status", 503)}, "server_error"),
+    ({4: ("status", 500)}, "server_error"),
+    ({3: ("status", 502)}, "server_error"),
+    ({3: ("status", 504)}, "server_error"),
+])
+def test_a_range_whose_request_failed_on_the_network_is_asked_once_more_whole(plan, kind):
+    (call, _), = plan.items()
+    host = Flaky(archive(), plan)
+    res, c, slept = flaky_read(host)
+    assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
+    assert len(host.calls) == 5 and len(c.asked_twice) == 1 and slept.count(base.RETRY_PAUSE_S) == 1
+    assert ranges(host)[call - 1] == ranges(host)[call]
+    # asked a second time with the same failure: that failure is the read's
+    host = Flaky(archive(), {**plan, call + 1: plan[call]})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == kind and len(host.calls) == call + 1
+
+
+def test_a_range_asked_again_after_its_request_failed_is_not_asked_a_third_time_when_cut():
+    host = Flaky(archive(), {2: ("status", 503), 3: ("cut", 10)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "connection_cut" and len(host.calls) == 3
+
+
+@pytest.mark.parametrize("shift", [1, -1])
+def test_the_rest_of_a_range_from_another_byte_fails_the_read(shift):
+    host = Flaky(archive(), {3: ("cut", 300), 4: ("from", shift)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "malformed" and len(host.calls) == 4
+
+
+def test_the_rest_of_a_range_that_is_not_a_206_fails_the_read():
+    host = Flaky(archive(), {3: ("cut", 300), 4: ("status", 200)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "refused" and len(host.calls) == 4
+
+
+def test_the_rest_of_a_range_cut_short_without_a_network_error_fails_the_read():
+    class Short(Flaky):
+        def __call__(self, url, headers=None, **kw):
+            r = super().__call__(url, headers, **kw)
+            if len(self.calls) == 4:
+                r._content = r._content[:5]          # the rest's answer ends early, with no network error
+            return r
+    host = Short(archive(), {3: ("cut", 40)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "malformed" and len(host.calls) == 4
+
+
+@pytest.mark.parametrize("cap, call", [(2, 2), (4, 4), (1, 1)])
+def test_no_second_request_when_the_budget_is_spent(cap, call):
+    host = Flaky(archive(), {call: ("cut", 10)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host, cap=cap)
+    assert e.value.kind == "connection_cut" and len(host.calls) == call
+
+
+def test_no_second_request_after_a_request_failure_when_the_budget_is_spent():
+    host = Flaky(archive(), {2: ("status", 503)})
+    slept = []
+    c = base.Context(source_id=EPA.SOURCE_ID, read_at=AT, meter=base.Meter(2), get=host, sleep=slept.append)
+    with pytest.raises(base.ReadError) as e:
+        EPA.read(c, EPA.probe(c))
+    assert e.value.kind == "server_error" and len(host.calls) == 2 and not c.asked_twice
+    assert base.RETRY_PAUSE_S not in slept
+
+
+@pytest.mark.parametrize("call", [1, 3])          # the tail, a member's range
+def test_the_rest_of_a_range_is_never_asked_without_a_condition_on_the_archive(call):
+    host = Flaky(archive(), {call: ("cut", 10)})
+    host.etag, host.modified = 'W/"5596c5e0"', ""     # a weak ETag only: neither If-Match nor If-Unmodified-Since
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "connection_cut" and len(host.calls) == call
+    host = Flaky(archive(), {call: ("cut", 10)})
+    host.etag = 'W/"5596c5e0"'                        # with a Last-Modified date: the rest is asked on that condition
+    res, c, _slept = flaky_read(host)
+    assert len(res.records) == 11 and len(c.asked_twice) == 1
+    assert host.calls[call].get("If-Unmodified-Since") == MODIFIED and "If-Match" not in host.calls[call]
+
+
+def test_a_whole_range_received_then_cut_has_nothing_left_to_ask():
+    host = Flaky(archive(), {2: ("cut", 10 ** 9)})
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == "connection_cut" and len(host.calls) == 2
+
+
+@pytest.mark.parametrize("plan, kind", [
+    ({3: ("status", 403)}, "refused"), ({3: ("status", 404)}, "refused"), ({3: ("status", 429)}, "refused"),
+    ({3: ("status", 412)}, "refused"), ({3: ("status", 200)}, "refused"),
+    ({3: ("raise", lambda: __import__("http_fallback").BotCheck("Example"))}, "bot_check"),
+    ({3: ("raise", lambda: requests.exceptions.SSLError("Example"))}, "request"),
+    ({3: ("raise", lambda: KeyError("Example"))}, "transport"),
+    ({3: ("from", 1)}, "malformed"),
+])
+def test_other_failures_of_a_range_are_never_asked_again(plan, kind):
+    host = Flaky(archive(), plan)
+    with pytest.raises(base.ReadError) as e:
+        flaky_read(host)
+    assert e.value.kind == kind and len(host.calls) == 3
+
+
+def test_a_long_or_short_answer_or_a_failure_of_content_is_never_asked_again():
+    host = Host(archive())
+    c = ctx(host)
+    p = EPA.probe(c)
+    host.cut = True                                  # short, with no network error
+    with pytest.raises(base.ReadError) as e:
+        EPA.read(c, p)
+    assert e.value.kind == "malformed" and not c.asked_twice and len(set(ranges(host))) == len(host.calls)
+
+    class Long(Host):
+        def __call__(self, url, headers=None, **kw):
+            r = super().__call__(url, headers, **kw)
+            if len(self.calls) == 2:
+                r._content += b"x"
+            return r
+    host = Long(archive())
+    with pytest.raises(base.ReadError) as e:
+        read(host)
+    assert e.value.kind == "malformed" and len(host.calls) == 2
+    data = bytearray(archive(stored=True))
+    at = bytes(data).index((FIX / MEMBERS[EPA.PERMITS]).read_bytes())
+    data[at + 10] ^= 1
+    host = Host(bytes(data))
+    with pytest.raises(base.ReadError) as e:
+        read(host)
+    assert e.value.kind == "malformed" and len(host.calls) == 3      # the tail and two members: none asked again
 
 
 def test_the_transports_own_fault_is_its_fixed_kind():
