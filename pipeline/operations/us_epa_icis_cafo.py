@@ -39,7 +39,11 @@ Record (operations/schema.py), one per permit number
               the city in which the facility is located"). A placeholder (PLACEHOLDER: "UNKNOWN", "TBD", "N/A" and
               the like) is no address and no town. An address that receives mail only (a post office box, a route
               box, general delivery: operations.schema.po_box) is never the operation's place: the address and its
-              town are left out, counted. SUPPLEMENTAL_ADDRESS_TEXT and ZIP are not kept.
+              town are left out, counted. Where the address cell ends with the record's own town, state and ZIP code
+              (", <CITY>, <state> <ZIP>": the cell's ending equals them, compared without case and with single
+              spaces, and every facility row of the permit gives that ZIP), the address keeps the street part
+              before them only, counted (TOWN_LEFT_OUT); any other cell is kept as written.
+              SUPPLEMENTAL_ADDRESS_TEXT and ZIP are not kept (ZIP is read for that comparison alone).
   county      not kept as a name: the file gives COUNTY_CODE ("the FIPS county code in which the facility is
               located"), written as the state's two letters and the county's three FIPS digits ("NY001" form on
               2026-12-22), with no county name; the code is kept as written in link_ids (county_code).
@@ -119,7 +123,8 @@ from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
 STATE = "US"                 # national: each record carries its own state (JURISDICTIONS)
-VERSION = 3                  # 3: only NPDES permit types are read as operations (FEDERAL)
+VERSION = 4                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
+                             # with the record's own town, state and ZIP keeps its street part (street_part)
 ZIP_URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 DICTIONARY = "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 TAIL_BYTES = 262_144         # the archive's directory sits in its last bytes (about 2 KB on 2026-12-22)
@@ -172,11 +177,14 @@ PERMIT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "VERSION_NMBR", "PERMIT_TYPE_CODE", "P
                   "STATE_WATER_BODY_NAME", "MASTER_EXTERNAL_PERMIT_NMBR", *(c for c, _ in DATES))
 FACILITY_COLUMNS = ("NPDES_ID", "FACILITY_UIN", "FACILITY_NAME", "LOCATION_ADDRESS", "CITY", "COUNTY_CODE",
                     "STATE_CODE", "GEOCODE_LATITUDE", "GEOCODE_LONGITUDE")
+# read beside them for one comparison only (street_part), never kept; facility rows that differ in it alone still agree
+FACILITY_ZIP = "ZIP"
 # text cells blanked when one reads as a telephone number or an e-mail address (keys, codes and numbers have rules)
 PERMIT_TEXT = ("PERMIT_NAME", "STATE_WATER_BODY_NAME")
 FACILITY_TEXT = ("FACILITY_NAME", "LOCATION_ADDRESS", "CITY")
 
 ADDRESS_MAIL_ONLY = "addresses that receive mail only, left out with their town"
+TOWN_LEFT_OUT = "addresses that ended with the record's own town, state and ZIP code, kept to the street part"
 
 
 # ------------------------------------------------------------------ the archive by ranges
@@ -481,6 +489,23 @@ def place(v: str) -> str | None:
     return None if v is None or PLACEHOLDER.fullmatch(v.strip()) else v
 
 
+def _folded(v: str) -> str:
+    return " ".join(v.split()).casefold()
+
+
+def street_part(address: str | None, town: str | None, state: str, zip_code: str | None) -> str | None:
+    """The street part of an address cell that ends with the record's own town, state and ZIP code: the cell, compared
+    without case and with single spaces, ends with ", <town>, <state> <ZIP>" and something comes before it; that part is
+    kept as written. None for any other cell (it is kept as written)."""
+    if not (address and town and state and zip_code and zip_code.strip()):
+        return None
+    end = _folded(f", {town}, {state} {zip_code}")
+    for i, ch in enumerate(address):
+        if ch == "," and _folded(address[i:]) == end:
+            return address[:i].rstrip() or None      # the cell's own text before the comma that begins the ending
+    return None
+
+
 def coordinate(v: str):
     v = (v or "").strip()
     if not v:
@@ -510,6 +535,10 @@ def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_u
     links = {"npdes_permit": key}
     if f:
         address, town = place(f["LOCATION_ADDRESS"]), place(f["CITY"])
+        street = street_part(address, town, state, f.get(FACILITY_ZIP))
+        if street is not None:
+            address = street
+            counts[TOWN_LEFT_OUT] = counts.get(TOWN_LEFT_OUT, 0) + 1
         if po_box(address):
             address = town = None
             counts[ADDRESS_MAIL_ONLY] = counts.get(ADDRESS_MAIL_ONLY, 0) + 1
@@ -600,7 +629,9 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
         if not _agree(ps, p_used) or (fs and not _agree(fs, FACILITY_COLUMNS)):
             withheld.append(k)
             continue
-        p, f = ps[0], (fs[0] if fs else None)
+        p, f = ps[0], (dict(fs[0]) if fs else None)
+        if f is not None and len({_folded(x.get(FACILITY_ZIP) or "") for x in fs}) != 1:
+            f[FACILITY_ZIP] = None              # the rows give different ZIP codes: none to compare an address with
         if p["PERMIT_TYPE_CODE"] in MASTER:
             drop("master general permits (not an operation)")
             continue
@@ -748,7 +779,7 @@ def read(ctx, probed: dict) -> ReadResult:
         return f["NPDES_ID"] in ids
 
     permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, keep_permit)
-    facilities, _n = member_rows(ctx, archive, FACILITIES, FACILITY_COLUMNS, keep_facility)
+    facilities, _n = member_rows(ctx, archive, FACILITIES, (*FACILITY_COLUMNS, FACILITY_ZIP), keep_facility)
     records, dropped, notes, withheld, _states = build(components, permits, facilities, ctx.read_at,
                                                       archive["source_updated"])
     accounted = len(records) + sum(dropped.values())

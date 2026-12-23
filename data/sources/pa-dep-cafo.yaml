@@ -5,10 +5,11 @@ homepage: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/
 kind: "csv"
 level: "state"
 description: "The Pennsylvania Department of Environmental Protection publishes a report of concentrated animal feeding operations and their permits. Each entry gives the facility's name and its department id, the permit number and category, the location address, municipality and county, the total animal equivalent units, the kinds of animals kept and the permit's latest issue date. The report gives no map location. It does not record releases."
-# Read by pipeline/operations/pa_dep_cafo.py, not by the hourly refresh; nothing on the site reads it yet. The reader
-#   is not in the weekly operations run (operations.base READERS): the report server answered no connection on Dec.
-#   22, 2026, and timed out from the weekly run's host on Dec. 23, 2026, so EPA's permit file stays the list read for
-#   Pennsylvania. One GET of the report server's own CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/
+# Read by pipeline/operations/pa_dep_cafo.py in the weekly operations run (operations.base READERS), not by the
+#   hourly refresh; nothing on the site reads it yet: Pennsylvania's registry row still names EPA's permit file, so
+#   this read is exported nowhere until the weekly run has an accepted read of it. The department's report server did
+#   not answer two direct requests from GitHub's runner on Dec. 23, 2026 (no connection within 20 seconds, at 01:30
+#   and 10:14 UTC), so the read depends on the shared transport's second route, through its proxies. One GET of the report server's own CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/
 #   CW/SSRS). The report gives no data date, so it would be read whole each week.
 # Measured on the whole file of 2026-12-20 (the report server answered no connection on 2026-12-22): 1,428 rows, one a
 #   facility, animal type and permit type; 493 facilities (PRIMARY_FACILITY_ID), each with one permit number; 6

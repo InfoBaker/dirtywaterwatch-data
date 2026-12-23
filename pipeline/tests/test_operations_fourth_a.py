@@ -573,7 +573,8 @@ def test_kentucky_a_key_outside_its_pattern_is_dropped():
     (lambda url, body: response(url, b'{"Message": "error"}', kind="application/json"), "not_json"),
     (lambda url, body: response(url, b"<html>Example</html>"), "not_json"),
     (lambda url, body: response(url, json.dumps([dict(KY_ROWS[0], ActivityType=MOD)]).encode()), "malformed"),
-    (lambda url, body: response(url, b"Server Error", 500), "refused"),
+    (lambda url, body: response(url, b"Server Error", 500), "server_error"),     # asked twice, then the read's
+    (lambda url, body: response(url, b"Not Found", 404), "refused"),
 ])
 def test_kentucky_each_fault_keeps_the_last_good(tmp_path, answer, kind):
     assert run(KY, Service(), tmp_path)["failure"] is None

@@ -21,7 +21,7 @@ written. lists_only_current is not declared (the layer does not say it holds cur
 Record (operations/schema.py)
   source_key  the permit's base number: ohio_epa_no before its "*" (4IK00018 of 4IK00018*DD; the letters after "*"
               mark the permit's issue, and the permit document linked in plink is named by the base number). KEY.
-              The rows of one base number are versions of one permit: the record takes its name, place, type,
+              The rows of one base number are versions of one permit: the record takes its name, place,
               status and dates from the version in force (exactly one row ACTIVE), or from the only row; each
               version is kept as its own permit line with its own number, type, status and dates. Versions that
               disagree on the operation's name, county, address, town or point, or several versions in force, or
@@ -33,9 +33,10 @@ Record (operations/schema.py)
               no address and no town: null, counted.
   animals     none: the layer gives no animal type or count. fac_type_descrip is an industrial classification word
               ("Tannery: Rendering Plant" on every row read), not the animal: not kept.
-  type        permit_type_descrip as written ("INDIVIDUAL").
-  permits     {number: ohio_epa_no as written, type_as_written, status_as_written, dates_as_written}: the column is
-              Ohio EPA's permit number, so each entry is a permit.
+  type        none (type_as_written null): the layer has no field for the operation's type. permit_type_descrip
+              ("INDIVIDUAL": an individual permit, not a general one) is the permit's kind, kept on each permit line.
+  permits     {number: ohio_epa_no as written, kind_as_written: permit_type_descrip as written, status_as_written,
+              dates_as_written}: the column is Ohio EPA's permit number, so each entry is a permit.
   dates       "Effective date" (effective_date) and "Expiration date" (expiration_date), the layer's epoch
               milliseconds as UTC calendar dates (YYYY-MM-DD).
   point       facility_latitude and facility_longitude as given; ll_source (FAC_COORDS on every row) names where the
@@ -73,7 +74,7 @@ from operations.schema import as_written, operation
 
 SOURCE_ID = "oh-epa-cafo"
 STATE = "OH"
-VERSION = 1
+VERSION = 2                  # 2: the permit type is the permit line's kind, not the operation's type
 LAYER = "https://geo.epa.ohio.gov/arcgis/rest/services/SurfaceWater/NPDES/FeatureServer/5"
 WHERE = "1=1"
 STATUS = {"ACTIVE": "in_force"}
@@ -108,7 +109,7 @@ def status_of(word: str | None) -> str:
 
 def permit_line(a: dict) -> dict:
     dates = {label: d for k, label in DATES if (d := epoch_date(a[k]))}
-    p = {"number": as_written(a["ohio_epa_no"]), "type_as_written": as_written(a["permit_type_descrip"]),
+    p = {"number": as_written(a["ohio_epa_no"]), "kind_as_written": as_written(a["permit_type_descrip"]),
          "status_as_written": as_written(a["permit_status"]), "dates_as_written": dates}
     return {k: v for k, v in p.items() if v}
 
@@ -134,7 +135,7 @@ def record(base: str, rows: list[dict], read_at: str) -> dict:
         lat=lat if has_point else None, lon=lon if has_point else None,
         point_basis="not_stated" if has_point else "none",
         point_words=a["ll_source"] if has_point else None,
-        type_as_written=a["permit_type_descrip"], permits=[permit_line(x) for x in versions],
+        type_as_written=None, permits=[permit_line(x) for x in versions],
         status_as_written=a["permit_status"],
         dates_as_written={label: d for k, label in DATES if (d := epoch_date(a[k]))},
         record_url=url if url == PERMIT_PDF.format(base) else None,
