@@ -808,6 +808,219 @@ def test_the_reader_goes_through_the_shared_transport_with_its_budget(monkeypatc
     assert seen["headers"]["User-Agent"].startswith("Mozilla/5.0")
 
 
+# ---------------------------------------------------------------- a host that gives no answer
+
+def test_three_reads_in_a_row_with_no_answer_stop_the_run_and_keep_the_saved_records(tmp_path, monkeypatch, capsys):
+    h = Host(monkeypatch)
+    run(tmp_path)
+    state = json.loads((tmp_path / "s.json").read_text())
+    for y in range(2010, 2025):                       # years due again: more than three lists to read
+        state["years"][str(y)].pop("read_at")
+    (tmp_path / "s.json").write_text(json.dumps(state))
+    saved = json.loads((tmp_path / "s.json").read_text())["complaints"]
+    h.fail.update(G.list_url(y) for y in range(2000, 2027))
+    h.seen.clear()
+    capsys.readouterr()
+    rc, d = run(tmp_path, "2026-12-24T15:00:00Z")
+    assert G.STOP_AFTER == 3
+    assert h.seen == [G.list_url(y) for y in (2026, 2025, 2024)]       # then nothing more is asked
+    assert rc == 0 and d["ok"] is False and len(d["records"]) == 7
+    assert json.loads((tmp_path / "s.json").read_text())["complaints"] == saved
+    assert d["meta"]["queued_for_next_run"] == 14 and d["meta"]["requests"] == 3
+    assert d["meta"]["errors"][0] == ("stopped after 3 reads in a row failed (ConnectionError: refused); 14 reads "
+                                      "left for the next run")
+    assert d["error"].startswith("stopped after 3 reads in a row failed (ConnectionError: refused)")
+    line = [x for x in capsys.readouterr().out.splitlines() if x.startswith(G.SOURCE_ID)]
+    assert line[-1].endswith("3 requests; stopped after 3 reads in a row failed: ConnectionError: refused")
+    h.fail.clear()
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-24T16:00:00Z")          # the next run reads what was left
+    assert d["ok"] is True and len([u for u in h.seen if "Search" in u]) == 17
+
+
+def test_an_answer_between_failures_starts_the_count_again(tmp_path, monkeypatch):
+    h = Host(monkeypatch)
+    h.fail.update(G.list_url(y) for y in (2026, 2025, 2023, 2022, 2020, 2019))
+    rc, d = run(tmp_path)
+    assert len([u for u in h.seen if "Search" in u]) == 27 and not any(e.startswith("stopped") for e in
+                                                                       d["meta"]["errors"])
+
+
+@pytest.mark.parametrize("failure", [
+    lambda: requests.HTTPError("HTTP 503", response=type("R", (), {"status_code": 503})()),
+    lambda: __import__("http_fallback").BotCheck("bot check at cts.gaepd.org"),
+])
+def test_an_error_status_and_a_bot_check_count_toward_the_stop(tmp_path, monkeypatch, failure):
+    seen = []
+
+    def get(url, **kw):
+        seen.append(url)
+        raise failure()
+    monkeypatch.setattr(G, "http_get", get)
+    rc, d = run(tmp_path)
+    assert len(seen) == 3 and d["meta"]["errors"][0].startswith("stopped after 3 reads in a row failed (")
+    assert d["meta"]["queued_for_next_run"] == 24
+
+
+def test_the_stop_line_comes_first_after_earlier_failures_between_answers(tmp_path, monkeypatch):
+    h = Host(monkeypatch)
+    # eleven failures, each followed by an answer (2026, 2024 ... 2006), then three in a row (2004, 2003, 2002)
+    h.fail.update(G.list_url(y) for y in [*range(2026, 2005, -2), 2004, 2003, 2002])
+    rc, d = run(tmp_path)
+    assert len([u for u in h.seen if "Search" in u]) == 25 and d["meta"]["queued_for_next_run"] == 2
+    assert d["meta"]["errors"][0].startswith("stopped after 3 reads in a row failed (ConnectionError: refused)")
+    assert d["error"].startswith("stopped after 3 reads in a row failed")
+    assert sum(e.startswith("list ") for e in d["meta"]["errors"]) == 14
+
+
+def test_pages_that_get_no_answer_stop_the_run_too(tmp_path, monkeypatch):
+    h = Host(monkeypatch)
+    h.fail.update(G.DETAIL_URL.format(cid=c) for c in IDS_2026)
+    rc, d = run(tmp_path)
+    assert [u.rsplit("/", 1)[1] for u in h.seen if "/Complaint/" in u] == IDS_2026[:3]
+    assert d["meta"]["queued_for_next_run"] == 4 and d["ok"] is False
+
+
+def test_pages_that_answer_but_cannot_be_read_never_stop_the_run(tmp_path, monkeypatch):
+    h = Host(monkeypatch, pages={c: "<main>a page laid out anew</main>" for c in IDS_2026})
+    rc, d = run(tmp_path)
+    assert [u.rsplit("/", 1)[1] for u in h.seen if "/Complaint/" in u] == IDS_2026
+    assert not any(e.startswith("stopped") for e in d["meta"]["errors"])
+
+
+class Wire:
+    """The runner's view of cts.gaepd.org through the shared transport (common.http_get, with three proxies a tier):
+    every direct request gets no connection; `proxied` answers each proxied request (an exception or a response).
+    Each call moves the clock on by what it costs: the connect timeout for a failed connection, the connect and read
+    timeouts for a request left unanswered after it was sent, half a second for an answer."""
+
+    def __init__(self, clock, proxied):
+        self.clock, self.proxied, self.calls = clock, proxied, []
+
+    def __call__(self, url, **kw):
+        connect, read = kw["timeout"]
+        port = kw["proxies"]["https"].rsplit(":", 1)[1] if "proxies" in kw else None
+        self.calls.append((port or "direct", url))
+        if port is None:
+            self.clock.t += connect
+            raise requests.ConnectTimeout(request=requests.Request("GET", url))
+        answer = self.proxied(port, url)
+        if isinstance(answer, requests.ReadTimeout):
+            self.clock.t += connect if getattr(answer, "connecting", False) else connect + read
+            raise answer
+        if isinstance(answer, Exception):
+            self.clock.t += connect
+            raise answer
+        self.clock.t += 0.5
+        return answer
+    http_method = "GET"
+
+
+@pytest.fixture
+def transport(monkeypatch, tmp_path):
+    """The shared transport with synthetic proxies: three in each tier, as Webshare's plans give."""
+    import common
+    import http_fallback as hf
+    monkeypatch.setenv("WEBSHARE_API", "synthetic-api-value")
+    monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setattr(hf, "RESIDENTIAL_HOSTS", tmp_path / "no-residential-hosts.json")
+    monkeypatch.setattr(hf, "RESIDENTIAL_DIR", tmp_path / "proxy-residential")
+    monkeypatch.setattr(hf, "_announced_here", set(), raising=False)
+    hf._hosts_cache.clear()
+    state = hf.ProxyState(limit=300_000_000)
+    state.loaded = True
+    state.proxies = {"proxy-datacenter": "http://synthetic-user:synthetic-pass@192.0.2.90:18888",
+                     "proxy-isp": "http://synthetic-user:synthetic-pass@192.0.2.91:18889"}
+    state.spares = {"proxy-datacenter": ["http://dc-user-2:dc-pass-2@192.0.2.92:18890",
+                                         "http://dc-user-3:dc-pass-3@192.0.2.93:18891"],
+                    "proxy-isp": ["http://isp-user-2:isp-pass-2@192.0.2.94:18892",
+                                  "http://isp-user-3:isp-pass-3@192.0.2.95:18893"]}
+    monkeypatch.setattr(hf, "_state", state)
+    for memory in (hf._route, hf._barriers, hf._withheld, hf._pins):
+        memory.set({})
+    monkeypatch.setattr(G, "http_get", common.http_get)
+    yield hf, state
+    for memory in (hf._route, hf._barriers, hf._withheld, hf._pins):
+        memory.set({})
+
+
+DATA_CENTRE, ISP = {"18888", "18890", "18891"}, {"18889", "18892", "18893"}
+
+
+def served(url):
+    from test_http_fallback import response
+    m = re.search(r"DateFrom=(\d{4})", url)
+    if m:
+        body = page("list-2026.html") if m.group(1) == "2026" else page("list-2027-empty.html")
+    else:
+        body = page(f"c-{url.rsplit('/', 1)[1]}.html")
+    return response(body=body.encode(), url=url)
+
+
+def main_with(tmp_path, wire):
+    return G.main(["--at", AT, "--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "out.json"),
+                   "--raw-dir", str(tmp_path / "raw")], get=wire)
+
+
+def test_a_run_whose_every_request_fails_stops_after_three_reads_in_under_three_minutes(tmp_path, transport, monkeypatch,
+                                                                                       capsys):
+    assert G.TIMEOUT == (10, 30)
+    clock = Clock(monkeypatch, 0)
+    wire = Wire(clock, lambda port, url: requests.ConnectTimeout(request=requests.Request("GET", url)))
+    assert main_with(tmp_path, wire) == 1
+    d = json.loads((tmp_path / "out.json").read_text())
+    # the first list: direct, three data-centre proxies, three ISP proxies; then no proxy connects to the host and
+    # each of the next two lists is one direct request
+    assert [p for p, _ in wire.calls] == ["direct", "18888", "18890", "18891", "18889", "18892", "18893",
+                                          "direct", "direct"]
+    assert d["meta"]["requests"] == 9 and d["ok"] is False and d["records"] == []
+    assert clock.t <= 180                                         # 105 s: 3 x 10 s direct, 6 x (2 + 10) s, 3 x 1 s
+    # the transport's own words: the first list's tries ended with no proxy connecting, the next two had the direct
+    # read's error (a library's timeout names its host on the runner; this one is raised by the test)
+    assert d["meta"]["errors"][1:4] == ["list 2026: ProxyFetchError: timeout at cts.gaepd.org",
+                                        "list 2025: ConnectTimeout: timeout", "list 2024: ConnectTimeout: timeout"]
+    line = [x for x in capsys.readouterr().out.splitlines() if x.startswith(G.SOURCE_ID)][-1]
+    assert line.endswith("9 requests; stopped after 3 reads in a row failed: ConnectTimeout: timeout")
+
+
+def test_a_run_whose_proxied_requests_go_unanswered_after_they_are_sent_stops_in_under_three_minutes(
+        tmp_path, transport, monkeypatch):
+    clock = Clock(monkeypatch, 0)
+    wire = Wire(clock, lambda port, url: requests.ReadTimeout())         # sent, then no answer: never retried
+    assert main_with(tmp_path, wire) == 1
+    assert [p for p, _ in wire.calls] == ["direct", "18888"] * 3
+    assert json.loads((tmp_path / "out.json").read_text())["meta"]["requests"] == 6
+    assert clock.t <= 180                                         # 3 x (10 + 2 + 10 + 30 + 1) s = 159 s
+
+
+def test_the_runners_failed_run_replayed_reads_through_the_isp_tier(tmp_path, transport, monkeypatch):
+    # Refresh 51370710637: no direct connection; each data-centre proxy did not answer the CONNECT request within the
+    # connect timeout (urllib3 called it a read timeout, and the tries ended there); the ISP tier reads the host.
+    from test_http_fallback_boundary import stalled
+    hf, state = transport
+    clock = Clock(monkeypatch, 0)
+    stalls = {}
+
+    def proxied(port, url):
+        if port in DATA_CENTRE:
+            if port not in stalls:
+                stalls[port] = stalled("proxy never answers the CONNECT request", None)[0]   # a real stall
+                stalls[port].connecting = True
+            return stalls[port]
+        return served(url)
+    wire = Wire(clock, proxied)
+    assert main_with(tmp_path, wire) == 0
+    d = json.loads((tmp_path / "out.json").read_text())
+    assert d["ok"] is True and len(d["records"]) == 7 and len(d["meta"]["years_read"]) == 27
+    ports = [p for p, _ in wire.calls]
+    # 34 reads: the first tries the three data-centre proxies once; every read is direct, then the ISP proxy
+    assert ports[:5] == ["direct", "18888", "18890", "18891", "18889"] and ports[5:] == ["direct", "18889"] * 33
+    assert d["meta"]["requests"] == 71 == len(ports) and d["meta"]["fetch_route"] == "proxy-isp"
+    assert state.unreachable("cts.gaepd.org") == {"proxy-datacenter": [0, 1, 2]}
+    assert clock.t < G.RUN_WALL_S          # 495 s: 34 x (10 s direct + 2 s + 0.5 s + 1 s), and 3 x (2 + 10) s once
+
+
 def test_offline_pages_replay_a_run(tmp_path):
     out = tmp_path / "o.json"
     args = ["--at", AT, "--state", str(tmp_path / "s.json"), "--out", str(out), "--list-file",

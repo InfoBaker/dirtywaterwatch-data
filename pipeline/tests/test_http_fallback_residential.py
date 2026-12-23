@@ -1062,3 +1062,82 @@ def test_a_webshare_answer_that_never_ends_gives_up_within_its_bounds(http, monk
     monkeypatch.setattr(h.requests, 'get', api)
     status = state.residential_status()
     assert status['counted_by'] == 'ledger' and status['stop'] is None
+
+
+# ------------------------------------------------------------------ a stall before the request is sent
+# Real stalls from local servers on 127.0.0.1 (test_http_fallback_boundary.stalled): a proxy that never answers the
+# CONNECT request, a TLS handshake never answered through the tunnel. urllib3 calls each a read timeout; each is a
+# connection-phase failure: another residential session, the same session exit again, a new session after a redirect.
+
+from test_http_fallback_boundary import stalled, tls_pair  # noqa: E402,F401 (fixture)
+
+
+def test_a_residential_session_that_stalls_before_the_request_tries_another_session(res, tls_pair):
+    h, state = res
+    stall = stalled('proxy never answers the CONNECT request', tls_pair)[0]
+    get = getter(*refused(), stall, response(body=b'pdf', url=PDF_URL))
+    assert common.http_get(PDF_URL, get=get, timeout=120).content == b'pdf'
+    first, second = residential_users(get)
+    assert first != second                                              # another session id: another exit
+    assert [c.kwargs['timeout'] for c in get.call_args_list[1:]] == [(20, 120)] * 4    # the capped connect wait
+
+
+def test_a_session_exit_that_stalls_is_tried_three_times_then_the_session_is_lost(res, monkeypatch, tmp_path,
+                                                                                  tls_pair):
+    h, state = res
+    stall = stalled('TLS handshake unanswered through the tunnel', tls_pair)[0]
+    waits = []
+
+    class Stalling(Apex):
+        def send(self, request, **kwargs):
+            if 'proxies' in kwargs and (kwargs.get('proxies') or {}).get('https'):
+                waits.append(kwargs.get('timeout'))
+            if request.url == CSV_URL:
+                self.calls.append(('residential', None, request.url, None))
+                raise stall
+            return super().send(request, **kwargs)
+    adapter = Stalling()
+    doc = run_tdec(monkeypatch, tmp_path, adapter, expect=1)
+    assert doc['ok'] is False and 'at dataviewers.tdec.tn.gov' in doc['error']
+    assert [url for kind, user, url, cookie in adapter.calls].count(CSV_URL) == 3    # the same exit, three tries
+    assert h._pin_of(None, 'dataviewers.tdec.tn.gov') is None
+    connect = [w[0] if isinstance(w, tuple) else w for w in waits]
+    assert connect and all(c is not None and c <= 20 for c in connect)
+
+
+def test_a_session_exit_that_stalls_once_reads_on_the_second_try(res, monkeypatch, tmp_path, tls_pair):
+    h, state = res
+    stall = stalled('proxy never answers the CONNECT request', tls_pair)[0]
+    tries = []
+
+    class Once(Apex):
+        def send(self, request, **kwargs):
+            if request.url == CSV_URL and not tries:
+                tries.append(1)
+                raise stall
+            return super().send(request, **kwargs)
+    adapter = Once()
+    doc = run_tdec(monkeypatch, tmp_path, adapter)
+    assert doc['ok'] is True and doc['count'] > 0
+    assert len({user for kind, user, url, cookie in adapter.calls if kind == 'residential'}) == 1   # the same exit
+
+
+def test_a_redirect_then_a_stalled_handshake_begins_again_in_another_session(res, monkeypatch, tls_pair):
+    h, state = res
+    stall = stalled('TLS handshake unanswered through the tunnel', tls_pair)[0]
+    users = []
+
+    class Stalling(Apex):
+        def send(self, request, **kwargs):
+            proxy = str((kwargs.get('proxies') or {}).get('https'))
+            if 'p.webshare.io' in proxy:
+                users.append(re.match(r'http://([^:]+):', proxy).group(1))
+                if request.url == SESSION_URL and len(set(users)) == 1:
+                    raise stall                       # the second hop's connection stalls before it is sent
+            return super().send(request, **kwargs)
+    monkeypatch.setattr(requests.Session, 'get_adapter', lambda self, url: Stalling())
+    with requests.Session() as session:
+        session.trust_env = False
+        got = common.http_get(TDEC, get=session.get, source_id='tn-test')
+    assert got.status_code == 200 and got.url == SESSION_URL
+    assert len(set(users)) == 2                                    # the second session read the page
