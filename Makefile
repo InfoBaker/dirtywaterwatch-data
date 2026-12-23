@@ -194,7 +194,12 @@
 #                  tn_kub_sso_log (Knoxville Utilities Board's overflow log by month: date, time, street, gallons; no
 #                  water, listed in Knox County; TDEC's copy of the same overflow is kept) and
 #                  tn_memphis_cd_quarterly (the City of Memphis's consent-decree quarterly SSO reports: date, time,
-#                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023)
+#                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023) and
+#                  tn_tdec_complaints_animal_waste (TDEC's DWR Complaints filed under "Ag / Animal Waste": farm waste
+#                  complaints; once a day the report page with its row search and that search's CSV, the last three
+#                  months, and every complaint since 2009 in the first run and once a week; event
+#                  tn-tdec-complaints-animal-waste; state
+#                  data/build/tn-tdec-complaints-animal-waste-state.json)
 #                  Ohio: oh_sso_annual (operator-posted SSO tables and consent-decree history; indexes daily, documents weekly,
 #                  both with conditional requests, parsed again only when changed; a 420 s run budget and a 120 s limit
 #                  per document, the PDF library in a child process; what is left is read in the next run),
