@@ -41,6 +41,9 @@ attribution: "Vermont Agency of Agriculture, Food and Markets"
 # listed_as: the agency's own term for an entry of the list: the titles "Farms Permitted as Large Farm Operations in
 #   Vermont" and "Farms Permitted as Medium Farm Operations in Vermont".
 listed_as: "farm"
+# note: one sentence of ours on what the list holds: each list's own date, as the reader's DOCUMENTS check it on the
+#   list (a list of a new date is a code change there and a change of this sentence with it).
+note: "The large farm list is dated March 3, 2025, and the medium farm list Sept. 16, 2024."
 gives_no_status: true
 gives_no_status_basis:
   read: "2026-12-23"

@@ -1972,8 +1972,9 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
         "ms-mdeq-afo": "The department's search lists active permits and coverages; on its own pages for 14 "
                        "operations, read Dec. 22 and 23, 2026, seven poultry coverages the search listed carried an "
                        "end date of Oct. 31, 2026.",
-        "de-dnrec-cafo-notices": "The entries are farms named in public notices as having applied for coverage under "
-                                 "the state's general permits for concentrated animal feeding operations.",
+        "de-dnrec-cafo-notices": "The entries are farms named in public notices since Jan. 30, 2019, as having applied "
+                                 "for coverage under the state's general permits for concentrated animal feeding "
+                                 "operations.",
         "il-iepa-afo": "The inventory gives each operation's map point, county and kind of animal, and no operation "
                        "name.",
         "az-deq-afo": "The department types these places as commercial animal feeding operations or dairies; the "
@@ -1982,6 +1983,7 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
         "or-oda-cafo": "The lists name only the operations whose permit renewals the department put out for public "
                        "comment on Sept. 3 and Oct. 20, 2026.",
         "wi-dnr-cafo": "Wisconsin's list names each permit by its permittee, the person or company that holds it.",
+        "vt-aafm-lfo-mfo": "The large farm list is dated March 3, 2025, and the medium farm list Sept. 16, 2024.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
