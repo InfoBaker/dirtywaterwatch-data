@@ -2016,6 +2016,58 @@
    "barrier": "print_only"
   },
   {
+   "state": "MD",
+   "operator_id": null,
+   "agency": "Maryland Department of the Environment",
+   "permit": null,
+   "checked": "2026-12-23",
+   "id": "md-mde-afo-violations",
+   "name": "Maryland Department of the Environment (Animal Feeding Operations Division violations)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://opendata.maryland.gov/d/ksqf-gaqd"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "md-mde-afo-violations-farm",
+   "publishes": "documents",
+   "noun": "Inspection violations",
+   "sources": [
+    "md-mde-afo-violations-farm"
+   ],
+   "note": "MDE posts the violations its animal feeding operation inspectors record on the state's open data site and reloads them each day, with the operation, the address, the county, the inspection date and the inspector's text. We read the list each day and publish each inspection whose violation text records manure, litter, leachate or wastewater moving outside where it is kept. The list holds no violations dated 2023.",
+   "barrier": null
+  },
+  {
+   "state": "MD",
+   "operator_id": null,
+   "agency": "Maryland Department of the Environment",
+   "permit": null,
+   "checked": "2026-12-23",
+   "id": "md-mde-fish-kill-reports",
+   "name": "Maryland Department of the Environment (yearly fish kill reports)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://mde.maryland.gov/programs/water/FishandShellfish/Pages/mdfishkills.aspx"
+   ],
+   "method": "pdf",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "md-mde-fish-kills-farm",
+   "publishes": "documents",
+   "noun": "Fish kill reports",
+   "sources": [
+    "md-mde-fish-kills-farm"
+   ],
+   "note": "MDE posts a fish kill summary for each year from 2016 on, early in the following year. Each describes the year's largest kills and each kill MDE attributes to pollution, with its number, date, water, county, the number of fish and the cause. We read the page each day and publish the kills MDE attributes to manure or other livestock waste.",
+   "barrier": null
+  },
+  {
    "id": "md-mde-healthy-beaches",
    "state": "MD",
    "operator_id": null,
