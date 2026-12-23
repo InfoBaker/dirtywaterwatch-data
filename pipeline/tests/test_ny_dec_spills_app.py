@@ -405,6 +405,121 @@ def test_the_app_is_asked_on_every_refresh_while_a_detail_is_due(tmp_path, monke
     assert app2.posts[0] == first[-1] and first[0] not in app2.posts[:10] and d["meta"]["requests"] == 0
 
 
+# ---------------------------------------------------------------- a run whose dataset is not due
+
+LATER = "2026-12-23T17:00:00Z"          # an hour after the dataset's read at AT: the dataset is not due
+
+
+def saved_state(rows: dict, nums=()) -> dict:
+    """The state a good dataset read at AT leaves (its attempt at AT), with the details of `nums` saved."""
+    st = {"table": {"checked_at": AT}}
+    N.fold(st, {"count": len(rows["rows"]), "spills": len({a["spill_number"] for a in rows["rows"]}),
+                "fields": rows["fields"], "rows": rows["rows"]}, AT)
+    return with_details(st, nums)
+
+
+def run_not_due(tmp_path, monkeypatch, capsys, app, state: dict):
+    """One run at LATER from `state`, the dataset refusing every request: (rc, events file, the run's line, the state
+    before, the state after, the dataset requests asked)."""
+    asked = []
+
+    def dataset(*a, **k):
+        asked.append(a)
+        raise AssertionError("the dataset is asked on a run whose dataset is not due")
+    monkeypatch.setattr(N, "http_get", dataset)
+    (tmp_path / "s.json").write_text(json.dumps(state))
+    assert not N.due(state, LATER)
+    capsys.readouterr()
+    rc = N.main(["--at", LATER, "--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "out.json"),
+                 "--raw-dir", str(tmp_path / "raw")], app_get=app.get, app_post=app.post)
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith(N.SOURCE_ID + ":"))
+    return (rc, json.loads((tmp_path / "out.json").read_text()), line, state,
+            json.loads((tmp_path / "s.json").read_text()), asked)
+
+
+def head_of(d: dict) -> str:
+    """The run's line up to the spills search's part, from its events file."""
+    kinds = [r["farm"]["record_kind"] for r in d["records"]]
+    return (f"{N.SOURCE_ID}: dataset not due; {len(kinds)} records ({kinds.count('complaint')} complaints), "
+            f"{sum(d['meta']['left_out'].values())} spills left out; 0 dataset requests; ")
+
+
+def test_a_run_whose_dataset_is_not_due_asks_the_app_for_each_missing_detail_and_saves_it(tmp_path, monkeypatch,
+                                                                                           capsys):
+    st = saved_state(only_rows())                        # every spill without its detail
+    app = App()
+    rc, d, line, before, after, asked = run_not_due(tmp_path, monkeypatch, capsys, app, st)
+    assert rc == 0 and d["ok"] is True
+    assert asked == [] and d["meta"]["requests"] == 0 and not (tmp_path / "raw").exists()     # the dataset not asked
+    assert len(app.gets) == 3 and sorted(app.posts) == SPILLS
+    assert {n for n, x in after["details"].items() if x.get("detail")} == set(SPILLS)
+    assert after["spills"] == before["spills"] and after["table"] == before["table"]          # the dataset's part as saved
+    recs = {r["source_record_id"]: r for r in d["records"]}
+    assert set(recs) == set(SPILLS) and all(recs[n]["raw"].get("app") for n in SPILLS)
+    assert line == head_of(d) + "spills search: read 21 details; 24 requests, 21 due, 21 read, 0 answers not taken"
+    saved = json.dumps(after) + json.dumps(d) + line
+    assert TOKEN not in saved and MODULE not in saved and CALL not in saved
+
+
+def test_a_run_whose_dataset_is_not_due_with_every_detail_saved_makes_no_request(tmp_path, monkeypatch, capsys):
+    st = saved_state(only_rows(), SPILLS)
+    app = App()
+    rc, d, line, before, after, asked = run_not_due(tmp_path, monkeypatch, capsys, app, st)
+    assert rc == 0 and d["ok"] is True
+    assert asked == [] and app.gets == [] and app.posts == [] and d["meta"]["app"]["requests"] == 0
+    assert after["details"] == before["details"] and after["spills"] == before["spills"]
+    assert line == head_of(d) + "spills search: no detail due; 0 requests, 0 due, 0 read, 0 answers not taken"
+
+
+@pytest.mark.parametrize("what,get_hook,post_hook,word", stop_cases())
+def test_an_app_failure_on_a_day_the_dataset_is_not_due_keeps_every_saved_record_and_detail(
+        tmp_path, monkeypatch, capsys, what, get_hook, post_hook, word):
+    st = saved_state(json.loads((FIX / "rows.json").read_text()), SPILLS[:7])
+    st["details"][SPILLS[6]]["sig"] = "an earlier read of its rows"            # a changed spill: asked again, last
+    was, _ = N.records(copy.deepcopy(st), LATER)
+    app = App(post_hook=post_hook, get_hook=get_hook)
+    rc, d, line, before, after, asked = run_not_due(tmp_path, monkeypatch, capsys, app, st)
+    assert rc == 0 and d["ok"] is True and asked == [], what
+    assert after["spills"] == before["spills"] and after["table"] == before["table"], what
+    assert {n: x for n, x in after["details"].items() if x.get("detail")} == before["details"], what
+    now = {r["source_record_id"]: r for r in d["records"]}
+    assert set(now) == {r["source_record_id"] for r in was}, what
+    for r in was:
+        n = now[r["source_record_id"]]
+        assert (n["started_at"], n["reported_at"], n["time_precision"], n["farm"]) == (
+            r["started_at"], r["reported_at"], r["time_precision"], r["farm"]), what
+        assert n["raw"].get("app") == r["raw"].get("app"), what
+    assert line.startswith(head_of(d) + "spills search: ") and word in line.split("spills search: ")[1], what
+    assert "secret text" not in line and TOKEN not in line, what
+
+
+def test_a_slow_app_on_a_day_the_dataset_is_not_due_stops_at_the_time_limit_and_keeps_what_it_read(
+        tmp_path, monkeypatch, capsys):
+    app = App()
+    monkeypatch.setattr(A, "clock", posting_clock(app))             # ten minutes a call
+    rc, d, line, before, after, asked = run_not_due(tmp_path, monkeypatch, capsys, app, saved_state(only_rows()))
+    assert rc == 0 and d["ok"] is True and asked == [] and len(app.posts) == 3
+    assert {n for n, x in after["details"].items() if x.get("detail")} == set(app.posts[:2])
+    assert line == head_of(d) + ("spills search: time limit of 25 minutes reached: the rest in the next refresh; "
+                                 "6 requests, 21 due, 2 read, 0 answers not taken")
+
+
+def test_the_line_says_when_the_app_is_not_asked(tmp_path, monkeypatch, capsys):
+    rc = N.main(["--at", AT, "--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "out.json"),
+                 "--file", str(FIX / "rows.json")], app_get=App().get, app_post=App().post)
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith(N.SOURCE_ID + ":"))
+    assert rc == 0 and line.endswith("; spills search: not asked: a saved answer is read; 0 requests, 0 due, 0 read, "
+                                     "0 answers not taken")
+    assert json.loads((tmp_path / "out.json").read_text())["meta"]["app"]["note"] == "not asked: a saved answer is read"
+    monkeypatch.setattr(N, "http_get", lambda *a, **k: Resp(b"", 503))      # a first read that fails: nothing saved
+    app = App()
+    rc = N.main(["--at", AT, "--state", str(tmp_path / "s2.json"), "--out", str(tmp_path / "out2.json"),
+                 "--raw-dir", str(tmp_path / "raw")], app_get=app.get, app_post=app.post)
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith(N.SOURCE_ID + ":"))
+    assert rc == 1 and app.gets == [] and line.endswith("; spills search: not asked: no spill saved; 0 requests, 0 due, "
+                                                        "0 read, 0 answers not taken")
+
+
 def test_the_source_file_and_register_name_both_publications():
     root = Path(__file__).resolve().parents[2]
     src = (root / "data" / "sources" / f"{N.SOURCE_ID}.yaml").read_text()

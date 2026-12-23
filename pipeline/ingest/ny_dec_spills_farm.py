@@ -76,10 +76,13 @@ no end, no point)
   - source_url opens the spill's own rows on the open data site (the dataset's query for its spill number).
 
 The search app (ingest/ny_dec_spills_app.py: its requests, budget, time limit and stops)
-  Every refresh asks DEC's public spills search app for the detail of each spill that makes a record and has none
-  saved, the newest first, and of each spill whose dataset rows changed since its detail was read (a detail of a
-  closed spill is not read again). The app's part never fails the dataset's read: when it stops, the saved details
-  stay and the records carry what they had. A saved detail gives the record:
+  Every refresh, the dataset due or not, asks DEC's public spills search app for the detail of each saved spill that
+  makes a record and has none saved, the newest first, and of each spill whose dataset rows changed since its detail
+  was read (a detail of a closed spill is not read again); a run with no detail due asks nothing. A run whose dataset is
+  not due reads the saved spills and saves the details beside them, with no request to the dataset. The app's part
+  never fails the dataset's read: when it stops, the saved details stay and the records carry what they had. The run's
+  line ends with what the app's part did ("spills search:" its note in meta.app.note, its requests, the details due
+  and read, the answers not taken). A saved detail gives the record:
   - the time of day: started_at takes Spill_Time and reported_at Received_Time, read as New York's clock, each only
     where the app's date (Spill_Date, Date_Spill_Reported) is the dataset's day; where it differs, the dataset's day
     stands and raw.app_dates_differ names which (both dates are kept: raw.lines, raw.app). 00:00:00 for both times is
@@ -758,8 +761,10 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
                                                              "fields": read["fields"], "rows": read["rows"]}))
     app = state.setdefault("app", {})
     app_counter = Requests(A.MAX_REQUESTS)
-    app_out = {"note": "not due"}
-    if not saved_file and state.get("spills"):         # every refresh; a run with no detail due makes no request
+    app_out = {"note": "not asked: a saved answer is read" if saved_file else "not asked: no spill saved",
+               "due": 0, "read": 0, "left": {}, "stop": None}
+    # every refresh, the dataset due or not: the details of the saved spills; a run with no detail due makes no request
+    if not saved_file and state.get("spills"):
         app["checked_at"] = at
         app_out = A.read_details(app_spills(state, at), state, at, app_counter, app_get, app_post)
         app.update(note=app_out["note"], last_run={k: app_out[k] for k in ("due", "read", "left", "stop")})
@@ -795,8 +800,21 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
     else:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
     print(f"{SOURCE_ID}: dataset {note}; {len(recs)} records ({kinds.count('complaint')} complaints), "
-          f"{sum(left.values())} spills left out; {counter.made} requests")
+          f"{sum(left.values())} spills left out; {_n(counter.made, 'dataset request')}; "
+          f"{app_line(app_out, app_counter)}")
     return 0 if state.get("spills") else 1
+
+
+def _n(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def app_line(app_out: dict, app_counter: Requests) -> str:
+    """What the spills search's part of the run did, for the run's line: its note (a fixed word of the reader: what it
+    read, or why it stopped), its requests, the details due, read and the answers not taken."""
+    left = sum((app_out.get("left") or {}).values())
+    return (f"spills search: {app_out['note']}; {_n(app_counter.made, 'request')}, {app_out.get('due') or 0} due, "
+            f"{app_out.get('read') or 0} read, {_n(left, 'answer')} not taken")
 
 
 if __name__ == "__main__":
