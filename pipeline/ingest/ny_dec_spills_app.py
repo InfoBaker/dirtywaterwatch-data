@@ -20,6 +20,8 @@ Requests (each counted; at most MAX_REQUESTS a run; PAUSE_S between two; only wh
      (AnonymousCSRFToken);
   3. GET scripts/DERExternalSearch.MainFlow.SpillsDetails.mvc.js (the detail screen's script): the call's own
      version;
+     the module information is asked for as JSON, the two scripts with "Accept: */*" as a page asks for a script
+     (SCRIPT_HEADERS): the app answers HTTP 406 to a script request that accepts only JSON;
   4. one POST of the detail call a spill.
   The token and the versions are read from those answers each run and held in memory only: never in the saved state,
   a file, a log line or an error text. Every request goes to the app directly, as the page sends it, with no cookie
@@ -80,6 +82,9 @@ SURFACE = re.compile(r"\bsurface\s+water\b", re.I)
 PAGE_WORDS = re.compile(rb"just a moment|captcha|challenge|cf-chl|turnstile|sign[\s-]?in|log[\s-]?in|<html|<!doctype",
                         re.I)
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json"}
+# the two scripts are asked for as a page asks for a script: to a request that accepts only JSON the app answers
+# HTTP 406 (Not Acceptable) for a script (seen Dec. 23, 2026)
+SCRIPT_HEADERS = {**BROWSER_HEADERS, "Accept": "*/*"}
 POST_HEADERS = {**HEADERS, "Content-Type": "application/json; charset=UTF-8"}
 
 
@@ -123,13 +128,14 @@ def _in_time() -> None:
         raise AppStop(TIME_WORD)
 
 
-def get_text(url: str, counter, get=None) -> bytes:
-    """One GET of the app, direct; AppStop with a fixed word on any failure."""
+def get_text(url: str, counter, get=None, headers=None) -> bytes:
+    """One GET of the app, direct, with `headers` (HEADERS when None); AppStop with a fixed word on any failure."""
     time.sleep(PAUSE_S)
     _in_time()
     _take(counter)
     try:
-        r = (get or requests.get)(url, headers=HEADERS, timeout=TIMEOUT, stream=True, allow_redirects=False)
+        r = (get or requests.get)(url, headers=headers or HEADERS, timeout=TIMEOUT, stream=True,
+                                  allow_redirects=False)
     except requests.RequestException:
         raise AppStop("the app did not answer") from None
     try:
@@ -163,7 +169,7 @@ def versions(counter, get=None) -> dict:
         mark = marks.get(path)
         if not isinstance(mark, str) or not MARK_RE.fullmatch(mark):
             raise AppStop("the app's module information has changed")
-        text = get_text(HOST + path + mark, counter, get).decode("utf-8", errors="replace")
+        text = get_text(HOST + path + mark, counter, get, SCRIPT_HEADERS).decode("utf-8", errors="replace")
         m = rx.search(text)
         if not m:
             raise AppStop("the app's script no longer carries what the reader reads"

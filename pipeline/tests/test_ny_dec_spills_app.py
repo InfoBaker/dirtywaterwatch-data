@@ -47,16 +47,25 @@ class Resp:
         pass
 
 
+def script_accepted(accept: str | None) -> bool:
+    """The app's own rule, as it answered on Dec. 23, 2026: a script goes to a request whose Accept admits a script
+    ("*/*", or a JavaScript type); to one that accepts only JSON it answers HTTP 406 (Not Acceptable)."""
+    words = [w.split(";")[0].strip().lower() for w in (accept or "*/*").split(",")]
+    return "*/*" in words or any("javascript" in w for w in words)
+
+
 class App:
-    """The app's answers from the fixtures; every request recorded (the token and versions it was sent with too)."""
+    """The app's answers from the fixtures; every request recorded (the token and versions it was sent with too, and
+    each GET's Accept header)."""
 
     def __init__(self, answers=None, post_hook=None, get_hook=None):
         self.answers = answers if answers is not None else {n: answer_of(n) for n in SPILLS}
-        self.gets, self.posts, self.sent = [], [], []
+        self.gets, self.posts, self.sent, self.accepts = [], [], [], []
         self.post_hook, self.get_hook = post_hook, get_hook
 
     def get(self, url, **kw):
         self.gets.append(url)
+        self.accepts.append(kw["headers"].get("Accept"))
         assert kw.get("allow_redirects") is False
         if self.get_hook:
             r = self.get_hook(url)
@@ -64,10 +73,10 @@ class App:
                 return r
         if url == A.MODULE_INFO:
             return Resp((APPFIX / "moduleinfo.json").read_bytes())
-        if url == A.HOST + A.RUNTIME_SCRIPT + "?DummyRuntimeMark":
-            return Resp((APPFIX / "runtime.js").read_bytes())
-        if url == A.HOST + A.SCREEN_SCRIPT + "?DummyScreenMark":
-            return Resp((APPFIX / "screen.js").read_bytes())
+        if url in (A.HOST + A.RUNTIME_SCRIPT + "?DummyRuntimeMark", A.HOST + A.SCREEN_SCRIPT + "?DummyScreenMark"):
+            if not script_accepted(kw["headers"].get("Accept")):
+                return Resp(b"<html><body>Not Acceptable</body></html>", 406, headers={"Content-Type": "text/html"})
+            return Resp((APPFIX / ("runtime.js" if "OutSystems" in url else "screen.js")).read_bytes())
         return Resp(b"", 404)
 
     def post(self, url, **kw):
@@ -283,6 +292,25 @@ def only_rows():
     rows = json.loads((FIX / "rows.json").read_text())
     rows["rows"] = [a for a in rows["rows"] if a["spill_number"] in SPILLS]
     return rows
+
+
+def test_the_scripts_are_asked_for_as_a_page_asks_for_a_script_and_the_module_info_as_json(tmp_path):
+    app = App()
+    rc, d = run(tmp_path, app)
+    assert app.gets[:3] == [A.MODULE_INFO, A.HOST + A.RUNTIME_SCRIPT + "?DummyRuntimeMark",
+                            A.HOST + A.SCREEN_SCRIPT + "?DummyScreenMark"]
+    assert app.accepts[:3] == ["application/json", "*/*", "*/*"]
+    assert not script_accepted(A.HEADERS["Accept"]) and script_accepted(A.SCRIPT_HEADERS["Accept"])
+    assert A.SCRIPT_HEADERS["User-Agent"] == A.HEADERS["User-Agent"]
+    assert len(app.posts) == 315 and "refused" not in (d["meta"]["app"].get("note") or "")
+
+
+def test_a_script_asked_for_as_json_alone_is_refused_and_the_note_names_the_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "SCRIPT_HEADERS", A.HEADERS)
+    app = App()
+    rc, d = run(tmp_path, app)
+    assert d["ok"] is True and app.posts == [] and len(app.gets) == 2
+    assert "the app refused a request (HTTP 406)" in d["meta"]["app"]["note"]
 
 
 def test_a_second_run_asks_only_for_new_or_changed_spills_and_never_a_closed_one(tmp_path):
