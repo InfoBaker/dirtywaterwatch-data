@@ -1358,8 +1358,8 @@ def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path
 
 def test_the_repository_rows_decide_each_states_sources():
     """Each row names either sources of the state's own or EPA's file, never both, but for a list whose registry file
-    declares beside_epa (Georgia's); the export carries exactly what the row names. Wisconsin and Oregon name their
-    own lists, so EPA's records of them are not exported."""
+    declares beside_epa (Georgia's, Nevada's, Connecticut's, Idaho's and Utah's); the export carries exactly what the
+    row names. Wisconsin, Oregon and Tennessee name their own lists, so EPA's records of them are not exported."""
     import yaml
     from export.coverage import load_operation_sources
     rows = load_operation_sources()
@@ -1373,8 +1373,12 @@ def test_the_repository_rows_decide_each_states_sources():
         assert not (own and national) or all(OPS.beside_epa(yaml.safe_load(
             (ROOT / "data" / "sources" / f"{s}.yaml").read_text())) for s in own), st
         assert national == ([EPA_ID] if st in named else [])
-    assert (OPS.own_sources_of("GA", sources_of, rows), OPS.national_sources_of("GA", sources_of, rows)) == (
-        ["ga-epd-gag930000"], [EPA_ID])
+    for st, own in (("GA", ["ga-epd-gag930000"]), ("NV", ["nv-ndep-bwpc-cafo"]), ("CT", ["ct-doag-milk-producers"]),
+                    ("ID", ["id-isda-dairies", "id-isda-feedlots"]), ("UT", ["ut-ugrc-updes-cafo"])):
+        assert (OPS.own_sources_of(st, sources_of, rows), OPS.national_sources_of(st, sources_of, rows)) == (
+            own, [EPA_ID]), st
+    assert (OPS.own_sources_of("TN", sources_of, rows), OPS.national_sources_of("TN", sources_of, rows)) == (
+        ["tn-tdec-cafo"], [])
     assert OPS.own_sources_of("WI", sources_of, rows) == ["wi-dnr-cafo"]
     assert OPS.own_sources_of("OR", sources_of, rows) == ["or-oda-cafo"]
 

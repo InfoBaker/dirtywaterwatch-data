@@ -65,13 +65,13 @@
   },
   {
    "state": "CT",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["us-epa-icis-cafo", "ct-doag-milk-producers"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Connecticut (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "DC",
@@ -139,13 +139,13 @@
   },
   {
    "state": "ID",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["us-epa-icis-cafo", "id-isda-feedlots", "id-isda-dairies"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Idaho Department of Environmental Quality posts feedlot and dairy map layers with Idaho State Department of Agriculture data from 2015 and 2017 (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "IL",
@@ -353,13 +353,13 @@
   },
   {
    "state": "NV",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["us-epa-icis-cafo", "nv-ndep-bwpc-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Nevada (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "NY",
@@ -457,13 +457,13 @@
   },
   {
    "state": "TN",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["tn-tdec-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Tennessee (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "TX",
@@ -479,13 +479,13 @@
   },
   {
    "state": "UT",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["us-epa-icis-cafo", "ut-ugrc-updes-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Utah Geospatial Resource Center's map layer of discharge permit sites lists feeding operations whose expiration dates have all passed (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "VA",
