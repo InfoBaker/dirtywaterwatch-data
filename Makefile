@@ -180,7 +180,10 @@
 #                  Oregon: or_bes_news (Portland Environmental Services' CSO and sewage advisories: the news RSS and
 #                  each advisory's page, the City's 48-hour window), or_deq_oers_spills (DEQ's OERS spills 2013 to
 #                  March 2025, the sewage rows as a frozen archive: the layer's metadata each run, the rows only when
-#                  DEQ edits it), or_oha_beaches (OHA's beach conditions table, a snapshot: ADVISORY and SEWAGE, in
+#                  DEQ edits it), or_deq_oers_spills_farm (DEQ's OERS spill archive, the incidents of manure or another
+#                  livestock waste: farm waste releases and complaints; the metadata once a day, the whole layer only
+#                  when DEQ edits it, 9 requests; event or-deq-oers-spills-farm; state
+#                  data/build/or-deq-oers-spills-farm-state.json), or_oha_beaches (OHA's beach conditions table, a snapshot: ADVISORY and SEWAGE, in
 #                  season) and the generic ArcGIS block or-oha-hab-advisories (OHA's bloom advisories and
 #                  precautions; ingest/or_transforms.py)
 #                  Tennessee: the generic CSV block tn-tdec-events-report (TDEC's Events Report, an APEX table of
@@ -231,8 +234,11 @@
 #                  data/outfalls-mo.json is DNR's outfall layer (scripts/mo_outfall_layer.py)
 #                  Kansas: ks_leavenworth_sso (Leavenworth's Sanitary Sewer Overflow Transparency Reports: the index, the
 #                  last two years' pages and new overflow pages; `--backfill` for 2020-), ks_kdhe_stream_advisories (KDHE's
-#                  news flash feed: stream advisories issued and rescinded; the feed holds about a month) and ks_kdhe_hab
-#                  (KDHE's HAB status layer, lakes under a Hazard, Warning or Watch, dated to the polls); Mountain time in
+#                  news flash feed: stream advisories issued and rescinded; the feed holds about a month), ks_kdhe_hab
+#                  (KDHE's HAB status layer, lakes under a Hazard, Warning or Watch, dated to the polls) and
+#                  ks_kdhe_spills_farm (KDHE's reported spills whose material or KDHE's text names livestock waste: farm
+#                  waste releases; the layer's candidate rows once a day in two parts, 4 requests; event
+#                  ks-kdhe-spills-farm; state data/build/ks-kdhe-spills-farm-state.json); Mountain time in
 #                  Sherman, Wallace, Greeley and Hamilton counties (pipeline/zones.py kansas_zone)
 #                  Arkansas: ar_deq_overflow_incidents (DEQ's Reported Noncompliance Incident Data, an HTML form
 #                  search read by start-day window, each window's count checked: every SSO, bypass, upset and

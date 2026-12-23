@@ -1,0 +1,32 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [row.SPILLER_ACTION_TAKEN, row.OTHER_CAUSE, row.OTHER_SOURCE, row.OTHER_MEDIUM, row.APPROX_LOCATION]}
+id: "ks-kdhe-spills-farm"
+name: "Kansas Department of Health and Environment reported spills of livestock waste"
+url: "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_viewer_public/MapServer/0"
+homepage: "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_viewer_public/MapServer"
+kind: "arcgis"
+level: "state"
+# Read by ingest/ks_kdhe_spills_farm.py: layer 0 (Reported Spill Locations) of BER/Spills_viewer_public, by a candidate
+#   filter in two parts (22 words in six text fields and the material type), each part's count and rows, once a day.
+#   One record per SPILL_ID; the rows are classified by fixed rules on the material and KDHE's own text.
+# Measured 2026-12-23: 32,484 spills in the layer; 349 candidate rows, 291 of them from 2000; 19 spills from 2000 are
+#   livestock waste (2000 1, 2001 2, 2004 1, 2010 1, 2017 3, 2018 2, 2019 3, 2023 4, 2024 1, 2026 1). Left out from
+#   2000: 92 fuel, oil or chemicals, 81 oil, fat or grease, 36 waste or sewage with no livestock operation named, 21
+#   feed or food, 13 milk, 13 slaughter by-products or blood, 4 carcasses or live animals, 12 other materials; and 58
+#   candidates before 2000. The medium names water on 8 of the 19; a water name on one (Nemaha River, 2001).
+# Times: KDHE's own report of a spill labels INCIDENT_DATE "Spill Date/Time" and SPILL_DATE "Reported Date/Time"
+#   (spill 51192, 2026-12-23): started_at is INCIDENT_DATE, reported_at SPILL_DATE, in KDHE's Central clock (the
+#   service's dateFieldsTimeReference, America/Chicago). CLOSED_DATE is the case's, never an end.
+# Cost: 4 requests a day (about 530 KB), none in the hourly runs between; a run takes about 10 seconds of a run limit of
+#   25 minutes. DETAIL_REPORT (Esri UK's Report Builder) showed KDHE's report once in six loads: kept in the row only.
+cadence: "the layer once a day (4 requests)"
+license: "none stated (public records)"
+attribution: "Kansas Department of Health and Environment"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["KS"]
+access: ["arcgis", "api"]
+access_detail: "The Kansas Department of Health and Environment posts the spills reported to it on a public map, updated nightly, with no sign-in. Each record here is the department's record of a spill since 2000 whose material or the department's notes name manure or another livestock waste, or whose waste or sewage line comes from a feedlot, dairy, hog, poultry or cattle operation or a livestock market the record names. It gives the time of the spill and of the report, the material and amount as entered, the media affected, the operation named and often a map point. Spills of feed, milk, fat, blood, slaughter waste and fuel are left out, as is sewage from a city or a business with no livestock operation named."
+machine_readable: true
+legal_basis: "K.A.R. 28-18-8(c) (an animal waste discharge is reported to the Kansas Department of Health and Environment by telephone within two hours)"
+checked: "2026-12-23"

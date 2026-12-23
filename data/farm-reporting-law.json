@@ -933,12 +933,18 @@
     "public_notice": "public_alert",
     "public_notice_text": "When an overflow threatens public health, the operator must alert the public, health agencies and other affected parties. Posting notices at river access points is one of the steps the permit lists.",
     "published": "yearly_totals",
-    "published_text": "Oregon posts annual counts of releases. A search of the state's agency sites found no list of individual releases.",
+    "published_text": "Oregon posts annual counts of releases. The Department of Environmental Quality's public archive of individual spill reports ends March 27, 2025.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report can be requested through a public records request.",
-    "read_by_site": [],
-    "checked": "2026-12-22",
+    "read_by_site": [
+      "or-deq-oers-spills-farm"
+    ],
+    "checked": "2026-12-23",
     "sources": [
+      {
+        "title": "Oregon DEQ spills reported to OERS and verified by DEQ, Aug. 1, 2013, to March 27, 2025",
+        "url": "https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/all_spills_Aug1_2013_Mar27_2025_pts/FeatureServer/1"
+      },
       {
         "title": "Oregon CAFO NPDES General Permit #01-2026",
         "url": "https://www.oregon.gov/oda/Documents/Publications/NaturalResources/NPDES-Permit.pdf"
@@ -1258,7 +1264,9 @@
     "published_text": "The department posts a public map layer of spills.",
     "barrier": "partial",
     "barrier_text": "The map layer is open to the public with no sign-in. The department's records in it are updated nightly. Records from the Kansas Corporation Commission are updated quarterly. Locations can be approximate.",
-    "read_by_site": [],
+    "read_by_site": [
+      "ks-kdhe-spills-farm"
+    ],
     "checked": "2026-12-22",
     "sources": [
       {

@@ -206,8 +206,10 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["AR"]["read_by_site"] == ["ar-deq-complaints-livestock", "ar-deq-complaints-livestock-legacy"]
     assert LAW["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", "md-mde-fish-kills-farm"]
     assert LAW["MD"]["published"] == "enforcement_only"
+    assert LAW["KS"]["read_by_site"] == ["ks-kdhe-spills-farm"]
+    assert LAW["OR"]["read_by_site"] == ["or-deq-oers-spills-farm"]
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
-                                                                 "NY", "GA", "TX", "CT", "AR", "MD"}
+                                                                 "NY", "GA", "TX", "CT", "AR", "MD", "KS", "OR"}
 
 
 @pytest.mark.parametrize("st", LIVE)
