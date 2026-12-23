@@ -1,0 +1,71 @@
+{
+ "currentVersion": 10.91,
+ "id": 1,
+ "name": "Water Resources Permits",
+ "type": "Feature Layer",
+ "description": "",
+ "geometryType": "esriGeometryPoint",
+ "maxRecordCount": 1000,
+ "advancedQueryCapabilities": {
+  "supportsPagination": true,
+  "supportsOrderBy": true
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "PERMIT_NUMBER",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_NUMBER",
+   "length": 12
+  },
+  {
+   "name": "PERMITTEE_NAME",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTEE_NAME",
+   "length": 255
+  },
+  {
+   "name": "PERMITTING_ACTION",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTING_ACTION",
+   "length": 20
+  },
+  {
+   "name": "PERMIT_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_TYPE",
+   "length": 255
+  },
+  {
+   "name": "SITE_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "SITE_ID"
+  },
+  {
+   "name": "LATITUDE",
+   "type": "esriFieldTypeDouble",
+   "alias": "LATITUDE"
+  },
+  {
+   "name": "LONGITUDE",
+   "type": "esriFieldTypeDouble",
+   "alias": "LONGITUDE"
+  },
+  {
+   "name": "SITE_LOCATION",
+   "type": "esriFieldTypeString",
+   "alias": "SITE_LOCATION",
+   "length": 255
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY",
+   "length": 20
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+{
+ "name": "Dairy Locations (ISDA)",
+ "maxRecordCount": 2000,
+ "copyrightText": "ISDA  --  2017 w/ 2016 Final Inspection data.",
+ "editingInfo": {
+  "lastEditDate": 1706563189781,
+  "schemaLastEditDate": 1706563189781,
+  "dataLastEditDate": 1706563189781
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "DAIRYID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STATUS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CAFO_AU",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "COMPANY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COMP_ADDRE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COMP_CITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STATE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ZIP",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "TRS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "TRSQQ",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DATUM",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "EASTING",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "NORTHING",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LATITUDE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "LONGITUDE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "NITRATE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "ISOTOPE",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "GEOSRC",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SAMPLE_DAT",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CONTAMINANT",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "RuleID",
+   "type": "esriFieldTypeInteger"
+  },
+  {
+   "name": "Override",
+   "type": "esriFieldTypeBlob"
+  }
+ ]
+}

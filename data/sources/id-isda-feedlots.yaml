@@ -1,0 +1,70 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "id-isda-feedlots"
+name: "Idaho DEQ Feedlots (ISDA): point locations of Idaho State Department of Agriculture feedlots with animal capacity"
+url: "https://services1.arcgis.com/Kr5oFycwwDsdTyVH/arcgis/rest/services/Feedlots__ISDA/FeatureServer/0"
+homepage: "https://www.arcgis.com/home/item.html?id=f4a171f5c4f0429482d23568aebedade"
+kind: "arcgis"
+level: "state"
+description: "The Idaho Department of Environmental Quality posts a map layer of feedlot locations from the Idaho State Department of Agriculture. Each row is one feedlot with its name, county, operation type, animal capacity, a size range and a map point. The layer gives no status, permit number or date for a row. It does not record releases."
+data_date: "2023-09-20"
+# Read by pipeline/operations/id_isda_feedlots.py in the weekly operations run, not by the hourly refresh.
+#   editingInfo.dataLastEditDate is the change probe (2024-01-29T21:18:33Z when read 2026-12-23: the day the layer was
+#   published).
+# data_date: the list's own date. The layer's credit line (copyrightText, the portal item's access information) names
+#   the Department of Agriculture's list of Dec. 3, 2015, and "DEQ GIS Group - Updates 9/20/23"; the data_date is that
+#   update, Sept. 20, 2023. The reader checks the credit line's words and dates and the layer's edit date on every run:
+#   other dates, no edit date, or an edit after Jan. 29, 2024, fail the read until this date, the note and the reader
+#   are updated.
+# Measured 2026-12-23 (the layer's own count and group queries): 1,361 rows, 1,361 operations, each with a point inside
+#   the state's box; DATUM NAD83 on every row. OPR_TYPE: Backgrounding 1,084, Finishing 111, Adult Cattle 86, Winter
+#   Feeding 50, Dairy Heifer 22, Mixed 7, blank 1. OPR_SIZE: <300 820, 300-999 390, 1000-4999 93, >10000 30,
+#   5000-9999 26, "8000" 1, blank 1. 41 counties. A run is 3 requests and about 0.4 MB.
+# What the layer is, in the agency's words: "Point Locations of ISDA Feedlots with Animal Capacity." The item's licence
+#   text: "No metadata has been supplied by the ISDA about this layer, Locational and attribute information should be
+#   verified by user, may contain missing, and /or outdated information." No field is defined; each alias repeats the
+#   field's name.
+# Key: the layer has no id, and its OBJECTID is renumbered when the layer is published again. The key is a hash of
+#   three published values: the facility name and the county, folded, and the map point as the layer gives it (the
+#   reader's docstring); 1,361 keys on the 1,361 rows of 2026-12-23.
+# Name: FACILITY_N, the layer's one name column. County COUNTY. Address and town: none (FACILITY_A and CITY are never
+#   asked for: below).
+# Point: DD_LAT and DD_LONG as given, on NAD83; the layer calls them point locations and does not say what a point marks
+#   (point basis not stated).
+# Animals: CAPACTY, labelled "Animal capacity" (the layer's words "with Animal Capacity"). Size: OPR_SIZE as written.
+#   Type: OPR_TYPE as written; family cattle for Adult Cattle and Dairy Heifer, otherwise not stated.
+# Status: the layer has no status column. Every record's status is not stated, and gives_no_status is true. The layer
+#   does not say its feedlots are current, so lists_only_current is not declared.
+# Never asked for: FACILITY_A and CITY (an address and a town; the layer defines neither column; on 2026-12-23, 13
+#   street addresses each stood on 2 to 5 feedlots, 33 rows, whose points lie 3 to 389 km apart, and 62 values receive
+#   mail only, so the column does not give the feedlot's place), CONTAMINANT (no definition on the layer or its item),
+#   Override and RuleID (drawing rules), LONG_DMS and LAT_DMS (the same points in degrees, minutes and seconds). The
+#   layer carries no owner, contact, telephone number or e-mail address.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-23"
+  layer:
+    url: "https://services1.arcgis.com/Kr5oFycwwDsdTyVH/arcgis/rest/services/Feedlots__ISDA/FeatureServer/0"
+    name: "Feedlots (ISDA)"
+  status_column: "none"
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Idaho Department of Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the layer is titled "Feedlots (ISDA)".
+listed_as: "feedlot"
+# note: the list's age, for a reader of the site.
+note: "The list holds the state agriculture department's 2015 feedlot locations, updated in 2023."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file, which Idaho's row also names. The export leaves out
+#   of this list every record whose federal permit number is one of EPA's records of Idaho; the layer gives no permit
+#   number, so every record is kept (EPA's file held 4 Idaho records on 2026-12-23).
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["ID"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "IDAPA 02.04.15 (the Idaho State Department of Agriculture's rules for beef cattle animal feeding operations)"
+checked: "2026-12-23"

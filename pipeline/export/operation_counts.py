@@ -16,7 +16,9 @@ The counts:
 """
 from __future__ import annotations
 
+import calendar
 import re
+from datetime import date
 from numbers import Real
 
 COUNT_KEYS = ('count_drawn', 'count_listed', 'count_not_in_force')
@@ -107,6 +109,25 @@ INDEX_KEYS = {'count_drawn', 'count_listed', 'count_not_in_force', 'sources'}
 OPERATION_KEYS = {'operation_id', 'source_key', 'operations'}
 # the index's optional version of a state's detail content: a short lower-case hexadecimal hash, nothing else
 DETAIL_VERSION = re.compile(r'[0-9a-f]{8,16}')
+# a list's own date (a source line's data_date) in the form its source states it: a year, a month or a day
+DATA_DATE = re.compile(r'([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?')
+
+
+def data_date_end(value):
+    """The last day of the period a list's own date states: "2017" gives Dec. 31, 2017, "2017-06" June 30, 2017, and
+    "2017-06-30" that day. None for any other value: not text, another form, a month or a day that does not exist."""
+    m = DATA_DATE.fullmatch(value) if isinstance(value, str) else None
+    if not m:
+        return None
+    year, month, day = (int(g) if g else None for g in m.groups())
+    try:
+        if month is None:
+            return date(year, 12, 31)
+        if day is None:
+            return date(year, month, calendar.monthrange(year, month)[1])
+        return date(year, month, day)
+    except ValueError:                       # a month or a day that does not exist (IllegalMonthError included)
+        return None
 
 
 def _refuse():
@@ -134,6 +155,9 @@ def _sources(value):
         for key in ('last_good', 'held'):
             if key in s and s[key] is not None and (not isinstance(s[key], dict) or set(s[key]) - {'read_at'}):
                 _refuse()
+        # the list's own date, null or as its source states it: a year, a month or a day (data_date_end)
+        if s.get('data_date') is not None and data_date_end(s['data_date']) is None:
+            _refuse()
 
 
 def _releases(operation, farm_ids):
@@ -159,6 +183,8 @@ def check_operations_shape(relative, payload, farm_ids=None):
       carries them, a list of distinct event ids. farm_ids (the exporter's own check before and after it writes: the
       event ids of the farm waste records the export wrote): every operation carries releases, and a releases id
       that names no such record fails.
+    - in either file, a source line's last good and held reads carry their read_at only, and its data_date is null or
+      a year, a month or a day that exists ("2017", "2017-06", "2017-06-30": data_date_end).
     - operations/index.json: per state {count_drawn, count_listed, count_not_in_force, sources[, box]
       [, detail_version]} and no operation-level content; detail_version is 8 to 16 lower-case hexadecimal digits.
     A payload emptied by a removal (null) passes. Any other file or shape fails.

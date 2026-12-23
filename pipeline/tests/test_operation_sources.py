@@ -115,8 +115,12 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
-# changes over to them
-READ_NOT_SHOWN = {}   # none since Pennsylvania's row named its report
+# changes over to them (Tennessee's to its own list; the others, each to be named beside EPA's file), once GitHub's
+# runner has read it
+READ_NOT_SHOWN = {"CT": ["ct-doag-milk-producers"], "ID": ["id-isda-dairies", "id-isda-feedlots"],
+                  "NV": ["nv-ndep-bwpc-cafo"], "TN": ["tn-tdec-cafo"], "UT": ["ut-ugrc-updes-cafo"]}
+# of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
+CHANGE_OVER = {"tn-tdec-cafo"}
 
 
 def test_read_rows_name_the_readers_and_their_registry_files():
@@ -359,7 +363,8 @@ def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
 
 def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     """The declaration is true or absent, and a source file declares it exactly when a row names its list beside EPA's
-    file."""
+    file, or when its reader is read and not shown yet (READ_NOT_SHOWN) while its state's row names EPA's file alone,
+    unless its list is to replace EPA's file in that row (CHANGE_OVER: it declares nothing)."""
     import yaml
     declared = set()
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
@@ -368,4 +373,11 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
             assert reg["beside_epa"] is True, path.stem
             declared.add(reg["id"])
     named = {s for r in ROWS if EPA in r["sources"] for s in r["sources"] if s != EPA}
-    assert declared == named == {"ga-epd-gag930000"}
+    waiting = {s for ids in READ_NOT_SHOWN.values() for s in ids}
+    rows = {r["state"]: r for r in ROWS}
+    assert all(rows[st]["sources"] == [EPA] for st in READ_NOT_SHOWN)
+    assert CHANGE_OVER <= waiting
+    assert named == {"ga-epd-gag930000"}
+    assert waiting - CHANGE_OVER == {"ct-doag-milk-producers", "nv-ndep-bwpc-cafo", "id-isda-feedlots", "id-isda-dairies",
+                                     "ut-ugrc-updes-cafo"}
+    assert declared == named | (waiting - CHANGE_OVER)

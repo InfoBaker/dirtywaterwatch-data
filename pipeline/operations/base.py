@@ -20,6 +20,13 @@ Reading
   (operations/us_epa_icis_cafo.py). One request per page, PAUSE_S
   apart, at most MAX_REQUESTS a source, each answer held to MAX_BYTES while it is received. A bot check ends the
   source's read for the run and is recorded as the failure (kind bot_check) with the transport's barrier note.
+  - A session: fetch hands the transport the context's getter (requests.get by default), which keeps no cookie and
+    opens no session at the transport. A reader of a report whose CSV is given only in the session its page opens (an
+    Oracle APEX report) reads through session_context(ctx): one requests.Session for the whole read, whose cookies go
+    with each direct request, and whose getter makes the transport keep, for a host listed with "session": true in
+    data/residential-proxy-hosts.json, the exit and the cookies of the proxy tier that read the first page for every
+    later request of the read (http_fallback's docstring). run_source ends the source's proxy sessions after each
+    read, accepted or not (http_fallback.take_barriers).
   - ArcGIS layers: the layer's own count (returnCountOnly) first, then pages by resultOffset ordered by the layer's
     object-id field (the field of type esriFieldTypeOID, which is unique: oid_field reads it from the layer's
     description, or a reader names it; Iowa's OBJECTID column repeats, its OID field is uniqueID), of the layer's
@@ -92,6 +99,7 @@ from __future__ import annotations
 import argparse
 import copy
 import csv
+import dataclasses
 import gzip
 import io
 import json
@@ -117,7 +125,8 @@ READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc
            "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
            "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies", "ms_mdeq_afo", "ky_eec_kndop",
            "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "wi_dnr_cafo", "az_deq_afo",
-           "or_oda_cafo", "vt_aafm_farms", "pa_dep_cafo", "ga_epd_gag930000", "us_epa_icis_cafo")
+           "or_oda_cafo", "vt_aafm_farms", "pa_dep_cafo", "ga_epd_gag930000", "tn_tdec_cafo", "nv_ndep_bwpc_cafo",
+           "ct_doag_milk_producers", "id_isda_feedlots", "id_isda_dairies", "ut_ugrc_updes_cafo", "us_epa_icis_cafo")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
@@ -347,6 +356,15 @@ def _request_failed(e: BaseException) -> ReadError:
     if kind == "refused":
         return ReadError("refused", "the source's answer was not one to read, and its body was cut")
     return ReadError("request", f"the request failed ({error_category(e)})")
+
+
+def session_context(ctx: Context) -> Context:
+    """The context of a read that keeps one session (module docstring, Reading): its getter is one requests.Session's
+    get; the meter, the pauses and the addresses asked twice are the read's own, shared. A context that already has a
+    getter (a test's) is returned as it is."""
+    if ctx.get is not None:
+        return ctx
+    return dataclasses.replace(ctx, get=requests.Session().get)
 
 
 def fetch(ctx: Context, url: str, *, redirects: bool = False, max_bytes: int | None = None) -> bytes:
@@ -1038,13 +1056,15 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     except Exception as e:  # a reader's own fault: a fixed category and the class and place, never the exception's text
         failure = {"at": ctx.read_at, "kind": "error", "text": "the reader stopped on an unexpected error",
                    "raised": raised_at(e)}
+    # the read is over: its barrier notes are taken and its proxy sessions end (http_fallback.take_barriers), whether
+    # it was accepted or not; the notes are kept with a failure only
+    try:
+        from http_fallback import take_barriers
+        notes = take_barriers(sid)
+    except Exception:
+        notes = []
     if failure:
         outcome = "failed"
-        try:
-            from http_fallback import take_barriers
-            notes = take_barriers(sid)
-        except Exception:
-            notes = []
         if notes:
             failure["barrier"] = "; ".join(notes)[:300]
     entry["read_at"] = (docs.get(good) or {}).get("read_at")

@@ -1,0 +1,116 @@
+{
+ "name": "UPDESSites",
+ "maxRecordCount": 2000,
+ "copyrightText": "",
+ "editingInfo": {
+  "lastEditDate": 1795046964586,
+  "schemaLastEditDate": 1795046964586,
+  "dataLastEditDate": 1795046959841
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "NPDES_ID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PERMITEE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "OFFICIAL",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "PHONE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ADDRESS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "CITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STATE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ZIP",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LOCATION",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SUPP_ADDR",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SUPP_CITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SUP_STATE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "SUP_ZIP",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "WATERBODY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "ISSUE_DATE",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "EFFEC_DATE",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "EXP_DATE",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "name": "PRIM_CODE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LAT_DEG",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "LONG_DEG",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "NAD83UTM_X",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "NAD83UTM_Y",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "STUDY",
+   "type": "esriFieldTypeString"
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ct-doag-milk-producers"
+name: "Connecticut Department of Agriculture milk producer licenses (State Licenses and Credentials)"
+url: "https://data.ct.gov/resource/ngch-56tr.json"
+homepage: "https://data.ct.gov/Business/State-Licenses-and-Credentials/ngch-56tr"
+kind: "api"
+level: "state"
+description: "Connecticut's eLicense system publishes the state's licenses and credentials on CT Open Data, updated daily; the Department of Agriculture's milk producer licenses are among them. Each license gives its number, the business name, its status and its issue, effective and expiration dates, for active and inactive licenses alike. The file gives each license's address of record and no farm location or map point. It does not record releases."
+# Read by pipeline/operations/ct_doag_milk_producers.py in the weekly operations run, not by the hourly refresh. A run
+#   is a SoQL count of the rows whose credential is "MILK PRODUCER", then those rows in one answer, with only the
+#   columns read (2 requests).
+# The data set: "State Licenses and Credentials" (ngch-56tr), "Licenses and Credentials recorded in Connecticut's
+#   eLicensing system. Updated daily.", attribution Department of Administrative Services & Department of Consumer
+#   Protection, license Public Domain. Its column list gives no column a description. The eLicense roster page
+#   (elicense.ct.gov, Available Rosters for Download) lists "Milk Producers" under "Agriculture" ("Provides a list of
+#   Milk Producers registered in the State of Connecticut") and points to this data set for "credentials and contact
+#   data". The credential MILK PRODUCER (type MPD) is the Department of Agriculture's milk producer license.
+# Measured 2026-12-23: 235 licenses, 235 license numbers; status ACTIVE 76, INACTIVE 159 (the status reasons, not
+#   read: out of business 138, expired 11, inactive 4, license not required 3, application expired 1, inspection due
+#   1, none 1); the newest row refresh date (recordrefreshedon) 2026-12-22. A run is 2 requests and about 0.07 MB.
+# Key: credentialnumber, the license's own number (the department's credential code, fullcredentialcode, is "MPD."
+#   and the number). The data set's row id, credentialid, is the eLicense system's and is not read.
+# Name: businessname, the name on the license. The dba column is not described by the data set, and two of its five
+#   values were the business name with "LLC" added: not read. The licensee person (name) is never read. A sole
+#   proprietor's license may carry the person's name as its business name (about nine of 235): it is published as the
+#   license gives it, because the license gives no other name for the farm.
+# Place: none. Address, city and ZIP code are the license's address of record (the data set names its geographic unit
+#   "Street address" and describes no column; the roster page calls these fields contact data): never read. No point.
+# Permit: the license, with kind "MILK PRODUCER" (the credential as the data set names it), its status and its dates
+#   (issuedate, effectivedate, expirationdate, written YYYY-MM-DD). The dates are on the license's line alone.
+# Status: status as written: ACTIVE (in force) or INACTIVE (not in force); another word stops the read.
+# Date: the newest recordrefreshedon of the rows read is the list's date as read (each record's source_updated);
+#   data_date is not declared.
+# Two of the active licenses (numbers 137 and 161) are of farms EPA's permit file also lists, by name and town
+#   (CTCAFO007 and CTCAFO006). The lists are of different records: EPA's of a discharge permit, drawn
+#   at EPA's point, and the department's of a milk producer license, listed with no point. The license carries no
+#   federal permit number, so the export keeps it beside EPA's record and no record is drawn twice.
+# Left out of every record: the licensee person, the address of record, the ZIP code, the business type, the status
+#   reason, the active flag and the credential's internal ids. They are never asked for.
+# Record link: none.
+cadence: "weekly"
+license: "Public Domain (dataset metadata)"
+attribution: "Connecticut Department of Agriculture"
+# listed_as: the agency's own term for an entry: the roster "Milk Producers" and the credential "MILK PRODUCER".
+listed_as: "milk producer"
+# note: what the list is, for a reader of the site (the licenses are listed with no point: the address of record is
+#   not described as the farm's place, so it is not read).
+note: "The list holds the Department of Agriculture's active and inactive milk producer licenses for dairy farms, by business name and license number."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file. The export leaves out of this list every record
+#   whose federal permit number is one of EPA's records of Connecticut; the licenses carry none, so every license is
+#   kept (on 2026-12-23 EPA's file held seven Connecticut permits, CTCAFO001 to CTCAFO007).
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["CT"]
+access: ["api"]
+access_detail: "Public Socrata data set on CT Open Data, no login; read with SoQL."
+machine_readable: true
+legal_basis: "Connecticut General Statutes, chapter 430 (milk and milk products), section 22-172 (registration of producers, permits)"
+checked: "2026-12-23"
