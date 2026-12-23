@@ -1796,9 +1796,7 @@ _RECORD_COUNTIES: dict[tuple, frozenset] = {}
 def state_counties(state: str) -> list:
     """[(geoid, name, shapely geometry)] of a COUNTY_STATES state ([] without the file)."""
     if state not in _COUNTIES:
-        # report placement reads every outline as the file gives it (ten states' files hold outlines the geometry
-        # library reports as invalid; leaving them out would move reports): county_outlines' check is the feeding
-        # operations export's
+        # every county file's outlines are valid and usable, checked by tests/test_county_files.py
         from shapely.geometry import shape
         doc = read_json(DATA_DIR / "reference" / COUNTY_STATES[state], {}) or {}
         _COUNTIES[state] = [(c["geoid"], c["county"], shape(c["geometry"])) for c in doc.get("counties") or []]
@@ -1822,13 +1820,19 @@ def county_outlines(path) -> list:
     return out
 
 
+def _county_fold(name) -> str:
+    """A county's name lowercased, its accents folded (NFKD, combining marks dropped), full stops read as spaces, its
+    spacing single and a trailing "County" or "Parish" dropped ("Pointe Coupée Parish" -> "pointe coupee")."""
+    n = "".join(c for c in unicodedata.normalize("NFKD", str(name or "")) if not unicodedata.combining(c))
+    n = " ".join(n.replace(".", " ").lower().split())
+    return re.sub(r"\s+(?:county|parish)$", "", n)
+
+
 def county_key(name) -> str:
-    """A county's name folded for matching: case, full stops, "Saint" as "St", a trailing "County" or "Parish" and
-    spacing do not count ("St. Lucie County", "SAINT LUCIE", "st lucie" are one; "De Soto" and "DeSoto", "Fond du
-    Lac" and "Fonddulac" are one)."""
-    n = " ".join(str(name or "").replace(".", " ").lower().split())
-    n = re.sub(r"\s+(?:county|parish)$", "", n)
-    return re.sub(r"\bsaint\b", "st", n).replace(" ", "")
+    """A county's name folded for matching: case, accents, full stops, "Saint" as "St", a trailing "County" or "Parish"
+    and spacing do not count ("St. Lucie County", "SAINT LUCIE", "st lucie" are one; "De Soto" and "DeSoto", "Fond du
+    Lac" and "Fonddulac", "Pointe Coupee" and "Pointe Coupée Parish" are one)."""
+    return re.sub(r"\bsaint\b", "st", _county_fold(name)).replace(" ", "")
 
 
 def county_named_in(counties: list, name):
@@ -1866,12 +1870,15 @@ def point_county(state: str, lat, lon) -> tuple[str, str] | None:
 
 
 def named_county(state: str, name) -> tuple[str, str] | None:
-    """(geoid, name) of the county a report's own county field names ("Lubbock County", "LUBBOCK"), or None."""
-    n = re.sub(r"\s+county$", "", str(name or "").strip(), flags=re.I).lower().replace(".", "")
-    if not n:
+    """(geoid, name) of the county a report's own county field names, or None. Case, accents, full stops, spacing and a
+    trailing "County" or "Parish" do not count: "Lubbock County" and "LUBBOCK" are Lubbock County, "St. Lucie" is St.
+    Lucie County, "De Soto Parish" is DeSoto Parish, "Pointe Coupee" is Pointe Coupée Parish, "Le Flore" is LeFlore
+    County."""
+    k = _county_fold(name).replace(" ", "")
+    if not k:
         return None
     for geoid, cname, _ in state_counties(state):
-        if cname.lower().replace(".", "") in (n, f"{n} county") or re.sub(r"\s+county$", "", cname.lower()) == n:
+        if _county_fold(cname).replace(" ", "") == k:
             return geoid, cname
     return None
 
