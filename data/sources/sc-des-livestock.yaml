@@ -5,7 +5,7 @@ url: "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServ
 homepage: "https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServer"
 kind: "arcgis"
 level: "state"
-description: "The South Carolina Department of Environmental Services keeps a map layer of the agricultural permits its water program issues. Each row is one version of a permit, with its number, category, type, status and dates, and the site's name, address, county and map point. The type names the kind of animal and, for some permits, a size band in pounds of normal live weight. The layer also lists permits for manure brokers, land appliers, composting and other waste handling, which are counted apart from feeding operations. The layer has no column for head counts. It does not record releases."
+description: "The South Carolina Department of Environmental Services keeps a map layer of the agricultural permits its water program issues. Each row is one version of a permit, with its number, category, type, status and dates, and the site's name, address, county and map point. The type names the kind of animal and, for some permits, a size band in pounds of normal live weight. The layer also lists permits for manure brokers, land appliers, composting and other waste handling, which are counted apart from feeding operations. The layer has no column for head counts. A second layer of the same service, the department's points for agricultural facilities, gives each permit's operation in words and its design count. It does not record releases."
 # Read by pipeline/operations/sc_des_livestock.py in the weekly operations run (.github/workflows/operations.yml), not
 #   by the hourly refresh. The layer gives no data date (a MapServer layer without editingInfo); it is read whole each
 #   week.
@@ -35,7 +35,25 @@ description: "The South Carolina Department of Environmental Services keeps a ma
 # Measured 2026-12-22: 3,112 rows of 2,502 permit numbers at 2,473 sites, every row with a site id and no permit
 #   number at two sites; 612 rows left out as other kinds of permit; 2,175 operations (14 sites hold two or more
 #   feeding-operation permit numbers), 865 in force, every one with a point (3 points outside the state's box, kept
-#   and marked); no site withheld. A run is 3 requests and about 2.9 MB.
+#   and marked); no site withheld.
+# Animals: from layer 28 of the same service ("agfacilities",
+#   https://gis.des.sc.gov/gisserver/rest/services/water/Water_Permits/MapServer/28), the department's points of
+#   "permitted agricultural facilities, including animal houses, burial sites and centroids of potential manure
+#   utilization areas (MUA)" (its description, read 2026-12-23), one row a structure, keyed by permit number (NPDES).
+#   The reader asks for four of its columns and the object id: NPDES, STRUCTURE, OPERATION (the operation in words)
+#   and DSGNCNT_N (a design count). Its aliases repeat the field names; "Design count" is DSGNCNT_N's name read out
+#   (the layer also carries DSGNCNT_T, the same count as text). Only rows whose STRUCTURE is BLDG (buildings, the
+#   animal houses) give a count; BURIAL, MUA and MSP rows give none, and any other word stops the read.
+#   The layer writes a permit's design count on each of its structure rows (2026-12-23: 30,944 rows; all 16 permits
+#   with two building rows carry one count on both; 22,596 manure-field and 1,139 burial rows carry their permit's
+#   building count; one building row's text reads "102000 IN 3 BARNS"), so counts are never added: one entry per kind
+#   (OPERATION as written) with its count, labelled "Design count", where every permit number of the site gives the
+#   kind that one count; otherwise (permits with different counts, or a permit with none for the kind), one entry per
+#   permit that gives one, labelled "Design count, permit <number>". A row with no
+#   count or a count of zero adds no entry (most such rows read "NO ANIMALS" as text). Measured 2026-12-23: 29,224
+#   rows carry a published permit number; 1,826 operations have a building row, all 865 in force among them.
+#   Never asked for: the facility name, the land applicator, comments, the editors' names, the point and the rest.
+# A run is 13 requests: each layer's description, layer 17's count and one page, layer 28's count and eight pages.
 # Left out of every record: the permittee (an owner's own name on many rows: never asked for), the permit system
 #   link, the regional office, and the staff summaries and details (barns, manure type, integrator company, mortality
 #   disposal, growing area) (module docstring).

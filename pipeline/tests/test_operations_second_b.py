@@ -180,7 +180,7 @@ def test_indiana_has_no_status_column_so_every_record_is_not_stated_on_a_list_th
 
 def test_indiana_names_that_differ_only_in_runs_of_blanks_are_one_operation():
     rows = [dict(a, alternate_ai_name="Example  Split  Farm ") if a["objectid"] == 11 else a for a in IN_ROWS]
-    rows = [dict(a, alternate_ai_id="9010") if a["objectid"] == 11 else a for a in rows]
+    rows = [dict(a, alternate_ai_id="610") if a["objectid"] == 11 else a for a in rows]
     recs, dropped, notes, withheld = in_(rows)
     assert "100010" in recs and withheld == [] and "rows of one site id that disagree" not in dropped
     assert notes["rows folded into another row's operation"] == 2
@@ -250,18 +250,89 @@ def test_indiana_family_rule_one_family_two_and_none():
                                                      "count": 40000}]         # a zero column is no entry
 
 
+FARM = "Farm ID #"
+APPROVAL = "Approval number"
+
+
 def test_indiana_permits_and_dates():
     recs = in_()[0]
-    assert recs["100001"]["permits"] == [{"number": "9001"}]
+    # IDEM's farm id first, under IDEM's own heading; the approval number under its column's name
+    assert recs["100001"]["permits"] == [{"number": "601", "kind_as_written": FARM},
+                                         {"number": "9001", "kind_as_written": APPROVAL}]
     assert recs["100001"]["dates_as_written"] == {"Approval date": "2018-06-01", "Effective date": "2018-06-15"}
     assert recs["100002"]["permits"] == [
-        {"number": "9002"},
+        {"number": "602", "kind_as_written": FARM}, {"number": "9002", "kind_as_written": APPROVAL},
         {"number": "INA009991", "kind_as_written": "NPDES Individual Coverage",
          "dates_as_written": {"NPDES issued date": "2020-02-03"}}]
     assert recs["100002"]["link_ids"] == {"npdes_permit": "INA009991"}
-    assert recs["100004"]["permits"] == [{"number": "9004"}, {"kind_as_written": "NPDES General Construction"}]
+    assert recs["100004"]["permits"] == [{"number": "604", "kind_as_written": FARM},
+                                         {"number": "9004", "kind_as_written": APPROVAL},
+                                         {"kind_as_written": "NPDES General Construction"}]
     assert recs["100004"]["link_ids"] == {}
-    assert recs["100005"]["permits"] == []                        # no approval number, no federal permit
+    # no approval number and no federal permit: the farm id alone
+    assert recs["100005"]["permits"] == [{"number": "605", "kind_as_written": FARM}]
+
+
+def test_indiana_the_general_npdes_number_stays_as_it_is_beside_the_farm_id():
+    r = in_()[0]["100003"]
+    assert r["permits"] == [{"number": "603", "kind_as_written": FARM}, {"number": "9003", "kind_as_written": APPROVAL},
+                            {"number": "ING809991", "kind_as_written": "NPDES General Renewal",
+                             "dates_as_written": {"NPDES issued date": "2021-05-06"}}]
+    assert r["link_ids"] == {"npdes_permit": "ING809991"}
+
+
+def test_indiana_every_permit_entry_with_a_number_names_its_column_and_none_is_a_bare_permit():
+    for r in in_()[0].values():
+        for p in r["permits"]:
+            assert p.get("kind_as_written"), r["source_key"]
+        numbered = [p["kind_as_written"] for p in r["permits"] if "number" in p and not p["number"].startswith("IN")]
+        assert numbered and numbered[0] == FARM and set(numbered) <= {FARM, APPROVAL}
+
+
+def test_indiana_a_row_with_no_farm_id_keeps_what_it_has():
+    r = in_(with_row(IN_ROWS, "100002", "master_ai_id", alternate_ai_id=None))[0]["100002"]
+    assert r["permits"] == [{"number": "9002", "kind_as_written": APPROVAL},
+                            {"number": "INA009991", "kind_as_written": "NPDES Individual Coverage",
+                             "dates_as_written": {"NPDES issued date": "2020-02-03"}}]
+    r = in_(with_row(IN_ROWS, "100005", "master_ai_id", alternate_ai_id="  "))[0]["100005"]
+    assert r["permits"] == []                                     # a blank is no number
+
+
+def test_indiana_the_farm_id_is_as_written_with_trailing_blanks_trimmed_and_two_equal_numbers_stay_two():
+    r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="425 "))[0]["100001"]
+    assert r["permits"][0] == {"number": "425", "kind_as_written": FARM}
+    r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="9001"))[0]["100001"]
+    assert r["permits"] == [{"number": "9001", "kind_as_written": FARM},
+                            {"number": "9001", "kind_as_written": APPROVAL}]
+    r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="0042"))[0]["100001"]
+    assert r["permits"][0]["number"] == "0042"                    # never read as a number
+
+
+VFC = ("https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText=xAIID+%3Cmatches%3E+%60{}%60+"
+       "%3CAND%3E+xProgram+%3Cmatches%3E+%60Confined+Feeding%60&SortField=xDocumentDate&SortOrder=Desc&ResultCount=50")
+
+
+def test_indiana_each_record_links_the_file_cabinets_search_for_its_sites_confined_feeding_documents():
+    recs = in_()[0]
+    assert recs and all(r["record_url"] == VFC.format(k) for k, r in recs.items())
+    url = recs["100001"]["record_url"]
+    parts = urlsplit(url)
+    assert (parts.scheme, parts.hostname, parts.path) == ("https", "ecm.idem.in.gov", "/cs/idcplg")
+    q = parse_qs(parts.query)
+    assert q == {"IdcService": ["GET_SEARCH_RESULTS"],
+                 "QueryText": ["xAIID <matches> `100001` <AND> xProgram <matches> `Confined Feeding`"],
+                 "SortField": ["xDocumentDate"], "SortOrder": ["Desc"], "ResultCount": ["50"]}
+    assert schema.web_address(url)
+    # the address is made from the key alone: nothing else of the row reaches it
+    other = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_name="Example Other Farm",
+                         alternate_ai_id="777"))[0]["100001"]
+    assert other["record_url"] == url
+
+
+@pytest.mark.parametrize("key", ["12", "12345678", "0123", "1234 ", "1234&x=1", "", None, 1234])
+def test_indiana_the_record_link_is_made_only_from_a_key_of_its_pattern(key):
+    assert IN.record_url(key) is None
+    assert IN.record_url("2290") == VFC.format("2290") and IN.record_url("128519") == VFC.format("128519")
 
 
 def test_indiana_points_are_not_stated_none_without_a_pair_and_outside_the_box_kept_and_marked():
@@ -280,7 +351,8 @@ def test_indiana_rows_of_one_id_that_agree_on_the_record_are_one_operation():
 
 
 @pytest.mark.parametrize("change", [{"alternate_ai_name": "Another Farm"}, {"y_coord_standard_value": 40.5},
-                                    {"broilers": 90001}, {"approval_number": "1"}, {"effective_date": 1}])
+                                    {"broilers": 90001}, {"approval_number": "1"}, {"effective_date": 1},
+                                    {"alternate_ai_id": "1"}])
 def test_indiana_rows_of_one_id_that_differ_are_not_published(change):
     rows = [dict(a, **change) if a["objectid"] == 9 else a for a in IN_ROWS]
     recs, dropped, _, withheld = in_(rows)
@@ -297,7 +369,7 @@ def test_indiana_a_key_outside_its_pattern_is_not_published_and_never_named(key)
 
 
 @pytest.mark.parametrize("col", ["master_ai_id", "alternate_ai_name", "y_coord_standard_value", "farm_size_desc",
-                                 "approval_date", "npdes_type", "sows", "diary_heifers"])
+                                 "approval_date", "npdes_type", "sows", "diary_heifers", "alternate_ai_id"])
 def test_indiana_a_missing_column_fails_the_read(col):
     with pytest.raises(base.ReadError) as e:
         in_(without_column(IN_ROWS, col))
@@ -305,7 +377,8 @@ def test_indiana_a_missing_column_fails_the_read(col):
 
 
 @pytest.mark.parametrize("col,value", [("y_coord_standard_value", "40.1"), ("sows", "300"), ("master_ai_id", "100001"),
-                                       ("approval_date", "2018-06-01"), ("alternate_ai_name", 12)])
+                                       ("approval_date", "2018-06-01"), ("alternate_ai_name", 12),
+                                       ("alternate_ai_id", 601)])
 def test_indiana_a_retyped_column_fails_the_read(col, value):
     with pytest.raises(base.ReadError):
         in_(with_row(IN_ROWS, "100001", "master_ai_id", **{col: value}))
@@ -895,10 +968,11 @@ def test_rows_of_one_key_naming_different_contacts_are_withheld_and_nothing_of_t
 
 def test_every_reader_of_the_second_wave_is_at_its_version():
     from operations import mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock
-    # Indiana 3: names that differ only in runs of blanks are one operation, so a withheld operation is published
+    # Indiana 3: names that differ only in runs of blanks are one operation, so a withheld operation is published;
+    # 4: IDEM's farm id first among the permits, the approval number under its column's name
     assert {m.SOURCE_ID: m.VERSION for m in (IN, MD, NY, mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock)} == {
-        "in-idem-cfo": 3, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
-        "sc-des-livestock": 3}
+        "in-idem-cfo": 4, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 2,
+        "sc-des-livestock": 4}
 
 
 def saved(state: Path, sid: str) -> dict:
@@ -925,7 +999,8 @@ def test_indiana_an_older_version_on_an_unchanged_layer_date_reads_again(tmp_pat
     doc["version"] = 1
     (tmp_path / "in-idem-cfo.json").write_text(json.dumps(doc))
     e = run(IN, Layer(IN_ROWS, IN_LAYER, "objectid"), tmp_path, "2026-12-23T07:41:00Z")
-    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 3
+    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 4
+    assert saved(tmp_path, "in-idem-cfo")["operations"][0]["permits"][0]["kind_as_written"] == FARM
 
 
 # ------------------------------------------------------------------ a saved read the record check now refuses

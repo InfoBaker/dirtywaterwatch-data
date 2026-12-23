@@ -5,7 +5,7 @@ url: "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operat
 homepage: "https://www.in.gov/idem/cfo/"
 kind: "arcgis"
 level: "state"
-description: "The Indiana Department of Environmental Management keeps a map layer of the confined feeding operations it regulates under the state's Confined Feeding Control Law. Each row is one site with its name, physical address, county, farm size as CFO or CAFO, approval number and dates, federal discharge permit number and type where it has one, the number of animals of each kind, and a map point. The layer has no status column. It does not record releases. The layer carries the date of its last edit."
+description: "The Indiana Department of Environmental Management keeps a map layer of the confined feeding operations it regulates under the state's Confined Feeding Control Law. Each row is one site with its name, physical address, county, farm size as CFO or CAFO, IDEM's farm ID number, approval number and dates, federal discharge permit number and type where it has one, the number of animals of each kind, and a map point. The layer has no status column. It does not record releases. The layer carries the date of its last edit."
 # Read by pipeline/operations/in_idem_cfo.py in the weekly operations run, not by the hourly refresh; nothing on the
 #   site reads it yet. editingInfo.lastEditDate is the change probe (2026-04-19 when read 2026-12-22).
 # Measured 2026-12-22: the layer's count 1,755 rows; 1,748 operations: 4 site ids (master_ai_id) appear twice, 1 pair
@@ -31,9 +31,19 @@ description: "The Indiana Department of Environmental Management keeps a map lay
 #     dairy_calves -> "Dairy calves"; veal_calves -> "Veal calves"; diary_heifers -> "Dairy heifers" (the layer's own
 #     spelling of the column); layers -> "Layers"; pullets -> "Pullets"; broilers -> "Broilers"; poults -> "Poults";
 #     turkeys -> "Turkeys"; ducks -> "Ducks"; sheep -> "Sheep"; horses -> "Horses".
+# Permits: IDEM's farm ID number first (alternate_ai_id, as written), under IDEM's own heading "Farm ID #", the first
+#   column of its spreadsheet of issued CFO and CAFO permits (issued_permits below; read 2026-12-23); IDEM's file
+#   cabinet calls the same number "CFO/CAFO #". The layer gives it on all 1,755 rows (2026-12-23), and 417 of the
+#   420 general NPDES numbers are ING80 and it in four digits. Then the approval number (approval_number, as written)
+#   under the column's name in words, "Approval number" (the alias is APPROVAL_NUMBER): 1,711 rows give one, 2 equal
+#   the farm ID number. Then the federal permit (npdes_permit_nbr) with its type and NPDES issued date.
+# Record link: IDEM's Virtual File Cabinet (ecm.idem.in.gov; public, no sign-in), the cabinet's own search address
+#   for the site's documents of the confined feeding program by its AI ID (the layer's master_ai_id), newest first.
+#   The cabinet answers with an HTML page naming each document by content id, date, program and type. Opened for
+#   three sites on 2026-12-23: 149, 26 and 25 documents, each filed under that AI ID and the site's farm ID number.
 # Left out of every record: the ZIP code and the second address line, the county number, the public land survey, the
-#   program code, a second IDEM id, and the application, plan, notice and affidavit dates (module docstring). The layer
-#   carries no owner, contact, mailing address, telephone number or e-mail address.
+#   program code, and the application, plan, notice and affidavit dates (module docstring). The layer carries no
+#   owner, contact, mailing address, telephone number or e-mail address.
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
 gives_no_status: true
 gives_no_status_basis:
