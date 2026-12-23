@@ -7,8 +7,8 @@ level: "state"
 description: "The Tennessee Department of Environment and Conservation's Division of Water Resources lists its permits in a public permit viewer, among them the permits of concentrated animal feeding operations, active and inactive. Each entry gives the permit number and type, the status, the site's name, location, city and county, and the dates of issue, effect and expiration. The list gives no kind of animal and no head count. The points come from the division's map layer of water resources permits. It does not record releases."
 note: "The list holds every feeding operation permit in the division's permit viewer, active and inactive."
 # Read by pipeline/operations/tn_tdec_cafo.py in the weekly operations run (operations.base READERS), not by the
-#   hourly refresh. Tennessee's registry row (data/operation-sources.json) still names EPA's permit file, so this read
-#   is exported nowhere until the row names it.
+#   hourly refresh. Tennessee's registry row (data/operation-sources.json) names it, so the site shows this list for
+#   Tennessee and EPA's records of the state are not exported.
 # The viewer's "Permits" report (an Oracle APEX interactive report, "Report on Permits", region DWR_PERMITS) lists
 #   every permit of the division; its default view shows "Status not in 'Inactive, Withdrawn'". A read is two GETs in
 #   one session: the page with the report reset and cleared of its filters and the row search "CAFO"
