@@ -8,7 +8,9 @@
     "published_text": "The department posts its spill log on the state's open data site from July 2022 on. An earlier log covers 1996 through June 2022. It includes a waterbody field.",
     "barrier": "partial",
     "barrier_text": "The spill log is open data with no sign-in. The department updates the open data copy about once a month.",
-    "read_by_site": [],
+    "read_by_site": [
+      "ct-deep-spills-farm"
+    ],
     "checked": "2026-12-22",
     "sources": [
       {
@@ -846,10 +848,13 @@
     "public_notice": "none_found",
     "public_notice_text": "The permit read names no public notice of a discharge.",
     "published": "dated_rows",
-    "published_text": "The commission posts its emergency response spill reports on the state's open data site.",
+    "published_text": "The commission posts its emergency response spill reports and the complaints it receives on the state's open data site.",
     "barrier": "partial",
     "barrier_text": "The spill dataset is open to the public with no sign-in.",
-    "read_by_site": [],
+    "read_by_site": [
+      "tx-tceq-spills-farm",
+      "tx-tceq-complaints-livestock"
+    ],
     "checked": "2026-12-22",
     "sources": [
       {
@@ -863,6 +868,10 @@
       {
         "title": "TCEQ Emergency Response Spills",
         "url": "https://data.texas.gov/resource/xagr-a3x2.json"
+      },
+      {
+        "title": "TCEQ Complaints",
+        "url": "https://data.texas.gov/resource/tdzs-qqjn.json"
       }
     ],
     "verified": false,

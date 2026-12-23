@@ -130,6 +130,32 @@ AGENCY = [
      "unmonitored_reason": "none_found", "publishes": "none", "records": False,
      "note": "No Swim Guide listing for Texas waters was found in the research (search only, 2026-11-03).",
      "sources": ["tx-watershed-groups"]},
+    {"id": "tx-tceq-complaints", "agency": "Texas Commission on Environmental Quality",
+     "name": "Texas Commission on Environmental Quality (complaints)", "channel_kind": "feed",
+     "urls": ["https://data.texas.gov/resource/tdzs-qqjn.json"], "method": "json", "legal_basis": None,
+     "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": "tx-tceq-complaints-livestock", "publishes": "documents", "noun": "Complaints",
+     "checked": "2026-12-23",
+     "note": ("TCEQ posts the complaints it receives on the state's open data portal, updated daily: 245,980 rows since "
+              "2000, a row per complaint and customer. Each row gives the date TCEQ received the complaint, the "
+              "regulated entity and county as entered, the program, a one-sentence summary of what the complainant "
+              "alleged, and any notice of violation or of enforcement TCEQ issued. We read the complaints received since "
+              "2000 about animal production operations that TCEQ's water programs handle and publish each one whose "
+              "summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint."),
+     "sources": ["tx-tceq-complaints-livestock"]},
+    {"id": "tx-tceq-emergency-response-spills", "agency": "Texas Commission on Environmental Quality",
+     "name": "Texas Commission on Environmental Quality (emergency response spills)", "channel_kind": "feed",
+     "urls": ["https://data.texas.gov/resource/xagr-a3x2.json"], "method": "json", "legal_basis": None,
+     "basis_kind": "voluntary", "monitored": False, "unmonitored_reason": "feed_ingested",
+     "feed_source_id": "tx-tceq-spills-farm", "publishes": "notices", "noun": "Emergency response spill records",
+     "checked": "2026-12-23",
+     "note": ("TCEQ posts its emergency response spill records on the state's open data portal, updated daily: 46,986 "
+              "rows, a row per incident and customer, material or medium. Each record carries TCEQ's tracking number, "
+              "the dates the spill began and was received, the material and amount, the receiving water where one "
+              "was entered, a point for some, the caller's account and TCEQ's comment and action. We publish the "
+              "records since 2000 whose material or account names manure or another livestock waste as farm waste "
+              "releases."),
+     "sources": ["tx-tceq-spills-farm"]},
 ]
 # operators' own channels found in the research
 OWN = [

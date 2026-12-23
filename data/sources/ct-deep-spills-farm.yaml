@@ -1,0 +1,47 @@
+raw_fields: {reporter_contact: [description, row.incident_description, row.emergencymeasures, reportedby, representing, row.reportedby, row.representing], customer_identifier: [address, discharger, row.incident_address, row.location, row.discharger, row.repstreet], description: [description, row.incident_description, row.chemicals, row.emergencymeasures, row.releasesubstance, row.actions, row.causeinfo]}
+id: "ct-deep-spills-farm"
+name: "Connecticut DEEP spill reports: manure and livestock waste"
+url: "https://data.ct.gov/resource/ffju-s5c5.json"
+homepage: "https://data.ct.gov/d/ffju-s5c5"
+kind: "api"
+level: "state"
+# Read by ingest/ct_deep_spills_farm.py. DEEP's spill log is in two tables that meet at June 30, 2022: ffju-s5c5 holds
+#   the reports "reported after June 30, 2022" and wr2a-rnsg those "reported between July 1, 1996 and June 30, 2022"
+#   (a few of its rows are dated July 1 to 5, 2022; no id of one table's candidates is an id of the other's). Both are
+#   this source, one record per id (Incident ID or Case No.), records from 2000-01-01. In each table the rows whose
+#   description (incident_description; emergencymeasures) or substance (chemicals; releasesubstance) holds a farm word
+#   (CANDIDATE_WORDS: every word the farm rule takes holds one): the service's count, then every page. Each row is
+#   classified by fixed words (farm_class): manure, animal or livestock waste (feces and excrement only beside a farm
+#   word), an animal word before a waste word, or a livestock area with a way to a water, in the substance or a
+#   sentence of the description, none of them denied.
+# DEEP's descriptions (read 2026-12-23, https://data.ct.gov/api/views/ffju-s5c5.json and
+#   https://data.ct.gov/api/views/wr2a-rnsg.json): "This data set represents information reported after June 30, 2022
+#   to the Department of Energy and Environmental Protection (CT DEEP), generally to the CT DEEP Dispatch Center,
+#   regarding releases of substances to the environment, generally through accidental spills." "Reports of releases
+#   from other persons are also included in this dataset."
+#   "CT DEEP idoes not field check and verify all reported information."
+#   The older table: "CT DEEP is unable to field check and verify all reported information."
+#   So every record is a complaint.
+# Measured 2026-12-23. ffju-s5c5 (rows updated 2026-12-02 16:09 UTC; "Update Frequency: Monthly"; "Temporal Coverage:
+#   July 1, 2022 to recent (within about a month)"): 17,649 rows, 329 candidates, 14 kept (2023 1, 2024 6, 2025 3, 2026
+#   4: the twelve rows that name manure, 202400385 "ILLEGAL DUMPING OF ANIMAL WASTE" and 202600889, a swale from a horse
+#   pasture to a stream). wr2a-rnsg (rows updated 2026-10-15 15:05 UTC; "Update Frequency: Quarterly"): 714
+#   candidates, 27 farm rows, 23 of them from 2000 (2001 2, 2002 1, 2005 1, 2006 4, 2008 2, 2009 1, 2011 1, 2013 3, 2015
+#   2, 2016 2, 2018 3, 2020 1); 1996 to 1998 4, counted and not published. Its reportedby, representing, waterbody and
+#   waterbodiesaffected are kept in raw as written (on these rows waterbody holds the name and waterbodiesaffected the
+#   type). Left out 1,002 candidates in all (roads, tank farms, milk, fuel at farms, fires). A water named by the shared
+#   naming rule on 1 (Blackberry River).
+# Cost: each table's metadata once a day (2 requests, about 40 KB); a table's count and rows (2 requests, about 140 KB
+#   and 450 KB) when its rowsUpdatedAt moves, about monthly for the newer table; a read stops after 300 seconds.
+cadence: "each table's update time once a day (2 requests); a table's rows when it changes, about monthly for the newer table (2 requests)"
+license: "Public Domain (dataset metadata)"
+attribution: "CT DEEP Emergency Response and Spill Prevention Division"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["CT"]
+access: ["api", "csv"]
+access_detail: "The Connecticut Department of Energy and Environmental Protection posts the spill reports logged by its dispatch center on the state's open data portal in two tables, with no sign-in: one for July 1, 1996, to June 30, 2022, and one from July 1, 2022. The department updates the newer copy about once a month, so its newest reports are about a month old. Each row is a report as the dispatcher logged it: the date and time reported, the town, the materials and a short account; the older rows also name who reported it and the water affected. The department says it does not field check and verify all reported information, so we list each report since 2000 that names manure or another livestock waste as a complaint. The rows give no point and no end."
+machine_readable: true
+legal_basis: "RCSA 22a-450-1 to -6 (a release that reaches water is reported to DEEP within one hour); General Permit DEEP-WPED-GP-030 §5(g) (a spill of agricultural wastes goes to DEEP's 24-hour spill line)"
+checked: "2026-12-23"

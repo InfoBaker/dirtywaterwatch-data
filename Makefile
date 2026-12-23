@@ -25,6 +25,10 @@
 #                  layer), md_mde_overflows (MDE statewide table; sorted order matters: it marks its
 #                  copies of City SSOs duplicate_of the md-baltimore-sso records, so it runs after);
 #                  md_waters is a helper (`python -m ingest.md_waters --extract` re-extracts waters-md.json).
+#                  Connecticut: ct_deep_spills_farm (DEEP's spill log, its two tables of 1996 to June 2022 and of July
+#                  2022 on, the reports since 2000 that name manure or other livestock waste: farm waste complaints;
+#                  each table's update time once a day, its rows, paged, when it changes; event ct-deep-spills-farm;
+#                  state data/build/ct-deep-spills-farm-state.json).
 #                  Massachusetts: ma_massdep (MassDEP's portal), then ma_somerville_cso and ma_springfield_aquasight
 #                  (Springfield's live CSO map) and operator_mail (sorted order matters: each links its records as
 #                  duplicates of the ma-massdep events file of the same run, so they run after it).
@@ -151,7 +155,13 @@
 #                  tx_houston_sso_monthly (Houston's consent-decree monthly SSO tables: start and end to the minute,
 #                  street, gallons, the reached-water flag; no water, so placed only by TCEQ's record of the same
 #                  overflow, which it marks as the row's duplicate in TCEQ's events file; --backfill from 2024;
-#                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS)
+#                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS) and
+#                  tx_tceq_complaints_livestock (TCEQ's complaints about animal production operations handled by its
+#                  water programs, since 2000: farm waste complaints; the count and the rows, paged, once a day;
+#                  event tx-tceq-complaints-livestock; state data/build/tx-tceq-complaints-livestock-state.json) and
+#                  tx_tceq_spills_farm (TCEQ's emergency response spill records since 2000 whose material or account
+#                  names manure or other livestock waste: farm waste releases; the count and the rows, paged, once a
+#                  day; event tx-tceq-spills-farm; state data/build/tx-tceq-spills-farm-state.json)
 #                  Utah: the generic ArcGIS blocks ut-deq-environmental-incidents (DEQ's spill hotline log since 1991:
 #                  the sewage rows by a title rule, dated to the day of discovery, the public's reports marked;
 #                  ingest/ut_transforms.py) and ut-dwq-recreational-advisories (DWQ's map of bloom and E. coli

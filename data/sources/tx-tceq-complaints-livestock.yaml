@@ -1,0 +1,40 @@
+raw_fields: {reporter_contact: [], customer_identifier: [regulated_entities, rows.rn, rows.reg_ent_name], description: [allegation, region_comment, action, rows.incid_desc, rows.incid_comment, rows.incid_action]}
+id: "tx-tceq-complaints-livestock"
+name: "Texas Commission on Environmental Quality complaints about livestock operations"
+url: "https://data.texas.gov/resource/tdzs-qqjn.json"
+homepage: "https://data.texas.gov/dataset/tdzs-qqjn"
+kind: "api"
+level: "state"
+# Read by ingest/tx_tceq_complaints_livestock.py: TCEQ's complaints table on data.texas.gov (Socrata tdzs-qqjn), the
+#   rows where starts_with(naics_cd,'112') AND media_cd='WATER' AND incid_rcvd_dt >= '2000-01-01': the service's count,
+#   then every page of 5,000 rows until the rows read equal it. One record per Complaint Tracking Number
+#   (incid_track_num); a complaint repeats on a row per customer, NAICS code, material, medium or effect.
+# Media is TCEQ's unit, not the medium the complaint is about. The table's own description of the field
+#   (https://data.texas.gov/api/views/tdzs-qqjn.json, read 2026-12-23):
+#   "TCEQ organizational unit divided between Air, Waste, and Water".
+#   The Water unit also takes complaints about odour and flies at feeding operations and about the
+#   drinking water of prison units filed under an animal production code, so the reader reads each complaint's
+#   allegation and keeps only those about waste or a release, by fixed words (complaint_class): a water or a release
+#   named, or manure, waste or its application named with no odour, flies or dust.
+# Measured 2026-12-23 (rows updated 2026-11-26): 985 rows, 854 complaints received 2002-12-11 to 2026-11-23 (the
+#   table's first complaint of any kind is of 2000-03-03). Kept 459: a water or a release named 397, manure, waste or
+#   its application 62. Left out 395: odour, flies or dust 229, no waste or water named 74, drinking water systems 47,
+#   aquaculture 21, carcasses 16, no allegation 8. Kept by year: in the audit.
+# notice_type: "Type of notice the regulated entity received for the incident, which will be a Notice of Violation (NOV)
+#   or Notice of Enforcement (NOE)" (TCEQ's description of the field); kept as written;
+#   every record is a complaint.
+# No point, no water field, no quantity, no time of a release: Incident Start Date and End Date follow the receipt in
+#   the complaints of 2023 on and come before it in older ones; both stay in raw.
+# Cost: 2 requests a day (the count, a few bytes; one page, about 1.4 MB); a read stops after 300 seconds.
+cadence: "the count and the rows, paged, once a day (2 requests)"
+license: "No licence stated in the table's metadata; data.texas.gov site terms apply"
+attribution: "Texas Commission on Environmental Quality"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["TX"]
+access: ["api", "csv"]
+access_detail: "The Texas Commission on Environmental Quality posts the complaints it receives on the state's open data portal, with no sign-in. We read the complaints received since 2000 about animal production operations that the commission's water programs handle. Each row gives the date the complaint was received, the operation and county as entered, and a one-sentence summary of what the complainant alleged. We list each complaint whose summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint. Complaints about odor, flies or dust, about a prison's drinking water and about other matters are left out. A notice of violation or of enforcement, where the row lists one, is kept as written. The rows give dates only, with no point."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-23"

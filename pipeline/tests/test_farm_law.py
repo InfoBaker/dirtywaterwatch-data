@@ -201,8 +201,10 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["NY"]["published"] == "dated_rows"
     assert LAW["GA"]["read_by_site"] == ["ga-epd-cts-animal-operations"]
     assert LAW["GA"]["published"] == "complaints_only"
+    assert LAW["TX"]["read_by_site"] == ["tx-tceq-spills-farm", "tx-tceq-complaints-livestock"]
+    assert LAW["CT"]["read_by_site"] == ["ct-deep-spills-farm"]
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
-                                                                 "NY", "GA"}
+                                                                 "NY", "GA", "TX", "CT"}
 
 
 @pytest.mark.parametrize("st", LIVE)
