@@ -283,6 +283,32 @@
    "barrier": null
   },
   {
+   "id": "ny-dec-spill-incidents",
+   "state": "NY",
+   "operator_id": null,
+   "agency": "New York State Department of Environmental Conservation",
+   "name": "New York State Department of Environmental Conservation (spill incidents)",
+   "permit": null,
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://data.ny.gov/Energy-Environment/Spill-Incidents/u44d-k5fk"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ny-dec-spills-farm",
+   "publishes": "notices",
+   "noun": "Spill incidents",
+   "checked": "2026-12-23",
+   "note": "DEC posts its spill incidents on the state's open data site each day, typically within 72 hours of the report: the dates of the spill and of the report, the place, the material, the amount and the water affected when DEC entered one. We read the dataset once a day and publish each spill since 2000 whose material names manure or another livestock waste as a farm waste release. A spill with a water entered is listed as DEC's record that surface water was affected; every other spill is listed as a complaint.",
+   "sources": [
+    "ny-dec-spills-farm"
+   ],
+   "barrier": null
+  },
+  {
    "id": "ny-dec-sprtk-annual-report",
    "state": "NY",
    "operator_id": null,

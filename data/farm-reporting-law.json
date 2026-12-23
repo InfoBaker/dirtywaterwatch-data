@@ -244,7 +244,9 @@
     "published_text": "The department posts its spill incidents on the state's open data site. The data include a waterbody field.",
     "barrier": "not_posted",
     "barrier_text": "An operator's written report can be requested in writing under the state's Freedom of Information Law. The department reviews records before it releases them.",
-    "read_by_site": [],
+    "read_by_site": [
+      "ny-dec-spills-farm"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
