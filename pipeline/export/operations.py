@@ -107,6 +107,7 @@ from pathlib import Path
 from build.removal_inputs import filtered
 from common import BUILD_DIR, DATA_DIR, OUT_DIR
 from export.operation_counts import (check_operation_counts, check_operations_shape, is_drawn, recount_operations)
+from operations import counties as COUNTIES
 
 STATE_DIR = BUILD_DIR / "operations"
 LEGACY_STAGING = "operations-export"           # under data/build: earlier versions staged here; removed at start
@@ -157,13 +158,15 @@ POINTS_NOT_OF_READ = "points file not of EPA's accepted read"
 # EPA's point must lie in the county the list names (or within COUNTY_PAD_M of its outline): the county outlines are
 # the state's county file, COUNTY_DIR/<st>-counties.json (Census TIGERweb, read by build.status.county_outlines); a
 # state with no such file gives no EPA point at all
-COUNTY_DIR = DATA_DIR / "reference"
-COUNTY_PAD_M = 500
+# (the rule, its words and its helpers are operations/counties.py's, shared with the readers that take an agency's
+# own point: only the word for a point outside the county names EPA's point here)
+COUNTY_DIR = COUNTIES.COUNTY_DIR
+COUNTY_PAD_M = COUNTIES.COUNTY_PAD_M
 OUTSIDE_COUNTY = "EPA's point outside the county the list names"
-COUNTY_NOT_FOUND = "county name not found"
-NO_COUNTY_FILE = "no county outlines for the state"
-NO_COUNTY_NAMED = "the list names no county"
-NO_USABLE_OUTLINE = "the named county's outline is not usable"
+COUNTY_NOT_FOUND = COUNTIES.COUNTY_NOT_FOUND
+NO_COUNTY_FILE = COUNTIES.NO_COUNTY_FILE
+NO_COUNTY_NAMED = COUNTIES.NO_COUNTY_NAMED
+NO_USABLE_OUTLINE = COUNTIES.NO_USABLE_OUTLINE
 # a source file's note: one sentence of ours on what the list holds (NOTE_MAX characters at most, a closing full stop,
 # no markup, never the site's own words for a listing)
 NOTE_MAX = 220
@@ -497,23 +500,10 @@ def county_miss(r: dict, pair, counties: dict) -> str | None:
     county that no county of the file, or two, is (COUNTY_NOT_FOUND); the point lies neither inside that county's
     outline nor within COUNTY_PAD_M of it (OUTSIDE_COUNTY); the record names no county (null, empty, blank, or blanked
     by its reader as contact text: NO_COUNTY_NAMED); the named county's outline is invalid (build.status.county_outlines
-    gives it as None: NO_USABLE_OUTLINE). counties caches each state's outlines for one export."""
-    from build.status import county_named_in, county_outlines, near_outline
-    st = str(r.get("state") or "")
-    if st not in counties:
-        path = COUNTY_DIR / f"{st.lower()}-counties.json"
-        counties[st] = county_outlines(path) if st and path.is_file() else []
-    if not counties[st]:
-        return NO_COUNTY_FILE
-    name = r.get("county_as_written")
-    if not (isinstance(name, str) and name.strip()):
-        return NO_COUNTY_NAMED
-    hit = county_named_in(counties[st], name)
-    if hit is None:
-        return COUNTY_NOT_FOUND
-    if hit[2] is None:
-        return NO_USABLE_OUTLINE
-    return None if near_outline(hit[2], pair[0], pair[1], COUNTY_PAD_M) else OUTSIDE_COUNTY
+    gives it as None: NO_USABLE_OUTLINE). The rule is operations.counties.county_miss, with this module's COUNTY_DIR.
+    counties caches each state's outlines for one export."""
+    return COUNTIES.county_miss(r.get("state"), r.get("county_as_written"), pair[0], pair[1], counties,
+                                county_dir=COUNTY_DIR, outside=OUTSIDE_COUNTY)
 
 
 BOTH_FLAGS = "the source file sets both lists_only_current and gives_no_status"

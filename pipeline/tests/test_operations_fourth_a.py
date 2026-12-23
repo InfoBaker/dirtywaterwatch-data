@@ -1,7 +1,9 @@
 """Readers of two lists without points: Mississippi MDEQ's active general permit coverages for animal feeding operations
 (a search form answered by HTML tables) and Kentucky's issued agriculture approvals (a JSON search service), on invented
-rows in each list's own columns and value forms (fixtures/operations/ms-afo-*, ky-approvals-rows.json). Every name,
-place and number in them is invented. Expected mappings are written out here, never read from the readers' own tables.
+rows in each list's own columns and value forms (fixtures/operations/ms-afo-*, ky-approvals-rows.json), and the points
+each agency's own map service gives the same ids (operations/agency_points.py), on invented ids, coordinates and
+county squares (KY_POINTS, MS_POINTS, fixtures/operations/agency-counties). Every name, place and number in them is
+invented. Expected mappings are written out here, never read from the readers' own tables.
 Run from pipeline/: python -m pytest tests/test_operations_fourth_a.py -q
 """
 from __future__ import annotations
@@ -16,7 +18,7 @@ import requests
 import yaml
 from requests.structures import CaseInsensitiveDict
 
-from operations import base, schema, ky_eec_kndop as KY, ms_mdeq_afo as MS
+from operations import agency_points as AP, base, counties as CO, schema, ky_eec_kndop as KY, ms_mdeq_afo as MS
 from operations.schema import KEYS, check_operation
 
 FIX = Path(__file__).parent / "fixtures" / "operations"
@@ -35,6 +37,68 @@ NEW, RENEWAL, MOD, CONSTRUCTION = ("KNDOP Agriculture New", "KNDOP Agriculture R
 def _direct(monkeypatch):
     monkeypatch.delenv("WEBSHARE_API", raising=False)
     monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
+    monkeypatch.setattr(CO, "COUNTY_DIR", FIX / "agency-counties")     # invented squares, never the real files
+
+
+# ------------------------------------------------------------------ the agencies' map services (invented rows)
+
+# Kentucky's fixture counties: Sample County is the square -86..-85 by 37..38, Demo County -85..-84 by 37..38
+KY_POINTS = [
+    {"MASTER_AI_ID": 9001, "LATITUDE": 37.5, "LONGITUDE": -85.5, "COUNTY": "Sample"},       # inside its county
+    {"MASTER_AI_ID": 9002, "LATITUDE": 38.003, "LONGITUDE": -85.5, "COUNTY": "Sample"},     # about 330 m outside
+    {"MASTER_AI_ID": 9003, "LATITUDE": 37.5, "LONGITUDE": -85.5, "COUNTY": "Demo"},         # in the other county
+    # 9004: no row
+    {"MASTER_AI_ID": 9005, "LATITUDE": 37.5, "LONGITUDE": -84.5, "COUNTY": "Demo"},         # two rows that disagree
+    {"MASTER_AI_ID": 9005, "LATITUDE": 37.6, "LONGITUDE": -84.5, "COUNTY": "Demo"},
+    {"MASTER_AI_ID": 9006, "LATITUDE": 37.25, "LONGITUDE": -85.25, "COUNTY": "Sample"},     # two rows that agree
+    {"MASTER_AI_ID": 9006, "LATITUDE": 37.25, "LONGITUDE": -85.25, "COUNTY": "Sample"},
+    {"MASTER_AI_ID": 9007, "LATITUDE": 0, "LONGITUDE": 0, "COUNTY": "Sample"},              # zero: no coordinate
+    {"MASTER_AI_ID": 9008, "LATITUDE": None, "LONGITUDE": -84.5, "COUNTY": "Demo"},         # null: no coordinate
+    {"MASTER_AI_ID": 9009, "LATITUDE": 37.75, "LONGITUDE": -85.75, "COUNTY": "Otherplace"},  # county field differs
+    {"MASTER_AI_ID": 9010, "LATITUDE": 37.5, "LONGITUDE": -84.5, "COUNTY": "Demo"},
+]
+# Mississippi's fixture counties: Sample County -90..-89 by 32..33, Demo County -89..-88.1 by 32..33
+MS_POINTS = [
+    {"master_ai_id": 31.0, "latitude": 32.5, "longitude": -89.5, "county_desc": "Sample"},
+    {"master_ai_id": 1001.0, "latitude": 32.4, "longitude": -89.4, "county_desc": "Sample"},
+    {"master_ai_id": 1002.0, "latitude": 32.5, "longitude": -88.5, "county_desc": "Sample"},    # in the other county
+    {"master_ai_id": 2001.0, "latitude": 32.5, "longitude": -88.5, "county_desc": "Demo"},
+    {"master_ai_id": 2002.0, "latitude": None, "longitude": None, "county_desc": "Demo"},       # no pair
+    {"master_ai_id": 2003.0, "latitude": 32.6, "longitude": -88.6, "county_desc": "Demo"},
+    # 2004: no row
+]
+ESRI_TYPE = {"MASTER_AI_ID": "esriFieldTypeInteger", "master_ai_id": "esriFieldTypeDouble",
+             "COUNTY": "esriFieldTypeString", "county_desc": "esriFieldTypeString"}
+
+
+class Points:
+    """An agency layer's query: a POST answers its count for the ids its where names (returnCountOnly), or those rows
+    with the fields asked for. count, cut, extra and fields change the answer for a fault."""
+
+    def __init__(self, layer, rows, count=None, cut=False, extra=None, fields=None, error=False):
+        self.layer, self.rows, self.count, self.cut, self.extra, self.fields = layer, rows, count, cut, extra, fields
+        self.error, self.calls = error, []
+
+    def owns(self, url) -> bool:
+        return url == f"{self.layer.url}/query"
+
+    def __call__(self, url, **kw):
+        data = kw.get("data")
+        self.calls.append(copy.deepcopy(data))
+        if self.error:
+            return response(url, b'{"error": {"code": 400, "message": "Failed to execute query."}}', kind="application/json")
+        ids = {int(x) for part in data["where"].split(" OR ") for x in part.split("(")[1].rstrip(")").split(",")}
+        got = [dict(a) for a in self.rows if a[self.layer.id_field] in ids]
+        if data.get("returnCountOnly") == "true":
+            return response(url, json.dumps({"count": len(got) if self.count is None else self.count}).encode(),
+                            kind="application/json")
+        asked = data["outFields"].split(",")
+        feats = [{"attributes": {**{k: a.get(k) for k in asked}, **(self.extra or {})}} for a in got]
+        fields = self.fields or [{"name": k, "type": ESRI_TYPE.get(k, "esriFieldTypeDouble")} for k in asked]
+        d = {"fields": fields, "features": feats}
+        if self.cut:
+            d["exceededTransferLimit"] = True
+        return response(url, json.dumps(d).encode(), kind="application/json")
 
 
 def response(url: str, body: bytes, status: int = 200, kind: str = "text/html") -> requests.Response:
@@ -96,14 +160,17 @@ def ms_table(rows, count=None, header=MS.COLUMNS, link=None) -> bytes:
 class Search:
     """The search form: a GET answers the form, a POST the table of the permit type asked for, from the rows."""
 
-    def __init__(self, rows=None, form=MS_FORM, table=None, post=None):
+    def __init__(self, rows=None, form=MS_FORM, table=None, post=None, points=None):
         self.rows = MS_ROWS if rows is None else rows
         self.form, self.table, self.post = form, table or ms_table, post
+        self.points = points or Points(MS.POINT_LAYER, MS_POINTS)
         self.calls = []
 
     def __call__(self, url, **kw):
         data = kw.get("data")
         self.calls.append(("POST" if data is not None else "GET", url, copy.deepcopy(data)))
+        if self.points.owns(url):
+            return self.points(url, **kw)
         if data is None:
             return response(url, self.form)
         if self.post:
@@ -121,10 +188,11 @@ def test_mississippi_reads_the_form_then_one_post_a_permit_type(tmp_path):
     web = Search()
     e = run(MS, web, tmp_path)
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
-    assert [(m, u) for m, u, _ in web.calls] == [("GET", MS.PAGE)] + [("POST", MS.PAGE)] * 3
-    asked = [d["uxPermitType"] for _, _, d in web.calls[1:]]
+    layer = f"{MS.POINT_LAYER.url}/query"
+    assert [(m, u) for m, u, _ in web.calls] == [("GET", MS.PAGE)] + [("POST", MS.PAGE)] * 3 + [("POST", layer)] * 2
+    asked = [d["uxPermitType"] for _, _, d in web.calls[1:4]]
     assert asked == [CAFO, PAFO, DRY]
-    for _, _, d in web.calls[1:]:
+    for _, _, d in web.calls[1:4]:
         # the page's own state fields go back with every search, every other field blank or "all"
         assert d["__VIEWSTATE"] == "/wEPDwUKExampleViewState00000000000000000000"
         assert d["__VIEWSTATEGENERATOR"] == "00000000"
@@ -133,7 +201,7 @@ def test_mississippi_reads_the_form_then_one_post_a_permit_type(tmp_path):
         assert (d["uxName"], d["uxSIC"], d["uxPermitNumber"], d["uxSort"], d["uxSubmit"]) == ("", "", "", "PNUMBER",
                                                                                               "SEARCH")
     r = e["last_run"]
-    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (8, 8, 7, 4)
+    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (8, 8, 7, 6)
     doc = json.loads((tmp_path / "ms-mdeq-afo.json").read_text())
     assert doc["count"] == 7 and doc["source_updated"] is None
     line = base.log_line(e)
@@ -163,7 +231,7 @@ def test_mississippi_records_by_field():
     assert recs["31"]["town_as_written"] == "D'Example"            # an entity in the page is the character written
 
 
-def test_mississippi_has_no_point_and_is_listed_not_mapped():
+def test_mississippis_list_itself_gives_no_point():
     recs, _, notes, _ = ms()
     for r in recs.values():
         assert (r["lat"], r["lon"], r["point_basis"]) == (None, None, "none")
@@ -313,13 +381,16 @@ def test_mississippi_an_answer_with_no_coverages_and_no_table_is_empty(tmp_path)
 class Service:
     """The issued approvals search: a POST answers the approvals of the type its JSON body asks for."""
 
-    def __init__(self, rows=None, answer=None):
+    def __init__(self, rows=None, answer=None, points=None):
         self.rows = KY_ROWS if rows is None else rows
         self.answer, self.calls = answer, []
+        self.points = points or Points(KY.POINT_LAYER, KY_POINTS)
 
     def __call__(self, url, **kw):
         body = kw.get("json")
         self.calls.append((url, copy.deepcopy(body), "data" in kw))
+        if self.points.owns(url):
+            return self.points(url, **kw)
         if self.answer:
             return self.answer(url, body)
         got = [a for a in self.rows if a["ActivityType"] == body["ActivityType"]]
@@ -336,13 +407,14 @@ def test_kentucky_reads_one_post_an_approval_type(tmp_path):
     web = Service()
     e = run(KY, web, tmp_path)
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
-    assert [u for u, _, _ in web.calls] == [KY.SEARCH] * 4
-    assert [b for _, b, _ in web.calls] == [
+    layer = f"{KY.POINT_LAYER.url}/query"
+    assert [u for u, _, _ in web.calls] == [KY.SEARCH] * 4 + [layer] * 2
+    assert [b for _, b, _ in web.calls[:4]] == [
         {"AgencyId": None, "LastIssuedDays": None, "ActivityType": t, "AgencyName": None, "County": None,
          "Municipality": None, "Program": None} for t in (NEW, RENEWAL, MOD, CONSTRUCTION)]
-    assert not any(form for _, _, form in web.calls)
+    assert not any(form for _, _, form in web.calls[:4]) and all(form for _, _, form in web.calls[4:])
     r = e["last_run"]
-    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (18, 18, 10, 4)
+    assert (r["rows_read"], r["stated_count"], r["count"], r["requests"]) == (18, 18, 10, 6)
     assert "Example" not in base.log_line(e)
 
 
@@ -434,7 +506,7 @@ def test_kentucky_ids_and_records_are_independent_of_row_order():
     assert a == b
 
 
-def test_kentucky_has_no_point_and_is_listed_not_mapped():
+def test_kentuckys_list_itself_gives_no_point():
     recs, _, notes, _ = ky()
     for r in recs.values():
         assert (r["lat"], r["lon"], r["point_basis"]) == (None, None, "none")
@@ -545,9 +617,261 @@ def test_mississippi_asks_for_epas_facility_point_and_its_source_file_says_so():
     reg = registry("ms-mdeq-afo")
     assert reg["points_from_epa"] is True
     assert "The list gives no location" in reg["description"]
-    assert ("The point shown, where there is one, is the facility location in EPA's permit file for the same permit "
-            "number.") in reg["description"]
+    assert ("Where that layer gives none, the point shown is the facility location in EPA's permit file for the same "
+            "permit number.") in reg["description"]
     text = (ROOT / "data" / "sources" / "ms-mdeq-afo.yaml").read_text()
     assert "points_from_epa: true asks" in text and "No point is taken from another source" not in text
-    # the reader itself still keeps no point: only the export gives EPA's
+    # the list itself gives no point: the reader's point is the department's layer's, and EPA's comes second
     assert all(r["lat"] is None and r["point_basis"] == "none" for r in ms()[0].values())
+
+
+# ------------------------------------------------------------------ the agencies' own points
+
+def saved(state: Path, sid: str) -> dict:
+    return {r["source_key"]: r for r in json.loads((state / f"{sid}.json").read_text())["operations"]}
+
+
+def test_kentucky_asks_the_cabinets_layer_for_the_lists_ids_count_first_then_only_four_fields(tmp_path):
+    web = Service()
+    e = run(KY, web, tmp_path)
+    assert e["failure"] is None
+    count, rows = web.points.calls
+    ids = "9001,9002,9003,9004,9005,9006,9007,9008,9009,9010"
+    assert count == {"where": f"MASTER_AI_ID in ({ids})", "returnCountOnly": "true", "f": "json"}
+    assert rows == {"where": f"MASTER_AI_ID in ({ids})", "outFields": "MASTER_AI_ID,LATITUDE,LONGITUDE,COUNTY",
+                    "returnGeometry": "false", "f": "json"}
+    assert KY.POINT_LAYER.url == ("https://watermaps.ky.gov/arcgis/rest/services/WebMapServices/Agency_Interests/"
+                                  "MapServer/0")
+
+
+def test_mississippi_asks_the_departments_layer_for_the_lists_ids_with_only_four_fields(tmp_path):
+    web = Search()
+    assert run(MS, web, tmp_path)["failure"] is None
+    count, rows = web.points.calls
+    assert count["where"] == "master_ai_id in (31,1001,1002,2001,2002,2003,2004)"
+    assert rows["outFields"] == "master_ai_id,latitude,longitude,county_desc" and rows["returnGeometry"] == "false"
+    assert MS.POINT_LAYER.url == ("https://mgis19.mdeq.ms.gov/arcgis/rest/services/Hosted/Current_ENSITE_Data/"
+                                  "FeatureServer/0")
+
+
+def test_ids_are_asked_in_lists_of_at_most_900_joined_by_or():
+    w = AP.where(KY.POINT_LAYER, [str(i) for i in range(1901, 0, -1)])
+    parts = w.split(" OR ")
+    assert len(parts) == 3 and all(p.startswith("MASTER_AI_ID in (") for p in parts)
+    assert [len(p.split("(")[1].rstrip(")").split(",")) for p in parts] == [900, 900, 101]
+    assert parts[0].startswith("MASTER_AI_ID in (1,2,3,") and parts[2].endswith(",1901)")
+
+
+def test_kentucky_points_by_rule(tmp_path):
+    e = run(KY, Service(), tmp_path)
+    recs = saved(tmp_path, KY.SOURCE_ID)
+    pts = {k: (r["lat"], r["lon"]) for k, r in recs.items() if r["lat"] is not None}
+    assert pts == {"9001": (37.5, -85.5),          # one row, inside its county
+                   "9002": (38.003, -85.5),        # within 500 m of its county's outline
+                   "9006": (37.25, -85.25),        # two rows that agree
+                   "9009": (37.75, -85.75),        # the layer's county field differs: counted only
+                   "9010": (37.5, -84.5)}
+    for k, r in recs.items():
+        if k in pts:
+            assert (r["point_basis"], r["point_words"]) == ("not_stated", None)
+            assert "point_method_as_written" not in r and "point_outside_box" not in r
+        else:
+            assert (r["lat"], r["lon"], r["point_basis"]) == (None, None, "none")
+            assert "point_not_a_coordinate" not in r
+    assert e["last_run"]["notes"] == {
+        "operations with construction approvals only": 2,
+        AP.KEPT: 5, AP.NO_ROW: 1, AP.SEVERAL_ROWS: 1, AP.NOT_A_COORDINATE: 2,
+        AP.PREFIX + CO.OUTSIDE_COUNTY: 1, AP.COUNTY_DIFFERS: 1,
+        "operations without a point": 5}
+    line = base.log_line(e)
+    assert "37.5" not in line and "9001" not in line and "Example" not in line
+
+
+def test_mississippi_points_by_rule_and_the_records_without_one_keep_their_permits(tmp_path):
+    e = run(MS, Search(), tmp_path)
+    recs = saved(tmp_path, MS.SOURCE_ID)
+    assert {k: (r["lat"], r["lon"]) for k, r in recs.items() if r["lat"] is not None} == {
+        "31": (32.5, -89.5), "1001": (32.4, -89.4), "2001": (32.5, -88.5), "2003": (32.6, -88.6)}
+    assert {r["point_basis"] for r in recs.values() if r["lat"] is not None} == {"not_stated"}
+    assert recs["1002"]["lat"] is None and recs["2002"]["lat"] is None and recs["2004"]["lat"] is None
+    assert recs["1001"]["link_ids"] == {"ms_ai_id": "1001", "npdes_permit": "MSG220901"}
+    n = e["last_run"]["notes"]
+    assert (n[AP.KEPT], n[AP.NO_ROW], n[AP.NOT_A_COORDINATE], n[AP.PREFIX + CO.OUTSIDE_COUNTY]) == (4, 1, 1, 1)
+    assert AP.COUNTY_DIFFERS not in n and n["operations without a point"] == 3
+
+
+def test_every_record_with_the_layers_point_passes_the_shared_check(tmp_path):
+    for mod, web in ((KY, Service()), (MS, Search())):
+        assert run(mod, web, tmp_path)["failure"] is None
+        for r in saved(tmp_path, mod.SOURCE_ID).values():
+            check_operation(r)
+            assert list(r)[:len(KEYS)] == [k for k in KEYS if k in r][:len(KEYS)]
+
+
+@pytest.mark.parametrize("pair", [(0, -85.5), (37.5, 0), (None, None), (91.0, -85.5), (37.5, -181.0),
+                                  (float("nan"), -85.5), (True, -85.5), ("37.5", "-85.5")])
+def test_a_pair_that_is_no_coordinate_is_no_point(pair):
+    rec = ky()[0]["9001"]
+    out, tally = AP.give_points([rec], [{"id": "9001", "lat": pair[0], "lon": pair[1], "county": None}], "not_stated")
+    assert out[0]["lat"] is None and out[0]["point_basis"] == "none" and tally == {AP.NOT_A_COORDINATE: 1}
+
+
+@pytest.mark.parametrize("county,word", [
+    (None, CO.NO_COUNTY_NAMED), ("  ", CO.NO_COUNTY_NAMED), ("Nowhere", CO.COUNTY_NOT_FOUND),
+    ("Demo", CO.OUTSIDE_COUNTY)])
+def test_the_county_rule_gives_no_point_and_counts_its_word(county, word):
+    rec = dict(ky()[0]["9001"], county_as_written=county)
+    out, tally = AP.give_points([rec], [{"id": "9001", "lat": 37.5, "lon": -85.5, "county": None}], "not_stated")
+    assert out[0]["lat"] is None and tally == {AP.PREFIX + word: 1}
+
+
+def test_the_county_rule_matches_names_as_the_export_does():
+    for name in ("Sample", "SAMPLE COUNTY", "sample county"):
+        rec = dict(ky()[0]["9001"], county_as_written=name)
+        out, tally = AP.give_points([rec], [{"id": "9001", "lat": 37.999, "lon": -85.5, "county": None}], "x")
+        assert out[0]["lat"] == 37.999 and tally == {AP.KEPT: 1}, name
+
+
+def test_a_point_just_past_500_m_of_the_county_is_left_out():
+    rec = ky()[0]["9001"]
+    inside, _ = AP.give_points([rec], [{"id": "9001", "lat": 38.004, "lon": -85.5, "county": None}], "not_stated")
+    outside, tally = AP.give_points([rec], [{"id": "9001", "lat": 38.0046, "lon": -85.5, "county": None}],
+                                    "not_stated")
+    assert inside[0]["lat"] == 38.004 and outside[0]["lat"] is None
+    assert tally == {AP.PREFIX + CO.OUTSIDE_COUNTY: 1}
+
+
+def test_a_state_with_no_county_file_or_an_unusable_outline_gives_no_point(tmp_path, monkeypatch):
+    rec = ky()[0]["9001"]
+    row = [{"id": "9001", "lat": 37.5, "lon": -85.5, "county": None}]
+    monkeypatch.setattr(CO, "COUNTY_DIR", tmp_path)
+    assert AP.give_points([rec], row, "not_stated")[1] == {AP.PREFIX + CO.NO_COUNTY_FILE: 1}
+    doc = json.loads((FIX / "agency-counties" / "ky-counties.json").read_text())
+    doc["counties"][0]["geometry"]["coordinates"] = [[[-86, 37], [-85, 38], [-85, 37], [-86, 38], [-86, 37]]]
+    (tmp_path / "ky-counties.json").write_text(json.dumps(doc))      # a self-crossing ring
+    out, tally = AP.give_points([rec], row, "not_stated")
+    assert out[0]["lat"] is None and tally == {AP.PREFIX + CO.NO_USABLE_OUTLINE: 1}
+
+
+def test_the_reader_and_the_export_share_one_county_rule(monkeypatch):
+    from export import operations as OPS
+    calls = []
+    monkeypatch.setattr(CO, "county_miss", lambda *a, **k: calls.append((a, k)) or "x")
+    rec = dict(ky()[0]["9001"])
+    assert OPS.county_miss(rec, (37.5, -85.5), {}) == "x"
+    assert AP.give_points([rec], [{"id": "9001", "lat": 37.5, "lon": -85.5, "county": None}], "s")[1] == {
+        AP.PREFIX + "x": 1}
+    assert [a[:4] for a, _ in calls] == [("KY", "Sample", 37.5, -85.5)] * 2
+    assert calls[0][1]["outside"] == OPS.OUTSIDE_COUNTY and calls[0][1]["county_dir"] == OPS.COUNTY_DIR
+    assert (OPS.NO_COUNTY_FILE, OPS.COUNTY_NOT_FOUND, OPS.NO_COUNTY_NAMED, OPS.NO_USABLE_OUTLINE) == (
+        CO.NO_COUNTY_FILE, CO.COUNTY_NOT_FOUND, CO.NO_COUNTY_NAMED, CO.NO_USABLE_OUTLINE)
+
+
+@pytest.mark.parametrize("change,kind", [
+    (dict(count=12), "count_mismatch"),                               # the layer's count differs from its rows
+    (dict(cut=True), "count_mismatch"),                               # the answer says it was cut short
+    (dict(extra={"MASTER_AI_NAME": "Example Name"}), "columns"),      # a column not asked for
+    (dict(fields=[{"name": "MASTER_AI_ID", "type": "esriFieldTypeString"}]), "columns"),
+    (dict(error=True), "refused"),
+])
+def test_a_fault_of_the_layer_fails_the_read_and_keeps_the_last_good(tmp_path, change, kind):
+    assert run(KY, Service(), tmp_path)["failure"] is None
+    e = run(KY, Service(points=Points(KY.POINT_LAYER, KY_POINTS, **change)), tmp_path, LATER)
+    assert e["failure"]["kind"] == kind and e["last_run"]["outcome"] == "failed"
+    assert e["last_good"]["read_at"] == AT
+
+
+def test_a_row_of_an_id_not_asked_for_fails_the_read(tmp_path):
+    class Other(Points):
+        def __call__(self, url, **kw):
+            r = super().__call__(url, **kw)
+            if kw["data"].get("returnCountOnly") != "true":
+                d = json.loads(r.content)
+                d["features"][0]["attributes"]["MASTER_AI_ID"] = 99999
+                r._content = json.dumps(d).encode()
+            return r
+    e = run(KY, Service(points=Other(KY.POINT_LAYER, KY_POINTS)), tmp_path)
+    assert e["failure"]["kind"] == "malformed"
+
+
+def test_mississippis_double_ids_are_read_as_whole_numbers():
+    assert AP._id(2324.0) == "2324" and AP._id(2324) == "2324"
+    assert AP._id(2324.5) is None and AP._id(0) is None and AP._id("2324") is None and AP._id(True) is None
+
+
+def test_versions_raised_and_an_older_saved_read_stays_exportable():
+    from export import operations as OPS
+    assert (KY.VERSION, MS.VERSION) == (3, 3)
+    for sid in (KY.SOURCE_ID, MS.SOURCE_ID):
+        assert not OPS.saved_too_old(sid, {"version": 2})
+
+
+def test_the_repositorys_kentucky_county_file():
+    doc = json.loads((ROOT / "data" / "reference" / "ky-counties.json").read_text())
+    assert doc["state"] == "KY" and len(doc["counties"]) == 120
+    assert all(c["geoid"].startswith("21") and len(c["geoid"]) == 5 for c in doc["counties"])
+    assert len({c["geoid"] for c in doc["counties"]}) == 120
+    assert doc["source"]["url"].endswith("where=STATE%3D%2721%27&outFields=NAME,GEOID,BASENAME&returnGeometry=true"
+                                         "&maxAllowableOffset=0.001&outSR=4326&f=geojson")
+
+
+def test_source_files_say_where_the_point_comes_from_and_what_the_layer_says_of_it():
+    ky_reg, ms_reg = registry(KY.SOURCE_ID), registry(MS.SOURCE_ID)
+    ky_text = (ROOT / "data" / "sources" / "ky-eec-kndop.yaml").read_text()
+    ms_text = (ROOT / "data" / "sources" / "ms-mdeq-afo.yaml").read_text()
+    assert "Agency Interests" in ky_reg["description"] and "county the list names" in ky_reg["description"]
+    assert '"Location of active agency interests in Tempo with a lat/long.' in ky_text
+    assert KY.POINT_LAYER.url in ky_text and MS.POINT_LAYER.url in ms_text
+    assert "does not say what" in ms_reg["description"] and "county the list names" in ms_reg["description"]
+    # EPA's point stays the second choice, and the source file says which comes first
+    assert ms_reg["points_from_epa"] is True and "comes first" in ms_text
+    assert ms_reg["note"].startswith("The department's search lists active permits and coverages;")
+    for text in (ky_text, ms_text):
+        assert "No point is taken from another source" not in text
+
+
+class Missing(Points):
+    """The layer's rows with one attribute key left out of some rows (all when keys is None), the count and the field
+    list unchanged."""
+
+    def __init__(self, layer, rows, drop, keys=None):
+        super().__init__(layer, rows)
+        self.drop, self.keys = drop, keys
+
+    def __call__(self, url, **kw):
+        r = super().__call__(url, **kw)
+        if kw["data"].get("returnCountOnly") != "true":
+            d = json.loads(r.content)
+            for f in d["features"]:
+                a = f["attributes"]
+                if self.keys is None or a[self.layer.id_field] in self.keys:
+                    a.pop(self.drop)
+            r._content = json.dumps(d).encode()
+        return r
+
+
+@pytest.mark.parametrize("mod,web,layer,rows,drop,one", [
+    (KY, Service, KY.POINT_LAYER, KY_POINTS, "LATITUDE", 9001),
+    (MS, Search, MS.POINT_LAYER, MS_POINTS, "latitude", 31.0),
+])
+@pytest.mark.parametrize("which", ["one", "every"])
+def test_a_row_lacking_a_field_asked_for_fails_the_read_and_keeps_the_last_good(tmp_path, mod, web, layer, rows,
+                                                                                drop, one, which):
+    first = run(mod, web(), tmp_path)
+    assert first["failure"] is None
+    kept = saved(tmp_path, mod.SOURCE_ID)
+    e = run(mod, web(points=Missing(layer, rows, drop, [one] if which == "one" else None)), tmp_path, LATER)
+    assert e["failure"]["kind"] == "malformed" and e["last_run"]["outcome"] == "failed"
+    assert e["last_good"]["read_at"] == AT and saved(tmp_path, mod.SOURCE_ID) == kept
+
+
+@pytest.mark.parametrize("mod,web,layer,rows,lat,one", [
+    (KY, Service, KY.POINT_LAYER, KY_POINTS, "LATITUDE", 9001),
+    (MS, Search, MS.POINT_LAYER, MS_POINTS, "latitude", 31.0),
+])
+def test_an_explicit_null_latitude_is_accepted_as_no_coordinate_and_counted(tmp_path, mod, web, layer, rows, lat, one):
+    base_n = run(mod, web(), tmp_path / "a")["last_run"]["notes"].get(AP.NOT_A_COORDINATE, 0)
+    nulled = [dict(a, **{lat: None}) if a[layer.id_field] == one else a for a in rows]
+    e = run(mod, web(points=Points(layer, nulled)), tmp_path / "b")
+    assert e["failure"] is None and e["last_run"]["notes"][AP.NOT_A_COORDINATE] == base_n + 1
+    assert saved(tmp_path / "b", mod.SOURCE_ID)[str(int(one))]["lat"] is None

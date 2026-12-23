@@ -11,7 +11,15 @@ Source (registry ky-eec-kndop; public, no sign-in, no token, no bot check met on
   Agency Interest Id, Agency Interest Name, Municipality, County, Program, Activity Type, Issued Date, Milestone,
   Milestone Date.
 
-A run: four POSTs (4 requests; about 0.9 MB on 2026-12-22: 374, 1,626, 6 and 306 approvals). The POSTs go through the
+POINTS, the cabinet's own map service of agency interests: the Department for Environmental Protection's "Agency
+  Interests" layer (POINT_LAYER), which describes itself as "Location of active agency interests in Tempo with a
+  lat/long. Active means no agency interest end date." (the layer's description, read 2026-12-23; Tempo is the
+  cabinet's permit system). Its MASTER_AI_ID is the list's Agency Interest Id. After the list is read, the layer is
+  asked for the records' ids (operations/agency_points.py: lists of at most 900 ids joined by OR, one POST for the
+  layer's own count and one for the rows, only MASTER_AI_ID, LATITUDE, LONGITUDE and COUNTY asked for and kept).
+
+A run: four POSTs of the search and two of the layer (6 requests; about 0.9 MB on 2026-12-22: 374, 1,626, 6 and 306
+approvals). The POSTs go through the
 pipeline's shared transport like every GET (common.http_get): a POST is sent once, directly, and never retried through
 a proxy (http_fallback retries a GET only). The service gives no data date, so it is read whole each run.
 
@@ -47,8 +55,13 @@ Record (operations/schema.py)
               agency interest.
   town        "Municipality" as written: the page names the column Municipality and gives no street address.
   county      "County" as written.
-  point       none: the service gives no coordinates (point_basis none; listed, not mapped). No point is joined from
-              another source and none is made here.
+  point       the search gives no coordinates; the point is the layer's LATITUDE and LONGITUDE for the id
+              (agency_points.give_points): kept only for an id with one row (or rows that agree), a pair that is a
+              coordinate, and a point inside the county the list names or within 500 m of its outline
+              (data/reference/ky-counties.json, operations/counties.py); else no point (point_basis none), counted.
+              point_basis not_stated: the layer calls its point the "location" of the agency interest and does not
+              say what the latitude and longitude mark (a building, an entrance, an address match). The layer gives
+              no method field: point_method_as_written null; point_words null. None is made here.
   permits     one entry an approval, sorted by Issued Date: "Activity Type" as kind_as_written (the approval's own
               kind), "Milestone" as status_as_written, and dates_as_written {"Issued Date", "Milestone Date"} as
               YYYY-MM-DD (the service writes "YYYY-MM-DDT00:00:00"). The list has no permit number column.
@@ -79,15 +92,19 @@ import re
 
 import requests
 
+from operations.agency_points import NO_POINT, Layer, with_points
 from operations.base import (CONTACT_NOTE, ReadError, ReadResult, UnknownWord, blank_contact_groups, check_columns,
                              fetch)
 from operations.schema import as_written, operation
 
 SOURCE_ID = "ky-eec-kndop"
 STATE = "KY"
-VERSION = 2
+VERSION = 3                 # 3: the point from the cabinet's Agency Interests layer (POINT_LAYER)
 SEARCH = "https://dep.gateway.ky.gov/eSearch.WebApi/api/IssuedApprovals/Search"
 AI_URL = "https://dep.gateway.ky.gov/eSearch/agencydetails?agencyid={}"
+POINT_LAYER = Layer(url="https://watermaps.ky.gov/arcgis/rest/services/WebMapServices/Agency_Interests/MapServer/0",
+                    id_field="MASTER_AI_ID", lat_field="LATITUDE", lon_field="LONGITUDE", county_field="COUNTY")
+POINT_BASIS = "not_stated"      # the layer: "Location of active agency interests"; what the pair marks is not stated
 KNDOP = ("KNDOP Agriculture New", "KNDOP Agriculture Renewal", "KNDOP Agriculture Mod")
 CONSTRUCTION = "Agriculture Construction"
 TYPES = (*KNDOP, CONSTRUCTION)
@@ -245,7 +262,7 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
     notes = {CONTACT_NOTE: blanked,
              "approvals repeated word for word": folded,
              "operations with construction approvals only": sum(1 for r in out if r["status_as_written"] is None),
-             "operations without a point": len(out)}
+             NO_POINT: len(out)}
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld
 
 
@@ -268,5 +285,6 @@ def read(ctx, probed: dict) -> ReadResult:
     for t in TYPES:
         rows += answer_rows(post(ctx, SEARCH, {**BODY, "ActivityType": t}), t)
     records, dropped, notes, withheld = build(rows, ctx.read_at)
+    records, notes = with_points(ctx, POINT_LAYER, POINT_BASIS, records, notes)
     return ReadResult(records=records, stated_count=len(rows), rows_read=len(rows), dropped=dropped, notes=notes,
                       withheld=withheld)
