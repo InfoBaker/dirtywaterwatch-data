@@ -34,10 +34,22 @@ Requests (each counted in meta.requests; one at a time, PAUSE_S between two; a r
   its Actions or its Attachments, or holds an Actions entry with no text. An open complaint's copy shows no Actions
   and no Attachments, and reads with none.
   Cost: the first run 27 list requests (2000 to 2026, 29 to 57 KB each, about 1.1 MB) and 215 complaint pages (about
-  25 to 60 KB each, about 9 MB): 242 requests, about 10 MB, about eight minutes at the one-second pause and a second
-  an answer, inside one run's limit; a later run 2 list requests and the pages of new or changed complaints (most runs
-  2 requests; about a complaint a week in 2026). The refresh's own cap for this feed is RUN_WALL_S and a minute
-  (Makefile, FEED_CAP_ingest_ga_epd_cts_animal_operations).
+  25 to 60 KB each, about 9 MB): 242 reads, about 10 MB; a later run 2 list requests and the pages of new or changed
+  complaints (most runs 2 requests; about a complaint a week in 2026). The refresh's own cap for this feed is
+  RUN_WALL_S and a minute (Makefile, FEED_CAP_ingest_ga_epd_cts_animal_operations). GitHub's runner gets no direct
+  connection to the host (refresh 51370710637, runner probe 51353044911), and most of Webshare's data-centre proxies
+  cannot reach it either (on 2026-12-23 six of nine tries from this project's measuring machine failed, the proxy
+  answering the CONNECT request with an error after 91 s; the ISP tier read eleven of eleven). There each read costs
+  two requests and about 17 s: a direct try that ends at the connect timeout (TIMEOUT, 10 s), the transport's
+  two-second pause, a proxied read of 3 to 6 s and the one-second pause; so the first run's 242 reads take about 70
+  minutes, over three runs. A data-centre proxy that does not connect is left out for the rest of the run.
+  A run stops reading after STOP_AFTER (3) reads in a row fail at the transport (no connection on any route, a
+  timeout, a bot check, an error status), with the transport's words in its line and first in meta.errors and the
+  feed's error; what is left is read at the next run, and the saved complaints stay as they are. A read that is
+  answered with a page clears the count, whether or not the page can be read. A run whose every read fails therefore
+  ends after three reads: about 9 requests and under two minutes when no proxy connects (the first read tries three
+  proxies of each tier, which the transport then leaves out for the run), 6 requests and under three minutes when
+  each proxied request goes unanswered after it is sent.
 
 Failed reads (the saved complaints stay; meta.errors, state years.<y>.last_failure; the feed's health is false)
   A failed year folds nothing of that year: no complaint is added, changed or marked no longer listed. A year read
@@ -125,10 +137,16 @@ PAGE_SIZE = 25               # rows a list page shows
 MAX_BYTES = 2_000_000        # an answer held to this while it is received (pages of 40 to 70 KB)
 SHORT_SHARE = 0.9
 PAUSE_S = 1.0                # between two requests to the host
+# (connect, read) seconds for each request, direct or through a proxy. Through Webshare's ISP and data-centre proxies
+# from this project's measuring machine on 2026-12-23, the proxy answered the CONNECT request in 0.6 to 1.0 s, the TLS
+# handshake took 0.6 to 3.0 s and the status line came 1.1 to 1.4 s after the request. The runner gets no direct
+# connection to the host, so every request pays the connect timeout once before the proxies.
+TIMEOUT = (10, 30)
 REREAD_H = 24                # a complaint the list shows open is read again after this many hours
 MAX_READ_FAILURES = 5
 SLOW_RETRY_H = 7 * 24
 RUN_WALL_S = 25 * 60         # a run stops reading after this long; what is left is read at the next run
+STOP_AFTER = 3               # reads in a row that fail at the transport stop the run; the rest waits for the next run
 HEADERS = {**BROWSER_HEADERS, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"}
 LIST_HEAD = ["ID", "Date Received", "Status", "Source & Location", "Staff/Office Assigned", "Area(s) of Concern"]
 ROW_KEYS = ("received", "status", "source", "items", "staff", "office", "concerns")
@@ -735,7 +753,7 @@ def get_page(url: str, counter, get=None) -> str:
     failed read."""
     time.sleep(PAUSE_S)
     _take(counter)
-    r = http_get(url, get=get or requests.get, source_id=SOURCE_ID, headers=HEADERS, timeout=(20, 120),
+    r = http_get(url, get=get or requests.get, source_id=SOURCE_ID, headers=HEADERS, timeout=TIMEOUT,
                  stream=True, allow_redirects=False, request_budget=counter)
     try:
         if r.is_redirect:
@@ -801,28 +819,46 @@ def main(argv=None, get=None) -> int:
 
     years = sorted({int(k.split(":")[0]) for k in list_files}, reverse=True) if offline else years_to_read(state, at)
     added, listed = 0, {}
+    in_a_row: list[str] = []          # the reads in a row that failed at the transport, in its own words
+    stopped: str | None = None
+
+    def no_answer(e: Exception) -> None:
+        """Count a read that failed at the transport (a connection failure, a timeout, a bot check or an error status:
+        all OSError); a page that was answered but cannot be folded (ReadError) clears the count. STOP_AFTER of them
+        in a row stop the run's reading."""
+        nonlocal stopped
+        if not isinstance(e, OSError):
+            in_a_row.clear()
+            return
+        in_a_row.append(error_text(e))
+        if len(in_a_row) >= STOP_AFTER and stopped is None:
+            stopped = in_a_row[-1]
+
     for y in years:
-        if not offline and time.monotonic() - t0 > RUN_WALL_S:
+        if stopped or (not offline and time.monotonic() - t0 > RUN_WALL_S):
             queued.append(f"list {y}")
             continue
         try:
             read = read_year(y, fetch, lambda: not offline and time.monotonic() - t0 > RUN_WALL_S)
+            in_a_row.clear()
             added += fold_year(state, y, read, at)
             listed[str(y)] = read["total"]
         except RunLimit:
             queued.append(f"list {y}")
         except (requests.RequestException, ValueError, OSError) as e:
+            no_answer(e)
             errors.append(f"list {y}: {error_text(e)}")
             state.setdefault("years", {}).setdefault(str(y), {})["last_failure"] = {"at": at, "reason": error_text(e)}
     todo = [c for c in page_files if c in (state.get("complaints") or {})] if offline else to_read(state, at)
     read_n, saved_pages, failed = 0, [], 0
     for cid in todo:
-        if not offline and time.monotonic() - t0 > RUN_WALL_S:
+        if stopped or (not offline and time.monotonic() - t0 > RUN_WALL_S):
             queued += [f"complaint {x}" for x in todo[todo.index(cid):]]
             break
         c = state["complaints"][cid]
         try:
             page = page_files[cid] if offline else get_page(DETAIL_URL.format(cid=cid), counter, get)
+            in_a_row.clear()
             fields = parse_complaint(page)
             if fields["complaint_id"] != cid:
                 raise ReadError("the page is another complaint's")
@@ -836,10 +872,14 @@ def main(argv=None, get=None) -> int:
             if not offline:
                 write_json(state_path, state)         # a run stopped from outside keeps every page it read
         except (requests.RequestException, ValueError, OSError) as e:
+            no_answer(e)
             c["failures"] = int(c.get("failures") or 0) + 1
             c["failed_at"] = at
             failed += 1
             errors.append(f"complaint {cid}: {error_text(e)}")
+    if stopped:       # first, so meta.errors and the feed's error (the first few errors) always carry it
+        errors.insert(0, f"stopped after {STOP_AFTER} reads in a row failed ({stopped}); {len(queued)} reads left "
+                         "for the next run")
     for cid, c in sorted((state.get("complaints") or {}).items()):
         if c.get("failures") and not any(e.startswith(f"complaint {cid}:") for e in errors):
             errors.append(f"complaint {cid}: an earlier read failed and it has not been read again yet")
@@ -873,7 +913,8 @@ def main(argv=None, get=None) -> int:
     else:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
     print(f"{SOURCE_ID}: {len(listed)} of {len(years)} years listed, {added} new; {read_n} pages read, {failed} "
-          f"failed; {len(recs)} records ({kinds.count('agency_record')} agency records); {counter.made} requests")
+          f"failed; {len(recs)} records ({kinds.count('agency_record')} agency records); {counter.made} requests"
+          + (f"; stopped after {STOP_AFTER} reads in a row failed: {stopped}" if stopped else ""))
     return 0 if comps else 1
 
 

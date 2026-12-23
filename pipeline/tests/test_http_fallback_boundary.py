@@ -503,6 +503,8 @@ def test_final_connect_failure(http, monkeypatch, failure):
 
 @pytest.mark.parametrize('failure,terminal', [
     (ssl.SSLError('synthetic handshake failure'), False),
+    # a handshake that stalls: urllib3 reports a read timeout, but nothing was sent; a connect timeout
+    (TimeoutError('synthetic handshake stall'), False),
     (ssl.SSLCertVerificationError('certificate has expired'), True),
     (ssl.SSLCertVerificationError('untrusted issuer'), True),
     (CertificateError('hostname mismatch'), True),
@@ -527,6 +529,124 @@ def test_final_tls_handshake(http, monkeypatch, failure, terminal):
     assert not wire.sent
     handshake.assert_called_once()
     assert fallback.call_count == (0 if terminal else 1)
+
+
+# ------------------------------------------------------------------ a stall before or after the request is sent
+# Local servers on 127.0.0.1 only. urllib3 reports a socket timeout after the TCP connect as a read timeout, also while
+# a proxy has not answered the CONNECT request or the TLS handshake has not finished: such a stall comes at the connect
+# timeout, before the request is sent, and is a connection-phase failure. A stall after the request is sent stays
+# final.
+
+CONNECT_S, READ_S = 1.0, 2.0
+STALLS = {
+    # phase: (through a proxy, the scheme, the request reaches the server, a connection-phase failure)
+    'proxy never answers the CONNECT request': (True, 'https', False, True),
+    'TLS handshake unanswered through the tunnel': (True, 'https', False, True),
+    'TLS handshake unanswered': (False, 'https', False, True),
+    'request unanswered through the tunnel': (True, 'https', True, False),
+    'https request unanswered': (False, 'https', True, False),
+    'http request unanswered': (False, 'http', True, False),
+    'http request unanswered through a proxy': (True, 'http', True, False),
+}
+
+
+@pytest.fixture(scope='module')
+def tls_pair(tmp_path_factory):
+    """A throwaway certificate and key for agency.example.gov and 127.0.0.1 (the client does not verify it)."""
+    import datetime
+    import ipaddress
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'agency.example.gov')])
+    now = datetime.datetime.now(datetime.UTC)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName('agency.example.gov'),
+                                                        x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]),
+                           critical=False)
+            .sign(key, hashes.SHA256()))
+    folder = tmp_path_factory.mktemp('stall-tls')
+    (folder / 'cert.pem').write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    (folder / 'key.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                       serialization.NoEncryption()))
+    return str(folder / 'cert.pem'), str(folder / 'key.pem')
+
+
+def stalled(phase, tls_pair):
+    """The exception Requests raises for one stall, with what the local server received."""
+    import socket
+    import threading
+    import warnings
+    proxied, scheme, sent, _ = STALLS[phase]
+    listener = socket.socket()
+    listener.bind(('127.0.0.1', 0))
+    listener.listen(4)
+    listener.settimeout(5)
+    port, held, seen = listener.getsockname()[1], [], []
+
+    def serve():
+        try:
+            conn, _ = listener.accept()
+        except OSError:
+            return
+        held.append(conn)
+        conn.settimeout(5)
+        try:
+            if scheme == 'http':
+                seen.append(conn.recv(4096).split(b'\r\n', 1)[0])        # the request line, then no answer
+                return
+            if proxied:
+                seen.append(conn.recv(4096).split(b'\r\n', 1)[0])        # the CONNECT line
+                conn.sendall(b'HTTP/1.1 200 Connection established\r\n\r\n')
+                if phase == 'TLS handshake unanswered through the tunnel':
+                    return
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(*tls_pair)
+            wrapped = context.wrap_socket(conn, server_side=True)
+            held.append(wrapped)
+            seen.append(wrapped.recv(4096).split(b'\r\n', 1)[0])          # the request line, then no answer
+        except OSError:
+            pass
+
+    # a proxy that never answers and a handshake never answered need no server: the connection waits in the
+    # listener's backlog and what the client sends stays unread
+    silent = phase in ('proxy never answers the CONNECT request', 'TLS handshake unanswered')
+    worker = None if silent else threading.Thread(target=serve, daemon=True)
+    if worker:
+        worker.start()
+    host = 'agency.example.gov' if proxied else f'127.0.0.1:{port}'
+    try:
+        with requests.Session() as session, warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            session.trust_env = False
+            try:
+                session.get(f'{scheme}://{host}/report', timeout=(CONNECT_S, READ_S), verify=False,
+                            proxies={scheme: f'http://127.0.0.1:{port}'} if proxied else None)
+            except requests.RequestException as error:
+                return error, seen
+        raise AssertionError('the stalled server answered')
+    finally:
+        if worker:
+            worker.join(READ_S + 5)
+        for conn in held:
+            conn.close()
+        listener.close()
+
+
+@pytest.mark.parametrize('phase', list(STALLS))
+def test_a_stall_before_the_request_is_sent_is_a_connect_timeout_and_one_after_stays_final(http, tls_pair, phase):
+    h, _ = http
+    proxied, scheme, sent, connecting = STALLS[phase]
+    error, seen = stalled(phase, tls_pair)
+    assert isinstance(error, requests.ReadTimeout)              # urllib3's word for every one of them
+    assert bool(seen and seen[-1].startswith(b'GET ')) is sent
+    assert h._retry_error(error) is connecting
+    assert h._connection_failure(error, []) is connecting
+    assert h._error_outcome(error, []) == ('no connection (timeout)' if connecting else 'read timeout')
 
 
 PLAIN_403 = (b'<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n'
@@ -628,3 +748,68 @@ def test_plain_403_after_a_direct_redirect_is_retried_from_the_cited_address(htt
         got = common.http_get(URL, get=session.get)
     assert got.status_code == 200 and got.content == b'moved report' and len(got.history) == 1
     assert len(adapter.calls) == 4
+
+
+def test_a_read_timeout_after_the_request_was_sent_stays_final_while_handling_a_connect_stall(http, tls_pair):
+    # only a read timeout's own cause decides: a connect stall elsewhere in its chain excuses nothing
+    h, _ = http
+    first, _ = stalled('proxy never answers the CONNECT request', tls_pair)
+    try:
+        raise first
+    except requests.ReadTimeout:
+        after, seen = stalled('request unanswered through the tunnel', tls_pair)
+    assert seen and seen[-1].startswith(b'GET ')                    # the request was sent
+    assert any(e is first for e in h._error_chain(after))             # the connect stall is in its chain
+    assert h._retry_error(after) is False and h._connection_failure(after, []) is False
+    assert h._error_outcome(after, []) == 'read timeout'
+    assert h._retry_error(first) is True
+
+
+# ------------------------------------------------------------------ a proxied request's connect wait
+
+@pytest.mark.parametrize('given,proxied', [
+    (120, (20, 120)),            # one timeout for both: the connect part is capped, the read part is the caller's
+    ((60, 30), (20, 30)),
+    ((5, 30), (5, 30)),          # within the cap: the caller's own
+    (17, 17),
+    (None, (20, None)),          # none given: a connect limit, and no read limit as before
+])
+def test_a_proxied_request_waits_at_most_twenty_seconds_to_connect(http, given, proxied):
+    h, _ = http
+    assert h.PROXY_CONNECT_S == 20
+    get = getter(requests.ConnectTimeout(), requests.ConnectTimeout(), response())
+    kwargs = {} if given is None else {'timeout': given}
+    assert common.http_get(URL, get=get, **kwargs).status_code == 200
+    assert get.call_args_list[0].kwargs.get('timeout') == given              # the direct read keeps the caller's
+    assert [c.kwargs['timeout'] for c in get.call_args_list[1:]] == [proxied, proxied]
+
+
+def test_a_stalled_proxy_costs_the_capped_connect_wait_not_the_callers_timeout(http, monkeypatch):
+    # real stalls: two local proxies that never answer the CONNECT request, a caller timeout of 120 s
+    import socket
+    import time
+    h, state = http
+    monkeypatch.setattr(h, 'PROXY_CONNECT_S', CONNECT_S)
+    listeners = []
+    for _ in range(3):
+        sock = socket.socket()
+        sock.bind(('127.0.0.1', 0))
+        sock.listen(4)
+        listeners.append(sock)
+    closed = listeners.pop()                  # a port that refuses: the direct read fails at once
+    port = closed.getsockname()[1]
+    closed.close()
+    state.proxies = {tier: f'http://synthetic-user:synthetic-pass@127.0.0.1:{sock.getsockname()[1]}'
+                     for tier, sock in zip(('proxy-datacenter', 'proxy-isp'), listeners)}
+    state.spares = {}
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            started = time.monotonic()
+            with pytest.raises(h.ProxyFetchError, match='timeout at 127.0.0.1'):
+                common.http_get(f'https://127.0.0.1:{port}/report', get=session.get, timeout=120)
+            assert time.monotonic() - started < 10                    # two stalls of 1 s, not two of 120 s
+        assert state.unreachable('127.0.0.1') == {'proxy-datacenter': [0], 'proxy-isp': [0]}
+    finally:
+        for sock in listeners:
+            sock.close()

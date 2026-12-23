@@ -15,7 +15,12 @@ whose body holds the proxy's credentials is refused rather than rewritten. Log l
 
 Within a tier, a connection-phase failure (no connection, a tunnel the proxy could not open, a connect timeout) tries
 another proxy of the same tier, three tries in all (2026-12-06; the ISP tier read www.tn.gov from the Mac on its third
-try on 2026-11-30); a tier's HTTP answer and a bot check are never retried. Each host's first engagement in a run
+try on 2026-11-30); a tier's HTTP answer and a bot check are never retried. A proxy that does not answer the CONNECT
+request within the connect timeout, and a TLS handshake that stalls, are connect timeouts too, although urllib3
+reports them as read timeouts (_stalled_connecting; refresh 51370710637: cts.gaepd.org's data-centre proxy stalled at
+20 s on every request and the ISP tier was never tried); a read timeout after the request was sent ends the tries,
+directly or through a proxy. A proxied request waits at most PROXY_CONNECT_S (20 s) to connect, whatever the caller's
+timeout, so a host whose proxies stall costs at most that per proxy tried (_proxy_timeout). Each host's first engagement in a run
 prints one line (_Trace): host, tier names, status codes and error kinds, never an address, path, header or body.
 A request that needs a session cookie a proxy never carries gets a barrier note saying so (_session_note).
 After a failed direct connection, threads of one process take the host's fallback one at a time (_host_lock; a
@@ -96,6 +101,10 @@ TRIES = 3            # proxies of one tier tried after connection-phase failures
 # 2026-12-06 www.tn.gov failed TLS through about half of the residential exits tried (the others read it).
 RES_TRIES = 5
 CANDIDATES = 25      # valid proxies of a plan read at discovery, from which TRIES are drawn
+# The longest a proxied request waits to connect (the TCP connect, the proxy's answer to the CONNECT request, the TLS
+# handshake), whatever the caller's timeout: through Webshare's proxies each took at most 3 s (cts.gaepd.org,
+# 2026-12-23). Callers that pass one timeout of 90 to 300 s would otherwise wait that long for each proxy that stalls.
+PROXY_CONNECT_S = 20
 MAX_HOSTS = 5000     # hosts a run gives a line or remembers as unreachable; beyond, the run goes on without either
 UNREACHABLE = 'no proxy connects, not retried again this run'
 DEFAULT_LIMIT = 300_000_000
@@ -303,20 +312,49 @@ def _error_chain(error):
                      getattr(e, 'original_error', None)))
 
 
+def _in_connect(e):
+    """The exception was raised inside urllib3's HTTPS connection establishment: the TCP connect, a proxy's answer to
+    the CONNECT request, or the TLS handshake. Nothing has been sent to the source yet."""
+    tb = e.__traceback__
+    while tb is not None:
+        if tb.tb_frame.f_code is HTTPSConnection.connect.__code__:
+            return True
+        tb = tb.tb_next
+    return False
+
+
+def _stalled_connecting(e):
+    """A read timeout whose own cause is a socket timeout raised during connection establishment. urllib3 reports such
+    a timeout as a read timeout (ReadTimeoutError "Read timed out. (read timeout=<the connect timeout>)", raised from
+    the socket timeout) when it comes after the TCP connect: a proxy that does not answer the CONNECT request, or a TLS
+    handshake that stalls (directly or through the tunnel). It comes at the connect timeout, before any request
+    reaches the source, so it is a connection-phase failure. Requests' ReadTimeout carries urllib3's as its argument.
+    Only the read timeout's own cause counts: a read timeout after the request was sent stays one, even when another
+    exception in its chain (one it was raised while handling) stalled in connect."""
+    if isinstance(e, requests.ReadTimeout):
+        return any(isinstance(a, ReadTimeoutError) and _stalled_connecting(a) for a in e.args)
+    return (isinstance(e, ReadTimeoutError) and isinstance(e.__cause__, TimeoutError)
+            and _in_connect(e.__cause__))
+
+
 def _retry_error(error):
     """Require evidence of connection establishment; missing a Response proves nothing.
 
     Requests/urllib3 identify TCP setup failures by type. TLS errors can also arise after sending,
     so only a traceback through HTTPS connection establishment proves a retryable handshake failure.
-    Opaque/custom getter errors fail closed. Certificate verification and read timeouts are terminal.
+    Opaque/custom getter errors fail closed. Certificate verification and read timeouts are terminal, except a
+    timeout urllib3 calls a read timeout whose own cause was raised while the connection was being established
+    (_stalled_connecting: the proxy's CONNECT answer or the TLS handshake), which is a connect timeout. Every read
+    timeout in the chain must be one of those.
     """
     errors = list(_error_chain(error))
     if (_kind(error) not in {'timeout', 'reset', 'refused', 'dns', 'unreachable', 'tls'}
             or any(getattr(e, 'response', None) is not None for e in errors)):
         return False
     for e in errors:
-        if isinstance(e, (ssl.SSLCertVerificationError, ssl.CertificateError, CertificateError,
-                          requests.ReadTimeout, ReadTimeoutError)):
+        if isinstance(e, (ssl.SSLCertVerificationError, ssl.CertificateError, CertificateError)):
+            return False
+        if isinstance(e, (requests.ReadTimeout, ReadTimeoutError)) and not _stalled_connecting(e):
             return False
         if isinstance(e, socket.gaierror) and e.errno in {socket.EAI_NONAME, getattr(socket, 'EAI_NODATA', None)}:
             return False
@@ -324,13 +362,8 @@ def _retry_error(error):
                      r'name or service not known|nodename nor servname|no such host', str(e), re.I):
             return False
     for e in errors:
-        if isinstance(e, (requests.ConnectTimeout, ConnectTimeoutError, socket.gaierror)):
+        if isinstance(e, (requests.ConnectTimeout, ConnectTimeoutError, socket.gaierror)) or _in_connect(e):
             return True
-        tb = e.__traceback__
-        while tb is not None:
-            if tb.tb_frame.f_code is HTTPSConnection.connect.__code__:
-                return True
-            tb = tb.tb_next
     return False
 
 
@@ -1433,15 +1466,33 @@ def _session_proxy_get(session, url, kwargs, address, shared, host, values, rece
     raise ProxyFetchError(f'redirects at {host}')
 
 
+def _proxy_timeout(timeout):
+    """The caller's timeout for a proxied request, with its connect part at most PROXY_CONNECT_S: a single timeout T
+    over it becomes (PROXY_CONNECT_S, T), a pair (C, R) with C over it (PROXY_CONNECT_S, R), and none (PROXY_CONNECT_S,
+    None), no read limit as the caller asked. A timeout within the limit, and a form this module does not know (a
+    urllib3 Timeout object), are the caller's own."""
+    if isinstance(timeout, (tuple, list)) and len(timeout) == 2:
+        connect, read = timeout
+    elif timeout is None or (isinstance(timeout, (int, float)) and not isinstance(timeout, bool)):
+        connect = read = timeout
+    else:
+        return timeout
+    if not isinstance(connect, bool) and isinstance(connect, (int, float)) and connect <= PROXY_CONNECT_S:
+        return timeout
+    return (PROXY_CONNECT_S, read)
+
+
 def _proxy_get(get, url, kwargs, address, shared, host, values, received, mark=True, marks=None, meter=None,
                jar=None):
-    """One proxied GET carrying only the public headers (_proxy_kwargs decides whether it may go at all); a source
-    that needs more refuses the proxy and the caller gets its direct answer. jar (the residential tier): the cookies
+    """One proxied GET carrying only the public headers (_proxy_kwargs decides whether it may go at all), its connect
+    wait at most PROXY_CONNECT_S (_proxy_timeout); a source that needs more refuses the proxy and the caller gets its
+    direct answer. jar (the residential tier): the cookies
     the host set in this read through the same exit; an https request carries them, and the cookies this attempt is
     given are added to it. The caller's own cookies never enter it."""
     kwargs = {k: v for k, v in kwargs.items() if k not in {'auth', 'cookies', 'data', 'json', 'files'}}
     if kwargs.get('headers') is not None:
         kwargs['headers'] = _public_headers(kwargs['headers'])
+    kwargs['timeout'] = _proxy_timeout(kwargs.get('timeout'))
     secrets = _secret_values(address)
     caller = getattr(get, '__self__', None)
     if isinstance(caller, _REQUESTS_SESSION) or get is _REQUESTS_GET:
