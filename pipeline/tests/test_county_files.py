@@ -2,7 +2,6 @@
 outlines (scripts/county_coverage.py) a valid coverage, the county-field name match, and the coverage module's checks
 on small invented states."""
 import copy
-import hashlib
 import importlib.util
 import json
 import math
@@ -23,18 +22,16 @@ REBUILT = {"co": ("08", 64), "id": ("16", 44), "la": ("22", 64), "mn": ("27", 87
            "nd": ("38", 53), "ok": ("40", 77), "sc": ("45", 46), "tn": ("47", 95), "tx": ("48", 254)}
 
 GEOMETRY_TYPES = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
-# geometry blocks known to be invalid, each pinned to its county, its validity reason and the sha256 of its canonical
-# JSON (sorted keys, no spaces), so any other content there fails: Nebraska's Cherry County central part crosses itself
-# (written by scripts/ne_mountain_time_counties.py); listed until that file is rebuilt
-KNOWN_INVALID = {"ne-mountain-time-counties.json": {
-    ("split_counties", 0, "central_part"): {
-        "county": ("Cherry County", "31031"),
-        "reason": "Self-intersection[-100.613786349972 42.9982895971136]",
-        "sha256": "b2166d21666c050d64726a542945b9f15dfdad0726101f9bde2647a57d65b429"}}}
 
-_spec = importlib.util.spec_from_file_location("county_coverage", ROOT / "scripts" / "county_coverage.py")
-CC = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(CC)
+
+def _script(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CC = _script("county_coverage")
 
 
 def test_the_glob_finds_every_county_file():
@@ -85,16 +82,10 @@ def _geometries(node, where=()):
             yield from _geometries(v, where + (i,))
 
 
-def _at(doc, where):
-    for k in where:
-        doc = doc[k]
-    return doc
-
-
-def _geometry_problems(name: str, doc: dict) -> list:
+def _geometry_problems(doc: dict) -> list:
     """What is wrong with a county file's geometry blocks: an expected block missing (each county's outline, Idaho's
     pacific_part, each split county's outline and its two parts), or a block that cannot be read, is empty or is
-    invalid, unless it is exactly as KNOWN_INVALID pins it (and a pinned block must be)."""
+    invalid. There is no exception list."""
     found = dict(_geometries(doc))
     expected = [("counties", i, "geometry") for i in range(len(doc.get("counties") or []))]
     if "time_zone" in doc:
@@ -102,56 +93,81 @@ def _geometry_problems(name: str, doc: dict) -> list:
     for j in range(len(doc.get("split_counties") or [])):
         expected += [("split_counties", j, k) for k in ("geometry", "central_part", "mountain_part")]
     problems = [f"{where}: missing" for where in expected if where not in found]
-    pins = KNOWN_INVALID.get(name, {})
-    problems += [f"{where}: pinned, not found" for where in pins if where not in found]
     for where, block in found.items():
         try:
             g = shape(block)
             reason = "empty" if g.is_empty else shapely.is_valid_reason(g)
         except Exception as e:      # noqa: BLE001 - a block that cannot be read is a problem, whatever the error
             reason = f"unreadable ({type(e).__name__})"
-        pin = pins.get(where)
-        if pin is None:
-            if reason != "Valid Geometry":
-                problems.append(f"{where}: {reason}")
-            continue
-        owner = _at(doc, where[:-1])
-        digest = hashlib.sha256(json.dumps(block, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        if (reason, digest, (owner.get("county"), owner.get("geoid"))) != (pin["reason"], pin["sha256"], pin["county"]):
-            problems.append(f"{where}: not the pinned block ({reason})")
+        if reason != "Valid Geometry":
+            problems.append(f"{where}: {reason}")
     return problems
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
 def test_every_geometry_block_in_a_county_file_is_there_and_valid(path):
-    assert _geometry_problems(path.name, json.loads(path.read_text())) == []
+    assert _geometry_problems(json.loads(path.read_text())) == []
 
 
 @pytest.mark.parametrize("change", [
     pytest.param(lambda d: d["split_counties"][0].update(central_part={"type": "Polygon", "coordinates": []}),
-                 id="the pinned block replaced by an empty one"),
-    pytest.param(lambda d: d["split_counties"][0]["central_part"]["coordinates"][0].reverse(),
-                 id="the pinned block changed"),
-    pytest.param(lambda d: d["split_counties"][0].update(county="Another County"), id="the pinned block's county"),
+                 id="a part emptied"),
+    pytest.param(lambda d: d["split_counties"][0].update(
+        central_part={"type": "Polygon", "coordinates": [[[0, 0], [1, 1], [1, 0], [0, 1], [0, 0]]]}),
+                 id="a part that crosses itself"),
     pytest.param(lambda d: d["split_counties"][0].update(mountain_part={"type": "Polygon"}),
                  id="a part with no coordinates"),
     pytest.param(lambda d: d["split_counties"][0].pop("mountain_part"), id="a part missing"),
     pytest.param(lambda d: d["counties"][0].update(geometry={}), id="a county with no outline"),
 ])
 def test_a_changed_or_missing_geometry_block_is_found(change):
-    name = "ne-mountain-time-counties.json"
-    doc = json.loads((REFERENCE / name).read_text())
-    assert _geometry_problems(name, doc) == []
+    doc = json.loads((REFERENCE / "ne-mountain-time-counties.json").read_text())
+    assert _geometry_problems(doc) == []
     doc = copy.deepcopy(doc)
     change(doc)
-    assert _geometry_problems(name, doc) != []
+    assert _geometry_problems(doc) != []
 
 
 def test_idahos_pacific_part_is_expected_and_checked():
-    name = "id-counties.json"
-    doc = json.loads((REFERENCE / name).read_text())
+    doc = json.loads((REFERENCE / "id-counties.json").read_text())
     del doc["time_zone"]["pacific_part"]
-    assert _geometry_problems(name, doc) == ["('time_zone', 'pacific_part'): missing"]
+    assert _geometry_problems(doc) == ["('time_zone', 'pacific_part'): missing"]
+
+
+def test_nebraskas_outlines_carry_4_decimals_and_cherry_countys_parts_5():
+    doc = json.loads((REFERENCE / "ne-mountain-time-counties.json").read_text())
+    split = doc["split_counties"][0]
+    assert split["county"] == "Cherry County" and 0.6 < split["mountain_share"] < 0.7
+
+    def coords(g):
+        return shapely.get_coordinates(shape(g)).ravel().tolist()
+    outlines = [c["geometry"] for c in doc["counties"]] + [split["geometry"]]
+    assert all(round(v, 4) == v for g in outlines for v in coords(g))
+    assert all(round(v, 5) == v for k in ("central_part", "mountain_part") for v in coords(split[k]))
+    assert any(round(v, 4) != v for v in coords(split["central_part"]))
+
+
+def _square(x, y, size=0.5):
+    return [[[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]]
+
+
+def test_the_nebraska_script_stops_on_an_invalid_part():
+    ne = _script("ne_mountain_time_counties")
+    names = ne.MOUNTAIN_COUNTIES + ne.SPLIT_COUNTIES
+    counties = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"NAME": f"{n} County", "GEOID": f"31{i:03d}", "BASENAME": n},
+         "geometry": {"type": "Polygon", "coordinates": _square(i * 2.0, 10.0) if n != "Cherry" else _square(0, 0, 1)}}
+        for i, n in enumerate(names)]}
+    # the Mountain polygon: Cherry County's west half, and a speck in its east half that 5 decimals cannot hold
+    west = [[[-1, -1], [0.5, -1], [0.5, 2], [-1, 2], [-1, -1]]]
+    zones = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"zone": "Mountain"},
+         "geometry": {"type": "MultiPolygon", "coordinates": [west, _square(0.8, 0.8, 0.000004)]}}]}
+    with pytest.raises(SystemExit, match=r"Cherry County (central|mountain)_part: the geometry as written is not a valid"):
+        ne.check(ne.build(counties, zones, "2026-12-23T00:00:00Z", "2026-12-23"))
+    zones["features"][0]["geometry"] = {"type": "Polygon", "coordinates": west}
+    out = ne.check(ne.build(counties, zones, "2026-12-23T00:00:00Z", "2026-12-23"))
+    assert out["split_counties"][0]["mountain_share"] == 0.5
 
 
 def test_idahos_pacific_part_lies_in_idaho_county_and_is_valid():
