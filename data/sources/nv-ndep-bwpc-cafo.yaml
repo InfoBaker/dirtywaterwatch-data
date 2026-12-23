@@ -1,0 +1,68 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "nv-ndep-bwpc-cafo"
+name: "Nevada NDEP Bureau of Water Pollution Control permits: concentrated animal feeding operations"
+url: "https://arcgis.water.nv.gov/arcgis/rest/services/Hosted/BWPC_Permits_Copied/FeatureServer/0"
+homepage: "https://ndep.nv.gov/land/land-gis-map-resources/gis-downloads/"
+kind: "arcgis"
+level: "state"
+description: "The Nevada Division of Environmental Protection's Bureau of Water Pollution Control keeps a map layer of the permits it issues. The rows for concentrated animal feeding operations give each permit term's number, fee type, status and effective and expiration dates, and the facility's name, street address, city, county and map point. The status is the layer's own word. The layer names no animal type or count. It does not record releases."
+# Read by pipeline/operations/nv_ndep_bwpc_cafo.py in the weekly operations run, not by the hourly refresh. A run reads
+#   the layer's description, the count of the feeding-operation rows and one page of them (3 requests).
+# The layer: "BWPC Permits" (copyright text "NDEP, BWPC"), whose description reads "This layer is updated nightly from
+#   the E-Permitting Oracle Database, plotted in WGS84, and reprojected into UTM". NDEP's GIS Downloads page (homepage)
+#   links the server's services directory. Every field's alias is its name in capitals; the layer defines no field.
+# The rows read: permittype NVCAFO ("New & Existing Concentrated Animal Feeding Operations (CAFOs) and Aquatic Animal
+#   Production facility") or a fee type (permitfeetype) naming a concentrated animal feeding operation.
+# Measured 2026-12-23: the layer holds 593 rows of every kind of permit; 24 rows of 18 permit numbers are feeding
+#   operations' (fee type "PERMIT FOR A CONCENTRATED ANIMAL FEEDING OPERATION THAT DOES NOT DISCHARGE WASTEWATER" 13,
+#   "DISCHARGE OF WASTEWATER FROM A CONCENTRATED ANIMAL FEEDING OPERATION" 11); all 10 NVCAFO rows carry one of these
+#   fee types, and the 5 fish hatchery rows are of other permit types. A search of the other rows' names for farm and
+#   animal words found ranches, farms and golf courses permitted for reclaimed water, septage or domestic wastewater,
+#   none a feeding operation. 18 operations, every one with a point inside the state; 17 PERMIT ISSUED, 1 PERMIT
+#   TERMINATED; 9 state groundwater permits (NS numbers) and 9 federal NPDES permits (NV numbers).
+# Rows are permit terms (a new permit, a renewal, a modification). One record per permit number, from the row of the
+#   latest effective date; between rows of one effective date, the row of the latest dts (the layer's time stamp on a
+#   row). Each term is a permit line with its fee type, status and dates.
+# Name: facility_description, the operation's name. The permittee (businessname) is never read.
+# Address: facilitystreetaddress and facilitycity (the facility's, by their field names), county. A route box address
+#   is left out.
+# Point: latitude and longitude as given; the layer does not say what they mark (point basis not stated).
+# Permit kind: permitfeetype, the fee type, which names the kind of permit on every row (a feeding operation's permit,
+#   discharging or not). permittypedesc names the program ("Groundwater Discharge") and is not read.
+# Status: descriptivepermitstatus, the layer's own word: PERMIT ISSUED (in force) or PERMIT TERMINATED (not in force);
+#   another word stops the read. On 2026-12-23, 10 of the 17 PERMIT ISSUED permits had a latest term that ended
+#   between 2021 and May 2026; for the three of them EPA's permit file also holds, EPA gives NV0023027 and NV0023574 as
+#   administratively continued and NV0023540 as expired. Each term's expiration date is printed beside the status, and
+#   no status is made from a date.
+# Date: none is given. The layer's editingInfo (2026-10-07) is the service's own edit date; the newest row time stamp
+#   (dts) in the whole layer is 2025-09-05 and the newest effective date 2025-09-01. Neither is stated as the list's
+#   date, so data_date is not declared and the layer is read whole each week.
+# Federal numbers: an NV number (NV and seven digits) is an NPDES permit and is kept as link_ids.npdes_permit; an NS
+#   number is a state groundwater permit, which EPA's permit file does not hold.
+# Left out of every record: the permittee, the billing, business and facility contact fields (names, telephone and fax
+#   numbers, e-mail, mailing and billing addresses), the federal tax id, the amount due and the debt flag, the
+#   assigned user. They are never asked for.
+# Record link: none; the layer carries no address of a page for a permit.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Nevada Division of Environmental Protection"
+# listed_as: the agency's own term for an entry: the fee types name each permit's holder "a concentrated animal
+#   feeding operation", and the permit type's description names "Concentrated Animal Feeding Operations (CAFOs)".
+listed_as: "concentrated animal feeding operation"
+# note: what the list is, for a reader of the site (each permit line prints the layer's status and the term's dates).
+note: "The list holds the division's permits for concentrated animal feeding operations, each with its status and term dates."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file. The export leaves out of this list every record
+#   whose federal permit number (link_ids.npdes_permit) is one of EPA's records of Nevada, so a facility on both lists
+#   is shown once, as EPA's record. On 2026-12-23 EPA's file held five Nevada permits (NV0023027, NV0023388,
+#   NV0023540, NV0023574, NV0024091), all in this layer; the layer adds 13 permits: the 9 state groundwater permits and
+#   NV0023850, NV0024224, NV0024244 and NV0024252.
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["NV"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Nevada Revised Statutes 445A.300 to 445A.730 (water pollution control) and the Federal Water Pollution Control Act (33 U.S.C. 1251 et seq.)"
+checked: "2026-12-23"

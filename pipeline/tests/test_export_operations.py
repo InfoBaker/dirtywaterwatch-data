@@ -1993,6 +1993,10 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
                             "it in November 2022.",
         "tn-tdec-cafo": "The list holds every feeding operation permit in the division's permit viewer, active and "
                         "inactive.",
+        "nv-ndep-bwpc-cafo": "The list holds the division's permits for concentrated animal feeding operations, each "
+                             "with its status and term dates.",
+        "ct-doag-milk-producers": "The list holds the Department of Agriculture's active and inactive milk producer "
+                                  "licenses for dairy farms, by business name and license number.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):

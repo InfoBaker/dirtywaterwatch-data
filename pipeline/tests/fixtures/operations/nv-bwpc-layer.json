@@ -1,0 +1,173 @@
+{
+ "name": "BWPC Permits",
+ "type": "Feature Layer",
+ "maxRecordCount": 2000,
+ "objectIdField": "objectid",
+ "description": "Example layer description.",
+ "copyrightText": "Example",
+ "editingInfo": {
+  "lastEditDate": 1791331200000
+ },
+ "fields": [
+  {
+   "name": "objectid",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "permitid",
+   "type": "esriFieldTypeDouble",
+   "alias": "PERMITID"
+  },
+  {
+   "name": "permitstatus",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITSTATUS"
+  },
+  {
+   "name": "permit_number",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_NUMBER"
+  },
+  {
+   "name": "facility_description",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITY_DESCRIPTION"
+  },
+  {
+   "name": "county",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY"
+  },
+  {
+   "name": "permiteffdt",
+   "type": "esriFieldTypeDate",
+   "alias": "PERMITEFFDT"
+  },
+  {
+   "name": "permitexpdt",
+   "type": "esriFieldTypeDate",
+   "alias": "PERMITEXPDT"
+  },
+  {
+   "name": "permittype",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTYPE"
+  },
+  {
+   "name": "trantype",
+   "type": "esriFieldTypeString",
+   "alias": "TRANTYPE"
+  },
+  {
+   "name": "assignedtouser",
+   "type": "esriFieldTypeDouble",
+   "alias": "ASSIGNEDTOUSER"
+  },
+  {
+   "name": "dts",
+   "type": "esriFieldTypeDate",
+   "alias": "DTS"
+  },
+  {
+   "name": "businessname",
+   "type": "esriFieldTypeString",
+   "alias": "BUSINESSNAME"
+  },
+  {
+   "name": "descriptivepermitstatus",
+   "type": "esriFieldTypeString",
+   "alias": "DESCRIPTIVEPERMITSTATUS"
+  },
+  {
+   "name": "permittypedesc",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITTYPEDESC"
+  },
+  {
+   "name": "debtcollectionflag",
+   "type": "esriFieldTypeSmallInteger",
+   "alias": "DEBTCOLLECTIONFLAG"
+  },
+  {
+   "name": "facilitystreetaddress",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITYSTREETADDRESS"
+  },
+  {
+   "name": "facilitycity",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITYCITY"
+  },
+  {
+   "name": "billingcontactname",
+   "type": "esriFieldTypeString",
+   "alias": "BILLINGCONTACTNAME"
+  },
+  {
+   "name": "billingcontactphone",
+   "type": "esriFieldTypeString",
+   "alias": "BILLINGCONTACTPHONE"
+  },
+  {
+   "name": "billingaddress",
+   "type": "esriFieldTypeString",
+   "alias": "BILLINGADDRESS"
+  },
+  {
+   "name": "federaltaxid",
+   "type": "esriFieldTypeString",
+   "alias": "FEDERALTAXID"
+  },
+  {
+   "name": "businesscontactname",
+   "type": "esriFieldTypeString",
+   "alias": "BUSINESSCONTACTNAME"
+  },
+  {
+   "name": "businesscontactphone",
+   "type": "esriFieldTypeString",
+   "alias": "BUSINESSCONTACTPHONE"
+  },
+  {
+   "name": "businessemail",
+   "type": "esriFieldTypeString",
+   "alias": "BUSINESSEMAIL"
+  },
+  {
+   "name": "latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "LATITUDE"
+  },
+  {
+   "name": "longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "LONGITUDE"
+  },
+  {
+   "name": "facilitycontactname",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITYCONTACTNAME"
+  },
+  {
+   "name": "facilitycontactphone",
+   "type": "esriFieldTypeString",
+   "alias": "FACILITYCONTACTPHONE"
+  },
+  {
+   "name": "permitcategory",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITCATEGORY"
+  },
+  {
+   "name": "amountdue",
+   "type": "esriFieldTypeDouble",
+   "alias": "AMOUNTDUE"
+  },
+  {
+   "name": "permitfeetype",
+   "type": "esriFieldTypeString",
+   "alias": "PERMITFEETYPE"
+  }
+ ]
+}
