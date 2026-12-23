@@ -75,6 +75,23 @@ no end, no point)
   - animal by the shared rule (ia_dnr_focomp_spills.animal_of): the materials, then the facility's name.
   - source_url opens the spill's own rows on the open data site (the dataset's query for its spill number).
 
+The search app (ingest/ny_dec_spills_app.py: its requests, budget, time limit and stops)
+  Every refresh asks DEC's public spills search app for the detail of each spill that makes a record and has none
+  saved, the newest first, and of each spill whose dataset rows changed since its detail was read (a detail of a
+  closed spill is not read again). The app's part never fails the dataset's read: when it stops, the saved details
+  stay and the records carry what they had. A saved detail gives the record:
+  - the time of day: started_at takes Spill_Time and reported_at Received_Time, read as New York's clock, each only
+    where the app's date (Spill_Date, Date_Spill_Reported) is the dataset's day; where it differs, the dataset's day
+    stands and raw.app_dates_differ names which (both dates are kept: raw.lines, raw.app). 00:00:00 for both times is
+    no time given. time_precision is minute when every time the record has carries a clock;
+  - the resource affected, as written, of the record's materials (Resource_Affected in the materials list): one that
+    names Surface Water makes a complaint DEC's record that surface water is affected (agency_record, water_reached
+    "yes", the field and DEC's glossary sentence quoted), also where the dataset's waterbody is empty: then the app's
+    Waterbody, where it names a water, is the water's name (raw.water_name_basis). A record the dataset already makes
+    an agency record stays one; when the app's resource names no surface water, raw.app_disagreement says so and
+    meta.app.disagreements counts it. Unknown, Soil, On Land, In Sewer, Groundwater or Air alone change nothing;
+  - Source_Name, Cause_Name, the app's Waterbody, Close_Date and the spill's page in the app, in raw.app.
+
 Run from pipeline/: python -m ingest.ny_dec_spills_farm [--at ISO] [--state PATH] [--out PATH] [--raw-dir DIR]
     [--file ANSWER]
   --file reads a saved answer ({"fields": [...], "rows": [...]}, as the raw directory keeps it) instead of the network
@@ -98,6 +115,7 @@ import requests
 from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text, event, http_get, now_iso, read_json
 from common import stamp, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
+from ingest import ny_dec_spills_app as A
 from ingest.echo_pacing import Requests
 
 SOURCE_ID = "ny-dec-spills-farm"
@@ -176,7 +194,10 @@ WATERBODY_DESCRIPTION = ("Name of surface water body affected by the spill. Fill
                          "water.")
 RECORD_NOTE = ('DEC on the dataset: "Data is entered from each spill incident as reported. NYSDEC is unable to field '
                'check and verify all reported information." A spill is listed as a report to the state\'s spill '
-               'hotline unless DEC filled in its waterbody column ("' + WATERBODY_DESCRIPTION + '").')
+               'hotline unless DEC filled in its waterbody column ("' + WATERBODY_DESCRIPTION + '") or DEC\'s spills '
+               'search gives Surface Water as the resource affected ("' + A.GLOSSARY + '").')
+APP_TIME_NOTE = ("The dataset gives days; DEC's search app gives the time of day of the spill and of the report. "
+                 "Each time is read as New York's clock (America/New_York) on the dataset's day.")
 TIME_NOTE = ("The dataset gives the spill's date and the date DEC received the report, as days with no time; each is "
              "read as that day in New York.")
 LIMITS = ("A spill DEC entered that names manure or another livestock waste among its materials. The dataset gives the "
@@ -499,8 +520,10 @@ def distinct(lines: list[dict], key: str) -> list[str]:
     return list(dict.fromkeys(clean(a.get(key)) for a in lines if clean(a.get(key))))
 
 
-def record(num: str, saved: dict, at: str) -> tuple[dict | None, str | None]:
-    """(the farm_release record of a saved spill, None) or (None, why it is left out)."""
+def record(num: str, saved: dict, at: str, detail: dict | None = None) -> tuple[dict | None, str | None]:
+    """(the farm_release record of a saved spill, None) or (None, why it is left out). detail: the spill's saved
+    entry of the search app (state["details"][num]), whose times, resource affected, source and cause the record takes
+    by the rules of the module docstring (The search app)."""
     lines = saved.get("lines") or []
     earlier = [e for e in saved.get("earlier_lines") or [] if material_class(e["row"].get("material_name")) == "farm"]
     classes = [material_class(a.get("material_name")) for a in lines]
@@ -571,20 +594,89 @@ def record(num: str, saved: dict, at: str) -> tuple[dict | None, str | None]:
         raw["no_longer_listed_since"] = saved["gone_at"][:10]
     if not reported:
         raw["reported_note"] = "the dataset gives no received date for this spill"
+    precision = "day"
+    app = (detail or {}).get("detail")
+    if app:
+        started, reported, precision, named = with_app(app, detail, head, materials, waters, named,
+                                                       started, reported, farm, raw)
     return event(source_id=SOURCE_ID, source_record_id=num, event_type="farm_release", status="unknown",
                  waterbody_text="; ".join(named) or None, lat=None, lon=None, coord_source=None,
-                 started_at=started, ended_at=None, time_precision="day", reported_at=reported,
+                 started_at=started, ended_at=None, time_precision=precision, reported_at=reported,
                  published_at=None, source_updated_at=None, fetched_at=saved.get("last_seen_at") or at,
                  material=material, volume_gal=q.get("volume_gal"), volume_text=q.get("volume_text"),
                  estimate_flag="unknown", authority=AUTHORITY, advice_text=None, source_url=spill_url(num), raw=raw,
                  parse_error=None, farm=farm), None
 
 
+def with_app(app: dict, detail: dict, head: dict, materials: list[str], waters: list[str],
+             named: list[str], started, reported, farm: dict, raw: dict):
+    """(started, reported, precision, named) after the search app's detail (module docstring, The search app); farm
+    and raw are changed in place."""
+    sp_day, rc_day = day_of(head.get("spill_date")), day_of(head.get("received_date"))
+    a_sp, a_rc = app["Spill_Date"].strip(), app["Date_Spill_Reported"].strip()
+    s_clock, r_clock = app["Spill_Time"].strip(), app["Received_Time"].strip()
+    no_clock = s_clock in ("", "00:00:00") and r_clock in ("", "00:00:00")
+    res = A.resources(app, materials, material_text, material_class)
+    raw["app"] = {"spill_date": a_sp, "spill_time": s_clock, "received_date": a_rc, "received_time": r_clock,
+                  "resource_affected": res, "waterbody": clean(app["Waterbody"]), "close_date": A.close_day(app["Close_Date"]),
+                  "source_name": clean(app["Source_Name"]), "cause_name": clean(app["Cause_Name"]),
+                  "materials": app.get("materials"), "read_at": detail.get("read_at"),
+                  "page": A.DETAIL_PAGE.format(n=raw["spill_number"])}
+    precisions = []
+    differ = []
+    for which, day, a_day, clock, now in (("spill", sp_day, a_sp, s_clock, started),
+                                          ("received", rc_day, a_rc, r_clock, reported)):
+        if not day:
+            continue
+        t = None
+        if a_day != day:
+            differ.append(which)
+        elif not no_clock:
+            t, why = A.clock_iso(day, clock, TZ)
+            if why:
+                raw.setdefault("app_clock_notes", []).append(why)
+        if which == "spill":
+            started = t or started
+            raw["started_precision"] = "minute" if t else "day"
+        else:
+            reported = t or reported
+            raw["reported_precision"] = "minute" if t else "day"
+        precisions.append("minute" if t else "day")
+    if differ:
+        raw["app_dates_differ"] = differ       # the dataset's days stand; both are kept (raw.lines, raw.app)
+    if any(p == "minute" for p in precisions):
+        raw["time_note"] = APP_TIME_NOTE
+    if no_clock:
+        raw["app_time_note"] = "the search app gives 00:00:00 for both times: read as no time given"
+    precision = "minute" if precisions and all(p == "minute" for p in precisions) else "day"
+    surface = [r for r in res if A.SURFACE.search(r)]
+    if surface and farm["record_kind"] == "complaint":
+        farm["record_kind"], farm["water_reached"] = "agency_record", "yes"
+        farm["water_reached_words"] = (f'the search app\'s Resource Affected: "{"; ".join(surface)}" (DEC\'s glossary: '
+                                       f'"{A.GLOSSARY}")')
+        raw["record_kind_basis"] = ("DEC's search app gives Surface Water as the resource affected: DEC's record that "
+                                    "surface water is the resource affected")
+        app_water = clean(app["Waterbody"])
+        if not waters and app_water:
+            raw["waterbody_as_written"] = [app_water]
+            if names_no_water(app_water):
+                raw["water_name_note"] = (f"DEC's search app's Waterbody reads {app_water!r}: a water with no particular "
+                                          "name, so no water is named")
+            else:
+                named = [app_water]
+                raw["water_name_basis"] = "the search app's Waterbody (the dataset's waterbody is empty)"
+    elif waters and not surface:
+        raw["app_disagreement"] = ("the dataset's waterbody names a water and the search app's resource affected reads "
+                                   + (", ".join(repr(r) for r in res) if res else "nothing"))
+    return started, reported, precision, named
+
+
 def records(state: dict, at: str) -> tuple[list[dict], dict]:
     """(records, left-out counts by reason) of every saved spill, newest spill first."""
     out, left = [], {}
+    details = state.get("details") or {}
     for num, saved in sorted((state.get("spills") or {}).items()):
-        r, why = record(num, saved, at)
+        r, why = record(num, saved, at, details.get(num))
         if r is None:
             left[why] = left.get(why, 0) + 1
             continue
@@ -630,7 +722,13 @@ def due(state: dict, at: str) -> bool:
     return not (0 <= h < (RETRY_H if t.get("last_failure") else READ_EVERY_H))
 
 
-def main(argv=None, get=None) -> int:
+def app_spills(state: dict, at: str) -> dict[str, dict]:
+    """The saved spills still listed that make a record: the ones whose detail the app is asked for."""
+    return {num: sp for num, sp in (state.get("spills") or {}).items()
+            if not sp.get("gone_at") and record(num, sp, at)[0] is not None}
+
+
+def main(argv=None, get=None, app_get=None, app_post=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     at = _arg(argv, "--at") or now_iso()
     state_path = Path(_arg(argv, "--state") or STATE_PATH)
@@ -658,6 +756,13 @@ def main(argv=None, get=None) -> int:
         raw_dir.mkdir(parents=True, exist_ok=True)
         (raw_dir / f"{stamp()}.json").write_text(json.dumps({"fetched_at": at, "count": read["count"],
                                                              "fields": read["fields"], "rows": read["rows"]}))
+    app = state.setdefault("app", {})
+    app_counter = Requests(A.MAX_REQUESTS)
+    app_out = {"note": "not due"}
+    if not saved_file and state.get("spills"):         # every refresh; a run with no detail due makes no request
+        app["checked_at"] = at
+        app_out = A.read_details(app_spills(state, at), state, at, app_counter, app_get, app_post)
+        app.update(note=app_out["note"], last_run={k: app_out[k] for k in ("due", "read", "left", "stop")})
     recs, left = records(state, at)
     write_json(state_path, state)
     kinds = [r["farm"]["record_kind"] for r in recs]
@@ -668,9 +773,21 @@ def main(argv=None, get=None) -> int:
             "agency_records": kinds.count("agency_record"), "complaints": kinds.count("complaint"),
             "left_out": left, "materials": material_counts(state),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),
-            "time_reading": "days only, each read as that day in New York (America/New_York)",
+            "time_reading": ("the dataset's days, each read as that day in New York (America/New_York); the spills "
+                             "search's time of day on those days, read as New York's clock"),
             "errors": errors[:10],
-            "cadence": f"the count and the rows (2 requests) once in {READ_EVERY_H} hours; no request between"}
+            "app": {"note": app_out["note"], "requests": app_counter.made, "request_budget": A.MAX_REQUESTS,
+                    "details_saved": sum(1 for d in (state.get("details") or {}).values() if d.get("detail")),
+                    "last": app.get("last_run"),
+                    "records_with_a_time": sum(1 for r in recs if r["raw"].get("started_precision") == "minute"
+                                               or r["raw"].get("reported_precision") == "minute"),
+                    "agency_records_by_resource": sum(1 for r in recs if r["farm"].get("water_reached_words", "")
+                                                      .startswith("the search app")),
+                    "disagreements": sorted(r["source_record_id"] for r in recs if r["raw"].get("app_disagreement")),
+                    "dates_differ": sorted(r["source_record_id"] for r in recs if r["raw"].get("app_dates_differ"))},
+            "cadence": (f"the dataset's count and rows (2 requests) once in {READ_EVERY_H} hours; the spills search's "
+                        "detail of each due spill every refresh (3 version requests and one a spill, at most "
+                        f"{A.WALL_S // 60} minutes)")}
     if not state.get("spills"):
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]) or "no dataset read yet", meta=meta, path=out)
     elif errors:

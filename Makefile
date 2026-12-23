@@ -356,6 +356,10 @@ FEED_CAP_S ?= 600
 # whole history from 2000 in its first run or two; its cap is that limit and a minute, so it ends on its own and writes
 # its file (it saves its state after every page in any case)
 export FEED_CAP_ingest_ga_epd_cts_animal_operations ?= 1560
+# New York's farm spill reader asks DEC's spills search for each spill's detail and stops asking at 25 minutes
+# (ny_dec_spills_app.WALL_S) while it reads the whole backlog in its first run or two; its cap is that limit with
+# room for the dataset's own read, so the reader ends on its own and writes its file
+export FEED_CAP_ingest_ny_dec_spills_farm ?= 1680
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0
