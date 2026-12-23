@@ -54,9 +54,10 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   and restore restores only one, whole.
   index.json carries, for every source: read_at (the last whole read, the last good one's time), probed_at (the last
   time the change probe found the list unchanged, or null), last_good {read_at, count, stated_count, rows_read,
-  source_updated}, held
-  {read_at, count} or null, failure {at, kind, text} (the latest run's, null when it did not fail), last_run {at,
-  outcome (accepted, accepted_after_hold, held, unchanged, failed), and for a read: rows_read, stated_count, count,
+  source_updated}, held {read_at, count} or null, failure {at, kind, text, and for kind error or transport raised:
+  the exception's class and place, raised_at} (the latest run's, null when it did not fail; the export copies its at
+  and kind only), last_run {at, outcome (accepted, accepted_after_hold, held, unchanged, failed), and for a read:
+  rows_read, stated_count, count,
   dropped, notes; requests, bytes; addresses_left_out, the operation ids whose address receives mail only and was
   left out, when there are any}, dropped and notes (the latest accepted read's rows left out by reason, and other
   counts, ADDRESS_LEFT_OUT among them) and left (departures, the latest LEFT_KEEP).
@@ -80,7 +81,9 @@ Points for other lists (POINTS)
   source unchanged only when the saved points file answers exactly the numbers asked now. Readers run in READERS order, so
   the lists that ask run before the reader that answers.
 
-The run's log names counts and source ids only: no name, address or other field of a row.
+The run's log names counts and source ids only: no name, address or other field of a row. A failure of kind error
+or transport also names the exception's class and the place in the pipeline's own code where it was raised
+("failure error (KeyError at us_epa_icis_cafo.py:538)"), never its message.
 """
 from __future__ import annotations
 
@@ -140,11 +143,48 @@ class ReadError(RuntimeError):
     """A read that cannot be kept; kind is a fixed word (FAILURE_KINDS: bot_check, request, no_connection, timeout,
     connection_cut, server_error, transport, refused, not_json, malformed, columns, count_mismatch, page_short,
     unknown_word, record_check, empty, budget, too_large), the message the pipeline's own fixed words: never an
-    answer's text."""
+    answer's text. raised: for kind transport, the unexpected exception's class and place (raised_at)."""
 
-    def __init__(self, kind: str, text: str):
+    def __init__(self, kind: str, text: str, raised: str | None = None):
         super().__init__(text)
         self.kind = kind
+        self.raised = raised
+
+
+# An unexpected exception is named by its class and the place in the pipeline's own code where it was raised, never
+# by its message (which can hold an address, a name or a piece of a record) or a local variable.
+PIPELINE_DIR = Path(__file__).resolve().parent.parent
+CLASS_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,59}")
+CODE_FILE = re.compile(r"[A-Za-z0-9_-]{1,80}\.py")
+RAISED = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]{0,59}) at [A-Za-z0-9_-]{1,80}\.py:\d{1,7}|[A-Za-z_][A-Za-z0-9_]{0,59}")
+NOT_OURS = {".venv", "venv", "site-packages", "dist-packages"}
+
+
+def _our_place(code_file: str) -> str | None:
+    """The file's base name when it lies under the pipeline's own folder (never a library's: a virtual environment
+    or site-packages there is not ours), else None."""
+    try:
+        rel = Path(code_file).resolve().relative_to(PIPELINE_DIR)
+    except (ValueError, OSError):
+        return None
+    if NOT_OURS & set(rel.parts) or not CODE_FILE.fullmatch(rel.name):
+        return None
+    return rel.name
+
+
+def raised_at(e: BaseException) -> str:
+    """The words "<class> at <file>:<line>": the exception's class name (an identifier of at most 60 characters, else the word
+    unnamed) and the innermost frame of its traceback that lies under the pipeline's own folder (the file's base name
+    and the line); the class alone when no frame does. Never the message, a full path or a library's frame."""
+    name = type(e).__name__
+    name = name if isinstance(name, str) and CLASS_NAME.fullmatch(name) else "unnamed"
+    place, tb = None, e.__traceback__
+    while tb is not None:
+        here = _our_place(tb.tb_frame.f_code.co_filename)
+        if here:
+            place = f"{here}:{tb.tb_lineno}"
+        tb = tb.tb_next
+    return f"{name} at {place}" if place else name
 
 
 class UnknownWord(ReadError):
@@ -281,6 +321,22 @@ NETWORK_TEXT = {"no_connection": "no connection was made", "timeout": "no answer
                 "connection_cut": "the connection was cut while the answer was read"}
 
 
+def _network_errors() -> tuple:
+    """The classes a request or an answer's body can fail with on the network: requests' and the OS's, and urllib3's
+    and http.client's own (a ProtocolError, an IncompleteRead or a ReadTimeoutError that no requests class wraps)."""
+    import http.client
+    from urllib3.exceptions import HTTPError
+    return requests.RequestException, OSError, HTTPError, http.client.HTTPException
+
+
+NETWORK_ERRORS = _network_errors()
+
+
+def request_failed(e: BaseException) -> ReadError:
+    """The ReadError of a request or a body read that failed with one of NETWORK_ERRORS: its kind from network_kind."""
+    return _request_failed(e)
+
+
 def _request_failed(e: BaseException) -> ReadError:
     kind = network_kind(e)
     if kind in NETWORK_TEXT:
@@ -318,12 +374,12 @@ def _fetch_once(ctx: Context, url: str, redirects: bool, max_bytes: int | None, 
                      stream=True, allow_redirects=redirects, request_budget=ctx.meter)
     except BotCheck as e:
         raise ReadError("bot_check", "the host answered a bot check; not retried") from e
-    except (requests.RequestException, OSError) as e:
+    except NETWORK_ERRORS as e:
         raise _request_failed(e) from e
     except ReadError:
         raise
     except Exception as e:      # the transport's own fault: a fixed kind of its own, apart from a reader's (error)
-        raise ReadError("transport", "the transport stopped on an unexpected error") from e
+        raise ReadError("transport", "the transport stopped on an unexpected error", raised_at(e)) from e
     try:
         if r.is_redirect:
             raise ReadError("refused", "the source answered a redirect")
@@ -344,7 +400,7 @@ def _fetch_once(ctx: Context, url: str, redirects: bool, max_bytes: int | None, 
                 if n > max_bytes:
                     raise ReadError("too_large", f"the answer passed {max_bytes} bytes")
                 body.append(piece)
-        except (requests.RequestException, OSError) as e:    # cut or timed out while the body was read
+        except NETWORK_ERRORS as e:    # cut or timed out while the body was read
             raise _request_failed(e) from e
         ctx.meter.bytes += n
         return b"".join(body)
@@ -974,8 +1030,11 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                 this_read["addresses_left_out"] = left_out
     except ReadError as e:
         failure = {"at": ctx.read_at, "kind": e.kind, "text": error_detail(e)}
-    except Exception:      # a reader's own fault: a fixed category, never the exception's text; the last good stays
-        failure = {"at": ctx.read_at, "kind": "error", "text": "the reader stopped on an unexpected error"}
+        if e.kind == "transport" and e.raised:
+            failure["raised"] = e.raised
+    except Exception as e:  # a reader's own fault: a fixed category and the class and place, never the exception's text
+        failure = {"at": ctx.read_at, "kind": "error", "text": "the reader stopped on an unexpected error",
+                   "raised": raised_at(e)}
     if failure:
         outcome = "failed"
         try:
@@ -1016,7 +1075,9 @@ def log_line(entry: dict) -> str:
             parts.append(f"{ADDRESS_LEFT_OUT}: " + ", ".join(r["addresses_left_out"]))
     parts.append(f"last good {lg.get('count')} read {lg.get('read_at')}" if lg else "no last good read")
     parts.append(f"held {h['count']} read {h['read_at']}" if h else "nothing held")
-    parts.append(f"failure {f['kind']}" if f else "no failure")
+    raised = f.get("raised") if f else None
+    raised = f" ({raised})" if isinstance(raised, str) and RAISED.fullmatch(raised) else ""
+    parts.append(f"failure {f['kind']}{raised}" if f else "no failure")
     for sid, n in sorted((entry.get("set_aside_now") or {}).items()):
         parts.append(f"saved read set aside (record check): {sid} {n} operations")
     if entry.get("set_aside") and entry["source_id"] not in (entry.get("set_aside_now") or {}):

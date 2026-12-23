@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import tarfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -342,6 +343,71 @@ def test_a_connection_cut_while_the_body_is_read_is_a_network_failure_not_a_read
         return CutBody(url)
     e = run(IA, get, tmp_path)
     assert e["failure"]["kind"] == "connection_cut" and len(calls) == 2 and e["last_run"]["bytes"] == 0
+
+
+class CutWith(CutBody):
+    """A direct answer whose own stream breaks with the given class (no requests class wraps it)."""
+
+    def __init__(self, url, error):
+        super().__init__(url)
+        self.error = error
+
+    def iter_content(self, n):
+        yield b'{"cou'
+        raise self.error()
+
+
+def _u3():
+    from urllib3 import exceptions
+    return exceptions
+
+
+RAW_CUTS = [
+    (lambda: _u3().ProtocolError("Example Road", __import__("http.client").client.IncompleteRead(b"")),
+     "connection_cut"),
+    (lambda: _u3().IncompleteRead(5, 10), "connection_cut"),
+    (lambda: _u3().ReadTimeoutError(None, "u", "Example Road"), "timeout"),
+    (lambda: __import__("http.client").client.IncompleteRead(b"Example Road"), "connection_cut"),
+    (lambda: _u3().DecodeError("Example Road"), "request"),
+    (lambda: __import__("http.client").client.HTTPException("Example Road"), "request"),
+]
+
+
+@pytest.mark.parametrize("error,kind", RAW_CUTS)
+def test_a_body_cut_with_urllib3s_or_http_clients_own_class_has_a_fixed_kind(tmp_path, error, kind):
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        return CutWith(url, error)
+    e = run(IA, get, tmp_path)
+    assert e["failure"]["kind"] == kind and "Example" not in json.dumps(e)
+    assert len(calls) == (2 if kind in base.RETRY_KINDS else 1)
+
+
+@pytest.mark.parametrize("error,kind", RAW_CUTS)
+def test_a_request_that_fails_with_urllib3s_or_http_clients_own_class_has_a_fixed_kind(error, kind):
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        raise error()
+    with pytest.raises(base.ReadError) as err:
+        base.fetch(ctx(get), "https://x.example.gov/a")
+    assert err.value.kind == kind and len(calls) == (2 if kind in base.RETRY_KINDS else 1)
+
+
+def test_pennsylvanias_trace_leaves_fetch_as_a_timeout_on_both_requests(monkeypatch, tmp_path, capsys):
+    """No connection, the data-centre proxy's read timeout, then the retry's same two: a ReadError each time."""
+    gen, c, TH = through_the_transport(monkeypatch, tmp_path, requests.ConnectTimeout(), requests.ReadTimeout(),
+                                       requests.ConnectTimeout(), requests.ReadTimeout())
+    try:
+        with pytest.raises(base.ReadError) as err:
+            base.fetch(c, TH.URL)
+        assert err.value.kind == "timeout" and c.get.call_count == 4 and c.meter.requests == 4
+        assert TH.routes(c.get) == ["direct", "18888", "direct", "18888"] and c.asked_twice == {TH.URL}
+    finally:
+        gen.close()
 
 
 def test_never_more_than_once_for_one_address_in_a_run():
@@ -941,8 +1007,78 @@ def test_an_unexpected_error_is_a_fixed_category(tmp_path):
             raise ValueError("Example Contact, 515-555-0101, 1 Example Road")
     c = base.Context(source_id=Synthetic.SOURCE_ID, read_at="2026-12-22T07:41:00Z", meter=base.Meter())
     e = base.run_source(Broken(1), c, tmp_path)
+    line = Broken.read.__code__.co_firstlineno + 1
     assert e["failure"] == {"at": "2026-12-22T07:41:00Z", "kind": "error",
-                            "text": "the reader stopped on an unexpected error"}
+                            "text": "the reader stopped on an unexpected error",
+                            "raised": f"ValueError at test_operations_base.py:{line}"}
+
+
+def _raise_in(name: str, error):
+    """A function whose code lies in `name` (a file name only) and raises `error`."""
+    scope = {"error": error}
+    exec(compile(f"def f():\n    raise error\n", name, "exec"), scope)
+    return scope["f"]
+
+
+def test_the_catch_all_names_the_class_and_the_innermost_place_in_the_pipelines_own_code(tmp_path):
+    """The line names the class and the innermost frame under pipeline/ (never a library's frame, never a full path,
+    never the message); the saved failure keeps the same words, and the fixed kind is unchanged."""
+    import json as json_lib
+    ours = str(base.PIPELINE_DIR / "operations" / "example_reader.py")
+    library = str(base.PIPELINE_DIR / ".venv" / "lib" / "site-packages" / "example_library.py")
+    deep = _raise_in(library, KeyError("Example Contact, 1 Example Road"))
+    outer = {}
+    exec(compile("def g(deep):\n    x = 'Example Secret'\n    deep()\n", ours, "exec"), outer)
+
+    class Broken(Synthetic):
+        def read(self, ctx, probed):
+            outer["g"](deep)
+    c = base.Context(source_id=Synthetic.SOURCE_ID, read_at="2026-12-22T07:41:00Z", meter=base.Meter())
+    e = base.run_source(Broken(1), c, tmp_path)
+    assert e["failure"]["kind"] == "error" and e["failure"]["raised"] == "KeyError at example_reader.py:3"
+    line = base.log_line(e)
+    assert "; failure error (KeyError at example_reader.py:3); " in line
+    for text in ("Example", "Secret", "site-packages", "example_library", str(base.PIPELINE_DIR), "x ="):
+        assert text not in line and text not in e["failure"]["raised"]
+    saved = json_lib.loads((tmp_path / "index.json").read_text())["ia-test-ops"]["failure"]
+    assert saved["raised"] == "KeyError at example_reader.py:3" and "Example" not in json_lib.dumps(saved)
+
+
+def test_a_class_name_that_is_not_a_short_identifier_is_unnamed_and_a_frame_outside_is_never_the_place():
+    long = type("E" * 61, (Exception,), {})
+    odd = type("Bad-Name", (Exception,), {})
+    outside = _raise_in("/elsewhere/example_reader.py", long())
+    with pytest.raises(Exception) as err:
+        outside()
+    # the name too long; the innermost frame is outside pipeline/, so the place is the test's own call
+    assert re.fullmatch(r"unnamed at test_operations_base\.py:\d+", base.raised_at(err.value))
+    with pytest.raises(Exception) as err:
+        _raise_in(str(base.PIPELINE_DIR / "example.py"), odd())()
+    assert base.raised_at(err.value) == "unnamed at example.py:2"
+    assert base.raised_at(KeyError("x")) == "KeyError"      # never raised: no traceback, the class alone
+
+
+def test_the_transports_own_fault_names_its_class_and_place_on_the_line(tmp_path):
+    web = Flaky(ValueError("something inside the transport at Example Road"))
+    e = run(IA, web, tmp_path)
+    assert e["failure"]["kind"] == "transport"
+    raised = e["failure"]["raised"]
+    assert raised.startswith("ValueError at ") and re.fullmatch(r"ValueError at [a-z_]+\.py:\d+", raised)
+    assert f"; failure transport ({raised}); " in base.log_line(e) and "Example" not in base.log_line(e)
+
+
+@pytest.mark.parametrize("first", [requests.ConnectTimeout("Example"), 404,
+                                   http_fallback.BotCheck("bot check at x.example.gov")])
+def test_a_fixed_failure_keeps_its_line_and_names_nothing_more(tmp_path, first):
+    e = run(IA, Flaky(first, times=2), tmp_path)
+    assert "raised" not in e["failure"] and re.search(r"; failure [a-z_]+; ", base.log_line(e))
+
+
+def test_a_saved_raised_value_out_of_form_is_never_printed():
+    e = {"source_id": "ia-dnr-afo", "last_good": None, "held": None,
+         "failure": {"at": "x", "kind": "error", "raised": "KeyError at /srv/example/pipeline/x.py:3"},
+         "last_run": {"outcome": "failed", "requests": 1, "bytes": 0}}
+    assert "; failure error; " in base.log_line(e) and "/home" not in base.log_line(e)
 
 
 def test_a_telephone_number_never_reaches_the_state(tmp_path):
