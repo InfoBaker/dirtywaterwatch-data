@@ -1,0 +1,138 @@
+{
+ "name": "Facilities",
+ "type": "Feature Layer",
+ "description": "",
+ "maxRecordCount": 2000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "FacilityID",
+   "type": "esriFieldTypeInteger",
+   "alias": "Facility ID"
+  },
+  {
+   "name": "FacilityName",
+   "type": "esriFieldTypeString",
+   "alias": "Facility Name"
+  },
+  {
+   "name": "Address",
+   "type": "esriFieldTypeString",
+   "alias": "Address"
+  },
+  {
+   "name": "City",
+   "type": "esriFieldTypeString",
+   "alias": "City"
+  },
+  {
+   "name": "State",
+   "type": "esriFieldTypeString",
+   "alias": "State"
+  },
+  {
+   "name": "Zip",
+   "type": "esriFieldTypeString",
+   "alias": "Zip"
+  },
+  {
+   "name": "County",
+   "type": "esriFieldTypeString",
+   "alias": "County"
+  },
+  {
+   "name": "NRD",
+   "type": "esriFieldTypeString",
+   "alias": "NRD"
+  },
+  {
+   "name": "NRDNumber",
+   "type": "esriFieldTypeInteger",
+   "alias": "NRD Number"
+  },
+  {
+   "name": "Section",
+   "type": "esriFieldTypeInteger",
+   "alias": "Section"
+  },
+  {
+   "name": "Township",
+   "type": "esriFieldTypeInteger",
+   "alias": "Township"
+  },
+  {
+   "name": "Range",
+   "type": "esriFieldTypeInteger",
+   "alias": "Range"
+  },
+  {
+   "name": "Direction",
+   "type": "esriFieldTypeString",
+   "alias": "Direction"
+  },
+  {
+   "name": "Latitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Latitude"
+  },
+  {
+   "name": "Longitude",
+   "type": "esriFieldTypeDouble",
+   "alias": "Longitude"
+  },
+  {
+   "name": "ProgramStatus",
+   "type": "esriFieldTypeString",
+   "alias": "Program Status"
+  },
+  {
+   "name": "Program",
+   "type": "esriFieldTypeString",
+   "alias": "Program"
+  },
+  {
+   "name": "ProgramID",
+   "type": "esriFieldTypeString",
+   "alias": "Program ID"
+  },
+  {
+   "name": "ProgramInterests",
+   "type": "esriFieldTypeString",
+   "alias": "Program Interests"
+  },
+  {
+   "name": "LocationDescription",
+   "type": "esriFieldTypeString",
+   "alias": "Location Description"
+  },
+  {
+   "name": "LocationDirections",
+   "type": "esriFieldTypeString",
+   "alias": "Location Directions"
+  },
+  {
+   "name": "LocationSource",
+   "type": "esriFieldTypeString",
+   "alias": "Location Source"
+  },
+  {
+   "name": "AllFacilityDocuments",
+   "type": "esriFieldTypeString",
+   "alias": "All Facility Documents"
+  },
+  {
+   "name": "AllProgramDocuments",
+   "type": "esriFieldTypeString",
+   "alias": "All Program Documents"
+  },
+  {
+   "name": "ProgramSpecificDocuments",
+   "type": "esriFieldTypeString",
+   "alias": "Program Specific Documents"
+  }
+ ]
+}
