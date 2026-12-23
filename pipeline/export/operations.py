@@ -17,8 +17,20 @@ its `sources` names, and only those. A reader of a state's own list whose source
 week and its records are written nowhere (a list read before its state changes over to it). A national source (a
 reader whose STATE is NATIONAL, "US": EPA's permit file) holds records of many states, each with its own `state`. It
 is read once and split by each record's state, and a state's file carries its records exactly where that state's row
-names it; in every other state its records are never written. No row names both a source of the state's own and the
-national one (tests/test_operation_sources.py), so an operation is never shown twice.
+names it; in every other state its records are never written. A row names both a source of the state's own and the
+national one only where that source's registry file says beside_epa: true (tests/test_operation_sources.py refuses
+any other such row), so an operation is never shown twice. A state's sources are in that order: the national ones,
+then the state's own.
+
+A list beside EPA's permit file. A list whose registry file says beside_epa: true, in a state whose row names it and
+EPA's file, is exported without every record of its own that carries a federal permit number (link_ids.npdes_permit,
+operations/us_epa_icis_cafo.py permit_numbers) that is the number of one of EPA's records of the same state as EPA's
+saved read holds them; the list's records are compared as their own saved read holds them, and the removal requests
+are applied to the records that remain (so a request that removes EPA's record, or the list's record's ids, never
+brings the list's record of the same number into view): EPA's record is the one kept. A record with no federal permit number is kept,
+and so is every record when EPA's file has no read to export. Nothing else of the list or of EPA's records changes,
+and the counts are counted from the records that remain like every count. The log line counts each of the list's
+records of its saved read per state under one fixed word (BESIDE_CASES), as it counts EPA's facility points.
 
 EPA's facility points. A list whose source file says points_from_epa: true gives no point of its own but carries
 federal permit numbers (link_ids.npdes_permit). Before the removal requests are applied, each of its records that has
@@ -145,7 +157,8 @@ MIN_SAVED_VERSION = {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
 OLDER_READ = "saved read older than the reader, not exported"
 # EPA's facility points for the lists that give none (operations/base.py POINTS; the module docstring's "EPA's
 # facility points"): the saved file, and the fixed words the log counts each record under
-EPA_POINTS_SOURCE = "us-epa-icis-cafo"
+EPA_SOURCE = "us-epa-icis-cafo"
+EPA_POINTS_SOURCE = EPA_SOURCE
 POINT_GIVEN = "given EPA's facility point"
 POINT_CASES = ("given EPA's facility point", "no permit number", "two or more permit numbers",
                "permit number not looked up", "no point in EPA's file", "EPA's point outside the state's box",
@@ -155,6 +168,10 @@ POINT_CASES = ("given EPA's facility point", "no permit number", "two or more pe
                "no county outlines for the state", "the list names no county",
                "the named county's outline is not usable")
 POINTS_NOT_OF_READ = "points file not of EPA's accepted read"
+# a list shown beside EPA's permit file (the module docstring's "A list beside EPA's permit file"): the fixed words the
+# log counts each of its records under, per state
+BESIDE_DROPPED = "listed in EPA's file too"
+BESIDE_CASES = ("listed in EPA's file too", "not in EPA's file", "no federal permit number", "EPA's file not read")
 # EPA's point must lie in the county the list names (or within COUNTY_PAD_M of its outline): the county outlines are
 # the state's county file, COUNTY_DIR/<st>-counties.json (Census TIGERweb, read by build.status.county_outlines); a
 # state with no such file gives no EPA point at all
@@ -409,6 +426,38 @@ def points_from_epa(reg: dict) -> bool:
     return reg.get("points_from_epa") is True
 
 
+def beside_epa(reg: dict) -> bool:
+    """True only when the source's registry file says beside_epa: true (a list of the state's own shown beside EPA's
+    permit file, without the records EPA's file lists too)."""
+    return reg.get("beside_epa") is True
+
+
+def beside_epa_records(records: list, epa_numbers: set | None, tally: dict) -> list:
+    """The records of a list shown beside EPA's permit file, without each one that carries a federal permit number
+    that is in epa_numbers (the permit numbers of EPA's records of the same state, None when EPA's file has no read
+    to export). Called on the list's saved read, before the removal requests (build), so a request that removes a
+    record's ids never brings it into view beside EPA's record. tally counts each record under one fixed word
+    (BESIDE_CASES)."""
+    from operations.us_epa_icis_cafo import permit_numbers
+
+    def count(case):
+        tally[case] = tally.get(case, 0) + 1
+    out = []
+    for r in records:
+        nums = permit_numbers(r)
+        if epa_numbers is None:
+            count("EPA's file not read")
+        elif not nums:
+            count("no federal permit number")
+        elif epa_numbers.intersection(nums):
+            count(BESIDE_DROPPED)
+            continue
+        else:
+            count("not in EPA's file")
+        out.append(r)
+    return out
+
+
 def load_epa_points(state_dir: Path, index: dict | None = None,
                     loaded: dict | None = None) -> tuple[dict | None, str | None]:
     """(EPA's saved points {permit number: [lat, lon] or None}, None), or (None, the case word) when the file is
@@ -622,7 +671,8 @@ def own_sources_of(st: str, sources_of: dict[str, str], rows: dict | None, regis
 
 def national_sources_of(st: str, sources_of: dict[str, str], rows: dict | None) -> list[str]:
     """The national sources whose records a state's file carries: exactly those its row names (the registry holds no
-    row that names both a source of the state's own and a national one: tests/test_operation_sources.py)."""
+    row that names both a source of the state's own and a national one, but for a source whose registry file says
+    beside_epa: true: tests/test_operation_sources.py)."""
     return sorted(s for s in named_sources(st, rows) if sources_of.get(s) == NATIONAL)
 
 
@@ -633,12 +683,12 @@ def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> se
 
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
           sources_of: dict[str, str], rows: dict | None = None, epa_points: tuple | None = None,
-          point_tally: dict | None = None) -> tuple[dict, dict, set]:
+          point_tally: dict | None = None, beside_tally: dict | None = None) -> tuple[dict, dict, set]:
     """({ST: state payload}, index payload, unmapped source ids) for the live states. rows: data/operation-sources.json
     {ST: row}, whose `sources` alone decide whose records a state's file carries (own_sources_of,
-    national_sources_of). epa_points: what
+    national_sources_of), the national sources first. epa_points: what
     load_epa_points gave ((None, "points file missing") when not given); point_tally collects, per state, the count
-    of each case of give_epa_points."""
+    of each case of give_epa_points; beside_tally, per state, the count of each case of beside_epa_records."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
     kept_of = {}
     pts, why = epa_points if epa_points is not None else (None, "points file missing")
@@ -646,7 +696,12 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
         own = own_sources_of(st, sources_of, rows, registry)
         national = national_sources_of(st, sources_of, rows)
         ops, sources = [], []
-        for sid in own + national:
+        # the permit numbers of EPA's records of this state as EPA's saved read holds them (before the requests), for
+        # a list shown beside EPA's file; None when the row names EPA's file and it has no read to export
+        epa_records = loaded.get(EPA_SOURCE, (None, None))[0] if EPA_SOURCE in national else None
+        epa_numbers = None if epa_records is None else {
+            n for o in epa_records if isinstance(o, dict) and o.get("state") == st for n in _permit_numbers(o)}
+        for sid in national + own:
             records, failure = loaded.get(sid, (None, "state_missing"))
             reg = registry_row(sid, registry)
             if sid not in kept_of:
@@ -655,6 +710,11 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                     # the given point like any other
                     tally = (point_tally if point_tally is not None else {}).setdefault(st, {})
                     records = give_epa_points(records, pts, why, tally)
+                if records is not None and sid not in national and EPA_SOURCE in national and beside_epa(reg):
+                    # a list shown beside EPA's file: without the records EPA's file lists too, judged on both saved
+                    # reads before the requests (a request that removes a record's ids never shows it twice)
+                    tally = (beside_tally if beside_tally is not None else {}).setdefault(st, {})
+                    records = beside_epa_records(records, epa_numbers, tally)
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
                 kept_of[sid] = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
@@ -684,6 +744,11 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
     recount_operations(payloads, out_index, unmapped, current, no_status)
     check_operation_counts(payloads, out_index, unmapped, current, no_status)
     return payloads, out_index, unmapped
+
+
+def _permit_numbers(rec: dict) -> list[str]:
+    from operations.us_epa_icis_cafo import permit_numbers
+    return permit_numbers(rec)
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -788,9 +853,9 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
     national = national_wanted(states, sources_of, operation_rows)
     older = set()
     index, loaded = load_state(state_dir, set(states), ids, national, older)
-    tally = {}
+    tally, beside = {}, {}
     payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of, operation_rows,
-                                          load_epa_points(state_dir, index, loaded), tally)
+                                          load_epa_points(state_dir, index, loaded), tally, beside)
     files = write(out_dir, payloads, out_index, stage_root)
     return {"states": states, "files": len(files),
             "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
@@ -803,7 +868,8 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
             "without_records": sorted({(st, s["source_id"]) for st, p in payloads.items() for s in p["sources"]
                                        if s["read_at"] is None}),
             "older_reads": sorted(older),
-            "epa_points": {st: dict(sorted(t.items())) for st, t in sorted(tally.items()) if t}}
+            "epa_points": {st: dict(sorted(t.items())) for st, t in sorted(tally.items()) if t},
+            "beside_epa": {st: dict(sorted(t.items())) for st, t in sorted(beside.items()) if t}}
 
 
 def summary(result: dict) -> str:
@@ -811,7 +877,8 @@ def summary(result: dict) -> str:
     that failed (its failure word), every state written without a source's records (no whole read to list), every
     source whose saved read is older than the lowest version that may be exported (MIN_SAVED_VERSION), every
     source whose newer read is held (its last good read is listed) and every source listed and not drawn (its
-    reason: stale, unread_90_days, not_available)."""
+    reason: stale, unread_90_days, not_available); and, per state, the cases of EPA's facility points and of a list
+    shown beside EPA's file."""
     if not result["states"]:
         return "no state is live for feeding operations; nothing written"
     parts = [f"{st} {c['count_drawn']} drawn of {c['count_listed']}" for st, c in result["counts"].items()]
@@ -828,4 +895,6 @@ def summary(result: dict) -> str:
         parts.append("listed, not drawn " + ", ".join(f"{s} {k}" for s, k in result["unmapped"]))
     for st, t in (result.get("epa_points") or {}).items():
         parts.append(f"EPA facility points {st}: " + ", ".join(f"{k} {n}" for k, n in t.items()))
+    for st, t in (result.get("beside_epa") or {}).items():
+        parts.append(f"beside EPA's file {st}: " + ", ".join(f"{k} {n}" for k, n in t.items()))
     return "feeding operations: " + "; ".join(parts)
