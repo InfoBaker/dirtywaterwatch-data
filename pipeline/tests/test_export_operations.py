@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -792,13 +792,15 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
             no_status.add(sid)
         assert OPS.no_status_kind(row, sid) == ("current" if sid in current else "no_status" if sid in no_status
                                                 else None)
-        assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
+        assert row.get("data_date") is None or OPS.data_date(row, sid)[1] is not None
     # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
-    # Pennsylvania's report and Georgia's list of covered facilities neither, and no agency says its list holds
-    # current permits only; Washington's layer says it holds every active dairy
+    # Pennsylvania's report, Georgia's list of covered facilities, Idaho's feedlot layer and Utah's layer of permit
+    # sites neither, and no agency says its list holds current permits only; Washington's layer says it holds every
+    # active dairy (Idaho's dairy layer gives status letters: neither flag)
     assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
                                                              "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo",
-                                                             "pa-dep-cafo", "ga-epd-gag930000"}
+                                                             "pa-dep-cafo", "ga-epd-gag930000", "id-isda-feedlots",
+                                                             "ut-ugrc-updes-cafo"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -891,11 +893,59 @@ def test_new_york_and_indiana_fixtures_are_drawn_from_their_source_files(tmp_pat
     assert result["counts"]["IN"]["count_drawn"] == 7 and result["counts"]["NY"]["count_drawn"] == 3
 
 
-@pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False)])
+@pytest.mark.parametrize("data_date,stale", [("2023-12-22", False), ("2023-12-21", True), ("2026-01-01", False),
+                                             # a year or a month: judged by the last day of the period it states
+                                             ("2023", False), ("2022", True), ("2017", True), ("2023-12", False),
+                                             ("2023-11", True), ("2024-02", False), ("2020-02", True)])
 def test_the_three_year_rule_reads_the_lists_own_date_against_the_export(tmp_path, data_date, stale):
     reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": data_date}}
     result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
-    assert read(out, "ia.json")["sources"][0]["mapped_reason"] == ("stale" if stale else None)
+    src = read(out, "ia.json")["sources"][0]
+    assert src["mapped_reason"] == ("stale" if stale else None)
+    assert src["data_date"] == data_date                    # as the source file states it, never widened to a day
+
+
+@pytest.mark.parametrize("data_date,end", [("2017", date(2017, 12, 31)), ("2017-06", date(2017, 6, 30)),
+                                           ("2024-02", date(2024, 2, 29)), ("2023-02", date(2023, 2, 28)),
+                                           ("2017-06-15", date(2017, 6, 15))])
+def test_a_lists_date_is_judged_by_the_last_day_of_the_period_it_states(data_date, end):
+    assert OPS.data_date({"data_date": data_date}, "ia-dnr-afo") == (data_date, end)
+    assert OPS.data_date({}, "ia-dnr-afo") == OPS.data_date({"data_date": None}, "ia-dnr-afo") == (None, None)
+
+
+BAD_DATA_DATE = ["", "17", "20171", "2017-6", "2017-13", "2017-00", "2017-02-30", "2017-06-31", "0000", "2017/06",
+                 "June 2017", "2017-06-15T00:00:00Z", " 2017", "2017 ", "2017-06-15 ", 2017, 2017.0, True,
+                 date(2017, 6, 15), ["2017"], {"year": "2017"}, "\uff12\uff10\uff11\uff17", "\u0662\u0660\u0661\u0667-\u0660\u0662"]
+
+
+@pytest.mark.parametrize("value", BAD_DATA_DATE)
+def test_a_data_date_outside_its_forms_stops_the_export_naming_the_source_only(tmp_path, value):
+    reg = {**REGISTRY, "ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": value}}
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, fixture_records(), registry=reg)
+    assert str(e.value) == "ia-dnr-afo: the source file's data_date is not a year, a month or a day"
+    assert not (tmp_path / "out" / "operations").exists()
+
+
+def dated_payloads(value):
+    """A state file and an index whose one source line carries the date given."""
+    sources = [{"source_id": "ia-dnr-afo", "data_date": value}]
+    return (("operations/ia.json", {"state": "IA", "count": 0, "operations": [], "sources": sources}),
+            ("operations/index.json", {"IA": {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0,
+                                              "sources": sources}}))
+
+
+@pytest.mark.parametrize("value", ["2017", "2017-06", "2017-06-30", None])
+def test_the_published_shape_takes_a_source_lines_date_of_a_year_a_month_or_a_day(value):
+    for path, payload in dated_payloads(value):
+        check_operations_shape(path, payload)
+
+
+@pytest.mark.parametrize("value", BAD_DATA_DATE)
+def test_the_published_shape_refuses_a_source_lines_date_of_another_form(value):
+    for path, payload in dated_payloads(value):
+        with pytest.raises(ValueError, match=CONTRACT_FAILURE):
+            check_operations_shape(path, payload)
 
 
 def test_a_list_turns_stale_by_the_export_date_even_while_its_last_read_is_newer(tmp_path):
@@ -1450,9 +1500,14 @@ def test_a_request_to_remove_an_epa_record_of_one_state_leaves_the_other_states_
 # ------------------------------------------------------------------ a saved read made by an older reader
 
 def test_the_lowest_saved_read_versions_that_may_be_exported():
-    from operations import mo_dnr_afo as MO, us_epa_icis_cafo as EPA
-    assert OPS.MIN_SAVED_VERSION == {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
+    from operations import id_isda_feedlots as FL, mo_dnr_afo as MO, us_epa_icis_cafo as EPA
+    assert OPS.MIN_SAVED_VERSION == {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3, "id-isda-feedlots": 2,
+                                     "id-isda-dairies": 2, "ut-ugrc-updes-cafo": 2}
     assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 4
+    # Idaho's feedlot reader of version 1 kept the layer's address column as each feedlot's address
+    assert FL.VERSION == OPS.MIN_SAVED_VERSION[FL.SOURCE_ID] == 2
+    from operations import id_isda_dairies as DL, ut_ugrc_updes_cafo as UT
+    assert DL.VERSION == OPS.MIN_SAVED_VERSION[DL.SOURCE_ID] == 2 and UT.VERSION == OPS.MIN_SAVED_VERSION[UT.SOURCE_ID] == 2
     assert OPS.MIN_SAVED_VERSION[EPA_ID] == 3       # a read saved by version 3 (addresses as written) is still exported
 
 
@@ -1997,6 +2052,10 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
                              "with its status and term dates.",
         "ct-doag-milk-producers": "The list holds the Department of Agriculture's active and inactive milk producer "
                                   "licenses for dairy farms, by business name and license number.",
+        "id-isda-feedlots": "The list holds the state agriculture department's 2015 feedlot locations, updated in 2023.",
+        "id-isda-dairies": "The list holds the state agriculture department's 2017 dairy locations.",
+        "ut-ugrc-updes-cafo": "The list holds coverages issued from 2000 to 2008 under Utah's general permit for "
+                              "concentrated animal feeding operations.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):

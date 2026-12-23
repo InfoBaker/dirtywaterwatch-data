@@ -1,0 +1,67 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "id-isda-dairies"
+name: "Idaho DEQ Dairy Locations (ISDA): Idaho State Department of Agriculture dairy locations"
+url: "https://services1.arcgis.com/Kr5oFycwwDsdTyVH/arcgis/rest/services/Dairy_Locations__ISDA/FeatureServer/1"
+homepage: "https://www.arcgis.com/home/item.html?id=74d0e01fa7244ae0a8261580316d7df9"
+kind: "arcgis"
+level: "state"
+description: "The Idaho Department of Environmental Quality posts a map layer of dairy locations from the Idaho State Department of Agriculture. Each row is one dairy with its name, county, animal units, a status letter and a map point. The layer gives no address, permit number or date for a row, and it does not define its status letters. It does not record releases."
+data_date: "2017"
+# Read by pipeline/operations/id_isda_dairies.py in the weekly operations run, not by the hourly refresh.
+#   editingInfo.dataLastEditDate is the change probe (2024-01-29T21:19:49Z when read 2026-12-23: the day the layer was
+#   published).
+# data_date: the list's own date. The layer's credit line (copyrightText, the portal item's access information) reads
+#   "ISDA -- 2017 w/ 2016 Final Inspection data.": a year alone, so the data_date is the year as the credit gives it,
+#   "2017". The export judges the list's age by the year's last day, Dec. 31, 2017, so the age is never greater than
+#   the credit line allows. The reader checks the credit line and the layer's edit date on every run: other words or
+#   dates, no edit date, or an edit after Jan. 29, 2024, fail the read until this date, the note and the reader are
+#   updated.
+# Display note: the item's licence text says "CAFO estimates by county, Not to be displayed At scales below 1:100,000"
+#   (read 2026-12-23). The data_date makes the list stale, so the export lists it and draws none of its points.
+# Measured 2026-12-23 (the layer's own count and group queries): 586 rows; 564 dairy ids; 586 operations, each with a
+#   point inside the state's box; DATUM NAD83 on every row. STATUS: A 575, P 8, I 2, C 1. GEOSRC: ISDA 574, IDEQ 11,
+#   DEQ 1. 30 county values. A run is 3 requests and about 0.2 MB. Eleven rows placed by the Department of
+#   Environmental Quality carry ids whose digits read as dates up to 2021; the layer does not define its ids.
+# What the layer is, in the agency's words: "Locations of Active Dairies, inspected by the Id Dept of Ag." The item's
+#   licence text begins "No metadata has been supplied by the ISDA about this layer, locational and attribute
+#   information are approximate and should be verified by the user." No field is defined; each alias repeats the
+#   field's name.
+# Key: DAIRYID and a hash of the row's name, folded, on every row (the reader's docstring), so a record keeps its key
+#   when its id gains or loses another row. 17 ids stand on 39 rows on 2026-12-23, and each row of such an id names a
+#   facility of its own (its own name, animal units and, for seven ids, point): each is its own record; 586 keys on
+#   the 586 rows. The id is in link_ids.isda_dairy_id on every record.
+# Name: COMPANY, the layer's one name column (the dairy's name; on some rows a person's name). Address: none; the
+#   company's address columns (COMP_ADDRE, COMP_CITY, ZIP) are a mailing address and are never asked for. County
+#   COUNTY as written.
+# Point: LATITUDE and LONGITUDE as given, on NAD83 (point basis not stated). No point method: GEOSRC names who placed
+#   the point (ISDA, IDEQ, DEQ), not how it was made, and is not asked for.
+# Animal units: CAFO_AU as given (zero on 3 rows, as written).
+# Status: STATUS as written. The layer defines none of its letters, so each stays as written and the record's status
+#   is not stated; any letter other than A, C, I or P fails the read. The list gives a status column, so neither
+#   gives_no_status nor lists_only_current is declared.
+# Left out of every record: GEOSRC (who placed the point), NITRATE, ISOTOPE, SAMPLE_DAT and CONTAMINANT (sample fields
+#   with no definition on the layer or its item), TRS and TRSQQ (survey sections), EASTING and NORTHING (the same point
+#   on a state plane), STATE, Override and RuleID. The layer carries no telephone number or e-mail address.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Idaho Department of Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the layer is titled "Dairy Locations (ISDA)" and its
+#   description names "Locations of Active Dairies".
+listed_as: "dairy"
+# note: the list's age, for a reader of the site.
+note: "The list holds the state agriculture department's 2017 dairy locations."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file, which Idaho's row also names. The export leaves out
+#   of this list every record whose federal permit number is one of EPA's records of Idaho; the layer gives no permit
+#   number, so every record is kept (EPA's file held 4 Idaho records on 2026-12-23).
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["ID"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Idaho Code title 37, chapter 6 (Dairy Environmental Control Act) and IDAPA 02.04.14 (the Idaho State Department of Agriculture's dairy rules)"
+checked: "2026-12-23"

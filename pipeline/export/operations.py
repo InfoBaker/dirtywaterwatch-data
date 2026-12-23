@@ -91,13 +91,16 @@ out/operations/<st>.json  {state, sources, count, operations}
               export, naming the source id: LISTED_AS, LISTED_AS_NEVER); note, one sentence of ours on what the list
               holds, from the registry file (absent when the file gives none; its form: note(), else the export stops
               naming the source id); data_date
-              (the list's own data date where the registry file declares one); source_updated (the source's own update time as the reader
+              (the list's own date where the registry file declares one, in the form the file states it, as the
+              source gives it: a year "2017", a month "2017-06" or a day "2017-06-30"; any other form stops the
+              export, naming the source id: data_date); source_updated (the source's own update time as the reader
               read it); read_at (the last whole read, whose records are listed) and last_good {read_at}; probed_at
               (the last time the change probe found the list unchanged); held {read_at} or null; failure {at, kind}
               or null (the latest run's, or the export's own word); mapped (false when the whole source is listed
-              and not drawn) and mapped_reason: stale (the list's own data date is more than three years before the
-              export), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the export)
-              or not_available (no records could be read); null when mapped.
+              and not drawn) and mapped_reason: stale (the last day of the period the list's own date states is more
+              than three years before the export: a list dated 2017 is stale once Dec. 31, 2017, is more than three
+              years past), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the
+              export) or not_available (no records could be read); null when mapped.
 out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, sources, box, detail_version}}
   box             [west, south, east, north] of the state's drawn points (a point outside the state's box is never
                   drawn), null when none is drawn
@@ -118,7 +121,8 @@ from pathlib import Path
 
 from build.removal_inputs import filtered
 from common import BUILD_DIR, DATA_DIR, OUT_DIR
-from export.operation_counts import (check_operation_counts, check_operations_shape, is_drawn, recount_operations)
+from export.operation_counts import (check_operation_counts, check_operations_shape, data_date_end, is_drawn,
+                                     recount_operations)
 from operations import counties as COUNTIES
 
 STATE_DIR = BUILD_DIR / "operations"
@@ -153,7 +157,12 @@ LISTED_AS = re.compile(r"(?!(?:a|an|the)(?: |$))[a-z]+(?: [a-z]+)*")
 #   mo-dnr-afo 2: version 1 wrote a permit kind with "NPDES" on Missouri's state (non-NPDES) permits.
 #   us-epa-icis-cafo 3: versions 1 and 2 read permits whose type is not an NPDES permit (a state-issued permit, an
 #     unpermitted facility) as operations, which the site describes as holding a federal discharge permit.
-MIN_SAVED_VERSION = {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
+#   id-isda-feedlots 2: version 1 kept the layer's address column (FACILITY_A), which the layer does not define and
+#     which on many rows is not the feedlot's place, as each feedlot's address, and took it into the key's hash.
+#   id-isda-dairies 2: version 1 took the layer's GEOSRC as the point's method; ut-ugrc-updes-cafo 2: version 1 took
+#     the layer's text coordinates (three without their minus sign) and its LOCATION column.
+MIN_SAVED_VERSION = {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3, "id-isda-feedlots": 2, "id-isda-dairies": 2,
+                     "ut-ugrc-updes-cafo": 2}
 OLDER_READ = "saved read older than the reader, not exported"
 # EPA's facility points for the lists that give none (operations/base.py POINTS; the module docstring's "EPA's
 # facility points"): the saved file, and the fixed words the log counts each record under
@@ -247,13 +256,21 @@ def _time(v) -> datetime | None:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC) if s else None
 
 
-def _date(v) -> date | None:
-    if isinstance(v, datetime):
-        return v.date()
-    if isinstance(v, date):
-        return v
-    s = published_time(v)
-    return date.fromisoformat(s) if s and len(s) == 10 else None
+DATA_DATE_FORM = "the source file's data_date is not a year, a month or a day"
+
+
+def data_date(reg: dict, sid: str) -> tuple[str | None, date | None]:
+    """(the registry file's data_date as it states it, the last day of the period it states), (None, None) when the
+    file gives none. The date is a year ("2017": Dec. 31, 2017), a month ("2017-06": June 30, 2017) or a day
+    ("2017-06-30"), as the source gives it; any other value (not text, another form, a month or day that does not
+    exist) stops the export: the message names the source id, never the value."""
+    v = reg.get("data_date")
+    if v is None:
+        return None, None
+    end = data_date_end(v)
+    if end is None:
+        raise ValueError(f"{sid}: {DATA_DATE_FORM}")
+    return v, end
 
 
 def _years_before(d: date, years: int) -> date:
@@ -588,11 +605,11 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
     probed_at = _stamp(entry.get("probed_at")) if has_records else None   # the last probe that found no change
     # a time after the export's own clock is no evidence of a read
     seen = [t for t in (_time(read_at), _time(probed_at)) if t and t <= now]
-    data_date = _date(reg.get("data_date"))
+    stated, last_day = data_date(reg, sid)
     reason = None
     if not has_records:
         reason = "not_available"
-    elif data_date and data_date < _years_before(now.date(), STALE_YEARS):
+    elif last_day and last_day < _years_before(now.date(), STALE_YEARS):
         reason = "stale"
     elif not seen or now - max(seen) >= timedelta(days=UNREAD_DAYS):
         reason = "unread_90_days"
@@ -610,7 +627,7 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
         "title": _text(reg.get("name")),
         "gives_no_status": gives_no_status(reg),
         "listed_as": listed_as(reg, sid),
-        "data_date": data_date.isoformat() if data_date else None,
+        "data_date": stated,
         "source_updated": updated,
         "read_at": read_at,
         "probed_at": probed_at,

@@ -1,0 +1,73 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ut-ugrc-updes-cafo"
+name: "Utah UGRC UPDES Sites: coverages under the general permit for concentrated animal feeding operations (UTG080000)"
+url: "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UPDESSites/FeatureServer/0"
+homepage: "https://www.arcgis.com/home/item.html?id=8da500d7889749b6a412426a3b09cc2f"
+kind: "arcgis"
+level: "state"
+description: "The Utah Geospatial Resource Center publishes a map layer of sites with Utah Pollutant Discharge Elimination System permits, drawn from EPA's permit records. The rows read are the coverages under the general permit for concentrated animal feeding operations, UTG080000, each with the facility's name, county, permit dates and a map point, and on some a water body. The layer gives no status. It does not record releases."
+data_date: "2008-12-01"
+# Read by pipeline/operations/ut_ugrc_updes_cafo.py in the weekly operations run, not by the hourly refresh.
+#   editingInfo.dataLastEditDate is the change probe (2026-11-19T00:09:19Z when read 2026-12-23).
+# What the layer is, in the agency's words (the item, read 2026-12-23): "This shapefile contains the location and permit
+#   numbers for UPDES permitted water discharge facilities in Utah." and "GIS spatial data containing information from
+#   the Integrated Compliance Information System (ICIS) for water discharge permitted facilities within Utah. These
+#   data are derived from Enviromental Protection Agency's (EPA's) National Pollutant Discharge Elimination System
+#   (NPDES) program." Licence: Creative Commons Attribution 4.0. The layer's own description is blank; each alias
+#   repeats the field's name.
+# Rows read: NPDES_ID LIKE 'UTG08%', the coverages under the general permit UTG080000, named on the Utah Department of
+#   Environmental Quality's feeding operation permit page (read 2026-12-23) "General Permit – Concentrated Animal
+#   Feeding Operations (CAFO’s): UTG080000".
+# Measured 2026-12-23 (the layer's own count and group queries): the layer 1,382 rows; UTG08 68 rows, 54 permit numbers,
+#   54 operations, each with a point from the layer's geometry, inside the state's box.
+#   12 numbers stand on two to four rows that differ only in the permittee's address (not read). PRIM_CODE across the
+#   layer: 53 rows carry a code of 02xx, 52 of them UTG08 rows and one a fish hatchery's coverage under another general
+#   permit (UTG130021, 0273), which the layer does not call a feeding operation (not read). A run is 3 requests and
+#   about 30 KB.
+# data_date: the list's own date, the newest issue or effective date among the rows read: Dec. 1, 2008 (issue dates run
+#   from Jan. 1, 2000, to Dec. 1, 2008). A row dated after Dec. 1, 2008, or before Jan. 1, 2000, fails the read until
+#   this date, the note and the reader are updated.
+# Status: gives_no_status is true. The layer's dates are not kept current: it gives 67 of the 68 rows an expiration date
+#   of Sept. 30, 2008, and EPA's permit file (its archive of Dec. 20, 2026) holds eight of these coverages with the same
+#   expiration date and a later termination date (seven on Aug. 1, 2014, one on April 28, 2009). So no status is
+#   derived from a date, and the dates are printed as written on the permit line.
+# Key: NPDES_ID (UTG08 and four digits). Name: FACILITY. Address and town: none. LOCATION is never asked for (blank on
+#   66 rows; one of its two values repeats the permittee's mailing block). ADDRESS, CITY, STATE and ZIP sit in the
+#   permittee's block beside PERMITEE, OFFICIAL and PHONE, hold post office boxes and differ between the rows of one
+#   permit: a mailing address, never asked for. County COUNTY. Receiving water WATERBODY as written (blank on 54 rows).
+# Point: the row's geometry, asked for in WGS84 degrees (outSR 4326; point basis not stated). The text columns LAT_DEG
+#   and LONG_DEG are not asked for: three of their longitudes lack the minus sign the geometry carries (UTG080056,
+#   UTG080059, UTG080067), and the other 65 rows agree with the geometry within 0.000012 degree (2026-12-23).
+# Permits: one entry, the number, the general permit's name and the issue, effective and expiration dates. link_ids:
+#   npdes_permit (54 of 54 records carry a federal permit number) and master_general_permit UTG080000.
+# Left out of every record: PERMITEE, OFFICIAL, PHONE, ADDRESS, CITY, STATE, ZIP, SUPP_ADDR, SUPP_CITY, SUP_STATE,
+#   SUP_ZIP, LOCATION, LAT_DEG, LONG_DEG, STUDY, PRIM_CODE (an undefined code), NAD83UTM_X, NAD83UTM_Y.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-23"
+  layer:
+    url: "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UPDESSites/FeatureServer/0"
+    name: "UPDESSites"
+  status_column: "none"
+cadence: "weekly"
+license: "CC BY 4.0"
+attribution: "Utah Geospatial Resource Center"
+# listed_as: the agency's own term for an entry of the list: the item's "UPDES permitted water discharge facilities".
+listed_as: "facility"
+# note: the list's age, for a reader of the site.
+note: "The list holds coverages issued from 2000 to 2008 under Utah's general permit for concentrated animal feeding operations."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file, which Utah's row also names. The export leaves out
+#   of this list every record whose federal permit number is one of EPA's records of Utah, so a coverage on both is
+#   shown once, as EPA's record (on 2026-12-23 EPA's file held 12 Utah records, 8 of them among the layer's 54 numbers).
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["UT"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS FeatureServer layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: "Utah Water Quality Act (Utah Code title 19, chapter 5) and Utah Administrative Code R317-8 (UPDES), through the general permit UTG080000"
+checked: "2026-12-23"
