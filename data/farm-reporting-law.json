@@ -290,16 +290,27 @@
     "duty_cite": "25AF / MDG01 (effective May 8, 2026) Part V.E",
     "public_notice": "local_officials",
     "public_notice_text": "When liquid manure threatens a drinking water supply, the county Environmental Health Director must be notified within 24 hours.",
-    "published": "none",
-    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
+    "published": "enforcement_only",
+    "published_text": "The Maryland Department of the Environment posts the violations its animal feeding operation inspectors record, with the inspection date and the inspector's description. It also posts a yearly fish kill summary that gives the cause of each kill it attributes to pollution.",
     "barrier": "not_posted",
     "barrier_text": "A copy of a report can be requested under the Maryland Public Information Act.",
-    "read_by_site": [],
+    "read_by_site": [
+      "md-mde-afo-violations-farm",
+      "md-mde-fish-kills-farm"
+    ],
     "checked": "2026-12-21",
     "sources": [
       {
         "title": "Maryland general discharge permit for animal feeding operations, 25AF / MDG01",
         "url": "https://mde.maryland.gov/programs/land/RecyclingandOperationsprogram/Documents/MDE_FINAL%2025AF%20GD%20permit.docx%2004.23.2026%20final.pdf"
+      },
+      {
+        "title": "Maryland Department of the Environment animal feeding operation violations, Maryland Open Data",
+        "url": "https://opendata.maryland.gov/d/ksqf-gaqd"
+      },
+      {
+        "title": "Maryland Department of the Environment yearly fish kill summaries",
+        "url": "https://mde.maryland.gov/programs/water/FishandShellfish/Pages/mdfishkills.aspx"
       }
     ],
     "verified": true,

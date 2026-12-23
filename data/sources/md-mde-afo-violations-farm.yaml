@@ -1,0 +1,40 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [violations, other_violations, rows_no_longer_listed]}
+id: "md-mde-afo-violations-farm"
+name: "Maryland MDE animal feeding operation violations: livestock waste outside its storage"
+url: "https://opendata.maryland.gov/resource/ksqf-gaqd.json"
+homepage: "https://opendata.maryland.gov/d/ksqf-gaqd"
+kind: "api"
+level: "state"
+# Read by ingest/md_mde_afo_violations.py: the data set ksqf-gaqd's description (api/views/ksqf-gaqd.json) once a day,
+#   then, when its rowsUpdatedAt changed, its count(*) and every row in one answer ($limit 10000, ordered by :id).
+#   One record per inspection (ai_id and the day of violation_date); several violation rows of one inspection are one
+#   record, each text kept.
+# Measured 2026-12-23: 219 rows (2022 7, 2023 none, 2024 142, 2025 58, 2026 12), 111 inspections; rowsUpdatedAt moves
+#   each morning (2026-12-21 06:23 and 2026-12-23 06:11 Maryland time). Kept by fixed rules on the inspector's text: 6
+#   rows in 4 inspections (2024 2, 2025 2): livestock waste moving outside its storage (Kilby Farms, site 23560,
+#   2024-02-15, silage leachate and manure toward wetlands and Basin Run; site 160796, 2024-09-06; Gujrat Farms, site
+#   151610, 2025-03-31; site 153783, 2025-06-18). S & R Farm (site 150711, 2026-06-10) is left out: "storm-water from
+#   the facility flows to Connelly Mill Branch" says why the operation needs discharge permit coverage and names no
+#   material released. Left out and counted: fees 68, records and reports 65, structures and maintenance 28,
+#   mortality 14, livestock waste at a structure with no movement 10, plans 7, other 4, permits 3; 14 rows repeated
+#   within an inspection.
+# The data set holds no violation dated 2023: a gap in the posted data, not a year without violations. A violation's
+#   date is the date of the inspection that recorded it, never the date of a release; violation_date carries a clock
+#   time the data set does not explain, so the record keeps the day.
+# Point: none on the record. The operation's location in MDE's permit list (s4e3-7tuu, read by md-mde-afo) for the
+#   same site number is kept in the record's data only (raw.permit_list_point); 3 of the 4 sites have one.
+# upload_id links (mdedataviewer.mde.state.md.us/OpenDataDocuments?ID=<n>) stay in the record's rows as served: the
+#   md-mde-afo source found such links open MDE's "INVALID REQUEST" page (ten tried on 2026-12-22).
+# Cost: a day's run 3 requests (the description, about 22 KB; the count; the rows, about 100 KB); other runs none.
+cadence: "the data set's description once a day (1 request); its count and rows when MDE reloads it (2 requests)"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MD"]
+access: ["api", "json"]
+access_detail: "The Maryland Department of the Environment posts the violations its animal feeding operation inspectors record, with no sign-in, and reloads the list each day. Each entry gives the operation and its owner as the department names them, the address, the county, the date of the inspection and the inspector's description. We list an inspection when the inspector describes manure, poultry litter, leachate or wastewater moving outside where it is kept. The list gives no end. The list holds no violations dated 2023."
+machine_readable: true
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-23"

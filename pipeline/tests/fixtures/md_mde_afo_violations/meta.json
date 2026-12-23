@@ -1,0 +1,59 @@
+{
+ "id": "ksqf-gaqd",
+ "name": "Maryland Department of the Environment - LMA Resource Management Program, Animal Feeding Operations Division(AFO) - Violations",
+ "rowsUpdatedAt": 1798024309,
+ "columns": [
+  {
+   "fieldName": "ai_id",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "ai_name",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "addressinfo",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "city_state_zip",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "county",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "media",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "enf_issue",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "violation_date",
+   "dataTypeName": "calendar_date"
+  },
+  {
+   "fieldName": "violation",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "violation_status",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "priority",
+   "dataTypeName": "text"
+  },
+  {
+   "fieldName": "resolved_date",
+   "dataTypeName": "calendar_date"
+  },
+  {
+   "fieldName": "upload_id",
+   "dataTypeName": "url"
+  }
+ ]
+}

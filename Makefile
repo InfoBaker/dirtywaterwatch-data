@@ -24,6 +24,14 @@
 #                  md_aa_health_closings (Anne Arundel health closings), md_baltimore_sso (City DPW SSO
 #                  layer), md_mde_overflows (MDE statewide table; sorted order matters: it marks its
 #                  copies of City SSOs duplicate_of the md-baltimore-sso records, so it runs after);
+#                  md_mde_afo_violations (MDE's animal feeding operation violations whose inspector's text records
+#                  livestock waste moving outside its storage: farm waste releases, one record per inspection; the data set's description once a day, its count and
+#                  rows when MDE reloads it; event md-mde-afo-violations-farm; state
+#                  data/build/md-mde-afo-violations-farm-state.json), md_mde_fish_kills (MDE's yearly fish kill
+#                  reports, the kills it attributes to manure or other livestock waste: farm waste releases, one
+#                  record per kill number; the fish kill page once a day and each report it links by a conditional
+#                  GET, a report read again when its size or date changes; event md-mde-fish-kills-farm; state
+#                  data/build/md-mde-fish-kills-farm-state.json);
 #                  md_waters is a helper (`python -m ingest.md_waters --extract` re-extracts waters-md.json).
 #                  Massachusetts: ma_massdep (MassDEP's portal), then ma_somerville_cso and ma_springfield_aquasight
 #                  (Springfield's live CSO map) and operator_mail (sorted order matters: each links its records as
