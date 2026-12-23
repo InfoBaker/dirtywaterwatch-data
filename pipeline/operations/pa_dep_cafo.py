@@ -2,12 +2,30 @@
 
 Source (registry pa-dep-cafo; public, no sign-in, no token)
   REPORT, the Department of Environmental Protection's public report "WMS_CAFO_Details_Ext" (Clean Water, folder
-  Public/DEP/CW/SSRS of the department's reporting server), exported whole as CSV by the report server's own
-  rs:Format=CSV. One file: UTF-8 with a byte order mark, CRLF line ends, a header of the sixteen columns of COLUMNS in
-  that order, and one empty line at its end (the file read 2026-12-20: 1,428 rows). A file whose header is not
-  COLUMNS, in order, fails the read (columns); so does an empty line anywhere but the end (malformed).
+  Public/DEP/CW/SSRS of the department's reporting server), exported whole as CSV by the report server's URL access
+  (rs:Command=Render, rs:Format=CSV) over plain http, the scheme of the address the department's CAFO page links: the
+  server's https addresses have given GitHub's runner no connection since Dec. 22, 2026, and the http address
+  answered it on Dec. 23, 2026 (200, 390,441 bytes of text/csv). The request carries only the transport's public headers and
+  no credential; a redirect is not followed (it fails the read). One file: UTF-8 with a byte order mark, CRLF line
+  ends, a header of the sixteen columns of COLUMNS in that order, and one empty line at its end (the file read
+  2026-12-20: 1,428 rows). A file whose header is not COLUMNS, in order, fails the read (columns); so does an empty
+  line anywhere but the end (malformed).
 
-A run: one GET of the CSV (1 request; about 0.4 MB). The report gives no data date, so it is read whole each run.
+POINT_LAYER, the department's own map layer of water pollution control facilities (eFACTS data, one row a
+  sub-facility; CleanWater/WQDS_WaterPollutionControlFacilities, layer 0 "Water Pollution Control Facility"), whose
+  PRIMARY_FACILITY_ID is the report's PRIMARY_FACILITY_ID. After the report is read, the layer is asked for the
+  report's ids alone (points, below): its description (object-id field, maxRecordCount), then, for each list of ids
+  (POINT_WHERE_MAX: a where of at most 1,500 characters once encoded, so every GET's query stays under 2,048
+  characters; on 2026-12-23 the server answered 404 to a GET of 4,681 characters and 200 to one of 1,748), the
+  layer's own count and the rows by pages ordered by the object id, only PRIMARY_FACILITY_ID, SUB_FACILITY_ID,
+  SUB_FACILITY_TYPE and the geometry in WGS84 degrees asked for (POINT_COLUMNS), and only rows of the kind
+  CONCENTRATED ANIMAL FEED OPERATION (PRIMARY_FACILITY_KIND). The rows must be the layer's count for each list; a row of an id not asked for, a column
+  not asked for, a field of another type or points not in WGS84 fail the read. The layer has no latitude or longitude
+  column, no data date and no description; it holds names and permittees that are never asked for. GETs, so the
+  shared transport's second route (its proxies) may carry them where the host gives a direct request no connection.
+
+A run: one GET of the CSV (about 0.4 MB), then the layer's description and two GETs or more for each list of ids
+(2026-12-23: 493 ids in 4 lists; about 1 MB). Neither gives a data date, so both are read whole each run.
 
 Count check: the file states no count, so the count is its own rows (as for every CSV file).
 
@@ -35,8 +53,20 @@ Record (operations/schema.py)
   town        MUNICIPALITY as written (the department's municipality of the facility, "Union Twp" form); a blank or a
               placeholder is no town.
   county      COUNTY as written.
-  point       none: the report gives no coordinates (point_basis none; listed, not mapped). No point is joined from
-              another source here and none is made.
+  point       the department's own: the report gives no coordinates, so the point is one sub-facility's point in
+              POINT_LAYER for the facility id, chosen by the fixed order of SUB_FACILITY_TYPE (SUB_TYPES: the
+              production service unit first, then storage unit, treatment plant, manure management, agricultural
+              activities, pump station, internal monitoring point, land discharge, discharge point, groundwater
+              monitoring point); within the first type that has one, the row of the lowest SUB_FACILITY_ID whose
+              geometry is a coordinate (agency_points.coordinate). A type outside SUB_TYPES, on any row asked for,
+              fails the read (unknown_word); every type word of the layer's CAFO rows was measured 2026-12-23 (ten).
+              The point is kept only inside the county the report names or within 500 m of its outline
+              (data/reference/pa-counties.json, operations/counties.py; agency_points.give_points), else no point;
+              a facility with no row, rows with no coordinate, or two rows of the chosen sub-facility that give
+              different points gets none. Each case is counted. point_basis not_stated: the layer marks
+              sub-facilities and does not say what part of one its point marks; point_words is the chosen row's
+              SUB_FACILITY_TYPE as the layer writes it ("PRODUCTION SERVICE UNIT"); point_method_as_written null
+              (the layer gives no method). The point's type is counted in the notes (POINT_TYPE_NOTE).
   animals     one entry a kind of animal {label "Animal types" (the column's heading read as words), kind, count
               null}: the report gives no head count. The kind is the ANIMAL_TYPES value as written up to its last part,
               the standard weight the department uses for the kind's animal equivalent units ("Swine - Grow finish -
@@ -74,20 +104,41 @@ Fields not read, and why
   CLIENT_ID and CLIENT_NAME: the permittee (a person or a company holding the permit), not the operation: an owner's
   name where the list has the facility's own name, never part of a record. LOCATION_ADDRESS_CITY_STATE_ZIP: the
   location's postal city, state and ZIP code (the town kept is the municipality). REGION (the department's regional
-  office), AVAILABLE_LAND (acres available for manure): the record has no field for them.
+  office), AVAILABLE_LAND (acres available for manure): the record has no field for them. Of POINT_LAYER, every field
+  but the three asked for: CLIENT_NAME, CLIENT_ID, ORGANIZATION_NAME (the permittee's name on most rows), SITE_NAME,
+  SITE_ID, PRIMARY_FACILITY_NAME, SUB_FACILITY_NAME, OTHER_FACILITY_ID, SOTHER_FID, the status fields, COMPLIANCE
+  (no definition on the service) and CLIENT_RELATIONSHIP are never asked for; a row that holds one fails the read.
 """
 from __future__ import annotations
 
 import re
 
-from operations.base import (CONTACT_NOTE, ReadError, ReadResult, UnknownWord, blank_contact_groups, csv_rows, fetch)
+from urllib.parse import urlencode
+
+from operations.agency_points import NO_POINT, coordinate, give_points
+from operations.base import (CONTACT_NOTE, ReadError, ReadResult, UnknownWord, arcgis_count, arcgis_layer,
+                             blank_contact_groups, bounded_int, check_columns, csv_rows, fetch, oid_field)
+from operations.mo_dnr_afo import X, Y, layer_points
 from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "pa-dep-cafo"
 STATE = "PA"
-VERSION = 1
-REPORT = ("https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/"
-          "WMS_CAFO_Details_Ext&rs:Format=CSV")
+VERSION = 2          # 2: the department's own point from its facility layer
+REPORT = ("http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
+          "&rs:Command=Render&rs:Format=CSV")
+POINT_LAYER = ("https://gis.dep.pa.gov/depgisprd/rest/services/CleanWater/WQDS_WaterPollutionControlFacilities/"
+               "MapServer/0")
+POINT_KIND = "CONCENTRATED ANIMAL FEED OPERATION"      # PRIMARY_FACILITY_KIND of the layer's CAFO rows
+POINT_COLUMNS = {"PRIMARY_FACILITY_ID": ("number", False), "SUB_FACILITY_ID": ("number", True),
+                 "SUB_FACILITY_TYPE": ("text", True)}
+POINT_WHERE_MAX = 1500       # a list of ids' where, encoded: every GET's query stays well under 2,048 characters
+POINT_BASIS = "not_stated"
+# SUB_FACILITY_TYPE as the layer writes it, in the order a facility's point is chosen: the animal production area
+# first, then the parts where manure is kept or handled, then monitoring and discharge points
+SUB_TYPES = ("PRODUCTION SERVICE UNIT", "STORAGE UNIT", "TREATMENT PLANT", "MANURE MANAGEMENT", "AGRICULTURAL ACTIVITIES",
+             "PUMP STATION", "INTERNAL MONITORING POINT", "LAND DISCHARGE", "DISCHARGE POINT",
+             "GROUNDWATER MONITORING POINT")
+POINT_TYPE_NOTE = "points kept at the department's {}"   # with a type of SUB_TYPES in lower case
 COLUMNS = ("PRIMARY_FACILITY_ID", "FACILITY_NAME", "PERMIT_NO", "CLIENT_ID", "CLIENT_NAME", "MUNICIPALITY", "COUNTY",
            "REGION", "PERMIT_TYPE", "FEE_CATEGORY", "LATEST_PERMIT_ISSUE_DATE", "AVAILABLE_LAND", "TOTAL_AEUS",
            "LOCATION_ADDRESS", "LOCATION_ADDRESS_CITY_STATE_ZIP", "ANIMAL_TYPES")
@@ -248,12 +299,100 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld
 
 
+# ------------------------------------------------------------------ the department's own points
+
+def point_wheres(ids) -> list[str]:
+    """The layer's where for the ids: the CAFO kind and `PRIMARY_FACILITY_ID IN (...)`, the ids as whole numbers in
+    ascending order, in as few lists as keep each where within POINT_WHERE_MAX characters once encoded."""
+    nums = sorted({int(i) for i in ids})
+    if not nums:
+        raise ReadError("empty", "no ids to ask the map service for")
+    head = f"PRIMARY_FACILITY_KIND = '{POINT_KIND}' AND PRIMARY_FACILITY_ID IN ("
+    out, chunk = [], []
+    for n in nums:
+        trial = head + ",".join(str(x) for x in (*chunk, n)) + ")"
+        if chunk and len(urlencode({"where": trial})) > POINT_WHERE_MAX:
+            out.append(head + ",".join(str(x) for x in chunk) + ")")
+            chunk = []
+        chunk.append(n)
+    out.append(head + ",".join(str(x) for x in chunk) + ")")
+    return out
+
+
+def _whole(v) -> int | None:
+    """A whole number the layer gives as a double (688895.0), or None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+        return None
+    return int(v) if v == int(v) else None
+
+
+def layer_rows(ctx, ids) -> list[dict]:
+    """The layer's rows for the ids, each list checked against the layer's own count (layer_points); every row of an
+    id asked for, of a type SUB_TYPES holds."""
+    info = arcgis_layer(ctx, POINT_LAYER)
+    order = oid_field(info)
+    page = bounded_int(info.get("maxRecordCount"), 1, 10_000, "maxRecordCount")
+    asked, rows = {int(i) for i in ids}, []
+    for where in point_wheres(ids):
+        n = arcgis_count(ctx, POINT_LAYER, where)
+        rows += layer_points(ctx, POINT_LAYER, where, order, page, n, POINT_COLUMNS, tuple(POINT_COLUMNS))
+    check_columns(rows, {**POINT_COLUMNS, X: ("number", True), Y: ("number", True)})
+    seen = set()
+    for a in rows:
+        if a[order] in seen:
+            raise ReadError("count_mismatch", "the map service gave one row for two lists of ids")
+        seen.add(a[order])
+        if _whole(a["PRIMARY_FACILITY_ID"]) not in asked:
+            raise ReadError("malformed", "a row of the map service is of an id the reader did not ask for")
+        if a["SUB_FACILITY_ID"] is not None and _whole(a["SUB_FACILITY_ID"]) is None:
+            raise ReadError("malformed", "a sub-facility id of the map service is not a whole number")
+        if as_written(a["SUB_FACILITY_TYPE"]) not in SUB_TYPES:
+            raise UnknownWord("sub-facility type (SUB_FACILITY_TYPE)")
+    return rows
+
+
+def chosen(rows: list[dict]) -> list[dict]:
+    """The rows give_points takes, {id, lat, lon, county None, words}: for each id, the rows of its chosen
+    sub-facility (the first type of SUB_TYPES with a coordinate, then the lowest sub-facility id with one), so two
+    such rows that disagree give no point; an id whose rows give no coordinate, one row with no pair. Independent of
+    row order."""
+    by_id: dict[str, list] = {}
+    for a in rows:
+        by_id.setdefault(str(_whole(a["PRIMARY_FACILITY_ID"])), []).append(a)
+    out = []
+    for key, rs in by_id.items():
+        ok = [a for a in rs if coordinate(a[Y], a[X])]
+        if not ok:
+            out.append({"id": key, "lat": None, "lon": None, "county": None, "words": None})
+            continue
+        rank = lambda a: (SUB_TYPES.index(as_written(a["SUB_FACILITY_TYPE"])),          # noqa: E731
+                          a["SUB_FACILITY_ID"] is None, _whole(a["SUB_FACILITY_ID"]) or 0)
+        best = min(rank(a) for a in ok)
+        out += [{"id": key, "lat": a[Y], "lon": a[X], "county": None, "words": as_written(a["SUB_FACILITY_TYPE"])}
+                for a in ok if rank(a) == best]
+    return out
+
+
+def with_points(ctx, records: list, notes: dict) -> tuple[list, dict]:
+    """The records with the department's own point where the rules of the module docstring give one, and the notes
+    with the counts of the join, the kept points by type, and NO_POINT recounted."""
+    if not records:
+        return records, notes
+    records, tally = give_points(records, chosen(layer_rows(ctx, [r["source_key"] for r in records])), POINT_BASIS)
+    kinds = {POINT_TYPE_NOTE.format(t.lower()): sum(1 for r in records if r["lat"] is not None and r["point_words"] == t)
+             for t in SUB_TYPES}
+    notes = {**{k: v for k, v in notes.items() if k != NO_POINT}, **tally, **kinds,
+             NO_POINT: sum(1 for r in records if r["lat"] is None)}
+    return records, {k: n for k, n in notes.items() if n}
+
+
 def probe(ctx) -> dict:
-    return {}                   # the report gives no data date: read whole each run
+    return {}                   # neither the report nor the layer gives a data date: read whole each run
 
 
 def read(ctx, probed: dict) -> ReadResult:
     rows = table(fetch(ctx, REPORT))
     records, dropped, notes, withheld = build(rows, ctx.read_at)
+    records, notes = with_points(ctx, records, notes)
     return ReadResult(records=records, stated_count=len(rows), rows_read=len(rows), dropped=dropped, notes=notes,
                       withheld=withheld)
