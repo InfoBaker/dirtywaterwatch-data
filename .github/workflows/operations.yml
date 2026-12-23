@@ -29,6 +29,8 @@ on:
         default: ''
   schedule:
     - cron: '41 7 * * 2'   # Tuesdays 07:41 UTC, outside the refresh's minute
+    - cron: '23 9 * * *'   # daily 09:23 UTC: Pennsylvania's report alone (pa-dep-cafo), while the department's
+                           # report server does not answer; removed once a read of it is accepted
 
 concurrency:
   group: operations
@@ -102,7 +104,7 @@ jobs:
         # one line a source: outcome, rows read against the source's stated count, operations, rows left out by
         # reason, last good, held, failure, requests and bytes; counts and source ids only
         env:
-          OPS_SOURCE: ${{ github.event.inputs.source }}
+          OPS_SOURCE: ${{ github.event.schedule == '23 9 * * *' && 'pa-dep-cafo' || github.event.inputs.source }}
           WEBSHARE_API: ${{ secrets.WEBSHARE_API }}
           WEBSHARE_MAX_BYTES: '60000000'
           AWS_ACCESS_KEY_ID: ''       # no storage keys here (scripts/r2-s3-keys.sh put them in the job's environment)
