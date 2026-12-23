@@ -126,7 +126,7 @@ def test_an_earlier_operations_folder_goes_when_no_state_is_live(tmp_path):
 
 def test_the_repository_rules_name_the_states_whose_lists_were_read_against_the_agencies_records():
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert rules["operations"]["live_states"] == ["AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WV", "WY"]
+    assert rules["operations"]["live_states"] == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
     # every state named has a list this code reads: its own (data/operation-sources.json status "read") or, where
     # none of its own is read, EPA's permit file ("epa_only")
     rows = {r["state"]: r for r in json.loads((ROOT / "data" / "operation-sources.json").read_text())["jurisdictions"]}
@@ -615,7 +615,7 @@ def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
     assert live_rules(rules, {"IA"})["operations"] == {"live_states": ["IA"]}
     # as the repository's rules stand
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert live_rules(rules, {"AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WV", "WY"]
+    assert live_rules(rules, {"AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
 
 
 # ------------------------------------------------------------------ the hourly refresh restores the lists read only
@@ -1282,20 +1282,20 @@ def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path
 
 def test_the_repository_rows_decide_each_states_sources():
     """Each row names either sources of the state's own or EPA's file, never both; the export carries exactly what the
-    row names. Wisconsin and Oregon keep EPA's file while their readers are read each week."""
+    row names. Wisconsin and Oregon name their own lists, so EPA's records of them are not exported."""
     from export.coverage import load_operation_sources
     rows = load_operation_sources()
     sources_of = OPS.known_sources({})
     named = {st for st, r in rows.items() if EPA_ID in r.get("sources", [])}
-    assert named and {"WI", "OR"} <= named
+    assert named and not {"WI", "OR"} & named
     assert sources_of["wi-dnr-cafo"] == "WI" and sources_of["or-oda-cafo"] == "OR"
     for st, r in rows.items():
         own = OPS.own_sources_of(st, sources_of, rows)
         national = OPS.national_sources_of(st, sources_of, rows)
         assert not (own and national), st
         assert national == ([EPA_ID] if st in named else [])
-    for st in ("WI", "OR"):
-        assert OPS.own_sources_of(st, sources_of, rows) == []
+    assert OPS.own_sources_of("WI", sources_of, rows) == ["wi-dnr-cafo"]
+    assert OPS.own_sources_of("OR", sources_of, rows) == ["or-oda-cafo"]
 
 
 # ------------------------------------------------------------------ EPA's saved read missing, held, failed or stale
@@ -1693,7 +1693,7 @@ def test_a_request_naming_the_records_coordinates_removes_the_given_point(tmp_pa
 
 def test_wisconsins_list_takes_epas_point_and_epas_own_wisconsin_record_is_not_exported(tmp_path):
     """Wisconsin's list gives no point and asks for EPA's (its source file). With a registry row that names its own
-    list only (the change-over the repository's row makes after the first accepted reads), a Current permit given
+    list only (as the repository's row does since the list was read on the weekly run), a Current permit given
     EPA's point is drawn; an Expired one is given the point and not drawn; EPA's own record of the same permit, in
     EPA's read, is never written."""
     import yaml
@@ -1702,7 +1702,7 @@ def test_wisconsins_list_takes_epas_point_and_epas_own_wisconsin_record_is_not_e
     wi_id = "wi-dnr-cafo"
     wi_reg = yaml.safe_load((ROOT / "data" / "sources" / f"{wi_id}.yaml").read_text())
     assert wi_reg["points_from_epa"] is True and "gives_no_status" not in wi_reg
-    assert load_operation_sources()["WI"]["sources"] == [EPA_ID]          # the repository's row: EPA's file today
+    assert load_operation_sources()["WI"]["sources"] == [wi_id]           # the repository's row names the list
     row = {**load_operation_sources()["WI"], "status": "read", "sources": [wi_id], "status_text": None}
     wi = F.wi()[0]
     current, expired = wi["0099101"], wi["0099103"]

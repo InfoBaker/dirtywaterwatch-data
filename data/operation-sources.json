@@ -23,11 +23,11 @@
   },
   {
    "state": "AR",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": [],
+   "status": "list_none_in_force",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "Arkansas' state permit database lists liquid animal waste permits for 1,109 farms, almost all voided, transferred, not issued or withdrawn; we read EPA's permit file for Arkansas (checked Dec. 22, 2026).",
+   "status_text": "Arkansas' state permit database lists liquid animal waste permits for 1,109 farms, almost all voided, transferred, not issued or withdrawn (checked Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -199,11 +199,11 @@
   },
   {
    "state": "MA",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": [],
+   "status": "none_found",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Massachusetts (checked Dec. 22, 2026).",
+   "status_text": "We found no public statewide list of animal feeding operations for Massachusetts (searched Dec. 22, 2026).",
    "request": null,
    "checked": "2026-12-22"
   },
@@ -395,13 +395,13 @@
   },
   {
    "state": "OR",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["or-oda-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Oregon Department of Agriculture's permit renewal notice list of Sept. 3, 2026, gives operations' names, cities, counties and animal types; we read EPA's permit file for Oregon (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "PA",
@@ -521,13 +521,13 @@
   },
   {
    "state": "WI",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["wi-dnr-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Wisconsin Department of Natural Resources' search of its feeding operation permits gives permittees, permit numbers, animal types and counties; we read EPA's permit file for Wisconsin (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "WV",
