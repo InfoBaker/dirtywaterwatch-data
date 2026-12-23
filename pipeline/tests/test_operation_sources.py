@@ -53,7 +53,7 @@ def epa_after_a_list(st):
 
 # epa_only rows whose sentence keeps the older form (what the state publishes, then "we read EPA's permit file"); each
 # is pinned word for word below and changes with the state's own list
-OLDER_EPA_ONLY_FORM = {"GA", "PA"}
+OLDER_EPA_ONLY_FORM = {"PA"}      # Georgia left the set: its row is read, its own list beside the permit file
 
 
 def sentences(row):
