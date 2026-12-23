@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [account, accounts]}
+id: "md-mde-fish-kills-farm"
+name: "Maryland MDE fish kill reports: kills caused by manure or livestock waste"
+url: "https://mde.maryland.gov/programs/water/FishandShellfish/Pages/mdfishkills.aspx"
+homepage: "https://mde.maryland.gov/programs/water/FishandShellfish/Pages/mdfishkills.aspx"
+kind: "pdf"
+level: "state"
+# Read by ingest/md_mde_fish_kills.py: MDE's fish kill page once a day, then each report it links under
+#   /programs/water/FishandShellfish/Documents/Fish_Kill_Reports/ by a conditional GET (the host answers 304 to an
+#   unchanged report's ETag or Last-Modified); a report is read again only when its size or date changes. Text by
+#   pypdf. One record per kill number.
+# Measured 2026-12-23: the page links the yearly "Fish Kill Summary" reports of 2016 to 2025 (0.53 to 0.90 MB each)
+#   and the "July 2026 Potomac River Fish Kill Investigation" (2.29 MB, no kill numbers); nothing before 2016 is
+#   linked. 95 kill entries in the ten yearly reports; the cause table's "Agriculture" count: 2016 0, 2017 0, 2018 1,
+#   2019 0, 2020 1, 2021 to 2024 0, 2025 2. Kept: #218078 (Oct. 9, 2018, Cattail Branch, Frederick County, 5,314
+#   fish, a mis-application of manure), #220033 (June 24, 2020, an unnamed tributary of Cattail Branch, 5,000 fish,
+#   a manure discharge at a dairy farm in Pennsylvania), #2025015 (April 8, 2025, a private pond, Cecil County, cow
+#   manure run off fields after rain) and #2025079 (Aug. 31, 2025, Basin Run, Cecil County, a manure spill from a
+#   dairy farm). Left out: 4 for fertilizer or a pesticide (#216058, #217030, #222015, #222031) and 87 other causes.
+# A yearly report is published early in the next year: the 2025 report is dated Feb. 18, 2026, the 2018 report
+#   Jan. 25, 2019. The kill's day is the start; the report's date of publication stays in the record's raw.
+# Cost: the first run 12 requests (the page, 87 KB, and 11 reports, 9.7 MB); a day's run after it 12 requests (the
+#   page and 11 answers of 304, about 90 KB); other runs none.
+cadence: "the page once a day (1 request) and each report it links by a conditional GET (1 request each); a report is read again when its size or date changes"
+license: "none stated (public records)"
+attribution: "Maryland Department of the Environment, Fish Kill Investigation Section"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MD"]
+access: ["pdf", "html"]
+access_detail: "The Maryland Department of the Environment posts a fish kill summary for each year from 2016 on, with no sign-in. Each is published early in the following year: the 2025 summary is dated Feb. 18, 2026. A summary describes the year's largest kills and each kill the department attributes to pollution, with the kill's number, date, water, town and county, the number of fish and the cause. We list the kills the department attributes to manure or other livestock waste. A summary gives the day of a kill and no end."
+machine_readable: false
+legal_basis: "Environmental Article Section 4-405C, as the reports cite it (investigation of damage to aquatic resources)"
+checked: "2026-12-23"

@@ -2527,4 +2527,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # -m runs this file as __main__ beside the build.reaches tidal_outfalls imports: one module, one RateLimited and state
+    from build.reaches import main as _main
+    sys.exit(_main())

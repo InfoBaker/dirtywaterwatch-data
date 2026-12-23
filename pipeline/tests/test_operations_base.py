@@ -797,10 +797,19 @@ def workflow() -> dict:
 
 def test_the_workflow_runs_weekly_and_by_hand_with_one_optional_source():
     d = workflow()
-    assert d["on"]["schedule"] == [{"cron": "41 7 * * 2"}]
+    assert d["on"]["schedule"] == [{"cron": "41 7 * * 2"}, {"cron": "23 9 * * *"}]
     assert d["on"]["workflow_dispatch"]["inputs"]["source"]["required"] is False
     assert d["concurrency"] == {"group": "operations", "cancel-in-progress": False}
     assert d["permissions"] == {"contents": "read"}
+
+
+def test_the_daily_schedule_reads_pennsylvania_alone_and_the_weekly_one_every_source():
+    # the read step's source: Pennsylvania's id on the daily schedule only; the input (empty: every source) otherwise
+    steps = workflow()["jobs"]["operations"]["steps"]
+    env = [s["env"]["OPS_SOURCE"] for s in steps if "OPS_SOURCE" in (s.get("env") or {})]
+    assert env == ["${{ github.event.schedule == '23 9 * * *' && 'pa-dep-cafo' || github.event.inputs.source }}"]
+    from operations import pa_dep_cafo
+    assert pa_dep_cafo.SOURCE_ID == "pa-dep-cafo" and "pa_dep_cafo" in base.READERS
 
 
 def test_the_workflows_source_input_names_every_registered_reader():
@@ -1403,3 +1412,54 @@ def test_a_saved_read_may_hold_each_data_sets_time_and_nothing_else_beside_its_k
     doc.pop("source_times")
     doc["other_key"] = "x"
     assert base.doc_keys_ok(doc) is False
+
+
+# ------------------------------------------------------------------ run as a module (python -m operations.base)
+
+# The weekly workflow runs `python -m operations.base run`: this file is then the module __main__, while every reader
+# imports operations.base. A fresh interpreter, started from pipeline/ as the workflow starts it, runs the module the
+# way -m does (runpy, run_name "__main__"), with the state under the test's folder, the transport's getter answering
+# no answer in time, and a reader registered for the test in the place of the first one, which asks through the real
+# fetch of operations.base.
+MAIN_RUN = r'''
+import sys, types, runpy, warnings
+from pathlib import Path
+import common
+common.BUILD_DIR = Path(sys.argv[1])
+import requests
+from operations import base
+
+
+def no_answer(url, **kw):
+    raise requests.ReadTimeout("Example Road")
+
+
+requests.get = no_answer
+base.PAUSE_S = base.RETRY_PAUSE_S = 0
+reader = types.ModuleType("operations." + base.READERS[0])
+reader.SOURCE_ID, reader.STATE, reader.VERSION = "xx-test-timeout", "XX", 1
+reader.probe = lambda ctx: {}
+reader.read = lambda ctx, probed: base.fetch(ctx, "https://list.example.test/operations.csv")
+sys.modules[reader.__name__] = reader
+sys.argv = ["operations.base", "run", "--source", reader.SOURCE_ID]
+warnings.simplefilter("ignore", RuntimeWarning)     # operations.base is imported above, before runpy runs the file
+runpy.run_module("operations.base", run_name="__main__", alter_sys=True)
+'''
+
+
+def test_run_as_a_module_keeps_the_kind_of_the_readers_read_error(tmp_path):
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("WEBSHARE_API", "WEBSHARE_SOCKET", "GITHUB_ACTIONS", "PYTHONPATH")}
+    p = subprocess.run([sys.executable, "-B", "-c", MAIN_RUN, str(tmp_path)], cwd=Path(base.__file__).parent.parent,
+                       env=env, capture_output=True, text=True, timeout=120)
+    lines = [ln for ln in p.stdout.splitlines() if ln.startswith("xx-test-timeout:")]
+    assert len(lines) == 1, p.stdout + p.stderr
+    assert p.returncode == 1
+    assert "failure timeout;" in lines[0] and "failure error" not in lines[0]
+    assert lines[0].endswith("requests 2, bytes 0, requests asked twice 1")
+    entry = json.loads((tmp_path / "operations" / "index.json").read_text())["xx-test-timeout"]
+    assert entry["failure"]["kind"] == "timeout" and "raised" not in entry["failure"]
+    assert "Example" not in p.stdout and "Example" not in json.dumps(entry)

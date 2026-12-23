@@ -190,7 +190,7 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["OH"]["read_by_site"] == ["oh-epa-spills-manure"]
     assert LAW["MN"]["read_by_site"] == ["mn-mpca-incidents-farm"]
     assert LAW["MN"]["published"] == "dated_rows"
-    assert LAW["NC"]["read_by_site"] == ["nc-deq-press-releases-animal-waste"]
+    assert LAW["NC"]["read_by_site"] == ["nc-deq-press-releases-animal-waste", "nc-deq-afo-complaints-violations"]
     assert LAW["VA"]["read_by_site"] == ["va-deq-prep-manure"]
     assert LAW["IN"]["read_by_site"] == ["in-idem-spills-farm"]
     assert LAW["IN"]["published"] == "dated_rows"
@@ -201,8 +201,13 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["NY"]["published"] == "dated_rows"
     assert LAW["GA"]["read_by_site"] == ["ga-epd-cts-animal-operations"]
     assert LAW["GA"]["published"] == "complaints_only"
+    assert LAW["TX"]["read_by_site"] == ["tx-tceq-spills-farm", "tx-tceq-complaints-livestock"]
+    assert LAW["CT"]["read_by_site"] == ["ct-deep-spills-farm"]
+    assert LAW["AR"]["read_by_site"] == ["ar-deq-complaints-livestock", "ar-deq-complaints-livestock-legacy"]
+    assert LAW["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", "md-mde-fish-kills-farm"]
+    assert LAW["MD"]["published"] == "enforcement_only"
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
-                                                                 "NY", "GA"}
+                                                                 "NY", "GA", "TX", "CT", "AR", "MD"}
 
 
 @pytest.mark.parametrize("st", LIVE)

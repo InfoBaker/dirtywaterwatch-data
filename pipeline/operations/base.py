@@ -15,7 +15,9 @@ Reading
   is the network's and not the source's answer (fetch: no_connection, timeout, connection_cut, server_error for an
   HTTP 500, 502, 503 or 504), and at most once for one address in a run; never after a 403, a 404, a 429, another
   refusal, a bot check, an answer over the size limit or a failure of content. The second request counts against
-  MAX_REQUESTS like any other, and the run's log line counts the requests asked twice. One request per page, PAUSE_S
+  MAX_REQUESTS like any other, and the run's log line counts the requests asked twice. EPA's permit file reader asks
+  a range of its archive once more by the same rule, a cut answer from the first byte not yet received
+  (operations/us_epa_icis_cafo.py). One request per page, PAUSE_S
   apart, at most MAX_REQUESTS a source, each answer held to MAX_BYTES while it is received. A bot check ends the
   source's read for the run and is recorded as the failure (kind bot_check) with the transport's barrier note.
   - ArcGIS layers: the layer's own count (returnCountOnly) first, then pages by resultOffset ordered by the layer's
@@ -221,7 +223,8 @@ class Context:
     get: object = None              # the getter handed to the transport (requests.get by default; tests pass a fake)
     sleep: object = time.sleep
     asked: frozenset | None = None  # permit numbers whose points a reader is asked for (POINTS: run_source sets it)
-    asked_twice: set = field(default_factory=set)    # addresses asked once more after a failure of the network (fetch)
+    asked_twice: set = field(default_factory=set)    # addresses (fetch) and ranges of EPA's archive asked once more
+    #                                                  after a failure of the network
 
 
 @dataclass
@@ -1206,4 +1209,6 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # -m runs this file as __main__, beside the operations.base the readers import: its main catches their ReadError
+    from operations.base import main as _main
+    sys.exit(_main())

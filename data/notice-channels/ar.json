@@ -14932,6 +14932,32 @@
    "operator_id": null,
    "agency": "Arkansas Division of Environmental Quality",
    "permit": null,
+   "checked": "2026-12-23",
+   "id": "ar-deq-legacy-complaints",
+   "name": "Arkansas Division of Environmental Quality (older complaints search)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://adeq.state.ar.us/complaints/searches/deq.aspx"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ar-deq-complaints-livestock-legacy",
+   "publishes": "documents",
+   "noun": "Older complaints search",
+   "note": "DEQ's older complaint search shows the complaints its system took to Oct. 22, 2024, with no sign-in: the complaint's day, the facility or place named, the address, the media, the complainant's description and the division's investigation text, and a detail page with the division's coded fields. We read it by farm word and year from 2000 and list each water complaint whose description names livestock waste at or moving toward a water, as a farm waste complaint, or as the division's record where its investigation text says waste reached a water.",
+   "sources": [
+    "ar-deq-complaints-livestock-legacy"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "AR",
+   "operator_id": null,
+   "agency": "Arkansas Division of Environmental Quality",
+   "permit": null,
    "checked": "2026-11-14",
    "id": "ar-deq-overflow-incidents",
    "name": "Arkansas Division of Environmental Quality, Office of Water Quality",
@@ -14958,27 +14984,26 @@
    "operator_id": null,
    "agency": "Arkansas Division of Environmental Quality",
    "permit": null,
-   "checked": "2026-11-14",
+   "checked": "2026-12-23",
    "id": "ar-deq-seek-complaints",
-   "name": "Arkansas Division of Environmental Quality",
+   "name": "Arkansas Division of Environmental Quality (complaints search)",
    "channel_kind": "state_alert_page",
    "urls": [
     "https://adeq.state.ar.us/complaints/searches/"
    ],
-   "method": "html",
+   "method": "json",
    "legal_basis": null,
    "basis_kind": "voluntary",
    "monitored": false,
-   "unmonitored_reason": "other",
-   "publishes": "unknown",
-   "records": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ar-deq-complaints-livestock",
+   "publishes": "documents",
    "noun": "Complaints search",
-   "note": "DEQ's SEEK complaints search (complaints submitted on or after 2024-10-23): the public's reports, which carry complainants' names and addresses; not read until a safe-field review is done. A complaint is not a confirmed discharge. (ar-deq-seek-complaints)",
+   "note": "DEQ shows the complaints it receives in its SEEK complaints search, with no sign-in; the page says complaints submitted on or after Oct. 23, 2024, are viewable there. Each complaint gives the day it was received, its type, the county, the site's address and the complainant's description, with no finding by the division. We read the search once a day and list each water pollution complaint whose description names livestock waste at or moving toward a water as a farm waste complaint.",
    "sources": [
-    "ar-deq-seek-complaints"
+    "ar-deq-complaints-livestock"
    ],
-   "barrier": null,
-   "barrier_review": "the register does not say what keeps it off the web: deq's seek complaints search (complaints submitted on or after 2024-10-23): the public's reports, which carry complainan"
+   "barrier": null
   },
   {
    "state": "AR",

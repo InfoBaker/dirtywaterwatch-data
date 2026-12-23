@@ -27,6 +27,8 @@ MN_ROWS = json.loads((FIX / "mn-feedlots-rows.json").read_text())
 MN_LAYER = json.loads((FIX / "mn-feedlots-layer.json").read_text())
 SC_ROWS = json.loads((FIX / "sc-livestock-rows.json").read_text())
 SC_LAYER = json.loads((FIX / "sc-livestock-layer.json").read_text())
+SC_FAC_ROWS = json.loads((FIX / "sc-facilities-rows.json").read_text())
+SC_FAC_LAYER = json.loads((FIX / "sc-facilities-layer.json").read_text())
 NE_ROWS = json.loads((FIX / "ne-lwc-rows.json").read_text())
 NE_LAYER = json.loads((FIX / "ne-lwc-layer.json").read_text())
 # every contact value the fixtures carry in a column no reader reads
@@ -50,9 +52,9 @@ def _direct(monkeypatch):
     monkeypatch.delenv("WEBSHARE_SOCKET", raising=False)
 
 
-def asked(rows, mod, oid):
-    """The rows as the layer answers a read that names its columns (the object id and COLUMNS)."""
-    return [{k: a[k] for k in (oid, *mod.COLUMNS)} for a in rows]
+def asked(rows, mod, oid, columns=None):
+    """The rows as the layer answers a read that names its columns (the object id and COLUMNS, or columns)."""
+    return [{k: a[k] for k in (oid, *(mod.COLUMNS if columns is None else columns))} for a in rows]
 
 
 def mn(rows=None):
@@ -61,15 +63,17 @@ def mn(rows=None):
     return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld
 
 
-def sc(rows=None):
+def sc(rows=None, facilities=None):
     """South Carolina's records keyed by the first permit number at their site (SC_NUMBER), for reading the tests."""
-    recs, dropped, notes, withheld = sc_sites(rows)
+    recs, dropped, notes, withheld = sc_sites(rows, facilities)
     return {SC_NUMBER[k]: r for k, r in recs.items()}, dropped, notes, withheld
 
 
-def sc_sites(rows=None):
+def sc_sites(rows=None, facilities=None):
+    """South Carolina's records keyed by site id, from layer 17's rows and layer 28's (the fixture's by default)."""
     rows = asked(SC_ROWS, SC, "OBJECTID") if rows is None else rows
-    recs, dropped, notes, withheld = SC.build(copy.deepcopy(rows), AT)
+    facilities = asked(SC_FAC_ROWS, SC, "OBJECTID", SC.FACILITY_COLUMNS) if facilities is None else facilities
+    recs, dropped, notes, withheld = SC.build(copy.deepcopy(rows), AT, "OBJECTID", copy.deepcopy(facilities))
     return {r["source_key"]: r for r in base.check_records(recs)}, dropped, notes, withheld
 
 
@@ -96,18 +100,21 @@ def response(url: str, obj, status: int = 200) -> requests.Response:
 
 class Layer:
     """An ArcGIS layer answering its description, the count and offset pages from the fixture rows, with only the
-    columns asked for (or every column, when ignore_fields: a server that ignores outFields)."""
+    columns asked for (or every column, when ignore_fields: a server that ignores outFields). facilities: the layer
+    that answers South Carolina's layer 28 (its addresses end in /MapServer/28)."""
 
-    def __init__(self, rows, layer, page=None, ignore_fields=False):
+    def __init__(self, rows, layer, page=None, ignore_fields=False, facilities=None):
         self.layer = dict(layer, **({"maxRecordCount": page} if page else {}))
         self.oid = next(f["name"] for f in layer["fields"] if f["type"] == "esriFieldTypeOID")
         self.rows = sorted(rows, key=lambda a: a[self.oid])
         self.fields = {f["name"]: f for f in layer["fields"]}
-        self.ignore_fields, self.calls = ignore_fields, []
+        self.ignore_fields, self.calls, self.facilities = ignore_fields, [], facilities
 
     def __call__(self, url, **kw):
         self.calls.append(url)
         parts = urlsplit(url)
+        if self.facilities is not None and parts.path.rstrip("/").removesuffix("/query").endswith("/MapServer/28"):
+            return self.facilities(url, **kw)
         q = {k: v[0] for k, v in parse_qs(parts.query).items()}
         if not parts.path.endswith("/query"):
             return response(url, self.layer)
@@ -123,6 +130,11 @@ class Layer:
 def run(mod, web, state: Path, at=AT) -> dict:
     ctx = base.Context(source_id=mod.SOURCE_ID, read_at=at, meter=base.Meter(), get=web, sleep=lambda s: None)
     return base.run_source(mod, ctx, state)
+
+
+def facilities(reader="sc", rows=None, **kw):
+    """South Carolina's layer 28 for a fake service (None for another reader)."""
+    return Layer(SC_FAC_ROWS if rows is None else rows, SC_FAC_LAYER, **kw) if reader == "sc" else None
 
 
 def strings(v):
@@ -399,7 +411,8 @@ def test_south_carolina_folds_versions_and_counts_what_is_left_out():
     assert dropped == {"manure broker or land applier": 1, "integrator": 1, "composting": 1,
                        "agricultural wastewater": 1}
     assert notes == {"permit versions folded into another row's operation": 5,
-                     "sites holding more than one permit number": 1, "points outside the state's box": 1}
+                     "sites holding more than one permit number": 1, "points outside the state's box": 1,
+                     SC.WITH_COUNT: 7, SC.NO_COUNT: 2, SC.NO_PERMIT: 3}
 
 
 def test_south_carolina_the_key_is_the_agencys_site_id_from_the_permit_link():
@@ -557,7 +570,8 @@ def test_south_carolina_text_and_point_are_the_sites_own():
     assert (r["name_as_written"], r["address_as_written"], r["address_basis"], r["county_as_written"]) == (
         "Example Hog Farm", "200 Example Lane, Hogtown, SC, 29998", "location", "Sample")
     assert (r["lat"], r["lon"], r["point_basis"], r["town_as_written"]) == (33.50001, -80.50001, "site", None)
-    assert r["animals_as_written"] == [] and r["norm"]["class_as_listed"] is None
+    assert r["norm"]["class_as_listed"] is None
+    assert r["animals_as_written"] == [{"label": "Design count", "kind": "SWINE (FINISHING HOGS)", "count": 1489.0}]
 
 
 def test_south_carolina_a_point_outside_the_state_is_kept_and_marked():
@@ -580,18 +594,31 @@ def test_south_carolina_word_for_word_repeats_are_one_version():
 
 
 def test_south_carolina_the_permittee_and_the_details_are_never_asked_for(tmp_path):
-    web = Layer(SC_ROWS, SC_LAYER)
+    fac = facilities()
+    web = Layer(SC_ROWS, SC_LAYER, facilities=fac)
     e = run(SC, web, tmp_path)
     assert e["failure"] is None and e["last_good"]["count"] == 10 and e["last_good"]["rows_read"] == 19
-    pages = [u for u in web.calls if "resultOffset" in u]
+    pages = [u for u in web.calls if "resultOffset" in u and "/MapServer/17/" in u]
     asked_for = set(parse_qs(urlsplit(pages[0]).query)["outFields"][0].split(","))
     assert asked_for == {"OBJECTID", *SC.COLUMNS}
     assert not asked_for & {"PrmtPrmt", "AgFacPrmtSummary", "DtlsIntgrt"}
     assert "PrmtPrmturl" in asked_for                   # read for its site id; the link is never kept
+    # layer 28: its four columns and the object id, never its names, comments, editors or point
+    fpages = [u for u in fac.calls if "resultOffset" in u]
+    assert fpages and all("/MapServer/28/query" in u for u in fpages)
+    for u in fpages:
+        q = parse_qs(urlsplit(u).query)
+        assert set(q["outFields"][0].split(",")) == {"OBJECTID", "NPDES", "STRUCTURE", "OPERATION", "DSGNCNT_N"}
+        assert q["returnGeometry"] == ["false"]
     text = (tmp_path / "sc-des-livestock.json").read_text()
     for d in DUMMIES:
         assert d not in text
-    assert run(SC, Layer(SC_ROWS, SC_LAYER, ignore_fields=True), tmp_path / "b")["failure"]["kind"] == "columns"
+    assert "Design count" in text and "43000" in text
+    assert run(SC, Layer(SC_ROWS, SC_LAYER, ignore_fields=True, facilities=facilities()),
+               tmp_path / "b")["failure"]["kind"] == "columns"
+    # a layer 28 that answers columns not asked for fails the read too
+    assert run(SC, Layer(SC_ROWS, SC_LAYER, facilities=facilities(ignore_fields=True)),
+               tmp_path / "c")["failure"]["kind"] == "columns"
 
 
 @pytest.mark.parametrize("key", ["ND99", "nd9900001", "owner@example.org", "803-555-0101", ""])
@@ -605,6 +632,179 @@ def test_south_carolina_a_missing_column_fails_the_read(col):
     with pytest.raises(base.ReadError) as e:
         sc(without_column(asked(SC_ROWS, SC, "OBJECTID"), col))
     assert e.value.kind == "columns"
+
+
+# ------------------------------------------------------------------ South Carolina: layer 28's design counts
+
+def fac_rows(*extra, change=None):
+    """Layer 28's rows as the reader asks for them, with rows changed ({object id: fields}) and rows added."""
+    rows = [dict(a, **(change or {}).get(a["OBJECTID"], {})) for a in SC_FAC_ROWS] + list(extra)
+    return asked(rows, SC, "OBJECTID", SC.FACILITY_COLUMNS)
+
+
+def fac_row(oid, number, structure, operation, count):
+    return {"OBJECTID": oid, "NPDES": number, "STRUCTURE": structure, "OPERATION": operation, "DSGNCNT_N": count}
+
+
+def design(kind, count, permit=None):
+    return {"label": "Design count" + (f", permit {permit}" if permit else ""), "kind": kind, "count": count}
+
+
+SC_ANIMALS = {
+    "ND9900001": [design("POULTRY (BROILERS)", 43000.0)],        # two building rows of 43,000: one entry, never a sum
+    "ND9900002": [design("SWINE (FINISHING HOGS)", 1489.0)],
+    "ND9900003": [design("DAIRY", 200.0, "ND9900003"), design("DAIRY", 150.0, "ND9900015")],   # two permits, two counts
+    "ND9900004": [design("TURKEY (BROODERS)", 12000.0), design("TURKEY (GROWOUTS)", 40000.0)],
+    "ND9900005": [],                                             # a count of zero
+    "ND9900006": [],                                             # no count
+    "ND9900007": [design("HORSE", 40.0)],
+    "ND9900008": [],                                             # no row in layer 28
+    "ND9900009": [design("QUAIL", 240000.0)],
+    "ND9900014": [design("POULTRY (BROILERS)", 90000.0)],        # the layer's number with a trailing blank
+}
+
+
+def test_south_carolina_animals_are_the_design_counts_of_the_animal_houses_of_the_records_permits():
+    recs = sc()[0]
+    assert {k: r["animals_as_written"] for k, r in recs.items()} == SC_ANIMALS
+
+
+def test_south_carolina_a_design_count_repeated_on_structure_rows_is_never_added():
+    more = [fac_row(40, "ND9900001", "BLDG", "POULTRY (BROILERS)", 43000.0),
+            fac_row(41, "ND9900001", "MUA", "POULTRY (BROILERS)", 99000.0),
+            fac_row(42, "ND9900001", "BURIAL", "POULTRY (BROILERS)", 7.0),
+            fac_row(43, "ND9900001", "MSP", "TURKEY", 5.0)]
+    recs, _d, notes, _w = sc(facilities=fac_rows(*more))
+    assert recs["ND9900001"]["animals_as_written"] == [design("POULTRY (BROILERS)", 43000.0)]
+    counts = {a["count"] for r in recs.values() for a in r["animals_as_written"]}
+    assert not counts & {86000.0, 129000.0, 99000.0, 7.0, 5.0}
+    assert not any("sum" in a["label"] for r in recs.values() for a in r["animals_as_written"])
+
+
+def test_south_carolina_one_count_on_every_permit_of_a_site_is_one_entry():
+    recs = sc(facilities=fac_rows(change={9: {"DSGNCNT_N": 200.0}}))[0]
+    assert recs["ND9900003"]["animals_as_written"] == [design("DAIRY", 200.0)]
+
+
+def test_south_carolina_a_permit_whose_rows_give_a_kind_two_counts_adds_no_entry_and_is_counted():
+    recs, _d, notes, _w = sc(facilities=fac_rows(fac_row(40, "ND9900002", "BLDG", "SWINE (FINISHING HOGS)", 1600.0)))
+    assert recs["ND9900002"]["animals_as_written"] == [] and notes[SC.DISAGREE] == 1
+    assert SC.DISAGREE not in sc()[2]
+    # at a site of two permits the other permit's count stays, under its own permit's label
+    recs, _d, notes, _w = sc(facilities=fac_rows(fac_row(40, "ND9900003", "BLDG", "DAIRY", 300.0)))
+    assert recs["ND9900003"]["animals_as_written"] == [design("DAIRY", 150.0, "ND9900015")]
+    assert notes[SC.DISAGREE] == 1
+
+
+@pytest.mark.parametrize("change", [{"DSGNCNT_N": 0.0}, {"DSGNCNT_N": None}, {"STRUCTURE": "MUA"},
+                                    {"OPERATION": "DAIRY (HEIFERS)"}, {"NPDES": "ND9900098"}])
+def test_south_carolina_a_count_of_one_permit_of_a_site_keeps_its_permits_label_where_another_gives_none(change):
+    # the dairy's site holds ND9900003 and ND9900015: with no dairy count of ND9900003's own, ND9900015's count is
+    # that permit's, never the site's
+    recs = sc(facilities=fac_rows(change={8: change}))[0]
+    dairy = [a for a in recs["ND9900003"]["animals_as_written"] if a["kind"] == "DAIRY"]
+    assert dairy == [design("DAIRY", 150.0, "ND9900015")]
+    # a site whose permits all give the kind one count, or a site of one permit, has the plain label
+    assert sc(facilities=fac_rows(change={9: {"DSGNCNT_N": 200.0}}))[0]["ND9900003"]["animals_as_written"] == [
+        design("DAIRY", 200.0)]
+    assert SC.animals(["ND9900001"], {"ND9900001": {"HORSE": {4.0}}}) == ([design("HORSE", 4.0)], 0)
+    assert SC.animals(["ND9900001", "ND9900002"], {"ND9900001": {"HORSE": {4.0}}}) == (
+        [design("HORSE", 4.0, "ND9900001")], 0)
+
+
+@pytest.mark.parametrize("count", [0.0, None, -5.0, float("nan"), float("inf")])
+def test_south_carolina_a_row_with_no_count_above_zero_adds_no_entry_and_is_counted(count):
+    recs, _d, notes, _w = sc(facilities=fac_rows(change={14: {"DSGNCNT_N": count}}))
+    assert recs["ND9900007"]["animals_as_written"] == [] and notes[SC.NO_COUNT] == 3
+
+
+def test_south_carolina_a_row_of_a_permit_no_published_record_holds_is_counted_only():
+    recs, _d, notes, _w = sc()
+    text = json.dumps(recs)
+    assert notes[SC.NO_PERMIT] == 3 and "50000" not in text and "MANURE BROKER" not in text
+    # a withheld site's permits are no published record's: their rows are counted, their counts never kept
+    rows = [dict(a, SiteName="Example Other Farm") if a["OBJECTID"] == 3 else a for a in asked(SC_ROWS, SC, "OBJECTID")]
+    recs, _d, notes, withheld = sc_sites(rows)
+    assert withheld == ["-9100000000000000001"] and notes[SC.NO_PERMIT] == 3 + 5
+    assert "43000" not in json.dumps(recs)
+
+
+@pytest.mark.parametrize("word", ["LAGOON", "bldg", "Building"])
+def test_south_carolina_an_unknown_structure_word_fails_the_read(word):
+    with pytest.raises(base.UnknownWord):
+        sc(facilities=fac_rows(change={3: {"STRUCTURE": word}}))
+    with pytest.raises(base.UnknownWord):                # on a row of no published permit too
+        sc(facilities=fac_rows(change={17: {"STRUCTURE": word}}))
+
+
+def test_south_carolina_a_row_with_no_structure_word_gives_no_entry():
+    recs = sc(facilities=fac_rows(change={14: {"STRUCTURE": None}}))[0]
+    assert recs["ND9900007"]["animals_as_written"] == []
+
+
+def test_south_carolina_an_operation_word_that_reads_as_a_contact_is_blanked_and_counted():
+    before = sc()[2].get(base.CONTACT_NOTE, 0)
+    recs, _d, notes, _w = sc(facilities=fac_rows(change={14: {"OPERATION": "HORSE call 555-555-0101"}}))
+    assert recs["ND9900007"]["animals_as_written"] == [design(None, 40.0)]
+    assert notes[base.CONTACT_NOTE] == before + 1 and "555" not in json.dumps(recs)
+
+
+@pytest.mark.parametrize("col", ["NPDES", "STRUCTURE", "OPERATION", "DSGNCNT_N"])
+def test_south_carolina_a_missing_layer_28_column_fails_the_read(col):
+    with pytest.raises(base.ReadError) as e:
+        sc(facilities=without_column(fac_rows(), col))
+    assert e.value.kind == "columns"
+
+
+@pytest.mark.parametrize("col,value", [("DSGNCNT_N", "40"), ("NPDES", 9900007), ("OPERATION", 4), ("STRUCTURE", 1)])
+def test_south_carolina_a_retyped_layer_28_column_fails_the_read(col, value):
+    with pytest.raises(base.ReadError) as e:
+        sc(facilities=fac_rows(change={14: {col: value}}))
+    assert e.value.kind == "columns"
+
+
+def test_south_carolina_the_design_counts_do_not_depend_on_row_order_and_no_layer_28_reads_no_animals():
+    one = sc_sites(facilities=fac_rows())
+    two = sc_sites(list(reversed(asked(SC_ROWS, SC, "OBJECTID"))), list(reversed(fac_rows())))
+    assert one == two
+    recs = SC.build(asked(SC_ROWS, SC, "OBJECTID"), AT)[0]
+    assert all(r["animals_as_written"] == [] for r in recs)
+
+
+def test_south_carolina_the_points_and_family_stay_layer_17s():
+    with_counts = sc()[0]
+    without = {SC_NUMBER[r["source_key"]]: r for r in SC.build(asked(SC_ROWS, SC, "OBJECTID"), AT)[0]}
+    for k, r in with_counts.items():
+        assert (r["lat"], r["lon"], r["point_basis"], r["norm"]) == (without[k]["lat"], without[k]["lon"],
+                                                                     without[k]["point_basis"], without[k]["norm"])
+
+
+def test_south_carolina_a_whole_run_reads_layer_28_after_layer_17_and_a_layer_28_fault_keeps_the_last_good(tmp_path):
+    fac = facilities(page=10)
+    web = Layer(SC_ROWS, SC_LAYER, facilities=fac)
+    e = run(SC, web, tmp_path)
+    assert e["failure"] is None and e["last_run"]["requests"] == 2 + 2 + 1 + 2
+    assert [urlsplit(u).path.rsplit("/MapServer/", 1)[1] for u in web.calls] == [
+        "17", "28", "17/query", "17/query", "28/query", "28/query", "28/query"]
+    assert e["last_run"]["notes"][SC.WITH_COUNT] == 7
+
+    class Miscount(Layer):
+        def __call__(self, url, **kw):
+            if "returnCountOnly=true" in url:
+                return response(url, {"count": len(self.rows) + 1})
+            return super().__call__(url, **kw)
+
+    class Short(Layer):
+        def __call__(self, url, **kw):
+            r = super().__call__(url, **kw)
+            if "resultOffset=10" in url:
+                d = json.loads(r.content)
+                d["features"] = d["features"][:-1]
+                return response(url, d)
+            return r
+    for i, bad in enumerate((Miscount(SC_FAC_ROWS, SC_FAC_LAYER, page=10), Short(SC_FAC_ROWS, SC_FAC_LAYER, page=10))):
+        e2 = run(SC, Layer(SC_ROWS, SC_LAYER, facilities=bad), tmp_path, f"2026-12-2{9 - i}T07:41:00Z")
+        assert e2["failure"]["kind"] in ("count_mismatch", "page_short") and e2["last_good"] == e["last_good"]
 
 
 # ------------------------------------------------------------------ Nebraska
@@ -705,7 +905,7 @@ def test_every_record_has_every_key_in_order_and_passes_the_check(reader):
 @pytest.mark.parametrize("reader", sorted(READERS))
 def test_a_page_cut_short_or_a_count_that_differs_fails_and_keeps_the_last_good(reader, tmp_path):
     mod, rows, layer, _oid = READERS[reader]
-    good = run(mod, Layer(rows, layer, page=4), tmp_path)
+    good = run(mod, Layer(rows, layer, page=4, facilities=facilities(reader)), tmp_path)
     assert good["failure"] is None
 
     class Short(Layer):
@@ -716,7 +916,7 @@ def test_a_page_cut_short_or_a_count_that_differs_fails_and_keeps_the_last_good(
                 d["features"] = d["features"][:-1]
                 return response(url, d)
             return r
-    e = run(mod, Short(rows, layer, page=4), tmp_path, "2026-12-29T07:41:00Z")
+    e = run(mod, Short(rows, layer, page=4, facilities=facilities(reader)), tmp_path, "2026-12-29T07:41:00Z")
     assert e["failure"]["kind"] == "page_short" and e["last_good"] == good["last_good"]
 
 
@@ -729,6 +929,9 @@ def test_every_fixture_row_is_invented_and_every_contact_cell_a_dummy():
     for a in SC_ROWS:
         assert a["PrmtPrmt"] == "Example Permittee" and a["SiteName"].startswith("Example")
         assert a["PrmtPrmtNum"].startswith("ND99")
+    for a in SC_FAC_ROWS:
+        assert a["FACILITY"] == "Example Owner" and a["APPLICATOR"] == "Example Contact"
+        assert a["NPDES"] is None or a["NPDES"].startswith("ND99")
     for a in NE_ROWS:
         assert a["FACILITY_NAME"].startswith("Example") and str(a["FACILITY_ID"]).startswith("99")
 
@@ -821,7 +1024,7 @@ def test_an_unknown_status_word_on_a_row_with_a_blank_or_invalid_key_stops_the_r
 @pytest.mark.parametrize("reader", sorted(READERS))
 def test_a_repeated_page_or_a_count_that_differs_fails_and_keeps_the_last_good(reader, tmp_path):
     mod, rows, layer, _oid = READERS[reader]
-    good = run(mod, Layer(rows, layer, page=4), tmp_path)
+    good = run(mod, Layer(rows, layer, page=4, facilities=facilities(reader)), tmp_path)
     assert good["failure"] is None
 
     class Repeat(Layer):
@@ -833,9 +1036,9 @@ def test_a_repeated_page_or_a_count_that_differs_fails_and_keeps_the_last_good(r
             if "returnCountOnly=true" in url:
                 return response(url, {"count": len(self.rows) + 1})
             return super().__call__(url, **kw)
-    e = run(mod, Repeat(rows, layer, page=4), tmp_path, "2026-12-29T07:41:00Z")
+    e = run(mod, Repeat(rows, layer, page=4, facilities=facilities(reader)), tmp_path, "2026-12-29T07:41:00Z")
     assert e["failure"]["kind"] == "count_mismatch" and e["last_good"] == good["last_good"]
-    e = run(mod, Miscount(rows, layer, page=4), tmp_path, "2027-01-05T07:41:00Z")
+    e = run(mod, Miscount(rows, layer, page=4, facilities=facilities(reader)), tmp_path, "2027-01-05T07:41:00Z")
     assert e["failure"]["kind"] in ("count_mismatch", "page_short") and e["last_good"] == good["last_good"]
 
 
@@ -930,7 +1133,7 @@ def test_south_carolina_a_site_whose_rows_agree_on_one_contact_is_published_with
 
 def test_south_carolina_a_withheld_site_names_nothing_but_its_id_in_the_log(tmp_path):
     rows = [dict(a, SiteName="Other Farm other @ example.org") if a["OBJECTID"] == 19 else a for a in SC_ROWS]
-    e = run(SC, Layer(rows, SC_LAYER), tmp_path)
+    e = run(SC, Layer(rows, SC_LAYER, facilities=facilities()), tmp_path)
     line = base.log_line(e)
     assert e["failure"] is None and "keys withheld (rows disagree) -9100000000000000003" in line
     assert "example.org" not in line and "Other Farm" not in line and "Example Dairy" not in line

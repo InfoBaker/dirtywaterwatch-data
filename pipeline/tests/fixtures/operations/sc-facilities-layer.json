@@ -1,0 +1,59 @@
+{
+ "name": "agfacilities",
+ "type": "Feature Layer",
+ "maxRecordCount": 4000,
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "name": "NPDES",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "FACILITY",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STRUCTURE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "STATUS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "OPERATION",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "GROUP_",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "DSGNCNT_N",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "name": "DSGNCNT_T",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "APPLICATOR",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "COMMENTS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "created_user",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "name": "Shape",
+   "type": "esriFieldTypeGeometry"
+  }
+ ]
+}

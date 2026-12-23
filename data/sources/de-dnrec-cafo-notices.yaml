@@ -5,11 +5,12 @@ url: "https://dnrec.delaware.gov/tag/cafo/"
 homepage: "https://dnrec.delaware.gov/water/commercial-government/npdes/cafo/"
 kind: "html"
 level: "state"
-description: "The Delaware Department of Natural Resources and Environmental Control and the Delaware Department of Agriculture post public notices that list farms that have applied for coverage under the state's general permits for concentrated animal feeding operations. Each notice has a table with one row for each farm: its name and address, its owner or operator, the kind and number of animals and its watershed. A row is a farm that applied for coverage, as of the notice's date; the notice does not say whether coverage was granted. The notices give no map points and do not record releases. Each notice carries its publication date."
+description: "The Delaware Department of Natural Resources and Environmental Control and the Delaware Department of Agriculture post public notices that list farms that have applied for coverage under the state's general permits for concentrated animal feeding operations. Each notice gives each farm's name and address, its owner or operator, the kind and number of animals and its watershed, in a table or, in the notice of Jan. 30, 2019, in text. An entry is a farm that applied for coverage, as of the notice's date; the notice does not say whether coverage was granted. The notices give no map points and do not record releases. Each notice carries its publication date."
 # Read by pipeline/operations/de_dnrec_cafo_notices.py in the weekly operations run, not by the hourly refresh;
 #   nothing on the site reads it yet. The url is the department's page of pages tagged "cafo"; the reader opens each
 #   English notice it lists (the Spanish and Haitian Creole copies repeat them). The notices are HTML pages, read by
-#   the module itself. No page gives a data date for the list, so it is read whole each week.
+#   the module itself: a table, or, in the notice of 2019-01-30, the farms written as text. No page gives a data
+#   date for the list, so it is read whole each week.
 # What a row is, in the department's words (notice WR20260399, published Oct. 21, 2026, read 2026-12-22): the
 #   departments "hereby give notice that the following farms have applied for coverage under the National Pollutant
 #   Discharge Elimination System (NPDES) General Concentrated Animal Feeding Operation (CAFO) Permits Number DE
@@ -20,9 +21,22 @@ description: "The Delaware Department of Natural Resources and Environmental Con
 # Measured 2026-12-22: the tag page lists 10 English notices (and 10 copies in other languages, and the department's
 #   CAFO program page). Five hold a farm table: WR20260399 (2026-10-21) 64 farms, WR20250317 (2025-09-03) 42,
 #   WR20240446 (2024-12-04) 46, the notice of 2022-03-23 5, the notice of 2021-11-17 5: 162 farms, each in one notice
-#   only (162 distinct farm names and towns), 3 with a second kind of animal. The notice of 2019-01-30 lists its farms
-#   as blocks of text, not a table, and is not read. Four notices hold no farms (draft permits WR20250227 and
-#   2021-04-11, the hearing notices WR20250456 and 2021-05-30). A run is 11 requests and about 0.8 MB.
+#   only (162 distinct farm names and towns), 3 with a second kind of animal. Four notices hold no farms (draft
+#   permits WR20250227 and 2021-04-11, the hearing notices WR20250456 and 2021-05-30). A run is 11 requests and about
+#   0.8 MB.
+# The notice of 2019-01-30 (no notice number, no "Published:" line: its date is the page's own datePublished, its id
+#   its address's path "2019/01/30/general-concentrated-animal-feeding-operation-permits", as the last part alone is
+#   the 2021-11-17 notice's too) lists 24 farms as blocks of text: "Farm Name and Address:", then three lines, the
+#   name, the street and "Town, Delaware 19963" (24 of 24); "Owner/Operator Name and Address" (with or without a
+#   colon) and its lines, never read; "Animal Type: C", "Animal Number: 110,800", "Watershed: ...". It defines C, L
+#   and T as the table notices do. The count check is its 24 "Farm Name and Address" headings; a block of another
+#   form, or a label's words outside their place, fails the whole read.
+# Measured 2026-12-23 (the tag page and its ten English notices, read whole): 186 farms read (162 + 24), 181
+#   operations. Of the 24 farms in text, 19 are named in no other notice (one under a name a later notice gives in
+#   another town) and five are named again in a later notice at the same street: one in WR20240446 word for word,
+#   four in WR20260399 or WR20250317 with the suffix written "Road" in 2019 and "Rd" later (one street once the
+#   suffix is in one form, below). Each is one operation from the later notice, both notices in its link ids. No row
+#   is withheld.
 # Status table: every row of a notice of applications is "applied for coverage", the notice's own words; the status
 #   is not stated as in force or not in force, and lists_only_current is not declared. No record has a point, so
 #   none is drawn: every farm is listed, not mapped.
@@ -32,21 +46,26 @@ description: "The Delaware Department of Natural Resources and Environmental Con
 #   in one town are one farm. The key is a hash of that folded name and town (key_basis). Still two records: a farm
 #   whose name changes by more than that folding, or that moves town. Never merged: rows of one folded name and town
 #   whose street lines differ, in one notice or across notices; none of them is published, as the notices cannot say
-#   whether they are one farm or two (the street lines are compared only, never kept). A farm in more than one
+#   whether they are one farm or two (the street lines are compared only, never kept). The street lines are compared
+#   with case and punctuation folded and, whole words only, thirteen street suffixes and their USPS Publication 28
+#   abbreviations in one form (Road and Rd, Street and St, Avenue and Ave, Lane and Ln, Drive and Dr, Highway and Hwy,
+#   Boulevard and Blvd, Court and Ct, Circle and Cir, Place and Pl, Parkway and Pkwy, Terrace and Ter, Trail and Trl),
+#   and North, South, East and West with N, S, E and W as a line's first or last word only; "Way" (two street lines)
+#   is written "Wy" in no notice and is not folded. No house number or spelling is changed. A farm in more than one
 #   notice is one record from the latest notice, the earlier notices' numbers kept beside it.
 # A listed notice page with no farm table must carry its own "Published:" line or notice number; a page with
 #   neither (an error or "temporarily unavailable" answer) fails the whole read. Further tag pages are followed from
 #   the tag page's pagination links.
-# Name: the first line of the column the notice heads "Farm Name and Address". A notice that names a person as the
-#   farm is kept as written: it is the notice's own text.
+# Name: the first line of the column the notice heads "Farm Name and Address" (in text, the first line after that
+#   heading). A notice that names a person as the farm is kept as written: it is the notice's own text.
 # Animals: one entry per row under the notice's own heading "Animal Number", the kind as the notice writes it. The
 #   notices of 2021 and 2022 write the kind as the code C; every farm notice defines it ("125,000 chickens (C), 82,000
 #   laying hens (L), or 55,000 turkeys (T)", read 2026-12-22 in each), so C, L and T are written Chickens, Laying
 #   hens and Turkeys where the notice defines them, and kept as written where it does not.
-# Left out of every record: the farm's street address (the farm cell's second line, compared only), the
-#   Owner/Operator Name and Address column (never read), the Watershed column (the operation record has no watershed
-#   field) and the notices' contact lines. Only the farm's name, its town, the animals, the notice's number and its
-#   dates are kept.
+# Left out of every record: the farm's street address (the farm cell's lines between the name and the town,
+#   compared only), the Owner/Operator Name and Address column and, in text, its block (never read), the Watershed
+#   column (the operation record has no watershed field) and the notices' contact lines. Only the farm's name, its
+#   town, the animals, the notice's number and its dates are kept.
 # Record link: none. A notice lists many farms; it is not one farm's own record. The notice's number is kept as
 #   dnrec_notice.
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
@@ -55,14 +74,14 @@ license: "none stated (public records)"
 attribution: "Delaware Department of Natural Resources and Environmental Control"
 # listed_as: the department's own term for an entry of the list: its notices list "the following farms".
 listed_as: "farm"
-# note: one sentence of ours on what the list holds.
-note: "The entries are farms named in public notices as having applied for coverage under the state's general permits for concentrated animal feeding operations."
+# note: one sentence of ours on what the list holds; the date is the earliest notice read (2019-01-30).
+note: "The entries are farms named in public notices since Jan. 30, 2019, as having applied for coverage under the state's general permits for concentrated animal feeding operations."
 enabled: true
 role: "permits"
 event_types: []
 states: ["DE"]
 access: ["html"]
-access_detail: "Public web pages, no login: the tag page and one page a notice, each farm in an HTML table."
+access_detail: "Public web pages, no login: the tag page and one page a notice, each farm in an HTML table or, in the notice of Jan. 30, 2019, a block of text."
 machine_readable: false
 legal_basis: "7 Del. Admin. Code 7201 (Regulations Governing the Control of Water Pollution) section 9.5, general permits for concentrated animal feeding operations, and 40 CFR 122.23"
 checked: "2026-12-22"

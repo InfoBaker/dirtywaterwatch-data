@@ -22,8 +22,19 @@ A run reads three members of the archive by HTTP range requests, never the whole
   Last-Modified), so an archive that changes during the read fails it; every member's CRC-32 and size are checked
   against the directory. Every request goes through the pipeline's shared transport (common.http_get), counted against
   the source's request budget. A request or an answer that fails on the network has the kind operations.base's fetch
-  gives it (network_kind: no_connection, timeout, connection_cut or request) and is not asked again. Measured
-  2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
+  gives it (network_kind: no_connection, timeout, connection_cut or request); an HTTP 500, 502, 503 or 504 is
+  server_error. Measured 2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
+  A range asked once more: after a failure of one of operations.base's RETRY_KINDS (no connection, a timeout, a
+  connection cut, server_error), the range is asked once more, RETRY_PAUSE_S later, as fetch asks an address: once
+  for one range in a run, the second request taken from the request budget (with none left, the first failure is the
+  read's, with no pause) and counted in ctx.asked_twice, which the run's line counts. A request that failed is asked
+  again whole. An answer cut while it was read is followed by a request for the rest of the range only, from the
+  first byte not yet received to the range's own end, answered 206 with exactly that Content-Range (anything else
+  fails the read), so no byte reaches the inflater twice; the rest is asked only with If-Match (a strong ETag) or
+  If-Unmodified-Since, so bytes of two versions of the archive are never joined (with neither, the cut is the read's
+  failure). Never after a 403, 404, 412 or 429, a bot check, an answer
+  longer or shorter than its range that no network error cut, or a failure of content. A whole read's 7 ranges, each
+  asked once more, are 14 requests, within MAX_REQUESTS (30).
 
 The count check: every distinct CAF permit number of the components file is accounted for, as an operation, a row
 left out by reason (dropped), or a key withheld; a CAF permit with no current permit row fails the read.
@@ -119,8 +130,8 @@ from email.utils import parsedate_to_datetime
 import requests
 
 from common import http_get
-from operations.base import (CONTACT_NOTE, HEADERS, NETWORK_ERRORS, PAUSE_S, ReadError, ReadResult, UnknownWord,
-                             blank_contact_cells, raised_at, request_failed)
+from operations.base import (CONTACT_NOTE, HEADERS, NETWORK_ERRORS, PAUSE_S, RETRY_KINDS, RETRY_PAUSE_S, RETRY_STATUS,
+                             ReadError, ReadResult, UnknownWord, blank_contact_cells, raised_at, request_failed)
 from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
@@ -191,21 +202,41 @@ TOWN_LEFT_OUT = "addresses that ended with the record's own town, state and ZIP 
 
 # ------------------------------------------------------------------ the archive by ranges
 
-def _get(ctx, start: int, end: int | None, archive: dict | None = None):
+def _range_key(start: int, end: int | None) -> str:
+    """The range as first asked, which is asked once more at most in a run (ctx.asked_twice)."""
+    return f"{ZIP_URL} bytes=-{start}" if end is None else f"{ZIP_URL} bytes={start}-{end}"
+
+
+def _may_ask_again(ctx, key: str, failure: ReadError) -> bool:
+    """True when a range may be asked once more after this failure: a failure of the network (RETRY_KINDS), the range
+    not asked again before in the run, and a request left in the budget (else the first failure is the read's, with no
+    pause)."""
+    return failure.kind in RETRY_KINDS and key not in ctx.asked_twice and not ctx.meter.spent
+
+
+def _condition(archive: dict | None) -> dict:
+    """The header that makes a range request fail when the archive changed: If-Match with the archive's ETag (a strong
+    one only), else If-Unmodified-Since with its Last-Modified; {} when it gives neither."""
+    if archive and archive.get("etag") and not archive["etag"].startswith("W/"):
+        return {"If-Match": archive["etag"]}
+    if archive and archive.get("last_modified"):
+        return {"If-Unmodified-Since": archive["last_modified"]}
+    return {}
+
+
+def _get(ctx, start: int, end: int | None, archive: dict | None = None, again: str | None = None):
     """One range request through the shared transport, PAUSE_S after the previous one, counted. end None asks for the
-    archive's last `start` bytes (a suffix range)."""
+    archive's last `start` bytes (a suffix range). again: the range's key (_range_key) when this is the range's second
+    request, which follows RETRY_PAUSE_S (the caller's) instead and is counted in ctx.asked_twice."""
     from http_fallback import BotCheck
-    if ctx.meter.requests:
+    if again is None and ctx.meter.requests:
         ctx.sleep(PAUSE_S)
     if not ctx.meter.take():
         raise ReadError("budget", "the source's request budget for the run is spent")
+    if again is not None:
+        ctx.asked_twice.add(again)      # counted once the second request is taken from the budget
     headers = {**HEADERS, "Accept": "*/*", "Accept-Encoding": "identity",
-               "Range": f"bytes=-{start}" if end is None else f"bytes={start}-{end}"}
-    if archive:
-        if archive.get("etag") and not archive["etag"].startswith("W/"):
-            headers["If-Match"] = archive["etag"]
-        elif archive.get("last_modified"):
-            headers["If-Unmodified-Since"] = archive["last_modified"]
+               "Range": f"bytes=-{start}" if end is None else f"bytes={start}-{end}", **_condition(archive)}
     try:
         r = http_get(ZIP_URL, get=ctx.get or requests.get, source_id=ctx.source_id, headers=headers,
                      timeout=(20, 300), stream=True, allow_redirects=False, request_budget=ctx.meter)
@@ -220,10 +251,25 @@ def _get(ctx, start: int, end: int | None, archive: dict | None = None):
     if r.status_code == 412:
         r.close()
         raise ReadError("refused", "the archive changed during the read")
+    if r.status_code in RETRY_STATUS:
+        r.close()
+        raise ReadError("server_error", f"the source answered HTTP {r.status_code} to a range request")
     if r.status_code != 206:
         r.close()
         raise ReadError("refused", f"the source answered HTTP {r.status_code} to a range request")
     return r
+
+
+def _ask(ctx, start: int, end: int | None, archive: dict | None = None):
+    """_get, and the range asked once more, whole, after a request that failed on the network (_may_ask_again)."""
+    key = _range_key(start, end)
+    try:
+        return _get(ctx, start, end, archive)
+    except ReadError as e:
+        if not _may_ask_again(ctx, key, e):
+            raise
+    ctx.sleep(RETRY_PAUSE_S)
+    return _get(ctx, start, end, archive, again=key)
 
 
 def _content_range(r) -> tuple[int, int, int]:
@@ -236,23 +282,53 @@ def _content_range(r) -> tuple[int, int, int]:
     return a, b, size
 
 
-def _body(ctx, r, want: int) -> bytes:
-    """The whole answer of a small range (the tail, the directory), exactly `want` bytes."""
+def _exactly(r, start: int, end: int, size: int):
+    """The answer r when its Content-Range is exactly start-end of an archive of `size` bytes; else it is closed and
+    the read fails."""
     try:
-        parts, n = [], 0
-        for piece in r.iter_content(1 << 16):
-            n += len(piece)
-            if n > want:
-                raise ReadError("malformed", "the range answer is longer than the range")
-            parts.append(piece)
-    except NETWORK_ERRORS as e:     # cut or timed out while the answer was read
-        raise request_failed(e) from e
-    finally:
+        if _content_range(r) != (start, end, size):
+            raise ReadError("malformed", "the range answer is not the range asked for")
+    except ReadError:
         r.close()
-    ctx.meter.bytes += n
-    if n != want:
+        raise
+    return r
+
+
+def _received(ctx, r, start: int, end: int, size: int, archive: dict, key: str, piece_size: int):
+    """The bytes of the range start-end, as they are received from the answer r, each byte once. When the answer is
+    cut on the network (RETRY_KINDS) and the range may be asked once more (_may_ask_again), the rest is asked for
+    after RETRY_PAUSE_S: from the first byte not yet received to the range's own end, an answer that must be exactly
+    that range; its failure is the read's. The rest is asked only with a condition that fails it when the archive
+    changed (_condition: a strong ETag or a Last-Modified), so bytes of two versions are never joined; with neither,
+    the cut is the read's failure. An answer longer than its range fails the read; one that ends short without a
+    network error ends here (the caller judges it)."""
+    got = 0
+    while True:
+        try:
+            try:
+                for piece in r.iter_content(piece_size):
+                    if got + len(piece) > end - start + 1:
+                        raise ReadError("malformed", "the range answer is longer than the range")
+                    got += len(piece)
+                    ctx.meter.bytes += len(piece)
+                    yield piece
+                return
+            finally:
+                r.close()
+        except NETWORK_ERRORS as e:     # cut or timed out while the answer was read
+            cut = request_failed(e)
+            if start + got > end or not _condition(archive) or not _may_ask_again(ctx, key, cut):
+                raise cut from e
+        ctx.sleep(RETRY_PAUSE_S)
+        r = _exactly(_get(ctx, start + got, end, archive, again=key), start + got, end, size)
+
+
+def _body(ctx, r, start: int, end: int, size: int, archive: dict, key: str) -> bytes:
+    """The whole answer of a small range (the tail, the directory): exactly its bytes, start to end (_received)."""
+    data = b"".join(_received(ctx, r, start, end, size, archive, key, 1 << 16))
+    if len(data) != end - start + 1:
         raise ReadError("malformed", "the range answer is shorter than the range")
-    return b"".join(parts)
+    return data
 
 
 def http_time(v) -> str | None:
@@ -315,29 +391,28 @@ def directory(size: int, offset: int, data: bytes) -> dict:
 
 def archive_info(ctx) -> dict:
     """{size, etag, last_modified, source_updated, members}: one suffix range (two when the directory is longer)."""
-    r = _get(ctx, TAIL_BYTES, None)
-    a, b, size = _content_range(r)
-    if b != size - 1:
+    r = _ask(ctx, TAIL_BYTES, None)
+    try:
+        a, b, size = _content_range(r)
+        if b != size - 1:
+            raise ReadError("malformed", "the suffix range does not end at the archive's end")
+        info = {"size": size, "etag": (r.headers.get("ETag") or "").strip() or None,
+                "last_modified": (r.headers.get("Last-Modified") or "").strip() or None}
+        if not (info["etag"] or info["last_modified"]):     # before the body: the rest of a cut tail is asked by it
+            raise ReadError("malformed", "the archive gives neither an ETag nor a Last-Modified date")
+    except ReadError:
         r.close()
-        raise ReadError("malformed", "the suffix range does not end at the archive's end")
-    info = {"size": size, "etag": (r.headers.get("ETag") or "").strip() or None,
-            "last_modified": (r.headers.get("Last-Modified") or "").strip() or None}
-    data = _body(ctx, r, b - a + 1)
-    if not (info["etag"] or info["last_modified"]):
-        raise ReadError("malformed", "the archive gives neither an ETag nor a Last-Modified date")
+        raise
+    data = _body(ctx, r, a, b, size, info, _range_key(TAIL_BYTES, None))
     try:
         members = directory(size, a, data)
     except _Before as before:
         if a - before.pos > CHUNK_BYTES:
             raise ReadError("too_large", "the archive's directory is larger than one range") from None
-        r2 = _get(ctx, before.pos, a - 1, info)
-        a2, b2, size2 = _content_range(r2)
-        if (a2, b2, size2) != (before.pos, a - 1, size):
-            r2.close()
-            raise ReadError("malformed", "the range answer is not the range asked for")
-        data = _body(ctx, r2, b2 - a2 + 1) + data
+        r2 = _exactly(_ask(ctx, before.pos, a - 1, info), before.pos, a - 1, size)
+        data = _body(ctx, r2, before.pos, a - 1, size, info, _range_key(before.pos, a - 1)) + data
         try:
-            members = directory(size, a2, data)
+            members = directory(size, before.pos, data)
         except _Before:
             raise ReadError("malformed", "the archive's directory could not be read") from None
     info["members"] = members
@@ -384,18 +459,14 @@ def member_bytes(ctx, archive: dict, name: str):
     pos = start
     while pos <= stop and left > 0:
         end = min(pos + CHUNK_BYTES - 1, stop)
-        r = _get(ctx, pos, end, archive)
-        a, b, size = _content_range(r)
-        if (a, b, size) != (pos, end, archive["size"]):
-            r.close()
-            raise ReadError("malformed", "the range answer is not the range asked for")
+        r = _exactly(_ask(ctx, pos, end, archive), pos, end, archive["size"])
+        # the range's bytes in order, each once, a cut answer followed by the rest of the range (_received): what was
+        # passed to the inflater is never passed again
+        pieces = _received(ctx, r, pos, end, archive["size"], archive, _range_key(pos, end), 1 << 20)
         got = 0
         try:
-            for piece in r.iter_content(1 << 20):
+            for piece in pieces:
                 got += len(piece)
-                if got > end - pos + 1:
-                    raise ReadError("malformed", "the range answer is longer than the range")
-                ctx.meter.bytes += len(piece)
                 if data_at is None:
                     head += piece
                     if len(head) < 30:
@@ -420,12 +491,10 @@ def member_bytes(ctx, archive: dict, name: str):
                     if out > zi.file_size:
                         raise ReadError("malformed", "a member unpacks to more than its stated size")
                     yield chunk
-        except NETWORK_ERRORS as e:     # cut or timed out while the answer was read (not asked again here)
-            raise request_failed(e) from e
         except zlib.error as e:
             raise ReadError("malformed", "a member could not be unpacked") from e
         finally:
-            r.close()
+            pieces.close()
         if got != end - pos + 1 and left > 0:
             raise ReadError("malformed", "the range answer is shorter than the range")
         pos = end + 1

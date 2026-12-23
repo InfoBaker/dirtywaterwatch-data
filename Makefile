@@ -24,7 +24,19 @@
 #                  md_aa_health_closings (Anne Arundel health closings), md_baltimore_sso (City DPW SSO
 #                  layer), md_mde_overflows (MDE statewide table; sorted order matters: it marks its
 #                  copies of City SSOs duplicate_of the md-baltimore-sso records, so it runs after);
+#                  md_mde_afo_violations (MDE's animal feeding operation violations whose inspector's text records
+#                  livestock waste moving outside its storage: farm waste releases, one record per inspection; the data set's description once a day, its count and
+#                  rows when MDE reloads it; event md-mde-afo-violations-farm; state
+#                  data/build/md-mde-afo-violations-farm-state.json), md_mde_fish_kills (MDE's yearly fish kill
+#                  reports, the kills it attributes to manure or other livestock waste: farm waste releases, one
+#                  record per kill number; the fish kill page once a day and each report it links by a conditional
+#                  GET, a report read again when its size or date changes; event md-mde-fish-kills-farm; state
+#                  data/build/md-mde-fish-kills-farm-state.json);
 #                  md_waters is a helper (`python -m ingest.md_waters --extract` re-extracts waters-md.json).
+#                  Connecticut: ct_deep_spills_farm (DEEP's spill log, its two tables of 1996 to June 2022 and of July
+#                  2022 on, the reports since 2000 that name manure or other livestock waste: farm waste complaints;
+#                  each table's update time once a day, its rows, paged, when it changes; event ct-deep-spills-farm;
+#                  state data/build/ct-deep-spills-farm-state.json).
 #                  Massachusetts: ma_massdep (MassDEP's portal), then ma_somerville_cso and ma_springfield_aquasight
 #                  (Springfield's live CSO map) and operator_mail (sorted order matters: each links its records as
 #                  duplicates of the ma-massdep events file of the same run, so they run after it).
@@ -46,7 +58,10 @@
 #                  `--backfill` once for the 2020 - March 2026 archive layer) and nc_deq_press_releases (DEQ's press
 #                  releases about animal waste releases from farms: farm waste releases, one record per event; list
 #                  pages 0 and 1 each run and up to five release pages, the known releases since 2020 read once; state
-#                  data/build/nc-deq-press-releases-animal-waste-state.json)
+#                  data/build/nc-deq-press-releases-animal-waste-state.json) and nc_deq_afo_complaints (DEQ's quarterly
+#                  lists of complaints about animal feeding operations with a violation determined: farm waste
+#                  complaints; the page and a conditional request per list once a day, a list read when it changes;
+#                  event nc-deq-afo-complaints-violations; state data/build/nc-deq-afo-complaints-violations-state.json)
 #                  Generic feeds (docs/generic-ingesters.md): every data/sources/<id>.yaml whose fetch block says
 #                  live: true runs as `python -m ingest.generic <id>`, sorted by id (a block's `after` first; a live
 #                  block whose module is still a feed is refused; --list problems print "!!"), after every module and before
@@ -151,7 +166,13 @@
 #                  tx_houston_sso_monthly (Houston's consent-decree monthly SSO tables: start and end to the minute,
 #                  street, gallons, the reached-water flag; no water, so placed only by TCEQ's record of the same
 #                  overflow, which it marks as the row's duplicate in TCEQ's events file; --backfill from 2024;
-#                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS)
+#                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS) and
+#                  tx_tceq_complaints_livestock (TCEQ's complaints about animal production operations handled by its
+#                  water programs, since 2000: farm waste complaints; the count and the rows, paged, once a day;
+#                  event tx-tceq-complaints-livestock; state data/build/tx-tceq-complaints-livestock-state.json) and
+#                  tx_tceq_spills_farm (TCEQ's emergency response spill records since 2000 whose material or account
+#                  names manure or other livestock waste: farm waste releases; the count and the rows, paged, once a
+#                  day; event tx-tceq-spills-farm; state data/build/tx-tceq-spills-farm-state.json)
 #                  Utah: the generic ArcGIS blocks ut-deq-environmental-incidents (DEQ's spill hotline log since 1991:
 #                  the sewage rows by a title rule, dated to the day of discovery, the public's reports marked;
 #                  ingest/ut_transforms.py) and ut-dwq-recreational-advisories (DWQ's map of bloom and E. coli
@@ -216,8 +237,15 @@
 #                  Arkansas: ar_deq_overflow_incidents (DEQ's Reported Noncompliance Incident Data, an HTML form
 #                  search read by start-day window, each window's count checked: every SSO, bypass, upset and
 #                  unpermitted discharge since 2025, day precision; ingest/ar_transforms.py), the generic JSON block
-#                  ar-deq-hab-advisories (DEQ's bloom advisories with the days posted and lifted) and
-#                  ar_adh_swim_beaches (the Department of Health's closed swim beaches, a standing list)
+#                  ar-deq-hab-advisories (DEQ's bloom advisories with the days posted and lifted),
+#                  ar_adh_swim_beaches (the Department of Health's closed swim beaches, a standing list),
+#                  ar_deq_complaints_livestock (DEQ's SEEK complaints: the water pollution complaints whose description
+#                  names livestock waste at a water, as farm waste complaints; the newest page once a day, every page
+#                  once a week; event ar-deq-complaints-livestock; state data/build/ar-deq-complaints-livestock-state.json)
+#                  and ar_deq_complaints_livestock_legacy (DEQ's older complaint search, to Oct. 22, 2024: the same
+#                  rule by farm word and year from 2000, the division's investigation text deciding an agency record;
+#                  the whole history in the first run or two, 25 minutes a run, then one year a run; event
+#                  ar-deq-complaints-livestock-legacy; state data/build/ar-deq-complaints-livestock-legacy-state.json)
 #                  Wisconsin: wi_mmsd_storm_updates (the Milwaukee Metropolitan Sewerage District's Storm Update posts:
 #                  the overflows it reports to the DNR, dated by the post, two list pages a run; the DNR publishes none)
 #                  and wi_dnr_beach_health (DNR's Beach Health map layer: the advisories and closures in effect, algae
@@ -360,6 +388,9 @@ export FEED_CAP_ingest_ga_epd_cts_animal_operations ?= 1560
 # (ny_dec_spills_app.WALL_S) while it reads the whole backlog in its first run or two; its cap is that limit with
 # room for the dataset's own read, so the reader ends on its own and writes its file
 export FEED_CAP_ingest_ny_dec_spills_farm ?= 1680
+# DEQ's older Arkansas complaint search reads its whole history in its first runs, 25 minutes a run (its own limit,
+# ingest/ar_deq_complaints_livestock_legacy.py WALL_S), each query saved as it is read; then a few minutes a run
+export FEED_CAP_ingest_ar_deq_complaints_livestock_legacy ?= 1560
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0

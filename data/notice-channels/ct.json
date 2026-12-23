@@ -244,6 +244,33 @@
    "barrier": null
   },
   {
+   "state": "CT",
+   "operator_id": null,
+   "agency": "Connecticut Department of Energy and Environmental Protection",
+   "permit": null,
+   "checked": "2026-12-23",
+   "id": "ct-deep-spill-log-farm",
+   "name": "Connecticut DEEP (spill log: manure and livestock waste)",
+   "channel_kind": "feed",
+   "urls": [
+    "https://data.ct.gov/resource/ffju-s5c5.json",
+    "https://data.ct.gov/resource/wr2a-rnsg.json"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ct-deep-spills-farm",
+   "publishes": "documents",
+   "noun": "Spill reports",
+   "note": "DEEP posts the reports logged by its dispatch center on the state's open data portal in two tables: July 1, 1996, to June 30, 2022, and July 1, 2022, on, the newer one updated about once a month (17,649 rows on Dec. 23, 2026). Each row is a report as the dispatcher logged it, with the date and time reported, the town, the materials and a short account; DEEP says it does not field check and verify all reported information. We read each table's update time once a day and publish each report since 2000 that names manure or another livestock waste as a farm waste complaint.",
+   "sources": [
+    "ct-deep-spills-farm"
+   ],
+   "barrier": null
+  },
+  {
    "id": "ct-deep-srtk-annual-report",
    "state": "CT",
    "operator_id": null,

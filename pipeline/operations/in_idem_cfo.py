@@ -45,8 +45,15 @@ Record (operations/schema.py)
                 beef_calves    Beef calves            broilers       Broilers
                 dairy_cattle   Dairy cattle
               (the column diary_heifers is the layer's own spelling.)
-  permits     the CFO approval number (approval_number) as written, and the federal permit: npdes_permit_nbr with
-              npdes_type as written and "NPDES issued date"; an NPDES type without a number is kept as its type.
+  permits     first IDEM's number for the operation, alternate_ai_id as written, under IDEM's own heading for it,
+              "Farm ID #" (FARM_ID: the first column of IDEM's spreadsheet of issued CFO and CAFO permits, linked from
+              its pending and issued permits page; the layer's alias repeats the column name). IDEM files the
+              operation's documents, projects and general NPDES permit under this number (ING80 and the number in
+              four digits on 417 of 420 general permits, 2026-12-23). Then approval_number as written under the
+              column's name in words, "Approval number" (APPROVAL: the alias is APPROVAL_NUMBER); it equals the farm
+              id on 2 of 1,755 rows (2026-12-23), and the two stay two entries, each under its own column's name.
+              A row with no value in either column has no entry for it. Then the federal permit: npdes_permit_nbr
+              with npdes_type as written and "NPDES issued date"; an NPDES type without a number is kept as its type.
   dates       "Approval date" (approval_date) and "Effective date" (effective_date), UTC dates of the layer's epoch
               milliseconds, under the column names in words.
   point       y_coord_standard_value (latitude) and x_coord_standard_value (longitude) as given in the attributes
@@ -55,6 +62,13 @@ Record (operations/schema.py)
   norm        status not_stated (no status column); family from the head counts (FAMILY_OF); class none (the
               layer's size word is size_as_written).
   link_ids    npdes_permit: npdes_permit_nbr where it has the federal form (NPDES).
+  record_url  IDEM's Virtual File Cabinet (ecm.idem.in.gov: public, no sign-in) searched for the site's documents of
+              the confined feeding program: RECORD_URL with the key, the cabinet's own search address for its
+              fields xAIID (the cabinet's "AI ID (Agency Interest)", the layer's master_ai_id) and xProgram
+              ("Confined Feeding"), newest document first. The cabinet serves its results as an HTML page that names
+              each document by its content id, date, program and type. Three were opened 2026-12-23 (one request
+              each), each answering with that site's documents: 149, 26 and 25 of them, every one filed under that
+              AI ID and the site's farm ID number. The address is made only from a key that passes KEY.
 
 The key: master_ai_id must be a whole number of 3 to 7 digits (KEY: 2,290 to 128,519 on 2026-12-22); a row whose key
 does not match is not published, counted as "key outside its pattern", and its key is never logged.
@@ -69,7 +83,7 @@ is left blank and counted (operations.base.blank_contact_groups), so one such ce
 Fields not kept, and why
   physical_address_zip, physical_address_line_2 (above); parish_or_county_code (the county's number);
   section_desc, township_code, range_code (the public land survey of the point); sub_program_code (the program
-  code; the size is farm_size_desc); alternate_ai_id (a second IDEM id); the application, manure management plan,
+  code; the size is farm_size_desc); the application, manure management plan,
   notice and affidavit dates and statuses and transition_to_cfo (office fields of the approval's history);
   objectid and globalid. The layer carries no owner, contact, mailing address, telephone number or e-mail address.
 """
@@ -84,12 +98,16 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "in-idem-cfo"
 STATE = "IN"
-VERSION = 3          # 2: a cell that reads as a contact is blanked after the rows are compared
+VERSION = 4          # 2: a cell that reads as a contact is blanked after the rows are compared
                      # 3: names that differ only in runs of blanks are one operation
+                     # 4: the farm id first among the permits; the approval number under its column's name; a
+                     #    record link to the site's documents in IDEM's file cabinet
 LAYER = "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operations/FeatureServer/2080"
 WHERE = "1=1"
 
 ANIMAL_LABEL = "Number of animals handled"
+FARM_ID = "Farm ID #"                # IDEM's heading for alternate_ai_id (its spreadsheet of issued permits)
+APPROVAL = "Approval number"         # approval_number's column name in words (the alias is APPROVAL_NUMBER)
 KIND = {"nursery_pigs": "Nursery pigs", "finishers": "Finishers", "sows": "Sows", "boars": "Boars",
         "beef_cattle": "Beef cattle", "beef_calves": "Beef calves", "dairy_cattle": "Dairy cattle",
         "dairy_calves": "Dairy calves", "veal_calves": "Veal calves", "diary_heifers": "Dairy heifers",
@@ -104,12 +122,17 @@ FAMILY_OF = {"nursery_pigs": "swine", "finishers": "swine", "sows": "swine", "bo
 DATES = (("approval_date", "Approval date"), ("effective_date", "Effective date"))
 KEY = re.compile(r"[1-9]\d{2,6}")
 NPDES = re.compile(r"IN[A-Z0-9]\d{6}")       # INA00xxxx, ING80xxxx (every number read 2026-12-22)
+# the Virtual File Cabinet's search for one site's documents of the confined feeding program, newest first
+RECORD_URL = ("https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS"
+              "&QueryText=xAIID+%3Cmatches%3E+%60{key}%60+%3CAND%3E+xProgram+%3Cmatches%3E+%60Confined+Feeding%60"
+              "&SortField=xDocumentDate&SortOrder=Desc&ResultCount=50")
 COLUMNS = {"master_ai_id": ("int", False), "alternate_ai_name": ("text", True),
            "physical_address_line_1": ("text", True), "physical_address_municipallity": ("text", True),
            "parish_or_county_desc": ("text", True), "y_coord_standard_value": ("number", True),
            "x_coord_standard_value": ("number", True), "farm_size_desc": ("text", True),
-           "approval_number": ("text", True), "approval_date": ("date", True), "effective_date": ("date", True),
-           "npdes_permit_nbr": ("text", True), "npdes_type": ("text", True), "npdes_issued_date": ("date", True),
+           "alternate_ai_id": ("text", True), "approval_number": ("text", True), "approval_date": ("date", True),
+           "effective_date": ("date", True), "npdes_permit_nbr": ("text", True), "npdes_type": ("text", True),
+           "npdes_issued_date": ("date", True),
            **{h: ("number", True) for h in HEADS}}
 # the fields the record uses: rows of one id are one operation only when these agree, compared as the layer gives
 # them; then a text cell that reads as a telephone number or an e-mail address is blanked and counted
@@ -117,14 +140,19 @@ SAME = tuple(COLUMNS)
 TEXT = tuple(c for c, (kind, _n) in COLUMNS.items() if kind == "text")
 
 
+def record_url(key: str) -> str | None:
+    """The file cabinet's search for the site's documents (RECORD_URL), only for a key of its pattern (KEY)."""
+    return RECORD_URL.format(key=key) if isinstance(key, str) and KEY.fullmatch(key) else None
+
+
 def record(a: dict, read_at: str, source_updated: str | None) -> dict:
     heads = [h for h in HEADS if a[h] is not None and a[h] > 0]
     lat, lon = a["y_coord_standard_value"], a["x_coord_standard_value"]
     has_point = lat is not None and lon is not None
     npdes, npdes_type = as_written(a["npdes_permit_nbr"]), as_written(a["npdes_type"])
-    permits = []
-    if as_written(a["approval_number"]):
-        permits.append({"number": as_written(a["approval_number"])})
+    permits = [{"number": number, "kind_as_written": label}
+               for column, label in (("alternate_ai_id", FARM_ID), ("approval_number", APPROVAL))
+               if (number := as_written(a[column]))]
     if npdes or npdes_type:
         issued = epoch_date(a["npdes_issued_date"])
         permits.append({k: v for k, v in {"number": npdes, "kind_as_written": npdes_type,
@@ -142,7 +170,7 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
         size_as_written=a["farm_size_desc"], permits=permits,
         dates_as_written={label: d for k, label in DATES if (d := epoch_date(a[k]))},
         link_ids={"npdes_permit": npdes} if npdes and NPDES.fullmatch(npdes) else {},
-        source_updated=source_updated, read_at=read_at,
+        record_url=record_url(str(a["master_ai_id"])), source_updated=source_updated, read_at=read_at,
         norm={"family": family_of(FAMILY_OF[h] for h in heads), "status": "not_stated", "class_as_listed": None})
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -634,9 +635,36 @@ def test_vt_registry_file():
     reg = registry("vt-aafm-lfo-mfo")
     assert reg["id"] == VT.SOURCE_ID and reg["states"] == ["VT"]
     assert reg["listed_as"] == "farm" and reg["gives_no_status"] is True
-    assert "lists_only_current" not in reg and "points_from_epa" not in reg and "note" not in reg
+    assert "lists_only_current" not in reg and "points_from_epa" not in reg
     assert reg["data_date"] == "2024-09-16"
     assert [d["url"] for d in reg["gives_no_status_basis"]["lists"]] == [d["url"] for d in VT.DOCUMENTS]
+
+
+# each month as AP style writes it in a date, and as the lists write it
+AP_MONTHS = {"Jan.": 1, "Feb.": 2, "March": 3, "April": 4, "May": 5, "June": 6, "July": 7, "Aug.": 8, "Sept.": 9,
+             "Oct.": 10, "Nov.": 11, "Dec.": 12}
+MONTHS = {"January": 1, "February": 2, "March": 3, "April": 4, "May": 5, "June": 6, "July": 7, "August": 8,
+          "September": 9, "October": 10, "November": 11, "December": 12}
+
+
+def day_of(text: str, months: dict) -> str:
+    m = re.fullmatch(r"(\S+) (\d{1,2}), (\d{4})", text)
+    assert m and m.group(1) in months, text
+    return date(int(m.group(3)), months[m.group(1)], int(m.group(2))).isoformat()
+
+
+def test_vt_the_note_gives_each_lists_own_date_as_the_reader_checks_it():
+    from export import operations as OPS
+    reg = registry("vt-aafm-lfo-mfo")
+    assert OPS.note(reg, reg["id"]) == reg["note"]
+    m = re.fullmatch(r"The large farm list is dated (?P<lfo>\S+ \d{1,2}, \d{4}), and the medium farm list "
+                     r"(?P<mfo>\S+ \d{1,2}, \d{4})\.", reg["note"])
+    assert m
+    docs = {d["list"]: d for d in VT.DOCUMENTS}
+    assert {k: d["class"] for k, d in docs.items()} == {"lfo": "Large Farm Operation", "mfo": "Medium Farm Operation"}
+    for lst, d in docs.items():
+        # the date the reader finds on the list, the date its records carry and the note's date are one day
+        assert day_of(d["date"][0], MONTHS) == d["day"] == day_of(m.group(lst), AP_MONTHS), lst
 
 
 # ------------------------------------------------------------------ all three

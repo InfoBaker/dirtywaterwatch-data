@@ -1,0 +1,35 @@
+raw_fields: {reporter_contact: [account, rows.description, rows.princ_name], customer_identifier: [rows.cn, rows.rn, rows.princ_name, rows.reg_ent_name, rows.deliv_txt, rows.deliv_2_txt], description: [account, comment, action, rows.description, rows.comments, rows.action, rows.phys_loc_desc_txt]}
+id: "tx-tceq-spills-farm"
+name: "Texas Commission on Environmental Quality emergency response spills: manure and livestock waste"
+url: "https://data.texas.gov/resource/xagr-a3x2.json"
+homepage: "https://data.texas.gov/dataset/xagr-a3x2"
+kind: "api"
+level: "state"
+# Read by ingest/tx_tceq_spills_farm.py: TCEQ's emergency response spills table on data.texas.gov (Socrata xagr-a3x2),
+#   the rows whose material_name, description or comments holds a farm word (CANDIDATE_WORDS: every word the farm rule
+#   takes holds one of them): the service's count, then every page of 5,000 rows. One record per Incident Tracking
+#   Number (incid_track_num); an incident repeats on a row per customer, material, medium or effect. Each incident is
+#   classified by fixed words (farm_class): a Material Released of livestock waste, or a clause of the account that
+#   affirms a release of it.
+# Measured 2026-12-23 (rows updated 2026-11-27): 46,986 rows in the table; 1,319 candidate rows, 1,105 incidents. Kept
+#   7, from 2003 to 2023 (1 since 2023: 404191, Henderson County, 2023-06-28, 9,000 gallons, Cottonwood Creek); left
+#   out 1,098: not livestock waste 1,056 (oil, fuel, fire and plant rows, roads and names such as Hogaboom Road and Jim
+#   Hogg County), odour or land application 35, carcasses 5, processing or meat 2. None began before 2000.
+# Media (media_name) is "TCEQ organizational unit divided between Air, Waste, and Water" (the table's own description,
+#   https://data.texas.gov/api/views/xagr-a3x2.json): kept in raw, it decides nothing. Receiving Water Body is "Waters
+#   of the state impacted or potentially impacted by the spill incident": a value that names a water gives
+#   water_reached yes, the field quoted (5 of the 7 records); otherwise TCEQ's comment and action are read. Latitude and Longitude are "as provided", on about a third
+#   of the candidate rows. Every date read is midnight; a time other than midnight would be read to the minute.
+# Cost: 2 requests a day (the count, a few bytes; one page, about 2 MB); a read stops after 300 seconds.
+cadence: "the count and the rows, paged, once a day (2 requests)"
+license: "No licence stated in the table's metadata; data.texas.gov site terms apply"
+attribution: "Texas Commission on Environmental Quality, Office of Compliance and Enforcement"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["TX"]
+access: ["api", "csv"]
+access_detail: "The Texas Commission on Environmental Quality posts its emergency response spill records on the state's open data portal, with no sign-in. Each record is the commission's own, with its tracking number: the dates the spill began and was received, the material and amount, the receiving water where one was entered, a point for some, and the commission's comment and action. We publish the records since 2000 whose material or account names manure or another livestock waste. Fuel, oil and fire records at farms, odor calls, carcasses and processing plant waste are left out. A record whose receiving water field names a water, or whose comment says the waste entered a water, is listed as reaching water. The dates are days, with no time of day."
+machine_readable: true
+legal_basis: "30 TAC 321.44 (a concentrated animal feeding operation reports a discharge to the TCEQ regional office within 24 hours)"
+checked: "2026-12-23"
