@@ -1,0 +1,249 @@
+B-66-1996*L*Land
+B-215-2016*L*Land
+A-216-2016*L*Land
+A-216-2016*I*Inland Surface Water
+A-348-2016*S*Interior Surface
+P-711-2016*S*Interior Surface
+P-132-1995*G*Groundwater
+A-675-2009*L*Land
+I-88-2009*L*Land
+B-670-2009*S*Interior Surface
+B-721-2009*L*Land
+P-987-2009*L*Land
+B-366-1996*L*Land
+A-806-2001*L*Land
+B-28-2001*L*Land
+P-281-1983*L*Land
+A-409-2000*L*Land
+A-369-2008*L*Land
+P-1135-2003*L*Land
+P-894-1999*L*Land
+A-456-1996*L*Land
+A-268-1997*L*Land
+A-7-1985*I*Inland Surface Water
+A-423-1998*L*Land
+A-126-1984*L*Land
+I-199-2012*L*Land
+A-489-2012*C*Coastal Water
+I-248-2012*G*Groundwater
+I-248-2012*L*Land
+P-958-2012*L*Land
+P-514-1998*L*Land
+I-49-1993*L*Land
+I-49-1993*G*Groundwater
+P-143-1991*L*Land
+P-453-1992*L*Land
+A-247-1991*L*Land
+A-247-1991*I*Inland Surface Water
+B-341-1995*L*Land
+A-13-1994*L*Land
+A-13-1994*G*Groundwater
+B-252-2001*N*None
+I-54-2001*L*Land
+A-269-2001*L*Land
+A-359-1990*L*Land
+B-124-1985*I*Inland Surface Water
+P-93-1999*L*Land
+P-248-2006*I*Inland Surface Water
+A-601-2006*N*None
+P-894-2006*I*Inland Surface Water
+B-455-2020*L*Land
+P-487-1995*N*None
+A-16-1999*L*Land
+A-398-1997*L*Land
+A-102-1997*L*Land
+A-61-1996*L*Land
+A-478-1996*C*Coastal Water
+B-407-1996*N*None
+A-306-2026*S*Interior Surface
+A-306-2026*K*Indoor Air Quality
+I-307-2014*N*None
+A-764-2015*L*Land
+P-959-2003*N*None
+I-263-2003*L*Land
+B-641-2003*L*Land
+B-165-2007*L*Land
+P-333-2007*A*Atmosphere
+A-254-2007*L*Land
+P-633-2004*L*Land
+B-708-2004*N*None
+P-426-2004*N*None
+I-226-2004*L*Land
+A-305-2004*L*Land
+B-201-2009*L*Land
+B-316-2009*L*Land
+B-322-2009*L*Land
+B-117-2002*L*Land
+B-715-2001*L*Land
+B-163-2002*A*Atmosphere
+A-79-2001*L*Land
+B-579-2023*N*None
+A-182-2003*L*Land
+A-780-2020*L*Land
+P-391-2021*L*Land
+P-945-1999*L*Land
+B-484-1996*L*Land
+B-484-1996*I*Inland Surface Water
+B-794-1998*L*Land
+B-794-1998*G*Groundwater
+A-259-1997*L*Land
+P-213-1985*I*Inland Surface Water
+A-301-1999*L*Land
+A-301-1999*G*Groundwater
+B-137-1989*L*Land
+B-137-1989*I*Inland Surface Water
+P-372-1999*L*Land
+A-10-2001*L*Land
+B-398-1998*N*None
+A-111-1999*L*Land
+A-520-2015*L*Land
+P-545-2021*K*Indoor Air Quality
+P-545-2021*S*Interior Surface
+I-159-2003*I*Inland Surface Water
+B-252-2003*N*None
+I-194-2007*G*Groundwater
+P-548-2025*O*Outdoor Impervious Surface
+P-548-2025*L*Land
+A-164-2006*L*Land
+B-178-2006*L*Land
+P-349-2002*L*Land
+P-349-2002*G*Groundwater
+P-821-2002*N*None
+A-679-2002*N*None
+B-201-2002*L*Land
+A-259-2002*L*Land
+A-299-2024*L*Land
+B-714-2019*S*Interior Surface
+B-714-2019*K*Indoor Air Quality
+P-16-2022*L*Land
+P-147-2022*L*Land
+I-259-2012*L*Land
+P-96-2013*L*Land
+P-989-2016*N*None
+A-387-2017*S*Interior Surface
+A-439-2003*A*Atmosphere
+P-270-1993*G*Groundwater
+P-270-1993*L*Land
+A-409-2004*L*Land
+A-217-2004*L*Land
+A-432-2005*L*Land
+A-524-2005*L*Land
+P-819-1996*L*Land
+P-819-1996*G*Groundwater
+A-644-1998*L*Land
+A-644-1998*G*Groundwater
+A-434-2009*L*Land
+A-416-2005*L*Land
+P-458-2006*L*Land
+P-503-2006*L*Land
+A-483-2006*I*Inland Surface Water
+A-810-2023*S*Interior Surface
+A-810-2023*L*Land
+A-810-2023*I*Inland Surface Water
+A-810-2023*K*Indoor Air Quality
+A-810-2023*L*Land
+A-810-2023*S*Interior Surface
+A-810-2023*I*Inland Surface Water
+A-810-2023*K*Indoor Air Quality
+B-326-2019*I*Inland Surface Water
+P-471-2014*L*Land
+P-319-2004*L*Land
+A-669-2014*S*Interior Surface
+P-718-2015*L*Land
+I-119-2008*L*Land
+P-430-2009*N*None
+P-949-2005*L*Land
+A-56-2006*L*Land
+A-112-2000*L*Land
+A-401-1999*L*Land
+P-473-1990*C*Coastal Water
+A-21-1997*L*Land
+A-141-1994*L*Land
+A-565-1998*L*Land
+A-415-2000*L*Land
+B-299-2000*L*Land
+A-478-1998*L*Land
+A-478-1998*G*Groundwater
+P-13-1992*N*None
+A-66-1997*L*Land
+A-66-1997*I*Inland Surface Water
+A-132-1998*L*Land
+A-627-2017*S*Interior Surface
+A-676-2023*L*Land
+A-676-2023*G*Groundwater
+I-253-2020*I*Inland Surface Water
+A-140-2018*L*Land
+I-51-2017*L*Land
+P-912-2018*I*Inland Surface Water
+P-912-2018*L*Land
+P-220-2017*L*Land
+P-714-2017*S*Interior Surface
+A-681-2010*L*Land
+A-182-2011*L*Land
+A-183-2011*L*Land
+A-341-2016*L*Land
+A-116-2017*L*Land
+B-704-2018*L*Land
+A-51-2018*S*Interior Surface
+B-334-1988*L*Land
+B-334-1988*G*Groundwater
+B-369-1995*L*Land
+A-154-1994*L*Land
+I-53-2000*L*Land
+P-140-1998*N*None
+I-113-2008*L*Land
+B-375-2008*L*Land
+B-375-2008*I*Inland Surface Water
+B-446-2008*L*Land
+P-533-2013*L*Land
+B-393-2013*L*Land
+B-393-2013*I*Inland Surface Water
+B-430-2013*L*Land
+A-653-2010*L*Land
+P-1038-2010*L*Land
+P-794-2010*L*Land
+P-1073-2010*N*None
+A-10-2011*L*Land
+A-664-2011*L*Land
+A-664-2011*I*Inland Surface Water
+A-278-2026*O*Outdoor Impervious Surface
+B-219-2012*L*Land
+P-364-2006*L*Land
+P-364-2006*G*Groundwater
+P-790-2006*A*Atmosphere
+P-185-2019*L*Land
+B-847-2015*L*Land
+P-368-2016*L*Land
+P-368-2016*I*Inland Surface Water
+A-726-2008*L*Land
+A-337-1986*N*None
+P-385-1989*L*Land
+A-712-2013*L*Land
+P-415-2014*I*Inland Surface Water
+A-146-2015*L*Land
+A-408-2026*I*Inland Surface Water
+P-29-1998*N*None
+A-2-1992*L*Land
+A-39-1988*L*Land
+I-69-1996*L*Land
+I-221-2002*L*Land
+P-359-2018*L*Land
+P-579-2018*L*Land
+B-74-2018*L*Land
+P-508-2018*L*Land
+P-271-2013*S*Interior Surface
+I-115-2013*S*Interior Surface
+A-256-1999*L*Land
+B-626-2001*L*Land
+P-642-1999*C*Coastal Water
+B-229-1999*N*None
+A-29-1983*G*Groundwater
+B-469-1988*L*Land
+P-469-1999*N*None
+P-514-1991*G*Groundwater
+A-378-1997*L*Land
+P-67-1995*L*Land
+A-81-2000*L*Land
+P-610-2011*S*Interior Surface
+P-610-2011*L*Land
+P-572-2011*L*Land

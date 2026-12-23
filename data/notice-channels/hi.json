@@ -130,6 +130,32 @@
    "barrier": "no_web_page"
   },
   {
+   "id": "hi-doh-cwb-livestock-waste-advisories",
+   "state": "HI",
+   "operator_id": null,
+   "agency": "Hawaii Department of Health, Clean Water Branch",
+   "name": "Hawaii Department of Health, Clean Water Branch (sewage spill advisories that name livestock waste)",
+   "permit": null,
+   "channel_kind": "feed",
+   "urls": [
+    "https://eha-cloud.doh.hawaii.gov/cwb/api/events"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "hi-doh-cwb-farm",
+   "publishes": "notices",
+   "noun": "Sewage spill advisories",
+   "checked": "2026-12-23",
+   "note": "The Department's events service lists every Sewage Spill advisory since 2009 in one answer when asked by type (332 on 2026-12-23). We read that list once a day and publish each advisory whose own words name livestock waste as the waste released as a farm waste release, in the Department's own window: four, from 2018 and 2019.",
+   "sources": [
+    "hi-doh-cwb-farm"
+   ],
+   "barrier": null
+  },
+  {
    "state": "HI",
    "operator_id": null,
    "agency": "Hawaii Department of Health, Clean Water Branch",
@@ -177,6 +203,32 @@
     "hi-har-11-55"
    ],
    "barrier": "no_web_page"
+  },
+  {
+   "id": "hi-doh-heer-incidents",
+   "state": "HI",
+   "operator_id": null,
+   "agency": "Hawaii Department of Health, Hazard Evaluation and Emergency Response Office",
+   "name": "Hawaii Department of Health, Hazard Evaluation and Emergency Response Office (reported release incidents)",
+   "permit": null,
+   "channel_kind": "feed",
+   "urls": [
+    "https://eha-cloud.doh.hawaii.gov/iheer/api/incidents"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "hi-doh-iheer-farm",
+   "publishes": "notices",
+   "noun": "Release incidents",
+   "checked": "2026-12-23",
+   "note": "The office's public incident module lists the releases reported to it since 1980, one incident each, in one answer (17,555 on 2026-12-23). We read the whole list once a week and publish each incident from 2000 on whose own words name livestock waste as released: two, from 2004 and 2019.",
+   "sources": [
+    "hi-doh-iheer-farm"
+   ],
+   "barrier": null
   },
   {
    "state": "HI",

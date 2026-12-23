@@ -1,0 +1,37 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [incident.summary]}
+id: "hi-doh-iheer-farm"
+name: "Hawaii Department of Health emergency response incidents that name livestock waste"
+url: "https://eha-cloud.doh.hawaii.gov/iheer/api/incidents"
+homepage: "https://eha-cloud.doh.hawaii.gov/iheer/"
+kind: "api"
+level: "state"
+# Read by ingest/hi_doh_iheer_farm.py: the Hazard Evaluation and Emergency Response Office's public incident module
+#   (iHEER), whose list service answers the whole list in one answer with maxResults (Accept: application/json). The
+#   service's keyword search matches only the case number, the release name and the NRC report number, never a summary,
+#   so the reader reads the whole list once a week and applies the Clean Water Branch farm reader's fixed rule to each
+#   incident's release name and summary (livestock waste or a livestock operation named with a release; a dairy with its
+#   lagoon or retention pond). Incidents reported from 2000-01-01 only.
+# Measured 2026-12-23: 17,555 incidents (1980 to 2026-12-16), 52,063,970 bytes, 84 s. Records 2: case 20040304-1400
+#   (Paakea Road, Oahu: "Area contaminated by Pig Waste discharging into waterways.") and case 20190224-0735 (a dairy's
+#   wastewater lagoons overflowing to the ocean, referred to the Clean Water Branch: the copy of that Branch's
+#   advisory 938, marked duplicate_of it). Left out: 3 the rule keeps from before 2000 (1992, 1996, 1997); 12 that name
+#   livestock waste or a farm with no release; 21 that name a dairy with no livestock waste; 1 a smell; the rest name
+#   no livestock waste.
+# Times: the service writes reportedOn and actualReleaseOn in UTC (the case numbers, Hawaii date and time, agree on
+#   14,326 of 14,580); 10:00:00 UTC is midnight in Hawaii, a day alone. closedOn is a day. The point: the incident's own
+#   public location as the office gives it.
+# Not read: the notes (the module shows them only to the office's staff), the caller's name and telephone, and the
+#   staff fields; a release record needs none of them.
+# Cost: 1 request once a week (about 52 MB); none on the days between.
+cadence: "the whole list once a week (one request)"
+license: "none stated"
+attribution: "Hawaii Department of Health, Hazard Evaluation and Emergency Response Office"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["HI"]
+access: ["api", "json"]
+access_detail: "The Hawaii Department of Health's Hazard Evaluation and Emergency Response Office posts the releases reported to it as incidents, with no sign-in: a case number, the release's name, the time it was reported, a summary, the medium affected and the office's status. A record here is one incident from 2000 on whose own words name livestock waste as released."
+machine_readable: true
+legal_basis: "HAR 11-62 Appendix B (a spill into state waters is reported to the Department of Health); HAR 11-62-3 defines wastewater to include animal and agricultural waste"
+checked: "2026-12-23"
