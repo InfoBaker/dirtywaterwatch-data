@@ -38,3 +38,11 @@ access_detail: "The Maryland Department of the Environment posts the violations 
 machine_readable: true
 legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
 checked: "2026-12-23"
+# The number a violation record shares with a listed operation (pipeline/export/operation_links.py): MDE's site number
+#   (the data set's ai_id, named "SITE NO"; raw.ai_id), which is the key of Maryland's animal feeding operation list
+#   (its operation ids read md-mde-afo:<site number>).
+operation_tie:
+  fields: [raw.ai_id]
+  list_key: source_key
+  number_name: "site number"
+  never: []

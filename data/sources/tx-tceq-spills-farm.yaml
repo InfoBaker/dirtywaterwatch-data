@@ -33,3 +33,13 @@ access_detail: "The Texas Commission on Environmental Quality posts its emergenc
 machine_readable: true
 legal_basis: "30 TAC 321.44 (a concentrated animal feeding operation reports a discharge to the TCEQ regional office within 24 hours)"
 checked: "2026-12-23"
+# The number an incident record shares with a listed operation (pipeline/export/operation_links.py): TCEQ's Regulated
+#   Entity Number (each row's rn in raw.rows), which Texas's list of concentrated animal feeding operations carries in
+#   link_ids.tceq_rn. The number of TCEQ's placeholder entity, named "GENERIC INCIDENT ZIP CODE <zip>" in the same
+#   row's reg_ent_name, stands for a ZIP code and never ties.
+operation_tie:
+  fields: [raw.rows.rn]
+  list_key: tceq_rn
+  number_name: "regulated entity number"
+  never: []
+  never_where: {reg_ent_name: "GENERIC INCIDENT"}

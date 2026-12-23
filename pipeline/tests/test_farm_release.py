@@ -591,8 +591,10 @@ def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tm
     farm_cols = ["farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity",
                  "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered",
                  "farm_case_status"]
-    assert C.COLUMNS[-len(farm_cols):] == farm_cols
-    assert C.COLUMNS[-len(farm_cols) - 1] == "place_precision_m"
+    # the listed operation's two columns come after them (export/operation_links.py)
+    assert C.COLUMNS[-len(farm_cols) - 2:-2] == farm_cols
+    assert C.COLUMNS[-2:] == ["listed_operation_id", "listed_operation_number"]
+    assert C.COLUMNS[-len(farm_cols) - 3] == "place_precision_m"
     monkeypatch.setattr(S, "_STATES", {"MA"})
     block = {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "swine",
              "water_reached": "yes", "quantity_as_written": "3,000 gallons", "recovered_as_written": "2,500 gallons",

@@ -146,12 +146,14 @@ def test_only_live_states_are_written_and_the_two_shapes_are_exact(tmp_path):
         assert payload["sources"] == index[st]["sources"] and [s["source_id"] for s in payload["sources"]] == [sid]
         assert set(payload["sources"][0]) == SOURCE_KEYS
         check_operations_shape(f"operations/{st.lower()}.json", payload)
-        # the readers' records as they are, with drawn and detail_cell added
+        # the readers' records as they are, with drawn, detail_cell and releases added (no farm waste record ties
+        # here: export/operation_links.py)
         given = {r["operation_id"]: r for r in recs[sid][1]}
         assert [o["operation_id"] for o in payload["operations"]] == sorted(given)
         for o in payload["operations"]:
-            assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell")} == given[o["operation_id"]]
-            assert list(o)[-2:] == ["drawn", "detail_cell"]
+            assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell", "releases")} \
+                == given[o["operation_id"]]
+            assert list(o)[-3:] == ["drawn", "detail_cell", "releases"] and o["releases"] == []
         assert payload["count"] == index[st]["count_listed"] == len(given)
         assert {k: index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")} \
             == operation_counts(payload)
@@ -599,11 +601,15 @@ def test_a_payload_outside_the_contract_beside_the_export_fails_it(tmp_path, nam
 
 # ------------------------------------------------------------------ the wiring
 
-def test_the_export_calls_the_operations_export_once_beside_the_registry_files():
+def test_the_export_prepares_the_operations_before_the_event_files_and_writes_them_once_beside_the_registry_files():
+    # prepared (the requests applied) before any event file is written, so each farm waste record is tied as its file
+    # is written (export/operation_links.py); written once, with the ties, after the outfalls
     text = (ROOT / "pipeline" / "export" / "build.py").read_text()
-    assert text.count("operations_mod.export(") == 1
-    assert text.index('phase_done("outfalls")') < text.index("operations_mod.export(") \
-        < text.index("removals.publish(OUT_DIR)")
+    assert "operations_mod.export(" not in text
+    assert text.count("operations_mod.prepare(") == text.count("operations_mod.finish(") == 1
+    assert text.index("[filtered(v) for v in inputs]") < text.index("operations_mod.prepare(") \
+        < text.index("write_event(OUT_DIR / rec[\"file\"]") < text.index('phase_done("outfalls")') \
+        < text.index("linker.apply(") < text.index("operations_mod.finish(") < text.index("removals.publish(OUT_DIR)")
 
 
 def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
@@ -2191,7 +2197,7 @@ def test_epas_records_are_unchanged_beside_the_list(tmp_path):
     assert read(out, "ks.json") == read(alone_out, "ks.json")
     saved = {r["operation_id"]: r for r in ga_sources()[EPA_ID][1]}
     for o in epa_beside:
-        assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell")} == saved[o["operation_id"]]
+        assert {k: v for k, v in o.items() if k not in ("drawn", "detail_cell", "releases")} == saved[o["operation_id"]]
 
 
 def test_the_counts_are_the_sum_of_what_is_kept(tmp_path):
