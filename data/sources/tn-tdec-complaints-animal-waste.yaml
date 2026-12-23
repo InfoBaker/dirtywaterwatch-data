@@ -1,0 +1,42 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "tn-tdec-complaints-animal-waste"
+name: "Tennessee Department of Environment and Conservation Division of Water Resources Complaints: agricultural and animal waste"
+url: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250"
+homepage: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250"
+kind: "csv"
+level: "state"
+# Read by ingest/tn_tdec_complaints_animal_waste.py: TDEC's "DWR Complaints" (an Oracle APEX interactive report on
+#   dataviewers.tdec.tn.gov, application 2005, page 34250), opened with its row search set to "Ag / Animal Waste" in
+#   the address, then the CSV in the same session with the same items, each row kept where the Concerning column is
+#   exactly the concern. The first run and one run a week read the whole history (the filters cleared, CIR); the other
+#   daily runs read the report's default three months (the report reset, RIR).
+# The report's default view gives the last three months, and the report gives at most 10,000 rows; cleared of its
+#   filters it gave the first 10,000 of its own order, which left out most of 2014 to 2025. A column filter in the
+#   address is ignored (the columns are mixed-case quoted names); the row search is honoured.
+# Measured 2026-12-23 (the row search, 768 complaints, every one "Ag / Animal Waste"): 2009 48, 2010 50, 2011 66,
+#   2012 49, 2013 55, 2014 49, 2015 55, 2016 48, 2017 44, 2018 48, 2019 37, 2020 28, 2021 28, 2022 38, 2023 40,
+#   2024 21, 2025 42, 2026 22. Status: Referred to other Agency 350, No Problem Found 122, Closed 73, No Jurisdiction
+#   72, NOV 60, Issue Resolved 47, Referred to Enforcement 15, Resolved 11, Advisement Letter 10, Referred to MS4 5,
+#   Compliance Review Meeting 2, Mailed literature 1. Every record is a complaint (listed, never coloured); no water
+#   is stated, no point, no quantity, no time of day; reported_at is Received, a day in the county's zone;
+#   Investigated and Completed stay in raw and are never a start or an end.
+# The host answers 403 to the runner on every route but the proxy tiers with a browser user agent (as for the Events
+#   Report, page 34140); the page's exit address and cookies carry the CSV (data/residential-proxy-hosts.json).
+# Cost: a whole read is two requests, the page (about 82 KB) and the CSV (94 KB on 2026-12-23); a daily window read
+#   is the page (about 39 KB) and a CSV of a few rows (365 bytes for 2 on 2026-12-23), or the page alone when the
+#   three months hold none.
+# Each complaint's public page (page 34251, "Complaint Details") adds the program area, how the complaint came in,
+#   the place and city, the agency it was referred to and the complaint's description; it is the record's link and
+#   is not read here.
+cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week"
+license: "none stated (public records)"
+attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["TN"]
+access: ["html", "csv"]
+access_detail: "The Tennessee Department of Environment and Conservation's Division of Water Resources posts the complaints it receives, from 2009 on, with no sign-in. The division describes the list this way: \"This report summarizes all complaint-related activities and information collected by the DWR staff.\" Each complaint gives the day the division received it, the site, the county and field office, a permit number where one applies, the subject of the complaint and the division's status for it. We list each complaint the division files under \"Ag / Animal Waste\" as a farm waste complaint, with the division's status as written. A status of \"NOV\" means the division issued a notice of violation. The list gives no time of a release, no water, no point and no quantity."
+machine_readable: true
+legal_basis: "Tenn. Comp. R. & Regs. 0400-40-05-.07(2)(o) (a permit holder reports noncompliance to TDEC); the complaint list is the division's own publication"
+checked: "2026-12-23"

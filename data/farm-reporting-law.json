@@ -965,12 +965,14 @@
     "duty_cite": "0400-40-05-.07(2)(o); 0400-40-05-.14(11)(c)(6)",
     "public_notice": "none_found",
     "public_notice_text": "A search of the cited rules found no duty to notify the public.",
-    "published": null,
-    "published_text": null,
+    "published": "complaints_only",
+    "published_text": "The Tennessee Department of Environment and Conservation's Division of Water Resources posts the complaints it receives, from 2009 on, with each complaint's concern, field office, county, status and the days it was received, investigated and completed. Agricultural and animal waste is one of its concerns.",
     "barrier": "partial",
     "barrier_text": "A copy of a report can be requested from the department through its public records process.",
-    "read_by_site": [],
-    "checked": "2026-12-22",
+    "read_by_site": [
+      "tn-tdec-complaints-animal-waste"
+    ],
+    "checked": "2026-12-23",
     "sources": [
       {
         "title": "Tennessee rulemaking filing for chapter 0400-40-05, effective May 15, 2022 (department copy)",
@@ -987,11 +989,14 @@
       {
         "title": "Tennessee TDEC public records requests",
         "url": "https://www.tn.gov/environment/contacts/public-records-request.html"
+      },
+      {
+        "title": "Tennessee TDEC Division of Water Resources complaints (DWR Complaints)",
+        "url": "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250"
       }
     ],
     "verified": false,
     "unverified": [
-      "published",
       "barrier"
     ]
   },
