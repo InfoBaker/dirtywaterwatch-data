@@ -186,9 +186,10 @@ def test_delaware_further_tag_pages_are_followed():
 
 def test_delaware_records_from_the_notices():
     recs, dropped, notes, withheld, rows = de()
-    assert rows == 8 and dropped == {} and withheld == []
+    assert rows == 11 and dropped == {} and withheld == []
     assert sorted(recs) == ["Example Earlier Farm", "Example Mixed Farm", "Example Older Farm",
-                            "Example Poultry Farm LLC", "Example Second Farm", "Example Unplaced Farm", "Jane Example"]
+                            "Example Poultry Farm LLC", "Example Second Farm", "Example Text Farm",
+                            "Example Two Kinds Farm", "Example Unplaced Farm", "Jane Example"]
     r = recs["Example Poultry Farm LLC"]
     assert r["town_as_written"] == "Exampleville" and r["county_as_written"] is None
     assert r["address_as_written"] is None and r["address_basis"] is None
@@ -207,10 +208,11 @@ def test_delaware_notes_count_every_kind_of_notice():
     _recs, _dropped, notes, _withheld, _rows = de()
     assert notes == {
         "notices read": 4, "notices with a farm table": 2, "notices with no farm table": 1,
-        "notices before 2021 that list farms in text, not a table (not read)": 1, "second-kind rows": 1,
-        "farms named in more than one notice": 1, "animal codes written in words (the notice defines them)": 2,
+        "notices that list farms in text, not a table": 1, "farms read from text, not a table": 3,
+        "second-kind rows": 2, "farms named in more than one notice": 2,
+        "animal codes written in words (the notice defines them)": 4,
         "animal numbers kept as written (not a number)": 1, "animal kinds with no family in the table": 1,
-        "operations without a point": 7}
+        "operations without a point": 9}
 
 
 def test_delaware_a_second_kind_row_belongs_to_the_farm_above():
@@ -325,7 +327,7 @@ def test_delaware_a_listed_notice_answering_without_its_notice_fails_the_whole_r
         notices({NOTICE_HEARING: body})
     assert e.value.kind == "malformed"
     entry = run(DE, Site({NOTICE_HEARING: body}), tmp_path, at="2026-12-29T07:41:00Z")
-    assert entry["failure"]["kind"] == "malformed" and entry["last_good"]["count"] == 7
+    assert entry["failure"]["kind"] == "malformed" and entry["last_good"]["count"] == 9
 
 
 def test_delaware_ordinary_pagination_links_outside_a_heading_are_followed():
@@ -393,13 +395,13 @@ def test_delaware_whole_read_through_the_base(tmp_path):
     site = Site()
     entry = run(DE, site, tmp_path)
     assert entry["failure"] is None and entry["last_run"]["outcome"] == "accepted"
-    assert entry["last_run"]["rows_read"] == 8 and entry["last_run"]["count"] == 7
+    assert entry["last_run"]["rows_read"] == 11 and entry["last_run"]["count"] == 9
     assert entry["last_run"]["requests"] == 5 and len(site.calls) == 5
     assert all("espanol" not in u and "kreyol" not in u and "/water/" not in u for u in site.calls)
     assert entry["last_run"]["notes"][base.PLACEHOLDER_TOWNS] == 1
     assert entry["last_run"]["notes"]["notice copies in other languages (not read)"] == 2
     doc = saved(tmp_path, DE.SOURCE_ID)
-    assert doc["count"] == 7 and all(r["lat"] is None for r in doc["operations"])
+    assert doc["count"] == 9 and all(r["lat"] is None for r in doc["operations"])
     assert "Example Owner" not in json.dumps(doc) and "Example Farm Rd" not in json.dumps(doc)
     line = base.log_line(entry)
     assert "Example" not in line and "Exampleville" not in line
@@ -409,7 +411,7 @@ def test_delaware_the_request_rejected_page_fails_and_keeps_the_last_good(tmp_pa
     run(DE, Site(), tmp_path)
     rejected = (FIX / "de-cafo-rejected.html").read_bytes()
     entry = run(DE, Site({NOTICE_OLD: rejected}), tmp_path, at="2026-12-29T07:41:00Z")
-    assert entry["failure"]["kind"] == "refused" and entry["last_good"]["count"] == 7
+    assert entry["failure"]["kind"] == "refused" and entry["last_good"]["count"] == 9
     entry = run(DE, Site({DE.TAG: rejected}), tmp_path, at="2026-12-30T07:41:00Z")
     assert entry["failure"]["kind"] == "refused" and entry["last_good"]["read_at"] == AT
 
@@ -420,6 +422,185 @@ def test_delaware_records_refused_without_the_state_box(monkeypatch):
     with pytest.raises(base.ReadError) as e:
         base.check_records(recs)
     assert "state has no box" in str(e.value)
+
+
+# ------------------------------------------------------------------ Delaware: a notice that lists its farms in text
+
+TEXT_ID = "2018/01/30/example-general-cafo-permits"
+# the second farm's whole block in the text notice, and its Owner/Operator lines (the heading has no colon)
+EARLIER_OWNER = ("Owner/Operator Name and Address<br />\nExample Owner<br />\n700 Example Farm Rd<br />\n"
+                 "Exampleville, Delaware 19999<br />\n555-555-0101<br />\nowner@example.org</p>")
+
+
+def text_notice(old: str, new: str) -> dict:
+    return DE.read_notice(NOTICE_TEXT, DE.parse(page_with("de-cafo-notice-text.html", old, new)))
+
+
+def test_delaware_a_notice_in_text_is_read_farm_by_farm():
+    n = DE.read_notice(NOTICE_TEXT, DE.parse((FIX / "de-cafo-notice-text.html").read_bytes()))
+    assert n["kind"] == "text" and n["id"] == TEXT_ID and n["second"] == 1
+    assert n["published"] == "2018-01-30" and n["comments_due"] is None         # the page's own datePublished
+    assert [(f["name"], f["town"], f["rows"], f["watershed"]) for f in n["farms"]] == [
+        ("Example Text Farm", "Exampleville", [("C", "99,000")], "Example Creek"),
+        ("Example Earlier Farm", "Exampleville", [("L", "30,000")], "Example River"),
+        ("Example Two Kinds Farm", "Sampletown", [("C", "50,000"), ("Horse", "4")], "Example Bay")]
+    r = de()[0]["Example Text Farm"]
+    assert r["town_as_written"] == "Exampleville" and r["address_as_written"] is None and r["county_as_written"] is None
+    assert r["animals_as_written"] == [{"label": "Animal Number", "kind": "Chickens", "count": 99000}]
+    assert r["dates_as_written"] == {"Published": "2018-01-30"}
+    assert r["link_ids"] == {"dnrec_notice": TEXT_ID} and r["status_as_written"] == "applied for coverage"
+    assert r["norm"] == {"family": "poultry", "status": "not_stated", "class_as_listed": None}
+    assert r["lat"] is None and r["point_basis"] == "none" and r["record_url"] is None and r["permits"] == []
+
+
+def test_delaware_a_farm_in_text_with_two_kinds_keeps_each_kind():
+    r = de()[0]["Example Two Kinds Farm"]
+    assert r["animals_as_written"] == [{"label": "Animal Number", "kind": "Chickens", "count": 50000},
+                                       {"label": "Animal Number", "kind": "Horse", "count": 4}]
+    assert r["norm"]["family"] == "mixed" and r["town_as_written"] == "Sampletown"     # ", DE 19999" as in a table
+
+
+def test_delaware_a_farm_in_text_and_in_a_later_table_is_one_operation_from_the_later_notice():
+    r = de()[0]["Example Earlier Farm"]
+    assert r["animals_as_written"] == [{"label": "Animal Number", "kind": "Laying hens", "count": 40000}]
+    assert r["dates_as_written"] == {"Published": "2098-03-23", "Comments due": "2098-04-22"}
+    assert r["link_ids"] == {"dnrec_notice": ["example-general-cafo-permits", TEXT_ID]}
+
+
+def test_delaware_a_dated_notice_without_a_number_keeps_its_date_in_its_id():
+    # the last part of the address alone is the same for the dated post and the page under /public-notices/
+    assert DE.notice_id(NOTICE_TEXT, None) == TEXT_ID
+    assert DE.notice_id(NOTICE_OLD, None) == "example-general-cafo-permits"
+    assert DE.notice_id(NOTICE_NEW, DE.NOTICE_NO.search("DNREC Notice No. WR20990002")) == "WR20990002"
+
+
+def test_delaware_a_farm_in_text_at_another_street_line_is_never_merged():
+    later = page_with("de-cafo-notice-text.html", "Example Earlier Farm<br />\n700 Example Farm Rd<br />",
+                      "Example Earlier Farm<br />\n702 Example Farm Road<br />")
+    recs, dropped, _n, withheld, _r = de({NOTICE_TEXT: later})
+    assert "Example Earlier Farm" not in recs
+    assert dropped == {"rows of one farm name and town at different street addresses": 2}
+    assert withheld == [DE.key_of("Example Earlier Farm", "Exampleville")]
+
+
+def test_delaware_a_farm_in_text_at_its_street_with_the_suffix_spelled_out_is_one_operation():
+    later = page_with("de-cafo-notice-text.html", "Example Earlier Farm<br />\n700 Example Farm Rd<br />",
+                      "Example Earlier Farm<br />\n700 Example Farm Road<br />")
+    recs, dropped, _n, withheld, _r = de({NOTICE_TEXT: later})
+    assert dropped == {} and withheld == []
+    assert recs["Example Earlier Farm"] == de()[0]["Example Earlier Farm"]
+    assert recs["Example Earlier Farm"]["link_ids"] == {"dnrec_notice": ["example-general-cafo-permits", TEXT_ID]}
+    assert "Road" not in json.dumps(recs) and "700" not in json.dumps(recs)
+
+
+def test_delaware_street_lines_are_compared_with_suffixes_and_end_directions_in_one_form():
+    f = DE.fold_street
+    assert f("12 Example Road") == f("12 Example Rd") == f("12 example rd.") == "12 example rd"
+    assert f("12 Example Road") != f("14 Example Rd")                          # a house number is never changed
+    assert f("12 Roadside Rd") == "12 roadside rd" != f("12 Road Rd")          # a word holding a suffix is not
+    assert f("12 Example Highway") == f("12 Example Hwy") and f("1 Example Lane") == f("1 Example Ln")
+    for long, short in (("Street", "St"), ("Avenue", "Ave"), ("Drive", "Dr"), ("Boulevard", "Blvd"), ("Court", "Ct"),
+                        ("Circle", "Cir"), ("Place", "Pl"), ("Parkway", "Pkwy"), ("Terrace", "Ter"), ("Trail", "Trl")):
+        assert f(f"5 Example {long}") == f(f"5 Example {short}") == f"5 example {short.lower()}", long
+    assert f("12 Example Way") != f("12 Example Wy")                            # no notice writes "Wy"
+    assert f("North Example Road") == f("N Example Rd") and f("12 Example Rd South") == f("12 Example Rd S")
+    assert f("West Example Rd East") == "w example rd e"
+    assert f("12 North Example Rd") != f("12 N Example Rd")                     # a direction inside the line stays
+    assert f("12 Northern Rd") == "12 northern rd" and f("Eastern Shore Rd") == "eastern shore rd"
+    assert f("600S Example Farm Rd") == "600s example farm rd" and f("") == "" and f(None) == ""
+    # line by line: a direction ends its own line
+    assert DE.fold_streets(["12 Example Rd South", "Unit 2"]) == "12 example rd s unit 2"
+
+
+def test_delaware_the_owner_block_in_text_is_never_read_compared_or_counted():
+    base_recs, _d, base_notes, *_ = de()
+    for new in ("Owner/Operator Name and Address:<br />\nExample Other Owner<br />\n555-555-0199</p>",
+                "Owner/Operator Name and Address:</p>",
+                "Owner/Operator Name and Address<br />\nExample Earlier Farm<br />\n701 Example Farm Rd<br />\n"
+                "Otherville, Delaware 19997</p>",
+                # label words inside its lines: neither read nor counted
+                "Owner/Operator Name and Address:<br />\nExample Owner Farm Name and Address: Example<br />\n"
+                "Example Owner Animal Type: Horse</p>"):
+        recs, dropped, notes, withheld, _r = de({NOTICE_TEXT: page_with("de-cafo-notice-text.html", EARLIER_OWNER,
+                                                                        new)})
+        assert recs == base_recs and notes == base_notes and dropped == {} and withheld == []
+    assert base.CONTACT_NOTE not in base_notes
+    text = json.dumps(base_recs)
+    for v in NEVER + ("Example Company LLC", "810 Example", "800 Example"):
+        assert v not in text, v
+
+
+@pytest.mark.parametrize("old,new", [
+    ("Animal Type: C<br />\nAnimal Number: 99,000", "Animal Number: 99,000"),                     # no Animal Type
+    ("Animal Number: 99,000<br />\n", ""),                                                       # no Animal Number
+    ("Animal Number: 99,000<br />\nWatershed: Example Creek<br />", "Animal Number: 99,000<br />"),  # no Watershed
+    ("800 Example Farm Rd<br />", "Otherville, Delaware 19998<br />"),                           # two towns
+    ("Exampleville, Delaware 19999</p>\n<p>Owner/Operator Name and Address:",
+     "Exampleville, Delaware 19999<br />\n800 Example Farm Rd</p>\n<p>Owner/Operator Name and Address:"),  # line after
+    ("Farm Name and Address:<br />\nExample Text Farm<br />\n800 Example Farm Rd<br />\nExampleville, Delaware "
+     "19999</p>", "Farm Name and Address:</p>"),                                                  # no name
+    ("Example Text Farm<br />\n800 Example Farm Rd<br />\n", ""),                                # a town as the name
+    ("<p>Owner/Operator Name and Address:<br />\nExample Owner<br />\n900 Example Mail Rd<br />\nMailtown, Delaware "
+     "19998</p>\n<p>Animal Type: C<br />", "<p>Animal Type: C<br />"),                            # no Owner heading
+    ("Animal Type: C<br />\nAnimal Number: 99,000", "Animal Number: 99,000<br />\nAnimal Type: C"),  # out of order
+    ("Watershed: Example Creek<br />", "Watershed: Example Creek<br />\nAnimal Type: T"),        # a kind after it
+    ("Watershed: Example Creek<br />\n</div>", "Watershed: Example Creek<br />\nExample stray line</div>"),
+    ("Watershed: Example Bay<br />", "Watershed: Example Bay<br />\nAnimal Number: 5"),           # after the last
+    ("<p>Large CAFO", "<p>Animal Type: C</p>\n<p>Large CAFO"),                                   # before the first
+    ("Example Text Farm<br />\n", ""),                                                          # no name
+    ("800 Example Farm Rd<br />\n", ""),                                                        # no street
+    ("Exampleville, Delaware 19999</p>\n<p>Owner/Operator Name and Address:",
+     "</p>\n<p>Owner/Operator Name and Address:"),                                              # no town
+    ("Animal Number: 50,000<br />\nAnimal Type: Horse<br />\nAnimal Number: 4",
+     "Animal Number: 50,000 Animal Type: Horse Animal Number: 4"),                               # labels joined
+    ("Animal Type: C<br />\nAnimal Number: 99,000", "Animal Type: C Animal Number: 99,000<br />\nAnimal Number: 1"),
+    ("Watershed: Example Creek<br />", "Watershed: Example Creek animal type T<br />"),          # in the watershed
+    ("Watershed: Example Bay<br />", "Watershed: Example Bay<br />\nAnimal Type T<br />\nAnimal Number 5<br />"),
+    ("<p>Copies of the Notice", "<p>Watershed Example Bay</p>\n<p>Copies of the Notice"),        # after the last
+    ("<p>Large CAFO", "<p>OWNER/OPERATOR NAME AND ADDRESS</p>\n<p>Large CAFO"),                  # before the first
+    ("Exampleville, Delaware 19999</p>\n<p>Owner/Operator Name and Address:<br />\nExample Owner<br />\n900",
+     "Exampleville Animal Type: Horse, Delaware 19999</p>\n<p>Owner/Operator Name and Address:<br />\n"
+     "Example Owner<br />\n900"),                                                               # in the town
+])
+def test_delaware_a_farm_in_text_of_another_form_fails_the_whole_notice(old, new):
+    with pytest.raises(base.ReadError) as e:
+        text_notice(old, new)
+    assert e.value.kind == "malformed"
+
+
+@pytest.mark.parametrize("old,new", [
+    ("Farm Name and Address:<br />\nExample Text Farm", "Farm Name and Address: Example Text Farm"),  # one line
+    ("<p>Copies of the Notice", "<p>Each block opens with the Farm Name and Address of the farm.</p>\n<p>Copies of the "
+                                "Notice"),
+    ("Farm Name and Address:<br />\nExample Two Kinds Farm", "Farm Name<br />and Address:<br />\nExample Two Kinds "
+                                                              "Farm"),
+])
+def test_delaware_the_farms_read_from_text_must_equal_its_headings(tmp_path, old, new):
+    body = page_with("de-cafo-notice-text.html", old, new)
+    lines = DE.parse(body).text_lines()
+    assert DE.stated_in_text(lines) != sum(1 for s in lines if DE.TEXT_FARM_LINE.fullmatch(s))
+    with pytest.raises(base.ReadError) as e:
+        DE.read_notice(NOTICE_TEXT, DE.parse(body))
+    assert e.value.kind == "count_mismatch"
+    run(DE, Site(), tmp_path)
+    entry = run(DE, Site({NOTICE_TEXT: body}), tmp_path, at="2026-12-29T07:41:00Z")
+    assert entry["failure"]["kind"] == "count_mismatch" and entry["last_good"]["count"] == 9
+
+
+def test_delaware_a_notice_of_applications_in_text_with_no_farm_fails():
+    body = (b'<html><head><script type="application/ld+json">{"@graph":[{"@type":"Article",'
+            b'"datePublished":"2018-01-30T14:34:52+00:00"}]}</script></head><body><div id="main_content">'
+            b'<p>Published: Jan. 30, 2018</p><p>Example: the following farms have applied for coverage.</p>'
+            b'</div></body></html>')
+    with pytest.raises(base.ReadError) as e:
+        notices({NOTICE_TEXT: body})
+    assert e.value.kind == "malformed"
+
+
+def test_delaware_page_text_lines_end_at_a_break_or_a_block_and_skip_scripts():
+    p = DE.parse(b"<html><body><div>One<br />Two</div><p>Three <b>four</b></p><script>Hidden</script>"
+                 b"<p>&nbsp;</p>Five</body></html>")
+    assert p.text_lines() == ["One", "Two", "Three four", "Five"]
 
 
 # ------------------------------------------------------------------ West Virginia
