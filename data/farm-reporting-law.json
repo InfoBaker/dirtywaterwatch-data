@@ -412,7 +412,9 @@
     "published_text": "The division's public complaint search lists complaints from third parties received after Jan. 1, 1998. Its records include complaints marked \"Under Investigation,\" \"Review Pending\" and \"New.\"",
     "barrier": "partial",
     "barrier_text": "The complaint search is open to the public with no sign-in.",
-    "read_by_site": [],
+    "read_by_site": [
+      "ga-epd-cts-animal-operations"
+    ],
     "checked": "2026-12-22",
     "sources": [
       {

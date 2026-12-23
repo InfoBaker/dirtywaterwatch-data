@@ -1,0 +1,1 @@
+return controller.callDataAction("DataActionGetSpillsDetails", "00000000-0000-0000-0000-000000000000", "screenservices/DERExternalSearch/MainFlow/SpillsDetails/DataActionGetSpillsDetails", "DummyCallVersion0000", function (b) {

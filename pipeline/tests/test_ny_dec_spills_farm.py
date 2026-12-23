@@ -44,6 +44,12 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(N, "http_get", refuse)
     monkeypatch.setattr(N.time, "sleep", lambda s: None)
 
+    def no_app(*a, **k):
+        import requests
+        raise requests.ConnectionError("no network in tests")
+    monkeypatch.setattr(N.A.requests, "get", no_app)
+    monkeypatch.setattr(N.A.requests, "post", no_app)
+
 
 @pytest.fixture(scope="module")
 def recs():

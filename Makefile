@@ -108,7 +108,12 @@
 #                  Georgia: ga_dekalb_cd_quarterly (DeKalb County's consent-decree quarterly SSO reports: spills and
 #                  overflows from the time reported to the restoration; index at most every 6 hours, each report once;
 #                  `--backfill` once for Q1 2012 on; links to the previous run's ga_epd_spills events file),
-#                  ga_epd_spills and ga_dnr_beaches
+#                  ga_epd_spills and ga_dnr_beaches, and ga_epd_cts_animal_operations (EPD's Complaint Tracking
+#                  System, the concluded complaints filed under its concern for confined animal operations: farm waste
+#                  complaints; the first run every year's list from 2000 and every complaint's page, up to 25
+#                  minutes a run; then the list of the current year and the year before each run, each new or changed
+#                  complaint's page once; event ga-epd-cts-animal-operations; state
+#                  data/build/ga-epd-cts-animal-operations-state.json)
 #                  Nebraska: echo_sewer_overflow_events (EPA's overflow tables, NE permits: the statewide record, each
 #                  event in the zone of its own point, data/reference/ne-mountain-time-counties.json) and the generic
 #                  ArcGIS block ne-dwee-beachwatch (DWEE Beach Watch: microcystin health alerts and elevated E. coli)
@@ -347,6 +352,14 @@ TIMED = sh $(abspath scripts/timed.sh)
 # goes on. One feed's own cap: FEED_CAP_<name> in the environment (FEED_CAP_ingest_fl_doh_beaches=900; 0 is none);
 # a --backfill run has none.
 FEED_CAP_S ?= 600
+# Georgia's complaint reader stops reading at 25 minutes (ga_epd_cts_animal_operations.RUN_WALL_S) while it reads the
+# whole history from 2000 in its first run or two; its cap is that limit and a minute, so it ends on its own and writes
+# its file (it saves its state after every page in any case)
+export FEED_CAP_ingest_ga_epd_cts_animal_operations ?= 1560
+# New York's farm spill reader asks DEC's spills search for each spill's detail and stops asking at 25 minutes
+# (ny_dec_spills_app.WALL_S) while it reads the whole backlog in its first run or two; its cap is that limit with
+# room for the dataset's own read, so the reader ends on its own and writes its file
+export FEED_CAP_ingest_ny_dec_spills_farm ?= 1680
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0

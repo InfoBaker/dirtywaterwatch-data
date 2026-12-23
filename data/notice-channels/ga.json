@@ -909,6 +909,32 @@
    "barrier": null
   },
   {
+   "id": "ga-epd-cts-complaints-animal-operations",
+   "state": "GA",
+   "operator_id": null,
+   "agency": "Georgia Environmental Protection Division",
+   "name": "Georgia Environmental Protection Division (Complaint Tracking System, confined animal operations)",
+   "permit": null,
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://cts.gaepd.org/Search"
+   ],
+   "method": "html",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "publishes": "documents",
+   "note": "EPD posts the complaints from third parties whose investigation has concluded, from 1998 on, with no sign-in; a complaint appears after EPD closes it. Each complaint gives the time EPD received it, the complainant's account, the place, the operation named and EPD's dated actions. On Dec. 23, 2026, the concern for confined animal operations held 215 complaints, received from 2007 on. We read every complaint since 2000 once, then the current year's list and the year before's each run, and publish each complaint under the concern as a farm waste complaint, or as EPD's record where EPD's own actions say the waste reached a water.",
+   "checked": "2026-12-23",
+   "feed_source_id": "ga-epd-cts-animal-operations",
+   "noun": "Complaints about confined animal operations",
+   "sources": [
+    "ga-epd-cts-animal-operations"
+   ],
+   "barrier": null
+  },
+  {
    "id": "ga-epd-sewage-spills-report",
    "state": "GA",
    "operator_id": null,
