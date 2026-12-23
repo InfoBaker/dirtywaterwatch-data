@@ -776,9 +776,11 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
                                                 else None)
         assert row.get("data_date") is None or OPS._date(row["data_date"]) is not None
     # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
-    # and no agency says its list holds current permits only; Washington's layer says it holds every active dairy
+    # Pennsylvania's report too, and no agency says its list holds current permits only; Washington's layer says it
+    # holds every active dairy
     assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
-                                                             "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo"}
+                                                             "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo",
+                                                             "pa-dep-cafo"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -1427,7 +1429,8 @@ def test_a_request_to_remove_an_epa_record_of_one_state_leaves_the_other_states_
 def test_the_lowest_saved_read_versions_that_may_be_exported():
     from operations import mo_dnr_afo as MO, us_epa_icis_cafo as EPA
     assert OPS.MIN_SAVED_VERSION == {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
-    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == OPS.MIN_SAVED_VERSION[EPA_ID]
+    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 4
+    assert OPS.MIN_SAVED_VERSION[EPA_ID] == 3       # a read saved by version 3 (addresses as written) is still exported
 
 
 @pytest.mark.parametrize("version,exported", [(1, False), (2, True)])
@@ -1455,7 +1458,7 @@ def test_a_missouri_read_saved_by_an_older_reader_is_a_missing_read_and_the_othe
         assert f"{OPS.OLDER_READ}: mo-dnr-afo" in line and ("MO", "mo-dnr-afo") in result["without_records"]
 
 
-@pytest.mark.parametrize("version,exported", [(2, False), (3, True)])
+@pytest.mark.parametrize("version,exported", [(2, False), (3, True), (4, True)])
 def test_an_epa_read_saved_before_the_federal_permit_rule_is_not_exported(tmp_path, version, exported):
     sources = {EPA_ID: ("US", epa_records(), None)}
     write_state(tmp_path / "state", sources, versions={EPA_ID: version})
@@ -1500,8 +1503,11 @@ def ms_records():
             ms_op("99807", ["MSG990201"], lat=32.9, lon=-89.9, point_basis="site")]   # a point of its own
 
 
-def points_file(state, points=None, version=3, raw=None):
-    doc = {"source_id": EPA_ID, "read_at": AT, "source_updated": "2026-12-20T20:34:43Z", "version": version,
+def points_file(state, points=None, version=None, raw=None):
+    """EPA's points file, written by the accepted read of EPA's reader at its present version unless `version` says
+    otherwise."""
+    doc = {"source_id": EPA_ID, "read_at": AT, "source_updated": "2026-12-20T20:34:43Z",
+           "version": reader_version(EPA_ID) if version is None else version,
            "points": MS_POINTS if points is None else points}
     (state / "us-epa-icis-cafo.points.json").write_text(raw if raw is not None else json.dumps(doc))
 
@@ -1590,7 +1596,7 @@ def test_a_points_file_not_of_epas_accepted_read_gives_no_point_and_is_counted(t
     if how != "no_epa_read":
         sources[EPA_ID] = ("US", epa_records(), None)
     write_state(state, sources, versions={EPA_ID: 2} if how == "epa_read_older" else None)
-    points_file(state, **{"other_version": {"version": 4}}.get(how, {}))
+    points_file(state, **{"other_version": {"version": reader_version(EPA_ID) + 1}}.get(how, {}))
     if how == "other_read_at":
         doc = json.loads((state / "us-epa-icis-cafo.points.json").read_text())
         (state / "us-epa-icis-cafo.points.json").write_text(json.dumps({**doc, "read_at": "2026-12-15T07:41:00Z"}))
@@ -1869,6 +1875,21 @@ def test_the_repositorys_county_files_of_the_asking_lists_states():
                                          "&maxAllowableOffset=0.001&outSR=4326&f=geojson")
 
 
+
+def test_pennsylvanias_county_file_holds_its_67_counties():
+    """Pennsylvania's list asks for EPA's point (its reader is registered): its county file holds the state's 67
+    counties, every one a TIGERweb county of state 42, so EPA's point can be checked against the county the list names."""
+    doc = json.loads((ROOT / "data" / "reference" / "pa-counties.json").read_text())
+    assert doc["state"] == "PA" and len(doc["counties"]) == 67
+    assert all(c["geoid"].startswith("42") and len(c["geoid"]) == 5 for c in doc["counties"])
+    assert len({c["geoid"] for c in doc["counties"]}) == 67
+    assert doc["source"]["url"].endswith("where=STATE%3D%2742%27&outFields=NAME,GEOID,BASENAME&returnGeometry=true"
+                                         "&maxAllowableOffset=0.001&outSR=4326&f=geojson")
+    from build import status as S
+    outlines = S.county_outlines(ROOT / "data" / "reference" / "pa-counties.json")
+    assert len(outlines) == 67 and all(o[2] is not None for o in outlines)
+
+
 # ------------------------------------------------------------------ a note on a list
 
 def test_a_source_files_note_is_carried_to_the_source_line_of_the_state_file_and_the_index(tmp_path):
@@ -1958,23 +1979,23 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
 # ------------------------------------------------------------------ a row naming a source with no reader and no read
 
 def test_a_row_naming_a_source_with_no_reader_and_no_saved_read_reports_it_missing(tmp_path):
-    reg = {**MS_REGISTRY, "pa-dep-cafo": {"attribution": "Example Pennsylvania Agency", "name": "Example PA list",
+    reg = {**MS_REGISTRY, "pa-example-afo": {"attribution": "Example Pennsylvania Agency", "name": "Example PA list",
                                           "states": ["PA"], "points_from_epa": True}}
-    assert "pa-dep-cafo" not in OPS.known_sources({}, set(reg))
+    assert "pa-example-afo" not in OPS.known_sources({}, set(reg))
     state = tmp_path / "state"
     write_state(state, {MS_ID: ("MS", ms_records(), None)})
     out = tmp_path / "out"
     result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": ["PA"]}}, registry=reg, now=NOW,
-                        operation_rows={"PA": {"state": "PA", "sources": ["pa-dep-cafo"]}})
+                        operation_rows={"PA": {"state": "PA", "sources": ["pa-example-afo"]}})
     payload = read(out, "pa.json")
-    assert [s["source_id"] for s in payload["sources"]] == ["pa-dep-cafo"]
+    assert [s["source_id"] for s in payload["sources"]] == ["pa-example-afo"]
     src = payload["sources"][0]
     assert src["failure"]["kind"] == "state_missing" and src["read_at"] is None and not src["mapped"]
     assert read(out, "index.json")["PA"]["sources"] == payload["sources"]
-    assert result["failures"] == [("pa-dep-cafo", "state_missing")]
-    assert ("PA", "pa-dep-cafo") in result["without_records"]
+    assert result["failures"] == [("pa-example-afo", "state_missing")]
+    assert ("PA", "pa-example-afo") in result["without_records"]
     line = OPS.summary(result)
-    assert "failures pa-dep-cafo state_missing" in line and "written without the records of pa-dep-cafo in PA" in line
+    assert "failures pa-example-afo state_missing" in line and "written without the records of pa-example-afo in PA" in line
     for name in ("pa.json", "index.json"):
         OPS.check_operations_shape(f"operations/{name}", read(out, name))
 

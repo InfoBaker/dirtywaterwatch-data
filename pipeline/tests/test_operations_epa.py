@@ -47,7 +47,7 @@ def rows(name, columns):
 
 def fixture_rows():
     return (rows(EPA.COMPONENTS, EPA.COMPONENT_COLUMNS), rows(EPA.PERMITS, EPA.PERMIT_COLUMNS),
-            rows(EPA.FACILITIES, EPA.FACILITY_COLUMNS))
+            rows(EPA.FACILITIES, (*EPA.FACILITY_COLUMNS, EPA.FACILITY_ZIP)))
 
 
 def build(c=None, p=None, f=None):
@@ -168,7 +168,7 @@ def test_a_permit_whose_type_is_not_an_npdes_permit_is_left_out_and_counted_by_i
     assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "UFT", "APR"))
     assert all(r["permits"][0]["kind_as_written"] in ("NPDES Individual Permit", "General Permit Covered Facility")
                for r in recs.values())
-    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION >= 3
+    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 4
 
 
 @pytest.mark.parametrize("address,town", [("(UNKNOWN ADDRESS)", "(UNKNOWN CITY)"), ("CONFIDENTIAL", "Exampleton")])
@@ -229,6 +229,65 @@ def test_name_is_the_facilitys_address_is_the_location():
     assert r["link_ids"] == {"npdes_permit": "KSG990001", "frs_id": "110099999001", "county_code": "KS999",
                              "master_general_permit": "KSG990000"}
     assert r["record_url"] is None
+
+
+def with_facility(key, **cells):
+    c, p, f = fixture_rows()
+    for row in f:
+        if row["NPDES_ID"] == key:
+            row.update(cells)
+    return build(c, p, f)
+
+
+@pytest.mark.parametrize("cell", ["1200 Example Road, Exampleton, KS 66999",
+                                  "1200 Example Road,  EXAMPLETON,  ks   66999 ",
+                                  "1200 Example Road , exampleton, KS 66999"])
+def test_an_address_ending_with_the_records_own_town_state_and_zip_keeps_its_street_part(cell):
+    recs, _d, notes, *_ = with_facility("KSG990001", LOCATION_ADDRESS=cell, ZIP="66999")
+    r = recs["KSG990001"]
+    assert (r["address_as_written"], r["town_as_written"], r["address_basis"]) == (
+        "1200 Example Road", "Exampleton", "location")
+    assert notes[EPA.TOWN_LEFT_OUT] == 1 and "66999" not in json.dumps(r)
+
+
+@pytest.mark.parametrize("cell,zip_code", [
+    ("1200 Example Road, Otherton, KS 66999", "66999"),         # another town
+    ("1200 Example Road, Exampleton, NE 66999", "66999"),       # another state
+    ("1200 Example Road, Exampleton, KS 66998", "66999"),       # another ZIP code
+    ("1200 Example Road, Exampleton, KS 66999", "66999-1234"),  # the file's ZIP code in another form
+    ("1200 Example Road, Exampleton, KS 66999", ""),            # no ZIP code to compare with
+    ("1200 Example Road, Exampleton", "66999"),                 # the town alone
+    ("1200 Example Road Exampleton KS 66999", "66999"),         # not in the form town, state and ZIP
+    ("1200 Example Road, Exampleton,KS 66999", "66999"),
+    (", Exampleton, KS 66999", "66999"),                        # nothing before the ending
+    ("1200 Exampleton, KS 66999 Road", "66999"),
+])
+def test_any_other_address_is_kept_as_written(cell, zip_code):
+    recs, _d, notes, *_ = with_facility("KSG990001", LOCATION_ADDRESS=cell, ZIP=zip_code)
+    assert recs["KSG990001"]["address_as_written"] == cell.rstrip()
+    assert EPA.TOWN_LEFT_OUT not in notes
+
+
+def test_facility_rows_that_differ_only_in_the_zip_code_agree_and_give_no_zip_to_compare():
+    c, p, f = fixture_rows()
+    one = next(r for r in f if r["NPDES_ID"] == "KSG990001")
+    one.update(LOCATION_ADDRESS="1200 Example Road, Exampleton, KS 66999", ZIP="66999")
+    f.append(dict(one, ZIP="66998"))
+    recs, _d, notes, withheld, _s = build(c, p, f)
+    assert "KSG990001" not in withheld and withheld == build()[3]
+    assert recs["KSG990001"]["address_as_written"] == "1200 Example Road, Exampleton, KS 66999"
+
+
+def test_the_whole_read_compares_the_facility_rows_zip_code():
+    text = (FIX / MEMBERS[EPA.FACILITIES]).read_text().replace(
+        "Example Prairie Feedyard,1200 Example Road,c/o Example Owner,Exampleton,KS999,KS,00000-0000",
+        'Example Prairie Feedyard,"1200 Example Road, Exampleton, KS 00000-0000",c/o Example Owner,Exampleton,KS999,'
+        'KS,00000-0000')
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    members[EPA.FACILITIES] = text.encode()
+    res, _c = read(Host(archive(members)))
+    r = next(x for x in res.records if x["source_key"] == "KSG990001")
+    assert r["address_as_written"] == "1200 Example Road" and res.notes[EPA.TOWN_LEFT_OUT] == 1
 
 
 def test_placeholders_are_no_address_and_no_town():
@@ -616,7 +675,7 @@ def ms_record(key, numbers):
 
 def test_the_numbers_asked_are_those_of_the_asking_lists_saved_reads():
     # the registered readers' source files that say points_from_epa: true
-    assert EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
+    assert EPA.asking_sources() == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
     ms_doc = {"operations": [ms_record("1001", ["MSG990101"]), ms_record("1002", ["MSG990104", "MSG990105"]),
                              ms_record("1003", ["NOT A NUMBER"])]}
     other = {"operations": [{"link_ids": {"npdes_permit": "KYG990001"}}]}
@@ -632,15 +691,15 @@ def test_the_lists_that_ask_run_before_the_reader_that_answers(monkeypatch, tmp_
     import yaml
     mods = {importlib.import_module(f"operations.{n}").SOURCE_ID: i for i, n in enumerate(base.READERS)}
     # every source file that says points_from_epa: true, not one list alone: each one whose reader is registered
-    # comes before EPA's reader and is asked; a reader built and not registered (Pennsylvania's: its report server
-    # did not answer on Dec. 23, 2026) is neither run nor asked
+    # comes before EPA's reader and is asked, Pennsylvania's among them (registered, its row still naming EPA's file);
+    # no source file that asks belongs to a reader that is not registered
     sources = Path(__file__).resolve().parents[2] / "data" / "sources"
     flagged = sorted(r["id"] for p in sources.glob("*.yaml")
                      if isinstance(r := yaml.safe_load(p.read_text()), dict) and r.get("points_from_epa") is True)
     registered = [s for s in flagged if s in mods]
-    assert registered == EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
+    assert registered == EPA.asking_sources() == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
     assert all(mods[s] < mods[EPA.SOURCE_ID] for s in registered)
-    assert sorted(set(flagged) - set(mods)) == ["pa-dep-cafo"]
+    assert sorted(set(flagged) - set(mods)) == []
     order = []
 
     def fake(mod, c, state_dir):

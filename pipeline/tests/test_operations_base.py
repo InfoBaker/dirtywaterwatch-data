@@ -197,7 +197,9 @@ def test_a_failed_request_keeps_the_last_good_and_records_the_failure(tmp_path):
         raise requests.ConnectionError("HTTPSConnectionPool(host='programs.iowadnr.gov', port=443): refused "
                                        "url: /x?where=1&token=SECRET")
     e = run(IA, down, tmp_path, "2026-12-29T07:41:00Z")
+    # its class names no failure of the network (only its text does): not asked again
     assert e["failure"]["kind"] == "request" and e["failure"]["at"] == "2026-12-29T07:41:00Z"
+    assert e["last_run"]["requests"] == 1 and "asked_twice" not in e["last_run"]
     assert "SECRET" not in e["failure"]["text"] and "?" not in e["failure"]["text"]
     assert e["last_good"] == first["last_good"] and (tmp_path / "ia-dnr-afo.json").read_bytes() == before
     index = json.loads((tmp_path / "index.json").read_text())["ia-dnr-afo"]
@@ -205,10 +207,266 @@ def test_a_failed_request_keeps_the_last_good_and_records_the_failure(tmp_path):
     assert index["last_good"]["read_at"] == "2026-12-22T07:41:00Z"
 
 
-@pytest.mark.parametrize("status", [403, 500, 503])
-def test_an_http_error_is_a_refused_read(tmp_path, status):
-    e = run(IA, lambda url, **kw: response(url, b"<html>no</html>", status), tmp_path)
+@pytest.mark.parametrize("status", [403, 404, 429, 400, 501])
+def test_an_http_error_is_a_refused_read_and_never_asked_again(tmp_path, status):
+    calls = []
+
+    def answer(url, **kw):
+        calls.append(url)
+        return response(url, b"<html>no</html>", status)
+    e = run(IA, answer, tmp_path)
     assert e["failure"]["kind"] == "refused" and e["last_good"] is None
+    assert len(calls) == 1 and "asked_twice" not in e["last_run"]
+
+
+# ------------------------------------------------------------------ one more try after a failure of the network
+
+class Flaky:
+    """Answers the first `times` requests with `first` (an exception raised, or a status answered), every later one
+    from the layer."""
+
+    def __init__(self, first, layer=None, times=1):
+        self.first, self.layer, self.times, self.calls = first, layer or Layer(IA_ROWS), times, []
+
+    def __call__(self, url, **kw):
+        self.calls.append(url)
+        if len(self.calls) <= self.times:
+            if isinstance(self.first, int):
+                return response(url, b"<html>busy</html>", self.first)
+            raise self.first
+        return self.layer(url, **kw)
+
+
+def chunked_cut():
+    return requests.exceptions.ChunkedEncodingError("Connection broken: IncompleteRead(0 bytes read)")
+
+
+def wrapping(outer, inner):
+    """`outer` raised while `inner` was being handled, as the transport raises its own words (its __context__)."""
+    try:
+        raise inner
+    except BaseException:
+        try:
+            raise outer from None
+        except BaseException as e:
+            return e
+
+
+NETWORK_FAILURES = [
+    (requests.ConnectTimeout("HTTPSConnectionPool(host='x.example.gov'): Max retries exceeded (connect timeout=20)"),
+     "no_connection"),
+    (requests.ConnectionError(ConnectionRefusedError(111, "Connection refused")), "no_connection"),
+    (requests.ReadTimeout("HTTPSConnectionPool(host='x.example.gov'): Read timed out. (read timeout=180)"), "timeout"),
+    (requests.ConnectionError(ConnectionResetError(104, "Connection reset by peer")), "connection_cut"),
+    (wrapping(http_fallback.ProxyFetchError("HTTP 200 at x.example.gov; incomplete response"), chunked_cut()),
+     "connection_cut"),
+    (wrapping(http_fallback.ProxyFetchError("timeout at x.example.gov"), requests.ReadTimeout()), "timeout"),
+    (http_fallback.ProxyFetchError("timeout at x.example.gov"), "no_connection"),   # no route connected
+    (http_fallback.ProxyFetchError("unreachable at x.example.gov"), "no_connection"),
+    (500, "server_error"), (502, "server_error"), (503, "server_error"), (504, "server_error"),
+]
+
+
+@pytest.mark.parametrize("first,kind", NETWORK_FAILURES)
+def test_a_failure_of_the_network_is_asked_once_more_after_the_pause(tmp_path, first, kind):
+    web, slept = Flaky(first), []
+    c = ctx(web, IA.SOURCE_ID)
+    c.sleep = slept.append
+    e = base.run_source(IA, c, tmp_path)
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    assert web.calls[0] == web.calls[1] and len(web.calls) == 3          # the count asked twice, then one page
+    assert slept.count(base.RETRY_PAUSE_S) == 1 and base.RETRY_PAUSE_S == 20.0
+    assert e["last_run"]["requests"] == 3 and e["last_run"]["asked_twice"] == 1
+    assert "requests 3, bytes" in base.log_line(e) and base.log_line(e).endswith("requests asked twice 1")
+
+
+@pytest.mark.parametrize("first,kind", NETWORK_FAILURES)
+def test_a_second_failure_is_the_reads_with_its_own_fixed_kind(tmp_path, first, kind):
+    web = Flaky(first, times=2)
+    e = run(IA, web, tmp_path)
+    assert e["failure"]["kind"] == kind and kind in base.FAILURE_KINDS and kind in base.RETRY_KINDS
+    assert len(web.calls) == 2 and e["last_run"]["requests"] == 2 and e["last_run"]["asked_twice"] == 1
+    assert "x.example.gov" not in e["failure"]["text"] and "Errno" not in e["failure"]["text"]
+    assert base.log_line(e).endswith(f"failure {kind}; requests 2, bytes 0, requests asked twice 1")
+
+
+@pytest.mark.parametrize("first,kind", [
+    (requests.exceptions.SSLError("certificate verify failed"), "request"),
+    (requests.exceptions.TooManyRedirects("Exceeded 30 redirects."), "request"),
+    (http_fallback.RequestBudgetSpent("request budget spent at x.example.gov"), "request"),
+    (http_fallback.ProxyFetchError("proxy service unavailable"), "request"),
+    (http_fallback.ProxyFetchError("invalid public source URL"), "request"),
+    (http_fallback.BotCheck("bot check at x.example.gov"), "bot_check"),
+    (ValueError("something inside the transport"), "transport"),
+])
+def test_other_failures_are_never_asked_again(tmp_path, first, kind):
+    web = Flaky(first)
+    e = run(IA, web, tmp_path)
+    assert e["failure"]["kind"] == kind and len(web.calls) == 1 and "asked_twice" not in e["last_run"]
+    assert "something" not in e["failure"]["text"]
+
+
+def test_an_answer_over_the_size_limit_or_of_bad_content_is_never_asked_again(tmp_path, monkeypatch):
+    calls = []
+
+    def html(url, **kw):
+        calls.append(url)
+        return response(url, b"<html>maintenance</html>")
+    assert run(IA, html, tmp_path)["failure"]["kind"] == "not_json" and len(calls) == 1
+    monkeypatch.setattr(base, "MAX_BYTES", 10)
+    web = Layer(IA_ROWS)
+    assert run(IA, web, tmp_path)["failure"]["kind"] == "too_large" and len(web.calls) == 1
+
+
+class CutBody:
+    """A direct answer whose body breaks while it is read (the transport's direct path, without the proxy service)."""
+
+    def __init__(self, url):
+        self.status_code, self.url, self.is_redirect = 200, url, False
+        self.headers = CaseInsensitiveDict({"Content-Type": "application/json"})
+        self.history = []
+
+    def iter_content(self, n):
+        yield b'{"cou'
+        raise chunked_cut()
+
+    def close(self):
+        pass
+
+
+def test_a_connection_cut_while_the_body_is_read_is_a_network_failure_not_a_readers_fault(tmp_path):
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        return CutBody(url)
+    e = run(IA, get, tmp_path)
+    assert e["failure"]["kind"] == "connection_cut" and len(calls) == 2 and e["last_run"]["bytes"] == 0
+
+
+def test_never_more_than_once_for_one_address_in_a_run():
+    calls = []
+
+    def down(url, **kw):
+        calls.append(url)
+        raise requests.ConnectTimeout("connect timeout")
+    c = ctx(down)
+    for _ in range(2):
+        with pytest.raises(base.ReadError) as err:
+            base.fetch(c, "https://x.example.gov/a")
+        assert err.value.kind == "no_connection"
+    assert calls == ["https://x.example.gov/a"] * 3          # twice the first time, once the second
+    with pytest.raises(base.ReadError):
+        base.fetch(c, "https://x.example.gov/b")             # another address has its own second request
+    assert calls[3:] == ["https://x.example.gov/b"] * 2 and c.asked_twice == {"https://x.example.gov/a",
+                                                                              "https://x.example.gov/b"}
+
+
+def test_the_second_request_counts_against_the_budget():
+    calls = []
+
+    def down(url, **kw):
+        calls.append(url)
+        raise requests.ConnectTimeout("connect timeout")
+    slept = []
+    c = base.Context(source_id="ia-dnr-afo", read_at="2026-12-22T07:41:00Z", meter=base.Meter(1), get=down,
+                     sleep=slept.append)
+    with pytest.raises(base.ReadError) as err:
+        base.fetch(c, "https://x.example.gov/a")
+    # the first failure is the read's, with no pause and nothing counted as asked twice
+    assert err.value.kind == "no_connection" and len(calls) == 1 and c.meter.requests == 1
+    assert c.asked_twice == set() and base.RETRY_PAUSE_S not in slept
+
+
+@pytest.mark.parametrize("error,kind", [
+    # the class decides, whatever the text says (a host name or message with "timeout", "reset", "refused")
+    (requests.ConnectionError(__import__("ssl").SSLCertVerificationError("timeout.example.gov: certificate verify "
+                                                                          "failed")), "request"),
+    (requests.ConnectionError(ConnectionResetError(104, "opaque")), "connection_cut"),
+    (requests.ConnectionError("refused.example.gov: Connection refused, timeout, reset"), "request"),
+    (requests.exceptions.SSLError("read timeout at reset.example.gov"), "request"),
+    (requests.ReadTimeout("connection refused at refused.example.gov"), "timeout"),
+    (requests.ConnectionError(OSError(__import__("errno").EHOSTUNREACH, "timeout")), "no_connection"),
+    (requests.ConnectionError(OSError(__import__("errno").EPIPE, "refused")), "connection_cut"),
+    (requests.ConnectionError(__import__("socket").gaierror(-2, "reset")), "no_connection"),
+    (requests.ConnectionError(__import__("urllib3").exceptions.ProtocolError(
+        "timeout", __import__("http.client").client.IncompleteRead(b""))), "connection_cut"),
+    (ValueError("timeout"), "request"),
+    (wrapping(http_fallback.ProxyFetchError("HTTP 200 at timeout.example.gov; incomplete response"),
+              requests.exceptions.SSLError("cut")), "request"),          # a TLS failure while the body was read
+    (http_fallback.ProxyFetchError("HTTP 200 at x.example.gov; incomplete response"), "request"),  # nothing to judge
+    (wrapping(http_fallback.ProxyFetchError("HTTP 302 at x.example.gov; incomplete response"), chunked_cut()),
+     "refused"),                                                         # a redirect, judged by its status
+    (http_fallback.ProxyFetchError("reset at x.example.gov is not the transport's form"), "request"),
+])
+def test_what_is_asked_twice_is_decided_by_what_failed_never_by_its_text(error, kind):
+    assert base.network_kind(error) == kind
+
+
+def through_the_transport(monkeypatch, tmp_path, *answers):
+    """fetch through the shared transport with its proxy tiers configured as its own tests configure them."""
+    import test_http_fallback as TH
+    gen = TH.http.__wrapped__(monkeypatch, tmp_path)
+    next(gen)
+    c = ctx(TH.getter(*answers))
+    return gen, c, TH
+
+
+def body_fails(TH, status, error, headers=None):
+    r = TH.response(status, b"0123456789", headers)
+    r.raw.read.side_effect = error
+    return r
+
+
+@pytest.mark.parametrize("status,error,kind", [
+    (302, chunked_cut(), "refused"),                          # a redirect the reader did not ask to follow
+    (200, requests.exceptions.SSLError("timeout"), "request"),  # a TLS failure while the body was read
+])
+def test_a_body_that_fails_through_the_proxy_tier_is_judged_by_status_and_class_and_not_asked_again(
+        monkeypatch, tmp_path, status, error, kind):
+    import test_http_fallback as TH
+    gen, c, TH = through_the_transport(monkeypatch, tmp_path, requests.ConnectTimeout(),
+                                       body_fails(TH, status, error, {"Location": "/next"} if status == 302 else None))
+    try:
+        with pytest.raises(base.ReadError) as err:
+            base.fetch(c, TH.URL)
+        assert err.value.kind == kind and c.get.call_count == 2 and not c.asked_twice
+    finally:
+        gen.close()
+
+
+def test_a_body_cut_through_the_proxy_tier_of_an_answer_to_read_is_asked_once_more(monkeypatch, tmp_path):
+    import test_http_fallback as TH
+    gen, c, TH = through_the_transport(monkeypatch, tmp_path, requests.ConnectTimeout(),
+                                       body_fails(TH, 200, chunked_cut()), requests.ConnectTimeout(),
+                                       TH.response(body=b'{"count": 1}'))
+    try:
+        assert base.fetch(c, TH.URL) == b'{"count": 1}'
+        assert c.get.call_count == 4 and c.asked_twice == {TH.URL} and c.meter.requests == 4
+    finally:
+        gen.close()
+
+
+def test_the_budget_says_spent_only_when_no_request_is_left():
+    m = base.Meter(3)
+    assert m.spent is False and m.take() and m.spent is False and m.take() and m.take()
+    assert m.spent is True and m.take() is False and m.requests == 3
+
+
+def test_the_transports_second_route_is_tried_for_a_reader(monkeypatch, tmp_path, capsys):
+    """With the proxy service configured, a direct read that gets no connection goes through the transport's proxy
+    tier before fetch sees any failure; the proxy's request is counted in the reader's budget."""
+    import test_http_fallback as TH
+    gen = TH.http.__wrapped__(monkeypatch, tmp_path)
+    next(gen)
+    try:
+        body = b'{"count": 1}'
+        c = ctx(TH.getter(requests.ConnectTimeout(), TH.response(body=body)))
+        assert base.fetch(c, TH.URL) == body
+        assert c.get.call_count == 2 and c.meter.requests == 2 and not c.asked_twice
+        assert "request budget spent" not in capsys.readouterr().out
+    finally:
+        gen.close()
 
 
 def test_an_answer_that_is_not_json_or_carries_an_error_fails(tmp_path):
@@ -453,9 +711,9 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 
 
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
-    rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 503), sleep=lambda s: None)
+    rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 28
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 29
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 
@@ -477,6 +735,14 @@ def test_the_workflow_runs_weekly_and_by_hand_with_one_optional_source():
     assert d["on"]["workflow_dispatch"]["inputs"]["source"]["required"] is False
     assert d["concurrency"] == {"group": "operations", "cancel-in-progress": False}
     assert d["permissions"] == {"contents": "read"}
+
+
+def test_the_workflows_source_input_names_every_registered_reader():
+    import importlib
+    text = workflow()["on"]["workflow_dispatch"]["inputs"]["source"]["description"]
+    for name in base.READERS:
+        assert importlib.import_module(f"operations.{name}").SOURCE_ID in text
+    assert "pa_dep_cafo" in base.READERS
 
 
 def test_the_workflow_writes_only_its_own_r2_object_and_gives_secrets_to_steps():

@@ -596,9 +596,10 @@ def test_ohio_a_record_as_the_layer_writes_it():
     assert r["operation_id"] == "oh-epa-cafo:2IK99902" and r["name_as_written"] == "Example Pullet Farm"
     assert (r["address_as_written"], r["address_basis"], r["town_as_written"], r["county_as_written"]) == \
         ("100 Example Pike", "location", "Exampleburg", "Example")
-    assert r["type_as_written"] == "INDIVIDUAL" and r["status_as_written"] == "ACTIVE"
+    # the layer's permit type is the permit's kind (an individual permit), never the operation's type
+    assert r["type_as_written"] is None and r["status_as_written"] == "ACTIVE"
     assert r["norm"] == {"family": "not_stated", "status": "in_force", "class_as_listed": None}
-    assert r["permits"] == [{"number": "2IK99902*CD", "type_as_written": "INDIVIDUAL", "status_as_written": "ACTIVE",
+    assert r["permits"] == [{"number": "2IK99902*CD", "kind_as_written": "INDIVIDUAL", "status_as_written": "ACTIVE",
                              "dates_as_written": {"Effective date": "2023-05-01", "Expiration date": "2023-03-01"}}]
     assert r["dates_as_written"] == {"Effective date": "2023-05-01", "Expiration date": "2023-03-01"}
     assert (r["lat"], r["lon"], r["point_basis"], r["point_words"]) == (40.5002, -83.4002, "not_stated", "FAC_COORDS")
@@ -642,7 +643,7 @@ def test_ohio_an_unknown_status_word_stops_the_read(word):
         oh(with_row(asked(OH_ROWS, OH, "objectid"), "4IK99903*AD", "ohio_epa_no", permit_status=word))
 
 
-def test_ohio_the_version_in_force_gives_the_type_and_status_and_older_versions_keep_their_own(monkeypatch):
+def test_ohio_the_version_in_force_gives_the_status_and_older_versions_keep_their_own_kind(monkeypatch):
     monkeypatch.setitem(OH.STATUS, "EXPIRED", "not_in_force")
     rows = asked(OH_ROWS, OH, "objectid")
     one = next(a for a in rows if a["ohio_epa_no"] == "4IK99901*BD")
@@ -651,13 +652,13 @@ def test_ohio_the_version_in_force_gives_the_type_and_status_and_older_versions_
     for order in ([*rows, old], [old, *rows]):
         recs, dropped, notes, withheld = oh(order)
         r = recs["4IK99901"]
-        assert r["type_as_written"] == "INDIVIDUAL" and r["status_as_written"] == "ACTIVE"
+        assert r["type_as_written"] is None and r["status_as_written"] == "ACTIVE"
         assert r["norm"]["status"] == "in_force"
         assert r["dates_as_written"] == {"Effective date": "2023-05-01", "Expiration date": "2028-04-26"}
         assert r["permits"] == [
-            {"number": "4IK99901*AD", "type_as_written": "GENERAL", "status_as_written": "EXPIRED",
+            {"number": "4IK99901*AD", "kind_as_written": "GENERAL", "status_as_written": "EXPIRED",
              "dates_as_written": {"Effective date": "2014-01-01", "Expiration date": "2019-01-01"}},
-            {"number": "4IK99901*BD", "type_as_written": "INDIVIDUAL", "status_as_written": "ACTIVE",
+            {"number": "4IK99901*BD", "kind_as_written": "INDIVIDUAL", "status_as_written": "ACTIVE",
              "dates_as_written": {"Effective date": "2023-05-01", "Expiration date": "2028-04-26"}}]
         assert notes["older versions kept as permit lines"] == 1 and withheld == []
 
@@ -813,5 +814,5 @@ def test_new_mexicos_source_file_says_the_list_holds_dairies_only_in_the_agencys
     assert reg["listed_as"] == "dairy"
 
 
-def test_the_readers_are_at_version_one():
-    assert (NC.VERSION, NM.VERSION, OH.VERSION) == (1, 1, 1)
+def test_the_readers_versions():
+    assert (NC.VERSION, NM.VERSION, OH.VERSION) == (1, 1, 2)      # Ohio 2: the permit type is the permit's kind

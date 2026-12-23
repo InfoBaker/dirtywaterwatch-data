@@ -281,10 +281,11 @@ def test_pennsylvania_the_one_empty_line_at_the_end_is_no_row():
     assert len(PA.table(PA_CSV[:-2])) == 17                   # a file without it reads the same
 
 
-def test_pennsylvania_a_refused_answer_keeps_the_last_good(tmp_path):
+@pytest.mark.parametrize("status,kind", [(500, "server_error"), (403, "refused")])
+def test_pennsylvania_a_refused_answer_keeps_the_last_good(tmp_path, status, kind):
     assert run(PA, Report(), tmp_path)["failure"] is None
-    e = run(PA, Report(b"Server Error", 500), tmp_path, LATER)
-    assert e["failure"]["kind"] == "refused" and e["last_good"]["count"] == 7
+    e = run(PA, Report(b"Server Error", status), tmp_path, LATER)
+    assert e["failure"]["kind"] == kind and e["last_good"]["count"] == 7
 
 
 def test_pennsylvania_a_read_far_below_the_last_good_is_held(tmp_path):

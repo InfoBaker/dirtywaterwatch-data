@@ -19,6 +19,8 @@ description: "The Ohio Environmental Protection Agency keeps a map layer of the 
 #   does not define: point basis not stated, the code kept as written and counted.
 # Name: facility_name, the layer's only name column. Address: facility_addr (the column is named for the facility) as
 #   the location, with facility_city as the town; a placeholder such as "Unknown" is null and counted.
+# Type: none. The layer has no field for the operation's type; permit_type_descrip ("INDIVIDUAL", an individual permit
+#   rather than a general one) is the permit's kind, kept as written on each permit line.
 # Animals: none. fac_type_descrip ("Tannery: Rendering Plant" on every row) is an industrial classification, not the
 #   animal, and is not kept.
 # Dates: "Effective date" and "Expiration date", the layer's epoch milliseconds as YYYY-MM-DD.

@@ -11,9 +11,13 @@ does everything else.
 Reading
   Every GET goes through the pipeline's shared transport (common.http_get -> http_fallback.get): on the runner a
   connection failure or a plain 403 is retried through the proxy tiers, and a bot check is final (http_fallback's
-  docstring). This module retries nothing itself: one request per page, PAUSE_S apart, at most MAX_REQUESTS a source,
-  each answer held to MAX_BYTES while it is received. A bot check ends the source's read for the run and is recorded
-  as the failure (kind bot_check) with the transport's barrier note.
+  docstring). This module asks a request once more, RETRY_PAUSE_S (20 seconds) after it failed, only when the failure
+  is the network's and not the source's answer (fetch: no_connection, timeout, connection_cut, server_error for an
+  HTTP 500, 502, 503 or 504), and at most once for one address in a run; never after a 403, a 404, a 429, another
+  refusal, a bot check, an answer over the size limit or a failure of content. The second request counts against
+  MAX_REQUESTS like any other, and the run's log line counts the requests asked twice. One request per page, PAUSE_S
+  apart, at most MAX_REQUESTS a source, each answer held to MAX_BYTES while it is received. A bot check ends the
+  source's read for the run and is recorded as the failure (kind bot_check) with the transport's barrier note.
   - ArcGIS layers: the layer's own count (returnCountOnly) first, then pages by resultOffset ordered by the layer's
     object-id field (the field of type esriFieldTypeOID, which is unique: oid_field reads it from the layer's
     description, or a reader names it; Iowa's OBJECTID column repeats, its OID field is uniqueID), of the layer's
@@ -108,7 +112,7 @@ READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc
            "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
            "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies", "ms_mdeq_afo", "ky_eec_kndop",
            "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "wi_dnr_cafo", "az_deq_afo",
-           "or_oda_cafo", "vt_aafm_farms", "us_epa_icis_cafo")
+           "or_oda_cafo", "vt_aafm_farms", "pa_dep_cafo", "us_epa_icis_cafo")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
@@ -118,9 +122,13 @@ LEFT_KEEP = 20
 WHOLE_READ_DAYS = 28         # a source is read whole at least this often, whatever its change probe says
 # every failure kind a run records (ReadError, StateError and the reader's own fault): the only words the export
 # copies from the index
-FAILURE_KINDS = ("bot_check", "request", "refused", "not_json", "malformed", "columns", "count_mismatch", "page_short",
-                 "unknown_word", "record_check", "empty", "budget", "too_large", "state_unreadable", "state_write",
-                 "error")
+FAILURE_KINDS = ("bot_check", "request", "no_connection", "timeout", "connection_cut", "server_error", "transport",
+                 "refused", "not_json", "malformed", "columns", "count_mismatch", "page_short", "unknown_word",
+                 "record_check", "empty", "budget", "too_large", "state_unreadable", "state_write", "error")
+# a request that failed for one of these reasons, the network's and not the source's answer, is asked once more (fetch)
+RETRY_KINDS = ("no_connection", "timeout", "connection_cut", "server_error")
+RETRY_STATUS = (500, 502, 503, 504)
+RETRY_PAUSE_S = 20.0
 OUTCOMES = ("accepted", "accepted_after_hold", "held", "unchanged", "failed")
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/csv, */*"}
 STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held|\.points)?)\.json")
@@ -129,9 +137,10 @@ MEMBER_MAX = 300_000_000
 
 
 class ReadError(RuntimeError):
-    """A read that cannot be kept; kind is a fixed word (bot_check, request, refused, not_json, malformed, columns,
-    count_mismatch, page_short, unknown_word, record_check, empty, budget, too_large), the message the pipeline's own
-    fixed words: never an answer's text."""
+    """A read that cannot be kept; kind is a fixed word (FAILURE_KINDS: bot_check, request, no_connection, timeout,
+    connection_cut, server_error, transport, refused, not_json, malformed, columns, count_mismatch, page_short,
+    unknown_word, record_check, empty, budget, too_large), the message the pipeline's own fixed words: never an
+    answer's text."""
 
     def __init__(self, kind: str, text: str):
         super().__init__(text)
@@ -152,14 +161,16 @@ class Meter:
         self.cap, self.requests, self.bytes = cap or MAX_REQUESTS, 0, 0
 
     def take(self) -> bool:
-        if self.requests >= self.cap:
+        if self.spent:
             return False
         self.requests += 1
         return True
 
     @property
-    def spent(self) -> int:
-        return self.requests
+    def spent(self) -> bool:
+        """True when no request is left: the transport reads it before each further request it would send for a read
+        (its second route), so it must say that the budget is used up, never how much of it is."""
+        return self.requests >= self.cap
 
 
 @dataclass
@@ -170,6 +181,7 @@ class Context:
     get: object = None              # the getter handed to the transport (requests.get by default; tests pass a fake)
     sleep: object = time.sleep
     asked: frozenset | None = None  # permit numbers whose points a reader is asked for (POINTS: run_source sets it)
+    asked_twice: set = field(default_factory=set)    # addresses asked once more after a failure of the network (fetch)
 
 
 @dataclass
@@ -187,24 +199,136 @@ class ReadResult:
 
 # ------------------------------------------------------------------ requests
 
+# The kind of a failed request is decided by what failed: the classes in the exception's chain and their errno, never
+# an exception's text (which can hold a host name or a provider's words). TLS is checked first.
+def _chain(e: BaseException):
+    """The exception and every exception it wraps: __cause__, __context__, exceptions among its args, and the
+    `reason` urllib3 and requests keep (MaxRetryError.reason, a ProtocolError's args)."""
+    todo, seen = [e], set()
+    while todo:
+        x = todo.pop()
+        if not isinstance(x, BaseException) or id(x) in seen:
+            continue
+        seen.add(id(x))
+        yield x
+        todo.extend((x.__cause__, x.__context__, getattr(x, "reason", None), *getattr(x, "args", ())))
+
+
+def _classes():
+    import errno
+    import http.client
+    import socket
+    import ssl
+    from urllib3 import exceptions as u3
+    tls = (ssl.SSLError, ssl.CertificateError, requests.exceptions.SSLError, u3.SSLError)
+    none = (requests.ConnectTimeout, u3.ConnectTimeoutError, u3.NewConnectionError, socket.gaierror,
+            ConnectionRefusedError, *(c for c in (getattr(u3, "NameResolutionError", None),) if c))
+    late = (requests.ReadTimeout, u3.ReadTimeoutError, TimeoutError, socket.timeout)
+    cut = (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, u3.ProtocolError, u3.IncompleteRead,
+           http.client.IncompleteRead, requests.exceptions.ChunkedEncodingError)
+    errnos = ({errno.ECONNREFUSED, errno.EHOSTUNREACH, errno.ENETUNREACH}, {errno.ECONNRESET, errno.EPIPE})
+    return tls, none, late, cut, errnos
+
+
+def _kind_of_classes(e: BaseException) -> str:
+    tls, none, late, cut, (none_errno, cut_errno) = _classes()
+    chain = list(_chain(e))
+    if any(isinstance(x, tls) for x in chain):
+        return "request"
+    if any(isinstance(x, none) or (isinstance(x, OSError) and x.errno in none_errno) for x in chain):
+        return "no_connection"
+    if any(isinstance(x, late) for x in chain):
+        return "timeout"
+    if any(isinstance(x, cut) or (isinstance(x, OSError) and x.errno in cut_errno) for x in chain):
+        return "connection_cut"
+    return "request"
+
+
+# The transport's own fixed words (http_fallback; its words, never an answer's):
+#   "HTTP <status> at <host>; incomplete response": an answer whose body or response hook failed after its status line
+#     (_incomplete_response for a status under 400, _direct_get for any status). The failure that caused it is the
+#     ProxyFetchError's __context__ (raised inside the handler that caught it).
+#   "<kind> at <host>" raised after the proxy tiers' loop with no exception being handled: every try failed to
+#     connect (each judged a connection failure by the transport's class checks, _connection_failure), so no route
+#     connected. Raised inside the loop, the same words carry the try's exception as __context__.
+INCOMPLETE = re.compile(r"HTTP (\d{3}) at [A-Za-z0-9.-]+; incomplete response")
+NO_ROUTE = re.compile(r"(?:timeout|reset|refused|dns|unreachable|tls|HTTP 5\d\d) at [A-Za-z0-9.-]+")
+
+
+def network_kind(e: BaseException) -> str:
+    """The fixed kind of a failed request: no_connection, timeout, connection_cut (each asked once more, fetch), or
+    refused / request (never asked again). Decided by the classes and errno of the exception's chain (_kind_of_classes),
+    TLS first; for the transport's own ProxyFetchError, by its fixed words and the exception it wraps: an incomplete
+    answer whose status is not 200 is that status's refusal, whatever happened to its body; one of status 200 is judged
+    by the failure it wraps, and is never asked again when there is none to judge."""
+    from http_fallback import BotCheck, Deferred, ProxyFetchError, RequestBudgetSpent
+    if isinstance(e, ProxyFetchError):
+        if isinstance(e, (BotCheck, Deferred, RequestBudgetSpent)):
+            return "request"
+        text = str(e)
+        m = INCOMPLETE.fullmatch(text)
+        if m:
+            if m.group(1) != "200":
+                return "refused"
+            return _kind_of_classes(e.__context__) if e.__context__ is not None else "request"
+        if NO_ROUTE.fullmatch(text):
+            return _kind_of_classes(e.__context__) if e.__context__ is not None else "no_connection"
+        return "request"
+    return _kind_of_classes(e)
+
+
+NETWORK_TEXT = {"no_connection": "no connection was made", "timeout": "no answer came in time",
+                "connection_cut": "the connection was cut while the answer was read"}
+
+
+def _request_failed(e: BaseException) -> ReadError:
+    kind = network_kind(e)
+    if kind in NETWORK_TEXT:
+        return ReadError(kind, f"the request failed: {NETWORK_TEXT[kind]}")
+    if kind == "refused":
+        return ReadError("refused", "the source's answer was not one to read, and its body was cut")
+    return ReadError("request", f"the request failed ({error_category(e)})")
+
+
 def fetch(ctx: Context, url: str, *, redirects: bool = False, max_bytes: int | None = None) -> bytes:
-    """One GET through the shared transport, counted, PAUSE_S after the previous one, held to max_bytes."""
+    """One GET through the shared transport, counted, PAUSE_S after the previous one, held to max_bytes. A request
+    that fails for a reason of the network (RETRY_KINDS) is asked once more after RETRY_PAUSE_S, once for one address
+    in a run (ctx.asked_twice); the second request is counted like the first, and its failure is the read's."""
+    try:
+        return _fetch_once(ctx, url, redirects, max_bytes)
+    except ReadError as e:
+        # no second request when the budget has none left: the first failure is the read's, with no pause
+        if e.kind not in RETRY_KINDS or url in ctx.asked_twice or ctx.meter.spent:
+            raise
+    ctx.sleep(RETRY_PAUSE_S)
+    return _fetch_once(ctx, url, redirects, max_bytes, again=True)
+
+
+def _fetch_once(ctx: Context, url: str, redirects: bool, max_bytes: int | None, again: bool = False) -> bytes:
     from http_fallback import BotCheck
     max_bytes = max_bytes or MAX_BYTES
-    if ctx.meter.requests:
+    if not again and ctx.meter.requests:
         ctx.sleep(PAUSE_S)
     if not ctx.meter.take():
         raise ReadError("budget", "the source's request budget for the run is spent")
+    if again:
+        ctx.asked_twice.add(url)        # counted once the second request is taken from the budget
     try:
         r = http_get(url, get=ctx.get or requests.get, source_id=ctx.source_id, headers=HEADERS, timeout=(20, 180),
                      stream=True, allow_redirects=redirects, request_budget=ctx.meter)
     except BotCheck as e:
         raise ReadError("bot_check", "the host answered a bot check; not retried") from e
     except (requests.RequestException, OSError) as e:
-        raise ReadError("request", f"the request failed ({error_category(e)})") from e
+        raise _request_failed(e) from e
+    except ReadError:
+        raise
+    except Exception as e:      # the transport's own fault: a fixed kind of its own, apart from a reader's (error)
+        raise ReadError("transport", "the transport stopped on an unexpected error") from e
     try:
         if r.is_redirect:
             raise ReadError("refused", "the source answered a redirect")
+        if r.status_code in RETRY_STATUS:
+            raise ReadError("server_error", f"the source answered HTTP {r.status_code}")
         if r.status_code != 200:
             raise ReadError("refused", f"the source answered HTTP {r.status_code}")
         try:
@@ -214,11 +338,14 @@ def fetch(ctx: Context, url: str, *, redirects: bool = False, max_bytes: int | N
         if stated > max_bytes:
             raise ReadError("too_large", f"the answer states more than {max_bytes} bytes")
         body, n = [], 0
-        for piece in r.iter_content(1 << 16):
-            n += len(piece)
-            if n > max_bytes:
-                raise ReadError("too_large", f"the answer passed {max_bytes} bytes")
-            body.append(piece)
+        try:
+            for piece in r.iter_content(1 << 16):
+                n += len(piece)
+                if n > max_bytes:
+                    raise ReadError("too_large", f"the answer passed {max_bytes} bytes")
+                body.append(piece)
+        except (requests.RequestException, OSError) as e:    # cut or timed out while the body was read
+            raise _request_failed(e) from e
         ctx.meter.bytes += n
         return b"".join(body)
     finally:
@@ -863,7 +990,8 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     entry.update(source_id=sid, state=mod.STATE, last_good=_summary(docs.get(good)),
                  held=_summary(docs.get(heldname), ("read_at", "count")), failure=failure,
                  last_run={"at": ctx.read_at, "outcome": outcome, **this_read, "requests": ctx.meter.requests,
-                           "bytes": ctx.meter.bytes})
+                           "bytes": ctx.meter.bytes,
+                           **({"asked_twice": len(ctx.asked_twice)} if ctx.asked_twice else {})})
     index[sid] = entry
     try:
         commit_generation(state_dir, dict(sorted(index.items())), docs)
@@ -896,7 +1024,8 @@ def log_line(entry: dict) -> str:
                      "operations, no read accepted since")
     if entry.get("saved") is False:
         parts.append("state not saved")
-    parts.append(f"requests {r['requests']}, bytes {r['bytes']}")
+    parts.append(f"requests {r['requests']}, bytes {r['bytes']}"
+                 + (f", requests asked twice {r['asked_twice']}" if r.get("asked_twice") else ""))
     return "; ".join(parts)
 
 
