@@ -24,8 +24,10 @@ The join, per record (POINT_CASES):
     (NOT_A_COORDINATE);
   - the point is kept only inside the county the list names or within 500 m of its outline (operations.counties:
     the export's rule for EPA's point, with the same words), else no point;
-  - a kept point carries the point_basis and point_method_as_written the reader names for the layer; point_words
-    stays null (the layer gives no word of its own for a row's point).
+  - a kept point carries the point_basis and point_method_as_written the reader names for the layer; point_words is
+    the row's own word for what the point marks where a reader gives its rows one (a row's "words": Pennsylvania's
+    sub-facility type, operations/pa_dep_cafo.py) and every row of the id gives the same, else null (Kentucky's and
+    Mississippi's layers give no word of their own for a row's point).
 A record that gets no point keeps point_basis none. The layer's county field is compared with the record's county
 (folded as the county rule folds names) and only counted (COUNTY_DIFFERS); it never decides a point.
 The log carries counts only, never an id, a name or a coordinate.
@@ -190,7 +192,9 @@ def give_points(records: list, rows: list[dict], basis: str, method=None) -> tup
             else:
                 fields = {k: v for k, v in r.items() if k not in ("operation_id", "source_id", "source_key", "state",
                                                                   "point_outside_box", "point_not_a_coordinate")}
-                fields.update(lat=lat, lon=lon, point_basis=basis, point_words=None, point_method_as_written=method)
+                words = {g.get("words") for g in got}
+                fields.update(lat=lat, lon=lon, point_basis=basis, point_words=words.pop() if len(words) == 1 else None,
+                              point_method_as_written=method)
                 out.append(operation(r["source_id"], r["source_key"], r["state"], **fields))
                 count(KEPT)
                 continue

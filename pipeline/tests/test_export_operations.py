@@ -2000,7 +2000,7 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
     assert found == want
     flagged = sorted(yaml.safe_load(p.read_text()).get("id") for p in (ROOT / "data" / "sources").glob("*.yaml")
                      if (yaml.safe_load(p.read_text()) or {}).get("points_from_epa") is True)
-    assert flagged == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
+    assert flagged == ["ms-mdeq-afo", "wi-dnr-cafo"]          # Pennsylvania's records take the department's point
 
 
 # ------------------------------------------------------------------ a row naming a source with no reader and no read
