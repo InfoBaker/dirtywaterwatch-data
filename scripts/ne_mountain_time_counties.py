@@ -30,10 +30,12 @@ The rule's public records
 Writes data/reference/ne-mountain-time-counties.json in South Dakota's shape (one mechanism for both states): the
 eighteen counties' names, GEOIDs and outlines, and Cherry County under split_counties with its outline, its
 mountain_part (west of the line, cut by the DOT Mountain polygon), its central_part and the Mountain share of its area.
-Coordinates rounded to 4 decimals.
+The outlines' coordinates are rounded to 4 decimals and the two parts' to 5: at 4, the central part's line crosses
+itself. Every geometry is checked valid and not empty before the file is written; a failed check stops the script.
 
 Run from the repository root:
-  pipeline/.venv/bin/python scripts/ne_mountain_time_counties.py [--file counties.geojson --zones mountain.geojson]
+  pipeline/.venv/bin/python scripts/ne_mountain_time_counties.py
+      [--file counties.geojson --fetched-at ISO --zones mountain.geojson --zones-fetched-at ISO]
 """
 from __future__ import annotations
 
@@ -61,18 +63,45 @@ CFR = "49 CFR 71.7(c)"
 CFR_URL = "https://www.law.cornell.edu/cfr/text/49/71.7"
 
 
-def _round(coords):
+OUTLINE_DECIMALS = 4
+PART_DECIMALS = 5
+
+
+def _round(coords, digits: int = OUTLINE_DECIMALS):
     if isinstance(coords[0], (int, float)):
-        return [round(coords[0], 4), round(coords[1], 4)]
-    return [_round(c) for c in coords]
+        return [round(coords[0], digits), round(coords[1], digits)]
+    return [_round(c, digits) for c in coords]
 
 
-def _geom(g) -> dict:
+def _geom(g, digits: int = PART_DECIMALS) -> dict:
     m = mapping(g)
-    return {"type": m["type"], "coordinates": _round(json.loads(json.dumps(m["coordinates"])))}
+    return {"type": m["type"], "coordinates": _round(json.loads(json.dumps(m["coordinates"])), digits)}
 
 
-def build(doc: dict, zones: dict, fetched_at: str) -> dict:
+def _check(label: str, geometry: dict) -> None:
+    """SystemExit naming the block when the geometry as written is not a valid, non-empty polygon (nothing is
+    repaired)."""
+    import shapely
+    try:
+        g = shape(geometry)
+    except Exception as e:      # noqa: BLE001 - any geometry that cannot be read stops the script
+        raise SystemExit(f"{label}: the geometry cannot be read ({e})")
+    if g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon") or not g.is_valid:
+        raise SystemExit(f"{label}: the geometry as written is not a valid polygon "
+                         f"({'empty' if g.is_empty else shapely.is_valid_reason(g)})")
+
+
+def check(out: dict) -> dict:
+    """The file, every geometry in it checked (_check); SystemExit naming the first that fails."""
+    for c in out["counties"]:
+        _check(f"{c['county']} outline", c["geometry"])
+    for c in out["split_counties"]:
+        for key in ("geometry", "central_part", "mountain_part"):
+            _check(f"{c['county']} {key}", c[key])
+    return out
+
+
+def build(doc: dict, zones: dict, fetched_at: str, zones_read: str) -> dict:
     by = {f["properties"]["BASENAME"]: f for f in doc["features"]}
     missing = [n for n in MOUNTAIN_COUNTIES + SPLIT_COUNTIES if n not in by]
     if missing:
@@ -107,26 +136,36 @@ def build(doc: dict, zones: dict, fetched_at: str) -> dict:
                  "wholly west of it, in the Mountain zone, with the western part of Cherry County. The rest of Cherry "
                  "County, Valentine's part, keeps Central time."),
         "law": {"cite": CFR, "url": CFR_URL, "read": "2026-11-07"},
-        "checked_against": {"name": "U.S. DOT NTAD Time Zones", "url": DOT_LAYER, "read": "2026-11-07"},
+        "checked_against": {"name": "U.S. DOT NTAD Time Zones", "url": DOT_LAYER, "read": zones_read},
         "source": {"name": "U.S. Census Bureau TIGERweb, State_County layer 1", "url": URL, "fetched_at": fetched_at},
         "counties": [row(n) for n in MOUNTAIN_COUNTIES],
         "split_counties": [split(n) for n in SPLIT_COUNTIES],
     }
 
 
+def _arg(argv: list, name: str) -> str:
+    if name not in argv:
+        raise SystemExit(f"--file and --zones need --fetched-at and --zones-fetched-at, the times they were read "
+                         f"({name} missing)")
+    return argv[argv.index(name) + 1]
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if "--file" in argv:
-        doc = json.loads(Path(argv[argv.index("--file") + 1]).read_text())
-        zones = json.loads(Path(argv[argv.index("--zones") + 1]).read_text())
+    if "--file" in argv or "--zones" in argv:
+        doc = json.loads(Path(_arg(argv, "--file")).read_text())
+        zones = json.loads(Path(_arg(argv, "--zones")).read_text())
+        fetched_at, zones_read = _arg(argv, "--fetched-at"), _arg(argv, "--zones-fetched-at")[:10]
     else:
         r = requests.get(URL, timeout=60)
         r.raise_for_status()
         doc = r.json()
+        fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         z = requests.get(DOT_URL, timeout=180)
         z.raise_for_status()
         zones = z.json()
-    out = build(doc, zones, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        zones_read = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    out = check(build(doc, zones, fetched_at, zones_read))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=1) + "\n")
     print(f"{OUT.relative_to(ROOT)}: {len(out['counties'])} Mountain-time areas, {len(out['split_counties'])} split")
