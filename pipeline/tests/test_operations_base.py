@@ -797,19 +797,17 @@ def workflow() -> dict:
 
 def test_the_workflow_runs_weekly_and_by_hand_with_one_optional_source():
     d = workflow()
-    assert d["on"]["schedule"] == [{"cron": "41 7 * * 2"}, {"cron": "23 9 * * *"}]
+    assert d["on"]["schedule"] == [{"cron": "41 7 * * 2"}]
     assert d["on"]["workflow_dispatch"]["inputs"]["source"]["required"] is False
     assert d["concurrency"] == {"group": "operations", "cancel-in-progress": False}
     assert d["permissions"] == {"contents": "read"}
 
 
-def test_the_daily_schedule_reads_pennsylvania_alone_and_the_weekly_one_every_source():
-    # the read step's source: Pennsylvania's id on the daily schedule only; the input (empty: every source) otherwise
+def test_the_read_step_reads_the_source_given_by_hand_or_every_source():
+    # one schedule, the weekly one (Pennsylvania's daily read ended when its report was read): the input alone
     steps = workflow()["jobs"]["operations"]["steps"]
     env = [s["env"]["OPS_SOURCE"] for s in steps if "OPS_SOURCE" in (s.get("env") or {})]
-    assert env == ["${{ github.event.schedule == '23 9 * * *' && 'pa-dep-cafo' || github.event.inputs.source }}"]
-    from operations import pa_dep_cafo
-    assert pa_dep_cafo.SOURCE_ID == "pa-dep-cafo" and "pa_dep_cafo" in base.READERS
+    assert env == ["${{ github.event.inputs.source }}"]
 
 
 def test_the_workflows_source_input_names_every_registered_reader():

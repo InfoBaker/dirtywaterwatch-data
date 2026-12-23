@@ -405,13 +405,13 @@
   },
   {
    "state": "PA",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["pa-dep-cafo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "Pennsylvania's Department of Environmental Protection reports the names, permits, addresses and animal types of concentrated animal feeding operations; we read EPA's permit file for Pennsylvania (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "PR",

@@ -53,7 +53,7 @@ def epa_after_a_list(st):
 
 # epa_only rows whose sentence keeps the older form (what the state publishes, then "we read EPA's permit file"); each
 # is pinned word for word below and changes with the state's own list
-OLDER_EPA_ONLY_FORM = {"PA"}      # Georgia left the set: its row is read, its own list beside the permit file
+OLDER_EPA_ONLY_FORM = set()      # Georgia and Pennsylvania left the set: their rows are read
 
 
 def sentences(row):
@@ -116,7 +116,7 @@ def test_every_row_has_its_keys_and_values(row):
 
 # registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
 # changes over to them
-READ_NOT_SHOWN = {"PA": ["pa-dep-cafo"]}
+READ_NOT_SHOWN = {}   # none since Pennsylvania's row named its report
 
 
 def test_read_rows_name_the_readers_and_their_registry_files():
@@ -191,7 +191,11 @@ def test_epas_file_is_named_exactly_where_no_list_of_the_states_own_is_read_and_
         if EPA in r["sources"]:
             assert r["sources"] == [EPA] or (r["sources"][0] == EPA and all(beside_epa(s) for s in r["sources"][1:])), \
                 r["state"]
-    assert named == {"CO", "CT", "GA", "ID", "KS", "NV", "NH", "OK", "PA", "SD", "TN", "UT", "VA", "WY"}
+    assert named == {"CO", "CT", "GA", "ID", "KS", "NV", "NH", "OK", "SD", "TN", "UT", "VA", "WY"}
+    rows = {r["state"]: r for r in ROWS}
+    assert (rows["PA"]["status"], rows["PA"]["status_text"], rows["PA"]["sources"], rows["PA"]["barrier"],
+            rows["PA"]["barrier_text"], rows["PA"]["checked"]) == ("read", None, ["pa-dep-cafo"], None, None,
+                                                                   "2026-12-23")
 
 
 def test_the_barriers_recorded_are_the_bot_checks_and_sign_ins_met():
@@ -295,12 +299,10 @@ def test_coverage_json_states_get_farm_operations_beside_farm_law(tmp_path):
     assert "farm_operations" not in out["states"]["MT"]
 
 
-def test_the_four_states_whose_own_list_is_not_shown_say_what_it_gives():
-    """Idaho, Utah, Oklahoma and Pennsylvania: EPA's permit file is the list shown for each; each sentence says what
-    was found of the state's own list on the dated check. Idaho's, Utah's and Oklahoma's say that alone (the site
-    prints them under EPA's list); Pennsylvania's keeps the older form. (Pennsylvania's reader is built; its report
-    server did not answer on Dec. 23, 2026, so it is not registered. Oregon's and Wisconsin's rows name their own
-    lists since those were read on the weekly run.)"""
+def test_the_three_states_whose_own_list_is_not_shown_say_what_it_gives():
+    """Idaho, Utah and Oklahoma: EPA's permit file is the list shown for each; each sentence says what was found of
+    the state's own list on the dated check, and that alone (the site prints them under EPA's list). (Oregon's,
+    Wisconsin's and Pennsylvania's rows name their own lists since those were read on the weekly run.)"""
     rows = {r["state"]: r for r in ROWS}
     want = {
         "ID": "The Idaho Department of Environmental Quality posts feedlot and dairy map layers with Idaho State "
@@ -309,9 +311,6 @@ def test_the_four_states_whose_own_list_is_not_shown_say_what_it_gives():
               "expiration dates have all passed (checked Dec. 22, 2026).",
         "OK": "The Oklahoma Department of Agriculture, Food and Forestry posts a list of discharge-permitted feeding "
               "operations with permit numbers, names and counties (checked Dec. 22, 2026).",
-        "PA": "Pennsylvania's Department of Environmental Protection reports the names, permits, addresses and animal "
-              "types of concentrated animal feeding operations; we read EPA's permit file for Pennsylvania (checked "
-              "Dec. 22, 2026).",
     }
     for st, text in want.items():
         assert (rows[st]["status"], rows[st]["sources"], rows[st]["status_text"]) == ("epa_only", [EPA], text), st
@@ -344,7 +343,7 @@ def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
     counts = {}
     for r in ROWS:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    assert counts == {"read": 28, "epa_only": 13, "none_found": 9, "blocked": 1, "list_none_in_force": 1}
+    assert counts == {"read": 29, "epa_only": 12, "none_found": 9, "blocked": 1, "list_none_in_force": 1}
 
 
 def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
