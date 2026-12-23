@@ -3,9 +3,11 @@ reports (pipeline/build/status.py, COUNTY_STATES and COUNTY_FIELD_STATES): a nam
 box reaches the county the report's point lies in, or the county its own record names (raw.county). The three states
 have many waters of one name (Colorado's Bear Creeks, Montana's Willow Creeks, Wyoming's Sand Creeks).
 
-The outlines: U.S. Census Bureau TIGERweb, State_County MapServer layer 1 (counties), generalised by the service to
-0.001 degree, as scripts/wi_counties.py reads Wisconsin's (coordinates rounded to 4 decimals by al_counties._round).
-Colorado (FIPS 08) has 64 counties, Montana (30) 56, Wyoming (56) 23.
+The outlines: U.S. Census Bureau TIGERweb, State_County MapServer layer 1 (counties). Colorado's and Montana's are read
+at full resolution and simplified as one coverage by scripts/county_coverage.py (coordinates rounded to 5 decimals),
+because the service's generalised answer holds self-crossing outlines for both states; Wyoming's are generalised by the
+service to 0.001 degree, as scripts/wi_counties.py reads Wisconsin's (coordinates rounded to 4 decimals by
+al_counties._round). Colorado (FIPS 08) has 64 counties, Montana (30) 56, Wyoming (56) 23.
 
 Writes data/reference/<st>-counties.json. Run from the repository root:
   pipeline/.venv/bin/python scripts/mountain_counties.py CO|MT|WY [--file counties.geojson --fetched-at ISO]
@@ -20,10 +22,11 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import county_coverage  # noqa: E402
 from al_counties import HEADERS, _round  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-STATES = {"CO": ("08", 64), "MT": ("30", 56), "WY": ("56", 23)}
+STATES = {"WY": ("56", 23)}      # Colorado and Montana: county_coverage.STATES
 
 
 def url(fips: str) -> str:
@@ -49,6 +52,8 @@ def build(st: str, doc: dict, fetched_at: str) -> dict:
 
 def main(argv) -> int:
     st = argv[0].upper()
+    if st in county_coverage.STATES:          # Colorado and Montana: the full outlines, one coverage
+        return county_coverage.run(st, list(argv[1:]))
     fips, n = STATES[st]
     if "--file" in argv:
         doc = json.loads(Path(argv[argv.index("--file") + 1]).read_text())
