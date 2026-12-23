@@ -1,0 +1,57 @@
+id: "wi-dnr-cafo"
+name: "Wisconsin DNR Concentrated Animal Feeding Operation Permits"
+url: "https://apps.dnr.wi.gov/swampereporting/CAFO/Index"
+homepage: "https://apps.dnr.wi.gov/swampereporting/CAFO/Index"
+kind: "json"
+level: "state"
+description: "The Wisconsin Department of Natural Resources offers a search of its permits for concentrated animal feeding operations, each listed as current or expired. Each entry gives the permittee's name, the permit number, the kind of animal and the county. The list gives no map location, address or animal count. It does not record releases."
+note: "Wisconsin's list names each permit by its permittee, the person or company that holds it."
+# Read by pipeline/operations/wi_dnr_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The page's own service (api/CafoApi): one POST of the count by status (RegionStatus), then one
+#   POST of the search (Search) for each Permit Status, Current and Expired, every other field blank. The service
+#   gives no data date, so it is read whole each week.
+# Measured 2026-12-22: the count by status states 294 current and 52 expired permits in five regions (346 in all), and the two searches answered
+#   294 and 52 rows. 345 permit numbers; one number is on two current rows with different names and counties, and is
+#   not published (counted). 344 operations. A run is 3 requests and about 67 KB.
+# Status: the Permit Status the search asked for, as written: Current in force, Expired not in force. The list holds
+#   both, so lists_only_current is not declared. An operation's rows are the versions of its permit ("0061824-04-0":
+#   number, reissuance, modification); the version of the greatest reissuance and modification number gives the
+#   status and the kind of animal, and every version is a permit line with its own status.
+# Name: the list's one name column, which the department heads "Permittee Name" (the holder of the permit).
+# Town and address: none in the list. County: "County" as written.
+# Point: none. No point is made. points_from_epa below asks the export to give a record with no point of its own the
+#   facility location EPA's ICIS-NPDES permit file gives for the record's federal permit number (link_ids.npdes_permit).
+# Permit numbers: the department writes the WPDES permit as seven digits, a reissuance number and a modification
+#   number; the permit's detail page gives "Permit #" (the seven digits) and "Permit Reissuance #" apart. EPA's
+#   ICIS-NPDES file writes the same permit as WI and the seven digits ("WI0061824"): on 2026-12-22, 265 of 346 rows
+#   matched a CAFO permit there by that form, 224 of them under the same name. Each record carries that form in
+#   link_ids.npdes_permit and the seven digits in link_ids.wi_wpdes_permit.
+# Animals: "Animal Type" as written with no head count; the words of the page's own Animal Type field: Dairy, Beef and
+#   Veal Calves cattle; Swine swine; Chickens, Turkeys and Ducks poultry; Sheep and Horses other. Another word fails
+#   the read; a blank is no animal entry (4 rows on 2026-12-22).
+# Record link: the permit's detail page (cafo/detail/<id>), opened for five permits on 2026-12-22: each served whole
+#   with no sign-in, its permit number, reissuance number, county and animal type equal to the list's row. A run never
+#   reads those pages: they carry the permittee's mailing address.
+# Left out of every record: Region (the department's region code).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Wisconsin Department of Natural Resources"
+# listed_as: the agency's own term for an entry of the list: the page is the department's "CAFO Search", its tab "All
+#   CAFOs", and each entry is a concentrated animal feeding operation's permit.
+listed_as: "concentrated animal feeding operation"
+# points_from_epa: a record with no point of its own may take the facility location in EPA's ICIS-NPDES permit file
+#   for its federal permit number (link_ids.npdes_permit), labelled as EPA's.
+#   EPA's point is used only where it lies in the county the list names (inside the county's Census outline in
+#   data/reference/wi-counties.json or within 500 m of it); a state with no county file there is given none.
+points_from_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["WI"]
+access: ["api"]
+access_detail: "Public search service, no login; one answer a permit status, each a single table, and a count by status."
+machine_readable: true
+legal_basis: "Wis. Stat. chapter 283 and Wis. Admin. Code NR 243 (animal feeding operations)"
+checked: "2026-12-22"
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}

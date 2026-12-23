@@ -1,0 +1,150 @@
+{
+ "currentVersion": 12,
+ "id": 0,
+ "name": "Air/Waste/Water Permits",
+ "type": "Feature Layer",
+ "displayField": "NAME",
+ "editingInfo": {
+  "lastEditDate": 1797934434864,
+  "schemaLastEditDate": 1797934434864,
+  "dataLastEditDate": 1797934434864
+ },
+ "geometryType": "esriGeometryPoint",
+ "objectIdField": "OBJECTID",
+ "maxRecordCount": 2000,
+ "description": "",
+ "fields": [
+  {
+   "name": "MYDEQ",
+   "type": "esriFieldTypeString",
+   "alias": "MYDEQ",
+   "domain": null
+  },
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID",
+   "domain": null
+  },
+  {
+   "name": "LTF_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "LTF_ID",
+   "domain": null
+  },
+  {
+   "name": "PLACE_ID",
+   "type": "esriFieldTypeDouble",
+   "alias": "PLACE_ID",
+   "domain": null
+  },
+  {
+   "name": "NAME",
+   "type": "esriFieldTypeString",
+   "alias": "NAME",
+   "domain": null
+  },
+  {
+   "name": "ADDRESS",
+   "type": "esriFieldTypeString",
+   "alias": "ADDRESS",
+   "domain": null
+  },
+  {
+   "name": "CITY",
+   "type": "esriFieldTypeString",
+   "alias": "CITY",
+   "domain": null
+  },
+  {
+   "name": "COUNTY",
+   "type": "esriFieldTypeString",
+   "alias": "COUNTY",
+   "domain": null
+  },
+  {
+   "name": "ZIP_CODE",
+   "type": "esriFieldTypeString",
+   "alias": "ZIP_CODE",
+   "domain": null
+  },
+  {
+   "name": "LATITUDE",
+   "type": "esriFieldTypeDouble",
+   "alias": "LATITUDE",
+   "domain": null
+  },
+  {
+   "name": "LONGITUDE",
+   "type": "esriFieldTypeDouble",
+   "alias": "LONGITUDE",
+   "domain": null
+  },
+  {
+   "name": "PLACE_TYPE",
+   "type": "esriFieldTypeString",
+   "alias": "PLACE_TYPE",
+   "domain": null
+  },
+  {
+   "name": "PLACE_CODE",
+   "type": "esriFieldTypeString",
+   "alias": "PLACE_CODE",
+   "domain": null
+  },
+  {
+   "name": "ENV_PROGRAM",
+   "type": "esriFieldTypeString",
+   "alias": "ENV_PROGRAM",
+   "domain": null
+  },
+  {
+   "name": "LTF_PROGRAM",
+   "type": "esriFieldTypeString",
+   "alias": "LTF_PROGRAM",
+   "domain": null
+  },
+  {
+   "name": "LTF_CATEGORY",
+   "type": "esriFieldTypeString",
+   "alias": "LTF_CATEGORY",
+   "domain": null
+  },
+  {
+   "name": "ISSUE_DT",
+   "type": "esriFieldTypeDate",
+   "alias": "ISSUE_DT",
+   "domain": null
+  },
+  {
+   "name": "EXPIRE_DT",
+   "type": "esriFieldTypeDate",
+   "alias": "EXPIRE_DT",
+   "domain": null
+  },
+  {
+   "name": "APP_STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "APP_STATUS",
+   "domain": null
+  },
+  {
+   "name": "PERMIT_STATUS",
+   "type": "esriFieldTypeString",
+   "alias": "PERMIT_STATUS",
+   "domain": null
+  },
+  {
+   "name": "STAT_CODE",
+   "type": "esriFieldTypeString",
+   "alias": "STAT_CODE",
+   "domain": null
+  },
+  {
+   "name": "GENERATED",
+   "type": "esriFieldTypeDate",
+   "alias": "GENERATED",
+   "domain": null
+  }
+ ]
+}

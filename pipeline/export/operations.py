@@ -12,11 +12,27 @@ never stops because a list could not be read. Only fixed words and pipeline time
 read whose version is below its source's MIN_SAVED_VERSION (made by an older reader that printed something untrue) is
 a read that is missing (state_missing), and the log line names the source.
 
-A national source (a reader whose STATE is NATIONAL, "US": EPA's permit file) holds records of many states, each
-with its own `state`. It is read once and split by each record's state, and a state's file carries its records only
-where that state's row of data/operation-sources.json names the source in its `sources` and no reader of the state's
-own list exists (an operation is never shown twice, from a state's list and from EPA's); in every other state its
-records are never written.
+Whose records a state's file carries is decided by the state's row of data/operation-sources.json alone: the sources
+its `sources` names, and only those. A reader of a state's own list whose source the row does not name is read each
+week and its records are written nowhere (a list read before its state changes over to it). A national source (a
+reader whose STATE is NATIONAL, "US": EPA's permit file) holds records of many states, each with its own `state`. It
+is read once and split by each record's state, and a state's file carries its records exactly where that state's row
+names it; in every other state its records are never written. No row names both a source of the state's own and the
+national one (tests/test_operation_sources.py), so an operation is never shown twice.
+
+EPA's facility points. A list whose source file says points_from_epa: true gives no point of its own but carries
+federal permit numbers (link_ids.npdes_permit). Before the removal requests are applied, each of its records that has
+no point of its own and exactly one such number, for which EPA's saved points file (operations/base.py POINTS,
+data/build/operations/us-epa-icis-cafo.points.json) holds a point inside the record's state's box (schema.STATE_BOX),
+is exported with that point: point_basis epa_facility, point_words null, no point method. A record with a point of
+its own is never changed. Every other case leaves the record without a point: no number, two or more numbers, a
+number the file does not answer, a number EPA gives no point for, a point outside the box, a point neither inside
+the county the record names (county_as_written, matched by name in the state's county file under data/reference)
+nor within 500 m of its outline, a county name the file does not hold once, a record that names no county, a state
+with no county file, and a points file that is
+missing, unreadable, older than EPA's MIN_SAVED_VERSION or not of EPA's accepted read (the points file is used only
+when EPA's saved read is one this export would export and the file's read_at and version are that read's own:
+load_epa_points); the log line counts each case per state (counts and fixed words only: POINT_CASES). The saved read is never changed; the drawn rule is the same for such a record as for any.
 
 Removal requests (export/removals.py) are applied to each source's records, and to each source line, before anything
 is counted or derived; then the counts are set from the records that remain (export/operation_counts.py
@@ -60,7 +76,9 @@ out/operations/<st>.json  {state, sources, count, operations}
               registry file says gives_no_status: true, else false; listed_as, the agency's own term for
               an entry of its list as the registry file gives it (lower case, singular, no article: "animal feeding
               operation", "confined animal facility"; null when the file gives none; any other form stops the
-              export, naming the source id: LISTED_AS, LISTED_AS_NEVER); data_date
+              export, naming the source id: LISTED_AS, LISTED_AS_NEVER); note, one sentence of ours on what the list
+              holds, from the registry file (absent when the file gives none; its form: note(), else the export stops
+              naming the source id); data_date
               (the list's own data date where the registry file declares one); source_updated (the source's own update time as the reader
               read it); read_at (the last whole read, whose records are listed) and last_good {read_at}; probed_at
               (the last time the change probe found the list unchanged); held {read_at} or null; failure {at, kind}
@@ -110,6 +128,9 @@ TIME_FORMS = ((re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"), "%Y-%m-%dT%H
               (re.compile(r"\d{4}-\d{2}-\d{2}"), "%Y-%m-%d"))
 SOURCE_ID = re.compile(r"[a-z]{2}-[a-z0-9-]+")
 NATIONAL = "US"                                 # the STATE of a reader whose records are of many states
+# a state's row of data/operation-sources.json that names a source of another state, or an id that is no source id,
+# stops the export
+FOREIGN_SOURCE = "the row names a source of another state or no source id:"
 # a registry file's listed_as: lower-case words (letters only), single-spaced, with no article first
 LISTED_AS = re.compile(r"(?!(?:a|an|the)(?: |$))[a-z]+(?: [a-z]+)*")
 # words a listing never carries: a list's entry is named by the agency's own term, never by a charge or a verdict
@@ -121,6 +142,38 @@ LISTED_AS = re.compile(r"(?!(?:a|an|the)(?: |$))[a-z]+(?: [a-z]+)*")
 #     unpermitted facility) as operations, which the site describes as holding a federal discharge permit.
 MIN_SAVED_VERSION = {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3}
 OLDER_READ = "saved read older than the reader, not exported"
+# EPA's facility points for the lists that give none (operations/base.py POINTS; the module docstring's "EPA's
+# facility points"): the saved file, and the fixed words the log counts each record under
+EPA_POINTS_SOURCE = "us-epa-icis-cafo"
+POINT_GIVEN = "given EPA's facility point"
+POINT_CASES = ("given EPA's facility point", "no permit number", "two or more permit numbers",
+               "permit number not looked up", "no point in EPA's file", "EPA's point outside the state's box",
+               "own point not a coordinate", "points file missing", "points file unreadable",
+               "points file older than the reader", "points file not of EPA's accepted read",
+               "EPA's point outside the county the list names", "county name not found",
+               "no county outlines for the state", "the list names no county",
+               "the named county's outline is not usable")
+POINTS_NOT_OF_READ = "points file not of EPA's accepted read"
+# EPA's point must lie in the county the list names (or within COUNTY_PAD_M of its outline): the county outlines are
+# the state's county file, COUNTY_DIR/<st>-counties.json (Census TIGERweb, read by build.status.county_outlines); a
+# state with no such file gives no EPA point at all
+COUNTY_DIR = DATA_DIR / "reference"
+COUNTY_PAD_M = 500
+OUTSIDE_COUNTY = "EPA's point outside the county the list names"
+COUNTY_NOT_FOUND = "county name not found"
+NO_COUNTY_FILE = "no county outlines for the state"
+NO_COUNTY_NAMED = "the list names no county"
+NO_USABLE_OUTLINE = "the named county's outline is not usable"
+# a source file's note: one sentence of ours on what the list holds (NOTE_MAX characters at most, a closing full stop,
+# no markup, never the site's own words for a listing)
+NOTE_MAX = 220
+NOTE_MARKUP = re.compile(r"[<>*_`#|\[\]{}\\]|https?:|\s{2}")
+NOTE_NEVER = "(not a report of a release)"
+# a control character inside a note: C0 (a tab, a carriage return, a line feed, U+0000, U+001B ...), DEL, C1, and the
+# line and paragraph separators
+NOTE_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+# the abbreviations a sentence may carry before its end (AP months; "U.S.")
+NOTE_ABBREVIATIONS = re.compile(r"\b(?:Jan|Feb|Aug|Sept|Oct|Nov|Dec)\. |\bU\.S\. ")
 LISTED_AS_NEVER = frozenset({"discharger", "polluter", "polluting", "pollution", "violation", "violator", "release",
                              "spill", "illegal", "unpermitted", "safe", "clean", "contaminated", "uncontaminated"})
 
@@ -328,6 +381,141 @@ def gives_no_status(reg: dict) -> bool:
     return reg.get("gives_no_status") is True
 
 
+def note(reg: dict, sid: str) -> str | None:
+    """The source file's note: one sentence of ours on what the list holds; None when the file gives none. A note that
+    is not text, is blank or padded, is longer than NOTE_MAX, does not end with a full stop, holds more than one
+    sentence, carries markup, a web address or a control character (NOTE_CONTROL: a line break, a tab, any C0 or C1
+    control, a line or paragraph separator), or carries the site's own words for a listing stops the export: the
+    message names the source id, never the value."""
+    v = reg.get("note")
+    if v is None:
+        return None
+    bad = ValueError(f"{sid}: the source file's note is not in its form")
+    if not isinstance(v, str) or not v or v != v.strip() or len(v) > NOTE_MAX or not v.endswith("."):
+        raise bad
+    if NOTE_MARKUP.search(v) or NOTE_NEVER in v.lower() or NOTE_CONTROL.search(v):
+        raise bad
+    if ". " in NOTE_ABBREVIATIONS.sub("", v) or "? " in v or "! " in v:
+        raise bad
+    return v
+
+
+def points_from_epa(reg: dict) -> bool:
+    """True only when the source's registry file says points_from_epa: true (a list that gives no point of its own,
+    whose records are given EPA's facility point for their permit number)."""
+    return reg.get("points_from_epa") is True
+
+
+def load_epa_points(state_dir: Path, index: dict | None = None,
+                    loaded: dict | None = None) -> tuple[dict | None, str | None]:
+    """(EPA's saved points {permit number: [lat, lon] or None}, None), or (None, the case word) when the file is
+    missing, unreadable (not whole JSON, or not in its shape: operations.base.points_doc_ok) or older than EPA's
+    MIN_SAVED_VERSION, or when it is not of EPA's accepted read: EPA's saved read is not one this export would export
+    (read_source gives no records: no index entry, no last good, a file missing, unreadable or older than
+    MIN_SAVED_VERSION, a record that fails the check), or the points file's read_at and version are not that read's
+    own (operations.base.points_belong). index: the readers' index (read from the state folder when None); loaded:
+    load_state's result, whose EPA read is used when it holds one."""
+    from operations import base
+    state_dir = Path(state_dir)
+    path = state_dir / base.points_name(EPA_POINTS_SOURCE)
+    if not path.is_file():
+        return None, "points file missing"
+    doc = _read_json(path)
+    if doc is ... or not base.points_doc_ok(doc, EPA_POINTS_SOURCE):
+        return None, "points file unreadable"
+    if saved_too_old(EPA_POINTS_SOURCE, doc):
+        return None, "points file older than the reader"
+    if index is None:
+        raw = _read_json(state_dir / "index.json") if (state_dir / "index.json").is_file() else None
+        index = raw if isinstance(raw, dict) else {}
+    entry = index.get(EPA_POINTS_SOURCE) if isinstance(index, dict) else None
+    got = (loaded or {}).get(EPA_POINTS_SOURCE) or read_source(state_dir, EPA_POINTS_SOURCE, entry)
+    read = _read_json(state_dir / f"{EPA_POINTS_SOURCE}.json") if got[0] is not None else None
+    if got[0] is None or not base.points_belong(doc, read):
+        return None, POINTS_NOT_OF_READ
+    return doc["points"], None
+
+
+def give_epa_points(records: list, points: dict | None, why: str | None, tally: dict) -> list:
+    """The records of a list whose source file says points_from_epa: true, each record that has no point of its own
+    and exactly one federal permit number, for which EPA's saved points hold a point inside the record's state's box
+    and in the county the record names (county_miss), as a copy with that point: point_basis epa_facility, point_words null, no point method. Every other record as it
+    is. tally counts each record that has no point of its own under one fixed word (POINT_CASES)."""
+    from operations.schema import STATE_BOX, OperationError, check_operation, in_box
+    from operations.us_epa_icis_cafo import permit_numbers
+
+    def count(case):
+        tally[case] = tally.get(case, 0) + 1
+    counties: dict = {}
+    out = []
+    for r in records:
+        if not isinstance(r, dict) or r.get("lat") is not None or r.get("lon") is not None:
+            out.append(r)                       # a point of its own is never replaced
+            continue
+        if r.get("point_not_a_coordinate"):
+            count("own point not a coordinate")
+            out.append(r)
+            continue
+        if why:
+            count(why)
+            out.append(r)
+            continue
+        nums = permit_numbers(r)
+        pair = points.get(nums[0]) if len(nums) == 1 else None
+        if not nums:
+            count("no permit number")
+        elif len(nums) > 1:
+            count("two or more permit numbers")
+        elif nums[0] not in points:
+            count("permit number not looked up")
+        elif pair is None:
+            count("no point in EPA's file")
+        elif r.get("state") not in STATE_BOX or not in_box(r["state"], pair[0], pair[1]):
+            count("EPA's point outside the state's box")
+        elif (miss := county_miss(r, pair, counties)) is not None:
+            count(miss)
+        else:
+            given = {**r, "lat": pair[0], "lon": pair[1], "point_basis": "epa_facility", "point_words": None}
+            given.pop("point_method_as_written", None)
+            given.pop("point_outside_box", None)
+            try:
+                check_operation(given)
+            except OperationError:
+                count("no point in EPA's file")
+                out.append(r)
+                continue
+            count(POINT_GIVEN)
+            out.append(given)
+            continue
+        out.append(r)
+    return out
+
+
+def county_miss(r: dict, pair, counties: dict) -> str | None:
+    """None when EPA's point may be given to the record as far as its county goes, else the fixed word it is counted
+    under: the state has no county file (NO_COUNTY_FILE: no point, whatever the record names); the record names a
+    county that no county of the file, or two, is (COUNTY_NOT_FOUND); the point lies neither inside that county's
+    outline nor within COUNTY_PAD_M of it (OUTSIDE_COUNTY); the record names no county (null, empty, blank, or blanked
+    by its reader as contact text: NO_COUNTY_NAMED); the named county's outline is invalid (build.status.county_outlines
+    gives it as None: NO_USABLE_OUTLINE). counties caches each state's outlines for one export."""
+    from build.status import county_named_in, county_outlines, near_outline
+    st = str(r.get("state") or "")
+    if st not in counties:
+        path = COUNTY_DIR / f"{st.lower()}-counties.json"
+        counties[st] = county_outlines(path) if st and path.is_file() else []
+    if not counties[st]:
+        return NO_COUNTY_FILE
+    name = r.get("county_as_written")
+    if not (isinstance(name, str) and name.strip()):
+        return NO_COUNTY_NAMED
+    hit = county_named_in(counties[st], name)
+    if hit is None:
+        return COUNTY_NOT_FOUND
+    if hit[2] is None:
+        return NO_USABLE_OUTLINE
+    return None if near_outline(hit[2], pair[0], pair[1], COUNTY_PAD_M) else OUTSIDE_COUNTY
+
+
 BOTH_FLAGS = "the source file sets both lists_only_current and gives_no_status"
 NO_STATUS_GIVEN = "the source file sets gives_no_status and a record gives a status"
 
@@ -376,6 +564,7 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
     else:
         fail = None
     updated = published_time(lg.get("source_updated")) if has_records else None
+    words = note(reg, sid)
     return {
         "source_id": sid,
         "agency": _text(reg.get("attribution")),
@@ -391,6 +580,7 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
         "failure": fail,
         "mapped": reason is None,
         "mapped_reason": reason,
+        **({"note": words} if words is not None else {}),
     }
 
 
@@ -410,14 +600,40 @@ def box_of(operations: list) -> list | None:
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
-def national_sources_of(st: str, sources_of: dict[str, str], rows: dict | None) -> list[str]:
-    """The national sources whose records a state's file carries: those its row of data/operation-sources.json names
-    in `sources`, and none at all when a reader of the state's own list exists."""
-    if any(s_st == st for s_st in sources_of.values()):
-        return []
+def named_sources(st: str, rows: dict | None) -> set[str]:
+    """The source ids a state's row of data/operation-sources.json names in `sources` (none without a row)."""
     row = (rows or {}).get(st)
     named = row.get("sources") if isinstance(row, dict) and isinstance(row.get("sources"), list) else []
-    return sorted({s for s in named if isinstance(s, str) and sources_of.get(s) == NATIONAL})
+    return {s for s in named if isinstance(s, str)}
+
+
+def own_sources_of(st: str, sources_of: dict[str, str], rows: dict | None, registry: dict | None = None) -> list[str]:
+    """The sources of the state's own lists whose records its file carries: those its row names, and only those. A
+    reader whose source the row does not name is read each week and its records are exported nowhere. A source the
+    row names that is neither a reader's nor in the readers' index is listed too, as a read that is missing
+    (state_missing: no records), never left out in silence; one that is another state's (a reader's STATE, an index
+    entry's state, or its registry file's one `states` value) stops the export, naming the state and the source id
+    (FOREIGN_SOURCE)."""
+    out = []
+    for s in sorted(named_sources(st, rows)):
+        home = sources_of.get(s)
+        if home is None and not SOURCE_ID.fullmatch(s):
+            raise ValueError(f"{st}: {FOREIGN_SOURCE} {s[:40]!r}")
+        if home is None:
+            states = registry_row(s, registry).get("states")
+            home = states[0] if isinstance(states, list) and len(states) == 1 and isinstance(states[0], str) else st
+        if home == NATIONAL:
+            continue
+        if home != st:
+            raise ValueError(f"{st}: {FOREIGN_SOURCE} {s}")
+        out.append(s)
+    return out
+
+
+def national_sources_of(st: str, sources_of: dict[str, str], rows: dict | None) -> list[str]:
+    """The national sources whose records a state's file carries: exactly those its row names (the registry holds no
+    row that names both a source of the state's own and a national one: tests/test_operation_sources.py)."""
+    return sorted(s for s in named_sources(st, rows) if sources_of.get(s) == NATIONAL)
 
 
 def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> set[str]:
@@ -426,18 +642,29 @@ def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> se
 
 
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
-          sources_of: dict[str, str], rows: dict | None = None) -> tuple[dict, dict, set]:
+          sources_of: dict[str, str], rows: dict | None = None, epa_points: tuple | None = None,
+          point_tally: dict | None = None) -> tuple[dict, dict, set]:
     """({ST: state payload}, index payload, unmapped source ids) for the live states. rows: data/operation-sources.json
-    {ST: row}, which decides where a national source's records are written (national_sources_of)."""
+    {ST: row}, whose `sources` alone decide whose records a state's file carries (own_sources_of,
+    national_sources_of). epa_points: what
+    load_epa_points gave ((None, "points file missing") when not given); point_tally collects, per state, the count
+    of each case of give_epa_points."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
     kept_of = {}
+    pts, why = epa_points if epa_points is not None else (None, "points file missing")
     for st in states:
-        own = sorted(s for s, s_st in sources_of.items() if s_st == st)
+        own = own_sources_of(st, sources_of, rows, registry)
         national = national_sources_of(st, sources_of, rows)
         ops, sources = [], []
         for sid in own + national:
             records, failure = loaded.get(sid, (None, "state_missing"))
+            reg = registry_row(sid, registry)
             if sid not in kept_of:
+                if records is not None and sid not in national and points_from_epa(reg):
+                    # EPA's point first, then the requests: a request that names the record or its point removes
+                    # the given point like any other
+                    tally = (point_tally if point_tally is not None else {}).setdefault(st, {})
+                    records = give_epa_points(records, pts, why, tally)
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
                 kept_of[sid] = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
@@ -445,7 +672,6 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             if kept is not None and sid in national:
                 # a national source: this state's records only, each a copy (a record's drawn mark is set per file)
                 kept = [dict(o) for o in kept if o.get("state") == st]
-            reg = registry_row(sid, registry)
             kind = no_status_kind(reg, sid)
             if kind == "no_status":
                 check_no_status_given(kept or [], sid)
@@ -572,7 +798,9 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
     national = national_wanted(states, sources_of, operation_rows)
     older = set()
     index, loaded = load_state(state_dir, set(states), ids, national, older)
-    payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of, operation_rows)
+    tally = {}
+    payloads, out_index, unmapped = build(states, loaded, index, registry, now, sources_of, operation_rows,
+                                          load_epa_points(state_dir, index, loaded), tally)
     files = write(out_dir, payloads, out_index, stage_root)
     return {"states": states, "files": len(files),
             "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
@@ -584,7 +812,8 @@ def export(out_dir: Path = OUT_DIR, state_dir: Path = STATE_DIR, rules: dict | N
                                 for s in p["sources"] if not s["mapped"]}.items()),
             "without_records": sorted({(st, s["source_id"]) for st, p in payloads.items() for s in p["sources"]
                                        if s["read_at"] is None}),
-            "older_reads": sorted(older)}
+            "older_reads": sorted(older),
+            "epa_points": {st: dict(sorted(t.items())) for st, t in sorted(tally.items()) if t}}
 
 
 def summary(result: dict) -> str:
@@ -607,4 +836,6 @@ def summary(result: dict) -> str:
         parts.append("held, last good read listed " + ", ".join(result["held"]))
     if result.get("unmapped"):
         parts.append("listed, not drawn " + ", ".join(f"{s} {k}" for s, k in result["unmapped"]))
+    for st, t in (result.get("epa_points") or {}).items():
+        parts.append(f"EPA facility points {st}: " + ", ".join(f"{k} {n}" for k, n in t.items()))
     return "feeding operations: " + "; ".join(parts)

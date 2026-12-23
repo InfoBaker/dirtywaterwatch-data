@@ -1,0 +1,68 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "or-oda-cafo"
+name: "Oregon Department of Agriculture CAFO permit renewal notice lists"
+url: "https://www.oregon.gov/oda/natural-resources/Documents/CAFOPublicNotices/2026/Noticed-Facilities-102026.pdf"
+homepage: "https://www.oregon.gov/oda/natural-resources/pages/cafo.aspx"
+kind: "pdf"
+level: "state"
+description: "The Oregon Department of Agriculture posts a list of the confined animal feeding operations named in each public notice of permit renewals under the state's CAFO general permit. The lists of the notices of Sept. 3 and Oct. 20, 2026, give each operation's name, department number, city, county, ZIP code and animal type. The lists give no map point, street address, animal count, permit number or status. They do not record releases."
+note: "The lists name only the operations whose permit renewals the department put out for public comment on Sept. 3 and Oct. 20, 2026."
+data_date: "2026-09-03"
+# Read by pipeline/operations/or_oda_cafo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. A run reads two PDF lists (pypdf):
+#   https://www.oregon.gov/oda/Documents/Publications/NaturalResources/CAFOList%20of%20Operations.pdf (the notice of
+#   Sept. 3, 2026; the CAFO page no longer links it on 2026-12-23, and the department still serves it) and
+#   https://www.oregon.gov/oda/natural-resources/Documents/CAFOPublicNotices/2026/Noticed-Facilities-102026.pdf (the
+#   notice of Oct. 20, 2026, the page's "List of operations"). The lists give no data date, so they are read whole
+#   each week. A later notice's list is added to the reader by hand.
+# What the agency says (the CAFO page, read 2026-12-23): the CAFO NPDES General Permit #01-2026 replaces #01-2016;
+#   operations registered to #01-2016 continue under it "until they renew to NPDES General Permit #01-2026", and "All
+#   renewal applications are subject to public notice requirements". Each list is headed "OREGON CAFO NPDES GENERAL
+#   PERMIT #01-2026 - RENEWAL LIST FOR <date> PUBLIC NOTICE". So a row is an operation whose renewal the department
+#   put out for public comment on that date. The lists are not the department's register of registered operations.
+# Measured 2026-12-23: 42 rows in the list of Sept. 3 and 18 in the list of Oct. 20; 60 operations (no number in
+#   both lists); none has a point, so none is drawn. A run is 2 requests and about 73 KB.
+# Status: the lists have no status column. Every record's status is not stated, and gives_no_status is true: the
+#   site says the list gives no status (gives_no_status_basis below). lists_only_current is not declared.
+# Key: MA#, the department's number for the operation as the lists write it (5 to 7 digits; the lists do not expand
+#   MA). Rows of one number are one operation when they agree on name, city, county and animal type; else none is
+#   published (counted, the number in the log). An operation in both lists takes the later notice's date.
+# Name: the column "Name of Operation", as written.
+# Town: "Facility City Name" ("Facility City" in the October list); county: "Facility County Name" ("Facility
+#   County"); each as written. No street address: the lists give none. Two rows of the September list give no city.
+# Animals: "Animal Type" as written, with no count. Family: Dairy cattle and milk production, Cattle Feedlots,
+#   Fattening Cattle, Beef Cattle Ranching and Farming -> cattle; Broiler chicken production -> poultry; Hog and Pig
+#   Farming -> swine; Fur-Bearing Animal and Rabbit Production -> other; Hog and Pig Farming / Fur-Bearing Rabbits ->
+#   mixed (swine and other); any other word stops the read.
+# Date: the notice's date from the list's title, under "Renewal public notice".
+# Federal permit numbers: none. The lists name the NPDES general permit in their title and give no number of a
+#   coverage, so no record carries link_ids.npdes_permit and points_from_epa is not declared.
+# Left out of every record: "Facility Zip Code" (the record has no field for it) and the legend line under each table
+#   ("SUBSTANTIAL CHANGES - ...", with the rows it marks by colour). The lists carry no owner, contact, mailing
+#   address, telephone number or e-mail address.
+# Record link: none. The number is kept in link_ids (oda_ma_number).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Oregon Department of Agriculture"
+# listed_as: the agency's own term for an entry of the list: the lists' column "Name of Operation" and the CAFO
+#   page's link "List of operations".
+listed_as: "operation"
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-23"
+  lists:
+    - url: "https://www.oregon.gov/oda/Documents/Publications/NaturalResources/CAFOList%20of%20Operations.pdf"
+      title: "OREGON CAFO NPDES GENERAL PERMIT #01-2026 - RENEWAL LIST FOR 9/3/2026 PUBLIC NOTICE"
+    - url: "https://www.oregon.gov/oda/natural-resources/Documents/CAFOPublicNotices/2026/Noticed-Facilities-102026.pdf"
+      title: "OREGON CAFO NPDES GENERAL PERMIT #01-2026 - RENEWAL LIST FOR 10/20/2026 PUBLIC NOTICE"
+  status_column: "none"
+enabled: true
+role: "permits"
+event_types: []
+states: ["OR"]
+access: ["pdf"]
+access_detail: "Public PDF lists on the department's website, no login; one page each."
+machine_readable: false
+legal_basis: "ORS 468B.200 to 468B.230 (confined animal feeding operations) and the Oregon CAFO NPDES General Permit #01-2026"
+checked: "2026-12-23"

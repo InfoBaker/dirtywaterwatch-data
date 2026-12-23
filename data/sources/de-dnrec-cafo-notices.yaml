@@ -55,6 +55,8 @@ license: "none stated (public records)"
 attribution: "Delaware Department of Natural Resources and Environmental Control"
 # listed_as: the department's own term for an entry of the list: its notices list "the following farms".
 listed_as: "farm"
+# note: one sentence of ours on what the list holds.
+note: "The entries are farms named in public notices as having applied for coverage under the state's general permits for concentrated animal feeding operations."
 enabled: true
 role: "permits"
 event_types: []

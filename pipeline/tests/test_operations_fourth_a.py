@@ -539,3 +539,15 @@ def test_fixtures_hold_invented_names_only():
         assert r["Agency Interest Name"].startswith("Example ")
     for r in KY_ROWS:
         assert r["AgencyName"].startswith("Example ")
+
+
+def test_mississippi_asks_for_epas_facility_point_and_its_source_file_says_so():
+    reg = registry("ms-mdeq-afo")
+    assert reg["points_from_epa"] is True
+    assert "The list gives no location" in reg["description"]
+    assert ("The point shown, where there is one, is the facility location in EPA's permit file for the same permit "
+            "number.") in reg["description"]
+    text = (ROOT / "data" / "sources" / "ms-mdeq-afo.yaml").read_text()
+    assert "points_from_epa: true asks" in text and "No point is taken from another source" not in text
+    # the reader itself still keeps no point: only the export gives EPA's
+    assert all(r["lat"] is None and r["point_basis"] == "none" for r in ms()[0].values())

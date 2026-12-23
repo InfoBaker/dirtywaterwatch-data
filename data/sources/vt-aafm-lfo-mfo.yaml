@@ -1,0 +1,63 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "vt-aafm-lfo-mfo"
+name: "Vermont Agency of Agriculture, Food and Markets lists of farms permitted as large and medium farm operations"
+url: "https://agriculture.vermont.gov/sites/agriculture/files/documents/LFO%20List%202025.03.03.pdf"
+homepage: "https://agriculture.vermont.gov/lfo"
+kind: "pdf"
+level: "state"
+description: "The Vermont Agency of Agriculture, Food and Markets posts two lists of the farms it permits as large and medium farm operations, dated March 3, 2025, and Sept. 16, 2024. Each row gives a farm's name and town. The lists give no map point, address, permit number, animal type or count, or status. They do not record releases."
+data_date: "2024-09-16"
+# Read by pipeline/operations/vt_aafm_farms.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. A run reads two PDF lists (pypdf): "Farms Permitted as Large Farm Operations in Vermont",
+#   "March 3, 2025" (https://agriculture.vermont.gov/sites/agriculture/files/documents/LFO%20List%202025.03.03.pdf,
+#   linked from https://agriculture.vermont.gov/lfo), and "Farms Permitted as Medium Farm Operations in Vermont",
+#   "September 16, 2024" (https://agriculture.vermont.gov/sites/agriculture/files/documents/MFO%20List%202024.09.16.pdf,
+#   linked from https://agriculture.vermont.gov/document/list-mfos-vt). The lists give no data date beyond their own,
+#   so they are read whole each week. A list under a new address or date is added to the reader by hand.
+# Measured 2026-12-23: 35 farms on the large farm list and 95 on the medium farm list; 130 operations (no farm on
+#   both lists); none has a point, so none is drawn. A run is 2 requests and about 144 KB.
+# Status: the lists have no status column. Every record's status is not stated, and gives_no_status is true: the
+#   site says the list gives no status (gives_no_status_basis below). The titles say the farms are permitted, on the
+#   list's date; no other public data of the agency was found to check that against, so lists_only_current is not
+#   declared.
+# Key: the lists give no number for a farm. The key is the list ("lfo" or "mfo") and the first 16 hexadecimal digits
+#   of the SHA-256 of the farm's name and town, each with case, apostrophes, punctuation and blanks folded (key_basis
+#   in each record). A farm that is renamed, listed under another town or moved from one list to the other is a new
+#   key. Rows of one key that are not word for word the same are not published (counted; the key in the log).
+#   Rows of one list written word for word alike are not published either: the list gives no number, so the same
+#   name and town do not show they are one farm (counted only). A name on both lists is a key on each list.
+# Name: the list's one name column, which the agency heads "LFO Name" or "MFO Name", as written.
+# Town: the column "Town", as written. No address and no county: the lists give none.
+# Class: "Large Farm Operation" or "Medium Farm Operation", from the list's title. Date: the list's own date, under
+#   "Date of the list".
+# Federal permit numbers: none; the lists give no permit number, so points_from_epa is not declared.
+# Left out of every record: nothing; the lists hold only the two columns. They carry no owner, contact, mailing
+#   address, telephone number or e-mail address.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Vermont Agency of Agriculture, Food and Markets"
+# listed_as: the agency's own term for an entry of the list: the titles "Farms Permitted as Large Farm Operations in
+#   Vermont" and "Farms Permitted as Medium Farm Operations in Vermont".
+listed_as: "farm"
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-23"
+  lists:
+    - url: "https://agriculture.vermont.gov/sites/agriculture/files/documents/LFO%20List%202025.03.03.pdf"
+      title: "Farms Permitted as Large Farm Operations in Vermont"
+      columns: ["LFO Name", "Town"]
+    - url: "https://agriculture.vermont.gov/sites/agriculture/files/documents/MFO%20List%202024.09.16.pdf"
+      title: "Farms Permitted as Medium Farm Operations in Vermont"
+      columns: ["MFO Name", "Town"]
+  status_column: "none"
+enabled: true
+role: "permits"
+event_types: []
+states: ["VT"]
+access: ["pdf"]
+access_detail: "Public PDF lists on the agency's website, no login; one page each."
+machine_readable: false
+legal_basis: "6 V.S.A. chapter 215 (agricultural water quality), large and medium farm operation permits"
+checked: "2026-12-23"

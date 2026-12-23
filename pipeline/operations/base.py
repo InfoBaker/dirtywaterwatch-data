@@ -62,6 +62,20 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   keeps them (the one optional key of a read's file, DOC_OPTIONAL), and the list is unchanged only when every data
   set's own time is the same as at that read, so a change in any one of them makes the read whole.
 
+Points for other lists (POINTS)
+  A reader may give asked_permits(docs): the permit numbers, taken from the saved reads of the generation as it stands
+  before the reader runs, whose points it is to keep (EPA's permit file reader keeps EPA's facility point for the
+  permit numbers of the lists whose source file says points_from_epa: true; operations/us_epa_icis_cafo.py). The run
+  hands them to the reader as ctx.asked, and the reader returns ReadResult.points. When its read is accepted, the
+  points are saved as <source_id>.points.json {source_id, read_at, source_updated, version, points: {permit number:
+  [lat, lon] or null}} (points_doc_ok is its shape check) in the same generation, so the archive and the hourly
+  refresh carry it; a held or failed read keeps the saved points file as it was. The file's read_at and version are
+  those of the accepted read it was written with (points_belong): a generation whose points file belongs to no
+  accepted read of its source is refused, an accepted read that writes no points removes the old file, and a read
+  set aside takes its points file with it. A generation without a points file is whole. The change probe finds the
+  source unchanged only when the saved points file answers exactly the numbers asked now. Readers run in READERS order, so
+  the lists that ask run before the reader that answers.
+
 The run's log names counts and source ids only: no name, address or other field of a row.
 """
 from __future__ import annotations
@@ -93,7 +107,8 @@ STATE_DIR = BUILD_DIR / "operations"
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
            "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
            "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies", "ms_mdeq_afo", "ky_eec_kndop",
-           "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "us_epa_icis_cafo")
+           "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "wi_dnr_cafo", "az_deq_afo",
+           "or_oda_cafo", "vt_aafm_farms", "us_epa_icis_cafo")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
@@ -108,7 +123,7 @@ FAILURE_KINDS = ("bot_check", "request", "refused", "not_json", "malformed", "co
                  "error")
 OUTCOMES = ("accepted", "accepted_after_hold", "held", "unchanged", "failed")
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/csv, */*"}
-STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held)?)\.json")
+STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held|\.points)?)\.json")
 STATE_DIRS = {"data", "data/build", "data/build/operations"}
 MEMBER_MAX = 300_000_000
 
@@ -154,6 +169,7 @@ class Context:
     meter: Meter
     get: object = None              # the getter handed to the transport (requests.get by default; tests pass a fake)
     sleep: object = time.sleep
+    asked: frozenset | None = None  # permit numbers whose points a reader is asked for (POINTS: run_source sets it)
 
 
 @dataclass
@@ -166,6 +182,7 @@ class ReadResult:
     notes: dict = field(default_factory=dict)        # other counts for the log (folded rows, points outside the box)
     withheld: list = field(default_factory=list)     # keys whose rows disagree: not published, named by key only
     source_times: dict | None = None                 # each data set's own update time (module docstring)
+    points: dict | None = None                       # {permit number: [lat, lon] or None} for ctx.asked (POINTS)
 
 
 # ------------------------------------------------------------------ requests
@@ -428,7 +445,7 @@ class StateError(RuntimeError):
         self.kind = kind
 
 
-DOC_NAME = re.compile(r"([a-z]{2}-[a-z0-9-]+)(\.held)?\.json")
+DOC_NAME = re.compile(r"([a-z]{2}-[a-z0-9-]+)(\.held|\.points)?\.json")
 DOC_KEYS = {"source_id", "read_at", "count", "stated_count", "rows_read", "source_updated", "version", "dropped",
             "notes", "operations"}
 DOC_OPTIONAL = {"source_times"}
@@ -442,6 +459,53 @@ def doc_keys_ok(doc: dict) -> bool:
     t = doc.get("source_times", {"": ""})
     return (isinstance(t, dict) and bool(t)
             and all(isinstance(k, str) and isinstance(v, str) for k, v in t.items()))
+
+
+POINTS_KEYS = {"source_id", "read_at", "source_updated", "version", "points"}
+POINTS_MAX = 50_000
+PERMIT_NUMBER = re.compile(r"[A-Z]{2}[A-Z0-9]{7}")     # a federal (NPDES) permit number
+
+
+def points_name(sid: str) -> str:
+    return f"{sid}.points.json"
+
+
+def points_doc_ok(doc, sid: str) -> bool:
+    """A points file (POINTS) holds exactly its keys: the source id, the read's time, the date of the source's file
+    (text or null), the reader's version (a whole number) and {permit number: [lat, lon] or null}, each number a
+    federal permit number and each pair two numbers that are a coordinate."""
+    if not isinstance(doc, dict) or set(doc) != POINTS_KEYS or doc["source_id"] != sid:
+        return False
+    if not isinstance(doc["read_at"], str) or not (doc["source_updated"] is None or isinstance(doc["source_updated"], str)):
+        return False
+    if not isinstance(doc["version"], int) or isinstance(doc["version"], bool):
+        return False
+    pts = doc["points"]
+    if not isinstance(pts, dict) or len(pts) > POINTS_MAX:
+        return False
+    for k, v in pts.items():
+        if not (isinstance(k, str) and PERMIT_NUMBER.fullmatch(k)):
+            return False
+        if v is None:
+            continue
+        if not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                             and x == x and abs(x) != float("inf") for x in v)
+                and -90 <= v[0] <= 90 and -180 <= v[1] <= 180):
+            return False
+    return True
+
+
+def points_belong(pts, good) -> bool:
+    """True when a points file belongs to the source's accepted read (its last good, <source_id>.json): the points
+    are written with that read alone (run_source), so their read_at and version are the read's own."""
+    return (isinstance(pts, dict) and isinstance(good, dict) and isinstance(pts.get("read_at"), str)
+            and pts.get("read_at") == good.get("read_at")
+            and type(pts.get("version")) is int and pts.get("version") == good.get("version"))
+
+
+def points_asked(doc) -> frozenset | None:
+    """The permit numbers a saved points file answers, or None when there is no whole one."""
+    return frozenset(doc["points"]) if isinstance(doc, dict) and isinstance(doc.get("points"), dict) else None
 
 
 def _parse(data: bytes):
@@ -561,7 +625,13 @@ def validate_generation(index, docs: dict) -> dict:
                 if not isinstance(summary, dict) or set(summary) != set(keys) \
                         or any(summary[k] != doc[k] for k in keys):
                     raise StateError("state_unreadable", "the index and the state files disagree")
+        pts = docs.get(points_name(sid))
+        if pts is not None and not points_doc_ok(pts, sid):
+            raise StateError("state_unreadable", "a points file is not whole")
+        if pts is not None and not points_belong(pts, docs.get(f"{sid}.json")):
+            raise StateError("state_unreadable", "a points file belongs to no accepted read of its source")
         if refused:
+            docs.pop(points_name(sid), None)        # the points go with the accepted read they belong to
             n = sum(docs.pop(name)["count"] for name in (f"{sid}.json", f"{sid}.held.json") if name in docs)
             index[sid] = {**e, "last_good": None, "held": None, "set_aside": {"count": n}}
             set_aside[sid] = n
@@ -718,15 +788,22 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     kept = copy.deepcopy(index.get(sid)) or {"source_id": sid, "state": mod.STATE, "last_good": None, "held": None}
     entry = dict(index.get(sid) or {})
     last, held = docs.get(good), docs.get(heldname)
+    pointsname = points_name(sid)
     outcome, failure, this_read = None, None, {}
     try:
+        # a reader that keeps points for other lists' permit numbers (POINTS): asked from the saved reads as they are
+        # now, before its own read; a change in what is asked makes its read whole
+        ask = getattr(mod, "asked_permits", None)
+        asked = ask(docs) if ask else None
+        ctx.asked = asked
         probed = mod.probe(ctx) or {}
         upd = probed.get("source_updated")
         same = getattr(mod, "same_update", None) or (lambda a, b: a == b)    # a reader's own comparison, if it has one
         times = probed.get("source_times")              # each data set's own time, for a reader of several
         if (upd and last and not held and same(last.get("source_updated"), upd)
                 and (times is None or last.get("source_times") == times)
-                and last.get("version") == mod.VERSION and 0 <= _days(last.get("read_at"), ctx.read_at) < WHOLE_READ_DAYS):
+                and last.get("version") == mod.VERSION and 0 <= _days(last.get("read_at"), ctx.read_at) < WHOLE_READ_DAYS
+                and (asked is None or points_asked(docs.get(pointsname)) == asked)):
             outcome = "unchanged"
         else:
             res = mod.read(ctx, probed)
@@ -755,6 +832,11 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                             {"date": ctx.read_at[:10], "count": len(gone), "operation_ids": gone}])[-LEFT_KEEP:]
                 docs[good] = doc
                 docs.pop(heldname, None)
+                if asked is not None and res.points is not None:
+                    docs[pointsname] = {"source_id": sid, "read_at": ctx.read_at, "source_updated": res.source_updated,
+                                        "version": mod.VERSION, "points": dict(sorted(res.points.items()))}
+                else:
+                    docs.pop(pointsname, None)      # points belong to the accepted read they were written with
                 entry.pop("set_aside", None)
                 outcome = ("accepted_after_hold" if held and abs(len(records) - held["count"])
                            <= ACCEPT_SHARE * held["count"] else "accepted")

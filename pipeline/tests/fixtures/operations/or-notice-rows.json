@@ -1,0 +1,128 @@
+[
+ {
+  "notice": "2026-09-03",
+  "ma": "99001",
+  "name": "EXAMPLE DAIRY LLC",
+  "city": "EXAMPLEVILLE",
+  "county": "MARION",
+  "zip": "97000",
+  "animal": "Dairy cattle and milk production"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "990002",
+  "name": "SAMPLE, JANE & JOHN",
+  "city": "SAMPLE CITY",
+  "county": "LINN",
+  "zip": "97001",
+  "animal": "Cattle Feedlots, Fattening Cattle"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "9900003",
+  "name": "EXAMPLE POULTRY, INC.",
+  "city": "EXAMPLE FALLS",
+  "county": "POLK",
+  "zip": "97002",
+  "animal": "Broiler chicken production"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99004",
+  "name": "EXAMPLE FUR FARM",
+  "city": null,
+  "county": "UMATILLA",
+  "zip": null,
+  "animal": "Fur-Bearing Animal and Rabbit Production"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99005",
+  "name": "EXAMPLE HOG FARM",
+  "city": "EXAMPLE BEND",
+  "county": "LANE",
+  "zip": "97003",
+  "animal": "Hog and Pig Farming "
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99006",
+  "name": "EXAMPLE MIXED FARM (was Example MA#990006)",
+  "city": "EXAMPLE CREEK",
+  "county": "LANE",
+  "zip": "97004",
+  "animal": "Hog and Pig Farming / Fur-Bearing Rabbits"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99007",
+  "name": "EXAMPLE FARM 503-555-0101",
+  "city": "EXAMPLE GROVE",
+  "county": "YAMHILL",
+  "zip": "97005",
+  "animal": "Dairy cattle and milk production"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "1234",
+  "name": "EXAMPLE SHORT NUMBER FARM",
+  "city": "EXAMPLE PORT",
+  "county": "COOS",
+  "zip": "97006",
+  "animal": "Dairy cattle and milk production"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99009",
+  "name": "EXAMPLE REPEAT RANCH",
+  "city": "EXAMPLE VALE",
+  "county": "MALHEUR",
+  "zip": "97007",
+  "animal": "Cattle Feedlots, Fattening Cattle"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99010",
+  "name": "EXAMPLE SPLIT RANCH",
+  "city": "EXAMPLE FORKS",
+  "county": "BAKER",
+  "zip": "97008",
+  "animal": "Cattle Feedlots, Fattening Cattle"
+ },
+ {
+  "notice": "2026-09-03",
+  "ma": "99011",
+  "name": "EXAMPLE NOWHERE DAIRY",
+  "city": "Unknown",
+  "county": "TILLAMOOK",
+  "zip": "97009",
+  "animal": "Dairy cattle and milk production"
+ },
+ {
+  "notice": "2026-10-20",
+  "ma": "99009",
+  "name": "EXAMPLE REPEAT RANCH",
+  "city": "EXAMPLE VALE",
+  "county": "MALHEUR",
+  "zip": "97007",
+  "animal": "Cattle Feedlots, Fattening Cattle"
+ },
+ {
+  "notice": "2026-10-20",
+  "ma": "99010",
+  "name": "EXAMPLE SPLIT RANCH",
+  "city": "EXAMPLE FORKS",
+  "county": "UNION",
+  "zip": "97008",
+  "animal": "Cattle Feedlots, Fattening Cattle"
+ },
+ {
+  "notice": "2026-10-20",
+  "ma": "99012",
+  "name": "EXAMPLE BEEF RANCH",
+  "city": "EXAMPLE HILLS",
+  "county": "GRANT",
+  "zip": "97010",
+  "animal": "Beef Cattle Ranching and Farming"
+ }
+]

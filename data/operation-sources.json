@@ -33,13 +33,13 @@
   },
   {
    "state": "AZ",
-   "sources": [],
-   "status": "list_with_points",
+   "sources": ["az-deq-afo"],
+   "status": "read",
    "barrier": "bot_wall",
    "barrier_text": "The Arizona Department of Environmental Quality's page on concentrated animal feeding operations returned a bot check (checked Dec. 22, 2026).",
-   "status_text": "The Arizona Department of Environmental Quality's map layer of permits marks nine places as commercial animal feeding operations and three as dairies (checked Dec. 22, 2026). Our map does not show it.",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "CA",
@@ -499,13 +499,13 @@
   },
   {
    "state": "VT",
-   "sources": [],
-   "status": "names_only",
+   "sources": ["vt-aafm-lfo-mfo"],
+   "status": "read",
    "barrier": null,
    "barrier_text": null,
-   "status_text": "The Vermont Agency of Agriculture, Food and Markets' lists of large and medium farm operations, dated March 3, 2025, and Sept. 16, 2024, give names and towns (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-23"
   },
   {
    "state": "WA",

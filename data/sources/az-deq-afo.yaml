@@ -1,0 +1,61 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "az-deq-afo"
+name: "Arizona DEQ permitted places typed as commercial animal feeding operations or dairies"
+url: "https://services.arcgis.com/SzoH1oFM2apCSkx3/arcgis/rest/services/Permits/FeatureServer/0"
+homepage: "https://services.arcgis.com/SzoH1oFM2apCSkx3/arcgis/rest/services/Permits/FeatureServer"
+kind: "arcgis"
+level: "state"
+description: "The Arizona Department of Environmental Quality publishes a map layer of the places that hold its air, water and waste permits, each with a place type. Some places are typed as commercial animal feeding operations or dairies. Each row is one permit with the place's name, address, city, county, map point and type, and the permit's category, program, status and dates. The layer gives no animal types or counts and no permit numbers. It does not record releases."
+note: "The department types these places as commercial animal feeding operations or dairies; the layer lists their permits of every program, among them air, drinking water, groundwater and stormwater."
+# Read by pipeline/operations/az_deq_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
+#   site reads it yet. The rows read are those whose PLACE_TYPE is "CAFO - COMMERCIAL ANIMAL FEEDING OPERATION" or
+#   "DAIRY". The layer's editing information gives its data date (the change probe).
+# What the agency says (read 2026-12-23): the service and its item are titled "Air/Waste/Water Permits", with the
+#   description "The dataset consists of permitted locations for ten environmental programs and is regenerated
+#   daily." The layer's description is blank; the field aliases repeat the column names; no field has a domain. The
+#   department's pages on feeding operations (azdeq.gov) answer a bot check and are not read.
+# Measured 2026-12-23: the layer's count for the two place types 16 (of 33,378 rows): 13 rows at 9 places typed
+#   CAFO and 3 rows at 3 places typed DAIRY; 12 operations, each with a point inside the state's box, each in force;
+#   8 with an address. A run is 3 requests and about 39 KB.
+# One record a place (PLACE_ID, the department's place id); each of its rows is one of its permits. Rows of one place
+#   are one operation when they agree on name, address, city, county, point and place type; a place whose rows differ
+#   is not published, counted and named in the log by id.
+# Status table (PERMIT_STATUS, every word the whole layer held on 2026-12-23): ISSUED -> in force; PENDING -> not in
+#   force; any other word stops the read. A place is in force when any of its permits is ISSUED, and not in force
+#   when every one is PENDING; each permit keeps its own word. The layer keeps ISSUED on a permit whose expiration
+#   date has passed (one CAFO row on 2026-12-23): the status is the layer's column, never computed from a date. The
+#   layer holds pending permits, so it is not a list of current permits alone (lists_only_current is not declared).
+#   STAT_CODE repeats the word as one letter and is not kept.
+# Permits: the licences of every program at the place: LTF_CATEGORY (such as "Composting Registration") as the kind,
+#   ENV_PROGRAM as the type, PERMIT_STATUS as the status, ISSUE_DT and EXPIRE_DT as "Issue date" and "Expiration
+#   date" (epoch milliseconds, written YYYY-MM-DD). The layer gives no permit number and no federal permit number
+#   (LTF_ID, kept in link_ids as adeq_ltf_ids, is the id of a licensing time frame).
+# Name: NAME, the layer's one name column; the dataset is of permitted locations, so it is the place's name.
+# Address: ADDRESS, kept as the place's location: the dataset is of permitted locations and the address is a column
+#   of the place with its id, name and point. Town: CITY. County: COUNTY. The ZIP code is not kept (the record has
+#   no field for it).
+# Point: LATITUDE and LONGITUDE as given; the layer does not say what the point marks (point basis not stated).
+# Type: PLACE_TYPE as written, the layer's one word for the place's type. No class is given: the layer has no class
+#   column (PLACE_CODE is a short form of the same type).
+# Animals: none in the layer. Family: not stated (neither place type names an animal).
+# Left out of every record: ZIP_CODE, MYDEQ (a Y/N code the layer does not define), PLACE_CODE (a short form of the
+#   place type), LTF_PROGRAM, APP_STATUS (the application's outcome), STAT_CODE, GENERATED (the date the rows were
+#   built), OBJECTID and the geometry. The layer carries no owner, contact, mailing address, telephone number or
+#   e-mail address.
+# Record link: none; the layer links to no page per place. The place id is kept in link_ids (adeq_place_id).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Arizona Department of Environmental Quality"
+# listed_as: the agency's own term for an entry of the list: the service's description, "The dataset consists of
+#   permitted locations for ten environmental programs".
+listed_as: "permitted location"
+enabled: true
+role: "permits"
+event_types: []
+states: ["AZ"]
+access: ["arcgis", "api"]
+access_detail: "Public ArcGIS Online feature layer, no login; 2,000 rows a request."
+machine_readable: true
+legal_basis: null
+checked: "2026-12-23"
