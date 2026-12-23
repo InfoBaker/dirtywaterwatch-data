@@ -107,7 +107,7 @@ def test_every_row_has_its_keys_and_values(row):
 
 # registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
 # changes over to them
-READ_NOT_SHOWN = {"OR": ["or-oda-cafo"], "WI": ["wi-dnr-cafo"]}
+READ_NOT_SHOWN = {}
 
 
 def test_read_rows_name_the_readers_and_their_registry_files():
@@ -147,8 +147,7 @@ def test_epas_file_is_named_exactly_where_no_list_of_the_states_own_is_read_and_
     for r in ROWS:
         if EPA in r["sources"]:
             assert r["sources"] == [EPA], r["state"]
-    assert named == {"AR", "CO", "CT", "GA", "ID", "KS", "MA", "NV", "NH", "OK", "OR", "PA", "SD", "TN", "UT", "VA",
-                     "WI", "WY"}
+    assert named == {"CO", "CT", "GA", "ID", "KS", "NV", "NH", "OK", "PA", "SD", "TN", "UT", "VA", "WY"}
 
 
 def test_the_barriers_recorded_are_the_bot_checks_and_sign_ins_met():
@@ -162,13 +161,10 @@ def test_the_four_states_say_what_the_search_found():
         "blocked", "Alabama's Department of Environmental Management offers its feeding operation registrations "
                    "behind a bot check, and its map server refused connections (checked Dec. 22, 2026).")
     assert (rows["AR"]["status"], rows["AR"]["status_text"], rows["AR"]["barrier_text"]) == (
-        "epa_only", "Arkansas' state permit database lists liquid animal waste permits for 1,109 farms, almost all "
-                    "voided, transferred, not issued or withdrawn; we read EPA's permit file for Arkansas (checked "
-                    "Dec. 22, 2026).", None)
-    assert (rows["OR"]["status"], rows["OR"]["status_text"]) == (
-        "epa_only", "The Oregon Department of Agriculture's permit renewal notice list of Sept. 3, 2026, gives "
-                    "operations' names, cities, counties and animal types; we read EPA's permit file for Oregon "
-                    "(checked Dec. 22, 2026).")
+        "list_none_in_force", "Arkansas' state permit database lists liquid animal waste permits for 1,109 farms, "
+                              "almost all voided, transferred, not issued or withdrawn (checked Dec. 22, 2026).", None)
+    assert (rows["OR"]["status"], rows["OR"]["status_text"], rows["OR"]["sources"]) == ("read", None, ["or-oda-cafo"])
+    assert (rows["WI"]["status"], rows["WI"]["status_text"], rows["WI"]["sources"]) == ("read", None, ["wi-dnr-cafo"])
     assert rows["KS"]["barrier_text"] == ("Kansas' livestock waste management pages returned a bot check, and its "
                                           "permit system opened on a sign-in page (checked Dec. 22, 2026).")
 
@@ -201,7 +197,8 @@ def test_the_rows_searched_again_on_dec_22_say_what_was_found():
     rows = {r["state"]: r for r in ROWS}
     want = {
         "CO": ("epa_only", epa_only_sentence("CO")),
-        "MA": ("epa_only", epa_only_sentence("MA")),
+        "MA": ("none_found", "We found no public statewide list of animal feeding operations for Massachusetts "
+               "(searched Dec. 22, 2026)."),
         "GA": ("epa_only", "Georgia's 2022 general permit for animal feeding operations lists 10 covered facilities by "
                "name and permit number; we read EPA's permit file for Georgia (checked Dec. 22, 2026)."),
         "SD": ("epa_only", "South Dakota's Department of Agriculture and Natural Resources posts a map that counts 441 "
@@ -258,12 +255,11 @@ def test_coverage_json_states_get_farm_operations_beside_farm_law(tmp_path):
     assert "farm_operations" not in out["states"]["MT"]
 
 
-def test_the_six_states_whose_own_list_is_not_shown_say_what_it_gives_and_that_epas_file_is_read():
-    """Idaho, Utah, Oklahoma, Oregon, Pennsylvania and Wisconsin: EPA's permit file is the list shown for each; each
-    sentence keeps what was found of the state's own list on the dated check, then says EPA's file is read.
-    (Pennsylvania's reader is built; its report server did not answer on Dec. 23, 2026, so it is not registered.
-    Oregon's and Wisconsin's readers are registered and read each week; their rows keep EPA's file until the
-    change-over.)"""
+def test_the_four_states_whose_own_list_is_not_shown_say_what_it_gives_and_that_epas_file_is_read():
+    """Idaho, Utah, Oklahoma and Pennsylvania: EPA's permit file is the list shown for each; each sentence keeps
+    what was found of the state's own list on the dated check, then says EPA's file is read. (Pennsylvania's reader
+    is built; its report server did not answer on Dec. 23, 2026, so it is not registered. Oregon's and Wisconsin's
+    rows name their own lists since those were read on the weekly run.)"""
     rows = {r["state"]: r for r in ROWS}
     want = {
         "ID": "The Idaho Department of Environmental Quality's feedlot and dairy map layers carry Idaho State "
@@ -274,14 +270,9 @@ def test_the_six_states_whose_own_list_is_not_shown_say_what_it_gives_and_that_e
         "OK": "The Oklahoma Department of Agriculture, Food and Forestry's list of discharge-permitted feeding "
               "operations gives permit numbers, names and counties; we read EPA's permit file for Oklahoma (checked "
               "Dec. 22, 2026).",
-        "OR": "The Oregon Department of Agriculture's permit renewal notice list of Sept. 3, 2026, gives operations' "
-              "names, cities, counties and animal types; we read EPA's permit file for Oregon (checked Dec. 22, 2026).",
         "PA": "Pennsylvania's Department of Environmental Protection reports the names, permits, addresses and animal "
               "types of concentrated animal feeding operations; we read EPA's permit file for Pennsylvania (checked "
               "Dec. 22, 2026).",
-        "WI": "The Wisconsin Department of Natural Resources' search of its feeding operation permits gives permittees, "
-              "permit numbers, animal types and counties; we read EPA's permit file for Wisconsin (checked Dec. 22, "
-              "2026).",
     }
     for st, text in want.items():
         assert (rows[st]["status"], rows[st]["sources"], rows[st]["status_text"]) == ("epa_only", [EPA], text), st
@@ -294,4 +285,4 @@ def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
     counts = {}
     for r in ROWS:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    assert counts == {"read": 25, "epa_only": 18, "none_found": 8, "blocked": 1}
+    assert counts == {"read": 27, "epa_only": 14, "none_found": 9, "blocked": 1, "list_none_in_force": 1}

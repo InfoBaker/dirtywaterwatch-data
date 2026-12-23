@@ -73,7 +73,7 @@ listed_as: "concentrated animal feeding operation"
 enabled: true
 role: "permits"
 event_types: []
-states: ["AR", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MA", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
+states: ["CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
 access: ["csv"]
 access_detail: "Public ZIP archive of CSV files on EPA's ECHO download page, no login; read by HTTP range requests."
 machine_readable: true
