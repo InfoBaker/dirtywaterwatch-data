@@ -190,7 +190,7 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["OH"]["read_by_site"] == ["oh-epa-spills-manure"]
     assert LAW["MN"]["read_by_site"] == ["mn-mpca-incidents-farm"]
     assert LAW["MN"]["published"] == "dated_rows"
-    assert LAW["NC"]["read_by_site"] == ["nc-deq-press-releases-animal-waste"]
+    assert LAW["NC"]["read_by_site"] == ["nc-deq-press-releases-animal-waste", "nc-deq-afo-complaints-violations"]
     assert LAW["VA"]["read_by_site"] == ["va-deq-prep-manure"]
     assert LAW["IN"]["read_by_site"] == ["in-idem-spills-farm"]
     assert LAW["IN"]["published"] == "dated_rows"

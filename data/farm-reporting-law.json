@@ -375,7 +375,8 @@
     "barrier": "not_posted",
     "barrier_text": "A copy of a report can be requested through a public records request.",
     "read_by_site": [
-      "nc-deq-press-releases-animal-waste"
+      "nc-deq-press-releases-animal-waste",
+      "nc-deq-afo-complaints-violations"
     ],
     "checked": "2026-12-22",
     "sources": [

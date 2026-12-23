@@ -46,7 +46,10 @@
 #                  `--backfill` once for the 2020 - March 2026 archive layer) and nc_deq_press_releases (DEQ's press
 #                  releases about animal waste releases from farms: farm waste releases, one record per event; list
 #                  pages 0 and 1 each run and up to five release pages, the known releases since 2020 read once; state
-#                  data/build/nc-deq-press-releases-animal-waste-state.json)
+#                  data/build/nc-deq-press-releases-animal-waste-state.json) and nc_deq_afo_complaints (DEQ's quarterly
+#                  lists of complaints about animal feeding operations with a violation determined: farm waste
+#                  complaints; the page and a conditional request per list once a day, a list read when it changes;
+#                  event nc-deq-afo-complaints-violations; state data/build/nc-deq-afo-complaints-violations-state.json)
 #                  Generic feeds (docs/generic-ingesters.md): every data/sources/<id>.yaml whose fetch block says
 #                  live: true runs as `python -m ingest.generic <id>`, sorted by id (a block's `after` first; a live
 #                  block whose module is still a feed is refused; --list problems print "!!"), after every module and before
