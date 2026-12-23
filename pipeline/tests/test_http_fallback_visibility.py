@@ -750,3 +750,57 @@ def test_two_threads_with_the_broker_failing_print_a_host_once(tiers, monkeypatc
     for thread in threads:
         thread.join(10)
     assert lines(capsys) == [LINE + 'plain 403; ended unread']
+
+
+# ------------------------------------------------------------------ a stall before the request is sent
+# Refresh 51370710637: cts.gaepd.org gave the runner no connection, and its data-centre proxy did not answer the CONNECT
+# request within the reader's connect timeout. urllib3 called that a read timeout, so the tries ended there on every
+# request and the ISP tier was never tried. The stalls below are real ones from local servers on 127.0.0.1.
+
+from test_http_fallback_boundary import stalled, tls_pair  # noqa: E402,F401 (fixture)
+
+
+def test_a_proxy_that_never_answers_the_connect_request_tries_the_tier_then_the_next(tiers, tls_pair):
+    h, state = tiers
+    stall = [stalled('proxy never answers the CONNECT request', tls_pair)[0] for _ in range(3)]
+    first = getter(requests.ConnectTimeout(), *stall, response(body=b'read'))
+    assert common.http_get(URL, get=first, source_id='ga-test').content == b'read'
+    assert routes(first) == ['direct', '18888', '18890', '18891', '18889']
+    assert h.take_route('ga-test') == 'proxy-isp'
+    assert state.unreachable('agency.example.gov') == {'proxy-datacenter': [0, 1, 2]}
+    later = getter(requests.ConnectTimeout(), response(body=b'read'))
+    assert common.http_get(URL, get=later).content == b'read'
+    assert routes(later) == ['direct', '18889']        # the stalled proxies are not tried again in the run
+
+
+def test_a_handshake_stalled_through_the_tunnel_tries_another_proxy_of_the_tier(tiers, tls_pair):
+    h, state = tiers
+    get = getter(requests.ConnectTimeout(), stalled('TLS handshake unanswered through the tunnel', tls_pair)[0],
+                 response(body=b'read'))
+    assert common.http_get(URL, get=get).content == b'read'
+    assert routes(get) == ['direct', '18888', '18890']
+
+
+@pytest.mark.parametrize('phase', ['request unanswered through the tunnel', 'http request unanswered through a proxy'])
+def test_a_proxied_request_left_unanswered_after_it_was_sent_ends_the_tries(tiers, tls_pair, phase):
+    h, state = tiers
+    get = getter(requests.ConnectTimeout(), stalled(phase, tls_pair)[0], response(body=b'read'))
+    with pytest.raises(h.ProxyFetchError, match='timeout at agency.example.gov'):
+        common.http_get(URL, get=get)
+    assert routes(get) == ['direct', '18888']
+    assert state.unreachable('agency.example.gov') == {}
+    with pytest.raises(h.ProxyFetchError):          # nothing remembered: the next request tries the proxy again
+        common.http_get(URL, get=getter(requests.ConnectTimeout(), stalled(phase, tls_pair)[0]))
+
+
+@pytest.mark.parametrize('phase,falls_back', [('TLS handshake unanswered', True), ('https request unanswered', False)])
+def test_a_direct_handshake_that_stalls_goes_to_the_proxies_and_an_unanswered_request_does_not(
+        tiers, tls_pair, phase, falls_back):
+    get = getter(stalled(phase, tls_pair)[0], response(body=b'read'))
+    if falls_back:
+        assert common.http_get(URL, get=get).content == b'read'
+        assert routes(get) == ['direct', '18888']
+    else:
+        with pytest.raises(requests.ReadTimeout):
+            common.http_get(URL, get=get)
+        assert routes(get) == ['direct']
