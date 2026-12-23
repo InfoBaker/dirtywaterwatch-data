@@ -4,14 +4,14 @@ url: "https://dep.gateway.ky.gov/eSearch.WebApi/api/IssuedApprovals/Search"
 homepage: "https://dep.gateway.ky.gov/eSearch/Approvals/Issued"
 kind: "api"
 level: "state"
-description: "The Kentucky Energy and Environment Cabinet's Department for Environmental Protection lists the approvals it has issued. For animal feeding operations these are Kentucky No Discharge Operational Permit agriculture approvals, new, renewed or modified, and agriculture construction approvals. Each entry gives the operation's name, its cabinet id, its municipality and county, the type of approval, the date issued and the approval's latest milestone, such as Approval Issued, Terminated or Authorization Inactivated, with its date. The list gives no map point, street address, animal count or end date. It does not record releases."
+description: "The Kentucky Energy and Environment Cabinet's Department for Environmental Protection lists the approvals it has issued. For animal feeding operations these are Kentucky No Discharge Operational Permit agriculture approvals, new, renewed or modified, and agriculture construction approvals. Each entry gives the operation's name, its cabinet id, its municipality and county, the type of approval, the date issued and the approval's latest milestone, such as Approval Issued, Terminated or Authorization Inactivated, with its date. The list gives no street address, animal count or end date. It does not record releases. The point shown is the location the department's Agency Interests map layer gives for the same cabinet id, used only where it lies in the county the list names; the layer does not say what the point marks."
 # Read by pipeline/operations/ky_eec_kndop.py in the weekly operations run, not by the hourly refresh; nothing on the
 #   site reads it yet. One POST of the search for each approval type (KNDOP Agriculture New, KNDOP Agriculture Renewal,
 #   KNDOP Agriculture Mod, Agriculture Construction), every other field null; each answer is the whole list for that
 #   type. The service gives no data date and no count of its own, so it is read whole each week and the count is the
-#   answers' own rows.
-# Measured 2026-12-22: 374 + 1,626 + 6 + 306 = 2,312 approvals for 1,158 operations (Agency Interest Id). None has a
-#   point: each is listed, not mapped. A run is 4 requests and about 0.9 MB.
+#   answers' own rows. Then two POSTs of the cabinet's map layer below, for the points.
+# Measured 2026-12-22: 374 + 1,626 + 6 + 306 = 2,312 approvals for 1,158 operations (Agency Interest Id). A run is 6
+#   requests and about 1 MB (2026-12-23).
 # Column names: the Issued Approvals page's own (its script js/Approvals/IssuedApprovals.js, read 2026-12-22):
 #   Agency Interest Id, Agency Interest Name, Municipality, County, Program, Activity Type, Issued Date, Milestone,
 #   Milestone Date.
@@ -29,7 +29,24 @@ description: "The Kentucky Energy and Environment Cabinet's Department for Envir
 # Not declared a list of current approvals (lists_only_current): it holds terminated and inactivated approvals.
 # Name: the list's one name column, which the cabinet heads "Agency Interest Name".
 # Town: the column "Municipality". The list gives no street address, so none is kept.
-# Point: none. No point is taken from another source and none is made.
+# Point: the list gives none. The point is the one the cabinet's own map service gives the same id: the Department
+#   for Environmental Protection's "Agency Interests" layer,
+#   https://watermaps.ky.gov/arcgis/rest/services/WebMapServices/Agency_Interests/MapServer/0 (read 2026-12-23), whose
+#   description reads: "Location of active agency interests in Tempo with a lat/long.  Active means no agency
+#   interest end date." (Tempo is the cabinet's permit system.) Its MASTER_AI_ID is the list's Agency Interest Id.
+#   The reader asks the layer for the list's ids (lists of at most 900 joined by OR), first for the layer's own count
+#   and then for the rows, and requests and keeps only MASTER_AI_ID, LATITUDE, LONGITUDE and COUNTY (the layer also
+#   carries names and addresses, never requested); rows that differ from the count fail the read. An id with one row,
+#   or rows that agree, takes its LATITUDE and LONGITUDE; an id with no row, or rows that disagree, gets none; a pair
+#   that is null, zero or out of range is no point. The point is kept only inside the county the list names or
+#   within 500 m of its outline (U.S. Census outlines, data/reference/ky-counties.json; the same rule as EPA's points
+#   for other lists, pipeline/operations/counties.py). The layer calls the pair the "location" of the agency interest
+#   and does not say what it marks (a building, an entrance, an address match), so the point basis is not stated;
+#   the layer has no method field. None is made.
+#   Measured 2026-12-23 (count query and whole read): the layer holds 1,158 rows for the list's 1,158 ids, one an id;
+#   1,154 points kept, 4 left out by the county rule (each within about 1.3 km of the named county), none without a
+#   row, none with rows that disagree, none that is no coordinate; the layer's COUNTY agrees with the list's county
+#   for every id. 955 records would be drawn (a point and an approval in force).
 # Animals: none in the list. Family: not stated.
 # Approvals: each is kept with its Activity Type, Milestone, Issued Date and Milestone Date (written YYYY-MM-DD); the
 #   list has no permit number column.

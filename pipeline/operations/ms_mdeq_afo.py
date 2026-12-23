@@ -9,7 +9,15 @@ Source (registry ms-mdeq-afo; public, no sign-in, no token, no bot check met on 
   fields (__VIEWSTATE, __VIEWSTATEGENERATOR, __EVENTVALIDATION), every other field blank or "all", sorted by permit
   number. Each answer is one table (uxGrid) with the number of results the page states above it (uxCount), no paging.
 
-A run: the form (one GET), then one POST a permit type (4 requests; about 1.3 MB on 2026-12-22). The POSTs go through
+POINTS, the department's own map service of enSITE facilities: the hosted layer "Current_ENSITE_Facilities"
+  (POINT_LAYER), whose fields latitude and longitude give a pair for an agency interest; the layer's description is
+  its name alone and it says nothing of what the pair marks (read 2026-12-23). Its master_ai_id is the list's AI ID.
+  After the list is read, the layer is asked for the records' ids (operations/agency_points.py: lists of at most 900
+  ids joined by OR, one POST for the layer's own count and one for the rows, only master_ai_id, latitude, longitude
+  and county_desc asked for and kept; the layer also holds addresses and staff contacts, never asked for).
+
+A run: the form (one GET), then one POST a permit type, then two POSTs of the layer (6 requests; about 1.3 MB on
+2026-12-22). The POSTs go through
 the pipeline's shared transport like every GET (common.http_get): a POST is sent once, directly, and never retried
 through a proxy (http_fallback retries a GET only). The source gives no data date, so it is read whole each run.
 
@@ -38,10 +46,16 @@ Record (operations/schema.py)
   town        "City" as written: on the six operation pages read 2026-12-22 it was the city of the physical
               address in each case (and differed from the mailing city on three). The list gives no street address.
   county      "County" as written.
-  point       none: the list and the operation's page give no coordinates (point_basis none in the saved read). No
-              point is joined or made here; the source file says points_from_epa: true, so EPA's permit file reader
-              keeps EPA's facility point for the records' federal permit numbers and the export gives it to a record
-              (export/operations.py, point_basis epa_facility).
+  point       the list and the operation's page give no coordinates; the point is the layer's latitude and longitude
+              for the id (agency_points.give_points): kept only for an id with one row (or rows that agree), a pair
+              that is a coordinate, and a point inside the county the list names or within 500 m of its outline
+              (data/reference/ms-counties.json, operations/counties.py); else no point (point_basis none), counted.
+              point_basis not_stated: the layer does not say what its latitude and longitude mark. It gives no method
+              field: point_method_as_written null; point_words null. None is made here.
+              EPA's point comes second: the source file still says points_from_epa: true, so EPA's permit file reader
+              keeps EPA's facility point for the records' federal permit numbers, and the export gives it only to a
+              record with no point of its own (export/operations.py, point_basis epa_facility): a record the layer
+              gave a point keeps the layer's.
   permits     one entry a coverage: "Permit #" as the number (the placeholder "NOT AVAILABLE" is no number,
               counted), "Permit Type" as kind_as_written ("General Permit - CAFO", "General Permit - Poultry AFO",
               "General Permit - Dry Litter Poultry AFO").
@@ -73,14 +87,19 @@ from html.parser import HTMLParser
 
 import requests
 
+from operations.agency_points import NO_POINT, Layer, with_points
 from operations.base import (CONTACT_NOTE, ReadError, ReadResult, UnknownWord, blank_contact_groups, fetch)
 from operations.schema import as_written, operation
 
 SOURCE_ID = "ms-mdeq-afo"
 STATE = "MS"
-VERSION = 2
+VERSION = 3                 # 3: the point from the department's Current_ENSITE_Facilities layer (POINT_LAYER)
 PAGE = "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
 AI_URL = "https://opcgis.deq.state.ms.us/ensearchonline/ai_info.aspx?ai={}"
+POINT_LAYER = Layer(url="https://mgis19.mdeq.ms.gov/arcgis/rest/services/Hosted/Current_ENSITE_Data/FeatureServer/0",
+                    id_field="master_ai_id", lat_field="latitude", lon_field="longitude", county_field="county_desc",
+                    id_kind="number")
+POINT_BASIS = "not_stated"      # the layer does not say what its latitude and longitude mark
 TYPES = ("General Permit - CAFO", "General Permit - Poultry AFO", "General Permit - Dry Litter Poultry AFO")
 FAMILY = {"General Permit - CAFO": None, "General Permit - Poultry AFO": "poultry",
           "General Permit - Dry Litter Poultry AFO": "poultry"}
@@ -275,7 +294,7 @@ def build(rows: list[dict], read_at: str) -> tuple[list[dict], dict, dict, list]
     no_number = sum(1 for rs in kept.values() for r in rs if as_written(r["Permit #"]) and not value(r["Permit #"]))
     notes = {CONTACT_NOTE: blanked,
              "operations with two or more coverages": sum(1 for rs in kept.values() if len(rs) > 1),
-             "operations without a point": len(out),
+             NO_POINT: len(out),
              "coverages whose permit number is a placeholder": no_number}
     return out, dropped, {k: n for k, n in notes.items() if n}, withheld
 
@@ -302,5 +321,6 @@ def read(ctx, probed: dict) -> ReadResult:
         rows += got
         stated += n
     records, dropped, notes, withheld = build(rows, ctx.read_at)
+    records, notes = with_points(ctx, POINT_LAYER, POINT_BASIS, records, notes)
     return ReadResult(records=records, stated_count=stated, rows_read=len(rows), dropped=dropped, notes=notes,
                       withheld=withheld)
