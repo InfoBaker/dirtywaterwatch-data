@@ -1,0 +1,42 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [complainant_allegation, actions, case.review_comments, location]}
+id: "ga-epd-cts-animal-operations"
+name: "Georgia Environmental Protection Division Complaint Tracking System: complaints about confined animal operations"
+url: "https://cts.gaepd.org/Search?Concern=8f8d8185-b08d-43b7-ba3f-a27d67684745"
+homepage: "https://epd.georgia.gov/rules-laws-enforcement/complaint-tracking-system"
+kind: "html"
+level: "state"
+# Read by ingest/ga_epd_cts_animal_operations.py: EPD's Complaint Tracking System (cts.gaepd.org), the search for the
+#   concern "Water Quality Confined Animal Operations" (by its id) one year at a time, "Total: N" checked against the
+#   rows read (25 a page, every page read), and the public copy of each complaint (/Complaint/<id>) once, again only
+#   when its list row changes or while the list shows it open. Every complaint under the concern is kept.
+# What is read and what is not: the list's ID, date received, status, source and place, staff and concerns; each
+#   complaint's received and closed times, the Nature of Complaint (the complainant's allegation, kept in raw as
+#   written), the concerns, the location, city and county, the source's name, its permit (Facility ID Number) where
+#   entered, its contact, EPD's dated Actions entries and the attachments' names. The attachments themselves (trip
+#   reports, photographs) are not read.
+# EPD's own words on its scope (https://epd.georgia.gov/rules-laws-enforcement/complaint-tracking-system): the system
+#   holds complaints "received by EPD from third parties after January 1, 1998, for which EPD's investigation of the
+#   complaint has concluded". A complaint appears only after EPD closes it (2026: 0 to 77 days after receipt), so a
+#   year's count grows for months; the operator's own reports are not in it.
+# Measured 2026-12-23 (each year's own Total): 2000 to 2006 none, 2007 6, 2008 16, 2009 10, 2010 13, 2011 10, 2012 12,
+#   2013 8, 2014 15, 2015 10, 2016 13, 2017 5, 2018 9, 2019 9, 2020 18, 2021 12, 2022 8, 2023 16, 2024 9, 2025 9, 2026 7
+#   (215; the search from 1998 gives the same 215). Every record is a complaint
+#   (listed, never coloured), except where EPD's own Actions entries say the waste reached a water, by the shared
+#   clause rules on those entries only: none of the 41 of 2023 to 2026 nor of the older pages read on 2026-12-23. No point, no quantity, no time of a release;
+#   reported_at is Complaint Received on Georgia's clock; the closure is never an end.
+# Cost: a run with no saved state reads every year's list from 2000 (27 requests, about 1.1 MB) and then every
+#   complaint's page, newest first, one request at a time a second apart (215 pages, about 9 MB): 242 requests and
+#   about eight minutes, inside the run's 25-minute limit (what is left at the limit is read at the next run). A later
+#   run: 2 list requests (the current year and the year before) and the pages of new or changed complaints.
+cadence: "each run: the complaints of the current year and the year before (two requests), and each new or changed complaint once"
+license: "none stated (public records)"
+attribution: "Georgia Environmental Protection Division, Complaint Tracking System"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["GA"]
+access: ["html"]
+access_detail: "The Georgia Environmental Protection Division posts the complaints it receives from third parties in its Complaint Tracking System, with no sign-in. The division says the system holds complaints \"received by EPD from third parties after January 1, 1998, for which EPD's investigation of the complaint has concluded,\" so a complaint appears after the division closes it. Each complaint gives the time the division received it, the complainant's account, the place, the operation named and the division's dated actions. We list each complaint the division files under its concern for confined animal operations as a farm waste complaint. Where the division's own actions say the waste reached a water, we list the record as the division's finding and quote its words. The complaints give no point, no quantity and no time of a release."
+machine_readable: false
+legal_basis: "General NPDES Permit GAG930000 Part II.B (a permit holder reports a discharge to state waters to its EPD compliance office); the complaint system is the division's own publication"
+checked: "2026-12-23"

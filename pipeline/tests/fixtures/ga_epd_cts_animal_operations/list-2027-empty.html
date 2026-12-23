@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Complaint Tracking System</title></head><body>
+<main id="main-content" role="main" class="flex-grow-1">
+    <div class="container">
+        
+
+        
+<div class="row">
+    <div class="col-lg-9">
+        <div class="callout callout-info">
+            The Complaint Tracking System Public Inquiry Portal includes information for all complaints received by
+            the Georgia Environmental Protection Division (EPD) from third parties after January&nbsp;1,&nbsp;1998,
+            for which EPD’s investigation of the complaint has concluded.
+        </div>
+    </div>
+</div>
+
+<h1>Public Complaint Search</h1>
+
+<div class="row">
+    <div class="col-lg-9">
+        <p>Use this form to search and review publicly available complaint information.</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row">
+        <div class="p-3 rounded-3 bg-light-subtle border mt-3 mb-5 col-lg-9">
+            <h2 class="h3 mb-3">Find by Complaint ID</h2>
+            <form method="post" class="row row-cols-sm-auto align-items-center" role="search">
+                <div class="col-12">
+                    <label class="visually-hidden" for="FindId">Complaint ID <span class="text-danger-emphasis">*</span></label>
+                    <div class="input-group input-group-lg">
+                        <input class="form-control" type="search" placeholder="Complaint ID" aria-label="Search" data-val="true" data-val-required="Please enter a complaint ID." id="FindId" name="FindId" value="" />
+                        <button class="btn btn-primary" type="submit">View</button>
+                    </div>
+                </div>
+                <span class="text-danger-emphasis field-validation-valid" data-valmsg-for="FindId" data-valmsg-replace="true"></span>
+            <input name="__RequestVerificationToken" type="hidden" value="DUMMY-FORM-TOKEN" /></form>
+        </div>
+    </div>
+</div>
+
+<h2>Search by Complaint Details</h2>
+<div class="container">
+    <div class="row">
+        <div class="p-3 rounded-3 bg-light-subtle border col-lg-9">
+            <div class="text-body-secondary pb-2">
+                <em>All fields are optional.</em>
+            </div>
+            <form method="get" action="/Search#SearchResults">
+                <h3 class="h4">Date Complaint Received</h3>
+                <div class="mb-3">
+                    <div class="input-group">
+                        <div class="form-floating">
+                            <input name="DateFrom" class="form-control" type="date" id="Spec_DateFrom" value="2027-01-01" /><input name="__Invariant" type="hidden" value="Spec.DateFrom" />
+                            <label class="form-label" for="Spec_DateFrom">From</label>
+                        </div>
+                        <div class="form-floating">
+                            <input name="DateTo" class="form-control" type="date" id="Spec_DateTo" value="2027-12-31" /><input name="__Invariant" type="hidden" value="Spec.DateTo" />
+                            <label class="form-label" for="Spec_DateTo">Through</label>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="h4">Complaint Details</h3>
+                <div class="row">
+                    <div class="col-md mb-3">
+                        <div class="form-floating">
+                            <select name="Status" class="form-select" id="Spec_Status">
+                                <option value="">(any)</option>
+                            <option value="0">Closed</option>
+<option value="1">Open</option>
+</select>
+                            <label class="form-label" for="Spec_Status">Complaint Status</label>
+                        </div>
+                    </div>
+                    <div class="col-md mb-3">
+                        <div class="form-floating">
+                            <select name="Concern" class="form-select" id="Spec_Concern">
+                                <option value="">(any)</option>
+                            <option value="d8b82f1b-bec2-47f6-9224-2908d7d4943f">Agricultural Ground Water Use</option>
+<option value="83072c22-b7d7-4765-a4c5-1ef0d7848216">Agricultural Surface Water Use</option>
+<option value="800670b6-2ae3-49e0-afef-37156006bf1f">Air Quality Control</option>
+<option value="fccb238f-e786-4950-a342-3e207b2c7afd">Asbestos</option>
+<option value="81a03163-0548-482f-87ca-9535f5f15d89">Clean Fueled Fleets</option>
+<option value="d1237f4c-882c-4e9f-be9a-c0f1a6050bef">Comprehensive Solid Waste</option>
+<option value="aefbb64b-1c60-4a61-8a48-6c8cf3a76b7b">Diesel fuel spill</option>
+<option value="716c46a1-cbe6-47df-8ad6-08d9bf3f28b5">Drill</option>
+<option value="31f719c8-cb00-42d2-81d8-cf887bd87be2">Enhanced Inspection &amp; Maintenance</option>
+<option value="d08d9d8f-84e0-41d3-b0c1-4e37d25f5345">Environmental Policy</option>
+<option value="2c5c5ba1-2e29-48f2-af8c-1df72b72fb2b">Environmentally Sensitive Properties</option>
+<option value="8b19be63-4ae6-4c27-9351-160ef4cad68e">Erosion &amp; Sedimentation Control</option>
+<option value="93a0c3ec-038d-493b-a206-f828a6896d25">Gasoline fuel spill</option>
+<option value="ed10e31b-13ec-429e-a76f-508497fd3888">Grants</option>
+<option value="e27d181c-791d-4c80-93eb-e37debc6df54">Ground Water &amp; Surface Water Withdrawals</option>
+<option value="7e94996b-1137-4818-af91-4748e27cc749">Ground Water Use</option>
+<option value="cfa1733f-fc14-45d7-a05f-34db420fb531">Hazardous material spill</option>
+<option value="4872b214-1a83-41a3-b642-c786a7602f7e">Hazardous Site Response</option>
+<option value="8df5c46b-fcbe-4943-a62a-bbc00f36111a">Hazardous Waste Management</option>
+<option value="63a7bb9d-847e-4ea7-822a-8398595f76ff">Lead-based Paint</option>
+<option value="960a147f-b865-41ab-a1c1-077ba97583e5">Motor Vehicle Inspection &amp; Maintenance</option>
+<option value="ddb6d9c1-3cfb-4c86-f9c5-08d80d5d106d">No Release</option>
+<option value="ffe7319b-1f23-4ef1-ae3a-583396e0edaa">Nuclear Power incident</option>
+<option value="0e533799-5182-4105-99db-a3f9723a4f9e">Oil &amp; Gas Deep Drilling</option>
+<option value="8c22aace-5245-4494-9980-6181288b5e88">Oil spill</option>
+<option value="5411c904-a739-48cc-f9c6-08d80d5d106d">Other</option>
+<option value="71cfa085-8d88-428a-a2a7-1fd8b5f8b50c">Radioactive Materials - Allegation</option>
+<option value="1a7afde6-6c50-4ac6-990b-b7a5808bec88">Radioactive Materials - DOT Exemption</option>
+<option value="bedd12fa-50e5-48da-9064-a3f355256916">Radioactive Materials - Incident</option>
+<option value="c6cb71e6-92d0-4022-8d34-a75e6dd1a74e">Radioactive Waste Disposal</option>
+<option value="e4e525a9-80a4-4ca8-84c6-e187dc171f6d">Safe Dams</option>
+<option value="5f2cca74-8d08-475c-8b41-9c669aa525c4">Safe Drinking Water</option>
+<option value="57cdc533-25ac-48f6-a0bc-ac3e19cc0cef">Scrap Tire</option>
+<option value="1c6bb7d5-8bb7-4539-ac79-9f82f9067100">Sewage spill</option>
+<option value="1edb810f-e78e-4e07-947a-bfd5dc89eaa4">Sewerage Holding Tanks</option>
+<option value="38674e9a-799e-4d16-8110-4cbf06bd4721">Surface Mining</option>
+<option value="6a5edbbd-104c-4b4b-92c2-f320e25ef58a">Underground Gas Storage</option>
+<option value="7b15a940-a1ee-4c53-9798-45ae5b484ff8">Underground Storage Tanks</option>
+<option selected="selected" value="8f8d8185-b08d-43b7-ba3f-a27d67684745">Water Quality Confined Animal Operations</option>
+<option value="079aa671-06d2-458a-a4e8-90d878190d00">Water Quality Control</option>
+<option value="c7b791dd-bdbd-450c-9db5-28f2e70ebf9f">Water Quality Stormwater Construction</option>
+<option value="ab092031-184b-4768-be49-7b0b1ae7d8dc">Water Quality Stormwater Industrial</option>
+<option value="ef748d88-8140-4d27-856a-a1bb647e0010">Water Quality Stormwater Urban</option>
+</select>
+                            <label class="form-label" for="Spec_Concern">Type of Complaint</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md mb-3">
+                        <div class="form-floating">
+                            <input name="SourceName" class="form-control" aria-describedby="SourceNameHelpBlock" type="text" data-val="true" data-val-length="The field Source must be a string with a maximum length of 100." data-val-length-max="100" id="Spec_SourceName" maxlength="100" value="" />
+                            <label class="form-label" for="Spec_SourceName">Source</label>
+                        </div>
+                        <small id="SourceNameHelpBlock" class="form-text text-body-secondary d-block px-2">(The entity
+                            associated with the incident.)</small>
+                    </div>
+                    <div class="col-md mb-3">
+                        <div class="form-floating">
+                            <input name="Description" class="form-control" aria-describedby="DescriptionHelpBlock" type="text" data-val="true" data-val-length="The field Description of Complaint must be a string with a maximum length of 100." data-val-length-max="100" id="Spec_Description" maxlength="100" value="" />
+                            <label class="form-label" for="Spec_Description">Description of Complaint</label>
+                        </div>
+                        <small id="DescriptionHelpBlock" class="form-text text-body-secondary d-block px-2">(A word or
+                            phrase to search for.)</small>
+                    </div>
+                </div>
+
+                <h3 class="h4">Location</h3>
+                <div class="row">
+                    <div class="mb-3">
+                        <div class="form-floating">
+                            <select name="County" class="form-select" id="Spec_County">
+                                <option value="">(any)</option>
+                            <option>Appling</option>
+<option>Atkinson</option>
+<option>Bacon</option>
+<option>Baker</option>
+<option>Baldwin</option>
+<option>Banks</option>
+<option>Barrow</option>
+<option>Bartow</option>
+<option>Ben Hill</option>
+<option>Berrien</option>
+<option>Bibb</option>
+<option>Bleckley</option>
+<option>Brantley</option>
+<option>Brooks</option>
+<option>Bryan</option>
+<option>Bulloch</option>
+<option>Burke</option>
+<option>Butts</option>
+<option>Calhoun</option>
+<option>Camden</option>
+<option>Candler</option>
+<option>Carroll</option>
+<option>Catoosa</option>
+<option>Charlton</option>
+<option>Chatham</option>
+<option>Chattahoochee</option>
+<option>Chattooga</option>
+<option>Cherokee</option>
+<option>Clarke</option>
+<option>Clay</option>
+<option>Clayton</option>
+<option>Clinch</option>
+<option>Cobb</option>
+<option>Coffee</option>
+<option>Colquitt</option>
+<option>Columbia</option>
+<option>Cook</option>
+<option>Coweta</option>
+<option>Crawford</option>
+<option>Crisp</option>
+<option>Dade</option>
+<option>Dawson</option>
+<option>Decatur</option>
+<option>DeKalb</option>
+<option>Dodge</option>
+<option>Dooly</option>
+<option>Dougherty</option>
+<option>Douglas</option>
+<option>Early</option>
+<option>Echols</option>
+<option>Effingham</option>
+<option>Elbert</option>
+<option>Emanuel</option>
+<option>Evans</option>
+<option>Fannin</option>
+<option>Fayette</option>
+<option>Floyd</option>
+<option>Forsyth</option>
+<option>Franklin</option>
+<option>Fulton</option>
+<option>Gilmer</option>
+<option>Glascock</option>
+<option>Glynn</option>
+<option>Gordon</option>
+<option>Grady</option>
+<option>Greene</option>
+<option>Gwinnett</option>
+<option>Habersham</option>
+<option>Hall</option>
+<option>Hancock</option>
+<option>Haralson</option>
+<option>Harris</option>
+<option>Hart</option>
+<option>Heard</option>
+<option>Henry</option>
+<option>Houston</option>
+<option>Irwin</option>
+<option>Jackson</option>
+<option>Jasper</option>
+<option>Jeff Davis</option>
+<option>Jefferson</option>
+<option>Jenkins</option>
+<option>Johnson</option>
+<option>Jones</option>
+<option>Lamar</option>
+<option>Lanier</option>
+<option>Laurens</option>
+<option>Lee</option>
+<option>Liberty</option>
+<option>Lincoln</option>
+<option>Long</option>
+<option>Lowndes</option>
+<option>Lumpkin</option>
+<option>McDuffie</option>
+<option>McIntosh</option>
+<option>Macon</option>
+<option>Madison</option>
+<option>Marion</option>
+<option>Meriwether</option>
+<option>Miller</option>
+<option>Mitchell</option>
+<option>Monroe</option>
+<option>Montgomery</option>
+<option>Morgan</option>
+<option>Murray</option>
+<option>Muscogee</option>
+<option>Newton</option>
+<option>Oconee</option>
+<option>Oglethorpe</option>
+<option>Paulding</option>
+<option>Peach</option>
+<option>Pickens</option>
+<option>Pierce</option>
+<option>Pike</option>
+<option>Polk</option>
+<option>Pulaski</option>
+<option>Putnam</option>
+<option>Quitman</option>
+<option>Rabun</option>
+<option>Randolph</option>
+<option>Richmond</option>
+<option>Rockdale</option>
+<option>Schley</option>
+<option>Screven</option>
+<option>Seminole</option>
+<option>Spalding</option>
+<option>Stephens</option>
+<option>Stewart</option>
+<option>Sumter</option>
+<option>Talbot</option>
+<option>Taliaferro</option>
+<option>Tattnall</option>
+<option>Taylor</option>
+<option>Telfair</option>
+<option>Terrell</option>
+<option>Thomas</option>
+<option>Tift</option>
+<option>Toombs</option>
+<option>Towns</option>
+<option>Treutlen</option>
+<option>Troup</option>
+<option>Turner</option>
+<option>Twiggs</option>
+<option>Union</option>
+<option>Upson</option>
+<option>Walker</option>
+<option>Walton</option>
+<option>Ware</option>
+<option>Warren</option>
+<option>Washington</option>
+<option>Wayne</option>
+<option>Webster</option>
+<option>Wheeler</option>
+<option>White</option>
+<option>Whitfield</option>
+<option>Wilcox</option>
+<option>Wilkes</option>
+<option>Wilkinson</option>
+<option>Worth</option>
+</select>
+                            <label class="form-label" for="Spec_County">County</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="mb-3">
+                        <div class="row">
+                            <div class="mb-3">
+                                <div class="form-floating">
+                                    <input name="Street" class="form-control" type="text" data-val="true" data-val-length="The field Street must be a string with a maximum length of 100." data-val-length-max="100" id="Spec_Street" maxlength="100" value="" />
+                                    <label class="form-label" for="Spec_Street">Street</label>
+                                </div>
+                            </div>
+                            <div class="col-md-5 mb-3">
+                                <div class="form-floating">
+                                    <input name="City" class="form-control" type="text" data-val="true" data-val-length="The field City must be a string with a maximum length of 50." data-val-length-max="50" id="Spec_City" maxlength="50" value="" />
+                                    <label class="form-label" for="Spec_City">City</label>
+                                </div>
+                            </div>
+                            <div class="col-sm-8 col-md-4 mb-3">
+                                <div class="form-floating">
+                                    <select name="State" class="form-select" id="Spec_State">
+                                        <option value="">(any)</option>
+                                    <option>Alabama</option>
+<option>Alaska</option>
+<option>Arizona</option>
+<option>Arkansas</option>
+<option>California</option>
+<option>Colorado</option>
+<option>Connecticut</option>
+<option>Delaware</option>
+<option>District of Columbia</option>
+<option>Florida</option>
+<option>Georgia</option>
+<option>Hawaii</option>
+<option>Idaho</option>
+<option>Illinois</option>
+<option>Indiana</option>
+<option>Iowa</option>
+<option>Kansas</option>
+<option>Kentucky</option>
+<option>Louisiana</option>
+<option>Maine</option>
+<option>Maryland</option>
+<option>Massachusetts</option>
+<option>Michigan</option>
+<option>Minnesota</option>
+<option>Mississippi</option>
+<option>Missouri</option>
+<option>Montana</option>
+<option>Nebraska</option>
+<option>Nevada</option>
+<option>New Hampshire</option>
+<option>New Jersey</option>
+<option>New Mexico</option>
+<option>New York</option>
+<option>North Carolina</option>
+<option>North Dakota</option>
+<option>Ohio</option>
+<option>Oklahoma</option>
+<option>Oregon</option>
+<option>Pennsylvania</option>
+<option>Rhode</option>
+<option>South Carolina</option>
+<option>South Dakota</option>
+<option>Tennessee</option>
+<option>Texas</option>
+<option>Utah</option>
+<option>Vermont</option>
+<option>Virginia</option>
+<option>Washington</option>
+<option>West Virginia</option>
+<option>Wisconsin</option>
+<option>Wyoming</option>
+</select>
+                                    <label class="form-label" for="Spec_State">State</label>
+                                </div>
+                            </div>
+                            <div class="col-sm-4 col-md-3 mb-3">
+                                <div class="form-floating">
+                                    <input name="PostalCode" class="form-control" type="text" data-val="true" data-val-length="The field Postal Code must be a string with a maximum length of 10." data-val-length-max="10" id="Spec_PostalCode" maxlength="10" value="" />
+                                    <label class="form-label" for="Spec_PostalCode">Postal Code</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 mb-1">
+                    <button id="SearchButton" type="submit" class="btn btn-primary col-sm-3 me-2">Search</button>
+                    <a class="btn btn-outline-secondary col-sm-3 col-md-2" href="/">Clear Form</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+    <div id="SearchResults" class="mt-4">
+        <h3>Search Results</h3>
+
+            <p class="lead text-info-emphasis">No matching results found.</p>
+    </div>
+
+
+    </div>
+</main>
+</body></html>
