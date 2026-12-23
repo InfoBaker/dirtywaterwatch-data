@@ -4,14 +4,16 @@ placement of the two states' records (pipeline/build/status.py, COUNTY_STATES an
 Nevada: the state parks' bloom advisories name a water and the park, never a point; the crosswalk gives each known
 water's county (raw.county). Oklahoma: the National Park Service's Chickasaw table names sampling places in Murray
 County. A name then resolves only to a water record reaching that county, so a same-named water elsewhere is not taken.
-The outlines: U.S. Census Bureau TIGERweb, State_County MapServer layer 1 (counties), states 32 and 40, generalised by
-the service to 0.001 degree, as scripts/ks_counties.py reads Kansas's.
+The outlines: U.S. Census Bureau TIGERweb, State_County MapServer layer 1 (counties). Nevada's (state 32) are generalised
+by the service to 0.001 degree, as scripts/ks_counties.py reads Kansas's (coordinates rounded to 4 decimals).
+Oklahoma's (state 40) are read at full resolution and simplified as one coverage by scripts/county_coverage.py
+(coordinates rounded to 5 decimals), because the service's generalised answer holds a self-crossing outline for
+Oklahoma. A county outline is a public boundary, not a report point.
 
-Writes data/reference/nv-counties.json and ok-counties.json: each county's name, GEOID and outline (coordinates rounded
-to 4 decimals, as every county file under data/reference; a county outline is a public boundary, not a report point).
+Writes data/reference/nv-counties.json and ok-counties.json: each county's name, GEOID and outline.
 
 Run from the repository root:
-  pipeline/.venv/bin/python scripts/nv_ok_counties.py [nv|ok ...]
+  pipeline/.venv/bin/python scripts/nv_ok_counties.py [nv|ok ...] [ok --file counties.geojson --fetched-at ISO]
 """
 from __future__ import annotations
 
@@ -23,10 +25,11 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import county_coverage  # noqa: E402
 from al_counties import HEADERS, _round  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-STATES = {"nv": ("NV", "32", 17), "ok": ("OK", "40", 77)}
+STATES = {"nv": ("NV", "32", 17), "ok": ("OK", "40", 77)}      # Oklahoma's file: county_coverage
 URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query"
        "?where=STATE%3D%27{}%27&outFields=NAME,GEOID,BASENAME&returnGeometry=true&maxAllowableOffset=0.001"
        "&outSR=4326&f=geojson")
@@ -48,7 +51,13 @@ def build(st: str, doc: dict, fetched_at: str) -> dict:
 
 
 def main(argv) -> int:
-    for st in [a for a in argv if a in STATES] or list(STATES):
+    named = [a for a in argv if a in STATES] or list(STATES)
+    if "--file" in argv and named != ["ok"]:
+        raise SystemExit("--file is read for one state, ok")
+    for st in named:
+        if st == "ok":
+            county_coverage.run("OK", list(argv))
+            continue
         r = requests.get(URL.format(STATES[st][1]), headers=HEADERS, timeout=(20, 600))
         r.raise_for_status()
         fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
