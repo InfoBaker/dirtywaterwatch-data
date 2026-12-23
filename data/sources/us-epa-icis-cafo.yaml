@@ -55,6 +55,15 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 #   ownership type), SUPPLEMENTAL_ADDRESS_TEXT, ZIP, IMPAIRED_WATERS, the flow numbers and flags, the issuing agency
 #   and its type, the state water body code, the HUC-12 names and the earlier permit versions (module docstring).
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+# A second use: points for another list's permit numbers. A state list that gives no location but carries federal
+#   permit numbers, and whose source file says points_from_epa: true (ms-mdeq-afo), asks this reader for EPA's facility
+#   point of each of those numbers, from that list's last accepted read. In the same run, while the permit and facility
+#   files are streamed, the rows of those numbers are read too, and only the permit number, its version and
+#   GEOCODE_LATITUDE and GEOCODE_LONGITUDE are kept of them (no name, address or status): a number has a point when its
+#   current version (VERSION_NMBR 0) is in the file and its facility rows agree on the point. The answer is saved
+#   beside the read (us-epa-icis-cafo.points.json: the file's date, the reader's version, per number the pair or
+#   nothing), and the export gives it, as the facility location in EPA's permit file, to that list's records with no
+#   point of their own. The reader's line counts the numbers asked and those given a point.
 cadence: "weekly"
 license: "U.S. government work (public domain)"
 attribution: "U.S. Environmental Protection Agency"

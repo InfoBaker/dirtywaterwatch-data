@@ -48,6 +48,8 @@ license: "none stated (public records)"
 attribution: "Illinois Environmental Protection Agency"
 # listed_as: the agency's own term for an entry of the list: the agency titles the layer "Animal Feeding Operations Inventory".
 listed_as: "animal feeding operation"
+# note: one sentence of ours on what the list holds.
+note: "The inventory gives each operation's map point, county and kind of animal, and no operation name."
 gives_no_status: true
 gives_no_status_basis:
   read: "2026-12-22"

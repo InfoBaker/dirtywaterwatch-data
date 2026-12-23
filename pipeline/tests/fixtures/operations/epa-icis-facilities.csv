@@ -14,3 +14,10 @@ ICIS_FACILITY_INTEREST_ID,NPDES_ID,FACILITY_UIN,FACILITY_TYPE_CODE,FACILITY_NAME
 8800018,KSR990013,110099999018,POF,Example Construction Site,1 Build Road,c/o Example Owner,Exampleton,KS999,KS,00000-0000,38.0,-98.0,Example class
 8800019,IAG990014,110099999019,POF,Example State Livestock General Permit,,c/o Example Owner,,,IA,00000-0000,,,Example class
 8800020,FLG990015,110099999020,POF,,2 Example Grove Road,c/o Example Owner,N/A,FL999,FL,00000-0000,27.5,north,Example class
+8800101,MSG990101,110099999101,POF,Example Pine Poultry,1 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,32.50001,-89.70002,Example class
+8800102,MSG990102,110099999102,POF,Example Oak Poultry,2 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,,,Example class
+8800103,MSG990103,110099999103,POF,Example Elm Poultry,3 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,33.0,-90.0,Example class
+8800104,MSG990104,110099999104,POF,Example Ash Poultry,4 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,33.1,-89.1,Example class
+8800105,MSG990104,110099999105,POF,Example Ash Poultry,5 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,33.2,-89.2,Example class
+8800106,MSG990105,110099999106,POF,Example Bay Poultry,6 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,0,0,Example class
+8800107,MSG990106,110099999107,POF,Example Fir Poultry,7 Example Road,c/o Example Owner,Exampleville,MS999,MS,00000-0000,36.5,-87.0,Example class

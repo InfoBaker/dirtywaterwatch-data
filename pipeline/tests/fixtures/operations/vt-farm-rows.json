@@ -1,0 +1,52 @@
+[
+ {
+  "list": "lfo",
+  "name": "Example Hill Farm, LLC",
+  "town": "Exampleton"
+ },
+ {
+  "list": "lfo",
+  "name": "Sample Jane & John",
+  "town": "Sampleburg"
+ },
+ {
+  "list": "lfo",
+  "name": "Example Ridge Dairy",
+  "town": "Example Falls"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Brook Farm",
+  "town": "Exampleton"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Farm 802-555-0101",
+  "town": "Example Corners"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Valley Farm",
+  "town": "Example Center"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Valley Farm",
+  "town": "Example Center"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Twin Farm",
+  "town": "Example Junction"
+ },
+ {
+  "list": "mfo",
+  "name": "EXAMPLE TWIN FARM",
+  "town": "Example Junction"
+ },
+ {
+  "list": "mfo",
+  "name": "Example Meadow's Farm",
+  "town": "Example Hollow"
+ }
+]

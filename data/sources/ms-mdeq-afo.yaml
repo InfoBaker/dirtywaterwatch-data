@@ -4,7 +4,7 @@ url: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-cover
 homepage: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
 kind: "html"
 level: "state"
-description: "The Mississippi Department of Environmental Quality offers a search of the permits and coverages it lists as active. For animal feeding operations it lists coverages under three general permits: one for concentrated animal feeding operations, one for poultry operations and one for dry litter poultry operations. Each entry gives the operation's name, its department id, the coverage number and type, a city and a county. The list gives no map point, street address, animal count or date. It does not record releases."
+description: "The Mississippi Department of Environmental Quality offers a search of the permits and coverages it lists as active. For animal feeding operations it lists coverages under three general permits: one for concentrated animal feeding operations, one for poultry operations and one for dry litter poultry operations. Each entry gives the operation's name, its department id, the coverage number and type, a city and a county. The list gives no location, street address, animal count or date, and it does not record releases. The point shown, where there is one, is the facility location in EPA's permit file for the same permit number."
 # Read by pipeline/operations/ms_mdeq_afo.py in the weekly operations run, not by the hourly refresh; nothing on the
 #   site reads it yet. The search is a form: one GET of the form, then one POST of it for each of the three permit
 #   types (General Permit - CAFO, General Permit - Poultry AFO, General Permit - Dry Litter Poultry AFO). The source
@@ -14,15 +14,33 @@ description: "The Mississippi Department of Environmental Quality offers a searc
 #   mapped. A run is 4 requests and about 1.3 MB. The search says it returns at most 5000 permits: an answer whose
 #   stated count reaches 5,000 fails the read, as it may be cut short (the largest answer on 2026-12-22 was 1,095).
 # Status: the list has no status column. The search's title is "Active Permit & Coverage Search", but the list is not
-#   declared a list of current coverages alone (lists_only_current): on six operations' own pages read 2026-12-22
-#   (ai_info.aspx?ai=761, 2051, 6657, 18307, 40388 and 1453) the "Active Coverages Available Online" part agreed
-#   with the search, but three of them (6657, 18307, 1453) gave the poultry coverage an end date of 10/31/2026, before
-#   the read, while the search listed it. Every record's status is not stated, and gives_no_status is true: the
-#   site says the list gives no status (gives_no_status_basis below). No record has a point, so none is drawn.
+#   declared a list of current coverages alone (lists_only_current). The operations' own pages were read twice:
+#   - 2026-12-22: six pages (ai_info.aspx?ai=761, 2051, 6657, 18307, 40388 and 1453). The "Active Coverages Available
+#     Online" part agreed with the search on each; three of them (6657, 18307, 1453) gave the poultry coverage an end
+#     date of 10/31/2026, before the read, while the search listed it.
+#   - 2026-12-23 (00:04 to 00:50 UTC): ten pages (ai=8054, 17252, 70144, 9963, 12656, 69855, 24193, 1453, 82376 and
+#     6657), each compared field by field with the search's row: id, name, city, county, coverage type and number
+#     agreed on all ten. Six of them hold a poultry coverage (70144, 9963, 12656, 1453, 82376, 6657), and each of the
+#     six gave it an end date of 10/31/2026, while the search listed it; the page's status of general permit
+#     applications read "Coverage Terminated" for that coverage on each of the six. The other four hold a CAFO or a
+#     dry litter poultry coverage, none with an end date before the read.
+#   Two operations (6657, 1453) were read both times. Together: 14 operations' pages, seven of them (6657, 18307,
+#   1453, 70144, 9963, 12656, 82376) with a poultry coverage the search lists and an end date of 10/31/2026
+#   (gives_no_status_basis below). Every record's status is not stated, and gives_no_status is true: the site says the
+#   list gives no status. The list gives no point (points_from_epa below).
 # Name: the list's one name column, which the department heads "Agency Interest Name".
-# Town: the column "City". On the six pages above it was the city of the operation's physical address each time (and
+# Town: the column "City". On the six pages read 2026-12-22 it was the city of the operation's physical address each time (and
 #   differed from the mailing city on three). The list gives no street address, so none is kept.
-# Point: none. No point is taken from another source and none is made.
+# Point: the list gives no location: no coordinates, no street address. The reader keeps none, and the saved read says
+#   so. Most entries carry a federal permit number (MSG and six digits, link_ids.npdes_permit), and EPA's national
+#   permit file (us-epa-icis-cafo) holds a facility location for a permit number; this list's own permits are not in
+#   that file's feeding-operation component, so the numbers are looked up in the whole file. points_from_epa: true asks
+#   EPA's reader to keep, for each of the list's numbers, only EPA's facility latitude and longitude for the permit's
+#   current version, and the export gives that point to a record with no point of its own and exactly one permit
+#   number whose point lies inside Mississippi's box, as the facility location in EPA's permit file (point basis
+#   epa_facility, which can be a mailing address). Nothing else is taken from EPA's file, and none is made.
+#   EPA's point is used only where it lies in the county the list names (inside the county's Census outline in
+#   data/reference/ms-counties.json or within 500 m of it); a state with no county file there is given none.
 # Animals: none. Family: the two poultry permit types are poultry; "General Permit - CAFO" names no animal.
 # Placeholders: a city, county or permit number that is only "Address Unknown", "Unknown", "TBD", "N/A", "NA",
 #   "Not Available" or "None" is left blank (one permit number read "NOT AVAILABLE" on 2026-12-22).
@@ -38,6 +56,10 @@ attribution: "Mississippi Department of Environmental Quality"
 # listed_as: the agency's own term for an entry of the list: the department names its search for permits and
 #   coverages, and these entries are coverages under its animal feeding operation general permits.
 listed_as: "general permit coverage"
+points_from_epa: true
+# note: one sentence of ours on what the list holds, from the department's own operation pages read on the dates given
+#   (both readings, by id: gives_no_status_basis.operation_pages).
+note: "The department's search lists active permits and coverages; on its own pages for 14 operations, read Dec. 22 and 23, 2026, seven poultry coverages the search listed carried an end date of Oct. 31, 2026."
 gives_no_status: true
 gives_no_status_basis:
   read: "2026-12-22"
@@ -45,8 +67,15 @@ gives_no_status_basis:
     url: "https://opcgis.deq.state.ms.us/ensearchonline/epd-active-permits-and-coverages.aspx"
     quote: "Active Permit & Coverage Search"
   status_column: "none"
-  operation_pages_read: 6
-  operation_pages_with_an_end_date_before_the_read: 3
+  operation_pages:
+    - read: "2026-12-22"
+      ai: [761, 2051, 6657, 18307, 40388, 1453]
+      poultry_coverage_ending_2026_10_31: [6657, 18307, 1453]
+    - read: "2026-12-23"
+      ai: [8054, 17252, 70144, 9963, 12656, 69855, 24193, 1453, 82376, 6657]
+      poultry_coverage_ending_2026_10_31: [70144, 9963, 12656, 1453, 82376, 6657]
+  operation_pages_read: 14
+  operation_pages_with_an_end_date_before_the_read: 7
 enabled: true
 role: "permits"
 event_types: []

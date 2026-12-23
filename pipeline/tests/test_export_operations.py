@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -36,6 +37,7 @@ REGISTRY = {"ia-dnr-afo": {"attribution": "Example Iowa Agency", "name": "Exampl
 @pytest.fixture(autouse=True)
 def no_requests(tmp_path, monkeypatch):
     monkeypatch.setattr(OPS, "BUILD_DIR", tmp_path / "build")    # the build state's folder, never the repository's
+    monkeypatch.setattr(OPS, "COUNTY_DIR", FIX / "counties")      # invented county outlines, never the real files
     token = ACTIVE.set(None)
     yield
     ACTIVE.reset(token)
@@ -88,12 +90,14 @@ def write_state(state_dir: Path, sources: dict, read_at=AT, run=None, probed_at=
     base.validate_generation(index, {f"{s}.json": json.loads((state_dir / f"{s}.json").read_text()) for s in sources})
 
 
-def run(tmp_path, sources=None, rules=LIVE, now=NOW, registry=REGISTRY, state_dir=None, stage_root=None, **kw):
+def run(tmp_path, sources=None, rules=LIVE, now=NOW, registry=REGISTRY, state_dir=None, stage_root=None,
+        operation_rows=None, **kw):
     state_dir = state_dir or tmp_path / "state"
     if sources is not None:
         write_state(state_dir, sources, **kw)
     out = tmp_path / "out"
-    result = OPS.export(out, state_dir=state_dir, rules=rules, registry=registry, now=now, stage_root=stage_root)
+    result = OPS.export(out, state_dir=state_dir, rules=rules, registry=registry, now=now, stage_root=stage_root,
+                        operation_rows=operation_rows)
     return result, out
 
 
@@ -736,8 +740,12 @@ def test_a_source_id_the_index_names_without_a_registry_file_is_never_read(tmp_p
                   norm={"family": "cattle", "status": "in_force", "class_as_listed": None})], None)})
     result, out = run(tmp_path, rules=IA_LIVE, state_dir=state)
     assert [s["source_id"] for s in read(out, "ia.json")["sources"]] == ["ia-dnr-afo"]
-    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state,
-                      registry={**REGISTRY, "ia-example-list": {"name": "Example list"}})
+    reg = {**REGISTRY, "ia-example-list": {"name": "Example list"}}
+    # with its registry file and a row that does not name it: read, and exported nowhere
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state, registry=reg)
+    assert [s["source_id"] for s in read(out, "ia.json")["sources"]] == ["ia-dnr-afo"]
+    result, out = run(tmp_path, rules=IA_LIVE, state_dir=state, registry=reg,
+                      operation_rows={"IA": {"state": "IA", "sources": ["ia-dnr-afo", "ia-example-list"]}})
     assert [s["source_id"] for s in read(out, "ia.json")["sources"]] == ["ia-dnr-afo", "ia-example-list"]
 
 
@@ -770,7 +778,7 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
     # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
     # and no agency says its list holds current permits only; Washington's layer says it holds every active dairy
     assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
-                                                             "ms-mdeq-afo"}
+                                                             "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -1222,21 +1230,44 @@ def test_a_national_source_is_split_by_each_records_state_where_the_row_names_it
     assert result["failures"] == []
 
 
-def test_an_epa_record_of_a_state_with_its_own_list_read_is_never_exported(tmp_path):
-    """Nebraska has a reader of its own list: EPA's Nebraska record is never written, even where the row names EPA."""
-    ne = operation("ne-dwee-lwc", "99001", "NE", name_as_written="Example Prairie Farm", lat=41.4, lon=-99.1,
-                   point_basis="not_stated", status_as_written="Active", read_at=AT,
-                   norm={"family": "cattle", "status": "in_force", "class_as_listed": None})
-    rows = {"NE": {"state": "NE", "sources": ["ne-dwee-lwc", EPA_ID]}, "KS": {"state": "KS", "sources": [EPA_ID]}}
+def ne_list():
+    return {"ne-dwee-lwc": ("NE", [operation(
+        "ne-dwee-lwc", "99001", "NE", name_as_written="Example Prairie Farm", lat=41.4, lon=-99.1,
+        point_basis="not_stated", status_as_written="Active", read_at=AT,
+        norm={"family": "cattle", "status": "in_force", "class_as_listed": None})], None)}
+
+
+def test_a_states_records_come_from_the_sources_its_row_names_and_only_those(tmp_path):
+    """Nebraska's row names its own list: EPA's Nebraska record is never written."""
+    rows = {"NE": {"state": "NE", "sources": ["ne-dwee-lwc"]}, "KS": {"state": "KS", "sources": [EPA_ID]}}
     assert any(r["state"] == "NE" for r in epa_records())
-    result, out = epa_run(tmp_path, ["NE", "KS"], rows, {"ne-dwee-lwc": ("NE", [ne], None)})
+    result, out = epa_run(tmp_path, ["NE", "KS"], rows, ne_list())
     payload = read(out, "ne.json")
     assert [o["operation_id"] for o in payload["operations"]] == ["ne-dwee-lwc:99001"]
     assert [s["source_id"] for s in payload["sources"]] == ["ne-dwee-lwc"]
     assert EPA_ID not in json.dumps(read(out, "index.json")["NE"])
-    # with the state's own list missing from the readers' state, its reader still decides: EPA's record stays out
+    # with the state's own list missing from the readers' state, its row still decides: EPA's record stays out
     result, out = epa_run(tmp_path / "again", ["NE"], rows)
     assert read(out, "ne.json")["operations"] == [] and result["failures"] == [("ne-dwee-lwc", "state_missing")]
+
+
+def test_a_reader_whose_source_the_row_does_not_name_is_exported_nowhere(tmp_path):
+    """A state whose row names EPA's file only keeps EPA's records while a reader of its own list is registered and
+    read (the change-over is the row's): the reader's records are written nowhere, and no state is left empty."""
+    rows = {"NE": {"state": "NE", "sources": [EPA_ID]}}
+    sources_of = {"ne-dwee-lwc": "NE", EPA_ID: OPS.NATIONAL}
+    assert OPS.own_sources_of("NE", sources_of, rows) == [] and OPS.national_sources_of("NE", sources_of, rows) == [
+        EPA_ID]
+    epa_ne = sorted(r["operation_id"] for r in epa_records() if r["state"] == "NE")
+    for name, extra in (("read", ne_list()), ("unread", None)):
+        result, out = epa_run(tmp_path / name, ["NE"], rows, extra)
+        payload = read(out, "ne.json")
+        assert [o["operation_id"] for o in payload["operations"]] == epa_ne and epa_ne
+        assert [s["source_id"] for s in payload["sources"]] == [EPA_ID]
+        assert "ne-dwee-lwc" not in json.dumps(read(out, "index.json")) and result["failures"] == []
+    # a state with no row shows nothing
+    result, out = epa_run(tmp_path / "norow", ["NE"], {}, ne_list())
+    assert read(out, "ne.json")["operations"] == [] and read(out, "ne.json")["sources"] == []
 
 
 def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path, monkeypatch):
@@ -1249,17 +1280,22 @@ def test_a_national_source_is_read_only_when_a_live_states_row_names_it(tmp_path
     assert seen.count(EPA_ID) == 1
 
 
-def test_the_repository_rows_never_name_epas_file_for_a_state_with_a_reader_of_its_own():
+def test_the_repository_rows_decide_each_states_sources():
+    """Each row names either sources of the state's own or EPA's file, never both; the export carries exactly what the
+    row names. Wisconsin and Oregon keep EPA's file while their readers are read each week."""
     from export.coverage import load_operation_sources
     rows = load_operation_sources()
     sources_of = OPS.known_sources({})
-    own = {st for st in sources_of.values() if st != OPS.NATIONAL}
     named = {st for st, r in rows.items() if EPA_ID in r.get("sources", [])}
-    assert named and not named & own
-    for st in own:
-        assert OPS.national_sources_of(st, sources_of, rows) == []
-    for st in named:
-        assert OPS.national_sources_of(st, sources_of, rows) == [EPA_ID]
+    assert named and {"WI", "OR"} <= named
+    assert sources_of["wi-dnr-cafo"] == "WI" and sources_of["or-oda-cafo"] == "OR"
+    for st, r in rows.items():
+        own = OPS.own_sources_of(st, sources_of, rows)
+        national = OPS.national_sources_of(st, sources_of, rows)
+        assert not (own and national), st
+        assert national == ([EPA_ID] if st in named else [])
+    for st in ("WI", "OR"):
+        assert OPS.own_sources_of(st, sources_of, rows) == []
 
 
 # ------------------------------------------------------------------ EPA's saved read missing, held, failed or stale
@@ -1429,3 +1465,590 @@ def test_an_epa_read_saved_before_the_federal_permit_rule_is_not_exported(tmp_pa
     ks = read(tmp_path / "out", "ks.json")
     assert bool(ks["operations"]) is exported
     assert result["older_reads"] == ([] if exported else [EPA_ID])
+
+
+# ------------------------------------------------------------------ EPA's facility point for a list that gives none
+
+MS_ID = "ms-mdeq-afo"
+MS_LIVE = {"operations": {"live_states": ["MS"]}}
+MS_ROWS = {"MS": {"state": "MS", "sources": [MS_ID]}}
+MS_REGISTRY = {**REGISTRY, MS_ID: {"attribution": "Example Mississippi Agency", "name": "Example Mississippi list",
+                                   "gives_no_status": True, "points_from_epa": True}}
+GIVEN_LAT, GIVEN_LON = 32.51234, -89.71234
+MS_POINTS = {"MSG990201": [GIVEN_LAT, GIVEN_LON], "MSG990202": [32.6, -89.6], "MSG990203": [32.7, -89.5],
+             "MSG990204": None, "MSG990205": [36.5, -87.0]}
+
+
+def ms_op(key, numbers=None, **kw):
+    links = {"ms_ai_id": key}
+    if numbers:
+        links["npdes_permit"] = numbers[0] if len(numbers) == 1 else list(numbers)
+    fields = dict(name_as_written=f"Example Hen House {key}", town_as_written="Exampleville",
+                  county_as_written="Example", lat=None, lon=None, point_basis="none", link_ids=links, read_at=AT,
+                  norm={"family": "poultry", "status": "not_stated", "class_as_listed": None})
+    fields.update(kw)
+    return operation(MS_ID, key, "MS", **fields)
+
+
+def ms_records():
+    return [ms_op("99801", ["MSG990201"]),                       # given
+            ms_op("99802", ["MSG990202", "MSG990203"]),          # two numbers
+            ms_op("99803", ["MSG990204"]),                       # EPA gives no point
+            ms_op("99804", ["MSG990205"]),                       # EPA's point outside Mississippi's box
+            ms_op("99805"),                                      # no number
+            ms_op("99806", ["MSG990206"]),                       # a number the file does not answer
+            ms_op("99807", ["MSG990201"], lat=32.9, lon=-89.9, point_basis="site")]   # a point of its own
+
+
+def points_file(state, points=None, version=3, raw=None):
+    doc = {"source_id": EPA_ID, "read_at": AT, "source_updated": "2026-12-20T20:34:43Z", "version": version,
+           "points": MS_POINTS if points is None else points}
+    (state / "us-epa-icis-cafo.points.json").write_text(raw if raw is not None else json.dumps(doc))
+
+
+def ms_export(tmp_path, registry=MS_REGISTRY, records=None, **points):
+    """Mississippi's saved read, EPA's accepted read (whose read_at and version the points file carries) and the
+    points file."""
+    state = tmp_path / "state"
+    write_state(state, {MS_ID: ("MS", records or ms_records(), None), EPA_ID: ("US", epa_records(), None)})
+    if points.pop("absent", False) is False:
+        points_file(state, **points)
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules=MS_LIVE, registry=registry, now=NOW,
+                        operation_rows=MS_ROWS)
+    return result, out, state
+
+
+def test_a_record_with_no_point_and_one_permit_number_is_given_epas_facility_point(tmp_path):
+    result, out, state = ms_export(tmp_path)
+    ops = ops_of(out, "ms")
+    given = ops["99801"]
+    assert (given["lat"], given["lon"], given["point_basis"]) == (GIVEN_LAT, GIVEN_LON, "epa_facility")
+    assert given["point_words"] is None and "point_method_as_written" not in given
+    assert "point_outside_box" not in given and given["drawn"] is True
+    assert given["detail_cell"] == OPS.cell(GIVEN_LAT, GIVEN_LON)
+    for key in ("99802", "99803", "99804", "99805", "99806"):
+        assert (ops[key]["lat"], ops[key]["lon"], ops[key]["point_basis"], ops[key]["drawn"]) == (
+            None, None, "none", False), key
+    # a point of its own is never replaced
+    assert (ops["99807"]["lat"], ops["99807"]["lon"], ops["99807"]["point_basis"]) == (32.9, -89.9, "site")
+    # counted per state, by fixed words only
+    assert result["epa_points"] == {"MS": {
+        "EPA's point outside the state's box": 1, "given EPA's facility point": 1, "no permit number": 1,
+        "no point in EPA's file": 1, "permit number not looked up": 1, "two or more permit numbers": 1}}
+    line = OPS.summary(result)
+    assert "EPA facility points MS: " in line and "given EPA's facility point 1" in line
+    assert "MSG99" not in line and "Example" not in line and str(GIVEN_LAT) not in line
+    index = read(out, "index.json")["MS"]
+    assert index["count_drawn"] == 2 and index["box"] == [-89.9, GIVEN_LAT, GIVEN_LON, 32.9]
+    for name in ("ms.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+    # the saved read is not changed: it keeps no point
+    saved = {r["source_key"]: r for r in json.loads((state / f"{MS_ID}.json").read_text())["operations"]}
+    assert saved["99801"]["lat"] is None and saved["99801"]["point_basis"] == "none"
+
+
+def test_a_list_whose_source_file_does_not_ask_is_never_given_a_point(tmp_path):
+    reg = {**MS_REGISTRY, MS_ID: {k: v for k, v in MS_REGISTRY[MS_ID].items() if k != "points_from_epa"}}
+    result, out, _state = ms_export(tmp_path, registry=reg)
+    assert all(o["lat"] is None or o["source_key"] == "99807" for o in ops_of(out, "ms").values())
+    assert result["epa_points"] == {}
+    reg = {**MS_REGISTRY, MS_ID: {**MS_REGISTRY[MS_ID], "points_from_epa": "true"}}     # only true itself asks
+    result, out, _state = ms_export(tmp_path / "again", registry=reg)
+    assert ops_of(out, "ms")["99801"]["lat"] is None
+
+
+def test_two_numbers_with_the_same_point_are_still_two_numbers(tmp_path):
+    pts = {**MS_POINTS, "MSG990203": [32.6, -89.6]}
+    result, out, _state = ms_export(tmp_path, points=pts)
+    assert ops_of(out, "ms")["99802"]["lat"] is None
+    assert result["epa_points"]["MS"]["two or more permit numbers"] == 1
+
+
+@pytest.mark.parametrize("how,case", [
+    ("missing", "points file missing"), ("not_json", "points file unreadable"),
+    ("bad_shape", "points file unreadable"), ("older", "points file older than the reader"),
+])
+def test_a_points_file_missing_unreadable_or_older_gives_no_point_and_is_counted(tmp_path, how, case):
+    kw = {"missing": {"absent": True}, "not_json": {"raw": '{"source_id": '},
+          "bad_shape": {"points": {"MSG990201": [GIVEN_LAT]}}, "older": {"version": 2}}[how]
+    result, out, _state = ms_export(tmp_path, **kw)
+    ops = ops_of(out, "ms")
+    assert all(o["lat"] is None for k, o in ops.items() if k != "99807")
+    assert read(out, "index.json")["MS"]["count_drawn"] == 1                # the record with its own point
+    assert result["epa_points"] == {"MS": {case: 6}}
+    assert f"EPA facility points MS: {case} 6" in OPS.summary(result)
+
+
+@pytest.mark.parametrize("how", ["no_epa_read", "last_good_null", "other_read_at", "other_version",
+                                 "epa_read_older", "epa_read_record_check"])
+def test_a_points_file_not_of_epas_accepted_read_gives_no_point_and_is_counted(tmp_path, how):
+    """The points file is used only when EPA's saved read is one this export would export and the file's read_at and
+    version are that read's own."""
+    state = tmp_path / "state"
+    sources = {MS_ID: ("MS", ms_records(), None)}
+    if how != "no_epa_read":
+        sources[EPA_ID] = ("US", epa_records(), None)
+    write_state(state, sources, versions={EPA_ID: 2} if how == "epa_read_older" else None)
+    points_file(state, **{"other_version": {"version": 4}}.get(how, {}))
+    if how == "other_read_at":
+        doc = json.loads((state / "us-epa-icis-cafo.points.json").read_text())
+        (state / "us-epa-icis-cafo.points.json").write_text(json.dumps({**doc, "read_at": "2026-12-15T07:41:00Z"}))
+    elif how == "last_good_null":                  # EPA's read failed and no accepted read is kept
+        index = json.loads((state / "index.json").read_text())
+        index[EPA_ID].update(last_good=None, failure={"at": AT, "kind": "refused"},
+                             last_run={"at": AT, "outcome": "failed"})
+        (state / "index.json").write_text(json.dumps(index))
+        (state / f"{EPA_ID}.json").unlink()
+    elif how == "epa_read_record_check":
+        doc = json.loads((state / f"{EPA_ID}.json").read_text())
+        doc["operations"][0]["state"] = "Kansas"
+        (state / f"{EPA_ID}.json").write_text(json.dumps(doc))
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules=MS_LIVE, registry=MS_REGISTRY, now=NOW,
+                        operation_rows=MS_ROWS)
+    ops = ops_of(out, "ms")
+    assert all(o["lat"] is None for k, o in ops.items() if k != "99807")
+    assert read(out, "index.json")["MS"]["count_drawn"] == 1                # the record with its own point
+    assert result["epa_points"] == {"MS": {OPS.POINTS_NOT_OF_READ: 6}}
+    assert OPS.POINTS_NOT_OF_READ in OPS.POINT_CASES
+    assert f"EPA facility points MS: {OPS.POINTS_NOT_OF_READ} 6" in OPS.summary(result)
+
+
+def test_an_archive_without_a_points_file_restores_validates_and_exports_with_no_point_given(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    write_state(state, {MS_ID: ("MS", ms_records(), None), EPA_ID: ("US", epa_records(), None)})
+    assert base.pack(tmp_path / "ops.tar.gz", root) == 0
+    other = tmp_path / "other"
+    assert base.restore(tmp_path / "ops.tar.gz", other) == 0
+    restored = other / "data/build/operations"
+    index, docs = base.load_generation(restored)
+    assert "us-epa-icis-cafo.points.json" not in docs and index[EPA_ID]["last_good"]
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=restored, rules=MS_LIVE, registry=MS_REGISTRY, now=NOW,
+                        operation_rows=MS_ROWS)
+    ops = ops_of(out, "ms")
+    assert len(ops) == 7 and all(o["lat"] is None for k, o in ops.items() if k != "99807")
+    assert result["epa_points"] == {"MS": {"points file missing": 6}}
+    for name in ("ms.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+def test_epas_own_records_are_never_given_a_point_from_the_points_file(tmp_path):
+    recs = epa_records()
+    for r in recs:
+        if r["state"] == "KS":
+            r.update(lat=None, lon=None, point_basis="none")
+            r.pop("point_outside_box", None)
+    state = tmp_path / "state"
+    write_state(state, {EPA_ID: ("US", recs, None), "ia-dnr-afo": fixture_records()["ia-dnr-afo"]})
+    points_file(state, points={r["link_ids"]["npdes_permit"]: [38.5, -98.5] for r in recs})
+    reg = {**EPA_REGISTRY, EPA_ID: {**EPA_REGISTRY[EPA_ID], "points_from_epa": True}}
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": EPA_LIVE}}, registry=reg,
+                        now=NOW, operation_rows=EPA_ROWS)
+    no_point = [o for o in read(out, "ks.json")["operations"] if o["lat"] is None]
+    assert no_point and result["epa_points"] == {}
+
+
+def ms_requests_export(tmp_path, requests):
+    state = tmp_path / "state"
+    write_state(state, {MS_ID: ("MS", ms_records(), None), EPA_ID: ("US", epa_records(), None)})
+    points_file(state)
+    policy = RemovalList(requests)
+    for p in sorted(state.iterdir()):
+        policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    try:
+        out = tmp_path / "out"
+        result = OPS.export(out, state_dir=state, rules=MS_LIVE, registry=MS_REGISTRY, now=NOW,
+                            operation_rows=MS_ROWS)
+        policy.publish(out)
+        policy.enforce(out)
+        policy.check_operations_contract(out)
+    finally:
+        ACTIVE.reset(token)
+    return result, out
+
+
+def test_a_request_naming_the_record_removes_it_and_its_given_point(tmp_path):
+    result, out = ms_requests_export(tmp_path, [{"id": "ms-1", "added": "2026-12-22", "kind": "record",
+                                                 "match": f"{MS_ID}:99801"}])
+    blob = b"".join(p.read_bytes() for p in out.rglob("*") if p.is_file()) + OPS.summary(result).encode()
+    assert b"99801" not in blob and str(GIVEN_LAT).encode() not in blob and str(GIVEN_LON).encode() not in blob
+    assert "99801" not in ops_of(out, "ms") and read(out, "index.json")["MS"]["count_drawn"] == 1
+
+
+def test_a_request_naming_the_records_coordinates_removes_the_given_point(tmp_path):
+    """The point is given before the requests are applied: a coordinates request on the record takes it away."""
+    result, out = ms_requests_export(tmp_path, [{"id": "ms-2", "added": "2026-12-22", "kind": "field", "match": "lat",
+                                                 "scope": {"operation_id": f"{MS_ID}:99801"}}])
+    rec = ops_of(out, "ms")["99801"]
+    assert "lat" not in rec and "lon" not in rec and rec["drawn"] is False and rec["detail_cell"] is None
+    blob = b"".join(p.read_bytes() for p in out.rglob("*") if p.is_file())
+    assert str(GIVEN_LAT).encode() not in blob and str(GIVEN_LON).encode() not in blob
+    assert read(out, "index.json")["MS"]["count_drawn"] == 1
+
+
+def test_wisconsins_list_takes_epas_point_and_epas_own_wisconsin_record_is_not_exported(tmp_path):
+    """Wisconsin's list gives no point and asks for EPA's (its source file). With a registry row that names its own
+    list only (the change-over the repository's row makes after the first accepted reads), a Current permit given
+    EPA's point is drawn; an Expired one is given the point and not drawn; EPA's own record of the same permit, in
+    EPA's read, is never written."""
+    import yaml
+    import test_operations_fifth_a as F
+    from export.coverage import load_operation_sources
+    wi_id = "wi-dnr-cafo"
+    wi_reg = yaml.safe_load((ROOT / "data" / "sources" / f"{wi_id}.yaml").read_text())
+    assert wi_reg["points_from_epa"] is True and "gives_no_status" not in wi_reg
+    assert load_operation_sources()["WI"]["sources"] == [EPA_ID]          # the repository's row: EPA's file today
+    row = {**load_operation_sources()["WI"], "status": "read", "sources": [wi_id], "status_text": None}
+    wi = F.wi()[0]
+    current, expired = wi["0099101"], wi["0099103"]
+    assert (current["norm"]["status"], expired["norm"]["status"]) == ("in_force", "not_in_force")
+    assert all(r["lat"] is None and r["point_basis"] == "none" for r in wi.values())
+    epa = copy.deepcopy([r for r in epa_records() if r["state"] == "KS"][0])
+    epa.update(operation_id=f"{EPA_ID}:WI0099101", source_key="WI0099101", state="WI", lat=44.5, lon=-89.5,
+               permits=[{**epa["permits"][0], "number": "WI0099101"}],
+               link_ids={"npdes_permit": "WI0099101", "frs_id": "110099999101"})
+    state = tmp_path / "state"
+    write_state(state, {wi_id: ("WI", list(wi.values()), None), EPA_ID: ("US", [*epa_records(), epa], None)})
+    points_file(state, points={"WI0099101": [44.51234, -89.51234], "WI0099103": [44.61234, -89.61234],
+                               "WI0099102": None})
+    out = tmp_path / "out"
+    reg = {**EPA_REGISTRY, wi_id: wi_reg}
+    result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": ["WI"]}}, registry=reg, now=NOW,
+                        operation_rows={"WI": row})
+    payload = read(out, "wi.json")
+    ops = {o["source_key"]: o for o in payload["operations"]}
+    assert (ops["0099101"]["lat"], ops["0099101"]["lon"], ops["0099101"]["point_basis"], ops["0099101"]["drawn"]) == (
+        44.51234, -89.51234, "epa_facility", True)
+    assert (ops["0099103"]["lat"], ops["0099103"]["lon"], ops["0099103"]["point_basis"], ops["0099103"]["drawn"]) == (
+        44.61234, -89.61234, "epa_facility", False)
+    assert (ops["0099102"]["lat"], ops["0099102"]["drawn"]) == (None, False)
+    # EPA's own Wisconsin record: not in the state's file, and EPA's file is no source of Wisconsin's
+    assert all(o["source_id"] == wi_id for o in payload["operations"]) and "WI0099101" not in ops
+    assert [s["source_id"] for s in payload["sources"]] == [wi_id]
+    assert payload["sources"][0]["note"] == wi_reg["note"]
+    index = read(out, "index.json")["WI"]
+    assert index["count_drawn"] == 1 and index["count_listed"] == len(wi)
+    assert EPA_ID not in json.dumps(index)
+    counts = result["epa_points"]["WI"]
+    assert counts["given EPA's facility point"] == 2 and counts["no point in EPA's file"] == 1
+    for name in ("wi.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+# ------------------------------------------------------------------ EPA's point and the county the list names
+# The fixture county files (tests/fixtures/operations/counties) are invented squares: Mississippi's Example County is
+# longitude -90 to -89, latitude 32 to 33; Sample County lies east of it (-89 to -88); St. Exampleton County north of
+# it (latitude 33 to 34). The line between Example and Sample is longitude -89.0.
+
+KM_LON_AT_32_5 = 111.0 * math.cos(math.radians(32.5))      # kilometres per degree of longitude at latitude 32.5
+
+
+def one_ms(county, lat, lon, tmp_path):
+    rec = ms_op("99811", ["MSG990211"], county_as_written=county)
+    result, out, _state = ms_export(tmp_path, records=[rec], points={"MSG990211": [lat, lon]})
+    return ops_of(out, "ms")["99811"], result
+
+
+def east_of_line(km):
+    return -89.0 + km / KM_LON_AT_32_5
+
+
+def test_epas_point_inside_the_named_county_is_given(tmp_path):
+    op, result = one_ms("Example", 32.5, -89.5, tmp_path)
+    assert (op["lat"], op["lon"], op["point_basis"]) == (32.5, -89.5, "epa_facility")
+    assert result["epa_points"] == {"MS": {"given EPA's facility point": 1}}
+
+
+def test_epas_point_five_km_into_the_next_county_is_not_given(tmp_path):
+    op, result = one_ms("Example", 32.5, east_of_line(5), tmp_path)
+    assert (op["lat"], op["lon"], op["point_basis"], op["drawn"]) == (None, None, "none", False)
+    assert result["epa_points"] == {"MS": {OPS.OUTSIDE_COUNTY: 1}}
+    # the same point is given to a record naming the county it lies in
+    op, _ = one_ms("Sample", 32.5, east_of_line(5), tmp_path / "sample")
+    assert op["point_basis"] == "epa_facility"
+
+
+def test_epas_point_300_m_over_the_line_is_given_and_700_m_is_not(tmp_path):
+    op, result = one_ms("Example", 32.5, east_of_line(0.3), tmp_path)
+    assert op["point_basis"] == "epa_facility" and op["lon"] == east_of_line(0.3)
+    assert result["epa_points"] == {"MS": {"given EPA's facility point": 1}}
+    op, result = one_ms("Example", 32.5, east_of_line(0.7), tmp_path / "far")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.OUTSIDE_COUNTY: 1}}
+
+
+@pytest.mark.parametrize("written", ["Saint Exampleton", "ST EXAMPLETON", "St. Exampleton County", "st exampleton",
+                                     "Saint Exampleton Parish"])
+def test_a_county_written_with_saint_matches_the_files_st(tmp_path, written):
+    op, result = one_ms(written, 33.5, -89.5, tmp_path)
+    assert op["point_basis"] == "epa_facility"
+    assert result["epa_points"] == {"MS": {"given EPA's facility point": 1}}
+
+
+@pytest.mark.parametrize("written", ["Nowhere", "Examples", "Sample Example"])
+def test_a_county_name_not_in_the_file_gives_no_point(tmp_path, written):
+    op, result = one_ms(written, 32.5, -89.5, tmp_path)
+    assert (op["lat"], op["point_basis"]) == (None, "none")
+    assert result["epa_points"] == {"MS": {OPS.COUNTY_NOT_FOUND: 1}}
+
+
+def test_a_county_name_two_counties_of_the_file_carry_gives_no_point(tmp_path, monkeypatch):
+    doc = json.loads((FIX / "counties" / "ms-counties.json").read_text())
+    doc["counties"].append({**doc["counties"][1], "county": "Example Parish", "geoid": "28997"})
+    (tmp_path / "counties").mkdir()
+    (tmp_path / "counties" / "ms-counties.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(OPS, "COUNTY_DIR", tmp_path / "counties")
+    op, result = one_ms("Example", 32.5, -89.5, tmp_path / "run")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.COUNTY_NOT_FOUND: 1}}
+
+
+def test_a_record_naming_no_county_is_given_no_epa_point(tmp_path):
+    for i, county in enumerate((None, "", "  ")):
+        op, result = one_ms(county, 32.5, -89.5, tmp_path / str(i))
+        assert (op["lat"], op["point_basis"]) == (None, "none")
+        assert result["epa_points"] == {"MS": {OPS.NO_COUNTY_NAMED: 1}}
+    assert OPS.NO_COUNTY_NAMED in OPS.POINT_CASES
+
+
+def test_a_county_blanked_by_the_reader_as_contact_text_gives_no_epa_point(tmp_path):
+    from operations import ms_mdeq_afo as MS
+    row = {"AI ID": "99831", "Agency Interest Name": "Example Hen House", "Permit #": "MSG990231",
+           "Permit Type": "General Permit - CAFO", "City": "Exampleville", "County": "601-555-0100"}
+    recs = MS.build([row], AT)[0]
+    assert len(recs) == 1 and recs[0]["county_as_written"] is None
+    result, out, _state = ms_export(tmp_path, records=recs, points={"MSG990231": [32.5, -89.5]})
+    op = ops_of(out, "ms")["99831"]
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.NO_COUNTY_NAMED: 1}}
+
+
+def test_a_state_with_no_county_file_is_given_no_epa_point(tmp_path, monkeypatch):
+    (tmp_path / "empty").mkdir()
+    monkeypatch.setattr(OPS, "COUNTY_DIR", tmp_path / "empty")
+    result, out, _state = ms_export(tmp_path / "run")
+    ops = ops_of(out, "ms")
+    assert all(o["point_basis"] != "epa_facility" for o in ops.values())
+    assert ops["99803"]["lat"] is None
+    # whether or not the record names a county; the other cases keep their own words
+    assert result["epa_points"]["MS"][OPS.NO_COUNTY_FILE] == 1
+    assert "given EPA's facility point" not in result["epa_points"]["MS"]
+    op, result = one_ms(None, 32.5, -89.5, tmp_path / "unnamed")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.NO_COUNTY_FILE: 1}}
+
+
+def test_the_log_line_counts_each_county_case_by_fixed_words(tmp_path):
+    recs = [ms_op("99821", ["MSG990221"], county_as_written="Example"),          # given
+            ms_op("99822", ["MSG990222"], county_as_written="Example"),          # 5 km into Sample County
+            ms_op("99823", ["MSG990223"], county_as_written="Example"),          # 20 km into Sample County
+            ms_op("99824", ["MSG990224"], county_as_written="Nowhere"),          # not in the file
+            ms_op("99825", ["MSG990225"], county_as_written="Saint Exampleton")]  # given
+    pts = {"MSG990221": [32.4, -89.4], "MSG990222": [32.5, east_of_line(5)], "MSG990223": [32.5, east_of_line(20)],
+           "MSG990224": [32.5, -89.5], "MSG990225": [33.5, -89.5]}
+    result, out, _state = ms_export(tmp_path, records=recs, points=pts)
+    assert result["epa_points"] == {"MS": {"given EPA's facility point": 2, OPS.OUTSIDE_COUNTY: 2,
+                                           OPS.COUNTY_NOT_FOUND: 1}}
+    line = OPS.summary(result)
+    assert ("EPA facility points MS: EPA's point outside the county the list names 2, county name not found 1, "
+            "given EPA's facility point 2") in line
+    assert "Nowhere" not in line and "Exampleton" not in line and "MSG99" not in line
+    assert {OPS.OUTSIDE_COUNTY, OPS.COUNTY_NOT_FOUND, OPS.NO_COUNTY_FILE} <= set(OPS.POINT_CASES)
+    assert read(out, "index.json")["MS"]["count_drawn"] == 2
+
+
+def test_the_repositorys_county_files_of_the_asking_lists_states():
+    """Mississippi's file holds its 82 counties, every one a TIGERweb county of state 28; the states whose lists ask
+    for EPA's point and have no county file give none."""
+    doc = json.loads((ROOT / "data" / "reference" / "ms-counties.json").read_text())
+    assert doc["state"] == "MS" and len(doc["counties"]) == 82
+    assert all(c["geoid"].startswith("28") and len(c["geoid"]) == 5 for c in doc["counties"])
+    assert len({c["geoid"] for c in doc["counties"]}) == 82
+    assert doc["source"]["url"].endswith("where=STATE%3D%2728%27&outFields=NAME,GEOID,BASENAME&returnGeometry=true"
+                                         "&maxAllowableOffset=0.001&outSR=4326&f=geojson")
+
+
+# ------------------------------------------------------------------ a note on a list
+
+def test_a_source_files_note_is_carried_to_the_source_line_of_the_state_file_and_the_index(tmp_path):
+    text = "The entries are farms named in public notices as of Dec. 22, 2026, in the U.S. state's list."
+    reg = {**REGISTRY, "ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "note": text}}
+    result, out = run(tmp_path, fixture_records(), registry=reg)
+    assert read(out, "ia.json")["sources"][0]["note"] == text
+    assert read(out, "index.json")["IA"]["sources"][0]["note"] == text
+    # a source whose file gives none carries no note, never an empty one
+    assert "note" not in read(out, "ca.json")["sources"][0] and "note" not in read(out, "index.json")["CA"]["sources"][0]
+
+
+@pytest.mark.parametrize("value", [
+    "", " Padded.", "Padded. ", "No closing full stop", "One sentence. And another.", "A question? Then this.",
+    "x" * 220 + ".", "Has <b>markup</b>.", "Has *stars*.", "Has [a link](x).", "See https://example.org now.",
+    "A listing of a farm (not a report of a release).", "A listing of a farm (Not a report of a release).",
+    "Two\nlines.", "Two  spaces.", 5, ["A list."], {"text": "A map."},
+])
+def test_a_note_out_of_its_form_stops_the_export_naming_the_source(tmp_path, value):
+    reg = {**REGISTRY, "ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "note": value}}
+    with pytest.raises(ValueError) as err:
+        run(tmp_path, fixture_records(), registry=reg)
+    assert str(err.value) == "ia-dnr-afo: the source file's note is not in its form"
+
+
+def test_mississippis_note_says_the_counts_its_two_readings_of_the_operation_pages_support():
+    """The pages read are recorded by id per reading; the note's counts are those of the two readings together, an
+    operation read twice counted once."""
+    import yaml
+    reg = yaml.safe_load((ROOT / "data" / "sources" / "ms-mdeq-afo.yaml").read_text())
+    basis = reg["gives_no_status_basis"]
+    readings = basis["operation_pages"]
+    assert [r["read"] for r in readings] == ["2026-12-22", "2026-12-23"]
+    read = set().union(*(r["ai"] for r in readings))
+    ending = set().union(*(r["poultry_coverage_ending_2026_10_31"] for r in readings))
+    assert all(set(r["poultry_coverage_ending_2026_10_31"]) <= set(r["ai"]) for r in readings)
+    assert (len(read), len(ending)) == (14, 7)
+    assert (basis["operation_pages_read"], basis["operation_pages_with_an_end_date_before_the_read"]) == (14, 7)
+    words = {7: "seven"}
+    said = f"own pages for {len(read)} operations, read Dec. 22 and 23, 2026, {words[len(ending)]} poultry"
+    assert said in reg["note"]
+    assert OPS.note(reg, reg["id"]) == reg["note"]
+
+
+@pytest.mark.parametrize("control", ["\t", "\r", "\n", "\x00", "\x1b", "\x01", "\x1f", "\x7f", "\x80", "\x85",
+                                     "\x9b", "\x9f", "\u2028", "\u2029"])
+def test_a_control_character_inside_a_note_is_refused(control):
+    with pytest.raises(ValueError) as err:
+        OPS.note({"note": f"The list names{control}each farm."}, "ia-dnr-afo")
+    assert str(err.value) == "ia-dnr-afo: the source file's note is not in its form"
+    assert OPS.note({"note": "The list names each farm."}, "ia-dnr-afo") == "The list names each farm."
+
+
+def test_a_note_of_the_longest_length_is_kept():
+    v = "x" * 219 + "."
+    assert OPS.note({"note": v}, "ia-dnr-afo") == v and OPS.note({}, "ia-dnr-afo") is None
+
+
+def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
+    import yaml
+    want = {
+        "ms-mdeq-afo": "The department's search lists active permits and coverages; on its own pages for 14 "
+                       "operations, read Dec. 22 and 23, 2026, seven poultry coverages the search listed carried an "
+                       "end date of Oct. 31, 2026.",
+        "de-dnrec-cafo-notices": "The entries are farms named in public notices as having applied for coverage under "
+                                 "the state's general permits for concentrated animal feeding operations.",
+        "il-iepa-afo": "The inventory gives each operation's map point, county and kind of animal, and no operation "
+                       "name.",
+        "az-deq-afo": "The department types these places as commercial animal feeding operations or dairies; the "
+                      "layer lists their permits of every program, among them air, drinking water, groundwater and "
+                      "stormwater.",
+        "or-oda-cafo": "The lists name only the operations whose permit renewals the department put out for public "
+                       "comment on Sept. 3 and Oct. 20, 2026.",
+        "wi-dnr-cafo": "Wisconsin's list names each permit by its permittee, the person or company that holds it.",
+    }
+    found = {}
+    for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
+        reg = yaml.safe_load(path.read_text())
+        if isinstance(reg, dict) and "note" in reg:
+            found[reg["id"]] = OPS.note(reg, reg["id"])
+    assert found == want
+    flagged = sorted(yaml.safe_load(p.read_text()).get("id") for p in (ROOT / "data" / "sources").glob("*.yaml")
+                     if (yaml.safe_load(p.read_text()) or {}).get("points_from_epa") is True)
+    assert flagged == ["ms-mdeq-afo", "pa-dep-cafo", "wi-dnr-cafo"]
+
+
+# ------------------------------------------------------------------ a row naming a source with no reader and no read
+
+def test_a_row_naming_a_source_with_no_reader_and_no_saved_read_reports_it_missing(tmp_path):
+    reg = {**MS_REGISTRY, "pa-dep-cafo": {"attribution": "Example Pennsylvania Agency", "name": "Example PA list",
+                                          "states": ["PA"], "points_from_epa": True}}
+    assert "pa-dep-cafo" not in OPS.known_sources({}, set(reg))
+    state = tmp_path / "state"
+    write_state(state, {MS_ID: ("MS", ms_records(), None)})
+    out = tmp_path / "out"
+    result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": ["PA"]}}, registry=reg, now=NOW,
+                        operation_rows={"PA": {"state": "PA", "sources": ["pa-dep-cafo"]}})
+    payload = read(out, "pa.json")
+    assert [s["source_id"] for s in payload["sources"]] == ["pa-dep-cafo"]
+    src = payload["sources"][0]
+    assert src["failure"]["kind"] == "state_missing" and src["read_at"] is None and not src["mapped"]
+    assert read(out, "index.json")["PA"]["sources"] == payload["sources"]
+    assert result["failures"] == [("pa-dep-cafo", "state_missing")]
+    assert ("PA", "pa-dep-cafo") in result["without_records"]
+    line = OPS.summary(result)
+    assert "failures pa-dep-cafo state_missing" in line and "written without the records of pa-dep-cafo in PA" in line
+    for name in ("pa.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+@pytest.mark.parametrize("named", [MS_ID, "pa-dep-cafo", "Not a source"])
+def test_a_row_naming_a_source_of_another_state_stops_the_export(tmp_path, named):
+    reg = {**MS_REGISTRY, "pa-dep-cafo": {"attribution": "Example Pennsylvania Agency", "name": "Example PA list",
+                                          "states": ["PA"]}}
+    state = tmp_path / "state"
+    write_state(state, {MS_ID: ("MS", ms_records(), None)})
+    points_file(state)
+    out = tmp_path / "out"
+    with pytest.raises(ValueError) as err:
+        OPS.export(out, state_dir=state, rules={"operations": {"live_states": ["MS", "WY"]}}, registry=reg, now=NOW,
+                   operation_rows={**MS_ROWS, "WY": {"state": "WY", "sources": [named]}})
+    assert OPS.FOREIGN_SOURCE in str(err.value) and str(err.value).startswith("WY: ")
+    assert not (out / "operations" / "wy.json").exists() and not (out / "operations" / "ms.json").exists()
+
+
+# ------------------------------------------------------------------ an invalid county outline is never used
+
+def test_an_invalid_county_outline_is_not_used_and_gives_no_point(tmp_path, monkeypatch):
+    from shapely.geometry import box, mapping
+    from build import status as S
+    shell = list(box(-90, 32, -89, 33).exterior.coords)
+    hole = list(box(-88.5, 32.2, -88.2, 32.8).exterior.coords)         # a hole outside its shell
+    bad = {"type": "Polygon", "coordinates": [shell, hole]}
+    doc = {"state": "MS", "counties": [{"county": "Example County", "geoid": "28991", "geometry": bad},
+                                       {"county": "Sample County", "geoid": "28993",
+                                        "geometry": mapping(box(-89, 32, -88, 33))}]}
+    (tmp_path / "counties").mkdir()
+    (tmp_path / "counties" / "ms-counties.json").write_text(json.dumps(doc))
+    loaded = S.county_outlines(tmp_path / "counties" / "ms-counties.json")
+    assert loaded[0][2] is None and loaded[1][2] is not None and loaded[1][2].is_valid
+    monkeypatch.setattr(OPS, "COUNTY_DIR", tmp_path / "counties")
+    # the point lies on the invalid outline's stray hole: never taken as inside Example County
+    op, result = one_ms("Example", 32.5, -88.5, tmp_path / "run")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.NO_USABLE_OUTLINE: 1}}
+    op, result = one_ms("Example", 32.5, -89.5, tmp_path / "inside")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.NO_USABLE_OUTLINE: 1}}
+    # the valid county beside it is used as before
+    op, result = one_ms("Sample", 32.5, -88.5, tmp_path / "valid")
+    assert op["point_basis"] == "epa_facility"
+    assert OPS.NO_USABLE_OUTLINE in OPS.POINT_CASES
+
+
+
+# ------------------------------------------------------------------ county names fold spacing
+
+def spaced_counties(tmp_path, monkeypatch):
+    from shapely.geometry import box, mapping
+    names = [("DeSoto County", (-90, 32, -89, 33)), ("La Crosse County", (-89, 32, -88, 33)),
+             ("Fond du Lac County", (-90, 33, -89, 34)), ("Twin Oak County", (-89, 33, -88, 34)),
+             ("Twinoak County", (-88, 33, -87, 34))]
+    doc = {"state": "MS", "counties": [{"county": n, "geoid": f"2899{i}", "geometry": mapping(box(*b))}
+                                       for i, (n, b) in enumerate(names)]}
+    (tmp_path / "counties").mkdir()
+    (tmp_path / "counties" / "ms-counties.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(OPS, "COUNTY_DIR", tmp_path / "counties")
+
+
+@pytest.mark.parametrize("written,lat,lon", [("De Soto", 32.5, -89.5), ("DeSoto", 32.5, -89.5),
+                                             ("DESOTO COUNTY", 32.5, -89.5), ("La Crosse", 32.5, -88.5),
+                                             ("LaCrosse", 32.5, -88.5), ("Fond du Lac", 33.5, -89.5),
+                                             ("Fond Du Lac County", 33.5, -89.5), ("FondduLac", 33.5, -89.5)])
+def test_a_county_name_written_with_or_without_a_space_matches(tmp_path, monkeypatch, written, lat, lon):
+    spaced_counties(tmp_path, monkeypatch)
+    op, result = one_ms(written, lat, lon, tmp_path / "run")
+    assert op["point_basis"] == "epa_facility"
+    assert result["epa_points"] == {"MS": {"given EPA's facility point": 1}}
+
+
+@pytest.mark.parametrize("written", ["Twin Oak", "Twinoak", "TWIN OAK COUNTY"])
+def test_a_folded_name_two_counties_share_gives_no_point(tmp_path, monkeypatch, written):
+    spaced_counties(tmp_path, monkeypatch)
+    op, result = one_ms(written, 33.5, -88.5, tmp_path / "run")
+    assert op["lat"] is None and result["epa_points"] == {"MS": {OPS.COUNTY_NOT_FOUND: 1}}

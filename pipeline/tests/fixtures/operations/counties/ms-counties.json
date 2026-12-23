@@ -1,0 +1,99 @@
+{
+ "state": "MS",
+ "note": "Invented outlines for tests: squares, not real counties.",
+ "counties": [
+  {
+   "county": "Example County",
+   "geoid": "28991",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -90.0,
+       32.0
+      ],
+      [
+       -89.0,
+       32.0
+      ],
+      [
+       -89.0,
+       33.0
+      ],
+      [
+       -90.0,
+       33.0
+      ],
+      [
+       -90.0,
+       32.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "county": "Sample County",
+   "geoid": "28993",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -89.0,
+       32.0
+      ],
+      [
+       -88.0,
+       32.0
+      ],
+      [
+       -88.0,
+       33.0
+      ],
+      [
+       -89.0,
+       33.0
+      ],
+      [
+       -89.0,
+       32.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "county": "St. Exampleton County",
+   "geoid": "28995",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -90.0,
+       33.0
+      ],
+      [
+       -89.0,
+       33.0
+      ],
+      [
+       -89.0,
+       34.0
+      ],
+      [
+       -90.0,
+       34.0
+      ],
+      [
+       -90.0,
+       33.0
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

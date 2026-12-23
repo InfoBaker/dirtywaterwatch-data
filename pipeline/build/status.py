@@ -1796,11 +1796,61 @@ _RECORD_COUNTIES: dict[tuple, frozenset] = {}
 def state_counties(state: str) -> list:
     """[(geoid, name, shapely geometry)] of a COUNTY_STATES state ([] without the file)."""
     if state not in _COUNTIES:
+        # report placement reads every outline as the file gives it (ten states' files hold outlines the geometry
+        # library reports as invalid; leaving them out would move reports): county_outlines' check is the feeding
+        # operations export's
         from shapely.geometry import shape
-        path = DATA_DIR / "reference" / COUNTY_STATES[state]
-        doc = read_json(path, {}) or {}
+        doc = read_json(DATA_DIR / "reference" / COUNTY_STATES[state], {}) or {}
         _COUNTIES[state] = [(c["geoid"], c["county"], shape(c["geometry"])) for c in doc.get("counties") or []]
     return _COUNTIES[state]
+
+
+def county_outlines(path) -> list:
+    """[(geoid, name, shapely geometry or None)] of a county file under data/reference ([] without the file). Each
+    outline is checked once, here: one the geometry library reports as invalid (a hole outside its shell, a
+    self-crossing ring), or empty, is given as None and never used; it is not repaired."""
+    from shapely.geometry import shape
+    doc = read_json(Path(path), {}) or {}
+    out = []
+    for c in doc.get("counties") or []:
+        try:
+            g = shape(c["geometry"])
+            g = g if g.is_valid and not g.is_empty else None
+        except Exception:
+            g = None
+        out.append((c["geoid"], c["county"], g))
+    return out
+
+
+def county_key(name) -> str:
+    """A county's name folded for matching: case, full stops, "Saint" as "St", a trailing "County" or "Parish" and
+    spacing do not count ("St. Lucie County", "SAINT LUCIE", "st lucie" are one; "De Soto" and "DeSoto", "Fond du
+    Lac" and "Fonddulac" are one)."""
+    n = " ".join(str(name or "").replace(".", " ").lower().split())
+    n = re.sub(r"\s+(?:county|parish)$", "", n)
+    return re.sub(r"\bsaint\b", "st", n).replace(" ", "")
+
+
+def county_named_in(counties: list, name):
+    """(geoid, name, geometry) of the one county of `counties` (county_outlines) whose folded name is the folded
+    `name`, or None when none is, or two are."""
+    k = county_key(name)
+    hits = [c for c in counties if k and county_key(c[1]) == k]
+    return hits[0] if len(hits) == 1 else None
+
+
+def near_outline(geom, lat, lon, metres: float) -> bool:
+    """Whether the point lies inside the outline or within `metres` of it (a local equirectangular frame at the point's
+    latitude, as site_on_water measures)."""
+    from shapely import affinity
+    from shapely.geometry import Point
+    p = Point(float(lon), float(lat))
+    if geom.covers(p):
+        return True
+    sy = 111_000.0
+    sx = sy * math.cos(math.radians(float(lat)))
+    gm = affinity.scale(geom, xfact=sx, yfact=sy, origin=(0, 0))
+    return gm.distance(Point(float(lon) * sx, float(lat) * sy)) <= metres
 
 
 def point_county(state: str, lat, lon) -> tuple[str, str] | None:

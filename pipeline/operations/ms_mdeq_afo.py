@@ -18,9 +18,13 @@ must be the type asked for, and the table's header must be the six columns of CO
 stated count reaches the search's maximum (LIMIT, 5,000) fails the read: the page does not say whether more coverages
 matched, so such an answer is never taken as whole (the largest answer on 2026-12-22 was far below it).
 
-Status: the search answers active permits and coverages only, by its title. That claim is not made here: on six
-operations' own pages (AI_URL, read 2026-12-22) the "Active Coverages Available Online" part agreed with the search,
-but three of them gave the poultry coverage an end date of 10/31/2026, before the read, while the search listed it.
+Status: the search answers active permits and coverages only, by its title. That claim is not made here. The
+operations' own pages (AI_URL) were read twice: six on 2026-12-22, whose "Active Coverages Available Online" part
+agreed with the search, three of them giving the poultry coverage an end date of 10/31/2026, before the read, while
+the search listed it; and ten on 2026-12-23, which agreed with the search's rows field by field, the six of them that
+hold a poultry coverage each giving it an end date of 10/31/2026. Two operations were read both times: 14 operations
+in all, seven with a poultry coverage the search lists and an end date of 10/31/2026 (the source file's
+gives_no_status_basis names each by id).
 The list has no status column, so every record's status_as_written is null and norm.status not_stated.
 
 Record (operations/schema.py)
@@ -34,8 +38,10 @@ Record (operations/schema.py)
   town        "City" as written: on the six operation pages read 2026-12-22 it was the city of the physical
               address in each case (and differed from the mailing city on three). The list gives no street address.
   county      "County" as written.
-  point       none: the list and the operation's page give no coordinates (point_basis none; listed, not mapped).
-              No point is joined from another source and none is made here.
+  point       none: the list and the operation's page give no coordinates (point_basis none in the saved read). No
+              point is joined or made here; the source file says points_from_epa: true, so EPA's permit file reader
+              keeps EPA's facility point for the records' federal permit numbers and the export gives it to a record
+              (export/operations.py, point_basis epa_facility).
   permits     one entry a coverage: "Permit #" as the number (the placeholder "NOT AVAILABLE" is no number,
               counted), "Permit Type" as kind_as_written ("General Permit - CAFO", "General Permit - Poultry AFO",
               "General Permit - Dry Litter Poultry AFO").

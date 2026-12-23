@@ -1,0 +1,71 @@
+id: "pa-dep-cafo"
+name: "Pennsylvania DEP Concentrated Animal Feeding Operation Details"
+url: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext&rs:Format=CSV"
+homepage: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
+kind: "csv"
+level: "state"
+description: "The Pennsylvania Department of Environmental Protection publishes a report of concentrated animal feeding operations and their permits. Each entry gives the facility's name and its department id, the permit number and category, the location address, municipality and county, the total animal equivalent units, the kinds of animals kept and the permit's latest issue date. The report gives no map location. It does not record releases."
+# Read by pipeline/operations/pa_dep_cafo.py, not by the hourly refresh; nothing on the site reads it yet. The reader
+#   is not in the weekly operations run (operations.base READERS): the report server answered no connection on Dec.
+#   22, 2026, and timed out from the weekly run's host on Dec. 23, 2026, so EPA's permit file stays the list read for
+#   Pennsylvania. One GET of the report server's own CSV export of the report WMS_CAFO_Details_Ext (Public/DEP/
+#   CW/SSRS). The report gives no data date, so it would be read whole each week.
+# Measured on the whole file of 2026-12-20 (the report server answered no connection on 2026-12-22): 1,428 rows, one a
+#   facility, animal type and permit type; 493 facilities (PRIMARY_FACILITY_ID), each with one permit number; 6
+#   permits carry two permit types. A run is 1 request and about 0.4 MB. The file ends with one empty line; an empty
+#   line anywhere else, or a header other than the sixteen columns the reader knows, fails the read.
+# Status: the report has no status column, so gives_no_status is true (gives_no_status_basis below): no record carries
+#   a status as written and every record's status is not stated. Its column LATEST_PERMIT_ISSUE_DATE holds the
+#   permit's latest issue date (488 facilities, 2019 to 2026) or the words "NOT ISSUED" (5 facilities, each a PAG-12
+#   permit with no permit type); either is that column's value, kept under the column's own label "Latest permit issue
+#   date" in the permit's dates (a date as YYYY-MM-DD, "NOT ISSUED" as written), and neither is a status. The report
+#   does not say it lists only current permits, so lists_only_current is not declared.
+# Name: FACILITY_NAME, the facility's own name. The report also names the permittee (CLIENT_NAME, CLIENT_ID): never read.
+# Address: LOCATION_ADDRESS, the location's street address (address_basis location). Town: MUNICIPALITY, the
+#   department's municipality of the facility. County: COUNTY. The postal city, state and ZIP code of the location
+#   (LOCATION_ADDRESS_CITY_STATE_ZIP) are not read.
+# Point: none. No point is made. points_from_epa below asks the export to give a record with no point of its own the
+#   facility location EPA's ICIS-NPDES permit file gives for the record's federal permit number (link_ids.npdes_permit).
+# Permit numbers: PERMIT_NO is already in the federal form (PAG and six digits for a PAG-12 general permit coverage,
+#   PA0 and six digits for an individual permit); 493 of 493 numbers have that form, 480 of them are CAFO permit
+#   numbers in EPA's ICIS-NPDES file (permits read 2026-12-20). Each record carries its number in link_ids.npdes_permit.
+#   The permit's category is FEE_CATEGORY as written ("PAG-12 CAFO Permit", "CAFO Individual Permit").
+# Animals: ANIMAL_TYPES gives kinds of animals with no head count, each as "group - kind - standard weight"; the
+#   kind is kept as written up to the weight (65 values on 2026-12-20). Family by the first part: Swine swine; Dairy and
+#   Beef cattle; Poultry poultry; Light Horses & Mules, Draft Horses, Ponies & Donkeys, Miniature Horses & Miniature
+#   Donkeys, Goats (meat, dairy), Sheep (larger, medium, smaller breed), Deer and Other other. Another first part fails
+#   the read. Animal units: TOTAL_AEUS (total animal equivalent units) as written.
+# Record link: none. The department's facility pages (eFACTS) did not answer on 2026-12-22; the ids are in link_ids
+#   (pa_primary_facility_id, npdes_permit).
+# Left out of every record: CLIENT_ID and CLIENT_NAME (the permittee), LOCATION_ADDRESS_CITY_STATE_ZIP, REGION
+#   (the department's regional office), AVAILABLE_LAND (acres available for manure).
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Pennsylvania Department of Environmental Protection"
+# listed_as: the agency's own term for an entry of the list: the report is titled "CAFO Details", and the permit
+#   types it writes name concentrated animal feed operations ("PAG-12 Concentrated Animal Feed Operations").
+listed_as: "concentrated animal feeding operation"
+# points_from_epa: a record with no point of its own may take the facility location in EPA's ICIS-NPDES permit file
+#   for its federal permit number (link_ids.npdes_permit), labelled as EPA's.
+#   EPA's point is used only where it lies in the county the list names (inside the county's Census outline in
+#   data/reference/pa-counties.json or within 500 m of it); a state with no county file there is given none.
+points_from_epa: true
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-20"
+  report_title:
+    url: "https://cedatareporting.pa.gov/Reportserver/Pages/ReportViewer.aspx?/Public/DEP/CW/SSRS/WMS_CAFO_Details_Ext"
+    quote: "CAFO Details"
+  status_column: "none"
+  latest_permit_issue_date_not_a_date: "NOT ISSUED"
+enabled: true
+role: "permits"
+event_types: []
+states: ["PA"]
+access: ["csv"]
+access_detail: "Public report server, no login; the report's own CSV export, read whole."
+machine_readable: true
+legal_basis: "Pennsylvania Clean Streams Law and 25 Pa. Code chapter 92a (NPDES permits, including CAFOs)"
+checked: "2026-12-22"
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}

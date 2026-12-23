@@ -557,3 +557,270 @@ def test_source_file():
     assert set(reg["states"]) <= set(EPA.JURISDICTIONS) and "lists_only_current" not in reg
     assert reg["listed_as"] == "concentrated animal feeding operation"
     assert not re.search(r"\b(safe|safer|we|our)\b", reg["description"], re.IGNORECASE)
+
+
+# ------------------------------------------------------------------ points for other lists' permit numbers (POINTS)
+
+MS_ASKED = frozenset({"MSG990101", "MSG990102", "MSG990103", "MSG990104", "MSG990105", "MSG990106", "MSG990107"})
+
+
+def read_asked(host, asked):
+    c = ctx(host)
+    c.asked = asked
+    return EPA.read(c, EPA.probe(c)), c
+
+
+def test_points_for_the_numbers_asked_by_the_current_version_and_agreeing_rows():
+    res, _c = read_asked(Host(archive()), MS_ASKED)
+    assert res.points == {
+        "MSG990101": [32.50001, -89.70002],
+        "MSG990102": None,                       # no point in the facility row
+        "MSG990103": None,                       # no current version (only VERSION_NMBR 1)
+        "MSG990104": None,                       # two facility rows that disagree on the point
+        "MSG990105": None,                       # 0 and 0 is no point
+        "MSG990106": [36.5, -87.0],              # kept as EPA gives it; the export checks the state's box
+        "MSG990107": None,                       # not in the file
+    }
+    assert res.notes[EPA.ASKED_NOTE] == 7 and res.notes[EPA.ANSWERED_NOTE] == 2
+    # the reader's own records are those of a read that was asked nothing
+    assert {r["source_key"]: r for r in base.check_records(res.records)} == build()[0]
+
+
+def test_nothing_but_the_number_its_version_and_the_point_is_kept_of_the_rows_asked(monkeypatch):
+    seen = {}
+    real = EPA.epa_points
+    monkeypatch.setattr(EPA, "epa_points", lambda a, p, f: seen.update(p=p, f=f) or real(a, p, f))
+    res, _c = read_asked(Host(archive()), MS_ASKED)
+    assert seen["p"] and all(set(r) == {"EXTERNAL_PERMIT_NMBR", "VERSION_NMBR"} for r in seen["p"])
+    assert seen["f"] and all(set(r) == {"NPDES_ID", "GEOCODE_LATITUDE", "GEOCODE_LONGITUDE"} for r in seen["f"])
+    text = json.dumps(res.points)
+    for word in ("Example", "Road", "Exampleville", "MS999", "EFF", "GPC"):
+        assert word not in text
+    assert not any(r["source_key"].startswith("MSG") for r in res.records)
+
+
+def test_a_read_asked_nothing_keeps_no_points():
+    res, _c = read(Host(archive()))
+    assert res.points is None and EPA.ASKED_NOTE not in res.notes
+    res, _c = read_asked(Host(archive()), frozenset())
+    assert res.points == {} and res.notes[EPA.ASKED_NOTE] == 0 and res.notes[EPA.ANSWERED_NOTE] == 0
+
+
+def ms_record(key, numbers):
+    from operations import ms_mdeq_afo as MS
+    rows = [{"AI ID": key, "Agency Interest Name": "Example Hen House", "Permit #": n,
+             "Permit Type": "General Permit - Poultry AFO", "City": "Exampleville", "County": "Example"}
+            for n in numbers]
+    return MS.record(rows, AT)
+
+
+def test_the_numbers_asked_are_those_of_the_asking_lists_saved_reads():
+    # the registered readers' source files that say points_from_epa: true
+    assert EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
+    ms_doc = {"operations": [ms_record("1001", ["MSG990101"]), ms_record("1002", ["MSG990104", "MSG990105"]),
+                             ms_record("1003", ["NOT A NUMBER"])]}
+    other = {"operations": [{"link_ids": {"npdes_permit": "KYG990001"}}]}
+    docs = {"ms-mdeq-afo.json": ms_doc, "ky-eec-kndop.json": other, "ms-mdeq-afo.held.json": {
+        "operations": [ms_record("1004", ["MSG990106"])]}}
+    assert EPA.asked_permits(docs, ["ms-mdeq-afo"]) == {"MSG990101", "MSG990104", "MSG990105"}
+    assert EPA.asked_permits({}, ["ms-mdeq-afo"]) == frozenset()          # no saved read yet: nothing asked
+    assert EPA.permit_numbers({"link_ids": {"npdes_permit": ["MSG990101", "MSG990101", "x"]}}) == ["MSG990101"]
+
+
+def test_the_lists_that_ask_run_before_the_reader_that_answers(monkeypatch, tmp_path):
+    import importlib
+    import yaml
+    mods = {importlib.import_module(f"operations.{n}").SOURCE_ID: i for i, n in enumerate(base.READERS)}
+    # every source file that says points_from_epa: true, not one list alone: each one whose reader is registered
+    # comes before EPA's reader and is asked; a reader built and not registered (Pennsylvania's: its report server
+    # did not answer on Dec. 23, 2026) is neither run nor asked
+    sources = Path(__file__).resolve().parents[2] / "data" / "sources"
+    flagged = sorted(r["id"] for p in sources.glob("*.yaml")
+                     if isinstance(r := yaml.safe_load(p.read_text()), dict) and r.get("points_from_epa") is True)
+    registered = [s for s in flagged if s in mods]
+    assert registered == EPA.asking_sources() == ["ms-mdeq-afo", "wi-dnr-cafo"]
+    assert all(mods[s] < mods[EPA.SOURCE_ID] for s in registered)
+    assert sorted(set(flagged) - set(mods)) == ["pa-dep-cafo"]
+    order = []
+
+    def fake(mod, c, state_dir):
+        order.append(mod.SOURCE_ID)
+        return {"source_id": mod.SOURCE_ID, "failure": None, "last_run": {"outcome": "unchanged", "requests": 0,
+                                                                          "bytes": 0}}
+    monkeypatch.setattr(base, "run_source", fake)
+    assert base.run(None, tmp_path / "operations") == 0
+    assert order == sorted(mods, key=mods.get)                   # every reader, in READERS order
+    wf = (Path(__file__).resolve().parents[2] / ".github/workflows/operations.yml").read_text()
+    assert 'operations.base run --source "$OPS_SOURCE"' in wf     # one run of every reader, in that order
+
+
+def ms_generation(state, numbers=("MSG990101",)):
+    """A whole generation holding a saved read of Mississippi's list with one record a number."""
+    recs = base.check_records([ms_record(str(1001 + i), [n]) for i, n in enumerate(numbers)])
+    doc = {"source_id": "ms-mdeq-afo", "read_at": AT, "count": len(recs), "stated_count": len(recs),
+           "rows_read": len(recs), "source_updated": None, "version": 2, "dropped": {}, "notes": {},
+           "operations": recs}
+    try:
+        index, docs = base.load_generation(state)
+    except base.StateError:
+        index, docs = {}, {}
+    docs["ms-mdeq-afo.json"] = doc
+    index["ms-mdeq-afo"] = {"source_id": "ms-mdeq-afo", "state": "MS", "read_at": AT, "probed_at": None,
+                            "last_good": {k: doc[k] for k in base.SUMMARY_KEYS}, "held": None, "failure": None,
+                            "last_run": {"at": AT, "outcome": "accepted"}}
+    base.commit_generation(state, index, docs)
+
+
+def later(host, at):
+    return base.Context(source_id=EPA.SOURCE_ID, read_at=at, meter=base.Meter(), get=host, sleep=lambda s: None)
+
+
+def test_run_source_saves_the_points_beside_the_read_and_reads_whole_when_the_numbers_asked_change(tmp_path):
+    state = tmp_path / "operations"
+    ms_generation(state)
+    host = Host(archive())
+    e = base.run_source(EPA, ctx(host), state)
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    pts = json.loads((state / "us-epa-icis-cafo.points.json").read_text())
+    assert pts == {"source_id": EPA.SOURCE_ID, "read_at": AT, "source_updated": "2026-12-20T20:34:43Z",
+                   "version": EPA.VERSION, "points": {"MSG990101": [32.50001, -89.70002]}}
+    line = base.log_line(e)
+    assert f"{EPA.ASKED_NOTE} 1" in line and f"{EPA.ANSWERED_NOTE} 1" in line and "MSG990101" not in line
+    # the saved read of the asking list is unchanged: it keeps no point
+    assert json.loads((state / "ms-mdeq-afo.json").read_text())["operations"][0]["lat"] is None
+    # the same numbers asked and the archive unchanged: not read again, the points kept
+    again = base.run_source(EPA, later(host, "2026-12-29T07:41:00Z"), state)
+    assert again["last_run"]["outcome"] == "unchanged" and again["last_run"]["requests"] == 1
+    assert json.loads((state / "us-epa-icis-cafo.points.json").read_text()) == pts
+    # the asking list now holds another number: the archive unchanged, yet read whole
+    ms_generation(state, ("MSG990101", "MSG990106"))
+    third = base.run_source(EPA, later(host, "2026-12-30T07:41:00Z"), state)
+    assert third["last_run"]["outcome"] == "accepted" and third["last_run"]["requests"] > 1
+    assert json.loads((state / "us-epa-icis-cafo.points.json").read_text())["points"] == {
+        "MSG990101": [32.50001, -89.70002], "MSG990106": [36.5, -87.0]}
+
+
+def test_a_failed_read_keeps_the_saved_points_file(tmp_path):
+    state = tmp_path / "operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    before = (state / "us-epa-icis-cafo.points.json").read_bytes()
+    ms_generation(state, ("MSG990101", "MSG990106"))
+    e = base.run_source(EPA, later(Host(archive(), status=500), "2026-12-29T07:41:00Z"), state)
+    assert e["failure"] is not None and (state / "us-epa-icis-cafo.points.json").read_bytes() == before
+
+
+GOOD_POINTS = {"source_id": EPA.SOURCE_ID, "read_at": AT, "source_updated": None, "version": 3,
+               "points": {"MSG990101": [32.5, -89.7], "MSG990102": None}}
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d.update(extra=1), lambda d: d.pop("version"), lambda d: d.update(version=True),
+    lambda d: d.update(source_id="ms-mdeq-afo"), lambda d: d.update(read_at=None), lambda d: d.update(points=[]),
+    lambda d: d["points"].update({"msg990103": None}), lambda d: d["points"].update(MSG990103=[1.0]),
+    lambda d: d["points"].update(MSG990103=[True, 1.0]), lambda d: d["points"].update(MSG990103=[91.0, 1.0]),
+    lambda d: d["points"].update(MSG990103=[1.0, "2"]), lambda d: d["points"].update(MSG990103={"lat": 1}),
+    lambda d: d["points"].update(MSG990103=[float("nan"), 1.0]),
+])
+def test_the_points_file_shape_check(change):
+    assert base.points_doc_ok(copy.deepcopy(GOOD_POINTS), EPA.SOURCE_ID)
+    bad = copy.deepcopy(GOOD_POINTS)
+    change(bad)
+    assert not base.points_doc_ok(bad, EPA.SOURCE_ID)
+
+
+def test_a_points_file_not_in_its_shape_makes_the_state_unreadable_and_a_whole_one_is_packed(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    assert base.STATE_MEMBER.fullmatch("data/build/operations/us-epa-icis-cafo.points.json")
+    archive_file = tmp_path / "ops.tar.gz"
+    assert base.pack(archive_file, root) == 0
+    other = tmp_path / "other"
+    assert base.restore(archive_file, other) == 0
+    assert (other / "data/build/operations/us-epa-icis-cafo.points.json").read_bytes() == (
+        state / "us-epa-icis-cafo.points.json").read_bytes()
+    bad = dict(GOOD_POINTS, points={"MSG990101": [32.5]})
+    (state / "us-epa-icis-cafo.points.json").write_text(json.dumps(bad))
+    with pytest.raises(base.StateError):
+        base.load_generation(state)
+    # a points file of a source the index does not hold is refused too
+    (state / "us-epa-icis-cafo.points.json").write_text(json.dumps(GOOD_POINTS))
+    (state / "ia-dnr-afo.points.json").write_text(json.dumps(dict(GOOD_POINTS, source_id="ia-dnr-afo")))
+    with pytest.raises(base.StateError):
+        base.load_generation(state)
+
+
+@pytest.mark.parametrize("how", ["other_read_at", "other_version", "no_accepted_read"])
+def test_a_points_file_that_belongs_to_no_accepted_read_makes_the_state_unreadable(tmp_path, how):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    index, docs = base.load_generation(state)
+    pts = docs["us-epa-icis-cafo.points.json"]
+    assert base.points_belong(pts, docs["us-epa-icis-cafo.json"])
+    if how == "other_read_at":
+        pts["read_at"] = "2026-12-15T07:41:00Z"
+    elif how == "other_version":
+        pts["version"] = EPA.VERSION + 1
+    else:                                       # EPA's read failed and no accepted read is kept
+        del docs["us-epa-icis-cafo.json"]
+        index[EPA.SOURCE_ID].update(last_good=None, last_run={"at": AT, "outcome": "failed"})
+    with pytest.raises(base.StateError):
+        base.validate_generation(copy.deepcopy(index), copy.deepcopy(docs))
+    # an archive holding such a generation is never restored
+    (state / "us-epa-icis-cafo.points.json").write_text(json.dumps(pts))
+    (state / "index.json").write_text(json.dumps(index))
+    if how == "no_accepted_read":
+        (state / "us-epa-icis-cafo.json").unlink()
+    with pytest.raises(base.StateError):
+        base.load_generation(state)
+    assert base.pack(tmp_path / "ops.tar.gz", root) == 1
+
+
+def test_an_archive_without_a_points_file_restores_and_validates(tmp_path):
+    root = tmp_path / "root"
+    state = root / "data/build/operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    (state / "us-epa-icis-cafo.points.json").unlink()     # an archive written before the points file
+    assert base.pack(tmp_path / "ops.tar.gz", root) == 0
+    other = tmp_path / "other"
+    assert base.restore(tmp_path / "ops.tar.gz", other) == 0
+    index, docs = base.load_generation(other / "data/build/operations")
+    assert "us-epa-icis-cafo.points.json" not in docs and index[EPA.SOURCE_ID]["last_good"]
+
+
+def test_an_accepted_read_that_writes_no_points_removes_the_old_points_file(tmp_path, monkeypatch):
+    state = tmp_path / "operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    assert (state / "us-epa-icis-cafo.points.json").is_file()
+    monkeypatch.setattr(EPA, "asked_permits", lambda docs: None)          # nothing asked: no points kept
+    e = base.run_source(EPA, later(Host(archive()), "2027-02-01T07:41:00Z"), state)    # read whole by its age
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    assert not (state / "us-epa-icis-cafo.points.json").exists()
+    base.load_generation(state)
+
+
+def test_a_read_set_aside_takes_its_points_file_with_it(tmp_path):
+    state = tmp_path / "operations"
+    ms_generation(state)
+    base.run_source(EPA, ctx(Host(archive())), state)
+    doc = json.loads((state / "us-epa-icis-cafo.json").read_text())
+    doc["operations"][0]["name_as_written"] = "Example Farm owner@example.org"   # kept under an older check
+    (state / "us-epa-icis-cafo.json").write_text(json.dumps(doc))
+    aside = {}
+    index, docs = base.load_generation(state, aside)
+    assert aside == {EPA.SOURCE_ID: doc["count"]} and "us-epa-icis-cafo.points.json" not in docs
+    base.commit_generation(state, index, docs)
+    base.load_generation(state)
+
+
+def test_the_source_file_says_the_second_use():
+    import yaml
+    text = (Path(__file__).resolve().parents[2] / "data/sources/us-epa-icis-cafo.yaml").read_text()
+    assert "points_from_epa: true" in text and "us-epa-icis-cafo.points.json" in text
+    assert "points_from_epa" not in yaml.safe_load(text)                 # EPA's own file asks for nothing

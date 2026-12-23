@@ -75,6 +75,16 @@ Record (operations/schema.py), one per permit number
               master_general_permit (MASTER_EXTERNAL_PERMIT_NMBR, "the Master General Permit for a General Permit
               Covered Facility"), county_code (COUNTY_CODE), where each is given.
 
+Points for other lists (operations.base POINTS)
+  A state list that gives no point of its own but carries federal permit numbers, and whose source file says
+  points_from_epa: true (Mississippi's), asks for EPA's facility point of each of those numbers (asked_permits, from
+  the list's last accepted read). While the permit and facility members are streamed for the reader's own rows, the
+  rows of the numbers asked are read too, and only the permit number, its version and the facility point
+  (facility_point, the same cells and rules as a record's point) are kept of them: no name, address or status. A
+  number has a point when its current version (VERSION_NMBR 0) is in the file and its facility rows agree on the
+  point; else none. The answer is saved beside the read as us-epa-icis-cafo.points.json; the reader's notes count the
+  numbers asked and those given a point.
+
 Rows of one permit number that disagree (two current versions, or two facility rows, that differ in a field the
 record uses) are not published: counted, named in the log by permit number. Repeated identical rows are one.
 
@@ -480,6 +490,16 @@ def coordinate(v: str):
     return float(v)
 
 
+def facility_point(f: dict) -> tuple[tuple[float, float] | None, bool]:
+    """(the facility's point as (lat, lon) or None, True when the cells are no point): GEOCODE_LATITUDE and
+    GEOCODE_LONGITUDE, a pair that is not two numbers, or 0 and 0, being no point. Every point this reader keeps, of
+    its own records or for another list (POINTS), comes from here."""
+    la, lo = coordinate(f["GEOCODE_LATITUDE"]), coordinate(f["GEOCODE_LONGITUDE"])
+    if la is ... or lo is ... or (la is None) != (lo is None) or (la == 0 and lo == 0):
+        return None, True
+    return (None, False) if la is None else ((la, lo), False)
+
+
 def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_updated: str | None,
            counts: dict) -> dict:
     words, status = STATUS[p["PERMIT_STATUS_CODE"]]
@@ -496,12 +516,12 @@ def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_u
             counts["points beside an address that receives mail only"] = (
                 counts.get("points beside an address that receives mail only", 0)
                 + bool(as_written(f["GEOCODE_LATITUDE"])))
-        la, lo = coordinate(f["GEOCODE_LATITUDE"]), coordinate(f["GEOCODE_LONGITUDE"])
-        if la is ... or lo is ... or (la is None) != (lo is None) or (la == 0 and lo == 0):
+        pair, bad = facility_point(f)
+        if bad:
             counts["points that are not a pair of numbers, or zero"] = (
                 counts.get("points that are not a pair of numbers, or zero", 0) + 1)
-        else:
-            lat, lon = la, lo
+        elif pair:
+            lat, lon = pair
         if FRS.fullmatch(f["FACILITY_UIN"] or ""):
             links["frs_id"] = f["FACILITY_UIN"]
         if COUNTY.fullmatch(f["COUNTY_CODE"] or ""):
@@ -625,6 +645,80 @@ def by_state(records: list[dict]) -> dict:
     return dict(sorted(t.items()))
 
 
+# ------------------------------------------------------------------ points for other lists' permit numbers
+
+# The lists that give no point of their own and whose source file says points_from_epa: true (data/sources/<id>.yaml)
+# ask this reader for EPA's facility point of each federal permit number their last accepted read holds
+# (link_ids.npdes_permit). Of EPA's rows for those numbers only these cells are kept, nothing else: the permit number and
+# its version (to find the current version, VERSION_NMBR 0, as for the reader's own records) and the facility's point
+# (facility_point). operations.base saves the answer as us-epa-icis-cafo.points.json; the export gives the point to a
+# record with no point of its own (export/operations.py, epa_points).
+ASKED_PERMIT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "VERSION_NMBR")
+ASKED_FACILITY_COLUMNS = ("NPDES_ID", "GEOCODE_LATITUDE", "GEOCODE_LONGITUDE")
+ASKED_NOTE = "permit numbers asked for by lists that give no point"
+ANSWERED_NOTE = "permit numbers asked for given a point"
+
+
+def asking_sources(sources_dir=None) -> list[str]:
+    """The source ids of the readers (operations.base.READERS) whose source file says points_from_epa: true."""
+    import importlib
+
+    import yaml
+
+    from common import DATA_DIR
+    from operations import base
+    folder = sources_dir or DATA_DIR / "sources"
+    out = []
+    for name in base.READERS:
+        sid = importlib.import_module(f"operations.{name}").SOURCE_ID
+        if sid == SOURCE_ID:
+            continue
+        try:
+            reg = yaml.safe_load((folder / f"{sid}.yaml").read_text(encoding="utf-8"))
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+        if isinstance(reg, dict) and reg.get("points_from_epa") is True:
+            out.append(sid)
+    return sorted(out)
+
+
+def permit_numbers(rec) -> list[str]:
+    """A record's federal permit numbers (link_ids.npdes_permit, one or a list), each of the federal form."""
+    v = (rec.get("link_ids") or {}).get("npdes_permit") if isinstance(rec, dict) and isinstance(
+        rec.get("link_ids"), dict) else None
+    vs = [v] if isinstance(v, str) else v if isinstance(v, list) else []
+    return list(dict.fromkeys(n for n in vs if isinstance(n, str) and KEY.fullmatch(n)))
+
+
+def asked_permits(docs: dict, sources=None) -> frozenset:
+    """The permit numbers held by the last accepted read (<source_id>.json) of each asking list; a list with no saved
+    read asks for nothing."""
+    out = set()
+    for sid in (asking_sources() if sources is None else sources):
+        doc = docs.get(f"{sid}.json")
+        if isinstance(doc, dict) and isinstance(doc.get("operations"), list):
+            for r in doc["operations"]:
+                out.update(permit_numbers(r))
+    return frozenset(out)
+
+
+def epa_points(asked, permits: list[dict], facilities: list[dict]) -> dict:
+    """{permit number: [lat, lon] or None} for every number asked: the facility point of a permit that has a current
+    version (VERSION_NMBR 0) and whose facility rows agree on the point; None where EPA gives none."""
+    current = {p["EXTERNAL_PERMIT_NMBR"] for p in permits if p["VERSION_NMBR"].strip() == "0"}
+    fac = {}
+    for f in facilities:
+        fac.setdefault(f["NPDES_ID"], []).append(f)
+    out = {}
+    for k in sorted(asked):
+        fs = fac.get(k, [])
+        pair = None
+        if k in current and fs and _agree(fs, ASKED_FACILITY_COLUMNS):
+            pair, _bad = facility_point(fs[0])
+        out[k] = [pair[0], pair[1]] if pair and -90 <= pair[0] <= 90 and -180 <= pair[1] <= 180 else None
+    return out
+
+
 # ------------------------------------------------------------------ the reader
 
 def probe(ctx) -> dict:
@@ -640,12 +734,29 @@ def read(ctx, probed: dict) -> ReadResult:
     ids = {c["EXTERNAL_PERMIT_NMBR"] for c in components}
     if not ids:
         raise ReadError("empty", "the components file names no CAFO permit")
-    permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, lambda p: p["EXTERNAL_PERMIT_NMBR"] in ids)
-    facilities, _n = member_rows(ctx, archive, FACILITIES, FACILITY_COLUMNS, lambda f: f["NPDES_ID"] in ids)
+    asked = ctx.asked
+    asked_p, asked_f = [], []
+
+    def keep_permit(p):
+        if asked and p["EXTERNAL_PERMIT_NMBR"] in asked:      # only the number and its version (POINTS)
+            asked_p.append({c: p[c] for c in ASKED_PERMIT_COLUMNS})
+        return p["EXTERNAL_PERMIT_NMBR"] in ids
+
+    def keep_facility(f):
+        if asked and f["NPDES_ID"] in asked:                  # only the number and the point (POINTS)
+            asked_f.append({c: f[c] for c in ASKED_FACILITY_COLUMNS})
+        return f["NPDES_ID"] in ids
+
+    permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, keep_permit)
+    facilities, _n = member_rows(ctx, archive, FACILITIES, FACILITY_COLUMNS, keep_facility)
     records, dropped, notes, withheld, _states = build(components, permits, facilities, ctx.read_at,
                                                       archive["source_updated"])
     accounted = len(records) + sum(dropped.values())
     if accounted != len(ids):
         raise ReadError("count_mismatch", f"{accounted} permits accounted for where the file names {len(ids)}")
+    points = None
+    if asked is not None:
+        points = epa_points(asked, asked_p, asked_f)
+        notes = {**notes, ASKED_NOTE: len(points), ANSWERED_NOTE: sum(1 for v in points.values() if v)}
     return ReadResult(records=records, stated_count=len(ids), rows_read=len(components), dropped=dropped,
-                      source_updated=archive["source_updated"], notes=notes, withheld=withheld)
+                      source_updated=archive["source_updated"], notes=notes, withheld=withheld, points=points)

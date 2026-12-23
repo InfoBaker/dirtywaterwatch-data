@@ -1,0 +1,92 @@
+[
+ {
+  "Permittee Name": "Example Dairy LLC",
+  "Permit #": "0099101-04-0",
+  "Animal Type": "Dairy",
+  "County": "Sample",
+  "Region": "WC",
+  "status": "Current",
+  "detail": "190101"
+ },
+ {
+  "Permittee Name": "Example Swine Farms Inc",
+  "Permit #": "0099102-02-1",
+  "Animal Type": "Swine",
+  "County": "Example",
+  "Region": "SC",
+  "status": "Current",
+  "detail": "190102"
+ },
+ {
+  "Permittee Name": "Example Poultry LLC",
+  "Permit #": "0099103-01-0",
+  "Animal Type": "Turkeys",
+  "County": "Sample",
+  "Region": "NO",
+  "status": "Expired",
+  "detail": "190103"
+ },
+ {
+  "Permittee Name": "Example Heifer Farm ",
+  "Permit #": "0099104-03-0",
+  "Animal Type": "",
+  "County": "Example",
+  "Region": "NE",
+  "status": "Current",
+  "detail": "190104"
+ },
+ {
+  "Permittee Name": "Example Renewed Dairy LLC",
+  "Permit #": "0099105-02-0",
+  "Animal Type": "Beef",
+  "County": "Sample",
+  "Region": "SE",
+  "status": "Expired",
+  "detail": "190105"
+ },
+ {
+  "Permittee Name": "Example Renewed Dairy LLC",
+  "Permit #": "0099105-03-0",
+  "Animal Type": "Dairy",
+  "County": "Sample",
+  "Region": "SE",
+  "status": "Current",
+  "detail": "190115"
+ },
+ {
+  "Permittee Name": "Example North Dairy LLC",
+  "Permit #": "0099106-01-0",
+  "Animal Type": "Dairy",
+  "County": "Sample",
+  "Region": "WC",
+  "status": "Current",
+  "detail": "190106"
+ },
+ {
+  "Permittee Name": "Example South Dairy LLC",
+  "Permit #": "0099106-01-0",
+  "Animal Type": "Dairy",
+  "County": "Example",
+  "Region": "NE",
+  "status": "Current",
+  "detail": "190116"
+ },
+ {
+  "Permittee Name": "Example Veal Farm",
+  "Permit #": "0099107-05-1",
+  "Animal Type": "Veal Calves",
+  "County": "Example",
+  "Region": "NE",
+  "status": "Expired",
+  "detail": "190107"
+ },
+ {
+  "Permittee Name": "Example Duck & Goose Farm",
+  "Permit #": "0099108-01-2",
+  "Animal Type": "Ducks",
+  "County": "Sample",
+  "Region": "SC",
+  "status": "Current",
+  "detail": "190108"
+ }
+]
