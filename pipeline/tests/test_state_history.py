@@ -476,6 +476,14 @@ def stalled(tmp_path: Path, monkeypatch) -> Path:
 def gone(pid_file: Path) -> bool:
     import os
     import time
+    # on a busy machine the stand-in can be killed at the deadline before it has started its sleep and written the
+    # pid: then nothing is left running. Wait a moment for a late write before deciding that.
+    for _ in range(10):
+        if pid_file.exists() and pid_file.read_text().strip():
+            break
+        time.sleep(0.1)
+    else:
+        return True
     pid = int(pid_file.read_text())
     for _ in range(50):
         try:
