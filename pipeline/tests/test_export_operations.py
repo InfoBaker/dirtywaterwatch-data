@@ -1991,6 +1991,8 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
         "vt-aafm-lfo-mfo": "The large farm list is dated March 3, 2025, and the medium farm list Sept. 16, 2024.",
         "ga-epd-gag930000": "The list names the facilities covered under the general permit when the division reissued "
                             "it in November 2022.",
+        "tn-tdec-cafo": "The list holds every feeding operation permit in the division's permit viewer, active and "
+                        "inactive.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):

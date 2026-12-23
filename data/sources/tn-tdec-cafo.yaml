@@ -1,0 +1,118 @@
+id: "tn-tdec-cafo"
+name: "Tennessee Division of Water Resources permits: concentrated animal feeding operations"
+url: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34001"
+homepage: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34001"
+kind: "csv"
+level: "state"
+description: "The Tennessee Department of Environment and Conservation's Division of Water Resources lists its permits in a public permit viewer, among them the permits of concentrated animal feeding operations, active and inactive. Each entry gives the permit number and type, the status, the site's name, location, city and county, and the dates of issue, effect and expiration. The list gives no kind of animal and no head count. The points come from the division's map layer of water resources permits. It does not record releases."
+note: "The list holds every feeding operation permit in the division's permit viewer, active and inactive."
+# Read by pipeline/operations/tn_tdec_cafo.py in the weekly operations run (operations.base READERS), not by the
+#   hourly refresh. Tennessee's registry row (data/operation-sources.json) still names EPA's permit file, so this read
+#   is exported nowhere until the row names it.
+# The viewer's "Permits" report (an Oracle APEX interactive report, "Report on Permits", region DWR_PERMITS) lists
+#   every permit of the division; its default view shows "Status not in 'Inactive, Withdrawn'". A read is two GETs in
+#   one session: the page with the report reset and cleared of its filters and the row search "CAFO"
+#   (f?p=2005:34001:::NO:RIR,CIR:IR_ROWFILTER:CAFO), whose settings must show that row search as the one active
+#   filter and whose pagination gives the row count; then the report's CSV in the page's session with the same
+#   items. The CSV's rows must equal the page's count. The host refuses GitHub's runner with a plain 403, so the
+#   transport reads it through its residential proxy tier (data/residential-proxy-hosts.json, "session": true),
+#   which keeps the page's exit address and cookies for the CSV. Neither the report nor the layer gives a data date,
+#   so the list is read whole each week (data_date: none; the viewer states none).
+# Measured 2026-12-23: the page counts "1 - 50 of 807" (the report's maxRowCount is 100,000); the CSV (127,201 bytes,
+#   14 columns) holds 807 rows, one a permit, no number twice. Permit Type: CAFO 263, CAFO-NoD 198, CAFO-NoDE 184,
+#   CAFO-Individual 105, CAFO-I 37, CAFO-SOP 20. Status: Inactive 723, Active 65, Reissuance 13, Incomplete 4, New 1,
+#   Denial 1. Permit numbers: SOPC and five digits 382, TNA and six digits 261, TN0 and six digits 105, SOPCD and four
+#   digits 36, SOP- and five digits 20, SOPCE and four digits 1, TNU and six digits 1, and one demonstration record
+#   numbered TEST2013. A run is about 8 requests and 0.3 MB.
+# Permit types (types_basis below): the viewer's "DWR Permit Types" (its menu, read 2026-12-23) defines four types of
+#   concentrated animal feeding operation permits: CAFO-I (General SOP for Class II Concentrated Animal Feeding
+#   Operations, master SOPCI0000), CAFO-Individual (Individual NPDES Permit for Concentrated Animal Feeding
+#   Operations, TN00C), CAFO-NoD (General SOP for Concentrated Animal Feeding Operations, SOPC00000) and CAFO-NoDE
+#   (General SOP for Concentrated Animal Feeding Operations (100% waste export poultry), SOPCE0000). The list also
+#   writes two older types the page does not define: CAFO, the type of the coverages under the general NPDES permit
+#   for concentrated animal feeding operations (the list's own row TNA000000 names that permit; its coverages are the
+#   TNA numbers), and CAFO-SOP, state operating permits of concentrated animal feeding operations (SOP- numbers; the
+#   page's SOP is the State Operating Permit, SOP-00000). The page defines no other animal feeding type, and every
+#   type of the six holds the word CAFO, so the row search finds them all. A row of one of the page's other types
+#   (ARAP, Biosolids, CBS, CGP, Const-Individual, Dams, Hydrostatic, IWT, Individual, MS4, Mining, Pretreatment, RMCP,
+#   SOP, TMSP, TNHA, TNP, UST, WTP) that the search brings is counted and kept nowhere; any other type fails the read.
+# Left out, counted: the general permits themselves (County "Statewide", the site name "State of Tennessee" and the
+#   division's office as the location: TNA000000, SOPC00000, SOPCD0000, SOPCE0000), the demonstration record, and the
+#   one TNU number (a form the viewer's permit types do not name; its record has the status Denial and no date): 801
+#   operations.
+# Status (status_table and status_basis below): each Status word's meaning in the viewer's "DWR Permitting Actions"
+#   (its menu), with the division's notes on its permit data viewer where they say what a word means for the permit.
+#   Active and Reissuance (a permit continued while it is reissued) are in force; Inactive is not; Denial (a proposed
+#   denial, while a permit being reissued may still be continued), New (a proposed permit, while the one New permit's
+#   issue and effective dates have passed) and Incomplete (the division: "The issued permit may be in effect") are not
+#   stated. On the change-over from EPA's permit file, two permits EPA's file gives as in effect are not drawn here:
+#   TN0082458 (New) and TN0081507 (Incomplete); one EPA gives as expired is drawn: TN0080667 (Reissuance). Another word fails the read. The list holds both active and
+#   inactive permits, so lists_only_current is not declared.
+# Name: Site Name as written, the permit's site. The list also names the permittee (Permittee Name): never read.
+#   Project Name (59 rows, a project's or a former name) is not read; no Site Name is blank.
+# Address: Location and City as written, address_basis location: the permit's "Permit Details" page gives the list's
+#   Site Name, Location, City and County under "Parent Site" (Site, Location, City, Zip, County), the site's own.
+#   County as written. Three Location cells are post office boxes: no address (the shared rule).
+# Point: the division's own. The layer "Water Resources Permits" (tdeconline.tn.gov, DWR_Public/MapServer/1; the same
+#   rows as WPC_Permits/MapServer/0) gives a permit's latitude and longitude by permit number; it is asked for its rows
+#   of the six types (PERMIT_TYPE in the list's types), only the permit number, type, latitude, longitude and county.
+#   Measured 2026-12-23: 84 rows, one a permit, each with a latitude and longitude; they are exactly the 84 permits of
+#   the list that are not Inactive (Active 65, Reissuance 13, Incomplete 4, New 1, Denial 1), each in the county the
+#   list names. The layer holds no Inactive permit. For 83 of the 84 the point equals the TDEC Sites layer's point
+#   for the permit's site; the layers do not say what part of a site it marks, so point_basis is not_stated, with no
+#   point words. A point is kept only inside the county the list names or within 500 m of its outline
+#   (data/reference/tn-counties.json), else none; each case is counted. The layer's permittee name is never asked for.
+#   points_from_epa is not declared: EPA's ICIS-NPDES file holds 19 Tennessee numbers, all TN0, and each of the 15 of
+#   them that are not Inactive here has the division's own point.
+# Permit numbers: link_ids.npdes_permit for the federal forms, TN0 and six digits (an individual NPDES permit; 105)
+#   and TNA and six digits (a coverage under the general NPDES permit; 261). The SOPC, SOPCD, SOPCE and SOP- numbers
+#   are state operating permits.
+# Dates: Issued Date, Effective Date, Expiration Date, each as the list writes it (DD-MON-YYYY) made YYYY-MM-DD.
+# Record link: none; the permit number is the record's key.
+# Left out of every record: Permittee Name, Project Name, Rating (the permit's rating: Minor 72, N/A 735) and EFO
+#   Name (the division's field office): the record has no field for them.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"
+# listed_as: the viewer's own words: the Permit Types page names each type a permit for concentrated animal feeding
+#   operations.
+listed_as: "concentrated animal feeding operation"
+types_basis:
+  read: "2026-12-23"
+  page: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34008"
+  defined:
+    "CAFO-I": "General SOP for Class II Concentrated Animal Feeding Operations"
+    "CAFO-Individual": "Individual NPDES Permit for Concentrated Animal Feeding Operations"
+    "CAFO-NoD": "General SOP for Concentrated Animal Feeding Operations"
+    "CAFO-NoDE": "General SOP for Concentrated Animal Feeding Operations (100% waste export poultry)"
+  in_the_list:
+    "CAFO": "General NPDES Permit for Concentrated Animal Feeding Operations (CAFOs), the list's row TNA000000"
+    "CAFO-SOP": "State Operating Permit (the page's SOP, SOP-00000) of a concentrated animal feeding operation"
+status_table:
+  "Active": "in_force"
+  "Reissuance": "in_force"
+  "Inactive": "not_in_force"
+  "Denial": "not_stated"
+  "New": "not_stated"
+  "Incomplete": "not_stated"
+status_basis:
+  read: "2026-12-23"
+  viewer_page: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34009"
+  division_page: "https://www.tn.gov/environment/program-areas/wr-water-resources/water-quality/water-resources-data-map-viewers.html"
+  "Active": "The viewer: Active Permit. The division: An 'active' permit is one that is in effect."
+  "Reissuance": "The viewer: Proposed Reissuance. The division: A permit that has passed its expiration date remains active where an application is received before the expiration date. The conditions for the expired permit remain in effect until the permit has been re-issued."
+  "Inactive": "The viewer: Inactivated. The division: A permit is 'inactive' if the need for permit tracking is not necessary, such as when the permitted activity is suspended. Once terminated, the permit becomes inactive in the database."
+  "Denial": "The viewer: Proposed Denials. A proposal: a permit being reissued may still be continued: not stated."
+  "New": "The viewer: Proposed New Permit Issuance. The one New permit of 2026-12-23 gives an issue date of July 27, 2026, and an effective date of Sept. 1, 2026, so the word alone does not say whether a permit is in effect: not stated."
+  "Incomplete": "The viewer: Application Incomplete. The division: The issued permit may be in effect (check to see if it has an issue date): not stated."
+enabled: true
+role: "permits"
+event_types: []
+states: ["TN"]
+access: ["csv", "arcgis"]
+access_detail: "Public permit viewer, no login; the report's own CSV export in the session its page opens, and the division's public map layer of permits."
+machine_readable: true
+legal_basis: "Tennessee Water Quality Control Act (Tenn. Code Ann. title 69, chapter 3)"
+checked: "2026-12-23"
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}

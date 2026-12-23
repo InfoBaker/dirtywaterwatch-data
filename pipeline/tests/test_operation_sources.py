@@ -116,7 +116,7 @@ def test_every_row_has_its_keys_and_values(row):
 
 # registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
 # changes over to them
-READ_NOT_SHOWN = {}   # none since Pennsylvania's row named its report
+READ_NOT_SHOWN = {"TN": ["tn-tdec-cafo"]}   # Tennessee's row names EPA's file until the runner has read the list
 
 
 def test_read_rows_name_the_readers_and_their_registry_files():
