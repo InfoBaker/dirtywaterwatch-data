@@ -13,13 +13,13 @@
   },
   {
    "state": "AL",
-   "sources": [],
-   "status": "blocked",
+   "sources": ["us-epa-icis-cafo", "us-epa-frs-al-cafo"],
+   "status": "read",
    "barrier": "bot_wall",
-   "barrier_text": null,
-   "status_text": "Alabama's Department of Environmental Management offers its feeding operation registrations behind a bot check, and its map server refused connections (checked Dec. 22, 2026).",
+   "barrier_text": "Alabama's Department of Environmental Management offers its feeding operation registrations behind a bot check, and its map server refused connections (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-24"
   },
   {
    "state": "AR",
