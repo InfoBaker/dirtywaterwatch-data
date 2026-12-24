@@ -255,6 +255,9 @@ def test_a_water_name_as_written_unless_it_names_no_water(text, want):
 def test_every_record_is_a_complaint_with_water_not_stated_and_no_point(good):
     recs, out = good
     assert set(recs) == SELECTED and out["meta"]["complaints"] == 16
+    # the count of calls before 2000 under its public phrase; the bookkeeping beside it keeps its keys
+    lo = out["meta"]["left_out"]
+    assert "count" not in lo and lo["a call taken before 2000"] == sum(lo["by_year"].values())
     for rid, r in recs.items():
         assert r["event_id"] == f"mi-egle-peas-farm:{rid}" and r["event_type"] == "farm_release"
         assert r["status"] == "unknown" and r["ended_at"] is None

@@ -371,6 +371,10 @@ def test_a_run_reads_the_count_and_the_rows_once_a_day(tmp_path, monkeypatch):
         return json.loads((tmp_path / "o.json").read_text())
     out = run(AT)
     assert out["ok"] is True and len(out["records"]) == 7 and out["meta"]["requests"] == 2 and len(calls) == 2
+    # the public phrases on the Sources page; the reason codes stay on the ids
+    assert set(out["meta"]["left_out"]) <= set(T.LEFT_OUT_WORDS.values())
+    assert set(out["meta"]["left_out_ids"]) <= set(T.LEFT_OUT_WORDS)
+    assert sum(out["meta"]["left_out"].values()) == sum(len(v) for v in out["meta"]["left_out_ids"].values())
     assert calls[0][1]["$where"] == T.WHERE and "lower(material_name) like '%manure%'" in T.WHERE
     out = run("2026-12-24T00:00:00Z")
     assert out["meta"]["requests"] == 0 and len(out["records"]) == 7

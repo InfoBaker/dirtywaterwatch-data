@@ -563,7 +563,10 @@ def test_quantities_as_written(subs, want):
 
 def test_an_air_release_is_left_out_and_counted(good):
     recs, out = good
-    assert "213100" not in recs and out["meta"]["left_out"]["air_release_only"] == 1
+    assert "213100" not in recs and out["meta"]["left_out"]["an air incident"] == 1
+    lo = out["meta"]["left_out"]
+    assert "count" not in lo and lo["an incident dated before 2000"] == sum(lo["by_year"].values())
+    assert {"milk or whey in the feedlot program", "milk or whey outside the feedlot program"} <= set(lo)
     assert M.air_release_only("Air Release - Unspecified, Complaint") and M.air_release_only("Air Release - Malfunction")
     assert not M.air_release_only("Air Release - Unspecified, Spill or Release")
     assert not M.air_release_only("Complaint, Odor") and not M.air_release_only("Spill or Release")

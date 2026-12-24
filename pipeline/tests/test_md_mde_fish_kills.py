@@ -198,7 +198,8 @@ def test_four_kills_are_kept_and_the_rest_counted(first):
     assert sorted(recs) == ["2025015", "2025079", "218078", "220033"]
     m = d["meta"]
     assert m["by_year"] == {"2018": 1, "2020": 1, "2025": 2}
-    assert m["left_out"] == {"fertilizer_or_pesticide": 0, "other_cause": 36}
+    assert m["left_out"] == {"a fish kill with fertilizer or a pesticide named as the cause": 0,
+                             "a fish kill with another cause or no cause named": 36}
     assert d["ok"] is True and m["index"]["reports_linked"] == 11
 
 

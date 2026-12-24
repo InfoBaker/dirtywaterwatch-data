@@ -140,6 +140,7 @@ from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, error_text, event, n
                     write_events, write_json)
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 from ingest.ny_sprtk import NS, _col, _sheets
 
 SOURCE_ID = "mi-egle-peas-farm"
@@ -154,6 +155,9 @@ CHECK_H = 20                # the workbook's Last-Modified is asked once in this
 MAX_BYTES = 60_000_000      # a workbook larger than this is refused (12 MB on 2026-12-21)
 MAX_REQUESTS = 2            # a run's requests: the HEAD and the workbook
 BACKFILL_FROM = "2000-01-01"
+# the public phrase of each left-out count (meta.left_out; the workbook's stats keep the codes): "count" is the
+# manure calls (class farm_release) whose Report Date is before BACKFILL_FROM (counted by year in "by_year")
+LEFT_OUT_WORDS = LeftOutLabels({"count": f"a call taken before {BACKFILL_FROM[:4]}"})
 SHORT_SHARE = 0.9           # a read with fewer rows, or selected rows, than this share of the last good read is short
 PAUSE_S = 1.0
 # the workbook's expanded contents, checked before or while they are parsed (76 MB of XML with the pivot cache, 137,325
@@ -830,7 +834,7 @@ def main(argv=None, session=None) -> int:
     meta = {"registry_ids": [SOURCE_ID], "url": URL, "page": FAQ_URL, "requests": counter.made, "bytes": size,
             "workbook": {"note": note, **{k: v for k, v in wb.items() if k != "stats"}},
             "workbook_counts": {k: v for k, v in st.items() if k not in ("left_out", "unselected_saved")},
-            "left_out": st.get("left_out"), "rows_saved": len(state.get("rows") or {}),
+            "left_out": public_counts(st.get("left_out"), LEFT_OUT_WORDS), "rows_saved": len(state.get("rows") or {}),
             "not_in_file": sorted(k for k, r in (state.get("rows") or {}).items() if r.get("left_file_at")),
             "withdrawn": st.get("withdrawn") or [], **counts, "backfill_from": BACKFILL_FROM,
             "newest_call": st.get("last_report_date"), "errors": errors[:5],

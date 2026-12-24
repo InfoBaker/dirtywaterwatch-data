@@ -110,6 +110,7 @@ from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, error_text, event, ht
 from common import read_json, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "me-dep-hoss-spills-farm"
 BASE = "https://www.maine.gov/dep/ftp/hoss/"
@@ -203,7 +204,7 @@ CODE_SHEET_MEDIA = {
 NO_SPILL = "NO SPILL HAS OCCURED"           # the code sheet's own spelling, for medium "None"
 NO_CAUSE = {"", "Other - No Cause", "Other - Unknown"}
 PRODUCT_SPECIFIED = "55"                     # NON-CHEMICAL NON-OIL SPECIFIED IN REPORT
-REASONS = {
+REASONS = LeftOutLabels({
     "equipment": "oil, fuel or hydraulic fluid from a manure truck, spreader or pit pump",
     "cleanup": "manure used as a cleanup or soil material",
     "place": "manure named only as a place",
@@ -212,7 +213,7 @@ REASONS = {
     "other": "manure named for something else",
     "early": f"before {FROM_DAY}",
     "void": "a voided call",
-}
+})
 RECORD_NOTE = ("The Maine Department of Environmental Protection posts its spill reports for bulk download: the "
                "responder's narrative, the products found, the media affected and the dates. This record's own words "
                "name manure or another livestock waste as released.")

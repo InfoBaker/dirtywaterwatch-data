@@ -109,6 +109,7 @@ from common import BUILD_DIR, EVENTS_DIR, HEADERS, RAW_DIR, error_text, event, h
 from common import stamp, write_events, write_json
 from ingest import oh_epa_spills as SEWAGE
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "oh-epa-spills-manure"
 SERVICE = "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer"
@@ -128,11 +129,11 @@ NEEDED = ("objectid", "casenumber", "reportedproduct", "reportedamount", "report
           "recovproducttype", "spilldom", "spillmonthnum", "spillyear", "county", "reporteddate", "locatedxy",
           "latitude", "longitude", "oepadist", "city_twn", "waterway")
 # the finding (recovproducttype) that leaves a case out when every manure line carries it, with the reason
-LEFT_OUT_FINDINGS = {
+LEFT_OUT_FINDINGS = LeftOutLabels({
     "no spill/no release/no evidence": "Ohio EPA's finding: no spill, no release or no evidence",
     "sewage": "Ohio EPA's finding: sewage",
     "food products / wastes": "Ohio EPA's finding: food products or wastes",
-}
+})
 # the coded product's animal (the product's words after MANURE); HORSE and NOS (NOT SPECIFIED) name none of the
 # animals the site lists, so "not stated"
 PRODUCT_ANIMAL = {"MANURE DAIRY": "cattle", "MANURE CATTLE": "cattle", "MANURE SWINE": "swine",

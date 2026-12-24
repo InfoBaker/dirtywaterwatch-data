@@ -141,6 +141,7 @@ from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text,
                     write_events, write_json)
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 
 SOURCE_ID = "ar-deq-complaints-livestock"
 SEARCH_PAGE = "https://adeq.state.ar.us/complaints/searches/"
@@ -158,6 +159,19 @@ MAX_BYTES = 4_000_000       # an answer held to this while it is received (about
 SHORT_SHARE = 0.9           # a count under this share of the last whole read's, or of the saved, is a short answer
 PAUSE_S = 1.0               # between two calls
 FROM_DAY = "2024-10-22"     # the service's first received day; the older search is not read here
+# the public phrase of each left-out reason (meta.left_out; left_out_reason and description_reason keep their reasons)
+LEFT_OUT_WORDS = LeftOutLabels({
+    "not a water pollution complaint": "a complaint of a type outside water pollution",
+    "received before the search's start": "a complaint received before Oct. 22, 2024",
+    "no farm word": "no farm or livestock named",
+    "construction of animal houses": "construction of animal houses",
+    "residuals of food processing": "residuals of food processing",
+    "odour or dust alone": "an odor or dust alone",
+    "livestock waste at no water": "livestock waste with no water named",
+    "dead animals alone": "dead animals alone",
+    "household rubbish called litter": "household trash called litter",
+    "no livestock waste named": "no livestock waste named",
+})
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/plain, */*", "Origin": "https://adeq.state.ar.us",
            "Referer": SEARCH_PAGE}
 FIELDS = ("datasetId", "siteSiteurl", "siteComplaintType", "siteSiteCnty", "siteSiteAddr", "submSubmRefNum",
@@ -751,7 +765,7 @@ def main(argv=None, get=None) -> int:
             "service_read": {"note": note, **{k: v for k, v in svc.items() if k != "types"}},
             "types_in_last_whole_read": svc.get("types"),
             "water_complaints_saved": len(state.get("complaints") or {}), "records": len(recs),
-            "complaints": len(recs), "left_out": left,
+            "complaints": len(recs), "left_out": public_counts(left, LEFT_OUT_WORDS),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),
             "errors": errors[:10],
             "cadence": (f"a daily read once in {DAILY_H} hours (1 call, at most {DAILY_PAGES}); a whole read once a "

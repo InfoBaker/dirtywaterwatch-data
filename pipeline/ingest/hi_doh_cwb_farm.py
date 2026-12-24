@@ -94,6 +94,7 @@ from common import write_events, write_json
 from ingest import hi_doh_cwb_events as H
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "hi-doh-cwb-farm"
 URL = H.URL
@@ -147,14 +148,14 @@ PREPOSITION = re.compile(r"\b(?:onto|into|to|on|in|from|at|down|over|out|off|alo
 COORD_GAP = re.compile(r"^\s*(?:,\s*(?:and\s+|or\s+)?|(?:and|or|&|plus)\s+|as\s+well\s+as\s+|along\s+with\s+)"
                        r"(?:[\w-]+\s+){0,2}$", re.I)
 JOINED = re.compile(r"\b(?:along\s+with|as\s+well\s+as|together\s+with)\s+(?:[\w,.-]+\s+){0,5}?$", re.I)
-REASONS = {
+REASONS = LeftOutLabels({
     "none": "no livestock waste named",
     "dairy": "a dairy named with no livestock waste",
     "hedged": "livestock waste named only as a possibility",
     "smell": "livestock waste named only as a smell",
     "no_release": "livestock waste or a farm named with no release",
     "other": "livestock waste or a farm named beside another material's release, or as equipment or a place",
-}
+})
 
 # the Department's own statement that a water was contaminated with the waste (water_reached, after the shared rules)
 _KINDS = r"Gulch|Stream|Bay|Harbor|Harbour|Canal|Pond|River|Lagoon|Cove|Channel|Marina|Estuary|Inlet|Reservoir|Beach"

@@ -138,6 +138,7 @@ from common import stamp, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
 from ingest import or_deq_oers_spills as SEWAGE
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "or-deq-oers-spills-farm"
 LAYER = SEWAGE.LAYER
@@ -231,7 +232,7 @@ WATER_MEDIA = {"surface water", "marine water"}
 DRAIN_MEDIA = {"storm drain", "catch basin or vault", "storm drain or outfall"}
 NO_UNIT = {"", "NULL", "NONE"}
 
-REASONS = {
+REASONS = LeftOutLabels({
     "air": "a release to the air",
     "carcass": "a dead animal or carcass",
     "processing": "meat processing, blood or fat",
@@ -242,7 +243,7 @@ REASONS = {
     "pets": "pets",
     "wildlife": "wildlife",
     "none": "no livestock waste named",
-}
+})
 
 
 def clean(v) -> str | None:

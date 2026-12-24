@@ -153,6 +153,7 @@ from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text, 
 from common import stamp, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "ks-kdhe-spills-farm"
 LAYER = "https://maps.kdhe.ks.gov/kdhe_doe/rest/services/BER/Spills_viewer_public/MapServer/0"
@@ -262,7 +263,7 @@ COMBO_OLD = re.compile(r"^\s*(?P<amt>-?[\d.,]*)\s*(?P<unit>[A-Za-z][A-Za-z ]*?)\
 GALLONS = {"gallon", "gallons", "gal", "gals"}
 WATER_MEDIA = {"water", "surface water"}
 
-REASONS = {
+REASONS = LeftOutLabels({
     "processing": "rendering or slaughter by-products, blood or processing water",
     "carcass": "carcasses or live animals",
     "fat": "animal or vegetable oil, fat or grease",
@@ -272,7 +273,7 @@ REASONS = {
     "sewage": "waste, wastewater or sewage with no livestock operation named",
     "other": "another material that is not livestock waste",
     "before": "reported before 2000",
-}
+})
 
 
 def clean(v) -> str | None:

@@ -376,7 +376,7 @@ def test_a_run_reads_once_a_day_and_a_failure_keeps_the_records(tmp_path, monkey
     body = (FIX / "rows.json").read_bytes()
     code, out = run(tmp_path, AT, [Answer(b'[{"n":"214"}]'), Answer(body)], monkeypatch)
     assert code == 0 and out["ok"] is True and len(out["records"]) == 71 and out["meta"]["requests"] == 2
-    assert out["meta"]["by_year"]["2003"] == 5 and out["meta"]["left_out"]["odour_flies_or_dust"] == 49
+    assert out["meta"]["by_year"]["2003"] == 5 and out["meta"]["left_out"]["an odor, flies or dust"] == 49
     assert out["meta"]["kept_classes"] == {"water_or_release": 62, "livestock_waste": 9}
     code, out = run(tmp_path, "2026-12-23T20:00:00Z", [], monkeypatch)
     assert out["meta"]["requests"] == 0 and out["meta"]["table"]["note"] == "not due" and len(out["records"]) == 71

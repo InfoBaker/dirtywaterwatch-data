@@ -98,6 +98,7 @@ import requests
 from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, error_text, event, now_iso, read_json, write_events, write_json
 from ingest import ar_deq_complaints_livestock as SEEK
 from ingest import ia_dnr_focomp_spills as S
+from ingest.left_out_words import LeftOutLabels, public_counts
 
 SOURCE_ID = "ar-deq-complaints-livestock-legacy"
 SEARCH = "https://adeq.state.ar.us/complaints/searches/deq.aspx"
@@ -107,6 +108,12 @@ AUTHORITY = "Arkansas Division of Environmental Quality"
 TZ_NAME = "America/Chicago"
 TZ = ZoneInfo(TZ_NAME)
 FIRST_YEAR = 2000
+# the public phrase of each left-out reason (meta.left_out; selection keeps its reasons)
+LEFT_OUT_WORDS = LeftOutLabels({
+    **SEEK.LEFT_OUT_WORDS,
+    "not a complaint": "an entry other than a complaint",
+    "not a water complaint": "a complaint DEQ filed under air, solid waste or another program outside water",
+})
 LAST_DAY = date(2024, 10, 22)   # the older system's last complaint; SEEK holds the complaints from Oct. 23, 2024
 WORDS = ("manure", "manuer", "litter", "hog", "swine", "dairy", "feedlot", "cattle", "cow", "lagoon", "chicken",
          "poultry", "broiler", "animal waste", "turkey", "pig", "livestock")
@@ -724,7 +731,8 @@ def main(argv=None, session=None) -> int:
             "history_read": len(qs) == len(WORDS) * (LAST_DAY.year - FIRST_YEAR + 1),
             "complaints_saved": len(state.get("complaints") or {}), "records": len(recs),
             "agency_records": sum(1 for r in recs if r["farm"]["record_kind"] == "agency_record"),
-            "complaints": sum(1 for r in recs if r["farm"]["record_kind"] == "complaint"), "left_out": left,
+            "complaints": sum(1 for r in recs if r["farm"]["record_kind"] == "complaint"),
+            "left_out": public_counts(left, LEFT_OUT_WORDS),
             "query_failures": state.get("query_failures") or {}, "errors": errors[:10],
             "cadence": ("every query until the history is read (425 queries, within 25 minutes a run); then the queries "
                         "of one year a run")}
