@@ -213,12 +213,25 @@ def test_tennessees_two_files_give_each_eastern_county_the_same_outline():
     ("OK", "Le Flore County", "LeFlore County"),
     ("OK", "Murray County", "Murray County"),
     ("OR", "Multnomah", "Multnomah County"),
+    ("LA", "E. BATON ROUGE", "East Baton Rouge Parish"),
+    ("LA", "W BATON ROUGE", "West Baton Rouge Parish"),
+    ("LA", "W. Feliciana", "West Feliciana Parish"),
+    ("LA", "E CARROLL PARISH", "East Carroll Parish"),
+    ("MT", "Lewis & Clark", "Lewis and Clark County"),
+    ("MT", "LEWIS AND CLARK COUNTY", "Lewis and Clark County"),
+    ("MN", "Saint Louis County", "St. Louis County"),
+    ("MO", "Saint Louis City", "St. Louis city"),
+    ("MO", "Saint Louis", "St. Louis County"),
+    ("MO", "Sainte Genevieve", "Ste. Genevieve County"),
+    ("MO", "Ste. Genevieve County", "Ste. Genevieve County"),
 ])
 def test_a_county_field_finds_its_county(state, field, county):
     assert S.named_county(state, field)[1] == county
 
 
-@pytest.mark.parametrize("state, field", [("TX", "Nowhere County"), ("TX", ""), ("TX", None), ("LA", "Parish")])
+@pytest.mark.parametrize("state, field", [("TX", "Nowhere County"), ("TX", ""), ("TX", None), ("LA", "Parish"),
+                                          ("LA", "E."), ("LA", "S"), ("LA", "WEST DELTA AREA"), ("MN", "Saint"),
+                                          ("TX", "N/A")])
 def test_a_county_field_that_names_no_county_finds_none(state, field):
     assert S.named_county(state, field) is None
 
@@ -229,6 +242,17 @@ def test_county_key_folds_accents():
     assert S.county_key("De Soto") == S.county_key("DeSoto Parish")
     hit = S.county_named_in(S.county_outlines(REFERENCE / "la-counties.json"), "POINTE COUPEE")
     assert hit[:2] == ("22077", "Pointe Coupée Parish")
+
+
+def test_county_key_reads_a_one_letter_direction_an_ampersand_and_saint():
+    assert S.county_key("E. BATON ROUGE") == S.county_key("East Baton Rouge Parish") == "eastbatonrouge"
+    assert S.county_key("Lewis & Clark") == S.county_key("Lewis and Clark County") == "lewisandclark"
+    assert S.county_key("Saint Louis County") == S.county_key("St. Louis County") == "stlouis"
+    assert S.county_key("Sainte Genevieve") == S.county_key("Ste. Genevieve County") == "stegenevieve"
+    # only a first word of one letter is a direction: an "E" inside a name, or a lone letter, stays as it is
+    assert S.county_key("Prince E Island") == "princeeisland" and S.county_key("E") == "e"
+    hit = S.county_named_in(S.county_outlines(REFERENCE / "la-counties.json"), "E. BATON ROUGE")
+    assert hit[:2] == ("22033", "East Baton Rouge Parish")
 
 
 # scripts/county_coverage.py on invented states (state code ZZ, FIPS 99)
