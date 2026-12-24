@@ -1,0 +1,67 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [comments, violations_no_longer_listed]}
+id: "mi-egle-nsite-cafo-compliance"
+name: "Michigan EGLE discharge violations at animal feeding operations"
+url: "https://mienviro.michigan.gov/nsite/ss/explorersiteexports"
+homepage: "https://mienviro.michigan.gov/nsite/default/map"
+kind: "csv"
+level: "state"
+# Read by ingest/mi_egle_nsite_cafo_compliance.py: the MiEnviro map explorer's own Export button (explorersiteexports,
+#   the DEFAULT mode's reports 2720 "Violations", 2716 "Sites" and 2715 "Permits"), filtered on every site-type value
+#   that holds "Concentrated Animal Feeding Operation", "Animal Feeding Operation" or "CAFO Land Application Site" (the
+#   filter matches a whole value, and EGLE joins a site's types into one value: 23 values on 2026-12-24, packed into 4
+#   groups to keep each address under the server's limit), with the service's own count of each value's sites
+#   (explorersitefiltercounts) as the check on the sites listed. Rows from 2000-01-01; one record per evaluation: its
+#   violations whose type states a discharge, and those of another type whose comment states a release.
+# Measured 2026-12-24: 624 sites (335 "Concentrated Animal Feeding Operation", 228 "Animal Feeding Operation", 9 "CAFO
+#   Land Application Site", 52 under 20 combined values; every value's export lists exactly the service's count);
+#   4,315 violation rows of 66 types. Kept: "Unpermitted Discharge (Inspection)" 343 rows and "Unauthorized Discharge"
+#   118, less 3 rows of construction evaluations ("Stormwater Construction Recon" and "... Inspection"), and 10 rows of
+#   other types whose comment states a release (Dynasty Dairy 2014 "led to a discharge into an unnamed stream and Lake
+#   Huron"; Kurncz Farms 2011 "flowed to drain"; Rathmourne Dairy Medina 2007 "spillage of waste to wetland" and 2009
+#   "Leachate overflow"; Crooked Creek Farm 2013 "Tanker spill in roadside ditch"; BMF Dairy 2018 "has overflowed";
+#   Prairie View Dairy 2008 "Discharge of contaminated stormwater to infiltration pit"; Garlomar Farms 2026 three
+#   times "discharging to the ground"): 468 rows in 413 records at 210 sites, started 2004-08-18 to 2026-11-18 (per
+#   year 2021 25, 2022 21, 2023 34, 2024 25, 2025 22, 2026 15). The export matches the per-site profile route row for
+#   row (2,315 rows at 208 sites compared). Left out by the rules: "DMR value exceeds Limit value (Permit)" (282 rows at
+#   one site, a monitoring value over a limit), "Violation of Water Quality Standards (Inspection)" 39, "Storm Water
+#   Exposure (Inspection)" 41 and the land application, storage, plan, record and schedule types whose comments state
+#   no release.
+# Water reached: by the shared clause rules over EGLE's comments, yes on 15 records (Pigeon River, Coldwater River, Black
+#   Creek, Kelly Creek, tributaries of the Little Rabbit, Portage and Macatawa rivers, a wetland, waters of the state or
+#   surface waters on others), not stated on 398; most comments cite a permit part only ("Part I.A.3"). The
+#   type's name alone is no statement: the CAFO general permit MIG010000 (Part II.A, "Discharge as used in this permit
+#   means the addition of any waste, waste effluent, wastewater, pollutant, or any combination thereof to any surface
+#   water of the state";
+#   https://www.michigan.gov/egle/-/media/Project/Websites/egle/Documents/Programs/WRD/CAFO/MIG010000-General-Permit-2030.pdf)
+#   also prohibits "any discharge to the groundwaters of the state" (Part I.A.3.a), and EGLE files groundwater
+#   discharges under the same two types (8 records, Program Area "WRD - Groundwater").
+# Times: the earliest valid Non Compliance Start Date of the record's violations, a day; the export writes 12:00:00 AM
+#   with no zone (the profile route writes the same day at midnight Eastern on every row): Michigan's day,
+#   America/Detroit. A start after the day its row was first read, or before 1990, is a placeholder and dates nothing,
+#   the value in raw.start_not_used ("8/16/2027" beside "8/16/2024" in one evaluation on 2026-12-24; an earlier read saw
+#   2106). No report time, no end; the violations' statuses stay in the record's data.
+# Point: none on the record. EGLE's point for the site (its list of sites) is kept in raw.site_point: 412 of 413.
+# Cost: a day's read 36 requests, 1,429,052 bytes as received (279,016 on the wire), 152 s measured on 2026-12-24;
+#   the other hourly runs none. EGLE enters a violation after the evaluation that records it (the newest start on
+#   2026-12-24 was Nov. 18), so a daily read keeps up.
+cadence: "the explorer's exports once a day (about 36 requests)"
+license: "none stated (public records)"
+attribution: "Michigan Department of Environment, Great Lakes, and Energy, MiEnviro map explorer"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MI"]
+access: ["csv", "api"]
+access_detail: "The Michigan Department of Environment, Great Lakes, and Energy publishes the compliance records of the farms it lists as animal feeding operations or concentrated animal feeding operations, and of the fields where those farms spread manure, in its MiEnviro map explorer, with no sign-in. A record here holds the violations recorded at one of the department's evaluations of such a site since 2000 that state a discharge: an unpermitted or unauthorized discharge, or another violation whose comment says waste was discharged, spilled or overflowed. Each violation gives its type, the date it began and the department's comments. Each record lists the department's map point for the site (the site's location, not the place of the discharge). The records give no end."
+machine_readable: true
+legal_basis: "Part 31 of the Natural Resources and Environmental Protection Act, MCL 324.3109 and 324.3112 (a discharge to the waters of the state needs a permit); MIG010000 Part I.A.3 (prohibited discharges from a concentrated animal feeding operation)"
+checked: "2026-12-24"
+# The number a violation record shares with a listed operation (pipeline/export/operation_links.py): the permit numbers
+#   EGLE's permits export lists for the site under the NPDES program (raw.permit_numbers: MIG01... certificates of
+#   coverage and MI00... individual permits, as written), the key of Michigan's list of concentrated animal feeding
+#   operations (operations/mi_egle_cafo.py: npdes_permit, its PermitNumber). The general permit's own number never ties.
+operation_tie:
+  fields: [raw.permit_numbers]
+  list_key: npdes_permit
+  number_name: "permit number"
+  never: ["MIG010000"]

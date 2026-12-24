@@ -9834,6 +9834,33 @@
   "operator_id": null,
   "agency": "Michigan Department of Environment, Great Lakes, and Energy",
   "permit": null,
+  "checked": "2026-12-24",
+  "id": "mi-egle-nsite-cafo-compliance",
+  "name": "Michigan EGLE (MiEnviro map explorer: compliance records of animal feeding operations)",
+  "channel_kind": "state_alert_page",
+  "urls": [
+   "https://mienviro.michigan.gov/nsite/default/map",
+   "https://mienviro.michigan.gov/nsite/ss/explorersiteexports"
+  ],
+  "method": "csv",
+  "legal_basis": null,
+  "basis_kind": "voluntary",
+  "monitored": false,
+  "unmonitored_reason": "feed_ingested",
+  "feed_source_id": "mi-egle-nsite-cafo-compliance",
+  "publishes": "documents",
+  "noun": "Violation records",
+  "note": "EGLE's MiEnviro map explorer shows each regulated site's evaluations, violations, compliance actions and documents, with no sign-in. Once a day we read the violations of every farm it lists as an animal feeding operation or a concentrated animal feeding operation, and of the fields where those farms spread manure. We publish the violations of each evaluation that record a discharge since 2000: 413 records at 210 sites on Dec. 24, 2026, from 2004 to 2026.",
+  "sources": [
+   "mi-egle-nsite-cafo-compliance"
+  ],
+  "barrier": null
+ },
+ {
+  "state": "MI",
+  "operator_id": null,
+  "agency": "Michigan Department of Environment, Great Lakes, and Energy",
+  "permit": null,
   "checked": "2026-12-21",
   "id": "mi-egle-peas-hotline-log",
   "name": "Michigan EGLE (Pollution Emergency Alerting System call log)",

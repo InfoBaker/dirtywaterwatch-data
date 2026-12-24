@@ -194,7 +194,7 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["VA"]["read_by_site"] == ["va-deq-prep-manure"]
     assert LAW["IN"]["read_by_site"] == ["in-idem-spills-farm"]
     assert LAW["IN"]["published"] == "dated_rows"
-    assert LAW["MI"]["read_by_site"] == ["mi-egle-peas-farm"]
+    assert LAW["MI"]["read_by_site"] == ["mi-egle-peas-farm", "mi-egle-nsite-cafo-compliance"]
     assert LAW["MI"]["published"] == "complaints_only"
     assert LAW["IL"]["read_by_site"] == ["il-iema-hazmat-farm"]
     assert LAW["NY"]["read_by_site"] == ["ny-dec-spills-farm"]
@@ -215,9 +215,11 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["ME"]["published"] == "dated_rows"
     assert LAW["CA"]["read_by_site"] == ["ca-swrcb-enforcement-animal"]
     assert LAW["CA"]["published"] == "dated_rows"
+    assert LAW["MT"]["read_by_site"] == ["mt-deq-pir-reading-room"]
+    assert LAW["MT"]["published"] == "complaints_only"
     assert {st for st, e in LAW.items() if e["read_by_site"]} == {"IA", "WI", "MO", "OH", "MN", "NC", "VA", "IN", "MI", "IL",
                                                                  "NY", "GA", "TX", "CT", "AR", "MD", "KS", "OR", "TN", "HI", "ME",
-                                                                 "CA"}
+                                                                 "CA", "MT"}
 
 
 @pytest.mark.parametrize("st", LIVE)
@@ -409,7 +411,11 @@ def test_deadlines_and_qualifiers_from_the_sources_are_kept():
                                          "records process.")
     assert "viewed by appointment" in LAW["LA"]["barrier_text"]
     assert "The department describes eFile as an incomplete collection." in LAW["AL"]["barrier_text"]
-    assert LAW["MT"]["barrier"] == "login" and "requires an account" in LAW["MT"]["barrier_text"]
+    # Montana: filing a request takes an account; the files released to requests open in the reading room with none
+    assert LAW["MT"]["barrier"] == "login" and "requires an account to file a request" in LAW["MT"]["barrier_text"]
+    assert "reading room of the state's public information request portal with no sign-in" in \
+        LAW["MT"]["published_text"]
+    assert "https://mt-pir.arkcase.us/pir/portal/reading-room" in [s["url"] for s in LAW["MT"]["sources"]]
 
 
 # a sentence about access names a route the source gives; "only" stands where the source says it
