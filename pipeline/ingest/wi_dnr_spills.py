@@ -88,7 +88,22 @@ Records (event_type farm_release, status "unknown", no end; authority Wisconsin 
   municipality alone never tie two records.
 
 The farm block (by fixed rules, never a model)
-  - record_kind agency_record: DNR's own record of a spill reported to it. material_as_written "Manure".
+  - record_kind by who speaks in the record's own words (kind_of; fixed rules, never a model; raw.record_kind_basis
+    quotes the sentence the rule rests on). DNR's spill line logs whoever calls, and most rows are the farm's, its
+    hauler's or a responder's report of a release: agency_record, DNR's record of a spill reported to it. A complaint
+    where DNR's words say nothing was found ("UNABLE TO SUBSTANTIATE COMPLAINT" [551125], "NOT A SPILL" [555877], "NO
+    RELEASE AT TIME OF CALL" [560346]), and where the account is a third party's (an anonymous caller, a tip, a citizen,
+    a complaint, someone driving by, a caller speaking of the farmer in the third person: "TIP THAT MANURE WAS RUNNING OUT
+    OF A COW PEN" [577030], "IT WAS REPORTED THROUGH THE DNR HOTLINE BY A PERSON DRIVING BY" [560344]) and the record
+    gives neither a finding by DNR or a responder ("WARDEN MARTIN STONE CHECKED OUT THIS COMPLAINT AND CONFIRMED THAT
+    THERE WAS MANURE IN THE CREEK" [553957], a citation or a notice of violation, a visit that found the waste where it
+    was released) nor the responsible party's own report ("THEN FARMER REPORTED SPILL" [586538]). A complaint's water
+    reached is never yes: a water its account names, or a Surface Water code filled from it, leaves "not stated", the
+    words kept in raw._water_words; a record a call started keeps yes only from its other words or from the finding or
+    own report it rests on (third_party_free, water_stands). The party's own report is read before DNR's words that
+    nothing was found. A record whose caller speaks without saying who the caller is keeps agency_record and is listed
+    in meta.record_kind_undecided. An open row (Cause only, no narrative) is agency_record.
+    material_as_written "Manure".
     facility_as_written the activity name as DNR wrote it ("BAUDHUINS GRANDVIEW DAIRY LLC SPILL", "RURAL AREA  SPILL").
     cause_as_written the spill cause and the type of location as written (file: spill_cause, spill_source_desc; page:
     the description of the cause, the type of location). An open row: its Cause.
@@ -965,6 +980,457 @@ def water_answer(r: dict) -> dict:
             said["hedged_words"] else "none", "drain_words": drain if w["answer"] != "no" else None}
 
 
+# ---------------------------------------------------------------- who speaks (record_kind)
+# DNR's spill line logs whoever calls: most rows are the farm's, its hauler's or a responder's own report of a release,
+# and some are a third party's account. The rules read the record's own words sentence by sentence (the shared cutter,
+# S.clauses), each sentence with the narrative it belongs to (narratives: the description of the incident, of the cause,
+# ...), and DNR's activity name. Nothing here is a model.
+
+# -- a third party's account: a complaint received or made, a tip beside a hotline, line, received, anonymous or
+# confidential word, an anonymous caller, an informant, a citizen, a caller or motorist driving by, a call from the public
+# or a resident, a neighbour who called, a source given only as suspected
+COMPLAINT_WORD = re.compile(r"\bcomplaint?ants?\b|\bcomplaints?\b", re.I)
+NOT_A_COMPLAINT = re.compile(r"\b(?:no|any|prior|previous|other|without|never)\b[^.;]{0,25}$", re.I)
+THIRD_PARTY = re.compile(
+    r"\banonymous(?:ly)?\b|\banon\s+(?:male|female|caller|report)\b|"
+    r"\b(?:anonymous|confidential|confidental|text|received\s+(?:a|an)(?:\s+[\w-]+)?)\s+tips?\b|"
+    r"\btips?\s+(?:hotline|line|call|came|received|regarding|about|that)\b|\btip\s*line\b|"
+    r"\bviolation\s+(?:tip\s*line|hotline)\b|\breporting\s+(?:a|an)\s+(?:[\w-]+\s+){0,4}violation\b|"
+    r"\binformants?\b(?!['’]s)|\bcitizens?\b|"
+    r"\b(?:caller|motorist|passer-?by|person|someone|a\s+man|a\s+woman)\s+(?:who\s+)?(?:was\s+|were\s+)?(?:drove|driving)\s+"
+    r"(?:by|past)\b|\b(?:said|stated|states|says)\s+(?:that\s+)?(?:he|she|they)\s+(?:was|were)\s+driving\s+(?:by|past)\b|"
+    r"\bwhile\s+(?:the\s+)?caller\s+was\s+driving\b|\bpasser-?by\b|\bpassing\s+motorist\b|"
+    r"\b(?:calls?|reports?)\s+from\s+(?:the\s+|a\s+member\s+of\s+the\s+)?(?:general\s+)?public\b|"
+    r"\b(?:a\s+)?resident\s+(?:called|calling|stated|states|reported|reports|said|complained)\b|"
+    r"\bneighbou?rs?\s+(?:called|reported|reports|complained|stated|states|said)\b|\btold\s+by\s+(?:a\s+|the\s+)?neighbou?r\b|"
+    r"\bconcerned\s+(?:neighbou?r|resident|party)\b|\bfrom\s+a\s+(?:concerned\s+)?neighbou?r\b|"
+    r"\bcaller\s+(?:saw|witnessed)\b|"
+    r"\bsuspect(?:ed)?\s+(?:manure\s+is\s+from|farm|source|operation)\b|\bbelieved\s+to\s+be\s+(?:doing|the\s+source)\b|"
+    r"\b(?:no|not\s+have)\s+contact\s+info(?:rmation)?\s+for\s+the\s+(?:farmer|owner|farm|operator)\b", re.I)
+# a caller or reporting party speaking of the farm or the farmer in the third person ("REPORTING PARTY SAID FARMER DUMPS
+# ON TOP OF GROUND", "CALLER STATES A WADDEL FARMS MANURE SPREADER DROVE DOWN SUN PRAIRIE RD"); "RP" alone settles nothing
+SPEAKER = re.compile(r"\b(?:caller|reporting\s+party|rp|reporter)\s+(?:also\s+)?(?:state[sd]?|said|says|"
+                     r"report(?:s|ed)?|is\s+reporting|believe[sd]?|suspect(?:s|ed)?|thinks|mentioned|explained)\b", re.I)
+OTHER_FARM = re.compile(r"\bfarmer'?s?\b|\bneighbou?r(?:'?s|ing)?\b|\blandowner\b|\blo\b|"
+                        r"\b(?P<indef>a\s+(?:nearby\s+|[\w&'.-]+\s+){0,3}(?:farms?|feed\s*lot|barnyard)\b)(?!\s+field)|"
+                        r"\b(?P<named>(?!(?:the|their|his|her|its|our|my|your|a|an|this|that|on|at|from|to|of|in|into|"
+                        r"onto|near|by|for|and|or|dairy|livestock|hog|cattle|family|custom|local|cafo)\b)[a-z][\w&'.-]*)\s+"
+                        r"(?:brothers\s+|family\s+)?farms?\b(?!\s+field)|"
+                        r"\bone\s+of\s+the\s+(?:trucks|tankers|haulers|spreaders)\b", re.I)
+# the speaker is the hauler or the farm at work ("CALLER STATED HE WAS HAULING FOR THE NEIGHBOR", "RP STATES THE FARMER
+# ASKED HIM TO PUMP THE PIT")
+SPEAKER_AT_WORK = re.compile(r"\b(?:he|she|they|we|i)\s+(?:was|were|is|are|am|had\s+been)\s+(?:hauling|spreading|pumping|"
+                             r"applying|transporting|agitating)\b|\basked\s+(?:him|her|them|us|me)\s+to\b|"
+                             r"\b(?:his|their|our|my)\s+(?:own\s+)?(?:field|farm|pit|truck|tanker|hose|pipe|spreader|"
+                             r"transportation|services|hauler|employee|driver)\b", re.I)
+# an account that speaks of "a farm" with no caller word ("RAW MANURE BARNYARD RUNOFF IS BEING DUMPED INTO DOOR CREEK WITH
+# A PIPE FROM A FARM"): undecided
+OUTSIDER = re.compile(r"\bfrom\s+a\s+(?:nearby\s+)?(?:farm|feed\s*lot|barnyard)\b", re.I)
+
+# -- the party responsible reporting its own release, in words that say so
+OWN_REPORT = re.compile(
+    r"\b(?:farmer|farm|owner|operator|hauler|responsible\s+party|manager|employees?)\s+(?:then\s+|also\s+|later\s+|had\s+)?"
+    r"(?:reported|self[-\s]?reported|called\s+in|estimated|estimates|admitted)\b|"
+    r"\b(?:had|have|made)\s+(?:them|him|her)\s+self[-\s]?report\b|\b(?:dairy|farm|farms)\s+(?:owner\s+)?is\s+reporting\b|"
+    r"\bpreviously\s+reported\s+by\s+(?:the\s+)?(?:farm|farmer|owner|operator|hauler|responsible\s+party)\b|"
+    r"\b(?:farm|farmer|owner|operator|hauler|responsible\s+party)\s+(?:had\s+)?previously\s+reported\b|"
+    r"\breporting\s+party\s+(?:was|is|were)\s+(?:hauling|spreading|pumping|applying|agitating|transferring)\b|"
+    r"\bmade\s+the\s+(?:reporting\s+party|farmer|owner)\s+aware\b", re.I)
+# the party acting on its release ("RP HAS STOPPED FLOW INTO ALDER CREEK", "FARM IS FLUSHING DITCH"); an "RP" who is the
+# speaker of a third party's sentence is the reporting party and is not read here
+PARTY_ACTS = re.compile(r"\b(?P<who>rp|responsible\s+party|farm(?:er)?|owner|operator)\s+(?:has\s+|had\s+|have\s+|is\s+|was\s+|"
+                        r"were\s+)?(?:stopped\s+(?:the\s+)?(?:flow|leak|release|discharge|spill|pump)|contained\s+the|"
+                        r"recovered|cleaned\s+up|cleaning\s+up|flushing|flushed|pumping|vacuuming|removing|removed)\b", re.I)
+# a call from a business or a speech by a name that DNR's own record gives as the responsible party
+CALL_FROM = re.compile(r"\bcall\s+from\s+(?P<name>(?:[\w&'.-]+\s+){0,3}?[\w&'.-]+\s+(?:dairy|farms?|trucking|pumping))\b",
+                       re.I)
+PARTY_QUANTITY = re.compile(r"\bmanure\b|\bgal(?:lons?|s)?\b|\bspill\w*|\brelease\w*|\bleak\w*|\boverflow\w*", re.I)
+SPEECH = re.compile(r"\b(?:said|says|stated|states|reported|reports|estimated|estimates|admitted|told|indicated)\b", re.I)
+# a contact by DNR or a responder with the party responsible, and what the party said of its release after it
+CONTACT = re.compile(r"\b(?:contacted|spoke\s+(?:with|to)|talked\s+(?:with|to)|called|reached)\s+(?:the\s+)?"
+                     r"(?:rp|responsible\s+party|owner|farmer|operator|hauler)\b", re.I)
+CONTACT_FAILED = re.compile(r"\bleft\s+(?:a\s+)?(?:message|voicemail|vm)\b|\bno\s+answer\b|\bunable\b|\bcould\s+not\b|"
+                            r"\bcouldn'?t\b", re.I)
+
+# -- a finding by DNR or a responder
+OFFICIAL = re.compile(r"\b(?:wardens?|dnr|wdnr|staff|specialists?|conservationists?|investigators?|deputy|deputies|sheriff'?s?|"
+                      r"officers?|biologists?|inspectors?|engineers?|supervisor|supv|coordinator|analyst|rsc|ocsc|"
+                      r"ag\s+runoff|runoff\s+(?:program|staff|management)|non-?point|cafo\s+(?:staff|rep|specialist)|lcd|"
+                      r"land\s+conservation|county(?!\s+(?:road|rd|hwy|highway|line|trunk|[a-z]\b)))\b", re.I)
+TITLE = re.compile(r"\b(?:wardens?|specialists?|conservationists?|coordinator|biologist|investigator|engineer|deputy|officer|"
+                   r"supervisor|supv|rsc|ocsc|spec|analyst)\s+((?:[a-z][\w'.-]*\s+){0,2}[a-z][\w'.-]*)", re.I)
+AT_DNR = re.compile(r"\b([a-z][\w'-]{2,})\s*(?:\(|-|,)?\s*(?:with|of|from)?\s*(?:the\s+)?\(?(?:w?dnr)\b", re.I)
+INVESTIGATES = re.compile(r"\bcontacted\s+([a-z][\w'-]{2,})\s+who\s+(?:agreed\s+to\s+)?(?:investigate|inspect|respond)", re.I)
+NAME_STOP = frozenset("the and was were is are will would to of at on in a an who has had have also then from with for that "
+                      "this called contacted said stated visited went checked was not responded arrived spoke talked "
+                      "dnr wdnr staff county program site scene farm field".split())
+# people whose words a staff member may retell, and the parties: never the subject of a finding
+PERSON = re.compile(r"\b(?:neighbou?rs?|homeowners?|landowners?|owners?|farmers?|residents?|callers?|informants?|"
+                    r"complaint?ants?|reporting\s+party|rp|drivers?|haulers?|operators?|someone|citizens?|a\s+man|a\s+woman|"
+                    r"person)\b", re.I)
+SAYS_SAW = re.compile(r"\b(?:said|says|stated|states|reported|reports|told|saw|sees|believes?|indicated|mentioned)\b", re.I)
+FINDING = re.compile(r"\b(?:observe[dr]?|observerved|confirmed|found|witnessed|discovered|documented|verified|determined|"
+                     r"photographed|noted|reports?|reported|indicated|said|stated|informed|told|advised)\b", re.I)
+SAY_VERB = re.compile(r"^(?:reports?|reported|indicated|said|stated|noted)$", re.I)
+RELEASE_OBJECT = re.compile(r"\b(?:release[ds]?|discharg\w*(?!\s+structure)|disch\w{0,2}rge|"
+                            r"run-?off(?!\s+(?:program|management|staff|specialist|spec|supervisor|sup)\b)|overflow\w*|overtopp\w*|"
+                            r"spill(?:ed|age|s)?|foam\w*|odou?r|smell\w*|response\s+actions?|clean-?\s?up)\b|"
+                            r"\bmanure\s+(?:in|on|into|entering|entered|running|ran|flowing|flowed|leaving|left|pooled|"
+                            r"ponded|going|went|got)\b", re.I)
+SEEN_RELEASE = re.compile(
+    r"\bmanure\b[^.;]{0,40}?\b(?:is|was|were|had|has|have)\s+(?:been\s+|still\s+|also\s+)?(?:running|flowing|flowed|ran|"
+    r"released|spilled|entering|entered|overflowing|discharg(?:ed|ing)|leaking|leaked|draining|going\s+into|pooled|"
+    r"pooling)\b|"
+    r"\bmanure\s+(?:discharged|released|spilled|flowed|ran|entered|overflowed)\b|\bspill(?:ing|ed)\s+(?:the\s+)?manure\b|"
+    r"\bmanure\s+to\s+(?:flow|run|enter|drain|spill)\b|\bmanure\s+(?:got|went)\s+in(?:to|ti)\b|"
+    r"\b(?:removing|removed|recover(?:ed|ing)?|vacuum(?:ed|ing)?|cleaning\s+up|cleaned\s+up)\s+"
+    r"(?:the\s+|some\s+|most\s+of\s+the\s+)?(?:liquid\s+)?(?:manure|spill|material)\b|\bremoved\s+from\s+the\s+ditch\b|"
+    r"\bsca?r?pp?ed\s+(?:out|up)\b|\b(?:being|already)\s+cleaned\s+up\b|"
+    r"\brelease\s+(?:was\s+)?contained\s+to\b|\brelease\s+was\s+(?:small|minor|limited|large|significant)\b|"
+    r"\b(?:smell(?:ing|ed|s)?|odou?r)\s+of\s+manure\b|\bmanure\s+(?:odou?r|smell|discharge)\b|"
+    r"\bevidence\s+of\s+(?:the\s+|a\s+)?(?:discharge|release|spill|run-?off|manure)\b|"
+    r"\bpool(?:ing|ed)\s+of\s+(?:liquid\s+)?manure\b|\bspillage\s+(?:in|on|into)\b|"
+    r"\bdisch\w{0,2}rge\s+(?:was|had\s+been|has\s+been)\s+stopped|"
+    r"\bmanure\s+in\s+(?:the\s+)?(?:creek|stream|ditch\w*|river|water|wetland|pond|lake|marsh|tributary)\b|"
+    r"\b(?:pit|storage|lagoon)\s+(?:is|was)\s+(?:overflowing|overtopping)\b", re.I)
+# DNR's own words about the party and its release, a responder's pictures of it, a verification by an official, DNR
+# working with the farm to correct it; these stand in a sentence that also names the call ("RESPONSIBLE PARTY DID NOT
+# LET ANYONE KNOW THE PIT WAS OVERFLOWING AND MARATHON COUNTY GOT A ANONYMOUS CALL")
+OFFICIAL_RECORD = re.compile(
+    r"\b(?:rp|responsible\s+party|farm(?:er)?|owner|operator)\s+(?:never|did\s+not|didn'?t|failed\s+to)\s+"
+    r"(?:report(?:ed)?|let\s+anyone\s+know|notify|call)\b|"
+    r"\b(?:told|informed|advised|reminded)\s+of\s+(?:their|his|her|its)\s+(?:legal\s+)?(?:responsibility|requirement|"
+    r"obligation)\s+to\s+(?:self[-\s]?)?report\b|"
+    r"\b(?:warden|deputy|sheriff|officer|staff|specialist)\b[^.]{0,30}\b(?:had|took|provided|sent)\s+"
+    r"(?:pictures|photos)\s+of\s+(?:the\s+)?(?:spill|release|manure|runoff|discharge)\b|"
+    r"\b(?:verified|confirmed)\s+by\s+(?:the\s+)?(?:[\w-]+\s+){0,4}?(?:warden|dnr|staff|specialist|conservationist|deputy|"
+    r"sheriff|officer)\b|\bon[-\s]?site\s+verification\b|"
+    r"\b(?:staff|dnr|ag\s+runoff|county|non-?point)\b[^.;]{0,30}\b(?:working|worked)\s+with\s+(?:the\s+)?(?:farm|owner|"
+    r"farmer|landowner)\s+to\s+(?:improve|address|correct|resolve|fix|reduce)\b", re.I)
+SANCTION = re.compile(r"\bcit(?:i)?ed\b|\bcit(?:i)?ation\b|\bciti?ation\b|\bnotice\s+of\s+violation\b|"
+                      r"(?<!\bweek\sof\s)\bnov\b(?!\.?\s*\d)|\bviolation\s+report\b|\bwrote\s+up\s+a\s+violation\b", re.I)
+# a visit by DNR or a responder, and in it or one of the sentences after it in the same narrative (VISIT_SPAN) the waste
+# found where it was released ("MANURE IS RUNNING OFF FIELD TO WATERWAYS", "AREAS OF IMPACTED WATER SMELLING OF MANURE")
+VISIT = re.compile(r"\b(?:visited|inspected|investigated|arrived|responded(?:\s+to)?|at\s+the\s+incident\s+location|"
+                   r"checked\s+(?:out|the\s+site|site)|went\s+(?:on\s+site|to\s+the\s+(?:site|scene|area|farm|location)|"
+                   r"to\s+inspect)|on[-\s]?site|on\s+scene|on-scene|onsite|stopped\s+(?:out|by)|"
+                   r"followed\s+up\s+(?:on\s+site|at\s+the\s+site|the\s+next\s+day))\b", re.I)
+VISIT_SPAN = 10
+# a future, a plan or a request: what is to be done is no finding ("WILL GO ON SITE TOMORROW", "IS RESPONDING")
+FUTURE = re.compile(r"\b(?:will|would|shall|going\s+to|plans?\s+to|planning|scheduled|scheduling|attempt\w*|pending|"
+                    r"(?:is|are)\s+responding|en\s*route|in\s+route|on\s+(?:his|her|their)\s+way|headed\s+to|heading|"
+                    r"tomorrow|considered|considering)\b", re.I)
+# a question or a purpose: what is to be learned is no finding ("TO SEE IF ANY POOLING MANURE", "UNSURE IF IT WILL BE")
+PURPOSE = re.compile(r"\b(?:unsure|if|whether|to\s+see|to\s+determine|to\s+check|to\s+verify)\b", re.I)
+DENIED = re.compile(r"\b(?:no|not|nothing|never|unable|without|none|neither|nor)\b|n't", re.I)
+WINDOW = 40                 # characters before a statement read for its denial
+OBSERVER_WORDS = re.compile(r"\b(?:it\s+)?(?:appear(?:s|ed)?|apparently|seem(?:s|ed)?)\b|\blook(?:s|ed)\s+like\b", re.I)
+# words that relay the third party's account
+RELAY = re.compile(r"\bcaller\b|\binformant\b|\bcomplain\w*|\btips?\b(?!\s+over)|\breporting\s+party\b|\banonymous\b|"
+                   r"\bcitizen\b|\b(?:neighbou?r|resident|homeowner)\s+(?:called|reported|reports|said|stated|states|"
+                   r"complained|saw|found|discovered)\b", re.I)
+# DNR's words that nothing was found, by their object: such a record is never the agency's record of a release
+NOTHING_FOUND = re.compile(
+    r"\bunable\s+to\s+(?:substantiate|verify|confirm)\s+(?:the\s+|this\s+|a\s+|any\s+)?(?:complaint|report|allegation|"
+    r"spill|release|discharge)\b|\bunsubstantiated\b|\bunfounded\b|\bnot\s+a\s+spill\b|\bno\s+spill\s+(?:occurred|was\s+found)\b|"
+    r"\bno\s+release\s+(?:at\s+(?:the\s+)?time(?:\s+of\s+(?:the\s+)?call)?|(?:has\s+)?occurred|was\s+found)\b"
+    r"(?!\s+(?:to|into|in|on|onto|off)\b)|"
+    r"\bno\s+evidence\s+of\s+(?:a\s+|any\s+)?(?:spill|release|discharge)\b(?!\s+(?:to|into|in|on|onto|reaching|entering)\b)",
+    re.I)
+# in a third party's account, DNR's or a responder's words that nothing was seen
+NOTHING_SEEN = re.compile(r"\bno\s+(?:evidence|indication|signs?)\s+of\b|\blittle\s+evidence\b|"
+                          r"\bno\s+(?:visible\s+)?(?:manure|run-?off|release|discharge)\b[^.]{0,40}?\b(?:observed|found|seen|"
+                          r"visible|present|remaining)\b|\bno\s+visible\s+manure\b|\bnothing\s+(?:was\s+)?(?:found|observed|"
+                          r"remaining)\b|\bback\s+to\s+normal\b", re.I)
+CAUSE_LABEL = "the description of the cause"    # the field where DNR writes the caller's account
+IMPACT_LABEL = "the description of the environmental impact"
+IMPACT_WORD = re.compile(r"\b(?:discharg\w*|contaminat\w*|degradation|impact(?:ed|s)?|release[ds]?|fish\s+kill)\b", re.I)
+
+# raw.record_kind_basis, printed with the record: what the record gives, and the sentence it rests on
+KIND_BASIS = {
+    "nothing found": "Complaint. DNR's record says",
+    "third party": "Complaint. The record gives a third party's account",
+    "finding": "DNR's record, with a finding by DNR or a responder",
+    "own report": "DNR's record, with the responsible party's own report",
+    "undecided": "DNR's record of a spill reported to it, from the report",
+    "spill line": "DNR's record of a spill reported to it"}
+THIRD_PARTY_LABEL = "The third party's account"
+
+
+def _sentences(r: dict) -> list[tuple[str, int, str]]:
+    """The record's own words, sentence by sentence, as (narrative label, narrative index, sentence): the narratives,
+    then DNR's activity name."""
+    a = ((r.get("file") or {}).get("activity") or {})
+    name = a.get("activity_name") or (r.get("page") or {}).get("activity_name") or ""
+    texts = narratives(r) + [("the activity name", str(name))]
+    # a full stop with no space after it ends a sentence too ("AT THIS POINT.9/26 ERDMAN STOPPED OUT")
+    return [(label, i, d.strip()) for i, (label, t) in enumerate(texts) for c in S.clauses(t)
+            for d in re.split(r"\.(?=[A-Za-z0-9])(?<![A-Za-z]\.[A-Za-z])(?<!\b[A-Za-z]\.)", c) if d.strip()]
+
+
+def _quote(sentence: str) -> str:
+    """A sentence as written, its runs of spaces made one."""
+    return re.sub(r"\s+", " ", sentence).strip()
+
+
+def _party_names(r: dict) -> set[str]:
+    """The distinctive words of DNR's activity name and of the parties DNR's record names as responsible (who.txt
+    "Responsible Party", "RP Contact/Agent"), in lower case."""
+    f = r.get("file") or {}
+    names = [str((f.get("activity") or {}).get("activity_name") or "")]
+    names += [str(w.get("full_name") or "") for w in f.get("who") or []
+              if re.match(r"\s*(?:responsible\s+party|rp\s+contact)", str(w.get("role_desc") or ""), re.I)]
+    generic = {"spill", "farm", "farms", "dairy", "llc", "inc", "corp", "the", "and", "manure", "trucking", "pumping",
+               "custom", "services", "service", "family", "brothers", "livestock", "holsteins", "acres", "unknown",
+               "industries", "company", "enterprises", "ag", "agri", "agricultural", "hauling", "transport", "road",
+               "hwy", "cth", "sth", "county", "town", "city", "of", "bob", "john", "mike", "jim", "dave", "tom"}
+    return {w for n in names for w in re.findall(r"[a-z][\w'-]{2,}", n.lower()) if w not in generic}
+
+
+def _staff(sents) -> set[str]:
+    """The names the record gives DNR's or a responder's staff ("WARDEN MARTIN STONE", "KAFKA WITH THE DNR"), in lower
+    case."""
+    out = set()
+    for _, _, s in sents:
+        for m in TITLE.finditer(s):
+            out.update(w.lower().strip(".") for w in m.group(1).split())
+        for rx in (AT_DNR, INVESTIGATES):
+            out.update(m.group(1).lower() for m in rx.finditer(s))
+    return {w for w in out if len(w) > 2 and w not in NAME_STOP}
+
+
+def kind_of(r: dict) -> dict:
+    """{kind, rule, words[, third_party_words]} by who speaks in the record's own words, by fixed rules, never a model:
+    - the responsible party's own report (OWN_REPORT, PARTY_ACTS, a call from or a speech by a name DNR's record gives as
+      the responsible party, or what the party said after DNR's contact with it) is read first;
+    - "complaint" (rule "nothing found") where DNR's words say nothing was found (NOTHING_FOUND, by its object: "UNABLE
+      TO SUBSTANTIATE COMPLAINT", "NOT A SPILL", "NO RELEASE AT TIME OF CALL"), and no finding or own report is recorded;
+    - where a third party's account is recorded (THIRD_PARTY; or SPEAKER with OTHER_FARM, a caller speaking of another
+      farm, unless the farm is the record's own or the speaker is at work): "agency_record" (rule "finding") when the
+      record gives a finding by DNR or a responder (an official's finding verb with the release as its object, nothing
+      negative, hedged or still to come in its clause, no person's words retold between them; DNR's own words about the
+      party, OFFICIAL_RECORD; a sanction, SANCTION; a visit that found the waste, in the same narrative); else
+      "agency_record" (rule "own report") on the party's own report; else "complaint" (rule "third party");
+    - "agency_record" (rule "own report") on the party's own report; (rule "undecided") where a caller speaks, or an
+      account speaks of "a farm", and the words do not say who it is; (rule "spill line") otherwise.
+    words: the sentence the rule rests on, as written."""
+    sents = _sentences(r)
+    staff = _staff(sents)
+    parties = _party_names(r)
+
+    def first(pred, pool=None):
+        for label, i, s in (pool if pool is not None else sents):
+            if pred(s, label):
+                return _quote(s)
+        return None
+
+    def third_party(s: str, label: str = "") -> bool:
+        for m in COMPLAINT_WORD.finditer(s):
+            if m.group(0).lower().startswith(("complainan", "complaintan")) or \
+                    not NOT_A_COMPLAINT.search(s[:m.start()]):
+                return True
+        for m in THIRD_PARTY.finditer(s):
+            if m.group(0).lower().startswith("informant") and SPEAKER_AT_WORK.search(s[m.end():]):
+                continue                                    # an informant who speaks of its own trucks or services
+            return True
+        m = SPEAKER.search(s)
+        if not m:
+            return False
+        rest = s[m.end():]
+        if SPEAKER_AT_WORK.search(rest):
+            return False
+        for f in OTHER_FARM.finditer(rest):
+            if f.group("named") and f.group("named").lower() in parties:
+                continue                                    # the record's own farm, named by its caller
+            return True
+        return False
+
+    def actor_before(s: str, at: int):
+        """The last actor named before position at: "official", "person", or None."""
+        best, kind = -1, None
+        for m in OFFICIAL.finditer(s[:at]):
+            if m.start() > best:
+                best, kind = m.start(), "official"
+        for w in re.finditer(r"[a-z][\w'-]+", s[:at], re.I):
+            if w.group(0).lower() in staff and w.start() > best:
+                best, kind = w.start(), "official"
+        for m in re.finditer(r"\b(?:i|we)\b", s[:at], re.I):
+            if m.start() > best:
+                best, kind = m.start(), "official"
+        for m in PERSON.finditer(s[:at]):
+            if m.start() > best:
+                best, kind = m.start(), "person"
+        return kind
+
+    def calm(s: str) -> str:
+        return OBSERVER_WORDS.sub("", s)
+
+    def finding_record(s: str) -> bool:
+        m = OFFICIAL_RECORD.search(s)
+        return bool(m) and not re.search(r"\b(?:no|not|was\s+not|were\s+not)\s+$", s[max(0, m.start() - 15):m.start()],
+                                         re.I) and not S.HEDGE.search(calm(s[max(0, m.start() - 20):m.end()]))
+
+    def finding(s: str, label: str) -> bool:
+        if NOTHING_SEEN.search(s):
+            return False
+        if third_party(s):
+            # a sentence that gives the call is a finding only where an official speaks first in it ("WARDEN ...
+            # CHECKED OUT THIS COMPLAINT AND CONFIRMED ...")
+            off = OFFICIAL.search(s)
+            tp = [x.start() for x in (COMPLAINT_WORD.search(s), THIRD_PARTY.search(s), SPEAKER.search(s)) if x]
+            if not off or (tp and off.start() > min(tp)):
+                return bool(OFFICIAL_RECORD.search(s)) and finding_record(s)
+        if finding_record(s):
+            return True
+        for m in SANCTION.finditer(s):
+            before = s[:m.start()]
+            if re.search(r"\b(?:no|not|never|without)\b(?:\s+[\w-]+){0,3}\s*$", before, re.I) or \
+                    S.HEDGE.search(calm(s)) or FUTURE.search(s) or PURPOSE.search(s):
+                continue
+            return True
+        for clause in re.split(r"[;:]|\bbut\b|\bhowever\b", s, flags=re.I):
+            for m in FINDING.finditer(clause):
+                head, tail = clause[:m.start()], clause[m.end():]
+                who = actor_before(clause, m.start())
+                if who == "person" or (who is None and (label == CAUSE_LABEL or SAY_VERB.match(m.group(0)))):
+                    continue
+                if DENIED.search(head[-WINDOW:]) or S.HEDGE.search(calm(clause)) or FUTURE.search(head) or \
+                        PURPOSE.search(head):
+                    continue
+                obj = (SEEN_RELEASE if SAY_VERB.match(m.group(0)) else RELEASE_OBJECT).search(tail)
+                if not obj:
+                    obj = SEEN_RELEASE.search(tail)
+                if not obj:
+                    continue
+                between = tail[:obj.start()]
+                if DENIED.search(between) or (PERSON.search(between) and SAYS_SAW.search(between)) or \
+                        RELAY.search(between):
+                    continue
+                return True
+        return False
+
+    def span_after(start: re.Pattern, ok_start, one_narrative: bool = True, same: bool = True) -> str | None:
+        """A sentence that starts (a visit, a contact), and in it or the sentences after it in the same narrative
+        the waste found where it was released: the two quoted."""
+        for n, (label, i, s) in enumerate(sents):
+            m = start.search(s)
+            if not m or not ok_start(s, m, label):
+                continue
+            for label2, i2, t in sents[n:n + VISIT_SPAN]:
+                if i2 != i and one_narrative:
+                    break
+                if t is s and not same:
+                    continue
+                if t is not s and (relays(t) or third_party(t)):
+                    continue
+                k = SEEN_RELEASE.search(t)
+                if k and not DENIED.search(t[max(0, k.start() - WINDOW):k.start()]) and \
+                        not S.HEDGE.search(calm(t)) and not NOTHING_SEEN.search(t) and not FUTURE.search(t[:k.start()]):
+                    return _quote(s) if t is s else f"{_quote(s)} ... {_quote(t)}"
+        return None
+
+    def relays(s: str) -> bool:
+        rel, off = RELAY.search(s), OFFICIAL.search(s)
+        return bool(rel) and not (off and off.start() < rel.start())
+
+    def visit_ok(s: str, m: re.Match, label: str) -> bool:
+        head = s[:m.start()]
+        if DENIED.search(head[-WINDOW:]) or FUTURE.search(s) or label == CAUSE_LABEL:
+            return False
+        rest = re.sub(r"\b(?:this|the|a|of|following|on)\s+complaints?\b", "", s, flags=re.I)
+        if relays(rest) and not re.search(r"\b(?:i|we)\b", s, re.I):
+            return False
+        return actor_before(s, m.start()) != "person"
+
+    def contact_ok(s: str, m: re.Match, label: str) -> bool:
+        return not CONTACT_FAILED.search(s) and not FUTURE.search(s[:m.start()]) and label != CAUSE_LABEL
+
+    def own_report(reporter_is_rp: bool) -> str | None:
+        for label, i, s in sents:
+            if third_party(s):
+                continue
+            # a speech by a name DNR's record gives as the responsible party ("CALLER (BOB SAMPLE) SAID ONLY 200
+            # GALLONS WAS RELEASED")
+            if parties and PARTY_QUANTITY.search(s):
+                for w in re.finditer(r"[a-z][\w'-]{2,}", s, re.I):
+                    sp = SPEECH.search(s[w.end():w.end() + 40])
+                    if w.group(0).lower() in parties and sp and \
+                            not re.search(r"\b(?:was|were|is|are|been)\s+$", s[w.end():w.end() + sp.start()], re.I) and \
+                            not DENIED.search(s[w.end() + sp.end():w.end() + sp.end() + WINDOW]):
+                        return _quote(s)
+            if relays(s):
+                continue
+            if OWN_REPORT.search(s):
+                return _quote(s)
+            m = PARTY_ACTS.search(s)
+            if m and not (reporter_is_rp and m.group("who").lower() == "rp" and
+                          not re.search(r"stopped|contained|recovered", m.group(0), re.I)) and \
+                    not DENIED.search(s[max(0, m.start() - WINDOW):m.start()]):
+                return _quote(s)
+            c = CALL_FROM.search(s)
+            if c and not re.search(r"\bneighbou?r", s, re.I) and \
+                    {w for w in re.findall(r"[a-z][\w'-]{2,}", c.group("name").lower())} & parties:
+                return _quote(s)
+        return span_after(CONTACT, contact_ok, one_narrative=False, same=False)
+
+    third = first(third_party)
+    reporter_is_rp = bool(third) and bool(re.search(r"\b(?:rp|reporting\s+party)\b", third, re.I))
+    own = own_report(reporter_is_rp)
+    found = first(finding) or span_after(VISIT, visit_ok)
+    nothing = first(lambda s, label: bool(NOTHING_FOUND.search(s)))
+    if nothing and not (found or own):
+        return {"kind": "complaint", "rule": "nothing found", "words": nothing}
+    if third:
+        if found:
+            return {"kind": "agency_record", "rule": "finding", "words": found, "third_party_words": third}
+        if own:
+            return {"kind": "agency_record", "rule": "own report", "words": own, "third_party_words": third}
+        return {"kind": "complaint", "rule": "third party", "words": third}
+    if own:
+        return {"kind": "agency_record", "rule": "own report", "words": own}
+    caller = first(lambda s, label: bool(SPEAKER.search(s) or OUTSIDER.search(s)))
+    if caller:
+        return {"kind": "agency_record", "rule": "undecided", "words": caller}
+    return {"kind": "agency_record", "rule": "spill line", "words": None}
+
+
+WATER_WORD = re.compile(r"\b(?:creek|stream|river|lake|pond|wetlands?|marsh|tributary|trib|waterways?|surface\s+water|"
+                        r"spring|brook|flowage|slough|branch)\b", re.I)
+
+
+def third_party_free(r: dict) -> dict:
+    """A copy of a saved activity for the water answer of a record a third party's account started: its narratives
+    without the description of the cause (where DNR writes the call), without each sentence that gives the third
+    party's account, and without the impact and location codes, which DNR fills from the call."""
+    keep = []
+    for label, t in narratives(r):
+        if label == CAUSE_LABEL:
+            continue
+        cut = []
+        for c in S.clauses(t):
+            rel, off = RELAY.search(c), OFFICIAL.search(c)
+            if rel and not (off and off.start() < rel.start()):
+                continue
+            if THIRD_PARTY.search(c) and not off:
+                continue
+            cut.append(c)
+        if cut:
+            keep.append(". ".join(cut))
+    return {"file": {"activity": {"activity_comment": "\n".join(keep)}, "spill": {}, "impacts": [], "substances": []}}
+
+
+def water_stands(r: dict, kind: dict) -> bool:
+    """A yes stands on a record a third party's call started when the record's other words give it (third_party_free)
+    or the finding or the party's own report the kind rests on names a water."""
+    if kind["kind"] == "complaint":
+        return False
+    if water_answer(third_party_free(r))["answer"] == "yes" or WATER_WORD.search(kind.get("words") or ""):
+        return True
+    # DNR's own description of the environmental impact naming a discharge to a water ("SURFACE WATER DISCHARGE")
+    return any(label == IMPACT_LABEL and WATER_WORD.search(t) and IMPACT_WORD.search(t) and not DENIED.search(t)
+               and not S.HEDGE.search(t) for label, t in narratives(r))
+
+
 def animal_from(material: str | None, party: str | None, facility: str | None,
                 texts: list[tuple[str, str]]) -> tuple[str, str | None]:
     """(animal, basis) by Iowa's animal_of, never a model: the material, then each narrative in order (an animal word
@@ -1080,7 +1546,15 @@ def brrts_record(dsn: str, r: dict, at: str) -> dict:
     animal, basis = animal_from(MANURE, party, facility, texts)
     cause = [x for x in ((s.get("spill_cause") or "").strip() or (p.get("cause_comment") or "").strip(),
                          (s.get("spill_source_desc") or "").strip() or (p.get("location_type") or "").strip()) if x]
-    farm = {"record_kind": "agency_record", "material_as_written": MANURE, "animal": animal,
+    kind = kind_of(r)
+    if w["answer"] == "yes" and (kind["kind"] == "complaint" or kind.get("third_party_words")):
+        # a water a third party's account names, or a code DNR filled from the call, is not a finding that the waste
+        # reached it: a complaint's water is never yes, and a record a call started keeps yes only from the rest of
+        # its words
+        if not water_stands(r, kind):
+            said = "; ".join(x for x in (w.get("words"), w.get("hedged_words"), w.get("drain_words")) if x)
+            w = {**w, "answer": "not stated", "words": None, "drain_words": None, "hedged_words": said or None}
+    farm = {"record_kind": kind["kind"], "material_as_written": MANURE, "animal": animal,
             "water_reached": w["answer"]}
     if basis:
         farm["animal_basis"] = basis
@@ -1128,6 +1602,9 @@ def brrts_record(dsn: str, r: dict, at: str) -> dict:
                           "end of the release"), "_read_at": r.get("page_read_at") or r.get("file_read_at") or at}
     if reported_basis:
         raw["reported_basis"] = reported_basis
+    raw["record_kind_basis"] = KIND_BASIS[kind["rule"]] + (f': "{kind["words"]}".' if kind.get("words") else ".")
+    if kind.get("third_party_words") and kind["third_party_words"] not in (kind.get("words") or ""):
+        raw["record_kind_basis"] += f' {THIRD_PARTY_LABEL}: "{kind["third_party_words"]}".'
     if occ[0]:
         raw["started_basis"] = "occurred"           # the source's word for the time used as the start
     if w["answer"] == "no":
@@ -1315,6 +1792,10 @@ def main(argv=None, session=None) -> int:
             "not_in_file": sorted(k for k, r in acts_saved.items() if r.get("left_file_at")),
             "live_search": "not read: spills closed since the last quarterly file appear with the next file",
             "backfill_from": BACKFILL_FROM, "errors": errors[:20],
+            "record_kinds": {k: sum(1 for x in brrts if x["farm"]["record_kind"] == k)
+                             for k in ("agency_record", "complaint")},
+            "record_kind_undecided": [x["source_record_id"] for x in brrts
+                                      if x["raw"]["record_kind_basis"].startswith(KIND_BASIS["undecided"])],
             "cadence": f"the bulk page once in {BULK_CHECK_H} hours, the ZIP when its Update Date changes; "
                        f"{budget} activity pages a run, newest first"}
     meta_open = {"registry_ids": [SOURCE_OPEN], "url": OPEN_URL, "requests_open_list": 1 if not offline else 0,

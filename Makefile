@@ -99,6 +99,10 @@
 #                  San Diego current actions hourly; ca_oc_beaches reads Orange current notices hourly and
 #                  annual closure charts daily. ca_county_beach_link links Beach Watch copies after feeds,
 #                  before BEACON is relinked; county actions stay in the beach category.
+#                  ca_swrcb_enforcement_animal (the Water Boards' enforcement actions at dairies and other animal
+#                  facilities whose description, in the board's own words, states a release of waste: farm waste
+#                  releases, one record per action; the resource's description once a day, its count and rows when the board reloads it;
+#                  event ca-swrcb-enforcement-animal; state data/build/ca-swrcb-enforcement-animal-state.json).
 #                  Illinois: echo_sewer_overflow_events (EPA's overflow tables, IL permits: the statewide record),
 #                  il_mwrd_possible_cso (MWRD's daily-reset map of possible CSO events, polled), il_mwrd_lake_reversals
 #                  (MWRD's table of reversals to Lake Michigan since 1985; needs pdftotext), il_idph_beachguard (IDPH's

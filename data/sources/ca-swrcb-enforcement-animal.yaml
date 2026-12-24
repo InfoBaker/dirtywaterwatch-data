@@ -1,0 +1,71 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [title, description, statements, record_kind_basis, complaint_words, off_containment_words, row.TITLE, row.DESCRIPTION]}
+id: "ca-swrcb-enforcement-animal"
+name: "California Water Boards enforcement actions that state a release at a dairy or animal facility"
+url: "https://data.ca.gov/api/3/action/datastore_search_sql"
+homepage: "https://data.ca.gov/dataset/surface-water-water-quality-regulatory-information/resource/64f25cad-2e10-4a66-8368-79293f56c2f1"
+kind: "api"
+level: "state"
+# Read by ingest/ca_swrcb_enforcement_animal.py: the State Water Resources Control Board's resource "Wastewater
+#   Enforcement Actions" (64f25cad-2e10-4a66-8368-79293f56c2f1) of the data set "Surface Water - Water Quality
+#   Regulatory Information" on data.ca.gov (CKAN). The resource's description (resource_show) once a day; when its
+#   metadata_modified changes, the count of the rows of the programs ANIWSTCOWS (dairies) and ANIWSTOTH (other animal
+#   facilities) and those rows, 43 named columns, in pages of 5,000 (datastore_search_sql). One record per enforcement
+#   action (its EID).
+# Measured 2026-12-24 (resource modified 2026-12-22T20:09:27 UTC): 53,642 rows in the table; 4,836 in the two programs
+#   (4,479 and 357) at 1,648 facility ids, dated 1972-10-06 to 2026-12-03 (16 without a date). 634 hold a release word
+#   in the description (or the title where the description is empty): discharge, spill, overflow, overtopped, leaked,
+#   released, drained, flowed, ran off or entered; 316 hold "discharge" only in "Discharger", the regulatory word for
+#   the permit holder. Kept by fixed rules on the board's text: 175 actions from 2000-03-01 to 2026-08-12 whose own
+#   words state a release (a discharge, spill, overflow or overtopping wherever the waste went; a leak from storage, a
+#   pipe, a valve or a flush lane; a flow from storage, or a flow, a runoff or an entry into a water, a ditch, a drain,
+#   a road or a neighbour's land, or off the property); 2 of them are the same text at the same facility as an earlier
+#   action and are linked to it as duplicates (344331 is linked to 243075 and 317738 to 317739). Left out and counted: the words
+#   only in a name (Discharger, Report of Waste Discharge, Waste Discharge Requirements and the like) 338, actions
+#   before 2000 27, a permitted outlet's monitoring results over a limit 22 (fish hatcheries and a sturgeon farm's
+#   monthly results; a dairy's sub-surface drainage over the Basin Plan limit), runoff or drainage that stays within
+#   the containment 19 (a corral, a swale, the dairy's cropland, the retention system; a ditch that drains, never the
+#   waste), a measure to prevent a release 10, actions the board withdrew 9, a potential or threatened release 9, the
+#   operation's regulated discharge named with no release 8, a denial 7, a permit condition or prohibition quoted with
+#   no event 3, report and record duties 3, a complaint's allegation not confirmed in the action 2 (438704 and 435084), a
+#   discharge if or before 1, no date 1.
+# Times: ENF ACTION EFFECTIVE DATE ("Date that the enforcement action becomes active", the data dictionary, resource
+#   a3ac4e16-6c57-4863-9a7d-e4d183b181cb) is the board's date of the action and is published_at, as California's date
+#   with day precision: it is the date the agency put its record of the discharge in force, the publication-like date
+#   the design gives an agency's dated action (the North Carolina penalty releases use published_at the same way).
+#   It is never the release's start. started_at only from a date of the release the description states ("discharge
+#   ... into Black Rascal Creek on 19 October 2017", 417236; "observed during compliant inspection on 24 June 2009",
+#   371213; "On 13 December 2018, wastewater was observed draining ... into Lone Tree Drain", 428274): 5 records. The column "DATE OF OLDEST VIOLATION LINKED TO ENFORCEMENT ACTION" is not defined in the data
+#   dictionary and gives no start. CKAN's metadata_modified is written without a zone and is UTC.
+# Point: the row's PLACE LATITUDE and PLACE LONGITUDE, "used to map the regulated facility" (the data dictionary): the
+#   facility's location (171 of the 175 records).
+# Water reached by the shared clause rules over the board's own sentences (a complaint's sentences left out): yes 5,
+#   not stated 170. A water named downstream of a drain the waste entered stays in raw (428274 and 391954, and also 395933).
+# Times again: with no stated start the status build counts the record's caution from the action's date, as it counts
+#   the Maryland AFO violations from the inspection's day; no rule of the status build lists such a farm record without
+#   colour (the CSV's listed_without_colour is the beach-reason rule's, and monitoring_only and history_only are other
+#   sources' rules), so none is set here.
+# Cost: the first run 3 requests (the description, 978 bytes; the count; one page of about 7.2 MB), about 7 seconds from
+#   the Mac (7,160,115 bytes, 5.2 s on 2026-12-24); the daily check 1 request, 978 bytes, when nothing changed; the
+#   other hourly runs none.
+cadence: "the resource's description once a day (1 request); the count and the rows when the board reloads the table (2 requests)"
+license: "No licence stated in the data set's metadata; data.ca.gov site terms apply"
+attribution: "California State Water Resources Control Board"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["CA"]
+access: ["api", "csv"]
+access_detail: "The State Water Resources Control Board publishes the regional water boards' enforcement actions on California's open data portal, with no sign-in. Each record here is an action since 2000 at a dairy or another animal facility whose description (or title), as the board wrote it, states a release of waste: a discharge, spill, overflow or overtopping, a leak from storage, a pipe or a valve, or a flow of waste from storage, into a water, a ditch or a road, or off the property. Actions on a permitted outlet's monitoring results over a limit are left out. A complaint the description quotes counts only where the board's own words state the release. Each record gives the action's type and date, the board's description, and the facility with its county and, for most, its map point. The date is the action's. The release's own date appears where the board's description states it."
+machine_readable: true
+legal_basis: "California Water Code sections 13267, 13301, 13304, 13323 and 13385 (the regional boards' enforcement orders and civil liability); Title 27 of the California Code of Regulations, sections 22560 to 22565 (confined animal facilities)"
+checked: "2026-12-24"
+# The number an action shares with a listed operation (pipeline/export/operation_links.py): the Water Boards' facility
+#   id (the data set's FACILITY ID; raw.facility_id), which is the key of California's list of confined animal
+#   facilities (ca-ciwqs-cafo, whose operation ids read ca-ciwqs-cafo:<facility id>). 172 of the 175 records' facility
+#   ids are keys of that list (its 3,171 facility ids, data.ca.gov resource c16335af-f2dc-41e6-a429-f19edba5b957,
+#   2026-12-24).
+operation_tie:
+  fields: [raw.facility_id]
+  list_key: source_key
+  number_name: "facility ID"
+  never: []

@@ -586,8 +586,10 @@
     "published_text": "The California Governor's Office of Emergency Services posts a spill dashboard. It also posts yearly spreadsheets for 1993 to 2024.",
     "barrier": "not_posted",
     "barrier_text": "A search of the Central Valley board's site found no posted written reports.",
-    "read_by_site": [],
-    "checked": "2026-12-22",
+    "read_by_site": [
+      "ca-swrcb-enforcement-animal"
+    ],
+    "checked": "2026-12-24",
     "sources": [
       {
         "title": "Central Valley Regional Water Quality Control Board Order R5-2013-0122, general order for existing milk cow dairies",
@@ -596,6 +598,10 @@
       {
         "title": "California Governor's Office of Emergency Services spill releases",
         "url": "https://p.veoci.com/SpillReleases"
+      },
+      {
+        "title": "California State Water Resources Control Board wastewater enforcement actions, California Open Data Portal",
+        "url": "https://data.ca.gov/dataset/surface-water-water-quality-regulatory-information/resource/64f25cad-2e10-4a66-8368-79293f56c2f1"
       }
     ],
     "verified": true,
