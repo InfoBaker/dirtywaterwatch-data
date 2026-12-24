@@ -61,8 +61,13 @@ farm_release, status "unknown", no end; authority IDEM)
   - record_kind: agency_record when a row's Spill Type is a reportable spill, a non-reportable spill or an emergency
     (AGENCY_TYPES; in the old file "Spill", "Fish Kill" and "Hazardous"); complaint when it is "Emergency
     Response-Other" or the old file's "Other" (the log's complaints and referrals), and for a type the log does not
-    define as a spill record (a blank): raw.record_kind_basis quotes the Spill Type. A complaint is listed with no
-    colour and is never traced (build/status.py farm_complaint).
+    define as a spill record (a blank): raw.record_kind_basis quotes the Spill Type. Then the old file's Material
+    Name (material_kind): where every farm material of a spill record says it is alleged or a complaint ("ALLEGED
+    MANURE", "manure complaint"), the record is a complaint, the Material Name quoted; where every one says it is
+    alleged or only suspected ("Suspected hog manure", "POSSIBLE MANURE", "Animal waste?"), it stays IDEM's record
+    and is listed as undecided (raw._record_kind_undecided, meta.record_kind_undecided), the Material Name quoted in
+    raw.record_kind_basis. meta.record_kinds counts both kinds. A complaint is listed with no colour and is never
+    traced (build/status.py farm_complaint).
   - started_at: the Incident Date (Incident Date Time), raw.started_basis "incident"; reported_at: the Reported Date.
     Both are Excel day numbers with no time zone, IDEM's own log entries. They are read as Indiana's clock,
     America/Indiana/Indianapolis, for every row (which also keeps Indiana's clock without daylight saving time before
@@ -716,6 +721,38 @@ def record_kind(types: list[str]) -> tuple[str, str]:
                          "listed as a complaint")
 
 
+# The old file's Material Name sometimes says whose account the row is: an allegation or a complaint IDEM logged
+# ("ALLEGED MANURE", "MANURE (ALLEGED)", "manure complaint"), or a material only suspected ("Suspected hog manure",
+# "POSSIBLE MANURE", "UNKNOWN MAY BE MANURE", "Animal waste?"). A denial up to two words before either word is none
+# ("MANURE NO  COMPLAINT", "Manure, not a complaint", "MANURE - NON-COMPLAINT", "Manure (not alleged)").
+ALLEGED_WORD = re.compile(r"\balleg\w*|\bcomplain\w*", re.I)
+ALLEGED_DENIED = re.compile(r"\b(?:no|not|non|never|without)\b[\s-]*(?:[\w'-]+\s+){0,2}$", re.I)
+
+
+def alleged(m: str | None) -> bool:
+    """Whether a Material Name holds an allegation or complaint word that no denial reaches (the comment above)."""
+    return any(not ALLEGED_DENIED.search(m[:x.start()]) for x in ALLEGED_WORD.finditer(m or ""))
+SUSPECTED = re.compile(r"\bsuspect\w*|\bpossibl[ey]\b|\bmay\s+be\b|\bmaybe\b|\bprobabl[ey]\b|\bunconfirmed\b|\?", re.I)
+
+
+def material_kind(kind: str, basis: str, materials: list[str], types: list[str] = ()) -> tuple[str, str, str | None]:
+    """(record_kind, basis, undecided) after the Material Name's own words (comment above), for an incident the Spill
+    Type gives as IDEM's record of a spill: every farm material an allegation or a complaint is a complaint; every one
+    an allegation or only suspected keeps IDEM's record, undecided (the log does not say who suspects it); any other
+    keeps the kind as it is. undecided: the reason, else None."""
+    if kind != "agency_record" or not materials:
+        return kind, basis, None
+    quoted = ", ".join(f'"{m}"' for m in materials)
+    if all(alleged(m) for m in materials):
+        typed = ", ".join(f'"{t}"' for t in types)
+        return "complaint", (f"the spill log's Material Name: {quoted}, an allegation or a complaint IDEM logged"
+                             + (f" under the Spill Type {typed}" if typed else "")), None
+    if all(alleged(m) or SUSPECTED.search(m) for m in materials):
+        return kind, f"{basis}; the Material Name gives the material as suspected: {quoted}", (
+            "the Material Name gives the material as suspected and the log does not say who suspects it")
+    return kind, basis, None
+
+
 def _times(rows: list[dict], fmap: dict, tz_name: str) -> dict:
     inc = sorted({v for v in (r.get(fmap["incident"]) for r in rows) if _serial(v)}, key=lambda v: _serial(v)[0])
     rep = sorted({v for v in (r.get(fmap["reported"]) for r in rows) if _serial(v)}, key=lambda v: _serial(v)[0])
@@ -756,6 +793,7 @@ def make_record(num: str, saved: dict, wb: dict, at: str) -> dict:
     types = list(dict.fromkeys((r.get(fmap["type"]) or "").strip() for r in every
                                if (r.get(fmap["type"]) or "").strip()))
     kind, kind_basis = record_kind(types)
+    kind, kind_basis, undecided = material_kind(kind, kind_basis, materials, types)
     waters = list(dict.fromkeys(r.get(fmap["water"]) for r in every if r.get(fmap["water"])))
     named, nones = [], []
     for w in waters:
@@ -783,6 +821,8 @@ def make_record(num: str, saved: dict, wb: dict, at: str) -> dict:
            "workbook": {"last_modified": wb.get("last_modified")}, "_read_at": saved.get("last_in_file_at") or at}
     if others:
         raw["other_rows"] = [{k: v for k, v in r.items() if v is not None} for r in others]
+    if undecided:
+        raw["_record_kind_undecided"] = undecided
     if which == "current":
         statuses = list(dict.fromkeys(r.get(fmap["status"]) for r in every if r.get(fmap["status"])))
         raw["incident_status"] = "; ".join(statuses) or None
@@ -840,6 +880,10 @@ def records(state: dict, at: str) -> tuple[list[dict], dict]:
     out.sort(key=lambda r: (r["reported_at"] or "", r["event_id"]), reverse=True)
     counts = {"records": len(out),
               "complaints": sum(1 for r in out if r["farm"]["record_kind"] == "complaint"),
+              "record_kinds": {k: sum(1 for r in out if r["farm"]["record_kind"] == k)
+                               for k in ("agency_record", "complaint")},
+              "record_kind_undecided": sorted(r["source_record_id"] for r in out
+                                              if r["raw"].get("_record_kind_undecided")),
               "named_water": sum(1 for r in out if r.get("waterbody_text")),
               "no_water": sum(1 for r in out if r["farm"]["water_reached"] == "no"),
               "fish_kill": sum(1 for r in out if r["farm"].get("fish_kill")),

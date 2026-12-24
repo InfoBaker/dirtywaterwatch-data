@@ -93,10 +93,35 @@ Which incidents are farm waste (farm_class: fixed words, never a model)
 
 Records (event_type farm_release, status "unknown"; event id mo-dnr-merlin-animal-waste:<incidentId>, the Incident
 Number in raw.incident_number as written; authority Missouri DNR; source_url the incident's page)
-  - farm.record_kind agency_record: MERLIN is the department's own emergency-response log of an incident reported
-    to its spill line, each entered and followed by its duty officers. Who called (the operator, a neighbour, the
-    highway patrol, the Department of Conservation, the department's own regional office) is in the narrative and
-    stays there; the record is the department's either way.
+  - farm.record_kind by who speaks in the incident's texts (kind_of; fixed rules, never a model; raw.record_kind_basis
+    gives what the record gives and the sentence it rests on). MERLIN is the department's own emergency-response log
+    of an incident reported to its spill line, each entered and followed by its duty officers; who called (the
+    operator, a neighbour, the highway patrol, the Department of Conservation, the department's own regional office)
+    is in the texts. In this order:
+    - agency_record, "finding": the department's own staff (MoDNR, a regional office or its staff, NERO, KCRO, SLRO,
+      SERO, SWRO, an On-Scene Coordinator) as the subject that reports or finds a release ([4212] "conducted a site
+      investigation today and concluded a nearby CAFO had discharged their waste into Turkey Creek");
+    - agency_record, "responder": another official responder (the Department of Conservation, a conservation agent,
+      the highway patrol, a sheriff, the police, a fire department) as the subject that saw or found one ([542] "A
+      Missouri Department of Conservation Agent reported he observed an older hog waste lagoon dam was cut");
+    - agency_record, "own report": the caller tells of a release from its own place ([2023] "to report a manure
+      release from a pit fan at their west-side breeding department"), or the responsible party reports (an "owner"
+      or "operator" only where the sentence names the record's Potential Responsible Party); never in a sentence
+      with a third party's word or place;
+    - complaint, "third party": a third party's account (a neighbour, a complainant, a citizen, an anonymous caller, a
+      neighbouring farm, the farm next door or across the road, a place told by the caller's home, an owner of a pond,
+      a lake or a house or one downstream, a treatment plant, a party the duty officer "cannot verify"; every such
+      word in a sentence read, each unless a negation earlier in its part reaches it) with no official's own report
+      of the release ([106], [992]);
+    - else agency_record, undecided (raw._record_kind_undecided, meta.record_kind_undecided): a call with no speaker
+      named, an official's report beside a third party's account where the record does not say the official saw the
+      release ([3153]), or an official's finding held back only by a hedge or a step still to come.
+    For the first two, no negation stands between the official and the verb, the sentence holds no allegation or
+    attribution (the shared RELAYED: "alleged", "reportedly", "according to"), no third party is told between them
+    or right after the verb ("The sheriff reported that a citizen saw ..." is the citizen's account), and the verb's
+    own object (to the next comma, semicolon, "and" or "but") names a release or the waste with no negation; a hedge
+    or a step to come in the object or before the verb makes it undecided, never a complaint. A complaint reaches no
+    water: a yes the texts would give stays in raw._water_words and no water is named.
   - Times (America/Chicago, by the shared clock helper ia_dnr_focomp.local_time and its daylight-change rule; a
     two-digit year is 20YY): started_at the Incident Date Range's first day with the Incident Time where the page
     gives them, else the Discovery Date and Time, the basis said in raw.start_basis and raw.started_basis
@@ -830,6 +855,154 @@ def animal_from(f: dict, texts: list[str]) -> tuple[str, str | None]:
     return a, b
 
 
+# Who speaks in an incident's texts (kind_of, module docstring "record_kind"): the department's own staff, another
+# official responder, the party responsible, or anyone else
+DEPT = (r"(?:MoDNR|Missouri\s+Department\s+of\s+Natural\s+Resources?|the\s+department(?:'s|’s)\s+(?:[\w-]+\s+){0,3}?"
+        r"(?:Regional\s+Office|staff|Section)|(?:[\w-]+\s+)?Regional\s+Office\s+(?:\((?-i:[A-Z]{3,4})\)\s+)?staff|"
+        r"(?-i:NERO|KCRO|SLRO|SERO|SWRO|CRO|SOSCs?)|State\s+On[-\s]Scene\s+Coordinators?)")
+RESPONDER = (r"(?:(?-i:MDC)|Missouri\s+Department\s+of\s+Conservation|conservation\s+agents?|(?:highway|state)\s+patrol|"
+             r"troopers?|sheriff\S*|deput(?:y|ies)|police|fire\s+(?:department|dept\.?|chief|district|crew))")
+SEEN = r"(?:observed|noticed|found|saw|traced|concluded|confirmed|documented|identified|discovered)"
+REPORTED = r"(?:reported|reports|called\s+(?:and\s+reported|to\s+report)|contacted\s+[^.;]{0,40}?\bto\s+report)"
+_THIRD = S.THIRD_PARTY
+# another's account told right after the official's verb: "reported that a citizen saw ...", "reported that the caller
+# ...", "reported that they had received a concern ..."
+RETOLD = re.compile(rf"^\s*(?:that\s+)?(?:(?:a|an|the|one)\s+)?(?:(?:[\w-]+\s+)?(?:{_THIRD})|callers?|"
+                    r"individual|reporting\s+party|concerns?|complaints?)\b|"
+                    r"^\s*(?:that\s+)?(?:he|she|they|it|staff)\s+(?:had\s+|has\s+|have\s+)?received\b", re.I)
+# the same between the official and the verb: "The sheriff reported that a citizen saw ..." (the official's own "he",
+# "she" or "they" after its report stays the official: "Agent reported he observed ...")
+GAP_TOLD = re.compile(rf"\b(?:reported|reports|said|says|stated|states|told|advised|indicated)\s+(?:that\s+)?"
+                      rf"(?!(?:he|she|they|staff|it)\b)\w+|\b(?:{_THIRD}|callers?)\b", re.I)
+AHEAD = re.compile(r"\b(?:will|would|shall|to\s+(?:investigate|confirm|determine|verify|see)|on\s+the\s+way|en\s+route|"
+                   r"in\s+route|is\s+responding|are\s+responding)\b", re.I)
+RELEASE_OR_KILL = re.compile(r"\b(?:discharg\w*|releas\w*|spill\w*|overflow\w*|leak\w*|run-?off|flow(?:ed|ing)|"
+                             r"entering|draining|running|fish\s+kill)\b", re.I)
+# the verb's own object: what follows it to the next comma, semicolon, "and" or "but"
+OBJECT_END = re.compile(r"\s*[,;]|\s+(?:and|but)\s+", re.I)
+NEGATED = re.compile(r"\b(?:no|not|never|nor|none|without)\b|n't", re.I)
+# the party's own report: the caller tells of a release from its own place ("to report a manure release from a pit
+# fan at their west-side breeding department"), or the responsible party reports (the shared PARTY_REPORT)
+OWN_PLACE = re.compile(r"\bcaller\b[^.;]{0,80}?\b(?:report\w*|stated|states)\b[^.;]{0,120}?\b(?:from|at)\s+(?:their|our|"
+                       r"its)\s+(?!neighbou?r|home\b|house\b|residence\b|propert)", re.I)
+# a third party's place or standing beside the shared OTHER_ACCOUNT words: a neighbouring farm, the farm next door, a
+# place told by the caller's home, an owner downstream or of a pond, a treatment plant, a party the duty officer
+# "cannot verify"
+OTHER_PLACE = re.compile(r"\bneighbou?ring\s+(?:[\w-]+\s+){0,2}?(?:farms?|propert\w*|operations?|facilit\w*|"
+                         r"landowners?|owners?)\b|\bnext\s+door\b|\bacross\s+the\s+(?:road|street)\b|"
+                         r"\bdown\s+the\s+road\b|\b(?:of|from|near|behind|next\s+to|at)\s+(?:her|his|their)\s+"
+                         r"(?:address|home|house|residence)\b|\b(?:pond|lake|downstream|upstream|home|house|"
+                         r"residence)\s*owners?\b|\b(?:downstream|upstream)\s+(?:residents?|"
+                         r"neighbou?rs?|landowners?)\b|\btreatment\s+plant\b|\bcannot\s+verify\b", re.I)
+# the shared PARTY_REPORT's "owner", "operator" or "manager" is the responsible party only where the record's
+# responsible-party field names it in the same sentence
+LOOSE_PARTY = re.compile(r"\b(?:owner|operator|manager|facility|company)\b", re.I)
+KIND_BASIS = {
+    "finding": "The department's record, with its own staff's finding or report",
+    "responder": "The department's record, with a responder's finding",
+    "own report": "The department's record, with the responsible party's own report",
+    "third party": "Complaint. The record gives a third party's account",
+    "undecided": "The department's record of an incident reported to it"}
+
+
+def _sentences_of(texts: list[str]) -> list[str]:
+    return [c for t in texts for c in S.clauses(t or "") if c.strip()]
+
+
+def _denied(before: str) -> bool:
+    """Whether a negation earlier in the part reaches the word: none of a comma, semicolon or "but" stands between
+    ("Caller did not see the spill himself, a man down the road told him ..." keeps "down the road")."""
+    m = None
+    for m in NEGATED.finditer(before):
+        pass
+    return bool(m) and not re.search(r"[,;]|\bbut\b", before[m.end():], re.I)
+
+
+def _undenied(sentence: str, rx: re.Pattern) -> str | None:
+    """The first match of rx in the sentence that no negation earlier in its own part denies ("There have not been any
+    complaints from the nearby residents" denies both words; "There have been no complaints but the neighbor says
+    ..." keeps "neighbor")."""
+    for p in S.parts(sentence) or [sentence]:
+        for m in rx.finditer(p):
+            if not _denied(p[:m.start()]):
+                return m.group(0)
+    return None
+
+
+def _third(sentence: str) -> str | None:
+    return _undenied(sentence, S.OTHER_ACCOUNT) or _undenied(sentence, OTHER_PLACE)
+
+
+def _official(sentence: str, who: str, verbs: str) -> str:
+    """"found" when an official of who is the subject of one of verbs in the sentence and its object names a release
+    or the waste; "retold" when another's account follows the verb; "blocked" when only a hedge or a step still to
+    come stands in the way; "" otherwise (no such subject, a denial before or in the object, an allegation, no release
+    named). The object is the verb's own clause, to the next comma, semicolon, "and" or "but"."""
+    out = ""
+    for m in re.finditer(rf"\b(?P<who>{who})\b(?P<gap>[^.;]{{0,100}}?)\b(?P<v>{verbs})\b", sentence, re.I):
+        after = sentence[m.end("v"):]
+        obj = OBJECT_END.split(after, maxsplit=1)[0]
+        if NEGATED.search(m.group("gap")) or NEGATED.search(obj) or S.RELAYED.search(sentence):
+            continue
+        if RETOLD.search(after) or GAP_TOLD.search(m.group("gap")):
+            out = out or "retold"
+            continue
+        if not (RELEASE_OR_KILL.search(obj) or S.WASTE_NAMED.search(obj)):
+            continue
+        if AHEAD.search(m.group("gap")) or AHEAD.search(obj) or S.HEDGE.search(obj):
+            out = "blocked"
+            continue
+        return "found"
+    return out
+
+
+def _party_report(sentence: str, party: str | None) -> bool:
+    m = S.PARTY_REPORT.search(sentence)
+    if not m or S.RELAYED.search(sentence) or _third(sentence):
+        return False
+    if LOOSE_PARTY.search(m.group(0)):
+        names = [w for w in re.findall(r"[A-Za-z]{4,}", party or "") if w.lower() not in
+                 {"farm", "farms", "llc", "inc", "unknown", "organization", "none"}]
+        return bool(names) and any(re.search(rf"\b{re.escape(w)}\b", sentence, re.I) for w in names)
+    return True
+
+
+def kind_of(texts: list[str], party: str | None = None) -> dict:
+    """{kind, rule, words, undecided} of an incident by who speaks in its texts (module docstring "record_kind"), by
+    fixed rules in this order: the department's own staff report or find a release ("finding"); another official
+    responder finds one ("responder"); the party reports its own ("own report"); a third party's account, with no
+    official's own report of the release and no official's finding held back only by a hedge or a step to come
+    ("third party", a complaint); else the department's record, undecided. party: the record's responsible-party
+    field."""
+    sents = _sentences_of(texts)
+    blocked = None
+    for rule, who, verbs in (("finding", DEPT, rf"{SEEN}|{REPORTED}"), ("responder", RESPONDER, SEEN)):
+        for s in sents:
+            got = _official(s, who, verbs)
+            if got == "found":
+                return {"kind": "agency_record", "rule": rule, "words": s.strip(), "undecided": None}
+            if got == "blocked":
+                blocked = blocked or s.strip()
+    for s in sents:
+        if (OWN_PLACE.search(s) and not _third(s)) or _party_report(s, party):
+            return {"kind": "agency_record", "rule": "own report", "words": s.strip(), "undecided": None}
+    third = next((s.strip() for s in sents if _third(s)), None)
+    told = next((s.strip() for s in sents if _official(s, RESPONDER, REPORTED) not in ("retold",) and
+                 re.search(rf"\b{RESPONDER}\b[^.;]{{0,60}}?\b{REPORTED}\b", s, re.I) and not S.RELAYED.search(s)),
+                None)
+    if third and not told and not blocked:
+        return {"kind": "complaint", "rule": "third party", "words": third, "undecided": None}
+    if blocked:
+        why = "an official's words of the release are hedged or still to come"
+    elif third:
+        why = ("an official's report beside a third party's account, and the record does not say the official saw "
+               "the release")
+    else:
+        why = "the words do not settle who saw or reported the release"
+    return {"kind": "agency_record", "rule": "undecided", "words": blocked or (told if third else None),
+            "undecided": why}
+
+
 def water_answer(texts: list[str]) -> dict:
     """{answer, words, waterbody_text, hedged_words, drain_words} of the narrative by the shared clause rules
     (ia_dnr_focomp_spills.water_reached and drain_entered, imported unchanged; a text in capitals read through its
@@ -873,13 +1046,18 @@ def make_record(iid: str, f: dict, row: dict, at: str) -> dict | None:
         return None
     texts = narrative(f)
     w = water_answer(texts)
+    kind = kind_of(texts, f.get("party"))
+    if kind["kind"] == "complaint" and w["answer"] == "yes":
+        # a third party's account reaches no water: its words stay in raw._water_words
+        w = {**w, "answer": "not stated", "words": None, "waterbody_text": None, "drain_words": None,
+             "hedged_words": ". ".join(x for x in (w.get("words"), w.get("hedged_words")) if x) or None}
     t = times(f)
     lines = waste_lines(f)
     q = quantity(lines)
     animal, basis = animal_from(f, texts)
     use = f.get("property_use") or ""
     party = None if NO_PARTY.match(f.get("party") or "") else f["party"]
-    farm = {"record_kind": "agency_record",
+    farm = {"record_kind": kind["kind"],
             "material_as_written": "; ".join(dict.fromkeys(m["material"] for m in lines)) or MATERIAL,
             "animal": animal, "water_reached": w["answer"]}
     if basis:
@@ -920,6 +1098,9 @@ def make_record(iid: str, f: dict, row: dict, at: str) -> dict | None:
            "date_basis": ("Incident Date Range and Incident Time as the department entered them, else Discovery Date "
                           "and Time; Report Date and Time is when the spill line received the report; Central time"),
            "_read_at": at}
+    raw["record_kind_basis"] = KIND_BASIS[kind["rule"]] + (f': "{kind["words"]}".' if kind.get("words") else ".")
+    if kind["undecided"]:
+        raw["_record_kind_undecided"] = kind["undecided"]
     if t["started_at"]:
         raw["started_basis"] = t["started_basis"]     # the source's word for the time used as the start
     if t["ended_at"]:
@@ -1043,6 +1224,10 @@ def main(argv=None, session=None) -> int:
             "unread_failing": sorted(i for i, r in inc.items() if r.get("unread_failing")),
             "not_reread": sorted(i for i, r in inc.items() if r.get("not_reread")),
             "unlisted": sorted(i for i, r in inc.items() if r.get("unlisted_since")),
+            "record_kinds": {k: sum(1 for r in recs if r["farm"]["record_kind"] == k)
+                             for k in ("agency_record", "complaint")},
+            "record_kind_undecided": sorted((r["source_record_id"] for r in recs
+                                             if r["raw"].get("_record_kind_undecided")), key=int),
             "errors": errors[:20],
             "cadence": f"the search each run (one POST); {budget} incident pages a run: new and changed incidents, "
                        f"then each page daily to {REREAD_DAILY_DAYS} days after its report and weekly to "

@@ -87,9 +87,35 @@ Which incidents are farm waste (farm_class: fixed words, never a model)
 Records (one per incident; event id il-iema-hazmat-farm:<Incident Number>, the number's spaces written "-" ("H 2004
 1238" -> H-2004-1238; no two numbers of the file meet), the number as written in raw.incident_number; event_type
 farm_release, status "unknown"; authority IEMA; source_url the incident's page)
-  - farm.record_kind agency_record: each row is IEMA's own incident report of the call, entered by its communications
-    center and sent to the agencies it lists; who called (the operation, a hauler, a road crew, a citizen) is in
-    Caller and Caller Represents (raw), and the record is IEMA's either way.
+  - farm.record_kind by who speaks (kind_of; fixed rules, never a model; raw.record_kind_basis gives what the record
+    gives and the words it rests on). Each row is IEMA's own incident report of a call, entered by its communications
+    center and sent to the agencies it lists; who called is in Caller and Caller Represents, beside the Responsible
+    Party Name (the column "Name "), all in raw.row. In this order:
+    - agency_record, "finding": an official's own finding in the narrative fields (the shared staff_finding, with
+      IEMA, IEPA, IDNR, IDOA and IDPH as the agencies' own names);
+    - complaint, "third party": a third party who speaks or is the source in the narrative fields (a neighbour,
+      a resident or a citizen who called, said or saw; a call or complaint received from one; an anonymous caller or
+      complaint, a complaint's words retold, a complaint or report "not been confirmed": [H-2021-0117] "Anonymous
+      complaint stated company was pumping it into creek. This has not been confirmed."; another's place as the
+      source: a neighbour's farm, next door, across or down the road, the property next to the farm), each unless a
+      negation earlier in its part reaches it, then an anonymous Caller; or a Caller Represents that is a third party
+      ("Neighbor", "Anonymous", "Resident", a homeowners' body, a complaint);
+    - agency_record, "responder": a caller who represents an official body (OFFICIAL_REP: a sheriff, the police, a
+      fire department, an emergency management office or ESDA, IDOT, IDNR, IEPA, another state's department, a
+      public commission); undecided beside a third party's word in the narrative, or where the Cause of Release or a
+      clause naming the release gives it as suspected, possible, probable or "may be" ([H-2012-0765] "Possible
+      release from a hog farm");
+    - agency_record, "own report": the caller or Caller Represents names the responsible party (same_party; a
+      citizen caller only by the whole name), or the narrative says the caller speaks for it (OWN_CALLER: "Caller is
+      contractor", "caller's parents property", "Caller will be repairing the leak himself", in a part with no
+      negation and no third party's word or place);
+    - complaint, "third party": a caller who represents a citizen (CITIZEN_REP), or a caller for himself (SELF_REP)
+      or for no one named beside a third party's words in the narrative (the shared OTHER_ACCOUNT, a neighbouring
+      farm or property, or the caller telling of others' acts: "He stated they are dumping the material on frozen
+      ground"), who is not the responsible party;
+    - else agency_record, undecided (raw._record_kind_undecided, meta.record_kind_undecided).
+    A complaint reaches no water: a yes the coded medium or the narrative would give stays in raw._water_words and no
+    water is named.
   - Times (America/Chicago, by the shared clock helper ia_dnr_focomp.local_time; the file gives no time zone, and
     IEMA's communications center keeps Illinois's clock): started_at the time the incident occurred ("Date Time
     Incident Occurred", else "Date Time Occurred"; raw.started_basis "occurred") unless "Check if Unknown
@@ -616,6 +642,200 @@ def water_answer(medium: str, texts: list[str]) -> dict:
     return {**w, "drain_words": drain}
 
 
+# Who speaks in an incident report (kind_of, module docstring "record_kind"): the file names the caller (Caller), whom
+# the caller represents (Caller Represents) and the responsible party (Responsible Party Name, the column "Name ")
+_THIRD = S.THIRD_PARTY
+# a Caller Represents value that is a third party itself, and one that is a citizen (then the caller is the party
+# only by the whole name)
+THIRD_REP = re.compile(r"\b(?:neighbou?rs?|anonymous|residents?|homeowners?|complainants?|complaint)\b", re.I)
+CITIZEN_REP = re.compile(r"^\W*(?:private\s+|concerned\s+)?citizen\b|\bindependent\s+individual\b", re.I)
+SELF_REP = re.compile(r"^\W*\(?(?:caller\s+is\s+(?:a\s+)?)?(?:self(?:[-\s]employed)?|himself|herself|"
+                      r"calling\s+on\s+(?:his|her)\s+own\s+behalf|property\s+owner|land\s?owner|farmer)\W*$", re.I)
+# an official body: a sheriff, the police, a fire department, an emergency management or ESDA office, IDOT, IDNR,
+# IEPA, another state's department, a public commission ("Ohio River Valley Water Sanitation Commission"; a livestock
+# commission company is none)
+OFFICIAL_REP = re.compile(r"\b(?:sheriff\S*|police|fire\s+(?:department|dept\.?|district|protection)|"
+                          r"emergency\s+management|(?-i:EMA|ESDA|IDOT|IDNR|IEPA|DNR|ISP)|dep(?:artmen)?t\.?\s+of|"
+                          r"state\s+police|(?:water|sanitation|river|conservation|highway|road|county|state|public)\s+"
+                          r"(?:[\w-]+\s+){0,2}?commiss?ion)\b", re.I)
+# a third party who speaks or is the source: an anonymous caller or complaint, a complaint's words retold, a report
+# or complaint "not been confirmed", a third party who called, said or saw, a call or complaint received from one
+ANONYMOUS = re.compile(r"\banonymous\w*|\bcomplaint\s+(?:stated|said|says|reported|alleged|claimed)\b", re.I)
+UNCONFIRMED = re.compile(r"\b(?:has|have|had)\s+not\s+been\s+(?:confirmed|verified)\b", re.I)
+TOLD_WORD = re.compile(r"\b(?:complain\w*|reports?|reported|allegations?|alleg\w*|anonymous\w*)\b", re.I)
+SPEAKER = re.compile(rf"\b(?:(?:a|an|the|one)\s+)?(?:{_THIRD})\s+(?:[\w-]+\s+)?(?:called|calls|reported|reports|said|"
+                     r"says|stated|states|told|saw|complained|noticed|observed|contacted|advised|claims?|claimed)\b|"
+                     r"\b(?:received|took|got)\s+(?:a|an)\s+(?:call|complaint|report|tip)\s+(?:from|of|about)\s+"
+                     rf"(?:(?:a|an|the)\s+)?(?:[\w-]+\s+)?(?:{_THIRD})\b|\bcaller\s+is\s+(?:a|an|the)\s+(?:{_THIRD})\b",
+                     re.I)
+# another's place as the source: the farm across the road or next door, a neighbour's farm, the property next to the
+# farm, the neighbour the caller works for; a neighbouring farm or property (NEAR_PLACE) may be only where the waste
+# went ("water used to wash ditch and neighboring property") and counts only with the loose reading
+NEAR_PLACE = re.compile(r"\bneighbou?ring\s+(?:[\w-]+\s+){0,2}?(?:farms?|propert\w*|operations?|facilit\w*)\b", re.I)
+OTHER_PLACE = re.compile(r"\bneighbou?r(?:'s|’s|s'|s’)\s+|\bnext\s+door\b|\bacross\s+the\s+(?:road|street)\b|"
+                         r"\bdown\s+the\s+road\b|\b(?:property|land|house|home)\s+next\s+to\b|\bnext\s+to\s+the\b|"
+                         r"\b(?:working|works)\s+for\s+(?:a|an|the)\b", re.I)
+# the caller speaks of others' acts: "He stated they are dumping the material on frozen ground"
+OF_OTHERS = re.compile(r"\b(?:he|she|caller)\s+(?:stated|said|says|reported|advised)\s+(?:that\s+)?they\s+"
+                       r"(?:are|were|have|had|keep)\b", re.I)
+# the caller speaks for the party: its contractor, consultant, farmer, owner or operator; the caller's family's place;
+# the caller's own repair or clean-up
+OWN_CALLER = re.compile(r"\bcaller\s+is\s+(?:the\s+|a\s+)?(?:contractor|consultant|farmer|owner|operator|manager|"
+                        r"employee|hauler)\b|\bcaller(?:'s|’s)\s+(?:parents?|father|mother|family)(?:'s|’s)?\s+property\b|"
+                        r"\bcaller\s+(?:will\s+be\s+|is\s+|was\s+|will\s+)?(?:repairing|cleaning\s+up|doing\s+(?:own\s+)?"
+                        r"clean|do(?:ing)?\s+the\s+clean|handle\s+(?:the\s+)?clean|handling\s+(?:the\s+)?clean|"
+                        r"repair|did\s+(?:the\s+)?clean)\w*", re.I)
+SUSPECTED = re.compile(r"\bsuspect\w*|\bpossibl[ey]\b|\bprobabl[ey]\b|\bmay\s+be\b|\bmaybe\b|\bmight\s+be\b|"
+                       r"\bunconfirmed\b|\bbelieved?\s+to\s+be\b", re.I)
+RELEASE_WORD = re.compile(r"\b(?:releas\w*|discharg\w*|spill\w*|overflow\w*|leak\w*|run-?off|dump\w*|pump\w*|from\s+"
+                          r"(?:a|an|the)\s+(?:hog|swine|dairy|cattle|poultry|livestock)\b)", re.I)
+NEGATED = re.compile(r"\b(?:no|not|never|nor|none|without|non)\b|n't", re.I)
+NAME_WORD = re.compile(r"[A-Za-z]{4,}")
+NOT_A_NAME = {"farm", "farms", "pork", "dairy", "swine", "hogs", "cattle", "company", "brothers", "bros", "family",
+              "incorporated", "limited", "corporation", "corp", "enterprises", "group", "partnership", "services",
+              "unknown", "self", "citizen", "private", "himself", "herself", "calling", "behalf", "feed", "feedlot",
+              "feedlots", "ranch", "pumping", "custom", "livestock", "trucking", "estate", "land", "owner", "property",
+              "association", "homeowners", "concerned", "independent", "individual", "resident", "neighbor"}
+# place words name a place, not a party ("Spring Lake Homeowners Association", "Spring Lake Pork")
+PLACE_WORD = {"spring", "springs", "lake", "lakes", "river", "creek", "valley", "hill", "hills", "prairie", "ridge",
+              "grove", "county", "north", "south", "east", "west", "central", "illinois", "mississippi", "meadow",
+              "meadows", "view", "point", "park", "city", "town", "road", "route", "highway", "pond", "rock", "oak",
+              "cedar", "pine", "pines", "maple", "forest", "woods", "bluff", "bluffs", "bottom", "bottoms"}
+KIND_BASIS = {
+    "finding": "IEMA's record, with an official's finding",
+    "responder": "IEMA's record of an official's report",
+    "own report": "IEMA's record of the responsible party's own report",
+    "third party": "Complaint. The record gives a third party's account",
+    "undecided": "IEMA's record of a call"}
+
+
+def _names(v: str | None) -> set[str]:
+    return {w.lower() for w in NAME_WORD.findall(v or "")} - NOT_A_NAME - PLACE_WORD
+
+
+FORM_WORD = re.compile(r"\b(?:the|inc|llc|ltd|incorporated|limited|corp|corporation|co|company)\b\.?", re.I)
+
+
+def _letters(v: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", FORM_WORD.sub(" ", v.lower()))
+
+
+def same_party(a: str | None, b: str | None, whole: bool = False) -> bool:
+    """Whether two names as the file writes them name the same party: the same letters and digits once the business
+    form words are dropped ("E3X LLC", "E3X"; "Sample Spreading", "SampleSpreading"), one held whole in the other
+    ("PAT EXAMPLE/EXAMPLE PORK FARM", "EXAMPLE PORK FARM"), or (unless whole) every name word of the shorter in the
+    longer, one of them no place word ("SAMPLE RIDGE AB FARMS INC.", "SAMPLE RIDGE PRIMARY AB FARMS"), or a name word of four letters or more in
+    common that is no business or place word ("Toby Example", "Tony Example"; "Spring Lake Homeowners Association"
+    and "Spring Lake Pork" share only place words); a placeholder ("Unknown", "#3", "self") names no party."""
+    if not a or not b or PLACEHOLDER.match(a) or PLACEHOLDER.match(b):
+        return False
+    x, y = _letters(a), _letters(b)
+    if x and x == y or (min(len(x), len(y)) >= 4 and (x in y or y in x)):
+        return True
+    if whole:
+        return False
+    wa, wb = (set(re.findall(r"[a-z0-9]{2,}", FORM_WORD.sub(" ", v.lower()))) - NOT_A_NAME for v in (a, b))
+    short, long_ = sorted((wa, wb), key=len)
+    if short and short <= long_ and short - PLACE_WORD:
+        return True                     # "CEDAR RIDGE SPF FARMS INC." in "CEDAR RIDGE PRIMARY SPF FARMS"
+    return bool(_names(a) & _names(b))
+
+
+def _clauses(texts: list[str]) -> list[str]:
+    return [p for t in texts for c in S.clauses(t or "") for p in (S.parts(c) or [c]) if p.strip()]
+
+
+def _denied(before: str) -> bool:
+    """Whether a negation earlier in the part reaches the word: none of a comma, semicolon or "but" stands between
+    ("Caller did not see the spill himself, a man down the road told him ..." keeps "down the road")."""
+    m = None
+    for m in NEGATED.finditer(before):
+        pass
+    return bool(m) and not re.search(r"[,;]|\bbut\b", before[m.end():], re.I)
+
+
+def _undenied(part: str, rx: re.Pattern) -> str | None:
+    """Every match of rx in a part, the first that no negation earlier in the part denies ("There have been no
+    complaints" denies; "Caller does not wish to remain anonymous" denies)."""
+    for m in rx.finditer(part):
+        if not _denied(part[:m.start()]):
+            return m.group(0)
+    return None
+
+
+def _third_clause(parts: list[str], loose: bool = False) -> str | None:
+    """The first part that gives a third party speaking or as the source (SPEAKER, ANONYMOUS, an unconfirmed
+    complaint or report, another's place), not denied; with loose, also any third-party word (the shared
+    OTHER_ACCOUNT) or the caller speaking of others' acts (OF_OTHERS)."""
+    for p in parts:
+        if _undenied(p, ANONYMOUS) or _undenied(p, SPEAKER) or _undenied(p, OTHER_PLACE) or \
+                (UNCONFIRMED.search(p) and TOLD_WORD.search(p)):
+            return p.strip()
+        if loose and (_undenied(p, S.OTHER_ACCOUNT) or _undenied(p, NEAR_PLACE) or OF_OTHERS.search(p)):
+            return p.strip()
+    return None
+
+
+def _own_caller(parts: list[str]) -> str | None:
+    for p in parts:
+        if OWN_CALLER.search(p) and not NEGATED.search(p) and not _undenied(p, S.OTHER_ACCOUNT) and \
+                not OTHER_PLACE.search(p) and not NEAR_PLACE.search(p):
+            return p.strip()
+    return None
+
+
+def kind_of(first: dict, texts: list[str]) -> dict:
+    """{kind, rule, words, undecided} of an incident by who speaks (module docstring "record_kind"), by fixed rules in
+    this order: an official's own finding in the narrative (the shared staff_finding, "finding"); a third party
+    speaking or as the source in the narrative, then an anonymous caller ("third party", a complaint); a Caller
+    Represents that is a third party; a caller who represents an official body ("responder"; undecided beside a
+    third-party word, or where the release is given as suspected); a caller or Caller Represents that names the
+    responsible party, or a caller the narrative says speaks for the party ("own report"); a citizen caller, or a
+    caller for himself beside a third party's words, who is not the responsible party ("third party"); else IEMA's
+    record, undecided."""
+    caller, rep, party = clean(first.get("Caller")), clean(first.get("Caller Represents")), clean(first.get("Name "))
+    cause = "" if street_cause(first) else clean(first.get("Cause of Release"))
+    said = [f"Caller: {caller}"] if caller else []
+    said += [f"Caller Represents: {rep}"] if rep else []
+    said += [f"Responsible Party Name: {party}"] if party else []
+    who = "; ".join(said)
+    parts = _clauses(texts)
+    found = S.staff_finding(texts, ("IEMA", "IEPA", "IDNR", "IDOA", "IDPH"))
+    if found:
+        return {"kind": "agency_record", "rule": "finding", "words": found, "undecided": None}
+    third = _third_clause(parts)
+    if third or _undenied(caller, ANONYMOUS):
+        return {"kind": "complaint", "rule": "third party", "words": third or who, "undecided": None}
+    if rep and THIRD_REP.search(rep) and not NEGATED.search(rep):
+        return {"kind": "complaint", "rule": "third party", "words": who, "undecided": None}
+    if rep and OFFICIAL_REP.search(rep):
+        loose = _third_clause(parts, loose=True)
+        if loose:
+            return {"kind": "agency_record", "rule": "responder", "words": f"{who}. {loose}",
+                    "undecided": "an official's report beside a third party's words"}
+        hedged = next((p.strip() for p in ([cause] if cause else []) + parts
+                       if SUSPECTED.search(p) and (RELEASE_WORD.search(p) or p == cause)), None)
+        if hedged:
+            return {"kind": "agency_record", "rule": "responder", "words": f"{who}. {hedged}",
+                    "undecided": "an official's report of a release given as suspected or possible"}
+        return {"kind": "agency_record", "rule": "responder", "words": who, "undecided": None}
+    citizen = bool(rep and CITIZEN_REP.search(rep))
+    if same_party(caller, party, whole=citizen) or (not citizen and same_party(rep, party)):
+        return {"kind": "agency_record", "rule": "own report", "words": who, "undecided": None}
+    own = _own_caller(parts)
+    if own:
+        return {"kind": "agency_record", "rule": "own report", "words": own, "undecided": None}
+    if citizen:
+        return {"kind": "complaint", "rule": "third party", "words": who, "undecided": None}
+    if not rep or SELF_REP.match(rep):
+        loose = _third_clause(parts, loose=True)
+        if loose:
+            return {"kind": "complaint", "rule": "third party", "words": f"{who}. {loose}".lstrip(". "),
+                    "undecided": None}
+    return {"kind": "agency_record", "rule": "undecided", "words": None,
+            "undecided": "the record does not say whether the caller is the responsible party"}
+
+
 GALLONS = re.compile(r"^(?:(?P<est>approx(?:imately|\.)?|about|around|est(?:imated|\.)?|~)\s*)?"
                      r"(?P<n>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:gal(?:lon)?s?\.?)"
                      r"(?:\s*\(?(?P<est2>est(?:imate[d]?|\.)?)\)?)?$", re.I)
@@ -738,6 +958,11 @@ def make_record(rid: str, saved: dict, at: str, detail: dict | None = None) -> d
     plain = [t for _, t in texts]
     medium = clean(first.get("Media or medium into which the release occurred"))
     w = water_answer(medium, plain)
+    kind = kind_of(first, plain)
+    if kind["kind"] == "complaint" and w["answer"] == "yes":
+        # a third party's account reaches no water, coded or told: its words stay in raw._water_words
+        w = {**w, "answer": "not stated", "words": None, "waterbody_text": None, "drain_words": None,
+             "hedged_words": ". ".join(x for x in (w.get("words"), w.get("hedged_words")) if x) or None}
     t = times(first)
     lines = cls["lines"]
     q = quantity(lines)
@@ -745,7 +970,7 @@ def make_record(rid: str, saved: dict, at: str, detail: dict | None = None) -> d
     caller_rep = clean(first.get("Caller Represents")) or None
     animal, basis = animal_from(lines, texts, party, caller_rep)
     cause = None if street_cause(first) else (clean(first.get("Cause of Release")) or None)
-    farm = {"record_kind": "agency_record",
+    farm = {"record_kind": kind["kind"],
             "material_as_written": "; ".join(dict.fromkeys(ln["Name"].strip() for ln in lines)),
             "animal": animal, "water_reached": w["answer"]}
     if basis:
@@ -791,6 +1016,9 @@ def make_record(rid: str, saved: dict, at: str, detail: dict | None = None) -> d
                           "longitude.",
            "limits": LIMITS, "first_seen_at": saved.get("first_seen_at"), "_read_at": saved.get("last_in_file_at")
            or at}
+    raw["record_kind_basis"] = KIND_BASIS[kind["rule"]] + (f': "{kind["words"]}".' if kind.get("words") else ".")
+    if kind["undecided"]:
+        raw["_record_kind_undecided"] = kind["undecided"]
     if any(not full_row(r) for r in rec_rows):
         raw["row_tails"] = [r[TAIL:] for r in rec_rows if not full_row(r)]
     if frags:
@@ -1185,6 +1413,10 @@ def main(argv=None, session=None) -> int:
             "not_in_file": sorted(k for k, r in (state.get("incidents") or {}).items() if r.get("left_file_at")),
             "water_reached": {a: sum(1 for r in recs if r["farm"]["water_reached"] == a)
                               for a in ("yes", "no", "not stated")},
+            "record_kinds": {k: sum(1 for r in recs if r["farm"]["record_kind"] == k)
+                             for k in ("agency_record", "complaint")},
+            "record_kind_undecided": sorted(r["source_record_id"] for r in recs
+                                            if r["raw"].get("_record_kind_undecided")),
             "backfill_from": BACKFILL_FROM, "time_reading": "Illinois's clock (America/Chicago)",
             "errors": errors[:5],
             "cadence": f"the file's Last-Modified once in {CHECK_H} hours (one HEAD request), the file when it changes "
