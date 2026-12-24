@@ -18389,6 +18389,32 @@
    "operator_id": null,
    "agency": "California State Water Resources Control Board",
    "permit": null,
+   "checked": "2026-12-24",
+   "id": "ca-swrcb-enforcement-actions",
+   "name": "California State Water Resources Control Board (wastewater enforcement actions)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://data.ca.gov/dataset/surface-water-water-quality-regulatory-information/resource/64f25cad-2e10-4a66-8368-79293f56c2f1"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "ca-swrcb-enforcement-animal",
+   "publishes": "documents",
+   "noun": "Enforcement actions",
+   "sources": [
+    "ca-swrcb-enforcement-animal"
+   ],
+   "note": "The State Water Resources Control Board posts the regional water boards' enforcement actions on the state's open data portal, with the facility, its county and map point, the action's type and date and the board's description. We check the list each day and publish each action since 2000 at a dairy or another animal facility whose description, in the board's own words, states a release of waste.",
+   "barrier": null
+  },
+  {
+   "state": "CA",
+   "operator_id": null,
+   "agency": "California State Water Resources Control Board",
+   "permit": null,
    "checked": "2026-11-28",
    "id": "ca-swrcb-esmr",
    "name": "California eSMR discharge monitoring archive",

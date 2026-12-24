@@ -1,0 +1,29 @@
+{
+ "help": "https://publish.data.ca.gov/api/3/action/help_show?name=resource_show",
+ "success": true,
+ "result": {
+  "cache_last_updated": null,
+  "cache_url": null,
+  "created": "2026-09-30T19:16:52.409488",
+  "datastore_active": true,
+  "format": "CSV",
+  "hash": "50db54fdc8c6c28255fe5f5dd9dc2056ead9251e9e0d042d7c4260e98985aa9a",
+  "id": "64f25cad-2e10-4a66-8368-79293f56c2f1",
+  "last_modified": "2026-12-22T20:07:52.802894",
+  "metadata_modified": "2026-12-22T20:09:27.434375",
+  "mimetype": "text/csv",
+  "mimetype_inner": null,
+  "name": "Wastewater Enforcement Actions",
+  "package_id": "b2bda258-6433-49a0-958a-09b06c926f76",
+  "position": 1,
+  "preview": true,
+  "preview_rows": 53642,
+  "resource_type": null,
+  "size": 46100131,
+  "state": "active",
+  "total_record_count": 53642,
+  "url": "https://publish.data.ca.gov/dataset/b2bda258-6433-49a0-958a-09b06c926f76/resource/64f25cad-2e10-4a66-8368-79293f56c2f1/download/wastewater-enforcement-actions_2026-12-22.csv",
+  "url_type": "upload",
+  "derived_formats": []
+ }
+}

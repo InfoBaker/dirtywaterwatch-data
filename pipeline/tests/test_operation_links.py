@@ -662,7 +662,7 @@ def test_a_declaration_out_of_its_form_stops_the_export_naming_the_source_only(t
     assert str(err.value) == f"ia-example-spills: {L.DECLARATION}"
 
 
-def test_the_repository_declares_the_eight_proven_ties():
+def test_the_repository_declares_the_proven_ties():
     found = {}
     for p in sorted((ROOT / "data" / "sources").glob("*.yaml")):
         d = yaml.safe_load(p.read_text(encoding="utf-8"))
@@ -674,6 +674,7 @@ def test_the_repository_declares_the_eight_proven_ties():
     assert {k: (v["fields"], v["list_key"], v["number_name"], sorted(v["never"]), v["never_where"])
             for k, v in L.load_declarations(ROOT / "data" / "sources").items()} == found
     assert found == {
+        "ca-swrcb-enforcement-animal": (["raw.facility_id"], "source_key", "facility ID", [], {}),
         "ia-dnr-focomp-spills": (["raw.st_fac_id"], "ia_st_fac_id", "state facility ID", [], {}),
         "md-mde-afo-violations-farm": (["raw.ai_id"], "source_key", "site number", [], {}),
         "mn-mpca-incidents-farm": (["raw.row.AI_ID_source", "raw.row.AI_ID_Location"], "mn_ai_id",
