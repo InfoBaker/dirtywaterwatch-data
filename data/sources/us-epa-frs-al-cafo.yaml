@@ -1,0 +1,81 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "us-epa-frs-al-cafo"
+name: "EPA Facility Registry Service: Alabama feeding operation registrations"
+url: "https://ordsext.epa.gov/FLA/www3/state_files/state_combined_al.zip"
+homepage: "https://www.epa.gov/frs/epa-state-combined-csv-download-files"
+kind: "csv"
+level: "federal"
+description: "The U.S. Environmental Protection Agency's Facility Registry Service publishes a file of Alabama's regulated facilities and the program records tied to each. The rows kept are the registrations of concentrated animal feeding operations that EPA's registry holds in its copy of the Alabama Department of Environmental Management's records. The rows give the facility's name, street address, city, county, map point, industry and status where the registry holds them, and the dates the registry recorded. The status is the one EPA's copy records. The file gives no animal kind or head count. It does not record releases."
+# Read by pipeline/operations/us_epa_frs_al_cafo.py in the weekly operations run, not by the hourly refresh. A run asks
+#   for the archive's first byte (the change probe: its Last-Modified) and, when that date or the reader changed, gets
+#   the whole archive once (2 requests, about 25 MB). Four of its members are read, each whole, and zipfile checks each
+#   one's check sum; the contact, organization, mailing address and alternative name members are never opened.
+# The archive: "state combined" CSV file for Alabama on EPA's page "EPA State Combined CSV Download Files" (the
+#   homepage above, "Last updated on April 30, 2026", read 2026-12-24): "Complete documentation of the CSV file is
+#   included within the zip archive." Field meanings: that documentation, the archive's member "Facility State File
+#   Documentation 11132012_new.pdf" ("Facility Registry System State CSV Download File Descriptions", Version 1.1.1,
+#   November 13, 2012).
+# Two servers answer for EPA's host. On 2026-12-24 their copies of the archive carried Last-Modified times Dec. 8, 2026,
+#   14:27:02 and 14:28:47 GMT (24,640,053 bytes each); a week whose probe reaches the other server reads the archive
+#   whole again.
+# Selection: AL_ENVIRONMENTAL_INTEREST_FILE.CSV rows with INTEREST_TYPE "CONCENTRATED ANIMAL FEEDING OPERATION" and
+#   PGM_SYS_ACRNM "NPDES" (EPA's FRS Data Sources page: "The NPDES module of the Compliance Information System (ICIS)
+#   tracks surface water permits issued under the Clean Water Act"). One record per PGM_SYS_ID ("The identification
+#   number, such as the permit number, assigned by an information management system"), joined to the program file
+#   (AL_PROGRAM_FILE.CSV) by the id, to the facility file (AL_FACILITY_FILE.CSV) by REGISTRY_ID and to the NAICS file
+#   by the id and the interest.
+# Measured 2026-12-24 (archive of Dec. 8, 2026): 1,726 rows of the interest, all NPDES, one per id; 1,726 ids at 1,718
+#   registry sites (8 sites hold two). Status (ACTIVE_STATUS): EXPIRED 1,535, EFFECTIVE 83, TERMINATED 47, PENDING 32,
+#   ADMIN CONTINUED 22, blank 7. Interest rows created from 2015 (1,141 that year) to Nov. 12, 2026 (47
+#   created in 2026). 1,605 records carry a point (1,597 sites); 101 in force with a point.
+# The ids are ADEM's registration numbers (ALA and six digits, 1,693; ALAD and five digits, 32; ALD000204). ADEM's page
+#   on animal feeding operations (https://adem.alabama.gov/water/npdes-programs/animal-feeding-operations, read
+#   2026-12-24) calls its program "a Concentrated Animal Feeding Operation (CAFO) NPDES registration by rule program".
+#   EPA's documentation names no permit or registration kind for the id, so the records carry no permit entry and no
+#   federal permit number (link_ids holds the registry id and the county code). EPA's ICIS-NPDES permit download (archive of
+#   Dec. 20, 2026) holds 54 numbers beginning ALA, all of its type "Unpermitted Facility", which its reader leaves out.
+# Name: the program row's PRIMARY_NAME (the name the program gives with the id); else the registry site's name. No
+#   owner, operator or contact name is read.
+# Address: the program row's LOCATION_ADDRESS and CITY_NAME (the facility's location, by the documentation). The
+#   street part is kept where the cell ends with the row's own town, state and ZIP code (1,067 on 2026-12-24). A cell
+#   with no digit and no road word after its first word is no address (130: people's names written where the address
+#   goes, a county's name, "SOME WHERE IN THE COUNTY"); "UNKNOWN" (7) and a post office box (1) are left out by the
+#   shared rules. County: the program row's COUNTY_NAME and FIPS_CODE (blank on 625 rows).
+# Point: the facility file's LATITUDE83 and LONGITUDE83 (the registry's best coordinate for the site), with the
+#   registry's method (COLLECT_DESC) and reference point (REF_POINT_DESC) words. Address matching methods (house
+#   number, block face, nearest intersection; 883 records) are matched from the address; the entrance point with no
+#   method (3) is the entrance; 719 points carry no words or a reference word outside the table (1, "ACRES POINTS NOT
+#   REPRESENTED BY 101-107"): not stated. A method naming a centroid would give no point (none on 2026-12-24).
+# Status: ACTIVE_STATUS as written, EPA's copy's: EFFECTIVE and ADMIN CONTINUED in force; PENDING, EXPIRED and
+#   TERMINATED not in force; blank not stated. Another value stops the read. ADEM's own status for a registration is
+#   not in the file; no status is made from a date.
+# Dates: the interest's Create date, Update date and Last reported date as written (DD-MON-YY); the last reported date
+#   was blank on every row on 2026-12-24.
+# Type: the NAICS description(s) of the id under the interest, as written (broilers 1,075, layers 121, other poultry
+#   105, hogs 27, cattle 14 on 2026-12-24; 19 ids with two or three; 384 with none); family from the code.
+# Left out of every record: the contact, organization, mailing address and alternative name members (never opened);
+#   the interest's start and end dates and qualifiers, federal or state flag and source of data; the program's
+#   supplemental location, standardized address, data quality, refresh and user columns; the facility's own address
+#   and county, conveyor, accuracy, datum and census columns.
+# Record link: none.
+# Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "U.S. government work (public domain)"
+attribution: "U.S. Environmental Protection Agency"
+# listed_as: the interest type's words, "CONCENTRATED ANIMAL FEEDING OPERATION".
+listed_as: "concentrated animal feeding operation"
+# note: what the list is, for a reader of the site (whose registrations, and whose statuses).
+note: "The list is EPA's registry copy of the Alabama Department of Environmental Management's feeding operation registrations, with the status EPA's copy records."
+# beside_epa: the list is shown beside EPA's ICIS-NPDES permit file. The export leaves out of this list every record
+#   whose federal permit number is one of EPA's records of Alabama; these records carry none, and EPA's file held no
+#   Alabama operation on 2026-12-24, so nothing is left out.
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["AL"]
+access: ["csv"]
+access_detail: "Public ZIP archive of CSV files on EPA's Facility Registry Service download page, no login."
+machine_readable: true
+legal_basis: "Alabama Department of Environmental Management Admin. Code chapter 335-6-7, National Pollutant Discharge Elimination System (NPDES) Best Management Practices, Registration Requirements, Technical Standards and Guidelines, Construction and Operation Requirements, Waste/Wastewater and Waste Product Treatment, Storage, Handling, Transport, and Disposal/Land Application, Nutrient Management, and Animal Mortality Management Requirements for Owners and Operators of Animal Feeding Operations (AFOs) and Concentrated Animal Feeding Operations (CAFOs); Clean Water Act section 402 and 40 CFR 122.23 (concentrated animal feeding operations)"
+checked: "2026-12-24"

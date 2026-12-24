@@ -2069,6 +2069,8 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
         "id-isda-dairies": "The list holds the state agriculture department's 2017 dairy locations.",
         "ut-ugrc-updes-cafo": "The list holds coverages issued from 2000 to 2008 under Utah's general permit for "
                               "concentrated animal feeding operations.",
+        "us-epa-frs-al-cafo": "The list is EPA's registry copy of the Alabama Department of Environmental Management's "
+                              "feeding operation registrations, with the status EPA's copy records.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
