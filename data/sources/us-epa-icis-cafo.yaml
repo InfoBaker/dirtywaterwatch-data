@@ -1,22 +1,42 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "us-epa-icis-cafo"
-name: "EPA ICIS-NPDES permits with a concentrated animal feeding operation component"
+name: "EPA ICIS-NPDES permits for animal feeding operations"
 url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 kind: "csv"
 level: "federal"
-description: "The U.S. Environmental Protection Agency publishes its national file of Clean Water Act discharge permits from the Integrated Compliance Information System. The rows kept are the permits EPA marks with a concentrated animal feeding operation component, in every state that sends them. Each is one permit or coverage under a general permit, with the facility's name, street address, city, map point, permit type, status and dates. The file gives no animal kind or head count. It does not record releases. The file's date is its last update."
+description: "The U.S. Environmental Protection Agency publishes its national file of Clean Water Act discharge permits from the Integrated Compliance Information System. The rows kept are permits for animal feeding operations, in every state that sends them: the permits EPA marks with a concentrated animal feeding operation component, coverages under a general permit for feeding operations, and individual permits whose primary industry code is a livestock code. Each is one permit or coverage under a general permit, with the facility's name, street address, city, map point, permit type, status and dates. The file gives no animal kind or head count. It does not record releases. The file's date is its last update."
 # Read by pipeline/operations/us_epa_icis_cafo.py in the weekly operations run, not by the hourly refresh; nothing on
 #   the site reads it yet. The archive's Last-Modified is the change probe (Sun, 20 Dec 2026 20:34:43 GMT when read
-#   2026-12-22). The archive (361,582,688 bytes) is never downloaded whole: its directory and three members are read by
-#   HTTP range requests (NPDES_PERM_COMPONENTS.csv, ICIS_PERMITS.csv, ICIS_FACILITIES.csv), each member's check sum
-#   verified. A run is 7 requests and about 180 MB (measured 2026-12-22: 299 seconds on a home connection).
+#   2026-12-22). The archive (361,582,688 bytes) is never downloaded whole: its directory and five members are read by
+#   HTTP range requests (NPDES_SICS.csv, NPDES_NAICS.csv, NPDES_PERM_COMPONENTS.csv, ICIS_PERMITS.csv,
+#   ICIS_FACILITIES.csv; the two code members twice), each member's check sum verified. A run is 11 requests and about
+#   191 MB (measured 2026-12-22 with three members: 7 requests, about 180 MB, 299 seconds on a home connection; the two
+#   code members are 3,731,956 and 1,611,554 bytes packed on the archive of 2026-12-20).
 # Field meanings and codes: EPA's "ICIS-NPDES Download Summary and Data Element Dictionary" (the homepage above, "Last
 #   updated on June 11, 2026", read 2026-12-22). The download holds every permit whose current version has a status
 #   code, so it is not a list of current permits alone.
-# Selection: COMPONENT_TYPE_CODE CAF (COMPONENT_TYPE_DESC "CAFO") in NPDES_PERM_COMPONENTS.csv. One record per permit
-#   number (NPDES_ID). Master general permits (NGP "NPDES Master General Permit", SNN "State Issued Master General
-#   Permit (Non-NPDES)") are the permits others are covered under: left out, counted.
+# Selection: the farm permit set (pipeline/operations/farm_permits.py, shared with every reader of the file so that
+#   this list and the records read from EPA's other members cover the same permits), in order: (1) COMPONENT_TYPE_CODE
+#   CAF (COMPONENT_TYPE_DESC "CAFO") in NPDES_PERM_COMPONENTS.csv; (2) a coverage under a master general permit for
+#   feeding operations: one that carries the CAF component and whose PERMIT_NAME is blank, its own number or names
+#   animals ("Animal Feeding Operations", "Swine NPDES", "ECL CAFO"), or one of eleven that EPA's file names as permits
+#   for feeding operations without the component (MIG010000 "Gen Pmt-Large CAFO", COA934000 "Colorado General CAFO
+#   Permit", CAG018001 "Concentrated Animal Feeding Operations (Dairy and Related)" and others, listed in the module),
+#   or Mississippi's MSG200000, a master with no name whose 1,449 coverages the file names and codes as poultry farms;
+#   Maryland gives every component to each of its general permits ("Industrial Stormwater", "Swimming Pools"), so the
+#   name decides; (3) a permit with a livestock SIC (0211-0219, 0241, 0251-0259, 0272, 0291) or NAICS (1121-1124,
+#   112990) code, unless it is one of 18 permits EPA's own names show to be another kind of business (meat packers,
+#   racetracks, markets, a bakery, a filling station, a water plant, laboratory animal breeders, a feed mill, riding
+#   clubs: listed in the module), a coverage under any other general permit (construction or industrial stormwater
+#   and the like), carries a stormwater component (SWC, SWI), is a number of a construction stormwater series
+#   (Pennsylvania's PAD: EPA's file gives 1,387 of its 3,322 PAD permits the SWC component and no other component to
+#   any; Mississippi's MSR10: 54 of the 55 that carry a component carry SWC), is a public sewage plant
+#   (FACILITY_TYPE_INDICATOR "POTW"), has a fish or aquatic animal code (SIC 0273, 0921; NAICS 1125), has hatchery
+#   codes alone (SIC 0254, NAICS 112340), or has a primary code (PRIMARY_INDICATOR_FLAG "Y") of another industry and
+#   none of livestock (a permit whose codes carry no primary flag is kept). One record per permit number (NPDES_ID). Master general permits (NGP
+#   "NPDES Master General Permit", SNN "State Issued Master General Permit (Non-NPDES)") are the permits others are
+#   covered under: left out, counted.
 # The current version: VERSION_NMBR 0 (the dictionary: "A '0' indicates the most recent or current permit version").
 #   Its status and type decide the record; earlier versions are not kept.
 # Status table (PERMIT_STATUS_CODE, in the dictionary's words): EFF Effective and ADC Administratively Continued -> in
@@ -26,11 +46,19 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 #   Facility, SIN Individual State Issued Permit (Non-NPDES), IIU Individual IU Permit (Non-NPDES), APR Associated
 #   Permit Record, UFT Unpermitted Facility; NGP and SNN as above. Any other code stops the read. Only NPD and GPC (an
 #   NPDES permit or coverage under one) are read as operations; a row of any other type is left out, counted by its
-#   type.
-# Measured 2026-12-22 (archive of 2026-12-20): 6,741 CAF permit numbers; 59 master general permits left out. The
-#   counts of operations, in force, not in force, with no status code, with a point and of states are to be measured
-#   at the next read, now that permits whose type is not an NPDES permit are left out (they were counted among the
-#   operations on 2026-12-22).
+#   type, and so is a coverage under an SNN master (coverage under state law: New York's "ECL CAFO" permit).
+# Measured 2026-12-22 (archive of 2026-12-20): 6,741 CAF permit numbers; 59 master general permits left out.
+# Measured 2026-12-24 (the same archive, the farm permit set by this reader's build over the members): 12,994 numbers
+#   decided; 9,930 operations (5,765 by the component, 3,187 by a general permit for feeding operations, 978 by a
+#   livestock code; 3,822 in force, 3,785 of them with a point) in 41 states, where the component alone gave 6,437
+#   (3,346 in force) in 36. Left out: 1,284 coverages under another general permit, 673 coverages under New York's
+#   state-issued permit, 849 unpermitted facility records, 76 of the construction series, 48 stormwater permits, 25
+#   hatcheries, 18 other businesses, 7 whose primary code is another industry's, 4 fish operations, 2 sewage plants, 60
+#   master general permits, 13 state-issued and 5 industrial user permits. By state, operations before and after (in
+#   force with a point): Colorado 98 and 283 (30 and 123), Georgia 3 and 236 (3 and 15), Michigan 3 and 371 (3 and
+#   267), Texas 599 and 1,703 (488 and 508), Iowa 11 and 185 (11 and 165), California 24 and 168 (0 and 76),
+#   Pennsylvania 550 and 654 (487 and 489), Nevada 5 and 31 (4 and 5), Mississippi 0 and 1,502 (0 and 31), New York
+#   1,194 and 525 (221 and 0).
 # Name: FACILITY_NAME ("the name of the facility"); else the current version's PERMIT_NAME ("the name of the facility
 #   having the [NPDES] permit"). The file has no owner or permittee name column among the three members read.
 # Address: LOCATION_ADDRESS ("The street address of the facility") and CITY ("the city in which the facility is
@@ -52,8 +80,9 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 #   were left out; to be measured at the next read).
 # Record link: none (ECHO's facility report is built by script). Ids kept: the permit number, the Facility Registry
 #   Service number (FACILITY_UIN), the master general permit number, the county code.
-# Left out of every record: the download's other members (inspections, violations, enforcement, data groups, NAICS,
-#   SIC, feature coordinates) are never read; of the three read, ICIS_FACILITY_INTEREST_ID, FACILITY_TYPE_CODE (the
+# Left out of every record: the download's other members (inspections, violations, enforcement, data groups, feature
+#   coordinates) are never read; the SIC and NAICS codes, the components and FACILITY_TYPE_INDICATOR decide the set and
+#   reach no record; of the permit and facility members, ICIS_FACILITY_INTEREST_ID, FACILITY_TYPE_CODE (the
 #   ownership type), SUPPLEMENTAL_ADDRESS_TEXT, ZIP (read only to compare an address's ending), IMPAIRED_WATERS, the flow numbers and flags, the issuing agency
 #   and its type, the state water body code, the HUC-12 names and the earlier permit versions (module docstring).
 # Contact text: a cell of a column read that holds a telephone number or e-mail address is left blank and counted.
@@ -69,12 +98,16 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 cadence: "weekly"
 license: "U.S. government work (public domain)"
 attribution: "U.S. Environmental Protection Agency"
-# listed_as: the agency's own term for an entry of the list: EPA names the component for concentrated animal feeding
-#   operations (40 CFR 122.23).
-listed_as: "concentrated animal feeding operation"
+# listed_as: the term for an entry, true of every record: each is the NPDES permit of an animal feeding operation (by
+#   the CAFO component, a general permit for feeding operations or a livestock industry code). The site's popup gives
+#   EPA's file its own fixed sentence and does not print this value.
+listed_as: "animal feeding operation"
 enabled: true
 role: "permits"
 event_types: []
+# states: the jurisdictions whose rows are measured against this file (tests/test_operation_sources.py). The farm permit
+#   set adds permits in HI, KY, LA, MS, NJ, OH and WV (archive of 2026-12-20); HI, LA and NJ show no list of their own,
+#   so they join the list with their rows after the runner has read the set.
 states: ["CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
 access: ["csv"]
 access_detail: "Public ZIP archive of CSV files on EPA's ECHO download page, no login; read by HTTP range requests."
