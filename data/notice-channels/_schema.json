@@ -59,7 +59,8 @@
     "html",
     "json",
     "pdf",
-    "rss"
+    "rss",
+    "csv"
    ],
    "basis_kind": [
     "law",

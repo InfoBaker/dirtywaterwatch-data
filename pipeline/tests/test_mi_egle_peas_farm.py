@@ -604,7 +604,8 @@ def test_the_source_file_step_list_law_and_register_name_the_reader():
     assert "as a complaint" in y and "some months old" in y and M.URL in y
     assert "mi_egle_peas_farm (the PEAS hotline's call log" in (root / "Makefile").read_text()
     law = json.loads((root / "data" / "farm-reporting-law.json").read_text())
-    assert law["MI"]["read_by_site"] == [M.SOURCE_ID] and law["MI"]["published"] == "complaints_only"
+    # the hotline reader first, beside the state's other farm readers (EGLE's discharge violations at feeding operations)
+    assert law["MI"]["read_by_site"][0] == M.SOURCE_ID and law["MI"]["published"] == "complaints_only"
     reg = json.loads((root / "data" / "notice-channels" / "mi.json").read_text())["channels"]
     rows = [c for c in reg if M.SOURCE_ID in (c.get("sources") or [])]
     assert [c["id"] for c in rows] == ["mi-egle-peas-hotline-log"] and rows[0]["feed_source_id"] == M.SOURCE_ID

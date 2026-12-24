@@ -80,7 +80,11 @@
 #                  list at most once a day) and mi_egle_peas_farm (the PEAS hotline's call log, the calls about manure
 #                  or other livestock waste since 2000: farm waste complaints; the workbook's Last-Modified once a
 #                  day, the workbook when it changes; event mi-egle-peas-farm; state
-#                  data/build/mi-egle-peas-farm-state.json)
+#                  data/build/mi-egle-peas-farm-state.json) and mi_egle_nsite_cafo_compliance (EGLE's discharge
+#                  violations at animal feeding operations and their land application fields, from the MiEnviro map
+#                  explorer's exports: the violations, sites and permits of every farm site type, once a day, about 36
+#                  requests; one record per evaluation's discharge violations since 2000; event
+#                  mi-egle-nsite-cafo-compliance; state data/build/mi-egle-nsite-cafo-compliance-state.json)
 #                  Washington: wa_ecology_spills (Ecology's sewage spill list, RCW 90.48.636: the whole layer every
 #                  run, every report since mid-2026, so no backfill) and the generic snapshot block
 #                  wa-kc-cso-status-csv (King County / Seattle CSO status file, events dated to the poll); EPA's
@@ -323,7 +327,11 @@
 #                  and co_official_notices (a reviewed set of official notices: CPW's John Martin advisory after the
 #                  Pueblo spill, NPS's Blue Mesa release, Barr Lake's red alert; the state publishes no spill list)
 #                  Montana: mt_deq_hab_map (DEQ's harmful algal bloom map layer: bloom advisories with DEQ's issue
-#                  and lift dates; the state publishes no overflow list)
+#                  and lift dates; the state publishes no overflow list) and mt_deq_pir_reading_room (DEQ's complaint
+#                  export as released to records requests and posted in the state's public records reading room, the
+#                  complaints about manure or other livestock waste since 2000: farm waste complaints; the room's search
+#                  once a day, the newest export when one is posted; event mt-deq-pir-reading-room; state
+#                  data/build/mt-deq-pir-reading-room-state.json)
 #                  Wyoming: wy_deq_hcb_bulletins (WDEQ's HCB bulletin topic, RSS: bloom and toxin advisories with the
 #                  date issued, ended by a lift bulletin or by a later table that no longer lists them) and
 #                  wy_deq_spills (DEQ's public spill list, CSV: the sewage rows by rule, the whole list read at most
@@ -417,6 +425,13 @@ export FEED_CAP_ingest_ny_dec_spills_farm ?= 1680
 # DEQ's older Arkansas complaint search reads its whole history in its first runs, 25 minutes a run (its own limit,
 # ingest/ar_deq_complaints_livestock_legacy.py WALL_S), each query saved as it is read; then a few minutes a run
 export FEED_CAP_ingest_ar_deq_complaints_livestock_legacy ?= 1560
+# Montana's complaint export reader stops at 25 minutes (ingest/mt_deq_pir_reading_room.py RUN_LIMIT_S), each answer
+# allowed what is left of that limit; its cap is that limit and a minute, so a slow answer ends the reader on its own
+export FEED_CAP_ingest_mt_deq_pir_reading_room ?= 1560
+# EGLE's MiEnviro farm violations read takes about two minutes once a day; a run stops asking at 25 minutes
+# (mi_egle_nsite_cafo_compliance.RUN_LIMIT_S), so its cap is that limit and a minute: a slow day ends on the reader's
+# own limit and writes its file
+export FEED_CAP_ingest_mi_egle_nsite_cafo_compliance ?= 1560
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0

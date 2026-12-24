@@ -463,7 +463,8 @@
     "barrier": "not_posted",
     "barrier_text": "A copy of a report that is not posted online can be requested under the state's Freedom of Information Act. The request must be in writing and describe the records in enough detail for the department to identify and locate them.",
     "read_by_site": [
-      "mi-egle-peas-farm"
+      "mi-egle-peas-farm",
+      "mi-egle-nsite-cafo-compliance"
     ],
     "checked": "2026-12-21",
     "sources": [
@@ -1465,12 +1466,14 @@
     "duty_cite": "MTG010000 (2023)",
     "public_notice": "none_found",
     "public_notice_text": "A search of the cited rules found no duty to notify the public.",
-    "published": "none",
-    "published_text": "A search of the agency's sites found no posted reports of manure releases.",
+    "published": "complaints_only",
+    "published_text": "The Montana Department of Environmental Quality's statewide complaint records, released in response to public records requests, are posted in the reading room of the state's public information request portal with no sign-in. Each posted copy holds the complaints received up to the day of its release.",
     "barrier": "login",
-    "barrier_text": "A copy of a report can be requested through the state's central public information request portal. The portal requires an account.",
-    "read_by_site": [],
-    "checked": "2026-12-21",
+    "barrier_text": "A copy of a report can be requested through the state's central public information request portal. The portal requires an account to file a request.",
+    "read_by_site": [
+      "mt-deq-pir-reading-room"
+    ],
+    "checked": "2026-12-24",
     "sources": [
       {
         "title": "Montana general permit for concentrated animal feeding operations, MTG010000 (2023)",
@@ -1479,6 +1482,10 @@
       {
         "title": "Montana DEQ public records",
         "url": "https://deq.mt.gov/about/public-records"
+      },
+      {
+        "title": "Montana public information requests, reading room",
+        "url": "https://mt-pir.arkcase.us/pir/portal/reading-room"
       }
     ],
     "verified": true,

@@ -105,7 +105,7 @@ TIMEOUT = 45
 ENUMS = {
     "channel_kind": ["operator_page", "state_alert_page", "local_health_page", "shared_site", "feed", "social",
                      "lights_signs_page", "news_page", "email_list", "group_results", "swim_guide"],
-    "method": ["html", "json", "pdf", "rss"],
+    "method": ["html", "json", "pdf", "rss", "csv"],     # csv: a CSV export, read as lines of text
     "basis_kind": ["law", "permit", "voluntary"],
     "unmonitored_reason": ["login", "bot_wall", "image_only", "none_found", "email_only", "app_only",
                            "feed_ingested", "other"],
@@ -1204,7 +1204,7 @@ def fetch(url: str, browser: bool = False) -> dict:
             "body": r.content}
 
 
-EXT = {"html": "html", "json": "json", "pdf": "pdf", "rss": "xml"}
+EXT = {"html": "html", "json": "json", "pdf": "pdf", "rss": "xml", "csv": "csv"}
 
 
 def seed_snapshot(page: dict, root: Path = ROOT) -> tuple[dict | None, list[dict]]:
