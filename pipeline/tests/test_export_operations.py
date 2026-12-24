@@ -126,7 +126,7 @@ def test_an_earlier_operations_folder_goes_when_no_state_is_live(tmp_path):
 
 def test_the_repository_rules_name_the_states_whose_lists_were_read_against_the_agencies_records():
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert rules["operations"]["live_states"] == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
+    assert rules["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
     # every state named has a list this code reads: its own (data/operation-sources.json status "read") or, where
     # none of its own is read, EPA's permit file ("epa_only")
     rows = {r["state"]: r for r in json.loads((ROOT / "data" / "operation-sources.json").read_text())["jurisdictions"]}
@@ -621,7 +621,7 @@ def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
     assert live_rules(rules, {"IA"})["operations"] == {"live_states": ["IA"]}
     # as the repository's rules stand
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert live_rules(rules, {"AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
+    assert live_rules(rules, {"AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
 
 
 # ------------------------------------------------------------------ the hourly refresh restores the lists read only
@@ -1374,7 +1374,8 @@ def test_the_repository_rows_decide_each_states_sources():
             (ROOT / "data" / "sources" / f"{s}.yaml").read_text())) for s in own), st
         assert national == ([EPA_ID] if st in named else [])
     for st, own in (("GA", ["ga-epd-gag930000"]), ("NV", ["nv-ndep-bwpc-cafo"]), ("CT", ["ct-doag-milk-producers"]),
-                    ("ID", ["id-isda-dairies", "id-isda-feedlots"]), ("UT", ["ut-ugrc-updes-cafo"])):
+                    ("ID", ["id-isda-dairies", "id-isda-feedlots"]), ("UT", ["ut-ugrc-updes-cafo"]),
+                    ("AL", ["us-epa-frs-al-cafo"])):
         assert (OPS.own_sources_of(st, sources_of, rows), OPS.national_sources_of(st, sources_of, rows)) == (
             own, [EPA_ID]), st
     assert (OPS.own_sources_of("TN", sources_of, rows), OPS.national_sources_of("TN", sources_of, rows)) == (
