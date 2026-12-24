@@ -10,10 +10,12 @@ level: "state"
 #   per IR_NUMBER. The sewage-related reports of the same program are va-deq-prep (ingest/va_deq_prep.py); a report
 #   DEQ marks sewage-related whose record is in that reader's events file is its duplicate.
 # Measured 2026-12-21: 246 reports received 2009-04-13 to 2026-12-03 (2023 4, 2024 14, 2025 18, 2026 32); 27 name
-#   manure only as an odor or as burning and are left out; 219 records, 53 of them DEQ's own findings (waterbody
-#   status Impacted 15 or Threatened 11 among the records, or a closure reason of a compliance or corrective action DEQ
-#   verified) and 166 complaints. The table's times are Virginia's clock plus five hours all year (time reference
-#   Etc/GMT+5, no daylight saving).
+#   manure only as an odor or as burning and are left out; 219 records. The table's times are Virginia's clock plus
+#   five hours all year (time reference Etc/GMT+5, no daylight saving).
+# Read again 2026-12-24 (246 reports, 25 left out, 221 records): by who speaks in the report, 35 are the agency's
+#   record (27 on DEQ's own finding or a report by the party responsible or a responder, 8 on DEQ's waterbody status or
+#   closure reason alone because the report says neither who made it nor what DEQ found) and 186 complaints (27 of them
+#   undecided the same way). DEQ fills the waterbody status at intake from the report, so it is no finding by itself.
 # Cost: 2 requests a run (the count, a few bytes, and the rows, about 850 KB).
 cadence: "each run: the count and the rows (2 requests)"
 license: "Hub licenseInfo: 'See DEQ Terms of Use'. DEQ's statement for redistributed data: 'DEQ is the data source. DEQ does not certify that this data represents a complete record. This data is provided to the citizens of the Commonwealth free of charge and for informational purposes only.'"
@@ -23,7 +25,7 @@ role: "events"
 event_types: ["farm_release"]
 states: ["VA"]
 access: ["arcgis", "api"]
-access_detail: "The Virginia Department of Environmental Quality posts every pollution report it logs in a public table, with no sign-in. A record here is one report that names manure among its materials: the incident and received times, the materials, the caller's description, DEQ's follow-up and the name of a water when one was entered. A report is listed as a complaint unless DEQ recorded that a water was impacted or threatened, or closed the case with a compliance or corrective action it verified. The table gives no point and no end of the release. Reports that name manure only as an odor or as burning are left out."
+access_detail: "The Virginia Department of Environmental Quality posts every pollution report it logs in a public table, with no sign-in. A record here is one report that names manure among its materials: the incident and received times, the materials, the caller's description, DEQ's follow-up and the name of a water when one was entered. A report is listed as the agency's record when DEQ's entries record its own finding or an enforcement step on a release, or when the report came from the farm or facility responsible, a regional hazardous materials officer, VDOT or a local code, emergency, fire or police official. A report from anyone else, one DEQ closed with no release observed and one DEQ referred elsewhere as outside its jurisdiction are listed as complaints. When a report does not say who made it, it is listed as the agency's record if DEQ marked a water impacted or threatened or closed the case with a compliance or corrective action it verified, and as a complaint otherwise. The table gives no point and no end of the release. Reports that name manure only as an odor or as burning are left out."
 machine_readable: true
 legal_basis: "9VAC25-192-70 (an animal feeding operation under a Virginia Pollution Abatement permit reports to DEQ within 24 hours)"
 checked: "2026-12-21"
