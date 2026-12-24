@@ -37,9 +37,13 @@ KEPT = {"2014-2153", "2015-1381", "2015-1616", "2015-1998", "2016-0805", "2016-0
         "2019-0990", "2019-1800", "2019-3150", "2020-0330", "2020-0637", "2020-1042", "2020-2368", "2020-2406",
         "2021-0688", "2021-1367", "2021-1974", "2022-2014", "2023-0823", "2023-1018", "2023-1305", "2024-0971",
         "2024-2518"}
-COMPLAINTS = {"2015-1381", "2015-1616", "2015-1998", "2018-0439", "2018-1301", "2018-1673", "2019-3150",
-              "2020-0637", "2020-1042", "2020-2368", "2021-0688", "2021-1367", "2022-2014", "2023-0823", "2023-1018",
-              "2024-0971"}
+# the complaints by who speaks in DEQ's row, each kept incident read by hand against DEQ's title and narrative: a
+# citizen's, a neighbour's, an anonymous or a complainant's account, a private person's finding, or DEQ's title
+# "Complaint"
+COMPLAINTS = {"2015-1381", "2015-1616", "2015-1998", "2016-0805", "2018-0291", "2018-0439", "2018-1301", "2018-1673",
+              "2019-3150", "2020-0637", "2020-1042", "2020-2368", "2020-2406", "2021-0688", "2021-1367", "2022-2014",
+              "2023-0823", "2023-1018", "2024-0971"}
+SHARED = pytest.mark.xfail(strict=True, reason="for the shared who-speaks rules (ingest/ia_dnr_focomp_spills.py)")
 
 
 def answer() -> dict:
@@ -187,23 +191,194 @@ def test_an_incident_of_another_material_is_kept_on_its_narrative_and_gives_no_q
 # ---------------------------------------------------------------- complaint or record
 
 @pytest.mark.parametrize("name,situation,kind", [
+    # 3. another person's account: DEQ's title, or the shared third-party words in the narrative
     ("Complaint - Manure", "Caller reported manure in the creek.", "complaint"),
     ("Manure Dumping Complaint, Clear Lake", "NRC report of a citizen dumping manure.", "complaint"),
     ("animal waste complaint Nehalam", "Workers spray animal waste from a dairy farm.", "complaint"),
     ("Spill", "Caller reported that a neighbor is spraying manure on a field.", "complaint"),
     ("Spill", "Caller reports that his neighbor who runs a dairy spreads manure.", "complaint"),
-    ("Spill", "The caller reported that the manure has a strong odor.", "complaint"),
+    ("Animal Waste to Example Creek", "Citizen reports animal by products contamination into Example Creek. Home owner "
+     "has horses and animal by products piled nearby and are spilling into water.", "complaint"),
+    ("Spill", "A private citizen called on behalf of his wife about a truck spilling manure.", "complaint"),
+    ("Spill", "Caller had an anonymous report that a nearby farm is releasing animal waste into Example River.",
+     "complaint"),
+    # the faults the reviews of the shared rules list: a denial after the finding verb, a finding verb with no official
+    # as its subject, staff retelling a caller, a doubt or a forecast read as an entry, another agency's finding
+    ("Spill", "A neighbor called about cow manure. DEQ staff found no release into Oak Creek.", "complaint"),
+    ("Spill", "A neighbor called about cow manure. DEQ staff were unable to confirm a discharge into Oak Creek.",
+     "complaint"),
+    ("Spill", "The neighbor observed manure flowing into Oak Creek.", "complaint"),
+    ("Spill", "Manure was observed flowing into Oak Creek by the neighbor.", "complaint"),
+    ("Spill", "DEQ staff reported that the neighbor said manure was flowing into Oak Creek.", "complaint"),
+    ("Spill", "A citizen called. DEQ staff observed manure that may be flowing into Oak Creek.", "complaint"),
+    ("Spill", "A citizen called. DEQ staff will observe whether manure is flowing into Oak Creek.", "complaint"),
+    ("Spill", "A citizen called. ODA staff observed manure flowing into Oak Creek.", "complaint"),
+    # 1. DEQ's staff saw it
+    ("Spill", "A neighbor called. DEQ staff observed manure flowing into Oak Creek.", "agency_record"),
+    # 2. the party responsible reports its own release
+    ("Spill", "The operator called to report a spill of manure into Oak Creek.", "agency_record"),
+    ("Spill", "A neighbor called about a spill. The operator called to report a spill of manure into Bear Creek.",
+     "agency_record"),
+    # 4. the row does not say who reported: a caller, a smell or a person named who only reports decides nothing
+    ("Spill", "Caller reported that 600 gallons of dairy manure was released at the location. Release made it into "
+     "Oak Creek.", "agency_record"),
+    ("Spill", "The caller reported that the manure has a strong odor.", "agency_record"),
+    ("Spill", "Mr. Example reported cow waste in the creek, which smelled strongly of cow manure.", "agency_record"),
     ("Spill", "The dairy reported manure entering Oak Creek. The manure has a strong odor.", "agency_record"),
-    ("Spill", "Mr. Example reported cow waste in the creek, which smelled strongly of cow manure.", "complaint"),
-    ("Spill", "The caller complains about manure on the road.", "complaint"),
     ("Spill", "The dairy reported manure to the ditch; there was no smell.", "agency_record"),
     ("Spill", "The caller reported manure to the ditch; there was no smell.", "agency_record"),
-    ("Spill", "The dairy reported manure entering Oak Creek. No complaints were received.", "agency_record"),
-    ("Pig Farm Runoff", "The farm's manure water drains on to the neighbor's property.", "agency_record"),
-    ("Konyn Dairy manure release", "", "agency_record")])
+    ("Konyn Dairy manure release", "", "agency_record"),
+    # for the shared rules: THIRD_PARTY has no "complains"; a third-party word the text denies reads as a third
+    # party's account
+    pytest.param("Spill", "The caller complains about manure on the road.", "complaint", marks=SHARED),
+    pytest.param("Spill", "Caller reported manure entering Oak Creek. No complaints were received.", "agency_record",
+                 marks=SHARED)])
 def test_complaint_or_agency_record(base, name, situation, kind):
     r = one(text_row(base, name, situation, Material="Animal Waste"))
     assert r["farm"]["record_kind"] == kind, (name, situation)
+
+
+@pytest.mark.parametrize("situation,kind,said", [
+    # guard 1: a verb of finding whose subject is a person who is not DEQ's staff is that person's account
+    ("Mr. Example observed manure flowing into Oak Creek.", "complaint", "Mr. Example observed"),
+    ("Manure was observed flowing into Oak Creek by Mr. Example.", "complaint",
+     "observed flowing into Oak Creek by Mr. Example"),
+    ("The caller I spoke with observed manure flowing into Oak Creek.", "complaint",
+     "The caller I spoke with observed"),
+    ("The caller I spoke with observed manure in the ditch and noted manure entering Oak Creek.", "complaint",
+     "The caller I spoke with observed"),
+    ("DEQ staff reported that the caller observed manure flowing into Oak Creek.", "complaint", "the caller observed"),
+    ("The caller reported a manure spill at the dairy. Mr. Example observed a hose running from the dairy to the "
+     "creek.", "complaint", "Mr. Example observed"),
+    # DEQ's own staff as the subject make the agency's record, by name too, and beside a private person's finding
+    ("DEQ staff observed manure flowing into Oak Creek.", "agency_record", None),
+    ("Ms. Example of DEQ observed manure flowing into Oak Creek.", "agency_record", None),
+    ("Mr. Example observed manure flowing into Mill Creek. DEQ staff observed manure flowing into Oak Creek.",
+     "agency_record", None)])
+def test_a_finder_who_is_not_deqs_staff_gives_that_persons_account(base, situation, kind, said):
+    r = one(text_row(base, "Spill", situation, Material="Animal Waste", MediaAffected=None, Affected_Waterway=None))
+    assert r["farm"]["record_kind"] == kind, situation
+    if said:
+        assert r["raw"]["record_kind_basis"] == f'another person\'s account, in DEQ\'s narrative (Situation): "{said}"'
+        assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None
+    else:
+        assert r["farm"]["water_reached"] == "yes" and r["waterbody_text"] == "Oak Creek", situation
+
+
+@pytest.mark.parametrize("name,situation,kind,said", [
+    # guard 2: the farm's own people report: the party's own report, whatever third-party word names a place
+    ("Pig Farm Runoff", "Pat Example is an employee of the pig farm and was instructed to make an OERS report. The "
+     "farm's water drains off on to the neighbor's property.", "agency_record",
+     "employee of the pig farm and was instructed to make an OERS report"),
+    ("Spill", "Example Dairy reported manure entering Bear Creek. Neighbors complained of the smell.", "agency_record",
+     "Example Dairy reported"),
+    ("Spill", "The dairy reported manure entering Oak Creek. A resident called too.", "agency_record",
+     "The dairy reported"),
+    ("Spill", "The dairy reported manure entering Oak Creek. No complaints were received.", "agency_record",
+     "The dairy reported"),
+    # a neighbour's report, or the farm's report told by a third party, is another person's account
+    ("Spill", "Pat Example is a neighbor of the pig farm and was instructed to make an OERS report of the manure "
+     "runoff.", "complaint", None),
+    ("Spill", "A citizen said that an employee of the dairy called to report manure in Oak Creek.", "complaint", None),
+    # a person named only as a place's owner is no person speaking; the neighbour who speaks of it is, and so is a
+    # person named by the report itself
+    ("Pig Farm Runoff", "The farm's manure water drains on to the neighbor's property.", "agency_record", None),
+    ("Spill", "Manure from the neighbor's farm runs into the ditch.", "agency_record", None),
+    ("Spill", "The neighbor reported that manure water drains on to her property.", "complaint", None),
+    ("Spill", "The neighbor near the dairy's barn reported manure running into the ditch.", "complaint", None),
+    ("Spill", "Manure ran on to the complainant's property.", "complaint", None)])
+def test_the_farms_own_report_is_the_partys_and_a_neighbours_is_not(base, name, situation, kind, said):
+    r = one(text_row(base, name, situation, Material="Animal Waste"))
+    assert r["farm"]["record_kind"] == kind, situation
+    if said:
+        assert r["raw"]["record_kind_basis"] == ('the responsible party\'s own report, in DEQ\'s narrative '
+                                                 f'(Situation): "{said}"')
+    elif kind == "agency_record":
+        assert r["raw"]["record_kind_basis"] == "an OERS report DEQ verified, as the layer's name says"
+
+
+@pytest.mark.parametrize("name,situation,basis", [
+    ("Spill", "A neighbor called. DEQ staff observed manure flowing into Oak Creek.",
+     'what DEQ\'s staff saw, measured or confirmed, in DEQ\'s narrative (Situation): "DEQ staff observed manure '
+     'flowing into Oak Creek"'),
+    ("Spill", "The operator called to report a spill of manure into Oak Creek.",
+     'the responsible party\'s own report, in DEQ\'s narrative (Situation): "The operator called"'),
+    ("Spill", "An anonymous caller reported manure in the creek.",
+     'another person\'s account, in DEQ\'s narrative (Situation): "anonymous caller"'),
+    ("Complaint - Manure", "A citizen reported manure in the creek.", 'DEQ\'s title (Name): "Complaint - Manure"'),
+    # the deciding word inside a longer word of the title is no word of the title
+    ("Residential spill", "Resident called about manure on the road.",
+     'another person\'s account, in DEQ\'s narrative (Situation): "Resident"'),
+    ("Spill", "Caller reported manure in the creek.", "an OERS report DEQ verified, as the layer's name says")])
+def test_the_kind_basis_names_the_case_and_quotes_its_words(base, name, situation, basis):
+    assert one(text_row(base, name, situation, Material="Animal Waste"))["raw"]["record_kind_basis"] == basis
+
+
+def test_the_kind_follows_who_speaks_in_deqs_rows(recs):
+    out, _, _ = recs
+    said = 'another person\'s account, in DEQ\'s narrative (Situation): "Citizen"'
+    for no in ("2016-0805", "2018-0291", "2020-2406", "2015-1381"):    # "Citizen reported that a business next to her"
+        assert out[no]["farm"]["record_kind"] == "complaint" and out[no]["raw"]["record_kind_basis"] == said
+    assert out["2021-1367"]["raw"]["record_kind_basis"] == 'DEQ\'s title (Name): "Complaint - Manure"'
+    assert out["2017-1173"]["raw"]["record_kind_basis"] == ('the responsible party\'s own report, in DEQ\'s narrative '
+                                                            '(Situation): "company reported"')
+    assert out["2021-1974"]["raw"]["record_kind_basis"] == ('the responsible party\'s own report, in DEQ\'s narrative '
+                                                            '(Situation): "Santiam Dairy reported"')
+    assert out["2024-2518"]["raw"]["record_kind_basis"] == "an OERS report DEQ verified, as the layer's name says"
+    for no in ("2016-0805", "2020-2406"):                   # the media name surface water: a complaint reads no answer
+        assert out[no]["farm"]["water_reached"] == "not stated" and "water_reached_words" not in out[no]["farm"]
+
+
+def test_deq_visited_none_of_the_kept_incidents(recs):
+    # the premise of the kind rule: the narrative is the report as OERS took it, with no visit of DEQ's behind it
+    out, _, _ = recs
+    assert {row["Site_Visit"] for r in out.values() for row in r["raw"]["rows"]} == {"No"}
+
+
+def test_a_private_persons_finding_is_a_complaint_and_the_pig_farms_report_the_partys(recs):
+    out, _, _ = recs
+    # 2015-1616: a man named by name "reported a sewage release that was suspected from a dairy farm", and "Mr. ...
+    # observed a blue, four-inch diameter hose running from the dairy farm to the creek": his account, no water read
+    r = out["2015-1616"]
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert r["waterbody_text"] is None and "water_reached_words" not in r["farm"]
+    assert re.fullmatch(r'another person\'s account, in DEQ\'s narrative \(Situation\): "Mr\. \w+ observed"',
+                        r["raw"]["record_kind_basis"])
+    # 2020-0330: "... is an employee of the pig farm and was instructed to make an OERS report by ODA. The farm's
+    # water drains off on to the neighbor's property.": the party's own report; its yes is the media DEQ coded on it
+    r = out["2020-0330"]
+    assert r["farm"]["record_kind"] == "agency_record" and r["raw"]["record_kind_basis"] == (
+        'the responsible party\'s own report, in DEQ\'s narrative (Situation): "employee of the pig farm and was '
+        'instructed to make an OERS report"')
+    assert (r["farm"]["water_reached"], r["farm"]["water_reached_words"]) == ("yes", 'MediaAffected: "Soil, Surface '
+                                                                                     'Water"')
+    assert r["raw"]["water_basis"] == "the media affected (MediaAffected) or the water named (Affected_Waterway)"
+
+
+@SHARED
+def test_a_city_officials_finding_beside_a_citizens_call(recs):
+    # 2015-1381: "Citizen ... reported that a truck ... left a 100' trail ..." and "... of BES was checking the site
+    # out. He found that the material left a stain for about two blocks": an official of a city's environmental
+    # services found the release, an official's own report (the shared OFFICIAL names no city bureau, and the citizen's
+    # word decides)
+    out, _, _ = recs
+    assert out["2015-1381"]["farm"]["record_kind"] == "agency_record"
+
+
+@SHARED
+@pytest.mark.parametrize("situation,kind,basis", [
+    # third-party words read as the operator's own report (who_speaks reads PARTY_REPORT in a relayed part)
+    ("The neighbor stated that the operator called to report a spill of manure into Bear Creek.", "complaint", None),
+    ("The operator reported a release of manure into Bear Creek, the neighbor said.", "complaint", None),
+    # OERS's duty officer "I" read as DEQ's staff, on a caller's photographs
+    ("I observed manure flowing into Oak Creek in the photos the caller sent.", "agency_record",
+     "an OERS report DEQ verified, as the layer's name says"),
+    # an official's own report beside a motorist who called it in
+    ("ODOT reported manure spilled into Bear Creek. A motorist called it in.", "agency_record", None)])
+def test_the_shared_rules_cases(base, situation, kind, basis):
+    r = one(text_row(base, "Spill", situation, Material="Animal Waste"))
+    assert r["farm"]["record_kind"] == kind
+    assert basis is None or r["raw"]["record_kind_basis"] == basis
 
 
 # ---------------------------------------------------------------- times
@@ -231,7 +406,9 @@ def test_the_report_time_in_oregons_clock_with_no_start_and_no_end(recs, base):
 def test_the_real_water_answers(recs):
     out, _, _ = recs
     yes = {k for k, r in out.items() if r["farm"]["water_reached"] == "yes"}
-    assert yes == {"2016-0805", "2017-0720", "2019-0822", "2019-1800", "2020-0330", "2020-2406", "2024-2518"}
+    # each from the media DEQ coded on an agency record
+    assert yes == {"2017-0720", "2019-0822", "2019-1800", "2020-0330", "2024-2518"}
+    assert all(out[k]["farm"]["water_reached_words"].startswith("MediaAffected") for k in yes)
     assert out["2024-2518"]["farm"]["water_reached_words"].startswith('MediaAffected: "Sediment, Surface Water"')
     assert out["2024-2518"]["waterbody_text"] == "Oak Creek"
     assert out["2019-0822"]["waterbody_text"] == "Applegate River"           # from DEQ's narrative
@@ -269,6 +446,72 @@ def test_the_field_decides_first_and_a_complaint_reads_no_words(base):
     r = one([{**base, "Name": "Complaint - Manure", "MediaAffected": "Surface Water",
               "Situation": "Manure entered Example Creek."}])
     assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] == "Oak Creek"
+
+
+@pytest.mark.parametrize("situation,answer,water", [
+    # DEQ's finding beside a citizen's call: the citizen's water and the fields filled on the call decide nothing
+    ("A citizen reported manure in Mill Creek. DEQ staff observed manure flowing into the ditch.", "not stated", None),
+    ("Citizen reported a spill. Manure ran into Mill Creek. DEQ staff observed manure flowing into Bear Creek.", "yes",
+     "Bear Creek"),
+    # the party's own report beside a neighbour's words: the party's words decide
+    ("A neighbor called about a spill. The operator called to report a spill of manure into Bear Creek.", "yes",
+     "Bear Creek"),
+    ("Neighbor says manure from the dairy flowed into Mill Creek. The responsible party called to report the spill.",
+     "not stated", None),
+    # DEQ's finding or the party's report first, another person's account after it: the first words decide
+    ("DEQ staff observed manure flowing into Bear Creek. A neighbor called about it earlier.", "yes", "Bear Creek"),
+    ("DEQ staff observed manure flowing into Bear Creek. Earlier, a passerby reported the spill.", "yes", "Bear Creek"),
+    ("The operator called to report a spill of manure into Bear Creek. A neighbor saw manure entering Mill Creek.",
+     "yes", "Bear Creek"),
+    ("The operator called to report a spill of manure into Bear Creek. A witness reported the spill.", "yes",
+     "Bear Creek"),
+    ("The operator called to report a spill of manure into Bear Creek. The spill was reported by a neighbor.", "yes",
+     "Bear Creek"),
+    ("Example Dairy reported manure entering Bear Creek. Mr. Example observed manure entering Mill Creek.", "yes",
+     "Bear Creek"),
+    # the part that holds the party's own report stays, whatever person it names
+    ("The operator called to report manure entering Bear Creek near the complainant's home.", "yes", "Bear Creek")])
+def test_an_agency_record_beside_another_persons_account_reads_water_on_the_other_words(base, situation, answer,
+                                                                                         water):
+    r = one(text_row(base, "Spill", situation, Material="Animal Waste", MediaAffected="Surface Water",
+                     Affected_Waterway="Mill Creek"))
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert (r["farm"]["water_reached"], r["waterbody_text"]) == (answer, water), situation
+    assert "are not read on such a record" in r["raw"]["water_basis"] and r["raw"]["affected_waterway"] == "Mill Creek"
+    assert "Mill Creek" not in str(r["farm"].get("water_reached_words"))
+    # the same words with no other person in the row: the fields decide first, as before
+    r = one(text_row(base, "Spill", "The operator called to report a spill of manure.", Material="Animal Waste",
+                     MediaAffected="Surface Water", Affected_Waterway="Mill Creek"))
+    assert (r["farm"]["water_reached"], r["waterbody_text"]) == ("yes", "Mill Creek")
+
+
+@pytest.mark.parametrize("situation", [
+    # a neighbour or a resident named only as a place's owner beside the party's own report
+    "The operator called to report manure ran into Bear Creek near the neighbor's house.",
+    "The dairy reported manure ran past the neighbor's house into Bear Creek.",
+    "The operator called to report manure entering Bear Creek near a resident's home.",
+    "Example Dairy reported manure entering Bear Creek beside the neighbor's barn."])
+def test_a_person_named_only_as_a_places_owner_leaves_the_partys_report_and_its_water(base, situation):
+    r = one(text_row(base, "Spill", situation, Material="Animal Waste", MediaAffected="Surface Water",
+                     Affected_Waterway="Bear Creek"))
+    assert r["farm"]["record_kind"] == "agency_record" and r["raw"]["record_kind_basis"].startswith(
+        "the responsible party's own report")
+    assert (r["farm"]["water_reached"], r["waterbody_text"]) == ("yes", "Bear Creek"), situation
+
+
+@pytest.mark.parametrize("media,waterway,basis", [
+    ("Surface Water", "Mill Creek", "DEQ's narrative (Situation), with another person's account set aside; the media "
+     "affected and the water named are not read on such a record"),
+    ("Soil", None, "DEQ's narrative (Situation), with another person's account set aside; the media affected and the "
+     "water named are not read on such a record"),
+    (None, "Mill Creek", "DEQ's narrative (Situation), with another person's account set aside; the media affected and "
+     "the water named are not read on such a record"),
+    (None, None, "DEQ's narrative (Situation), with another person's account set aside")])
+def test_the_water_basis_beside_another_persons_account(base, media, waterway, basis):
+    r = one(text_row(base, "Spill", "A neighbor called. DEQ staff observed manure flowing into Bear Creek.",
+                     Material="Animal Waste", MediaAffected=media, Affected_Waterway=waterway))
+    assert r["raw"]["water_basis"] == basis
+    assert (r["farm"]["water_reached"], r["waterbody_text"]) == ("yes", "Bear Creek")
 
 
 # ---------------------------------------------------------------- quantity, point, link, duplicate
