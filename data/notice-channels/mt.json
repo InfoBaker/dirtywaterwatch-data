@@ -3103,6 +3103,32 @@
   },
   {
    "state": "MT",
+   "operator_id": null,
+   "agency": "Montana Department of Environmental Quality",
+   "permit": null,
+   "checked": "2026-12-24",
+   "id": "mt-pir-reading-room-deq-complaints",
+   "name": "Montana Department of Environmental Quality (complaint records in the public records reading room)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://mt-pir.arkcase.us/pir/portal/reading-room"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "mt-deq-pir-reading-room",
+   "publishes": "documents",
+   "noun": "Complaints about manure and livestock waste",
+   "note": "The state's public records reading room posts the files released to answered requests, with no sign-in (filing a request needs an account). DEQ's Enforcement Program releases its whole complaint database as one workbook to requesters several times a year; on Dec. 24, 2026, the newest was the file of Oct. 15, 2026 (26-PIR-2505 and 26-PIR-2577), 27,992 complaints received from 1991 on. We read the newest file once it is posted and publish each complaint since 2000 about manure or another livestock waste as a farm waste complaint, or as the department's record where its own notes record a finding or the party responsible reported its own release. (mt-deq-pir-reading-room)",
+   "sources": [
+    "mt-deq-pir-reading-room"
+   ],
+   "barrier": null
+  },
+  {
+   "state": "MT",
    "operator_id": "mt-point-of-pines-neighborhood-association-inc",
    "agency": null,
    "permit": null,

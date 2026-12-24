@@ -1,0 +1,74 @@
+raw_fields: {reporter_contact: [complainants, row.COMPLAINANT, other_rows.COMPLAINANT], customer_identifier: [responsible_parties, site_contacts, row.RESP_PARTY, row.SITE_CONTACT, other_rows.RESP_PARTY, other_rows.SITE_CONTACT], description: [description, closure_comments, cleanup_summary, action_taken, row.DESCRIPTION, row.CLOSURE_COMMENTS, row.CLEANUP_SUMMARY, row.ACTION_TAKEN, row.POLLUTANT_COMMENTS, other_rows.POLLUTANT_COMMENTS, yes_set_aside, _water_words]}
+id: "mt-deq-pir-reading-room"
+name: "Montana Department of Environmental Quality complaints about manure and livestock waste"
+url: "https://mt-pir.arkcase.us/arkcase/external-portal/rest/request/readingroom"
+homepage: "https://mt-pir.arkcase.us/pir/portal/reading-room"
+kind: "xlsx"
+level: "state"
+# Read by ingest/mt_deq_pir_reading_room.py: the state's public records reading room (ArkCase), which posts the files
+#   released to answered requests and opens with no sign-in (filing a request needs an account). DEQ's Enforcement
+#   Program releases its whole complaint database as one workbook ("Qry_ENF_Complaints") to requesters several times a
+#   year. How the newest is found: one search of the room for the quoted phrase "Qry_ENF_Complaints" (the room searches
+#   the requests' words and the released files' contents; at most 500 requests an answer, no total, no order; 8 on
+#   2026-12-24, 5,893 bytes); DEQ's requests whose file is named for the export ("YYYYMMDD_Qry_ENF_Complaints.xlsx",
+#   a release prefix or an "-EscCase" suffix allowed) are candidates, the day in the name decides, then the posting,
+#   then the file id; a zip in the answer is opened (once, held in memory by member name) only when posted after the
+#   newest named export and after the export last read. The file is read only when its day is later than the day of
+#   the export last read. Without the quotes the room answered its cap of 500 requests from every agency; its agency
+#   filter dropped the named workbooks.
+# Measured 2026-12-24 on 20261015_Qry_ENF_Complaints.xlsx (26-PIR-2505, posted 2026-10-21; the same file as
+#   26-PIR-2577, posted 2026-10-22; 16,222,924 bytes; its About sheet: "Data for Environmental Complaints/Spills
+#   received from 1989 to 10/15/2026"): 30,307 rows, 27,992 complaints, 50 columns; one row per complaint, pollutant,
+#   complainant and responsible party, so a complaint can span several rows (1,549 do). Candidates (POLLUTANT_TYPE
+#   "Manure/Nutrients" or COMPLAINT_TYPE "Animal Feedlot Operation" or "Concentrated Animal Feedlot Operation"): 619
+#   complaints on 700 rows; 107 received before 2000 (left out); of the 512 from 2000, 445 kept (10 agency records, 435
+#   complaints) and 67 left out by fixed rules on the complaint's words: 26 name no livestock waste (greenhouse and
+#   cannabis wastewater, algae, grass clippings), 21 an odour alone, 5 a pet's or a person's waste ("dog manure"), 4
+#   septic or sewage, 3 slaughter or processing (packing plants and a butcher; a farm's own butchering waste is farm
+#   waste), 3 dead animals alone, 2 fertilizer, 2 chemicals, 1 milk. A name (the site's, the responsible party's) never
+#   ties a complaint to livestock.
+#   Kept by year: 2000 16, 2001 37, 2002 19, 2003 13, 2004 12, 2005 18, 2006 19, 2007 32, 2008 18, 2009 15, 2010 7,
+#   2011 26, 2012 19, 2013 20, 2014 12, 2015 12, 2016 12, 2017 7, 2018 24, 2019 5, 2020 14, 2021 11, 2022 18, 2023 14,
+#   2024 11, 2025 15, 2026 19 (to Oct. 15).
+# Fields: RECEIVED_DT is an Excel day number whose fraction is DEQ's logged clock time (read as Montana's clock,
+#   America/Denver); OBSERVED_DT is text ("09/12/2026", "18-FEB-94", "ongoing", "April 2003"): a whole date no later
+#   than the day received is the start, anything else stays as written. No end (CLOSED_DT is the day DEQ closed the
+#   complaint). NEAR_WATER is empty in the whole file; DEQ's intake writes "Water Body: <name>" into
+#   POLLUTANT_COMMENTS, which names the water.
+# Kind, by who speaks in the row: DEQ's own finding in its texts (ACTION_TAKEN, empty on every candidate row;
+#   CLEANUP_SUMMARY, a dated log; CLOSURE_COMMENTS: a violation letter sent, "VL" and "NOV" included, a violation
+#   found, a discharge observed) is an agency record (CVIDs 5271, 7123, 9039, 9617, 9969); the party responsible
+#   reporting its own release (the COMPLAINANT column's "SELF REPORT") is an agency record, DEQ's record of a reported
+#   spill (CVIDs 11310, 14668, 24882, 25161, 28546); anyone else's account is a complaint (435).
+# Water reached: on a complaint "not stated" (the complainant's account fills IMPACT_TO and the Water Body line at
+#   intake; IMPACT_TO stays in raw, the water's name as written); on a record of DEQ's own finding, DEQ's own words
+#   only; on a self report, the words of DEQ or the party, else IMPACT_TO "Surface Water" (the party's report as DEQ
+#   coded it) unless the words leave it unknown: 3 yes (11310, 24882, 28546).
+#   COMPLAINANT ("ANONYMOUS" on about half), RESP_PARTY, SITE_CONTACT and the narrative are kept as DEQ released them.
+#   PERMIT and FACILITY carry CAFO general permit numbers ("MTG010339") as written.
+# Cost (from a Mac, 2026-12-24): a day with no newer export is one request of about 6 KB; a newer export adds one
+#   request of about 16 MB and about 10 seconds to read the workbook.
+cadence: "the reading room's search once a day (one request); the newest complaint export when a newer one is posted (one request)"
+license: "none stated (public records)"
+attribution: "Montana Department of Environmental Quality, Enforcement Program"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MT"]
+access: ["json", "xlsx"]
+access_detail: "The Montana Department of Environmental Quality releases its statewide complaint records in response to public records requests, and the released files are posted in the state's public records reading room with no sign-in. We read the newest posted file. Each record here is a complaint or report to the department since 2000 about manure or another livestock waste: when the department received it, when it was observed, what was described, the place, the department's notes on its response and the record's status. We list each as a complaint unless the department's own notes record a finding, such as a violation letter it sent, or the party responsible reported its own release. The water a complaint names comes from the complainant's account. Each file is a copy of the records on the day the department made it, and newer complaints appear when the next file is posted. The records give no end time."
+machine_readable: true
+legal_basis: "MTG010000 (2023), Montana's general permit for concentrated animal feeding operations (an operator reports a discharge to the department orally within 24 hours); the complaint records are the department's Enforcement Program's own"
+checked: "2026-12-24"
+# The number a record shares with a listed operation (pipeline/export/operation_links.py): the export's PERMIT and
+#   FACILITY cells as written (raw.permits, raw.facility_numbers), which Montana's list of concentrated animal feeding
+#   operation permits (mt-deq-cafo, the source of the state's operations file) carries as each record's own key, the
+#   permit number ("MTG010339"). MTG010000, the general permit itself, is no operation's number. Measured 2026-12-24
+#   against that list as read on 2026-12-22 (120 permits): 43 of the 445 records carry a number; 23 tie to one listing
+#   each (13 by PERMIT, 10 by FACILITY alone), none to two; 20 carry a number no listing holds as written ("MTG
+#   010140", "MT-G010200", "CAFO PERMIT #MTG010188", individual and stormwater permits).
+operation_tie:
+  fields: [raw.permits, raw.facility_numbers]
+  list_key: source_key
+  number_name: "permit number"
+  never: [MTG010000]

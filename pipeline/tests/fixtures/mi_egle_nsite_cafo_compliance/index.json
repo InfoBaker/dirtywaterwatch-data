@@ -1,0 +1,345 @@
+[
+ {
+  "kind": "filter",
+  "report": null,
+  "values": [],
+  "file": "filter.json"
+ },
+ {
+  "kind": "counts",
+  "report": null,
+  "values": [
+   "Air - Air Facility,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation",
+   "Animal Feeding Operation,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation,Construction Site,Standard Resources",
+   "Animal Feeding Operation,Standard Resources",
+   "Animal Feeding Operation,Waterbody",
+   "CAFO Land Application Site"
+  ],
+  "file": "counts-01.json"
+ },
+ {
+  "kind": "export",
+  "report": 2720,
+  "values": [
+   "Air - Air Facility,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation",
+   "Animal Feeding Operation,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation,Construction Site,Standard Resources",
+   "Animal Feeding Operation,Standard Resources",
+   "Animal Feeding Operation,Waterbody",
+   "CAFO Land Application Site"
+  ],
+  "file": "violations-02.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2715,
+  "values": [
+   "Air - Air Facility,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation",
+   "Animal Feeding Operation,Concentrated Animal Feeding Operation",
+   "Animal Feeding Operation,Construction Site,Standard Resources",
+   "Animal Feeding Operation,Standard Resources",
+   "Animal Feeding Operation,Waterbody",
+   "CAFO Land Application Site"
+  ],
+  "file": "permits-03.csv"
+ },
+ {
+  "kind": "counts",
+  "report": null,
+  "values": [
+   "CAFO Land Application Site,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Commercial Applicator,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Construction Site",
+   "CAFO Land Application Site,Master General Permit,Biosolids Land Application Site",
+   "Concentrated Animal Feeding Operation",
+   "Concentrated Animal Feeding Operation,Anaerobic Digester"
+  ],
+  "file": "counts-04.json"
+ },
+ {
+  "kind": "export",
+  "report": 2720,
+  "values": [
+   "CAFO Land Application Site,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Commercial Applicator,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Construction Site",
+   "CAFO Land Application Site,Master General Permit,Biosolids Land Application Site",
+   "Concentrated Animal Feeding Operation",
+   "Concentrated Animal Feeding Operation,Anaerobic Digester"
+  ],
+  "file": "violations-05.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2715,
+  "values": [
+   "CAFO Land Application Site,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Commercial Applicator,Biosolids Land Application Site,Land Application Site,Waterbody",
+   "CAFO Land Application Site,Construction Site",
+   "CAFO Land Application Site,Master General Permit,Biosolids Land Application Site",
+   "Concentrated Animal Feeding Operation",
+   "Concentrated Animal Feeding Operation,Anaerobic Digester"
+  ],
+  "file": "permits-06.csv"
+ },
+ {
+  "kind": "counts",
+  "report": null,
+  "values": [
+   "Concentrated Animal Feeding Operation,Anaerobic Digester,Industrial",
+   "Concentrated Animal Feeding Operation,CAFO Land Application Site,Commercial Applicator,Land Application Site,Waterbody",
+   "Concentrated Animal Feeding Operation,Construction Site",
+   "Concentrated Animal Feeding Operation,Construction Site,Anaerobic Digester,Standard Resources",
+   "Concentrated Animal Feeding Operation,Food Processor",
+   "Concentrated Animal Feeding Operation,Food Processor,IPP Industrial User"
+  ],
+  "file": "counts-07.json"
+ },
+ {
+  "kind": "export",
+  "report": 2720,
+  "values": [
+   "Concentrated Animal Feeding Operation,Anaerobic Digester,Industrial",
+   "Concentrated Animal Feeding Operation,CAFO Land Application Site,Commercial Applicator,Land Application Site,Waterbody",
+   "Concentrated Animal Feeding Operation,Construction Site",
+   "Concentrated Animal Feeding Operation,Construction Site,Anaerobic Digester,Standard Resources",
+   "Concentrated Animal Feeding Operation,Food Processor",
+   "Concentrated Animal Feeding Operation,Food Processor,IPP Industrial User"
+  ],
+  "file": "violations-08.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2715,
+  "values": [
+   "Concentrated Animal Feeding Operation,Anaerobic Digester,Industrial",
+   "Concentrated Animal Feeding Operation,CAFO Land Application Site,Commercial Applicator,Land Application Site,Waterbody",
+   "Concentrated Animal Feeding Operation,Construction Site",
+   "Concentrated Animal Feeding Operation,Construction Site,Anaerobic Digester,Standard Resources",
+   "Concentrated Animal Feeding Operation,Food Processor",
+   "Concentrated Animal Feeding Operation,Food Processor,IPP Industrial User"
+  ],
+  "file": "permits-09.csv"
+ },
+ {
+  "kind": "counts",
+  "report": null,
+  "values": [
+   "Concentrated Animal Feeding Operation,IPP Industrial User",
+   "Concentrated Animal Feeding Operation,Standard Resources",
+   "Concentrated Animal Feeding Operation,Standard Wastewater,Standard Resources",
+   "Concentrated Animal Feeding Operation,Tribal Land - Review Permitting"
+  ],
+  "file": "counts-10.json"
+ },
+ {
+  "kind": "export",
+  "report": 2720,
+  "values": [
+   "Concentrated Animal Feeding Operation,IPP Industrial User",
+   "Concentrated Animal Feeding Operation,Standard Resources",
+   "Concentrated Animal Feeding Operation,Standard Wastewater,Standard Resources",
+   "Concentrated Animal Feeding Operation,Tribal Land - Review Permitting"
+  ],
+  "file": "violations-11.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2715,
+  "values": [
+   "Concentrated Animal Feeding Operation,IPP Industrial User",
+   "Concentrated Animal Feeding Operation,Standard Resources",
+   "Concentrated Animal Feeding Operation,Standard Wastewater,Standard Resources",
+   "Concentrated Animal Feeding Operation,Tribal Land - Review Permitting"
+  ],
+  "file": "permits-12.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Air - Air Facility,Concentrated Animal Feeding Operation"
+  ],
+  "file": "sites-13.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Animal Feeding Operation"
+  ],
+  "file": "sites-14.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Animal Feeding Operation,Concentrated Animal Feeding Operation"
+  ],
+  "file": "sites-15.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Animal Feeding Operation,Construction Site,Standard Resources"
+  ],
+  "file": "sites-16.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Animal Feeding Operation,Standard Resources"
+  ],
+  "file": "sites-17.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Animal Feeding Operation,Waterbody"
+  ],
+  "file": "sites-18.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "CAFO Land Application Site"
+  ],
+  "file": "sites-19.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "CAFO Land Application Site,Biosolids Land Application Site,Land Application Site,Waterbody"
+  ],
+  "file": "sites-20.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "CAFO Land Application Site,Commercial Applicator,Biosolids Land Application Site,Land Application Site,Waterbody"
+  ],
+  "file": "sites-21.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "CAFO Land Application Site,Construction Site"
+  ],
+  "file": "sites-22.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "CAFO Land Application Site,Master General Permit,Biosolids Land Application Site"
+  ],
+  "file": "sites-23.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation"
+  ],
+  "file": "sites-24.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Anaerobic Digester"
+  ],
+  "file": "sites-25.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Anaerobic Digester,Industrial"
+  ],
+  "file": "sites-26.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,CAFO Land Application Site,Commercial Applicator,Land Application Site,Waterbody"
+  ],
+  "file": "sites-27.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Construction Site"
+  ],
+  "file": "sites-28.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Construction Site,Anaerobic Digester,Standard Resources"
+  ],
+  "file": "sites-29.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Food Processor"
+  ],
+  "file": "sites-30.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Food Processor,IPP Industrial User"
+  ],
+  "file": "sites-31.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,IPP Industrial User"
+  ],
+  "file": "sites-32.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Standard Resources"
+  ],
+  "file": "sites-33.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Standard Wastewater,Standard Resources"
+  ],
+  "file": "sites-34.csv"
+ },
+ {
+  "kind": "export",
+  "report": 2716,
+  "values": [
+   "Concentrated Animal Feeding Operation,Tribal Land - Review Permitting"
+  ],
+  "file": "sites-35.csv"
+ }
+]
