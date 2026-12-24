@@ -65,23 +65,26 @@ Records (one per complaint ID; event id ga-epd-cts-animal-operations:<ID>; event
 no end, no point, no quantity)
   - Every complaint EPD files under the concern is kept (the list's own selection); the concerns stay in raw.
   - record_kind "complaint" (a third party's complaint: listed, never coloured, never traced), except where EPD's own
-    Actions entries say the waste reached a water: the shared clause rules (ia_dnr_focomp_spills.water_reached,
+    Actions entries say the waste reached a water: the shared clause rules (ia_dnr_focomp_spills.water_reached_own,
     imported unchanged) read the Actions entries' texts only, never the "Nature of Complaint", and give
     water_reached "yes"; that record is an "agency_record" with EPD's sentence quoted (farm.water_reached_words and
     raw.record_kind_basis). Actions that say no water was reached are "no" only by the shared rules' own plain
     denials, quoted in raw._no_water_reason ("there was no evidence of a direct path of manure making that far to the
     creek" is not one: not stated); everything else "not stated". A Notice Of Violation entry alone says nothing of
-    a water and stays in raw.actions as written. A part of an entry that relays another person's account (RELAYED,
-    a verb of speech or attribution: "Contacted complainant; they indicated that ... allowing it to run into a nearby
-    creek") is the teller's account written down by EPD, never EPD's finding: a yes stands only on EPD's own parts,
-    with their words and waters (the rules run again without the relayed parts); a yes resting on relayed parts alone
-    is "not stated" with every water kept as maybe reached (raw.water_relayed). The account carries to the later parts
+    a water and stays in raw.actions as written. A part of an entry that relays another person's account (the
+    shared relays: a word of attribution, or a verb of speech whose subject is another person: "Contacted
+    complainant; they indicated that ... allowing it to run into a nearby creek") is the teller's account written
+    down by EPD, never EPD's finding: the answer, its words, its waters and a denial come from EPD's own parts only
+    (the rules run again without the relayed parts); a yes resting on relayed parts alone is "not stated", the
+    relayed words kept in raw._water_words (raw.water_relayed) and no water named. The account carries to the later parts
     of its sentence until a part opens on EPD's own subject ("we", "I", "EPD", "staff"; OWN_SUBJECT). A noun that
     names the case ("the complaint", "the trip report") relays nothing; a part that describes the complaint's content
-    ("the complaint which dealt with drains ... entering waters of the state") relays it. A part that tells where the
-    inspector went ("I went to the stream at the crossing", STAFF_WENT) is set aside the same way. Entries typed with
-    every word capitalised (2007 to 2010: "Dobbins Af Base Is Discharging Into This Creek") are a form the rules do not
-    read: the record is "not stated" (raw.water_note). "Approved/Closed" and "Administratively Closed" are closed.
+    ("the complaint which dealt with drains ... entering waters of the state") relays it. A finding of EPD's own in
+    its own words is EPD's record, a private pond included ("we found evidence of swine manure ... eventually flowing
+    into the complainant's pond": yes, an agency record; the pond has no name, so the record names no water). The
+    shared water rules themselves set aside where the inspector went ("I went to the stream at the crossing") and read
+    entries typed with every word capitalised (2007 to 2010: "Example Af Base Is Discharging Into This Creek") through
+    a reading copy, as a text in capitals is read. "Approved/Closed" and "Administratively Closed" are closed.
   - The water's name only from EPD's Actions texts, by the shared rules' naming rule (waterbody_text: the waters said
     reached or, hedged, maybe reached; never one said not reached). The allegation stays in raw.complainant_allegation
     as written, labelled the complainant's, and names no water of the record.
@@ -446,34 +449,16 @@ def action_texts(fields: dict) -> list[str]:
     return [a["text"] for a in fields.get("actions") or [] if a.get("text")]
 
 
-# An Actions clause that relays another person's account: EPD staff writing what the complainant, a neighbour or
-# another agency told them ("Contacted complainant; they indicated that the neighboring property is dumping pig waste
-# ... and allowing it to run into a nearby creek", 2024). The shared rules read it as an entry; it is the teller's
-# account, so a yes whose every quoted clause is relayed is "not stated" (its words kept in raw._water_words, its
-# water kept as one maybe reached). Counter-example: "We found evidence of manure flowing into the pond" is EPD's own
-# finding. Only a yes is changed: a relayed clause never makes or keeps a no.
-# A clause relays when it holds a verb of speech or a word that attributes the account (RELAYED); a noun that only
-# names the case ("We investigated the complaint and observed manure entering Example Creek", "the allegation", "the
-# trip report") relays nothing. A yes keeps only the waters and words of EPD's own clauses: the shared rules are run
-# again on the Actions texts with the relayed clauses taken out, and that answer's yes, its words and its waters stand
-# ("The complainant reported manure entering Mud Creek. We observed manure entering Bear Creek.": yes, Bear Creek
-# only); when that run gives no yes, the record is "not stated" with every water kept as one maybe reached.
-RELAYED = re.compile(r"\b(?:reportedly|allegedly|supposedly|purportedly|said|says|stated|states|stating|told|tells|"
-                     r"claim(?:s|ed|ing)|alleg(?:es|ed|ing)|according\s+to|indicat(?:es|ed|ing)|reported|reporting|"
-                     r"(?<!trip\s)(?<!site\s)(?<!inspection\s)(?<!investigation\s)reports(?!\s*[.,;:]|$)|"
-                     r"explain(?:s|ed|ing)|"
-                     r"mention(?:s|ed)|contend(?:s|ed)|assert(?:s|ed)|believes?|believed|if|unless|in\s+case|"
-                     # the complaint's content described ("the second part of the complaint which dealt with drains
-                     # from the chicken houses entering waters of the state", 2011)
-                     r"(?:complaint|allegation|concern)s?\s+(?:which|that)\s+(?:dealt|deals|concerned|concerns|"
-                     r"was\s+about|is\s+about|involved|involves|alleged|claimed))\b", re.I)
-# EPD staff going somewhere ("1:31 PM: I went to the stream at the crossing on Poplar Creek Road", 2023): the shared
-# rules read "went to the stream" as an entry; a part whose subject is EPD's staff with a verb of going is the
-# inspector's movement, never the waste's, and is set aside as a relayed part is
-STAFF_WENT = re.compile(r"^\W*(?:[\d:]+\s*(?:[AP]\.?M\.?)?\s*[-:]?\s*)?(?:(?:and|then|later|also)\s+)*"
-                        r"(?:I|we|EPD|staff|the\s+(?:inspector|investigator))\s+(?:then\s+|also\s+|later\s+)?"
-                        r"(?:went|go|goes|drove|drive|walked|walk|travel+ed|proceeded|returned|headed|visited|arrived|"
-                        r"followed|met)\b", re.I)
+# The relay rule and its words are the shared ones (ia_dnr_focomp_spills: RELAYED, SPEECH, relays, relayed_parts,
+# own_texts, water_reached_own): an Actions part that relays another person's account ("Contacted complainant; they
+# indicated that the neighboring property is dumping pig waste ... and allowing it to run into a nearby creek", 2024)
+# is the teller's account written down by EPD, never EPD's finding. Where the inspector went ("I went to the stream at
+# the crossing", 2023) and entries typed with every word capitalised ("Example Af Base Is Discharging Into This Creek",
+# 2008) are read by the shared water rules themselves.
+RELAYED = S.RELAYED
+relayed_parts = S.relayed_parts
+own_texts = S.own_texts
+title_case = S.title_text
 
 
 def clauses_of(words: str | None) -> list[str]:
@@ -481,86 +466,18 @@ def clauses_of(words: str | None) -> list[str]:
 
 
 def relayed(words: str | None) -> bool:
-    """Whether every clause of a yes's quoted words relays another person's account (RELAYED)."""
+    """Whether every clause of a yes's quoted words relays another person's account (the shared relays)."""
     cl = clauses_of(words)
-    return bool(cl) and all(RELAYED.search(c) for c in cl)
-
-
-# a part that opens with EPD's own subject or the time of its own visit begins EPD's account again ("The caller stated
-# that manure entered Mud Creek and we observed manure entering Bear Creek"); any other part after a relayed one in the
-# same sentence is still the teller's ("The caller stated that manure entered Mud Creek and runoff entered Bear Creek")
-OWN_SUBJECT = re.compile(r"^\W*(?:(?:and|but|then|so)\s+)*(?:(?:then|later|also|upon\s+\w+|during\s+(?:the|my|our)\s+"
-                         r"[\w-]+(?:\s+[\w-]+)?|at\s+the\s+(?:time|site)(?:\s+of\s+(?:the\s+)?[\w-]+)?),?\s+)?"
-                         r"(?:we|i|epd|staff|the\s+(?:inspector|investigator|division|department))\b", re.I)
-
-
-# a part that tells where the inspector went is set aside only when it names no waste ("We visited the farm where
-# manure was entering Example Creek" is EPD's own finding)
-WASTE_NAMED = re.compile(r"\b(?:manure|litter|slurry|effluent|lagoon|feces|fecal|waste\w*|sludge|runoff|run-off|"
-                         r"discharg\w*|spill\w*)\b", re.I)
-
-
-def relayed_parts(text: str) -> list[tuple[str, bool]]:
-    """[(part, relayed)] of a text by the shared sentence and part cutters: a part is relayed when it holds RELAYED, or
-    follows a relayed part of its sentence without opening on EPD's own subject (OWN_SUBJECT)."""
-    out = []
-    for c in S.clauses(text):
-        carried = False
-        for x in S.parts(c):
-            if not x.strip():
-                continue
-            if RELAYED.search(x):
-                carried = True
-            elif carried and OWN_SUBJECT.search(x):
-                carried = False
-            went = bool(STAFF_WENT.search(x)) and not WASTE_NAMED.search(x)
-            out.append((x, carried or went))
-    return out
-
-
-def own_texts(texts: list[str]) -> list[str]:
-    """The Actions texts with every relayed part (RELAYED) taken out, by the shared sentence and part cutters
-    (S.clauses, S.parts: "The complainant reported manure entering Mud Creek and we observed manure entering Bear
-    Creek" keeps "we observed manure entering Bear Creek"); each kept part is read as a sentence of its own."""
-    out = []
-    for t in texts:
-        kept = [x for x, r in relayed_parts(t) if not r]
-        if kept:
-            out.append(" ".join(c if re.search(r"[.;?!]$", c) else c + "." for c in kept))
-    return out
-
-
-def title_case(text: str | None) -> bool:
-    """Whether a text is typed with (nearly) every word capitalised: 5 words of letters or more, at least 85 per cent
-    of them beginning with a capital and fewer than 80 per cent of the letters in capitals (a text in capitals is the
-    shared rules' own case, read through their reading copy)."""
-    words = re.findall(r"\b[A-Za-z][A-Za-z'’]*\b", str(text or ""))
-    if len(words) < 5 or S.caps_text(text):
-        return False
-    return sum(w[0].isupper() for w in words) >= 0.85 * len(words)
+    return bool(cl) and all(S.relays(c) for c in cl)
 
 
 def water_answer(fields: dict) -> dict:
-    """{answer, words, waterbody_text, hedged_words, drain_words}: the shared clause rules on EPD's Actions texts only;
-    a yes that only relays another person's account is "not stated" (RELAYED)."""
+    """{answer, words, waterbody_text, hedged_words, drain_words}: the shared clause rules on EPD's own words in its
+    Actions texts (water_reached_own: a yes that only relays another person's account is "not stated")."""
     texts = action_texts(fields)
     if not texts:
         return {"answer": "not stated", "words": None, "waterbody_text": None, "drain_words": None}
-    if any(title_case(t) for t in texts):
-        # an older entry typed with every word capitalised ("Dobbins Af Base Is Discharging Into This Creek", 2008):
-        # the shared rules read "This Creek" as a water's name, so the rules are not applied to the record's entries
-        return {"answer": "not stated", "words": None, "waterbody_text": None, "drain_words": None,
-                "hedged_words": None, "title_case": True}
-    w = S.water_reached([], texts)
-    if any(r for t in texts for _, r in relayed_parts(t)):
-        own = S.water_reached([], own_texts(texts))
-        if own["answer"] == "yes":
-            w = own
-        elif w["answer"] == "yes":
-            names = [n for x in (w, own) for n in (x.get("waterbody_text") or "").split("; ") if n]
-            said = [x for x in (w.get("words"), own.get("hedged_words")) if x]
-            w = {"answer": "not stated", "words": None, "waterbody_text": "; ".join(dict.fromkeys(names)) or None,
-                 "hedged_words": ". ".join(dict.fromkeys(said)) or None, "relayed": True}
+    w = S.water_reached_own([], texts)
     norm = [S.normalise_caps(t) for t in texts]
     sentences = [(a, b) for n, o in zip(norm, texts) for a, b in zip(S.clauses(n), S.clauses(o))]
     drain = S._restore(S.drain_entered(norm), sentences) if w["answer"] != "no" else None
@@ -631,12 +548,9 @@ def make_record(cid: str, saved: dict, at: str) -> dict | None:
         raw["_no_water_reason"] = f'{_entry_label(entry)} says: "{w["words"]}"'
     if w.get("hedged_words"):
         raw["_water_words"] = w["hedged_words"]
-    if w.get("title_case"):
-        raw["water_note"] = ("EPD's Actions entries are typed with every word capitalised, a form the clause rules do "
-                             "not read: not stated")
     if w.get("relayed"):
         raw["water_relayed"] = ("EPD's Actions entries say the waste reached a water only where they relay another "
-                                "person's account or tell where the inspector went: not stated")
+                                "person's account: not stated")
     if f.get("kept_fields"):
         raw["kept_from_an_earlier_read"] = f["kept_fields"]
     if saved.get("gone_at"):

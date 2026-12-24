@@ -380,10 +380,11 @@ def test_actions_that_found_nothing_without_a_plain_denial_are_not_stated(text):
 @pytest.mark.parametrize("text, name", [
     ("Contacted complainant; they indicated that the neighboring property is allowing pig waste to run into a nearby "
      "creek.", None),
-    ("The complainant stated that manure entered Example Creek.", "Example Creek"),
-    ("Spoke with the county officer. He reported that manure entered Example Creek.", "Example Creek"),
+    ("The complainant stated that manure entered Example Creek.", None),
+    ("Spoke with the county officer. He reported that manure entered Example Creek.", None),
 ])
-def test_an_entry_epd_only_relays_is_not_stated_and_keeps_its_water_as_maybe_reached(text, name):
+def test_an_entry_epd_only_relays_is_not_stated_and_names_no_water(text, name):
+    # the relayed words stay in raw; a water comes only from EPD's own parts
     r = with_actions(text)
     assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
     assert r["raw"]["water_relayed"] and r["raw"]["_water_words"] and r["waterbody_text"] == name
@@ -398,21 +399,20 @@ def test_a_relayed_water_beside_epds_own_finding_is_never_named_as_reached():
     r = with_actions("The complainant reported manure entering Mud Creek and we observed manure entering Bear Creek.")
     assert r["farm"]["water_reached"] == "yes" and r["waterbody_text"] == "Bear Creek"
     r = with_actions("The complainant reported manure entering Mud Creek.")
-    assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] == "Mud Creek"
+    assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None
 
 
 @pytest.mark.parametrize("texts, answer, name", [
-    (["The caller reports manure entering Mud Creek."], "not stated", "Mud Creek"),
-    (["The caller is reporting manure entering Mud Creek."], "not stated", "Mud Creek"),
-    (["The caller states that manure entered Mud Creek."], "not stated", "Mud Creek"),
-    (["The caller stated that manure entered Mud Creek and runoff entered Bear Creek."], "not stated",
-     "Mud Creek; Bear Creek"),
+    (["The caller reports manure entering Mud Creek."], "not stated", None),
+    (["The caller is reporting manure entering Mud Creek."], "not stated", None),
+    (["The caller states that manure entered Mud Creek."], "not stated", None),
+    (["The caller stated that manure entered Mud Creek and runoff entered Bear Creek."], "not stated", None),
     (["The caller stated that manure entered Mud Creek and we observed manure entering Bear Creek."], "yes",
      "Bear Creek"),
     (["The caller reported no manure entered Mud Creek.", "We observed manure entering Mud Creek."], "yes",
      "Mud Creek"),
     (["The caller reported manure entering Mud Creek.", "Manure may have entered Bear Creek."], "not stated",
-     "Mud Creek; Bear Creek"),
+     "Bear Creek"),                                          # EPD's own hedged words name their water
 ])
 def test_a_relayed_account_carries_across_its_sentence_and_never_names_a_water_as_epds(texts, answer, name):
     r = with_actions(*texts)
@@ -433,7 +433,7 @@ def test_a_noun_that_names_the_case_relays_nothing(text):
 def test_where_the_inspector_went_is_never_the_waste_entering_a_water():
     r = rec("102240")           # 2023: "1:31 PM: I went to the stream at the crossing on Poplar Creek Road"
     assert r["farm"]["water_reached"] == "not stated" and r["farm"]["record_kind"] == "complaint"
-    assert r["raw"]["water_relayed"]
+    assert "water_relayed" not in r["raw"]      # the shared water rules set the inspector's going aside
     for text in ("We then drove to the creek behind the barn.", "2:10 PM - I walked to the pond below the lagoon."):
         assert with_actions(text)["farm"]["water_reached"] == "not stated"
     r = with_actions("We visited the farm where manure was entering Example Creek.")
@@ -451,19 +451,22 @@ def test_the_complaints_content_described_by_epd_is_not_its_finding():
     assert r["farm"]["water_reached"] == "yes" and r["farm"]["record_kind"] == "agency_record"
 
 
-def test_an_entry_typed_with_every_word_capitalised_is_not_read_for_the_water():
-    text = ("Dobbins Af Base Is Discharging Into This Creek From South Outfall. There Are Many Sources Discharging Into "
+def test_an_entry_typed_with_every_word_capitalised_is_read_through_its_reading_copy():
+    text = ("Example Af Base Is Discharging Into This Creek From South Outfall. There Are Many Sources Discharging Into "
             "This Creek.")
     assert G.title_case(text) and not G.title_case("Manure entered Example Creek near the barn on Example Road today.")
-    short = "Dobbins Af Base Is Discharging Into This Creek."
-    assert G.title_case(short) and with_actions(short)["farm"]["water_reached"] == "not stated"
     assert not G.title_case("NOV Issued") and not G.title_case("Manure entered Example Creek.")
     assert not G.title_case("MANURE ENTERED EXAMPLE CREEK FROM THE LAGOON AT THE DAIRY ON EXAMPLE ROAD TODAY")
-    r = with_actions(text)
-    assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None and r["raw"]["water_note"]
+    r = with_actions(text)                  # "This Creek" is no water's name
+    assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None and "water_note" not in r["raw"]
+    r = with_actions("There Was A 3 Inch Rain The Night Before And It Was Clear Waste Was Entering Example Creek. "
+                     "Pictures Were Taken.")
+    assert r["farm"]["water_reached"] == "yes" and r["waterbody_text"] == "Example Creek"
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["farm"]["water_reached_words"].startswith("There Was A 3 Inch Rain")       # quoted as written
     r = with_actions("No manure reached Example Creek.", "Staff Visited The Site And Found Nothing Of Note On The Day "
                      "Of The Visit To The Farm.")
-    assert r["farm"]["water_reached"] == "not stated"       # never a no beside an entry the rules cannot read
+    assert r["farm"]["water_reached"] == "no"
 
 
 def test_an_administratively_closed_complaint_is_closed():
@@ -486,7 +489,7 @@ def test_a_relayed_entry_beside_epds_own_finding_stays_a_yes():
 
 def test_a_relayed_clause_never_makes_a_no():
     r = with_actions("The complainant stated that no manure entered Example Creek.")
-    assert r["farm"]["water_reached"] == "no"     # the shared rules' plain denial; the relay rule changes only a yes
+    assert r["farm"]["water_reached"] == "not stated"     # a denial comes from EPD's own parts only
     assert G.relayed("The complainant stated that no manure entered Example Creek") is True
 
 
@@ -494,8 +497,13 @@ def test_the_real_relayed_and_found_pages_read_as_the_rules_give():
     r = rec("107957")
     assert r["farm"]["water_reached"] == "not stated" and r["raw"]["water_relayed"]
     assert r["farm"]["animal"] == "swine" and r["farm"]["animal_basis"] == 'EPD\'s Actions entries: "pig waste"'
-    for cid in ("104888", "102279"):
-        assert rec(cid)["farm"]["record_kind"] == "complaint", cid
+    assert rec("102279")["farm"]["record_kind"] == "complaint"
+    # EPD's own finding of swine manure "eventually flowing into the complainant's pond": EPD's record; a private pond
+    # has no name, so the record names no water
+    r = rec("104888")
+    assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "yes"
+    assert "flowing into the complainant's pond" in r["farm"]["water_reached_words"]
+    assert r["waterbody_text"] is None
 
 
 def test_a_drain_entered_in_epds_actions_is_quoted_and_never_beside_a_no():
@@ -1093,3 +1101,16 @@ def test_the_fixtures_carry_no_real_contact():
         if p.name.startswith("list-"):
             assert 'value="DUMMY-FORM-TOKEN"' in t, p.name
         assert not re.search(r"CfDJ8\w{20,}|\.AspNetCore\.|Set-Cookie", t), p.name
+
+
+def test_what_a_complaint_was_about_is_never_epds_finding():
+    r = with_actions("I met with Mr. Example at his property to investigate the complaint of a CAFO operation that had "
+                     "flooded from all of the recent rain and washed the hog feces off his property and in to the "
+                     "nearby creek. The hog pen was no longer flooded at the time of my visit.")
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    r = with_actions("There had been a report of a suspect discharge into Example Creek originating from the dairy. The "
+                     "discharge was determined to be returning creek water and not a concern.")
+    assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None
+    r = with_actions("We investigated the complaint about manure in Example Creek and observed manure entering Example "
+                     "Creek from the barn lot.")
+    assert r["farm"]["record_kind"] == "agency_record" and r["waterbody_text"] == "Example Creek"

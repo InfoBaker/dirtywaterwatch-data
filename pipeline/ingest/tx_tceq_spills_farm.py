@@ -58,20 +58,35 @@ Which incidents are farm waste (farm_class: fixed words, never a model)
 
 Records (one per Incident Tracking Number, incid_track_num; event id tx-tceq-spills-farm:<number>; event_type
 farm_release, status "unknown", no end)
-  - farm.record_kind "agency_record": the row is TCEQ's own incident record with its tracking number, whoever called.
-  - Water reached (farm.water_reached), never by a model: "yes" where Receiving Water Body (rcv_wtr_body_txt, TCEQ's
-    own field, "Waters of the state impacted or potentially impacted by the spill incident") names a water, the field
-    quoted in water_reached_words ("Receiving Water Body: Cottonwood Creek"); a value names a water when it holds a
-    water's word and no negation (WATER_FIELD), so "NA", "None", blanks, "No water impacted", "GROUND" and "Storm
-    Drain" name none.
-    Otherwise the shared clause rules (ingest/ia_dnr_focomp_spills.py water_reached) read TCEQ's own Incident Comment
-    and Incident Action Taken (comments, action) only, never the caller's account in description; with no words that
-    settle it, "not stated". The drain words likewise (drain_entered). Media (media_name) is TCEQ's "organizational unit
-    divided between Air, Waste, and Water", not the medium: it stays in raw as written and decides nothing.
-  - waterbody_text: Receiving Water Body (rcv_wtr_body_txt, "Waters of the state impacted or potentially impacted by
-    the spill incident") as written, the first of the incident's rows that names a water; a value of no water ("NA",
-    "N/A", "None", "none`", "Unknown", blank: the Michigan reader's NO_WATER_NAME) is nothing; with none written, the
-    waters the shared rules name in a yes.
+  - farm.record_kind by who speaks in the row (the shared who_speaks, ingest/ia_dnr_focomp_spills.py; raw.
+    record_kind_basis quotes the words that decided): "agency_record" where TCEQ's own words (Incident Comment and
+    Incident Action Taken, the parts that relay another's account taken out, and the description's sentences with
+    TCEQ's staff as the subject) record what its staff saw, measured or confirmed ("There was an estimated 2000 gallons of the manure entered into Cottonwood Creek", "The investigators
+    documented slurry application to the field"), or where the row says the responsible party reported its own spill;
+    "complaint" where the row gives another person's account (a complaint, a complainant, a private citizen, a
+    neighbour, an anonymous caller: "Complaint about neighbor with pot belly pigs ...", "Ann Example, a private
+    citizen, called with an initial notification of a spill", "This complaint has been referred to the TCEQ Region 13
+    Waste Section"; a finding another agency reported, "the Texas Railroad Commission investigated and reported that
+    they believed the discharge to be manure", is that agency's belief written in the caller's account, no finding of
+    TCEQ's); where the row does not say who reported it, "agency_record", TCEQ's incident record with its tracking
+    number.
+  - Water reached (farm.water_reached), never by a model: for an agency record, "yes" where Receiving Water Body
+    (rcv_wtr_body_txt, TCEQ's own field, "Waters of the state impacted or potentially impacted by the spill incident")
+    names a water, the field quoted in water_reached_words ("Receiving Water Body: Cottonwood Creek"); a value names a
+    water when it holds a water's word and no negation (WATER_FIELD), so "NA", "None", blanks, "No water impacted",
+    "GROUND" and "Storm Drain" name none. For a complaint, and for a row that holds another person's account
+    whatever its kind, the field is filled on that account: it stays in raw (receiving_water_as_written,
+    raw.receiving_water_note) and decides nothing.
+    Otherwise the shared clause rules (ingest/ia_dnr_focomp_spills.py water_reached_own) read TCEQ's own Incident
+    Comment and Incident Action Taken (comments, action) only, the parts that relay another's account ("Mr. Example
+    indicated that ...") taken out, and the sentences of the description in which TCEQ's staff speak ("Investigators
+    responded to a complaint and noted manure entering ..."), never the caller's account; with no words that settle it, "not
+    stated". The drain words likewise (drain_entered). Media (media_name) is TCEQ's "organizational unit divided
+    between Air, Waste, and Water", not the medium: it stays in raw as written and decides nothing.
+  - waterbody_text, for an agency record: Receiving Water Body (rcv_wtr_body_txt, "Waters of the state impacted or
+    potentially impacted by the spill incident") as written, the first of the incident's rows that names a water; a
+    value of no water ("NA", "N/A", "None", "none`", "Unknown", blank: the Michigan reader's NO_WATER_NAME) is nothing;
+    with none written, the waters the shared rules name in a yes. A complaint names no water.
   - Point: Latitude and Longitude (lat_dec_coord_num, long_dec_coord_num, "Latitude coordinates, as provided") as
     given, when both are numbers inside Texas's box (TX_BOX); else none, and raw.point_basis says why. A point in the
     narrative text is not read. raw.point_basis: TCEQ does not say whether the point is the spill's or the site's.
@@ -178,6 +193,15 @@ POINT_BASIS = ("Latitude and Longitude as TCEQ gives them (\"Latitude coordinate
                "whether the point is the spill's or the site's")
 RECORD_NOTE = ("TCEQ's emergency response record of a spill reported to it, by the responsible party, an official or "
                "the public, with TCEQ's own comment and action.")
+# record_kind by who speaks in the row (the shared who_speaks): TCEQ's staff, the responsible party, or another person
+KIND_BASIS = {
+    "agency": "TCEQ's own words record what its staff saw, measured or confirmed: \"{words}\"",
+    "party": "the responsible party's own report of its spill, as the row says: \"{words}\"",
+    "other": "another person's account, with no finding of TCEQ's in the row: \"{words}\"",
+    None: "TCEQ's incident record with its tracking number; the row does not say who reported the spill",
+}
+RECEIVING_ON_ACCOUNT = ("TCEQ's Receiving Water Body is filled on another person's account; the record names the "
+                        "water only from TCEQ's own finding")
 
 # ---------------------------------------------------------------- which incidents are farm waste
 # "slurry" and "litter" stand for livestock waste only beside an animal word or manure (the 25 characters before them)
@@ -379,15 +403,43 @@ def point_of(rows: list[dict]) -> tuple[float | None, float | None, str | None]:
     return None, None, "the table gives no point for this incident"
 
 
-def water_answer(rows: list[dict]) -> dict:
+def tceq_texts(rows: list[dict]) -> list[str]:
+    """TCEQ's own texts: Incident Comment and Incident Action Taken (comments, action)."""
+    return list(dict.fromkeys(t for r in rows for t in (C.clean(r.get("comments")), C.clean(r.get("action"))) if t))
+
+
+def caller_texts(rows: list[dict]) -> list[str]:
+    """The account as it came in: Incident Description (description)."""
+    return list(dict.fromkeys(t for t in (C.clean(r.get("description")) for r in rows) if t))
+
+
+AGENCY = ("TCEQ",)
+
+
+def staff_texts(rows: list[dict]) -> list[str]:
+    """TCEQ's own texts, then the sentences of the description in which TCEQ's staff speak ("Investigators responded to
+    a complaint and noted manure entering Bear Creek")."""
+    found = [c for t in caller_texts(rows) for c in S.clauses(t) if S.staff_finding([c], AGENCY)]
+    return tceq_texts(rows) + found
+
+
+def another_account(rows: list[dict]) -> bool:
+    """Whether the row holds another person's account (the shared OTHER_ACCOUNT words in the description or TCEQ's
+    texts)."""
+    return any(S.OTHER_ACCOUNT.search(t) for t in caller_texts(rows) + tceq_texts(rows))
+
+
+def water_answer(rows: list[dict], field: bool = True) -> dict:
     """{answer, words, waterbody_text, hedged_words, drain_words}: a Receiving Water Body that names a water is yes,
-    quoted; else the shared rules on TCEQ's comments and action only (module docstring)."""
-    texts = list(dict.fromkeys(t for r in rows for t in (C.clean(r.get("comments")), C.clean(r.get("action"))) if t))
-    w = S.water_reached([], texts)
+    quoted (only with field: the agency's record with no other person's account in the row); else the shared rules on
+    TCEQ's own words (its comments and action, and its staff's sentences of the description), the parts that relay
+    another's account taken out (water_reached_own; module docstring)."""
+    texts = staff_texts(rows)
+    w = S.water_reached_own([], texts)
     norm = [S.normalise_caps(t) for t in texts]
     pairs = [(a, b) for n, o in zip(norm, texts) for a, b in zip(S.clauses(n), S.clauses(o))]
     drain = S._restore(S.drain_entered(norm), pairs)
-    named, _ = water_written(rows)
+    named = water_written(rows)[0] if field else None
     if w["answer"] == "no" and not named:
         drain = None                    # a no is final: no drain words beside it
     if named:
@@ -452,15 +504,23 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, dict]:
     start, received = start_day(rows), received_day(rows)
     started_at, sp = moment(C.firsts(rows, "start_dt"))
     reported_at, rp = moment(C.firsts(rows, "rcvd_dt"))
-    w = water_answer(rows)
+    case, case_words = S.who_speaks(tceq_texts(rows), caller_texts(rows), AGENCY)
+    kind = "complaint" if case == "other" else "agency_record"
+    # the receiving water field counts only for TCEQ's record of a row that holds no other person's account
+    field = kind == "agency_record" and not another_account(rows)
+    w = water_answer(rows, field=field)
     water, written = water_written(rows)
+    if kind == "complaint":
+        water = None                    # a receiving water written on another's account names no water of the record
+    elif not field:
+        water = None
     q = quantity(rows, cls["lines"])
     entity = C.firsts(rows, "reg_ent_name")
     facility = None if not entity or GENERIC_ENTITY.match(entity) else entity
     texts = [t for t in (C.firsts(rows, "description"), C.firsts(rows, "comments"), C.firsts(rows, "action")) if t]
     animal, basis = S.animal_of("; ".join(cls["lines"]) or None, None, facility, texts)
     lat, lon, pnote = point_of(rows)
-    farm = {"record_kind": "agency_record", "animal": animal, "water_reached": w["answer"]}
+    farm = {"record_kind": kind, "animal": animal, "water_reached": w["answer"]}
     if cls["lines"]:
         farm["material_as_written"] = "; ".join(cls["lines"])
     if basis:
@@ -485,6 +545,9 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, dict]:
            "point_basis": POINT_BASIS if lat is not None else pnote, "record_note": RECORD_NOTE,
            "rows": c.get("rows") or [], "started_precision": sp, "reported_precision": rp,
            "first_seen_at": c.get("first_seen_at"), "_last_seen_in_source": c.get("last_seen_at")}
+    raw["record_kind_basis"] = KIND_BASIS[case].format(words=case_words)
+    if not field and written:
+        raw["receiving_water_note"] = RECEIVING_ON_ACCOUNT
     if county:
         raw["county"] = county
     if start:
@@ -499,7 +562,7 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, dict]:
         raw["no_longer_listed_since"] = c["gone_at"][:10]
         raw["last_seen_in_source"] = (c.get("last_seen_at") or "")[:10] or None
     rec = event(source_id=SOURCE_ID, source_record_id=key, event_type="farm_release", status="unknown",
-                waterbody_text=water or w.get("waterbody_text"), lat=lat, lon=lon,
+                waterbody_text=None if kind == "complaint" else (water or w.get("waterbody_text")), lat=lat, lon=lon,
                 coord_source="source" if lat is not None else None, started_at=started_at, ended_at=None,
                 time_precision=sp or rp, reported_at=reported_at,
                 published_at=None, source_updated_at=None, fetched_at=c.get("last_seen_at") or at,

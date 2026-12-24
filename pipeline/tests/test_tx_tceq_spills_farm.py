@@ -77,7 +77,7 @@ def test_the_fixture_reads_whole_with_its_left_out_incidents_counted(recs):
     assert ids["carcasses"] == ["15692", "21652", "55674", "410284", "466102"]
     for r in out.values():
         assert r["event_type"] == "farm_release" and r["status"] == "unknown" and r["ended_at"] is None
-        assert r["farm"]["record_kind"] == "agency_record" and r["time_precision"] == "day"
+        assert r["time_precision"] == "day"
 
 
 def test_the_one_release_since_2023_is_tceqs_record_of_the_cottonwood_creek_spill(recs):
@@ -101,10 +101,74 @@ def test_the_one_release_since_2023_is_tceqs_record_of_the_cottonwood_creek_spil
 def test_the_seven_records_water_answers(recs):
     out, _, _, _ = recs
     got = {k: (r["farm"]["water_reached"], r["waterbody_text"]) for k, r in out.items()}
-    assert got == {"404191": ("yes", "Cottonwood Creek"), "274410": ("yes", "Addicks Reservoir"),
+    assert got == {"404191": ("yes", "Cottonwood Creek"), "274410": ("not stated", None),
                    "259323": ("not stated", None), "257404": ("yes", "Red Gulley Creek"),
                    "125360": ("yes", "Un-named tributary to the North Bosque River in the Brazos River Basin"),
-                   "99816": ("not stated", None), "26235": ("yes", "Guadalupe River Above Canyon Lake")}
+                   "99816": ("not stated", None), "26235": ("not stated", None)}
+
+
+def test_the_seven_records_kinds_by_who_speaks(recs):
+    # TCEQ's investigators' own findings are its record; a complaint, a private citizen's call and a complaint passed
+    # on are complaints; a call whose row does not say who called keeps the incident record
+    out, _, _, _ = recs
+    got = {k: r["farm"]["record_kind"] for k, r in out.items()}
+    assert got == {"404191": "agency_record", "125360": "agency_record", "257404": "agency_record",
+                   "259323": "complaint", "26235": "complaint", "274410": "complaint", "99816": "complaint"}
+    assert out["404191"]["raw"]["record_kind_basis"].startswith("TCEQ's own words record what its staff saw")
+    assert "2000 gallons of the manure entered into Cottonwood Creek" in out["404191"]["raw"]["record_kind_basis"]
+    assert out["257404"]["raw"]["record_kind_basis"] == T.KIND_BASIS[None]
+    assert out["274410"]["raw"]["record_kind_basis"].startswith("another person's account")
+
+
+def test_a_receiving_water_on_a_callers_account_makes_no_yes(recs):
+    out, _, _, _ = recs
+    for k in ("26235", "274410"):
+        r = out[k]
+        assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+        assert r["waterbody_text"] is None and r["raw"]["receiving_water_as_written"]
+        assert r["raw"]["receiving_water_note"] == T.RECEIVING_ON_ACCOUNT
+        assert "water_reached_words" not in r["farm"]
+
+
+@pytest.mark.parametrize("description,comments,action,kind,water", [
+    # 1. TCEQ's staff saw it: the agency's record; the row holds a private citizen's call, so the receiving water is
+    # that call's, and the investigator saw the discharge reach a ditch only
+    ("Ann Example, a private citizen, called about manure in a creek.",
+     "The investigator observed manure discharging from the lagoon into the ditch.", None, "agency_record",
+     "not stated"),
+    ("Ann Example, a private citizen, called about manure in a creek.",
+     "The investigator observed manure discharging from the lagoon into Example Creek.", None, "agency_record", "yes"),
+    # an investigator's own finding in the description is TCEQ's
+    ("Investigators responded to a complaint and noted manure entering Example Creek.", None, None, "agency_record",
+     "yes"),
+    # another agency's finding is no finding of TCEQ's; a passive done by a neighbour and a complainant's words
+    ("Caller reports manure in creek.", "TPWD observed dead fish and a discharge in Example Creek.", None,
+     "agency_record", "yes"),
+    ("A neighbor called.", "Manure was observed flowing into Example Creek by the neighbor.", None, "complaint",
+     "not stated"),
+    ("Complainant: manure was observed discharging into the creek.", None, None, "complaint", "not stated"),
+    # the party must be the one who reports
+    ("The responsible party was contacted about a spill of manure.", None, None, "agency_record", "yes"),
+    # 2. the responsible party reports its own spill: the agency's record
+    ("The responsible party called to report a spill of manure at the dairy.", None,
+     "The Emergency Response oversight has been completed.", "agency_record", "yes"),
+    ("The owner of the dairy called to report their own spill of manure.", None, None, "agency_record", "yes"),
+    # 3. anyone else's account: a complaint, the receiving water decides nothing
+    ("Complaint about neighbor with pigs that has pig manure entering stream when it rains.", None,
+     "Referred to the Region Water Section to be handled as a complaint.", "complaint", "not stated"),
+    ("Ann Example, a private citizen, called with an initial notification of a spill.", None,
+     "The Emergency Response oversight has been completed.", "complaint", "not stated"),
+    # the row does not say who called: the incident record stays
+    ("Ms. Ann Example called with an initial notification of a spill of manure.", None,
+     "The incident information has been referred to the Water Section.", "agency_record", "yes"),
+    # a staff finding that finds nothing is no finding
+    ("A neighbor called about manure.", "The investigator did not observe any discharge.", None, "complaint",
+     "not stated"),
+])
+def test_who_speaks_decides_the_kind(description, comments, action, kind, water):
+    r = one(row(description=description, comments=comments, action=action, rcv_wtr_body_txt="Example Creek"))
+    assert (r["farm"]["record_kind"], r["farm"]["water_reached"]) == (kind, water)
+    assert r["waterbody_text"] == ("Example Creek" if water == "yes" else None)
 
 
 def test_a_point_as_given_and_the_operation_as_written(recs):

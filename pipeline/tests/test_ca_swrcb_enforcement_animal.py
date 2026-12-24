@@ -230,11 +230,16 @@ def test_water_reached_by_the_shared_rules_and_the_water_named_where_the_waste_w
     recs, _ = first
     assert recs["436928"]["farm"]["water_reached"] == "yes" and recs["436928"]["waterbody_text"] == "Black Rascal Creek"
     assert recs["253936"]["farm"]["water_reached"] == "yes" and recs["253936"]["waterbody_text"] == "White River"
-    assert recs["229915"]["farm"]["water_reached"] == "not stated"
+    # the Board's notice of violation: "Discharge of manure wastewater to surface waters." (the shared rules read the
+    # noun "discharge"); a water with no name
+    assert recs["229915"]["farm"]["water_reached"] == "yes" and recs["229915"]["waterbody_text"] is None
     assert recs["245014"]["waterbody_text"] == "Tule River"               # "into south branch of Tule River"
     assert recs["417236"]["waterbody_text"] == "Black Rascal Creek"
     assert recs["381299"]["waterbody_text"] is None                       # "to groundwater of the Mojave River"
-    assert "reached_water" not in recs["229915"]["raw"] and recs["436928"]["raw"]["reached_water"] is True
+    assert recs["229915"]["raw"]["reached_water"] is True and recs["436928"]["raw"]["reached_water"] is True
+    # a rule's words and a drain's course are no release reaching a water
+    assert recs["430090"]["farm"]["water_reached"] == "not stated"
+    assert recs["391954"]["farm"]["water_reached"] == "not stated"
     assert all(r["farm"]["water_reached"] != "no" for r in recs.values())
 
 

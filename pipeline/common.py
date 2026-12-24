@@ -597,7 +597,7 @@ OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source 
 # the farm block: its keys, and the values its closed keys take
 #   record_kind          agency_record (an agency's spill record, a permittee's report the agency logged, an agency
 #                        finding) or complaint (a hotline call, a citizen complaint, an allegation not yet confirmed);
-#                        set from the source's own field, never guessed from text
+#                        set from the source's own field or the source's own words by fixed rules, never by a model
 #   animal               cattle, swine, poultry, horses, mixed or "not stated", read from the material or facility words
 #   water_reached        the source's own answer: yes, no or "not stated"
 #   fish_kill            true or false when the source says, else absent
