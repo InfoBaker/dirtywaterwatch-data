@@ -779,7 +779,7 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
     rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 36
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 37
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 

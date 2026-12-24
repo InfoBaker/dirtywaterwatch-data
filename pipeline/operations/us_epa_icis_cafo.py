@@ -1,4 +1,4 @@
-"""EPA's ICIS-NPDES permit file, the permits with the CAFO component -> data/build/operations/us-epa-icis-cafo.json.
+"""EPA's ICIS-NPDES permit file, the farm permit set -> data/build/operations/us-epa-icis-cafo.json.
 
 Source (registry us-epa-icis-cafo; public, no sign-in, no key; U.S. government data)
   ZIP_URL, the ICIS-NPDES national download of EPA's Enforcement and Compliance History Online (ECHO). Field meanings
@@ -9,21 +9,32 @@ Source (registry us-epa-icis-cafo; public, no sign-in, no key; U.S. government d
   it). The file is national: one read gives every state, the District of Columbia and Puerto Rico, and each record
   carries its own state.
 
-A run reads three members of the archive by HTTP range requests, never the whole archive:
+The farm permit set (operations.farm_permits, shared with every reader of the file, so that this list and the records
+read from EPA's other members cover the same permits): the permits with the CAFO component, the coverages under a
+general permit for feeding operations, and the permits with a livestock industry code that its rules keep; of these,
+the NPDES permits are the operations (the rules, their order and their counts are in that module's docstring).
+
+A run reads five members of the archive by HTTP range requests, never the whole archive:
   1. the archive's last TAIL_BYTES (a suffix range): the size, Last-Modified and ETag from the answer's headers, and the
      archive's directory (one more range when the directory begins before the tail). Last-Modified is the change
      probe: an unchanged archive is not read again (operations.base).
-  2. NPDES_PERM_COMPONENTS.csv: the permit numbers with COMPONENT_TYPE_CODE CAF (COMPONENT_TYPE_DESC "CAFO"); the
-     number of distinct such permit numbers is the count the read is checked against.
-  3. ICIS_PERMITS.csv: those permits' rows, one per permit version.
-  4. ICIS_FACILITIES.csv: those permits' facility rows.
+  2. NPDES_SICS.csv and NPDES_NAICS.csv, each twice (farm_permits.read_codes): the rows of the livestock, hatchery
+     and aquatic codes the farm permit set names, each with its primary flag; then the primary rows of any other code
+     of the numbers found.
+  3. NPDES_PERM_COMPONENTS.csv: every row of COMPONENT_TYPE_CODE CAF (COMPONENT_TYPE_DESC "CAFO"), and the stormwater
+     rows (SWC, SWI) of the livestock-coded numbers.
+  4. ICIS_PERMITS.csv: the rows the set needs (farm_permits.Selection.keep_permit), one per permit version: the
+     candidates', the coverages' under a master general permit that may be for feeding operations, every master's.
+  5. ICIS_FACILITIES.csv: the facility rows of the set's candidates.
   Each member is read in ranges of at most CHUNK_BYTES, streamed through the inflater and the CSV reader row by row
-  (only the CAFO rows are kept in memory), with If-Match (the archive's ETag) or If-Unmodified-Since (its
+  (only the rows named above are kept in memory), with If-Match (the archive's ETag) or If-Unmodified-Since (its
   Last-Modified), so an archive that changes during the read fails it; every member's CRC-32 and size are checked
   against the directory. Every request goes through the pipeline's shared transport (common.http_get), counted against
   the source's request budget. A request or an answer that fails on the network has the kind operations.base's fetch
   gives it (network_kind: no_connection, timeout, connection_cut or request); an HTTP 500, 502, 503 or 504 is
-  server_error. Measured 2026-12-22: 7 requests, about 180 MB, 299 seconds, under 140 MB of memory.
+  server_error. Measured 2026-12-22, with three members: 7 requests, about 180 MB, 299 seconds, under 140 MB of
+  memory; the two code members, read twice, add four ranges and about 10.7 MB (3,731,956 and 1,611,554 bytes packed
+  on the archive of Dec. 20, 2026); the set built from the real members in one process peaked at 128 MB.
   A range asked once more: after a failure of one of operations.base's RETRY_KINDS (no connection, a timeout, a
   connection cut, server_error), the range is asked once more, RETRY_PAUSE_S later, as fetch asks an address: once
   for one range in a run, the second request taken from the request budget (with none left, the first failure is the
@@ -33,11 +44,14 @@ A run reads three members of the archive by HTTP range requests, never the whole
   fails the read), so no byte reaches the inflater twice; the rest is asked only with If-Match (a strong ETag) or
   If-Unmodified-Since, so bytes of two versions of the archive are never joined (with neither, the cut is the read's
   failure). Never after a 403, 404, 412 or 429, a bot check, an answer
-  longer or shorter than its range that no network error cut, or a failure of content. A whole read's 7 ranges, each
-  asked once more, are 14 requests, within MAX_REQUESTS (30).
+  longer or shorter than its range that no network error cut, or a failure of content. A whole read's 11 ranges,
+  each asked once more, are 22 requests, within MAX_REQUESTS (30).
 
-The count check: every distinct CAF permit number of the components file is accounted for, as an operation, a row
-left out by reason (dropped), or a key withheld; a CAF permit with no current permit row fails the read.
+The count check: every CAF number of the components file and every livestock-coded number of the code files is
+decided by the farm permit set (farm_permits.Selection.decide, which also decides the coverages under a general permit
+for feeding operations), and every number decided is accounted for, as an operation, a number left out by the set's
+verdict or by reason (dropped), or a key withheld; the numbers decided are the count the read states, and the CAF and
+coded numbers the rows it read. A CAF permit with no current permit row fails the read.
 
 Record (operations/schema.py), one per permit number
   source_key  NPDES_ID (EXTERNAL_PERMIT_NMBR), the permit's number (KEY: two letters and seven letters or digits).
@@ -78,8 +92,10 @@ Record (operations/schema.py), one per permit number
               out, counted. Only an NPDES permit type is read as an operation (FEDERAL: NPD "NPDES Individual
               Permit", GPC "General Permit Covered Facility"); a row of any other type of TYPE (SIN "Individual State
               Issued Permit (Non-NPDES)", IIU "Individual IU Permit (Non-NPDES)", APR "Associated Permit Record",
-              UFT "Unpermitted Facility") is left out, counted by EPA's words for its type. A code outside TYPE
-              stops the read.
+              UFT "Unpermitted Facility") is left out, counted by EPA's words for its type, and so is a coverage
+              under an SNN master, which is coverage under state law (farm_permits.permit_class; New York's 673
+              coverages under its "ECL CAFO" permit on the archive of Dec. 20, 2026). A code outside TYPE stops the
+              read.
   dates       the current version's dates under EPA's element names in words (DATES), written YYYY-MM-DD from the
               file's MM/DD/YYYY; a date in another form is kept as written and counted.
   receiving water  the current version's STATE_WATER_BODY_NAME ("The state's name for the water body into which the
@@ -109,10 +125,12 @@ Contact text: every text cell the record uses that reads as a telephone number o
 (operations.schema.reads_as_contact) is left blank and counted (operations.base.blank_contact_cells).
 
 Fields not kept, and why
-  The download's contact, inspection, violation and enforcement members are never read. Of the three read:
+  The download's contact, inspection, violation and enforcement members are never read. The two code members and the
+  components decide the farm permit set and reach no record; FACILITY_TYPE_INDICATOR is read for the set's sewage
+  plant rule alone. Of the permit and facility members:
   ICIS_FACILITY_INTEREST_ID (a system id), FACILITY_TYPE_CODE (the ownership type), SUPPLEMENTAL_ADDRESS_TEXT ("the
   name of the supplemental location": a free name), ZIP, IMPAIRED_WATERS (an ATTAINS class of the receiving water);
-  ACTIVITY_ID, FACILITY_TYPE_INDICATOR, MAJOR_MINOR_STATUS_FLAG, the flow numbers, STATE_WATER_BODY (a code),
+  ACTIVITY_ID, MAJOR_MINOR_STATUS_FLAG, the flow numbers, STATE_WATER_BODY (a code),
   AGENCY_TYPE_CODE, ISSUING_AGENCY, the compliance, DMR, RNC, TMDL, eDMR and pretreatment flags, RAD_WBD_HUC12S; the
   earlier permit versions (history: they decide nothing in the record).
 """
@@ -132,12 +150,14 @@ import requests
 from common import http_get
 from operations.base import (CONTACT_NOTE, HEADERS, NETWORK_ERRORS, PAUSE_S, RETRY_KINDS, RETRY_PAUSE_S, RETRY_STATUS,
                              ReadError, ReadResult, UnknownWord, blank_contact_cells, raised_at, request_failed)
+from operations import farm_permits
 from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
 STATE = "US"                 # national: each record carries its own state (JURISDICTIONS)
-VERSION = 4                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
-                             # with the record's own town, state and ZIP keeps its street part (street_part)
+VERSION = 5                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
+                             # with the record's own town, state and ZIP keeps its street part (street_part); 5: the
+                             # farm permit set (operations.farm_permits), no longer the CAFO component alone
 ZIP_URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 DICTIONARY = "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 TAIL_BYTES = 262_144         # the archive's directory sits in its last bytes (about 2 KB on 2026-12-22)
@@ -160,25 +180,22 @@ STATUS = {"EFF": ("Effective", "in_force"), "ADC": ("Administratively Continued"
           "EXP": ("Expired", "not_in_force"), "NON": ("Not Needed", "not_in_force"),
           "PND": ("Pending", "not_in_force"), "RET": ("Retired", "not_in_force"),
           "TRM": ("Terminated", "not_in_force"), "": (None, "not_stated")}
-# PERMIT_TYPE_CODE in EPA's words (DICTIONARY, PERMIT_TYPE_DESC's valid values)
-TYPE = {"NPD": "NPDES Individual Permit", "NGP": "NPDES Master General Permit",
-        "GPC": "General Permit Covered Facility", "SNN": "State Issued Master General Permit (Non-NPDES)",
-        "IIU": "Individual IU Permit (Non-NPDES)", "SIN": "Individual State Issued Permit (Non-NPDES)",
-        "APR": "Associated Permit Record", "UFT": "Unpermitted Facility"}
-MASTER = ("NGP", "SNN")      # master general permits: others are covered under them; never an operation
-# the types that are an NPDES (federal discharge) permit or coverage under one, by the dictionary's words: "NPDES
-# Individual Permit" and "General Permit Covered Facility" (coverage under an NPDES general permit). Every other type
-# is not an NPDES permit: "(Non-NPDES)" in its own words (SIN, IIU), no permit (UFT "Unpermitted Facility") or a
-# record associated with a permit and not itself one (APR "Associated Permit Record"). The site says of every record
-# of this file that it holds a federal discharge permit, so a row of another type is left out, counted by its type.
-FEDERAL = ("NPD", "GPC")
-NOT_FEDERAL = "permits whose type is not an NPDES permit"
+# PERMIT_TYPE_CODE in EPA's words (DICTIONARY, PERMIT_TYPE_DESC's valid values), the master general permit types and
+# the types that are an NPDES (federal discharge) permit or coverage under one: operations.farm_permits, shared with
+# every reader of the file. By the dictionary's words, "NPDES Individual Permit" and "General Permit Covered Facility"
+# (coverage under a general permit) are federal; every other type is not an NPDES permit: "(Non-NPDES)" in its own
+# words (SIN, IIU), no permit (UFT "Unpermitted Facility") or a record associated with a permit and not itself one
+# (APR "Associated Permit Record"); and a coverage under a "State Issued Master General Permit (Non-NPDES)" (SNN) is
+# coverage under state law. The site says of every record of this file that it holds a federal discharge permit, so a
+# row of another type, or such a coverage, is left out, counted by its words (farm_permits.permit_class).
+TYPE, MASTER, FEDERAL, NOT_FEDERAL = (farm_permits.TYPE, farm_permits.MASTER_TYPES, farm_permits.FEDERAL,
+                                      farm_permits.NOT_FEDERAL)
 # the current version's dates, under EPA's element names in words
 DATES = (("ORIGINAL_ISSUE_DATE", "Original issue date"), ("ISSUE_DATE", "Issue date"),
          ("EFFECTIVE_DATE", "Effective date"), ("EXPIRATION_DATE", "Expiration date"),
          ("RETIREMENT_DATE", "Retirement date"), ("TERMINATION_DATE", "Termination date"))
 US_DATE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
-KEY = re.compile(r"[A-Z]{2}[A-Z0-9]{7}")
+KEY = farm_permits.KEY
 FRS = re.compile(r"\d{12}")
 COUNTY = re.compile(r"[A-Z]{2}\d{3}|\d{5}")   # "NY001": the state's letters and the county's FIPS digits
 NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)")
@@ -187,7 +204,8 @@ PLACEHOLDER = re.compile(r"(?:address\s+)?(?:unknown|unk|tbd|n/?a|none|not\s+ava
 
 COMPONENT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "COMPONENT_TYPE_CODE", "COMPONENT_TYPE_DESC")
 PERMIT_COLUMNS = ("EXTERNAL_PERMIT_NMBR", "VERSION_NMBR", "PERMIT_TYPE_CODE", "PERMIT_STATUS_CODE", "PERMIT_NAME",
-                  "STATE_WATER_BODY_NAME", "MASTER_EXTERNAL_PERMIT_NMBR", *(c for c, _ in DATES))
+                  "STATE_WATER_BODY_NAME", "MASTER_EXTERNAL_PERMIT_NMBR", *(c for c, _ in DATES),
+                  "FACILITY_TYPE_INDICATOR")    # the last for the farm permit set's sewage plant rule alone, never kept
 FACILITY_COLUMNS = ("NPDES_ID", "FACILITY_UIN", "FACILITY_NAME", "LOCATION_ADDRESS", "CITY", "COUNTY_CODE",
                     "STATE_CODE", "GEOCODE_LATITUDE", "GEOCODE_LONGITUDE")
 # read beside them for one comparison only (street_part), never kept; facility rows that differ in it alone still agree
@@ -197,6 +215,8 @@ PERMIT_TEXT = ("PERMIT_NAME", "STATE_WATER_BODY_NAME")
 FACILITY_TEXT = ("FACILITY_NAME", "LOCATION_ADDRESS", "CITY")
 
 ADDRESS_MAIL_ONLY = "addresses that receive mail only, left out with their town"
+BY_CODE = "operations by a livestock industry code (no CAFO component)"
+BY_MASTER = "operations by a general permit for feeding operations (no CAFO component)"
 TOWN_LEFT_OUT = "addresses that ended with the record's own town, state and ZIP code, kept to the street part"
 
 
@@ -663,20 +683,27 @@ def _agree(rows: list[dict], columns) -> bool:
 
 
 def build(components: list[dict], permits: list[dict], facilities: list[dict], read_at: str,
-          source_updated: str | None = None) -> tuple[list[dict], dict, dict, list, dict]:
-    """(records, dropped by reason, notes, withheld keys, per-state counts) from the three members' CAFO rows; independent
-    of row order. Raises when a CAF permit has no current version, or a status or type code is unknown."""
+          source_updated: str | None = None, codes: dict | None = None) -> tuple[list[dict], dict, dict, list, dict]:
+    """(records, dropped by reason, notes, withheld keys, per-state counts) from the members' rows of the farm permit
+    set (operations.farm_permits: the CAFO component, coverages under general permits for feeding operations, and the
+    livestock-coded permits it keeps; codes from farm_permits.industry_codes, none for the component alone);
+    independent of row order. Raises when a CAF permit has no current version, or a status or type code is unknown."""
     for p in permits:                # every version's codes first: a version that decides nothing included
         if p["PERMIT_STATUS_CODE"] not in STATUS:
             raise UnknownWord("status code (PERMIT_STATUS_CODE)")
         if p["PERMIT_TYPE_CODE"] not in TYPE:
             raise UnknownWord("permit type code (PERMIT_TYPE_CODE)")
-    ids = {c["EXTERNAL_PERMIT_NMBR"] for c in components if c["COMPONENT_TYPE_CODE"] == CAFO}
+    sel = farm_permits.Selection(components, codes)
+    verdicts = sel.decide(permits)
+    ids = {k for k, v in verdicts.items() if v is None}
     dropped, counts, withheld = {}, {}, []
 
     def drop(why, n=1):
         dropped[why] = dropped.get(why, 0) + n
 
+    for v in verdicts.values():
+        if v is not None:
+            drop(v)
     current, earlier = {}, 0
     for p in permits:
         k = p["EXTERNAL_PERMIT_NMBR"]
@@ -707,12 +734,9 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
         p, f = ps[0], (dict(fs[0]) if fs else None)
         if f is not None and len({_folded(x.get(FACILITY_ZIP) or "") for x in fs}) != 1:
             f[FACILITY_ZIP] = None              # the rows give different ZIP codes: none to compare an address with
-        if p["PERMIT_TYPE_CODE"] in MASTER:
-            drop("master general permits (not an operation)")
-            continue
-        if p["PERMIT_TYPE_CODE"] not in FEDERAL:
-            # counted by EPA's fixed words for the type (TYPE), never a raw cell
-            drop(f"{NOT_FEDERAL}: {TYPE[p['PERMIT_TYPE_CODE']]}")
+        cls, words = farm_permits.permit_class(p, sel.master_type(p["MASTER_EXTERNAL_PERMIT_NMBR"]))
+        if cls != farm_permits.NPDES:
+            drop(words)            # EPA's fixed words for the type (TYPE), never a raw cell
             continue
         st = (f["STATE_CODE"].strip() if f else "") or k[:2]
         if st not in JURISDICTIONS:
@@ -728,6 +752,9 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
         fb, n_f = blank_contact_cells([f], FACILITY_TEXT) if f else ([None], 0)
         counts[CONTACT_NOTE] = counts.get(CONTACT_NOTE, 0) + n_p + n_f
         out.append(record(k, st, p, fb[0], read_at, source_updated, counts))
+        if k not in sel.caf:
+            why = BY_CODE if k in sel.coded and not sel.farm_master(p["MASTER_EXTERNAL_PERMIT_NMBR"].strip()) else BY_MASTER
+            counts[why] = counts.get(why, 0) + 1
     if withheld:
         drop("permits whose rows disagree", len(withheld))
     notes = {**counts, "earlier permit versions not kept": earlier,
@@ -835,10 +862,13 @@ def probe(ctx) -> dict:
 
 def read(ctx, probed: dict) -> ReadResult:
     archive = probed.get("archive") or archive_info(ctx)
-    components, n_c = member_rows(ctx, archive, COMPONENTS, COMPONENT_COLUMNS,
-                                  lambda c: c["COMPONENT_TYPE_CODE"] == CAFO)
-    ids = {c["EXTERNAL_PERMIT_NMBR"] for c in components}
-    if not ids:
+    # the farm permit set first (operations.farm_permits): the two code members (twice each), then the components
+    codes = farm_permits.read_codes(ctx, archive, member_rows)
+    numbers = farm_permits.coded(codes)
+    components, _n = member_rows(ctx, archive, COMPONENTS, COMPONENT_COLUMNS,
+                                 lambda c: farm_permits.keep_component(c, numbers))
+    sel = farm_permits.Selection(components, codes)
+    if not sel.caf:
         raise ReadError("empty", "the components file names no CAFO permit")
     asked = ctx.asked
     asked_p, asked_f = [], []
@@ -846,23 +876,29 @@ def read(ctx, probed: dict) -> ReadResult:
     def keep_permit(p):
         if asked and p["EXTERNAL_PERMIT_NMBR"] in asked:      # only the number and its version (POINTS)
             asked_p.append({c: p[c] for c in ASKED_PERMIT_COLUMNS})
-        return p["EXTERNAL_PERMIT_NMBR"] in ids
+        return sel.keep_permit(p)
+
+    permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, keep_permit)
+    verdicts = sel.decide(permits)
+    # every CAF number of the components file and every livestock-coded number is decided, once
+    if not (sel.caf <= verdicts.keys() and sel.coded <= verdicts.keys()):
+        raise ReadError("count_mismatch", "a number of the components or the code files is not decided")
+    ids = {k for k, v in verdicts.items() if v is None}
 
     def keep_facility(f):
         if asked and f["NPDES_ID"] in asked:                  # only the number and the point (POINTS)
             asked_f.append({c: f[c] for c in ASKED_FACILITY_COLUMNS})
         return f["NPDES_ID"] in ids
 
-    permits, _n = member_rows(ctx, archive, PERMITS, PERMIT_COLUMNS, keep_permit)
     facilities, _n = member_rows(ctx, archive, FACILITIES, (*FACILITY_COLUMNS, FACILITY_ZIP), keep_facility)
     records, dropped, notes, withheld, _states = build(components, permits, facilities, ctx.read_at,
-                                                      archive["source_updated"])
+                                                      archive["source_updated"], codes)
     accounted = len(records) + sum(dropped.values())
-    if accounted != len(ids):
-        raise ReadError("count_mismatch", f"{accounted} permits accounted for where the file names {len(ids)}")
+    if accounted != len(verdicts):
+        raise ReadError("count_mismatch", f"{accounted} permits accounted for where the set names {len(verdicts)}")
     points = None
     if asked is not None:
         points = epa_points(asked, asked_p, asked_f)
         notes = {**notes, ASKED_NOTE: len(points), ANSWERED_NOTE: sum(1 for v in points.values() if v)}
-    return ReadResult(records=records, stated_count=len(ids), rows_read=len(components), dropped=dropped,
+    return ReadResult(records=records, stated_count=len(verdicts), rows_read=len(sel.caf | sel.coded), dropped=dropped,
                       source_updated=archive["source_updated"], notes=notes, withheld=withheld, points=points)

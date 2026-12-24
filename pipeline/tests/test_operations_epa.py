@@ -28,7 +28,8 @@ AT = "2026-12-22T07:41:00Z"
 MODIFIED = "Sun, 20 Dec 2026 20:34:43 GMT"
 ETAG = '"5596c5e0-158d4a60"'
 MEMBERS = {EPA.COMPONENTS: "epa-icis-components.csv", EPA.PERMITS: "epa-icis-permits.csv",
-           EPA.FACILITIES: "epa-icis-facilities.csv"}
+           EPA.FACILITIES: "epa-icis-facilities.csv", "NPDES_SICS.csv": "epa-icis-sics.csv",
+           "NPDES_NAICS.csv": "epa-icis-naics.csv"}
 # values the fixtures carry in columns the reader never reads, and contact-like text it must never keep
 NEVER = ("c/o Example Owner", "00000-0000", "Example State Agency", "Example class", "999999999999 - Example Creek",
          "555-555-0101", "555-555-0102", "PO BOX 12", "Mailtown", "Rt 2 Box 7", "Ridgeton", "UNKNOWN", "TBD")
@@ -168,7 +169,7 @@ def test_a_permit_whose_type_is_not_an_npdes_permit_is_left_out_and_counted_by_i
     assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "UFT", "APR"))
     assert all(r["permits"][0]["kind_as_written"] in ("NPDES Individual Permit", "General Permit Covered Facility")
                for r in recs.values())
-    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 4
+    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 5
 
 
 @pytest.mark.parametrize("address,town", [("(UNKNOWN ADDRESS)", "(UNKNOWN CITY)"), ("CONFIDENTIAL", "Exampleton")])
@@ -447,10 +448,10 @@ def test_records_of_other_states_need_their_boxes_in_the_shared_table(monkeypatc
 def test_read_by_ranges_whole():
     host = Host(archive())
     res, c = read(host)
-    assert res.stated_count == 18 and res.rows_read == 19 and len(res.records) == 11
+    assert res.stated_count == 18 and res.rows_read == 18 and len(res.records) == 11
     assert res.source_updated == "2026-12-20T20:34:43Z"
     assert res.withheld == ["PAG990009"]
-    assert c.meter.requests == 4                    # the tail, then one range per member
+    assert c.meter.requests == 8                    # the tail, then one range per member (the two code members twice)
     assert all(h["Range"].startswith("bytes=") for h in host.calls)
     assert all(h.get("If-Match") == ETAG for h in host.calls[1:])
     assert all(h.get("Accept-Encoding") == "identity" for h in host.calls)
@@ -473,7 +474,7 @@ def test_stored_members_read_too():
 def test_directory_before_the_tail_takes_one_more_range(monkeypatch):
     monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
     res, c = read(Host(archive(pad=4096)))
-    assert len(res.records) == 11 and c.meter.requests == 5
+    assert len(res.records) == 11 and c.meter.requests == 9
 
 
 def test_last_modified_is_the_change_probe():
@@ -667,12 +668,12 @@ def ranges(host):
 
 @pytest.mark.parametrize("call, given", [(1, 10), (1, 100), (2, 10), (2, 300), (3, 1), (4, 500)])
 def test_a_range_cut_on_the_network_is_asked_once_more_from_the_next_byte(call, given):
-    """call 1 is the tail (a suffix range), 2 to 4 the three members' ranges; 10 bytes is inside a member's local
-    header, more is inside its packed data."""
+    """call 1 is the tail (a suffix range), 2 to 4 members' ranges (the two code members, then the first again); 10
+    bytes is inside a member's local header, more is inside its packed data."""
     host = Flaky(archive(), {call: ("cut", given)})
     res, c, slept = flaky_read(host)
     assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
-    assert len(host.calls) == 5 and c.meter.requests == 5 and len(c.asked_twice) == 1
+    assert len(host.calls) == 9 and c.meter.requests == 9 and len(c.asked_twice) == 1
     first, again = ranges(host)[call - 1], ranges(host)[call]
     if call == 1:
         size = len(archive())
@@ -689,8 +690,8 @@ def test_the_line_counts_the_range_asked_twice(tmp_path):
     host = Flaky(archive(), {3: ("cut", 300)})
     e = base.run_source(EPA, ctx(host), tmp_path / "operations")
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
-    assert e["last_run"]["requests"] == 5 and e["last_run"]["asked_twice"] == 1
-    assert base.log_line(e).endswith("requests 5, bytes " + str(e["last_run"]["bytes"]) + ", requests asked twice 1")
+    assert e["last_run"]["requests"] == 9 and e["last_run"]["asked_twice"] == 1
+    assert base.log_line(e).endswith("requests 9, bytes " + str(e["last_run"]["bytes"]) + ", requests asked twice 1")
     assert e["last_run"]["bytes"] == ctx_bytes_uncut()
 
 
@@ -703,14 +704,14 @@ def test_each_range_is_asked_once_more_on_its_own():
     host = Flaky(archive(), {2: ("cut", 10), 4: ("cut", 300)})
     res, c, _slept = flaky_read(host)
     assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
-    assert len(host.calls) == 6 and len(c.asked_twice) == 2
+    assert len(host.calls) == 10 and len(c.asked_twice) == 2
 
 
 def test_the_directory_before_the_tail_is_asked_once_more_too(monkeypatch):
     monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
     host = Flaky(archive(pad=4096), {2: ("cut", 50)})
     res, c, _slept = flaky_read(host)
-    assert len(res.records) == 11 and len(host.calls) == 6 and len(c.asked_twice) == 1
+    assert len(res.records) == 11 and len(host.calls) == 10 and len(c.asked_twice) == 1
     a, b = re.fullmatch(r"bytes=(\d+)-(\d+)", ranges(host)[1]).groups()
     assert ranges(host)[2] == f"bytes={int(a) + 50}-{b}"
 
@@ -728,7 +729,7 @@ def test_a_range_whose_request_failed_on_the_network_is_asked_once_more_whole(pl
     host = Flaky(archive(), plan)
     res, c, slept = flaky_read(host)
     assert {r["source_key"]: r for r in base.check_records(res.records)} == uncut()
-    assert len(host.calls) == 5 and len(c.asked_twice) == 1 and slept.count(base.RETRY_PAUSE_S) == 1
+    assert len(host.calls) == 9 and len(c.asked_twice) == 1 and slept.count(base.RETRY_PAUSE_S) == 1
     assert ranges(host)[call - 1] == ranges(host)[call]
     # asked a second time with the same failure: that failure is the read's
     host = Flaky(archive(), {**plan, call + 1: plan[call]})
@@ -833,7 +834,8 @@ def test_a_long_or_short_answer_or_a_failure_of_content_is_never_asked_again():
     host.cut = True                                  # short, with no network error
     with pytest.raises(base.ReadError) as e:
         EPA.read(c, p)
-    assert e.value.kind == "malformed" and not c.asked_twice and len(set(ranges(host))) == len(host.calls)
+    # the failing range is asked once (the code members' second read asks their ranges again by design)
+    assert e.value.kind == "malformed" and not c.asked_twice and ranges(host).count(ranges(host)[-1]) == 1
 
     class Long(Host):
         def __call__(self, url, headers=None, **kw):
@@ -851,7 +853,7 @@ def test_a_long_or_short_answer_or_a_failure_of_content_is_never_asked_again():
     host = Host(bytes(data))
     with pytest.raises(base.ReadError) as e:
         read(host)
-    assert e.value.kind == "malformed" and len(host.calls) == 3      # the tail and two members: none asked again
+    assert e.value.kind == "malformed" and len(host.calls) == 7      # the tail and six member reads: none asked again
 
 
 def test_the_transports_own_fault_is_its_fixed_kind():
@@ -867,6 +869,110 @@ def test_request_budget_is_kept():
     with pytest.raises(base.ReadError) as e:
         read(Host(archive()), cap=2)
     assert e.value.kind == "budget"
+
+
+# ------------------------------------------------------------------ the farm permit set through the whole read
+
+# invented rows the CAFO component alone never brings in: a livestock-coded individual permit, a coverage under a
+# general permit for feeding operations (the component on the master, an animal name), and one permit left out by each
+# rule of operations.farm_permits that the whole read can show
+SET_PERMITS = (
+    b"9900201,IA0990201,0,NON-POTW,NPD,N,EFF,,,EX0001,Example Run,Example Ridge Hogs,ST6,03/01/2019,03/01/2024,"
+    b"Example State Agency,04/01/2024,03/31/2029,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900202,COG990202,0,NON-POTW,GPC,N,EFF,,,EX0001,,Example Mesa Dairy,ST6,06/01/2022,06/01/2022,"
+    b"Example State Agency,06/01/2022,05/31/2027,,,,,,COG990299,,,,999999999999 - Example Creek\r\n"
+    b"9900203,COG990299,0,NON-POTW,NGP,N,EFF,,,EX0001,,Example Animal Feeding General Permit,ST6,01/01/2022,"
+    b"01/01/2022,Example State Agency,01/01/2022,12/31/2031,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900204,PAD990203,0,NON-POTW,NPD,N,EFF,,,EX0001,,Example Proposed Barn,ST6,01/01/2025,01/01/2025,"
+    b"Example State Agency,01/01/2025,12/31/2029,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900205,MSG990204,0,NON-POTW,GPC,N,TRM,,,EX0001,,Example Broiler Site,ST6,01/01/2020,01/01/2020,"
+    b"Example State Agency,01/01/2020,12/31/2024,,03/03/2021,,,,MSR990000,,,,999999999999 - Example Creek\r\n"
+    b"9900206,MSR990000,0,NON-POTW,NGP,N,EFF,,,EX0001,,Example Construction General Permit,ST6,01/01/2020,"
+    b"01/01/2020,Example State Agency,01/01/2020,12/31/2029,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900207,NJ0990205,0,POTW,NPD,N,ADC,,,EX0001,,Example Township Sewer Plant,ST6,01/01/2010,01/01/2015,"
+    b"Example State Agency,01/01/2015,12/31/2019,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900208,NV0990206,0,NON-POTW,NPD,N,EFF,,,EX0001,,Example Trout Hatchery,ST6,01/01/2018,01/01/2023,"
+    b"Example State Agency,01/01/2023,12/31/2027,,,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900209,TX0990207,0,NON-POTW,NPD,N,TRM,,,EX0001,,Example Packing Plant,ST6,01/01/2001,01/01/2006,"
+    b"Example State Agency,01/01/2006,12/31/2010,,05/05/2009,,,,,,,,999999999999 - Example Creek\r\n"
+    b"9900210,GA0990208,0,NON-POTW,NPD,N,TRM,,,EX0001,,Example Creek Hogs,ST6,01/01/2001,01/01/2006,"
+    b"Example State Agency,01/01/2006,12/31/2010,,05/05/2009,,,,,,,,999999999999 - Example Creek\r\n")
+SET_FACILITIES = (
+    b"8800201,IA0990201,110099999201,POF,Example Ridge Hogs,40 Example Lane,,Exampleburg,IA999,IA,00000-0000,"
+    b"42.1,-93.5,Example class\r\n"
+    b"8800202,COG990202,110099999202,POF,Example Mesa Dairy,50 Example Lane,,Exampleford,CO999,CO,00000-0000,"
+    b"40.2,-104.6,Example class\r\n"
+    b"8800203,GA0990208,110099999203,POF,Example Creek Hogs,60 Example Lane,,Examplehill,GA999,GA,00000-0000,"
+    b"32.1,-83.2,Example class\r\n")
+SET_SICS = (b'"IA0990201","0213","Hogs","Y"\r\n"MSG990204","0251","Broiler, Fryer, And Roaster Chickens","Y"\r\n'
+            b'"NJ0990205","0241","Dairy Farms","Y"\r\n"NV0990206","0921","Fish Hatcheries And Preserves","Y"\r\n'
+            b'"TX0990207","0211","Beef Cattle Feedlots","N"\r\n"TX0990207","2011","Meat Packing Plants","Y"\r\n'
+            b'"GA0990208","0213","Hogs","N"\r\n')
+SET_NAICS = (b'"PAD990203","112320","Broilers and Other Meat Type Chicken Production","Y"\r\n'
+             b'"NV0990206","112990","All Other Animal Production","Y"\r\n')
+
+
+def set_members():
+    members = {n: (FIX / f).read_bytes() for n, f in MEMBERS.items()}
+    members[EPA.PERMITS] += SET_PERMITS
+    members[EPA.FACILITIES] = members[EPA.FACILITIES].rstrip(b"\r\n") + b"\r\n" + SET_FACILITIES
+    members["NPDES_SICS.csv"] = members["NPDES_SICS.csv"].replace(b"\r\n", b"\n").rstrip(b"\n") + b"\n" + \
+        SET_SICS.replace(b"\r\n", b"\n")
+    members["NPDES_NAICS.csv"] = members["NPDES_NAICS.csv"].replace(b"\r\n", b"\n").rstrip(b"\n") + b"\n" + \
+        SET_NAICS.replace(b"\r\n", b"\n")
+    members[EPA.COMPONENTS] = members[EPA.COMPONENTS].rstrip(b"\r\n") + b'\r\n"COG990299","CAF","CAFO"\r\n'
+    return members
+
+
+def test_the_farm_permit_set_through_the_whole_read():
+    res, c = read(Host(archive(set_members())))
+    recs = {r["source_key"]: r for r in base.check_records(res.records)}
+    # GA0990208: its one livestock code is not flagged primary and the file names no primary code for it
+    assert set(recs) - set(build()[0]) == {"IA0990201", "COG990202", "GA0990208"}
+    assert recs["IA0990201"]["permits"][0]["kind_as_written"] == "NPDES Individual Permit"
+    assert recs["COG990202"]["link_ids"]["master_general_permit"] == "COG990299"
+    assert res.notes["operations by a livestock industry code (no CAFO component)"] == 2
+    assert res.notes["operations by a general permit for feeding operations (no CAFO component)"] == 1
+    assert res.dropped["permits of a construction stormwater series (livestock code only)"] == 1
+    assert res.dropped["coverages under a general permit not for feeding operations (livestock code only)"] == 1
+    assert res.dropped["public sewage plants (livestock code only)"] == 1
+    assert res.dropped["fish and other aquatic animal operations (livestock code only)"] == 1
+    # TX0990207: a meat packing code is its primary code (the code members' second read)
+    assert res.dropped["permits whose primary industry code is not a livestock code (livestock code only)"] == 1
+    assert res.dropped["master general permits (not an operation)"] == 3     # the fixtures' two and COG990299
+    # 18 numbers of the fixtures, the three read, COG990299 and the five left out by a rule; the rows read are the CAF
+    # and coded numbers (COG990202 comes in by its master alone)
+    assert res.stated_count == 27 == len(res.records) + sum(res.dropped.values()) and res.rows_read == 26
+    assert c.meter.requests == 8
+    # the sewage plant flag and the industry codes decide; none reaches a record
+    assert all("POTW" not in str(r) and "0213" not in str(r) for r in res.records)
+
+
+def test_a_number_the_set_does_not_decide_fails_the_count(monkeypatch):
+    from operations import farm_permits as FP
+    real = FP.Selection.decide
+
+    def losing(self, permits):
+        out = real(self, permits)
+        out.pop("IA0990201", None)
+        return out
+    monkeypatch.setattr(FP.Selection, "decide", losing)
+    with pytest.raises(base.ReadError) as e:
+        read(Host(archive(set_members())))
+    assert e.value.kind == "count_mismatch"
+
+
+def test_another_reader_gets_the_same_set_from_the_shared_function():
+    from operations import farm_permits as FP
+    host = Host(archive(set_members()))
+    c = ctx(host)
+    got = FP.read_farm_permits(c, EPA.archive_info(c))
+    listed = {k for k, (cls, _w) in got.items() if cls == FP.NPDES}
+    res, _c = read(Host(archive(set_members())))
+    assert listed == {r["source_key"] for r in res.records} | {"PAG990009", "GUG990008"}   # withheld; outside
+    assert got["KS0990017"] == ("unpermitted", "permits whose type is not an NPDES permit: Unpermitted Facility")
+    assert got["SD0990016"][0] == "state" and got["PAD990203"] == ("out", FP.CONSTRUCTION)
+    assert c.meter.requests == 7            # the tail, the two code members twice, the components, the permit file
 
 
 def test_no_cafo_permit_is_empty():
@@ -924,7 +1030,7 @@ def test_source_file():
     assert reg["id"] == EPA.SOURCE_ID and reg["url"] == EPA.ZIP_URL and reg["homepage"] == EPA.DICTIONARY
     assert reg["role"] == "permits" and reg["level"] == "federal" and reg["cadence"] == "weekly"
     assert set(reg["states"]) <= set(EPA.JURISDICTIONS) and "lists_only_current" not in reg
-    assert reg["listed_as"] == "concentrated animal feeding operation"
+    assert reg["listed_as"] == "animal feeding operation"
     assert not re.search(r"\b(safe|safer|we|our)\b", reg["description"], re.IGNORECASE)
 
 

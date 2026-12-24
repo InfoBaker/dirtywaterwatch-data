@@ -73,6 +73,13 @@ def test_one_row_for_each_state_the_district_and_puerto_rico_in_order():
     assert set(DOC) == {"_doc", "jurisdictions"}
 
 
+def test_the_doc_says_where_a_barrier_sentence_is_printed_and_what_may_sit_beside_epas_file():
+    doc = DOC["_doc"]
+    assert "barrier_text, one public sentence, printed after the lists' lines for every status" in doc
+    assert "barrier_text after EPA's list" not in doc
+    assert "EPA's own copy of a state's records" in doc
+
+
 @pytest.mark.parametrize("row", ROWS, ids=[r["state"] for r in ROWS])
 def test_every_row_has_its_keys_and_values(row):
     assert list(row) == KEYS
@@ -114,10 +121,10 @@ def test_every_row_has_its_keys_and_values(row):
         assert sentences(row)[0].endswith(CHECKED_AP)
 
 
-# registered readers whose state's row still names EPA's file: read each week and exported nowhere until the row
-# changes over to them, once GitHub's runner has read it (none since Tennessee's row named its own list and Nevada's,
-# Connecticut's, Idaho's and Utah's named theirs beside EPA's file)
-READ_NOT_SHOWN = {}
+# registered readers whose state's row does not name them yet: read each week and exported nowhere until the row
+# changes over to them, once GitHub's runner has read it (Alabama's row, blocked and naming no list, is to name EPA's
+# permit file and EPA's registry copy of the state's registrations beside it)
+READ_NOT_SHOWN = {"AL": ["us-epa-frs-al-cafo"]}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = set()
 
@@ -356,8 +363,8 @@ def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
 
 def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     """The declaration is true or absent, and a source file declares it exactly when a row names its list beside EPA's
-    file, or when its reader is read and not shown yet (READ_NOT_SHOWN) while its state's row names EPA's file alone,
-    unless its list is to replace EPA's file in that row (CHANGE_OVER: it declares nothing)."""
+    file, or when its reader is read and not shown yet (READ_NOT_SHOWN) while its state's row names EPA's file alone or
+    no list, unless its list is to replace EPA's file in that row (CHANGE_OVER: it declares nothing)."""
     import yaml
     declared = set()
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
@@ -368,11 +375,11 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     named = {s for r in ROWS if EPA in r["sources"] for s in r["sources"] if s != EPA}
     waiting = {s for ids in READ_NOT_SHOWN.values() for s in ids}
     rows = {r["state"]: r for r in ROWS}
-    assert all(rows[st]["sources"] == [EPA] for st in READ_NOT_SHOWN)
+    assert all(rows[st]["sources"] in ([EPA], []) for st in READ_NOT_SHOWN)
     assert CHANGE_OVER <= waiting
     assert named == {"ga-epd-gag930000", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers", "id-isda-feedlots",
                      "id-isda-dairies", "ut-ugrc-updes-cafo"}
-    assert waiting - CHANGE_OVER == set()
+    assert waiting - CHANGE_OVER == {"us-epa-frs-al-cafo"}
     assert declared == named | (waiting - CHANGE_OVER)
 
 
