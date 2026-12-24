@@ -15,11 +15,12 @@ level: "state"
 #   telephone.
 # Measured 2026-12-23: 13,337 rows; 44 of Material Animal Waste (2014 5, 2015 1, 2016 3, 2017 4, 2018 4, 2019 4, 2020 7,
 #   2021 5, 2022 1, 2023 7, 2024 3); 70 rows of other materials that the measurement's text query selects; 291 candidate
-#   incidents (314 rows). Kept: 33 incidents (27 of the 44 Animal Waste incidents and 6 of other materials), 17
-#   DEQ-verified reports and 16 complaints; by year 2014 1, 2015 3, 2016 4, 2017 3, 2018 4, 2019 4, 2020 5, 2021 3,
-#   2022 1, 2023 3, 2024 2. Left out: 180 naming no livestock waste, 28 releases to the air, 13 milk or a dairy plant's
-#   wash water, 12 carcasses, 10 processing, blood or fat, 10 septic, sewer or human waste, 2 pets, 2 wildlife, 1 manure
-#   named only as a smell. The media or the water named give a yes on 8 kept reports.
+#   incidents (314 rows). Kept: 33 incidents (27 of the 44 Animal Waste incidents and 6 of other materials), 14
+#   agency records and 19 complaints by who speaks in DEQ's row (re-read 2026-12-24); by year 2014 1, 2015 3, 2016 4,
+#   2017 3, 2018 4, 2019 4, 2020 5, 2021 3, 2022 1, 2023 3, 2024 2. Left out: 180 naming no livestock waste, 28
+#   releases to the air, 13 milk or a dairy plant's wash water, 12 carcasses, 10 processing, blood or fat, 10 septic,
+#   sewer or human waste, 2 pets, 2 wildlife, 1 manure named only as a smell. The media affected or the water named
+#   give a yes on 5 agency records (7 before the re-read); 11 complaints hold such a field, read for no answer.
 # Cost: a first run 9 requests (the metadata, the count and 7 pages of 2,000 rows: 15.7 MB, about 40 seconds); later
 #   runs the metadata once a day (1 request, about 20 KB); the rows again only when DEQ edits the layer.
 cadence: "frozen: the metadata once a day (1 request); the rows only when DEQ edits the layer"
@@ -30,7 +31,7 @@ role: "events"
 event_types: ["farm_release"]
 states: ["OR"]
 access: ["arcgis", "api"]
-access_detail: "The Oregon Department of Environmental Quality's public archive of the spills reported to the Oregon Emergency Response System and verified by the department runs from Aug. 1, 2013, to March 27, 2025. The department has not updated it since, and no later public list of its spill reports was found. Each record here is an incident whose material is animal waste or whose title or narrative names manure or another livestock waste. An incident the department titles a complaint, or whose narrative reports a caller's complaint about a neighbor or a smell, is listed as a complaint. The archive gives the date and time of the report, the department's narrative, the media affected, the water named and a map point. Reports of pets, wildlife, carcasses, burning, blood, fat and processing waste are left out."
+access_detail: "The Oregon Department of Environmental Quality's public archive of the spills reported to the Oregon Emergency Response System and verified by the department runs from Aug. 1, 2013, to March 27, 2025. The department has not updated it since, and no later public list of its spill reports was found. Each record here is an incident whose material is animal waste or whose title or narrative names manure or another livestock waste. An incident the department titles a complaint, or whose narrative gives the account of a citizen, a neighbor, an anonymous caller or a complainant, is listed as a complaint unless the department's staff found the release or the party responsible reported it. The archive gives the date and time of the report, the department's narrative, the media affected, the water named and a map point. Reports of pets, wildlife, carcasses, burning, blood, fat and processing waste are left out."
 machine_readable: true
 legal_basis: "OAR 340-142-0040 (spill reporting to OERS); CAFO NPDES General Permit #01-2026 (a discharge is reported to the Oregon Department of Agriculture within 24 hours)"
 checked: "2026-12-23"
