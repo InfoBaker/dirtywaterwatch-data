@@ -1266,3 +1266,101 @@ def test_a_statement_in_capitals_is_read_through_its_reading_copy(text, answer, 
 ])
 def test_horse_manure_reads_as_horses(material, animal):
     assert S.animal_of(material, None, None, [])[0] == animal
+
+
+# ---------------------------------------------------------------- a record that is only a third party's account
+
+def test_a_third_partys_account_with_no_finding_is_a_complaint():
+    f = S.parse_spill(page("193853"))
+    sw = [dict(m, medium="Surface Water") for m in f["materials"]]
+    party = dict(f.get("responsible") or {}, company="Example Cattle Co.", contact=None, individual=False)
+    r = S.make_record(dict(f, materials=sw, responsible=party,
+                           statement="(08/17/2010) Caller reported that Example Cattle Co. is pumping manure out of "
+                                     "their lagoon and it's flowing into a ditch and then Bear Creek.",
+                           notes=[{"date": "8/17/2010", "note": "Conducted an investigation that night. No evidence "
+                                   "to suggest that manure has been pumped out was observed. No further action."}]),
+                      {"sid": "193853"}, AT)
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert r["waterbody_text"] is None and "water_reached_words" not in r["farm"]
+    assert r["raw"]["record_kind_basis"].startswith("a third party's account with no finding of the field office")
+    # the field office saw it: its record, the water taken
+    r = S.make_record(dict(f, materials=sw, responsible=party,
+                           statement="(10/01/2020) A complaint was taken of dairy manure in Bear Creek.",
+                           notes=[{"date": "9/30/2020", "note": "I visited the location and observed dairy manure "
+                                   "flowing into Bear Creek from a tile line."}]), {"sid": "193853"}, AT)
+    assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "yes"
+    assert r["waterbody_text"] == "Bear Creek" and r["raw"]["record_kind_basis"] == "the field office's spill record"
+    # the farm's own call: "caller" alone decides nothing
+    r = S.make_record(dict(f, statement="(05/27/2016) Caller reported that the outdoor tank was overflowing.",
+                           notes=[]), {"sid": "193853"}, AT)
+    assert r["farm"]["record_kind"] == "agency_record"
+
+
+def _ia(statement: str, notes: list[str], medium: str = "Land", party: str = "Example Farms") -> dict:
+    f = S.parse_spill(page("193853"))
+    mats = [dict(m, medium=medium) for m in f["materials"]]
+    resp = dict(f.get("responsible") or {}, company=party, contact=None, individual=False)
+    return S.make_record(dict(f, materials=mats, responsible=resp, statement=statement,
+                              notes=[{"date": "1/1/2020", "note": n} for n in notes]), {"sid": "193853"}, AT)
+
+
+@pytest.mark.parametrize("statement,notes,medium,kind,water", [
+    # an official's report: the field office's record of a reported spill; the medium coded on it and a description of
+    # where a tile drains make no yes
+    ("(07/24/2009) DOT road crew observed water discharging from a drain tile. The drain tile has a strong hog "
+     "manure odor. The drain tile discharges to a ditch that flows to an unnamed tributary of the Example River.",
+     ["Field office staff investigating."], "Surface Water", "agency_record", "not stated"),
+    # a third party's report beside the field office's own finding: the field office's record, its own words decide
+    ("(07/24/2009) Anonymous caller reported a manure spill to a creek which flowed to the Example River. Upon "
+     "arrival I learned that contractors damaged a pipe carrying manure. The liquid stayed in the cornfield; field "
+     "NH3-N tests did not show contamination from this release to the drainage way, creek or Example River.",
+     [], "Land", "agency_record", "no"),
+    # a witness's account with nothing of the field office's: a complaint
+    ("(07/24/2009) Truck had to brake suddenly. The manure slopped out of the side of the dump truck into Bear "
+     "Creek. Caller's husband witnessed the incident.", ["Callers husband may have more information."], "Land",
+     "complaint", "not stated"),
+    # an official's account told later is out of the water reading
+    ("(07/30/2012) Tractor pulling a manure tanker rolled over and lost manure into the adjacent ditch. According to "
+     "reports from a County Sheriff's Deputy on-scene the ditch has a small amount of water flowing to a tributary.",
+     ["After report of potential tributary impact by Sheriff's Deputy a dam was placed."], "Land", "agency_record",
+     "not stated"),
+    # a neighbour called, the operator speaks: the field office's record of a reported spill
+    ("(08/08/2024) Manure reached the fan housing. A neighbor called in and noted some manure in the road ditch. "
+     "Exampleson was on site shortly after being notified and called a contractor.", [], "Land", "agency_record",
+     "not stated"),
+    # a neighbour's call told after the release: the statement up to the field office's own voice is the report as it
+    # came in; the field office's own words hold no water
+    ("(07/24/2009) Manure pit overflowed. The manure ran directly into Bear Creek. A downstream neighbor called to "
+     "report manure in the stream. Field office responded to the call. Ammonia detected at spill site.", [], "Land",
+     "agency_record", "not stated"),
+    # a complaint from a sheriff's office, validated on site: the field office's record
+    ("(07/24/2009) Complaint was received from the Example County Sheriffs office. I asked the deputy to validate the "
+     "complaint with an on-site investigation. Manure overflowed onto the gravel road.", [], "Land", "agency_record",
+     "not stated"),
+])
+def test_a_report_that_came_from_someone_else(statement, notes, medium, kind, water):
+    r = _ia(statement, notes, medium, party="Exampleson Farms")
+    assert (r["farm"]["record_kind"], r["farm"]["water_reached"]) == (kind, water)
+    if kind == "complaint":
+        assert r["waterbody_text"] is None
+
+
+def test_a_witness_named_in_the_notes_is_no_finding_of_the_field_office():
+    r = _ia("(07/24/2009) Truck had to brake suddenly. The manure slopped out of the dump truck. Caller's husband "
+            "witnessed the incident.", ["Callers husband may have more information as he witnessed the incident. NOTE: "
+                                        "please call the reporter of the spill before going out."])
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+@pytest.mark.parametrize("notes", [["Unable to find manure in the creek."], ["Manure odor present, creek clear."], []])
+def test_a_neighbours_account_alone_is_a_complaint_and_decides_no_water(notes):
+    r = _ia("A neighbor called. Manure is flowing into Bear Creek from the Example Farm lagoon.", notes,
+            "Surface Water")
+    assert (r["farm"]["record_kind"], r["farm"]["water_reached"]) == ("complaint", "not stated")
+    assert r["waterbody_text"] is None
+
+
+def test_an_officials_report_after_a_third_partys_call_is_the_field_offices_record():
+    r = _ia("(07/24/2009) Anonymous call reported manure on a city street. Contacted police and fire and they reported "
+            "manure from the intersection up the hill. It had not reached any storm sewer intakes.", [])
+    assert r["farm"]["record_kind"] == "agency_record"

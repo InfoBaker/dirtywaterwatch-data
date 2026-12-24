@@ -466,3 +466,65 @@ def test_each_query_is_saved_as_it_is_read(tmp_path, monkeypatch):
     L.run(state, FakeNet(lambda w, a, b: with_echo(page(), w, a, b) if (w, a.year) == ("manure", 2010)
                          else empty_page(w, a, b)), AT, [], checkpoint=lambda st: saved_states.append(len(st["queries"])))
     assert saved_states[:3] == [1, 2, 3]
+
+
+# ---------------------------------------------------------------- the coded Discharge To Stream
+
+def detail(flag: str | None, name: str | None = None) -> dict:
+    return {"fields": {"Discharge To Stream": flag, "Discharge To Stream Name": name, "Latitude": None,
+                       "Longitude": None}}
+
+
+@pytest.mark.parametrize("investigation,flag,kind", [
+    # the flag beside the division's own words that staff saw, found or photographed a discharge: the division's record
+    ("I inspected on November 17. I photographed two unpermitted discharges. A discharge from the east side of the "
+     "dairy lagoon where the levee was topped.", "Y", "agency_record"),
+    ("We observed manure discharging from the barn into the ravine.", "Y", "agency_record"),
+    # a finding that names no livestock waste, the flag beside it: no finding of waste reaching a stream
+    ("I inspected on November 17. I photographed two unpermitted discharges. Please see separate inspection report.",
+     "Y", "complaint"),
+    ("A waste water pipe was observed discharging down a hill side.", "Y", "complaint"),
+    ("Sediment was observed running off the construction pad into the ditch.", "Y", "complaint"),
+    ("Water was observed flowing in the ditch after the rain.", "Y", "complaint"),
+    # the flag alone, or beside words of no discharge seen, is no finding
+    ("I photographed two unpermitted discharges.", "N", "complaint"),
+    ("I photographed two unpermitted discharges.", None, "complaint"),
+    ("Two piles of horse manure were observed adjacent to Example Creek. No drainage was observed emanating from the "
+     "piles. A waste water pipe was observed discharging down a hill side.", "Y", "complaint"),
+    ("I observed a mixture of manure and hay stockpiled near the barn.", "Y", "complaint"),
+    ("I observed water from the hog pen entering the drainage swale. I did not observe any flow in the swale.", "Y",
+     "complaint"),
+    ("See separate reconnaissance inspection form for details and photos.", "Y", "complaint"),
+])
+def test_the_stream_flag_beside_the_divisions_own_finding(investigation, flag, kind):
+    r, _ = L.record("010264", saved(kept_row(investigation=investigation), detail=detail(flag, "Example Creek")), AT)
+    assert r["farm"]["record_kind"] == kind
+    assert r["farm"]["water_reached"] == ("yes" if kind == "agency_record" else "not stated")
+    if kind == "agency_record":
+        assert r["farm"]["water_reached_words"].startswith("Discharge To Stream: Y. ")
+        assert r["raw"]["record_kind_basis"].startswith("the division's coded Discharge To Stream")
+        assert r["waterbody_text"] == "Example Creek"
+    else:
+        assert r["waterbody_text"] is None
+
+
+@pytest.mark.parametrize("name,water", [
+    ("Example River", "Example River"),
+    ("UT of Example Creek", "UT of Example Creek"),
+    ("BRUSHY CREEK", "BRUSHY CREEK"),
+    ("Unnamed tributary of Example Cr", None),       # cut at 30 characters
+    ("UNNAMED DITCH", None),
+    ("Road ditch drains to Example Lak", None),
+    ("stormwater conveyance, thence", None),
+    ("N/A", None),
+    ("not observed at inspection tim", None),
+    (None, None),
+])
+def test_the_stream_name_only_when_a_water_is_written_whole(name, water):
+    assert L.stream_name({"Discharge To Stream Name": name}) == water
+
+
+def test_a_numbered_lagoon_pond_is_no_water_denied():
+    w = L.water_answer("Wastewater from Pond 1 was not flowing over the spillway into Pond 2, and level of Pond 2 was "
+                       "well below the pumpdown mark.")
+    assert w["answer"] == "not stated"

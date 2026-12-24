@@ -56,18 +56,21 @@ event_type farm_release, status "unknown", no start, no end)
   - record_kind "complaint", except where the division's own investigation text says waste reached a water: the
     shared clause rules (ingest/ia_dnr_focomp_spills.py water_reached), reading the investigation text only, never the
     description, give "yes"; then "agency_record", with farm.water_reached_words quoting the division's sentence. The
-    rules read the investigation with its retelling sentences taken out first (retold): a sentence that gives the
-    complainant's account ("the complainant stated", "caller reports", "they indicated", "according to the
-    complainant", "alleged") is not the division's finding. A "no" comes only from the shared rules' own affirmative
+    rules read the investigation with its retelling parts taken out first (the shared relay rule, relayed_parts): a
+    part that gives the complainant's account ("the complainant stated", "caller reports", "they indicated",
+    "according to the complainant", "alleged") is not the division's finding. The division's coded Discharge To
+    Stream "Y" is a yes beside its own words that staff saw, found or photographed a discharge (the shared
+    staff_finding) where the text has no plain words that no release was found (the comment at STREAM_FLAG says why
+    the flag alone is not). A "no" comes only from the shared rules' own affirmative
     denials, quoted in raw._no_water_reason ("No evidence found" names no water and is "not stated"). Everything else
     is "not stated". A yes stands only where a sentence it quotes names livestock waste by the SEEK reader's waste
     words, in plain terms (no GENERAL word) and with no denial, and the text says nowhere that no release was found
     (yes_fails): the shared rules were written for spill records, and an investigation also describes drainage, a trip
     on a lake, sediment or what would happen in rain. A yes set aside is "not stated", its words in raw._water_words
     and the reason in raw.yes_set_aside.
-  - The water's name only from the investigation text, by the shared rules (waterbody_text of water_reached), and only
-    beside the division's own yes: a name given with "not stated" would list a complaint on a water the division only
-    mentions.
+  - The water's name only from the investigation text, by the shared rules (waterbody_text of water_reached), else
+    the coded Discharge To Stream Name where it is a water's name written whole (stream_name), and only beside the
+    division's own yes: a name given with "not stated" would list a complaint on a water the division only mentions.
   - reported_at the complaint's day at day precision (midnight at Arkansas's offset of that day; time_precision
     "day"); no start, no end (a site visit or a case's closing is never an end; the visit dates stay in raw).
   - farm.facility_as_written the name as the page writes it; raw.street, raw.city, raw.county as written; the AFIN,
@@ -136,13 +139,9 @@ DESCRIPTION_LABEL = "The complainant's description, as the division recorded it"
 INVESTIGATION_LABEL = "The division's investigation text"
 COORD_NOTE = "The complaint's detail page gives these as Latitude and Longitude."
 DATE_BASIS = "the day the division received the complaint; the search gives no date of a release and no end"
-# a sentence of the investigation text that gives the complainant's account, not the division's finding
-RETOLD = re.compile(
-    r"\b(?:complainants?|complaintants?|callers?|reporters?|reporting\s+party|rp|neighbou?rs?|residents?|citizens?|"
-    r"landowners?|they|he|she|ms\.?|mrs\.?|mr\.?)\b[^.;]{0,40}?\b(?:stated|states|said|says|reported|reports|"
-    r"indicated|indicates|alleged|alleges|claimed|claims|told|explained|believes?|thinks?|described|mentioned|"
-    r"complained|called)\b|\baccording\s+to\b|\bper\s+(?:the\s+)?(?:complainant|caller)\b|\balleg\w*\b|"
-    r"\b(?:the\s+)?complaint\s+(?:stated|states|said|says|alleged|alleges|reported|claims?)\b", re.I)
+# a part of the investigation text that gives the complainant's account, not the division's finding: the shared
+# relay rule (ia_dnr_focomp_spills.RELAYED, SPEECH, relays, relayed_parts)
+RETOLD = S.RELAYED
 
 _TR = re.compile(r"<tr[^>]*class='addfooplus'[^>]*>(.*?)</tr>\s*<tr[^>]*>\s*<td[^>]*id=\"Description\"[^>]*>(.*?)</td>",
                  re.S | re.I)
@@ -497,29 +496,47 @@ def order(state: dict, at: str | None = None) -> list[tuple[str, int]]:
 # ---------------------------------------------------------------- the record
 
 def retold(sentence: str) -> bool:
-    return bool(RETOLD.search(sentence))
+    return S.relays(sentence)
 
 
 def division_words(investigation: str | None) -> tuple[str, list[str]]:
-    """(the investigation text with its retelling sentences taken out, the sentences taken out). A retelling sentence
-    that opens a passage ("The complainant reported the following:", one ending in a colon) carries to the end of its
-    paragraph (a blank line): the lines under it are the complainant's too."""
-    kept, out = [], []
-    for para in re.split(r"\n\s*\n", investigation or ""):
-        carry = False
-        for s in S.clauses(para):
-            if carry or retold(s):
-                out.append(s)
-                if retold(s) and (s.rstrip().endswith(":") or re.search(r"\bthe\s+following\b", s, re.I)):
-                    carry = True
-            else:
-                kept.append(s)
-    return ". ".join(kept), out
+    """(the investigation text with its retelling parts taken out, the parts taken out), by the shared relay rule
+    (relayed_parts): a part that gives another's account ("the complainant stated", "caller reports", "they
+    indicated", "according to the complainant", "alleged") carries to the later parts of its sentence until the
+    division's own subject, and a retelling sentence that opens a passage ("The complainant reported the following:")
+    to the end of its paragraph."""
+    ps = S.relayed_parts(investigation)
+    kept = [x for x, r in ps if not r]
+    return " ".join(c if re.search(r"[.;?!:]$", c) else c + "." for c in kept), [x for x, r in ps if r]
 
 
-def water_answer(investigation: str | None) -> dict:
-    """The shared clause rules on the division's own sentences of the investigation text, then the checks of a yes
-    (yes_holds; module docstring)."""
+# the division's coded "Discharge To Stream" (Y or N) and "Discharge To Stream Name" (cut at 30 characters) on the
+# detail page. The flag is no finding by itself: of the 23 complaints of 2006 to 2023 it marks Y, several say no
+# discharge was seen ("no drainage was observed emanating from the piles", 010511; "I did not observe any water
+# quality issues with the runoff", 025427). So a Y is the division's statement that waste reached the stream only beside
+# its own words that staff saw, found or photographed a discharge or release (the shared staff_finding: "We observed
+# discharge of milking equipment area washout", "I found and photographed two unpermitted discharges") and no plain
+# words that no release was found (NO_RELEASE). The name is the water of the record beside a yes when the text names
+# none and it is a water's name written whole: a named water (the shared NAMED_WATER), under 30 characters, not N/A or
+# none, not a ditch or a conveyance ("UNNAMED DITCH", "stormwater conveyance, thence").
+STREAM_FLAG, STREAM_NAME, NAME_CUT = "Discharge To Stream", "Discharge To Stream Name", 30
+
+
+def stream_name(detail: dict | None) -> str | None:
+    """The detail page's Discharge To Stream Name when it is a water's name written whole (comment above), else
+    None."""
+    v = re.sub(r"\s+", " ", str((detail or {}).get(STREAM_NAME) or "")).strip(" .")
+    if not v or len(v) >= NAME_CUT or re.search(rf"\b(?:n/?a|none|{S.CONDUIT})\b", v, re.I) \
+            or re.search(r"\b(?:conveyance|thence)\b", v, re.I):
+        return None
+    m = S.NAMED_CASE.fullmatch(S.normalise_caps(v)) if S.caps_text(v) else S.NAMED_CASE.fullmatch(v)
+    return v if m else None
+
+
+def water_answer(investigation: str | None, detail: dict | None = None, context: str | None = None) -> dict:
+    """The shared clause rules on the division's own words of the investigation text, then the checks of a yes
+    (yes_fails), then the coded Discharge To Stream (comment above; module docstring). context: the complainant's
+    description, read only for what kind of operation the text speaks of (a dairy's lagoon is livestock waste)."""
     text, taken = division_words(investigation)
     if not text:
         return {"answer": "not stated", "words": None, "waterbody_text": None, "retold": taken}
@@ -527,8 +544,27 @@ def water_answer(investigation: str | None) -> dict:
     if w["answer"] == "yes":
         why = yes_fails(w.get("words") or "", text)
         if why:
-            return {"answer": "not stated", "words": None, "waterbody_text": None, "retold": taken,
-                    "hedged_words": w.get("words"), "yes_set_aside": why}
+            w = {"answer": "not stated", "words": None, "waterbody_text": None, "retold": taken,
+                 "hedged_words": w.get("words"), "yes_set_aside": why}
+    if w["answer"] != "yes" and (detail or {}).get(STREAM_FLAG) == "Y" and not NO_RELEASE.search(text):
+        found = S.staff_finding([text])
+        # the finding, or the sentence right after it that says what was found, must name livestock waste as a yes does
+        # (yes_fails): a pipe, sediment or water seen is none ("A waste water pipe was observed discharging down a hill
+        # side", "Water was observed flowing in the ditch after the rain")
+        sents = S.clauses(text)
+        said = []
+        for part in (found or "").split(". "):
+            at = next((i for i, c in enumerate(sents) if part and part in c), None)
+            said += [part] + ([sents[at + 1]] if at is not None and at + 1 < len(sents) else [])
+        wide = f"{text} {context or ''}"
+        named = [x for x in said if any(SEEK.waste_words(p, wide) and not GENERAL.search(p) and not
+                                        SEEK.DENIAL.search(p) for c in S.clauses(x) for p in S.parts(c))]
+        if found and named:
+            found = ". ".join(dict.fromkeys([found] + [x for x in named if x not in found]))
+            w = {"answer": "yes", "words": f"{STREAM_FLAG}: Y. {found}", "waterbody_text": None, "retold": taken,
+                 "basis": "stream flag"}
+    if w["answer"] == "yes":
+        w["waterbody_text"] = w.get("waterbody_text") or stream_name(detail)
     elif w["answer"] != "no":
         w["waterbody_text"] = None          # a water name only beside the division's own yes
     return w
@@ -539,7 +575,11 @@ def water_answer(investigation: str | None) -> dict:
 NO_RELEASE = re.compile(r"\bno\s+(?:evidence|sign|signs|indication)s?\b[^.;]{0,40}\b(?:manure|waste|litter|"
                         r"run-?off|discharg\w*|releas\w*|pollut\w*|overflow\w*|reached|entered)\b|\bno\s+(?:pollutants?|discharges?|waste|manure|"
                         r"litter|run-?off)\b[^.;]{0,60}\b(?:introduced|reached|entered|observed|found|evident|"
-                        r"discharg\w*)\b|\bwas\s+not\s+(?:observed|found|evident)\b", re.I)
+                        r"discharg\w*)\b|\bwas\s+not\s+(?:observed|found|evident)\b|"
+                        # "no drainage was observed emanating from the piles", "I did not observe any flow in the swale"
+                        r"\bno\s+(?:drainage|flow|discharge|run-?off)\s+(?:was|were)\s+(?:observed|noted|seen|found)\b|"
+                        r"\b(?:did\s+not|didn't)\s+(?:observe|see|find|note)\s+any\s+(?:flow|discharge|run-?off|"
+                        r"drainage)\b", re.I)
 
 
 # SEEK's general and future words, with "May" before a day or a year read as the month ("On May 3, manure entered")
@@ -592,7 +632,8 @@ def record(number: str, saved: dict, at: str) -> tuple[dict | None, str | None]:
     if basis:
         basis = (basis.replace("the material", "the complainant's livestock waste words", 1)
                  .replace("the incident statement", "the complainant's description", 1))
-    w = water_answer(row.get("investigation"))
+    detail = (saved.get("detail") or {}).get("fields")
+    w = water_answer(row.get("investigation"), detail, row.get("description"))
     kind = "agency_record" if w["answer"] == "yes" else "complaint"
     farm = {"record_kind": kind, "animal": animal, "water_reached": w["answer"]}
     if material:
@@ -603,7 +644,6 @@ def record(number: str, saved: dict, at: str) -> tuple[dict | None, str | None]:
         farm["facility_as_written"] = row["name"]
     if w["answer"] == "yes" and w.get("words"):
         farm["water_reached_words"] = w["words"]
-    detail = (saved.get("detail") or {}).get("fields")
     lat, lon = point(detail)
     raw = {"complaint_number": number, "state": "AR", "county": SEEK.county_of(row.get("county")),
            "county_as_written": row.get("county"),
@@ -618,7 +658,9 @@ def record(number: str, saved: dict, at: str) -> tuple[dict | None, str | None]:
            "complainant_description": row.get("description"), "description_label": DESCRIPTION_LABEL,
            "investigation": row.get("investigation"), "investigation_label": INVESTIGATION_LABEL,
            "last_modified": row.get("last_modified"), "selection_words": sel["sentences"],
-           "record_kind_basis": ("the division's investigation text, by the shared clause rules: "
+           "record_kind_basis": ("the division's coded Discharge To Stream and its investigation text: "
+                                 f"\"{w['words']}\"" if w.get("basis") == "stream flag" else
+                                 "the division's investigation text, by the shared clause rules: "
                                  f"\"{w['words']}\"" if kind == "agency_record" else
                                  "no sentence of the division's investigation text says waste reached a water"),
            "investigation_retold": w.get("retold") or None, "detail": detail,
