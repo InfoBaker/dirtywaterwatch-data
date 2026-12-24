@@ -717,3 +717,65 @@ def test_two_reports_in_one_minute_are_both_kept_to_the_second(tmp_path):
     assert r["reported_at"] == "2026-09-28T09:59:00-04:00"
     assert r["raw"]["later_reported"] == ["2026-09-28T09:59:03-04:00"]
     assert r["raw"]["times_to_the_second"]["reported"] == ["2026-09-28T09:59:01-04:00", "2026-09-28T09:59:03-04:00"]
+
+
+# ---------------------------------------------------------------- who speaks: the Material Name's own words
+
+def _old_incident(*materials: str, spill_type: str = "Spill", water: str = "Example Creek") -> dict:
+    """An old-file incident of invented rows, one row per material."""
+    rows = [{"Spill Number": "200901999", "Incident Date Time": "39850.5", "Reported Date Time": "39850.6",
+             "County": "Example", "State": "IN", "Material Name": m, "Spill Type": spill_type,
+             "Receiving Water": water} for m in materials]
+    return M.make_record("200901999", {"file": "old", "rows": rows}, {}, AT)
+
+
+def test_an_alleged_or_complained_of_material_is_a_complaint_and_a_plain_one_stays_idems_record():
+    for material in ("ALLEGED MANURE", "MANURE (ALLEGED)", "swine manure(alleged)", "manure complaint",
+                     "COMPLAINT - MANURE RUNOFF"):
+        r = _old_incident(material)
+        assert r["farm"]["record_kind"] == "complaint", material
+        assert r["raw"]["record_kind_basis"] == (f'the spill log\'s Material Name: "{material}", an allegation or a '
+                                                 'complaint IDEM logged under the Spill Type "Spill"')
+        assert "_record_kind_undecided" not in r["raw"]
+        assert ST.farm_complaint(r)                                             # listed with no colour
+    kept = _old_incident("HOG MANURE")
+    assert kept["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in kept["raw"]
+    assert kept["raw"]["record_kind_basis"] == 'the spill log\'s Spill Type: "Spill", IDEM\'s record of a spill'
+    # one farm row alleged and one plain: the plain row is IDEM's record of the spill
+    mixed = _old_incident("ALLEGED MANURE", "HOG MANURE")
+    assert mixed["farm"]["record_kind"] == "agency_record"
+    # a denial before the word is no complaint
+    assert _old_incident("manure, no complaint")["farm"]["record_kind"] == "agency_record"
+
+
+def test_a_suspected_material_stays_idems_record_listed_as_undecided():
+    for material in ("Suspected hog manure", "POSSIBLE MANURE", "UNKNOWN MAY BE MANURE", "Animal waste?",
+                     "Manure (suspected)"):
+        r = _old_incident(material)
+        assert r["farm"]["record_kind"] == "agency_record" and r["waterbody_text"] == "Example Creek", material
+        assert r["raw"]["_record_kind_undecided"] == ("the Material Name gives the material as suspected and the log "
+                                                      "does not say who suspects it")
+        assert r["raw"]["record_kind_basis"].endswith(f'the Material Name gives the material as suspected: "{material}"')
+    # an alleged row beside a suspected one is still no plain record of a spill: undecided, kept
+    both = _old_incident("ALLEGED MANURE", "POSSIBLE MANURE")
+    assert both["farm"]["record_kind"] == "agency_record" and both["raw"]["_record_kind_undecided"]
+    # the log's own complaint entries stay complaints whatever the material says
+    other = _old_incident("POSSIBLE MANURE", spill_type="Other")
+    assert other["farm"]["record_kind"] == "complaint" and "_record_kind_undecided" not in other["raw"]
+
+
+def test_the_run_counts_the_kinds_and_lists_the_undecided(good):
+    out = good[1]
+    kinds = out["meta"]["record_kinds"]
+    assert kinds["agency_record"] + kinds["complaint"] == len(out["records"])
+    assert kinds["complaint"] == out["meta"]["complaints"]
+    assert "200808167" in out["meta"]["record_kind_undecided"]                  # "POSSIBLE HOG MANURE"
+
+
+@pytest.mark.parametrize("material", ["MANURE NO  COMPLAINT", "Manure, not a complaint", "MANURE - NON-COMPLAINT",
+                                      "Manure (not alleged)"])
+def test_a_denied_allegation_or_complaint_is_no_complaint(material):
+    r = _old_incident(material)
+    assert r["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in r["raw"]
+    assert _old_incident(material.replace("NO  ", "").replace("not a ", "").replace("NON-", "")
+                         .replace("not ", ""))["farm"]["record_kind"] == "complaint"

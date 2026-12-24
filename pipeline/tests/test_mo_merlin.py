@@ -617,7 +617,7 @@ def test_every_kept_record_is_valid_and_carries_no_other_category():
         e = rec(iid)
         if e is None:
             continue
-        assert e["event_type"] == "farm_release" and e["farm"]["record_kind"] == "agency_record"
+        assert e["event_type"] == "farm_release" and e["farm"]["record_kind"] in ("agency_record", "complaint")
         assert e["discharger_id"] is None and e["npdes_permit"] is None
 
 
@@ -814,3 +814,149 @@ def test_a_first_online_run_with_no_listing_writes_a_failed_file(tmp_path, onlin
     assert M.main(args, session=FakeSession(error=M.requests.ConnectionError("x"))) == 1
     out = json.loads((tmp_path / "out.json").read_text())
     assert out["ok"] is False and out["records"] == [] and online == []
+
+
+# ---------------------------------------------------------------- who speaks (kind_of)
+
+def test_the_fixture_pages_by_who_speaks():
+    kinds = {iid: (rec(iid) or {}).get("farm", {}).get("record_kind") for iid in PAGES}
+    assert kinds["106"] == "complaint" and kinds["114"] == "complaint"          # a neighbour's account via the NRC
+    assert kinds["4212"] == kinds["2023"] == kinds["881"] == kinds["3153"] == "agency_record"
+    e = rec("4212")
+    assert e["raw"]["record_kind_basis"].startswith("The department's record, with its own staff's finding or report: ")
+    assert "concluded a nearby CAFO had discharged" in e["raw"]["record_kind_basis"]
+    assert rec("2023")["raw"]["record_kind_basis"].startswith(
+        "The department's record, with the responsible party's own report: ")
+    assert rec("106")["raw"]["record_kind_basis"].startswith("Complaint. The record gives a third party's account: ")
+    for iid in ("3153", "881", "1482"):                                          # kept as they were, undecided
+        assert rec(iid)["raw"]["_record_kind_undecided"], iid
+    assert "_record_kind_undecided" not in rec("4212")["raw"]
+
+
+@pytest.mark.parametrize("texts, kind, rule", [
+    # the department's own staff find or report the release
+    (["Staff with the department's Example Regional Office conducted a site investigation and concluded the farm had "
+      "discharged manure into Example Creek."], "agency_record", "finding"),
+    # a responder saw it, even where a neighbour is named in the record
+    (["A conservation agent reported he observed hog waste flowing from a cut lagoon dam.",
+      "The neighbor was not home."], "agency_record", "responder"),
+    # the party reports its own release
+    (["The caller contacted the duty officer to report a manure release from a pump at their finishing barn. "
+      "There were no prior complaints."], "agency_record", "own report"),
+    # a third party's account
+    (["The caller reported that a neighbor is spreading manure that runs into a creek."], "complaint", "third party"),
+    (["The caller states that the hog facility located north of her home is dumping waste water on frozen ground."],
+     "complaint", "third party"),
+    (["The caller, a neighboring property owner, reported manure running into the creek."], "complaint", "third party"),
+    # a denial after the finding verb is no finding
+    (["NERO staff observed no manure entering the creek.", "The caller said a neighbor's lagoon overflowed."],
+     "complaint", "third party"),
+    # a finding verb with no official as its subject
+    (["The caller observed manure entering the creek from the neighboring farm."], "complaint", "third party"),
+    # staff retelling a caller
+    (["NERO staff reported that the caller saw a neighbor's manure in the creek."], "complaint", "third party"),
+    # an official still on the way, and an enforcement step to come, are no finding
+    (["A conservation agent is on the way to investigate a neighbor's report of manure in the creek."], "complaint",
+     "third party"),
+    (["NERO will issue a letter to the neighboring farm about the discharge."], "complaint", "third party"),
+    # an official's report beside a third party's account, the official not said to have seen it: kept, undecided
+    (["MDC staff called and reported that a neighboring farm is pumping manure into the creek."], "agency_record",
+     "undecided"),
+    # no speaker named: kept, undecided
+    (["A truck carrying manure overturned in the ditch."], "agency_record", "undecided"),
+])
+def test_who_speaks(texts, kind, rule):
+    # a closing line with no speaker, so that every case is farm waste by the reader's rule
+    e = rec("106", dict(fields("106"), texts=texts + ["Hog manure spilled."]))
+    assert e is not None and e["farm"]["record_kind"] == kind
+    assert e["raw"].get("record_kind_basis", "").startswith(M.KIND_BASIS[rule])
+    assert bool(e["raw"].get("_record_kind_undecided")) == (rule == "undecided")
+
+
+def test_a_third_partys_account_reaches_no_water_and_an_own_report_keeps_its_yes():
+    f = fields("106")
+    told = dict(f, texts=["The caller reported that a neighbor's hog manure ran into Example Creek."])
+    e = rec("106", told)
+    assert e["farm"]["record_kind"] == "complaint" and e["farm"]["water_reached"] == "not stated"
+    assert e["waterbody_text"] is None and "water_reached_words" not in e["farm"]
+    assert "ran into Example Creek" in e["raw"]["_water_words"]
+    own = dict(f, texts=["The caller contacted the duty officer to report that hog manure from their barn ran into "
+                         "Example Creek."])
+    e = rec("106", own)
+    assert e["farm"]["record_kind"] == "agency_record" and e["farm"]["water_reached"] == "yes"
+    assert e["waterbody_text"] == "Example Creek"
+
+
+def test_the_run_counts_the_kinds_and_lists_the_undecided(tmp_path):
+    out = run(tmp_path)
+    kinds = out["meta"]["record_kinds"]
+    assert kinds["agency_record"] + kinds["complaint"] == len(out["records"]) and kinds["complaint"] == 2
+    assert "3153" in out["meta"]["record_kind_undecided"] and "4212" not in out["meta"]["record_kind_undecided"]
+
+
+def _kind(texts, party=None):
+    e = rec("106", dict(fields("106"), texts=texts + ["Hog manure spilled."], party=party))
+    return e["farm"]["record_kind"], e["raw"]["record_kind_basis"], e["raw"].get("_record_kind_undecided")
+
+
+NEIGHBOUR = "The caller reported that a neighbor is pumping manure into Example Creek."
+
+
+@pytest.mark.parametrize("texts, kind, rule", [
+    # a denial between the subject and the verb
+    (["NERO staff have not found any discharge of manure to Example Creek.", NEIGHBOUR], "complaint", "third party"),
+    # an allegation is no finding
+    (["NERO staff reported an alleged discharge of hog manure into Example Creek.", "A neighbor called."],
+     "complaint", "third party"),
+    # the guards read the verb's own object only, and a retelling only right after the verb
+    (["A neighbor called about the creek.", "NERO staff observed manure entering Example Creek and no dead fish were "
+      "seen."], "agency_record", "finding"),
+    (["A neighbor called about the creek.", "NERO staff observed manure entering Example Creek and will follow up with "
+      "the operator."], "agency_record", "finding"),
+    (["A neighbor called.", "SLRO staff observed hog manure from the neighboring farm entering Example Creek."],
+     "agency_record", "finding"),
+    (["The caller, a neighbor, reported manure in the creek.", "NERO staff investigated and confirmed the discharge "
+      "the caller reported."], "agency_record", "finding"),
+    # a finding held back only by a hedge is undecided, never a complaint
+    (["An MDC agent observed what appeared to be manure in Example Creek.", "A neighbor called."], "agency_record",
+     "undecided"),
+    # an official retelling a third party: the third party's account
+    (["The sheriff reported that a citizen saw a manure truck overturn into Example Creek."], "complaint",
+     "third party"),
+    (["MDC staff reported that a resident saw manure in the creek."], "complaint", "third party"),
+    # a third party who owns or runs something else, or speaks from home
+    (["The pond owner called to report that the neighboring hog farm was pumping manure into his pond."],
+     "complaint", "third party"),
+    (["A downstream owner called to report manure in the creek."], "complaint", "third party"),
+    (["A wastewater treatment plant operator called to report hog manure entering Example Creek."], "complaint",
+     "third party"),
+    (["The caller reported manure at their home flowing into Example Creek from the farm next door."], "complaint",
+     "third party"),
+    # a denial anchored to its part, however long; every third-party word read
+    (["A truck carrying manure overturned.", "There have not been any complaints from the nearby residents."],
+     "agency_record", "undecided"),
+    (["A truck carrying manure overturned.", "There have been no complaints but the neighbor says manure is in the "
+      "creek."], "complaint", "third party"),
+    (["The caller reported a release of manure from their hog barn into a ditch.", "There have not been any "
+      "complaints from the nearby residents."], "agency_record", "own report"),
+])
+def test_the_guards_of_who_speaks(texts, kind, rule):
+    got, basis, undecided = _kind(texts)
+    assert got == kind and basis.startswith(M.KIND_BASIS[rule])
+    assert bool(undecided) == (rule == "undecided")
+
+
+def test_an_owner_or_operator_is_the_party_only_where_the_record_names_it():
+    said = ["Example Acres' owner called to report a manure release from the barn."]
+    assert _kind(said, party="Example Acres")[0:2] == ("agency_record", M.KIND_BASIS["own report"] + ': "' + said[0]
+                                                        .rstrip(".") + '".')
+    kind, basis, undecided = _kind(said, party="Unknown Organization")
+    assert kind == "agency_record" and basis.startswith(M.KIND_BASIS["undecided"]) and undecided
+
+
+def test_a_retold_or_third_party_account_leaves_no_water_standing():
+    f = fields("106")
+    e = rec("106", dict(f, texts=["The sheriff reported that a citizen saw a manure truck overturn into Example "
+                                  "Creek."]))
+    assert e["farm"]["record_kind"] == "complaint" and e["farm"]["water_reached"] == "not stated"
+    assert e["waterbody_text"] is None

@@ -155,7 +155,7 @@ def test_the_kept_and_the_left_out(good):
     assert left["incidents"] == LEFT and left["by_reason"] == {k: len(v) for k, v in LEFT.items()}
     assert left["before"]["count"] == 1
     assert all(r["event_type"] == "farm_release" and r["status"] == "unknown" for r in recs.values())
-    assert all(r["farm"]["record_kind"] == "agency_record" for r in recs.values())
+    assert all(r["farm"]["record_kind"] == "agency_record" for r in recs.values())   # no third party in the sample
 
 
 @pytest.mark.parametrize("material,kind", [
@@ -817,3 +817,199 @@ def test_a_coordinate_cell_that_is_neither_blank_nor_a_number_is_a_failed_read()
         with pytest.raises(ValueError):
             M.detail_point(page.replace(">41.15211<", f">{la}<").replace(">-90.21056<", f">{lo}<"), "H-2026-0994")
     assert M.detail_point(page.replace(">41.15211<", "><").replace(">-90.21056<", "><"), "H-2026-0994") == {}
+
+
+# ---------------------------------------------------------------- who speaks (kind_of)
+
+def _call(caller="", rep="", party="", cause="", narrative="", number="H-2016-1059") -> dict:
+    """The record of a sample incident with invented caller, Caller Represents, responsible party and narrative."""
+    rows = _with(number, **{"Caller": caller, "Caller Represents": rep, "Name ": party, "Cause of Release": cause,
+                            "Narrative": narrative})
+    return M.make_record(number, {"rows": rows, "number": number, "last_in_file_at": AT}, AT)
+
+
+def test_the_sample_by_who_speaks(good):
+    recs = good[0]
+    assert recs["H-2016-1059"]["raw"]["record_kind_basis"].startswith(
+        "IEMA's record of the responsible party's own report: ")               # Caller Represents is the party
+    assert recs["H-2020-0852"]["raw"]["record_kind_basis"].startswith("IEMA's record of an official's report: ")
+    assert set(good[1]["meta"]["record_kind_undecided"]) <= set(recs)
+    kinds = good[1]["meta"]["record_kinds"]
+    assert kinds == {"agency_record": len(recs), "complaint": 0}
+
+
+def test_an_anonymous_or_unconfirmed_complaint_is_a_complaint_that_reaches_no_water():
+    told = _call("Pat Example", "IEPA", "Unknown",
+                 "Anonymous complaint stated the company was pumping manure into Example Creek. This has not been "
+                 "confirmed.", "Some of the product went into Example Creek.")
+    assert told["farm"]["record_kind"] == "complaint" and told["farm"]["water_reached"] == "not stated"
+    assert told["waterbody_text"] is None and "water_reached_words" not in told["farm"]
+    assert "went into Example Creek" in told["raw"]["_water_words"]
+    assert told["raw"]["record_kind_basis"] == ("Complaint. The record gives a third party's account: \"Anonymous "
+                                                "complaint stated the company was pumping manure into Example Creek\".")
+    assert S.farm_complaint(told)
+    # the same official's own call of a release keeps IEMA's record and its water
+    own = _call("Pat Example", "IEPA", "Example Dairy", "A valve was left open and manure entered Example Creek.",
+                "Some of the product went into Example Creek.")
+    assert own["farm"]["record_kind"] == "agency_record" and own["farm"]["water_reached"] == "yes"
+    assert own["waterbody_text"] == "Example Creek" and "_record_kind_undecided" not in own["raw"]
+    # an anonymous caller is a third party whomever he names as his employer
+    anon = _call("Lee Example (Anonymous)", "Example Pork Farm", "Example Pork Farm",
+                 "The company is draining the lagoon into a creek.")
+    assert anon["farm"]["record_kind"] == "complaint"
+
+
+def test_a_citizen_caller_is_a_complaint_unless_the_caller_is_the_responsible_party():
+    other = _call("Pat Sample", "Private Citizen", "Example Hog Farm", "Lagoon overflow",
+                  "Caller stated the farm's lagoon is overflowing into a ditch.")
+    assert other["farm"]["record_kind"] == "complaint"
+    same = _call("Pat Example", "Citizen", "Pat Example", "Lagoon overflow", "Caller is pumping the ditch out.")
+    assert same["farm"]["record_kind"] == "agency_record"
+    assert same["raw"]["record_kind_basis"].startswith("IEMA's record of the responsible party's own report: ")
+    # a citizen caller is the party only by the whole name; then only the narrative's own words make it his report
+    assert _call("Toby Example", "Private citizen", "Tony Example", "Rainwater overfilled the lagoon")[
+        "farm"]["record_kind"] == "complaint"
+    assert _call("Toby Example", "Private citizen", "Tony Example", "Rainwater overfilled the lagoon",
+                 "Caller will be repairing the leak himself tomorrow.")["farm"]["record_kind"] == "agency_record"
+
+
+def test_a_caller_for_himself_beside_a_third_partys_words():
+    neighbour = _call("Pat Example", "himself", "Unknown", "spreading manure on field",
+                      "The neighbor's farm land is directly north of the caller's house.")
+    assert neighbour["farm"]["record_kind"] == "complaint"
+    # the responsible party calling for himself: his neighbours' wells are no third party's account
+    own = _call("Pat Example", "Calling on his own behalf", "Pat Example", "Manure ran into a drainage ditch.",
+                "Caller advised that his neighbors have taken their wells out of service.")
+    assert own["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in own["raw"]
+    # a denied complaint is none; who called is then not said: kept, undecided
+    quiet = _call("Pat Example", "self", "Unknown", "hose break", "There were no complaints from neighbors.")
+    assert quiet["farm"]["record_kind"] == "agency_record" and quiet["raw"]["_record_kind_undecided"]
+
+
+def test_an_officials_report_of_a_suspected_release_and_a_call_with_no_speaker_stay_undecided():
+    suspected = _call("Sgt. Lee Example", "IDNR Conservation Police", "Unknown", "Possible release from a hog farm",
+                      "Caller advised that a suspected hog waste release has caused a fish kill in Example Creek.")
+    assert suspected["farm"]["record_kind"] == "agency_record"
+    assert suspected["raw"]["_record_kind_undecided"] == ("an official's report of a release given as suspected or "
+                                                          "possible")
+    blank = _call("", "", "", "Lagoon overflow", "IEPA, REG 6")
+    assert blank["farm"]["record_kind"] == "agency_record" and blank["raw"]["_record_kind_undecided"]
+
+
+def test_same_party():
+    assert M.same_party("E3X LLC", "E3X") and M.same_party("Sample Spreading", "SampleSpreading")
+    assert M.same_party("PAT EXAMPLE/EXAMPLE PORK FARM", "EXAMPLE PORK FARM")
+    assert not M.same_party("Pat Example", "Unknown") and not M.same_party("self", "self")
+    assert not M.same_party("Example Farms", "Other Farms")
+
+
+@pytest.mark.parametrize("rep, narrative, kind, undecided", [
+    # an official body's caller who passes on a third party's account
+    ("IEPA", "Caller received a complaint from a neighbor that the farm is pumping manure into Example Creek.",
+     "complaint", False),
+    ("Example County Sheriff", "A neighbor called the sheriff to say manure is running into Example Creek.",
+     "complaint", False),
+    # beside a third party's word that does not speak: kept, undecided
+    ("Example County Sheriff", "Owner has hired local farmers or neighbors for the cleanup.", "agency_record", True),
+    # the official's own call
+    ("Example Fire Department", "Trailer turned over and manure ran into Example Creek.", "agency_record", False),
+    ("Example County EMA", "Trailer turned over and manure ran into Example Creek.", "agency_record", False),
+    ("Example County Sheriff", "Deputy saw manure in Example Creek. A fish kill has not been confirmed.",
+     "agency_record", False),
+    ("Example River Water Sanitation Commission", "Manure washed into Example Creek.", "agency_record", False),
+    # a livestock commission company is no public body
+    ("Example Livestock Commission Co.", "Manure washed into the ditch.", "agency_record", True),
+])
+def test_an_official_callers_report_reads_third_party_words_first(rep, narrative, kind, undecided):
+    r = _call("Lee Sample", rep, "Unknown", "trailer overturned", narrative)
+    assert r["farm"]["record_kind"] == kind
+    assert bool(r["raw"].get("_record_kind_undecided")) == undecided
+    if kind == "complaint":
+        assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None
+    if rep.startswith("Example Livestock"):
+        assert not r["raw"]["record_kind_basis"].startswith("IEMA's record of an official's report")
+
+
+@pytest.mark.parametrize("cause, narrative", [
+    ("Possible release from a hog farm", "Fish kill in Example Creek."),
+    ("Probable release from a hog farm", "Fish kill in Example Creek."),
+    ("May be from a hog farm", "Fish kill in Example Creek."),
+    ("unknown", "Caller advised that a suspected hog waste release from Example Pork has caused a fish kill in Example "
+                "Creek."),
+])
+def test_an_officials_report_of_a_suspected_source_is_undecided(cause, narrative):
+    r = _call("Sgt. Lee Sample", "IDNR Conservation Police", "Example Pork", cause, narrative)
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["raw"]["_record_kind_undecided"] == "an official's report of a release given as suspected or possible"
+    plain = _call("Sgt. Lee Sample", "IDNR Conservation Police", "Example Pork", "valve left open",
+                  "Fish kill in Example Creek.")
+    assert "_record_kind_undecided" not in plain["raw"]
+
+
+@pytest.mark.parametrize("narrative", ["Caller advised the amount released has not been confirmed.",
+                                       "A fish kill has not been confirmed.",
+                                       "Caller does not wish to remain anonymous.",
+                                       "There have not been any complaints from the nearby residents."])
+def test_a_hedge_on_the_amount_or_a_fish_kill_or_a_denial_keeps_the_partys_own_report(narrative):
+    r = _call("Lee Sample", "Example Pork", "Example Pork", "hose break", narrative)
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["raw"]["record_kind_basis"].startswith("IEMA's record of the responsible party's own report")
+    # the same words about a complaint or a report are a third party's account
+    told = _call("Lee Sample", "Example Pork", "Example Pork", "hose break",
+                 "The complaint has not been confirmed. Manure ran into Example Creek.")
+    assert told["farm"]["record_kind"] == "complaint"
+
+
+@pytest.mark.parametrize("narrative, kind", [
+    ("Caller is contractor.", "agency_record"),
+    ("Caller is a contractor working for the neighbor; he saw manure in the creek.", "complaint"),
+    ("Caller is the owner of the property next to the hog farm. Manure is running into his pond.", "complaint"),
+    ("Runoff from horse manure stored on the caller's parents property.", "agency_record"),
+    ("Caller will be repairing the leak himself tomorrow.", "agency_record"),
+    ("Caller did not see the spill himself, a man down the road told him manure is in the creek.", "complaint"),
+])
+def test_a_caller_who_speaks_for_the_party(narrative, kind):
+    r = _call("Lee Sample", "", "Unknown", "", narrative)
+    assert r["farm"]["record_kind"] == kind
+    if kind == "agency_record":
+        assert r["raw"]["record_kind_basis"].startswith("IEMA's record of the responsible party's own report")
+
+
+@pytest.mark.parametrize("rep", ["Neighbor", "Anonymous", "Resident"])
+def test_a_caller_represents_value_that_is_a_third_party(rep):
+    assert _call("Lee Sample", rep, "Example Pork Farm", "", "Manure is running into the creek.")[
+        "farm"]["record_kind"] == "complaint"
+    assert _call("Lee Sample", "Example Pork Farm", "Example Pork Farm", "", "Manure is running into the creek.")[
+        "farm"]["record_kind"] == "agency_record"
+
+
+def test_a_caller_for_himself_who_tells_of_others_acts_or_a_later_third_party_word():
+    others = _call("Lee Sample", "himself", "Unknown", "emptying onto field",
+                   "He stated they are dumping the material on frozen ground.")
+    assert others["farm"]["record_kind"] == "complaint"
+    later = _call("Lee Sample", "himself", "Unknown", "manure",
+                  "There have been no complaints but the neighbor says manure is in the creek.")
+    assert later["farm"]["record_kind"] == "complaint"
+    denied = _call("Lee Sample", "himself", "Unknown", "manure", "There have been no complaints from the neighbors.")
+    assert denied["farm"]["record_kind"] == "agency_record" and denied["raw"]["_record_kind_undecided"]
+
+
+def test_same_party_place_words_and_a_citizen_by_the_whole_name():
+    assert not M.same_party("Spring Lake Homeowners Association", "Spring Lake Pork")
+    assert M.same_party("SAMPLE RIDGE PRIMARY AB FARMS", "SAMPLE RIDGE AB FARMS INC.")
+    assert not M.same_party("Pat Example", "Example Brothers Farm", whole=True)
+    citizen = _call("Pat Example", "Private Citizen", "Example Brothers Farm", "",
+                    "Manure is running into the creek from the farm across the road.")
+    assert citizen["farm"]["record_kind"] == "complaint"
+    # the responsible party's name matched, but the narrative gives another's farm as the source
+    other = _call("Lee Sample", "Example Pork", "Example Pork", "", "The neighbor's manure flowed into our creek.")
+    assert other["farm"]["record_kind"] == "complaint"
+
+
+def test_an_anonymous_callers_basis_quotes_the_row_not_the_name():
+    r = _call("Lee Sample (Anonymous)", "Example Pork Farm", "Example Pork Farm", "",
+              "caller again wishes to remain anonymous. The company is draining the lagoon into a creek.")
+    assert r["farm"]["record_kind"] == "complaint"
+    assert r["raw"]["record_kind_basis"] == ('Complaint. The record gives a third party\'s account: "caller again '
+                                             'wishes to remain anonymous".')
+    assert "Lee Sample" not in r["raw"]["record_kind_basis"] and r["raw"]["caller"] == "Lee Sample (Anonymous)"
