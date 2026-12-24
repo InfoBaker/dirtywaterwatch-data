@@ -1820,19 +1820,27 @@ def county_outlines(path) -> list:
     return out
 
 
+_COUNTY_DIRECTIONS = {"n": "north", "s": "south", "e": "east", "w": "west"}
+
+
 def _county_fold(name) -> str:
-    """A county's name lowercased, its accents folded (NFKD, combining marks dropped), full stops read as spaces, its
-    spacing single and a trailing "County" or "Parish" dropped ("Pointe Coupée Parish" -> "pointe coupee")."""
+    """A county's name lowercased, its accents folded (NFKD, combining marks dropped), full stops read as spaces, "&"
+    read as "and", a first word of one letter N, S, E or W read as North, South, East or West, "Saint" and "Sainte" read
+    as "St" and "Ste", its spacing single and a trailing "County" or "Parish" dropped ("Pointe Coupée Parish" ->
+    "pointe coupee", "E. BATON ROUGE" -> "east baton rouge", "Lewis & Clark" -> "lewis and clark", "Saint Louis County"
+    -> "st louis")."""
     n = "".join(c for c in unicodedata.normalize("NFKD", str(name or "")) if not unicodedata.combining(c))
-    n = " ".join(n.replace(".", " ").lower().split())
+    n = " ".join(n.replace(".", " ").replace("&", " and ").lower().split())
+    n = re.sub(r"^([nsew]) ", lambda m: _COUNTY_DIRECTIONS[m.group(1)] + " ", n)
+    n = re.sub(r"\bsainte\b", "ste", re.sub(r"\bsaint\b", "st", n))
     return re.sub(r"\s+(?:county|parish)$", "", n)
 
 
 def county_key(name) -> str:
-    """A county's name folded for matching: case, accents, full stops, "Saint" as "St", a trailing "County" or "Parish"
-    and spacing do not count ("St. Lucie County", "SAINT LUCIE", "st lucie" are one; "De Soto" and "DeSoto", "Fond du
-    Lac" and "Fonddulac", "Pointe Coupee" and "Pointe Coupée Parish" are one)."""
-    return re.sub(r"\bsaint\b", "st", _county_fold(name)).replace(" ", "")
+    """A county's name folded for matching (_county_fold) with its spacing dropped ("St. Lucie County", "SAINT LUCIE",
+    "st lucie" are one; "De Soto" and "DeSoto", "Fond du Lac" and "Fonddulac", "Pointe Coupee" and "Pointe Coupée
+    Parish", "E. Baton Rouge" and "East Baton Rouge Parish" are one)."""
+    return _county_fold(name).replace(" ", "")
 
 
 def county_named_in(counties: list, name):
@@ -1870,15 +1878,15 @@ def point_county(state: str, lat, lon) -> tuple[str, str] | None:
 
 
 def named_county(state: str, name) -> tuple[str, str] | None:
-    """(geoid, name) of the county a report's own county field names, or None. Case, accents, full stops, spacing and a
-    trailing "County" or "Parish" do not count: "Lubbock County" and "LUBBOCK" are Lubbock County, "St. Lucie" is St.
-    Lucie County, "De Soto Parish" is DeSoto Parish, "Pointe Coupee" is Pointe Coupée Parish, "Le Flore" is LeFlore
-    County."""
-    k = _county_fold(name).replace(" ", "")
+    """(geoid, name) of the county a report's own county field names, or None, matched by county_key: "Lubbock County"
+    and "LUBBOCK" are Lubbock County, "St. Lucie" is St. Lucie County, "De Soto Parish" is DeSoto Parish, "Pointe
+    Coupee" is Pointe Coupée Parish, "Le Flore" is LeFlore County, "E. BATON ROUGE" is East Baton Rouge Parish, "Lewis &
+    Clark" is Lewis and Clark County, "Saint Louis County" is St. Louis County."""
+    k = county_key(name)
     if not k:
         return None
     for geoid, cname, _ in state_counties(state):
-        if _county_fold(cname).replace(" ", "") == k:
+        if county_key(cname) == k:
             return geoid, cname
     return None
 
