@@ -104,6 +104,7 @@ from ingest import ia_dnr_focomp_spills as S
 from ingest import socrata_query as Q
 from ingest import tx_transforms as TXT
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 
 SOURCE_ID = "tx-tceq-complaints-livestock"
 DATASET = "tdzs-qqjn"
@@ -136,6 +137,15 @@ DATES_NOTE = ("Incident Start Date and Incident End Date are kept as written. In
 CLASSES = ("water_or_release", "livestock_waste", "no_allegation", "drinking_water_system", "aquaculture",
            "odour_flies_or_dust", "carcasses", "no_waste_or_water_named")
 KEPT = ("water_or_release", "livestock_waste")
+# the public phrase of each class left out (meta.left_out; the classes stay in meta.left_out_ids and raw)
+LEFT_OUT_WORDS = LeftOutLabels({
+    "no_allegation": "no allegation written",
+    "drinking_water_system": "a drinking water system",
+    "aquaculture": "a fish farm (aquaculture)",
+    "odour_flies_or_dust": "an odor, flies or dust",
+    "carcasses": "dead livestock or a carcass",
+    "no_waste_or_water_named": "no waste or water named",
+})
 ZONE = "America/Chicago"
 FILLED = NEEDED             # every field the reader reads is checked for continuity
 DRINKING_PROGRAM = "PUBLIC WATER SYSTEM/SUPPLY"
@@ -426,7 +436,7 @@ def main(argv=None, get=None) -> int:
             "table": {"note": note, **(state.get("table") or {})},
             "complaints_saved": len(state.get("complaints") or {}), "records": len(recs), "complaints": len(recs),
             "kept_classes": {k: sum(1 for r in recs if r["raw"]["allegation_class"] == k) for k in KEPT},
-            "left_out": left, "left_out_ids": left_ids, "by_year": dict(sorted(by_year.items())),
+            "left_out": public_counts(left, LEFT_OUT_WORDS), "left_out_ids": left_ids, "by_year": dict(sorted(by_year.items())),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),
             "time_reading": "dates only, on Texas's clock (America/Chicago)",
             "errors": errors[:10], "cadence": f"the count and the rows, paged, once in {CHECK_H} hours"}

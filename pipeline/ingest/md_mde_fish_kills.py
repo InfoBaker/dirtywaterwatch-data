@@ -110,6 +110,7 @@ from common import (BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, error_text, event, h
                     write_events, write_json)
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 from ingest.run_limits import DocumentTimeout, Stopped, hard_deadline, stop_held, stop_on_term
 
 SOURCE_ID = "md-mde-fish-kills-farm"
@@ -215,6 +216,11 @@ AGRICULTURE = re.compile(r"\bagricultur\w*", re.I)
 FERT_PEST = re.compile(r"\b(?:fertili[sz]\w*|pesticides?|herbicides?|insecticides?|algicides?|fungicides?)\b", re.I)
 CAUSE_CLASSES = ("livestock_waste", "agriculture", "fertilizer_or_pesticide", "other_cause")
 KEPT = ("livestock_waste", "agriculture")
+# the public phrase of each cause class left out (meta.left_out; the classes stay in raw and the stats)
+LEFT_OUT_WORDS = LeftOutLabels({
+    "fertilizer_or_pesticide": "a fish kill with fertilizer or a pesticide named as the cause",
+    "other_cause": "a fish kill with another cause or no cause named",
+})
 RANK = {"livestock_waste": 0, "agriculture": 1, "fertilizer_or_pesticide": 2, "other_cause": 3}
 _LINK = re.compile(r"<a\b[^>]*?\bhref\s*=\s*(?:\"([^\"]*)\"|'([^']*)')[^>]*>(.*?)</a\s*>", re.I | re.S)
 
@@ -853,7 +859,7 @@ def main(argv=None, get=None, clock=time.monotonic) -> int:
                         for u, d in sorted(docs.items())},
             "run": {k: ({_name(u): w for u, w in v.items()} if isinstance(v, dict) else [_name(u) for u in v])
                     for k, v in run.items()} if run else None,
-            "records": len(recs), "by_year": counts["by_year"], "left_out": left,
+            "records": len(recs), "by_year": counts["by_year"], "left_out": public_counts(left, LEFT_OUT_WORDS),
             "left_out_fertilizer_or_pesticide": sorted({n for d in docs.values()
                                                         for n in (d.get("stats") or {}).get("fertilizer_or_pesticide")
                                                         or []}),

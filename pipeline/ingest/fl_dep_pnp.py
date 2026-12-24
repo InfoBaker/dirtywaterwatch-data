@@ -134,6 +134,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, OPERATOR_WORDS, RO
                     parse_volume_gal, path_notes_to_meta, read_json, residence_numbers, save_raw, scrub_text,
                     strip_house_numbers, write_events, write_json)
 from common import error_detail, error_text
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "fl-dep-pnp"
 SERVICE = "https://ags.dep.state.fl.us/arcgis/rest/services/External_Services/PNP/FeatureServer"
@@ -1196,8 +1197,9 @@ def build(features: list[dict], fetched_at: str, prev_records: list[dict], permi
 
 LAYER_CURRENT_DAYS = 31     # layer 0 holds the last 30 days of notices (one day's margin)
 # the public names of the notices this feed reads but does not show as sewage reports (meta.left_out)
-LEFT_OUT_LABEL = {"treated": "treated effluent", "reuse": "reclaimed water (reuse)", "biosolids": "biosolids",
-                  "other_pollution": "other pollution (fuel, oil, chemicals, stormwater and the like)"}
+LEFT_OUT_LABEL = LeftOutLabels({"treated": "treated effluent", "reuse": "reclaimed water (reuse)",
+                                "biosolids": "biosolids",
+                                "other_pollution": "other pollution (fuel, oil, chemicals, stormwater and the like)"})
 
 
 def _days_before(iso_t: str, days: int) -> str | None:

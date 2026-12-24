@@ -291,6 +291,9 @@ def test_the_rows_are_read_only_when_the_tables_update_time_moves(tmp_path, monk
                                 Answer(OLD_META), Answer(b'[{"n":"144"}]'), Answer(old)])
     out = run(tmp_path, AT)
     assert out["ok"] is True and len(out["records"]) == 37 and out["meta"]["requests"] == 6
+    # the public phrase on the Sources page; the reason code stays on the ids
+    assert list(out["meta"]["left_out"]) == ["no livestock waste named"]
+    assert list(out["meta"]["left_out_ids"]) == ["not_livestock_waste"]
     assert calls[0][0] == T.META_URL and calls[3][0] == T.OLD_META_URL and calls[4][0] == T.OLD_URL
     assert out["meta"]["tables"]["ffju-s5c5"]["rows_updated_at"] == "2026-12-02T16:09:44Z"
     out = run(tmp_path, "2026-12-23T20:00:00Z")

@@ -128,6 +128,7 @@ from ingest import socrata_query as Q
 from ingest import tx_tceq_complaints_livestock as C
 from ingest import tx_transforms as TXT
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 
 SOURCE_ID = "tx-tceq-spills-farm"
 DATASET = "xagr-a3x2"
@@ -137,6 +138,13 @@ STATE_PATH = BUILD_DIR / f"{SOURCE_ID}-state.json"
 AUTHORITY = "Texas Commission on Environmental Quality, emergency response spills"
 CREDIT = "Texas Commission on Environmental Quality, Emergency Response Spills (data.texas.gov)"
 FROM_DAY = "2000-01-01"
+# the public phrase of each left-out reason (meta.left_out; the codes stay in meta.left_out_ids and the classes)
+LEFT_OUT_WORDS = LeftOutLabels({
+    "not_livestock_waste": "no livestock waste named",
+    "odour_or_air": "an odor, burning or manure on land with no water named",
+    "carcasses": "dead livestock or a carcass",
+    "processing": "a processing plant's water or meat waste",
+})
 # every word the farm rule takes (a livestock waste by its name, an animal word, a livestock source) holds one of these;
 # an incident is kept only when its farm words hold one (covered), so the query and the rule agree
 CANDIDATE_WORDS = ("manure", "manuer", "manouer", "litter", "slurry", "milk house", "milkhouse", "lagoon", "effluent",
@@ -560,7 +568,7 @@ def main(argv=None, get=None) -> int:
             "credit": CREDIT, "requests": counter.made, "time_limit_s": WALL_S,
             "table": {"note": note, **(state.get("table") or {})},
             "incidents_saved": len(state.get("incidents") or {}), "records": len(recs),
-            "left_out": left, "left_out_ids": left_ids, "left_out_before": {"before": FROM_DAY, "by_year": before},
+            "left_out": public_counts(left, LEFT_OUT_WORDS), "left_out_ids": left_ids, "left_out_before": {"before": FROM_DAY, "by_year": before},
             "water_reached": {a: sum(1 for r in recs if r["farm"]["water_reached"] == a)
                               for a in ("yes", "no", "not stated")},
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),

@@ -116,6 +116,7 @@ from ingest import socrata_query as Q
 from ingest import tx_tceq_complaints_livestock as C
 from ingest import tx_tceq_spills_farm as TS
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels, public_counts
 
 SOURCE_ID = "ct-deep-spills-farm"
 DATASET = "ffju-s5c5"
@@ -131,6 +132,8 @@ TZ = ZoneInfo(TZ_NAME)
 AUTHORITY = "Connecticut Department of Energy and Environmental Protection, spill reports"
 CREDIT = "CT DEEP Emergency Response and Spill Prevention Division (data.ct.gov)"
 FROM_DAY = "2000-01-01"
+# the public phrase of each left-out reason (meta.left_out; the codes stay in meta.left_out_ids)
+LEFT_OUT_WORDS = LeftOutLabels({"not_livestock_waste": "no livestock waste named"})
 # every word the farm rule takes holds one of these; a row whose farm words hold none is not kept (covered)
 CANDIDATE_WORDS = ("manure", "manuer", "manouer", "animal", "livestock", "dairy", "beef", "cattle", "cow",
                    "calf", "calves", "heifer", "feedlot", "feed lot", "hog", "swine", "pig", "pork", "poultry", "chicken",
@@ -529,7 +532,7 @@ def main(argv=None, get=None) -> int:
             "tables": {DATASETS[ds]["id"]: {"note": notes.get(ds), **(state.get("tables") or {}).get(ds, {})}
                        for ds in DATASETS},
             "rows_saved": len(state.get("rows") or {}), "records": len(recs), "complaints": len(recs),
-            "records_by_table": by_table, "left_out": {"not_livestock_waste": left},
+            "records_by_table": by_table, "left_out": public_counts({"not_livestock_waste": left}, LEFT_OUT_WORDS),
             "left_out_ids": {"not_livestock_waste": left_ids}, "left_out_before": {"before": FROM_DAY, "by_year": before},
             "with_water_name": sum(1 for r in recs if r.get("waterbody_text")),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),

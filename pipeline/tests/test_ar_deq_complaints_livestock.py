@@ -307,7 +307,7 @@ def test_the_first_run_reads_every_page_and_checks_the_count(tmp_path, monkeypat
     assert rc == 0 and d["ok"] is True
     assert t.seen == list(range(0, 90, 10)) and d["meta"]["requests"] == 9
     assert {r["source_record_id"][10:] for r in d["records"]} == set(KEPT)
-    assert d["meta"]["left_out"] == {k: len(v) for k, v in sorted(LEFT_OUT.items())}
+    assert d["meta"]["left_out"] == {A.LEFT_OUT_WORDS[k]: len(v) for k, v in sorted(LEFT_OUT.items())}
     assert all(r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
                for r in d["records"])
     assert state_of(tmp_path)["service"]["whole_count"] == 83
@@ -603,7 +603,7 @@ def test_a_corrected_type_withdraws_a_saved_complaint(tmp_path, monkeypatch, sma
     Service(monkeypatch, data=data)
     rc, d = run(tmp_path, "2026-12-31T16:00:00Z")
     assert "COMPLAINT-01970" not in {r["source_record_id"] for r in d["records"]}
-    assert d["meta"]["left_out"]["not a water pollution complaint"] == 1
+    assert d["meta"]["left_out"]["a complaint of a type outside water pollution"] == 1
     assert state_of(tmp_path)["complaints"]["COMPLAINT-01970"]["row"]["siteComplaintType"] == "Air Pollution Complaint"
 
 
@@ -708,4 +708,4 @@ def test_a_whole_read_that_corrects_the_only_saved_complaint_is_taken(tmp_path, 
     Service(monkeypatch, data=[{**one, "siteComplaintType": "Air Pollution Complaint"}])
     rc, d = run(tmp_path, "2026-12-31T16:00:00Z")
     assert d["ok"] is True and d["records"] == []
-    assert d["meta"]["left_out"] == {"not a water pollution complaint": 1}
+    assert d["meta"]["left_out"] == {"a complaint of a type outside water pollution": 1}

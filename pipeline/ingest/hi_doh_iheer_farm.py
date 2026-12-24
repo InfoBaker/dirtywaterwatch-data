@@ -79,6 +79,7 @@ from ingest import hi_doh_cwb_events as H
 from ingest import hi_doh_cwb_farm as F
 from ingest import ia_dnr_focomp_spills as S
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "hi-doh-iheer-farm"
 URL = "https://eha-cloud.doh.hawaii.gov/iheer/api/incidents"
@@ -114,7 +115,7 @@ LOCATION_REQUIRED = ("locationType", "geometry", "isPublic")
 # a kept incident's fields that a later answer blanks keep their saved values (raw.missing_from_source)
 PRESERVE = ("caseNumber", "releaseName", "reportedOn", "actualReleaseOn", "closedOn", "summary", "primaryMediaImpacted",
             "waterBody", "location", "city", "island", "locations", "status", "statusComment")
-REASONS = {**F.REASONS, "early": f"reported before {FROM_DAY}", "no_date": "no report date"}
+REASONS = LeftOutLabels({**F.REASONS, "early": f"reported before {FROM_DAY}", "no_date": "no report date"})
 RECORD_NOTE = ("The Hazard Evaluation and Emergency Response Office logs each release reported to it as an incident "
                "with a case number, a summary and its status. This incident's own words name livestock waste.")
 TIME_NOTE = ("The office's list gives its times in UTC. They are written here in Hawaii time; a time at midnight in "

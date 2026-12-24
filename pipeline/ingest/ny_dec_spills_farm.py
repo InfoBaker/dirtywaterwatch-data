@@ -120,6 +120,7 @@ from common import stamp, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
 from ingest import ny_dec_spills_app as A
 from ingest.echo_pacing import Requests
+from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "ny-dec-spills-farm"
 DATASET = "https://data.ny.gov/resource/u44d-k5fk.json"
@@ -171,7 +172,7 @@ SILAGE = re.compile(r"\bsilage\b", re.I)
 LAGOON = re.compile(r"\blagoon\b", re.I)
 ANIMAL_MATERIAL = re.compile(rf"\b{LIVESTOCK}\b|\bdog\b|\bpet\b", re.I)
 FECES = re.compile(r"\bfe(?:a)?ces\b", re.I)
-REASONS = {
+REASONS = LeftOutLabels({
     "smell": "manure named only as a smell",
     "dairy": "milk, whey or another dairy product",
     "silage": "silage or silage leachate",
@@ -179,7 +180,7 @@ REASONS = {
     "animal": "another animal material (fats, parts, feed, dead animals, a pet's waste)",
     "feces": "feces of no livestock animal",
     "other": "not farm waste",
-}
+})
 # the words of a waterbody value that name no particular water: water and conduit nouns, the words for no name, and
 # the qualifiers DEC's entries put before them ("PVT FARM POND", "CLASS C(T) STREAM", "CREEK [NOT GROUNDW]")
 NO_NAME_WORDS = frozenset((
