@@ -959,3 +959,256 @@ def test_a_clock_that_is_not_a_time_is_no_clock(bulk):
     # a page date that cannot be read leaves the file's value
     a["page"]["occurred"] = "Unknown"
     assert W.brrts_record("600046", a, AT)["raw"]["fields_from"]["started_at"] == "file"
+
+
+# ---------------------------------------------------------------- who speaks: record_kind
+
+def _act(name: str, incident: str = "", cause: str = "", impacts=(), location: str = "", who=()) -> dict:
+    """A saved activity with invented names: DNR's activity name, the descriptions of the incident and the cause, the
+    impact rows (coded actual), the coded Type of Location and the parties."""
+    return {"file": {"activity": {"activity_name": name, "county_name": "Example", "start_date": "2026-04-01"},
+                     "spill": {"spill_comment": incident, "spill_cause": cause, "spill_source_desc": location},
+                     "impacts": [{"impact_desc": "Surface Water Contamination", "impact_comment": c, "potential_flag": "N"}
+                                 for c in impacts],
+                     "substances": [{"substance_desc": "Manure"}],
+                     "who": [{"role_desc": role, "full_name": n} for role, n in who]}}
+
+
+def _kw(a: dict) -> tuple[str, str]:
+    r = W.brrts_record("900001", a, AT)
+    return r["farm"]["record_kind"], r["farm"]["water_reached"]
+
+
+def _basis(a: dict) -> str:
+    return W.brrts_record("900001", a, AT)["raw"].get("record_kind_basis") or ""
+
+
+CREEK = ["EXAMPLE CREEK"]
+TIP = "ANONYMOUS TIP THAT MANURE IS RUNNING INTO EXAMPLE CREEK."
+
+
+def test_a_third_partys_account_is_a_complaint_and_its_water_is_never_yes():
+    # a tip, with the creek it names and an impact row coded from it: a complaint, the water not stated
+    a = _act("ALDER BROOK DAIRY SPILL", "NO CLEANUP REQUIRED.",
+             "TIP THAT MANURE WAS RUNNING OUT OF A COW PEN AND INTO DITCH THAT LEADS TO EXAMPLE CREEK.", impacts=CREEK)
+    r = W.brrts_record("900001", a, AT)
+    assert (r["farm"]["record_kind"], r["farm"]["water_reached"]) == ("complaint", "not stated")
+    assert "water_reached_words" not in r["farm"] and r["raw"]["_water_words"].startswith("Impact: Surface Water")
+    assert r["farm"]["facility_as_written"] == "ALDER BROOK DAIRY SPILL"
+    # the coded Type of Location filled from the call is no finding either
+    assert _kw(_act("SAMPLE FARMS SPILL", "IT WAS REPORTED THROUGH THE DNR HOTLINE BY A PERSON DRIVING BY.",
+                    "MANURE GOING DOWN THE DRIVEWAY INTO EXAMPLE CREEK.", location=SURFACE)) == ("complaint", "not stated")
+    for cause in ("DNR RECEIVED A CONFIDENTIAL TIP THAT A MANURE PIT IS SPILLING OVER AT THE ABOVE LOCATION.",
+                  "INFORMATION FROM THE VIOLATION HOTLINE: MANURE ON THE ROAD.",
+                  "REPORT THROUGH VIOLATION TIPLINE, MANURE ALL OVER THE PROPERTY.",
+                  "COMPLAINT RECEIVED FROM A PRIVATE CITIZEN ABOUT MANURE IN THE DITCH.", "CAME IN AS A COMPLAINT.",
+                  "COMPLAINTANT STATED MANURE IS IN EXAMPLE CREEK.", "CALLER SAW MANURE IN EXAMPLE CREEK.",
+                  "INFORMANT STATED MANURE IS RUNNING INTO EXAMPLE CREEK.",
+                  "Informant stated it appears a spreader was dumped into a marsh.",
+                  "anonymous caller reported manure in example creek.",
+                  "REPORTING PARTY SAID FARMER DUMPS ON TOP OF GROUND THEN SPRAYS.",
+                  "CALLER STATES A SAMPLE FARMS MANURE SPREADER DROVE DOWN EXAMPLE RD WITH THE VALVE OPEN.",
+                  "CALLER SAID THERE'S RUN-OFF FROM A FEED LOT AND IT'S GOING INTO THE DITCH.",
+                  "REPORTING PARTY BELIEVES THAT ONE OF THE TRUCKS ON HWY K HAD ITS DISCHARGE OPEN.",
+                  "CALLER STATES MANURE ON THE ROAD. SUSPECT MANURE IS FROM NEARBY SAMPLE FARMS."):
+        assert _kw(_act("SAMPLE SPILL", "", cause, impacts=CREEK)) == ("complaint", "not stated"), cause
+
+
+def test_an_operators_own_words_with_a_third_party_word_stay_the_agencys_record():
+    # each row is the operator's or hauler's own report: the agency's record, the water as the words give it; the
+    # same release told by a tip is a complaint
+    rows = [("SAMPLE DAIRY SPILL", "NO PRIOR COMPLAINTS ON FILE.", "HOSE BROKE AND ABOUT 500 GALLONS OF MANURE RAN INTO "
+             "EXAMPLE CREEK."),
+            ("SAMPLE DAIRY SPILL", "", "HOSE BROKE AND ABOUT 500 GALLONS OF MANURE RAN INTO EXAMPLE CREEK. NO NEIGHBOR "
+             "COMPLAINTS."),
+            ("SAMPLE FARMS SPILL", "", "THE TANKER HAD A TIP OVER ON THE CURVE AND 2000 GALLONS RAN INTO EXAMPLE CREEK."),
+            ("SAMPLE FARMS SPILL", "", "THE TIP OF THE HOSE BROKE OFF AND MANURE RAN INTO EXAMPLE CREEK."),
+            ("SAMPLE FARMS SPILL", "NO THREAT TO THE GENERAL PUBLIC.", "VALVE FAILED, 300 GAL OF MANURE ENTERED EXAMPLE "
+             "CREEK."),
+            ("SAMPLE FARMS SPILL", "", "HOSE BROKE AND MANURE RAN THROUGH A RESIDENT'S YARD INTO EXAMPLE CREEK."),
+            ("SAMPLE PUMPING SPILL", "", "DRIVER WAS DRIVING PAST THE FIELD WHEN THE VALVE OPENED AND MANURE RAN INTO "
+             "EXAMPLE CREEK."),
+            ("SAMPLE PUMPING SPILL", "", "CALLER STATED HE WAS HAULING FOR THE NEIGHBOR AND THE VALVE BROKE, 300 GAL INTO "
+             "DITCH AND EXAMPLE CREEK."),
+            ("SAMPLE FARMS SPILL", "", "CALLER STATED SAMPLE FARMS HAD A HOSE BREAK AND 400 GAL REACHED EXAMPLE CREEK."),
+            ("SAMPLE FARMS SPILL", "", "RP STATES THE FARMER ASKED HIM TO PUMP THE PIT AND THE HOSE BLEW, MANURE INTO "
+             "EXAMPLE CREEK.")]
+    for name, incident, cause in rows:
+        assert _kw(_act(name, incident, cause, impacts=CREEK)) == ("agency_record", "yes"), cause
+        assert _kw(_act(name, incident, TIP, impacts=CREEK)) == ("complaint", "not stated"), cause
+    # a caller naming the farm DNR's record gives as the responsible party is the farm
+    a = _act("EXAMPLE SPILL", "", "CALLER STATED SAMPLE FARMS HAD A HOSE BREAK INTO EXAMPLE CREEK.", impacts=CREEK,
+             who=[("Responsible Party", "SAMPLE FARMS LLC")])
+    assert _kw(a)[0] == "agency_record"
+    assert _kw(_act("EXAMPLE SPILL", "", "CALLER STATED SAMPLE FARMS HAD A HOSE BREAK INTO EXAMPLE CREEK.",
+                    impacts=CREEK)) == ("complaint", "not stated")
+
+
+def test_dnrs_words_that_nothing_was_found_make_a_complaint_by_their_object():
+    for incident in ("WARDEN CHECKED THE SITE. NO MANURE OBSERVED IN TRIBUTARY. UNABLE TO SUBSTANTIATE COMPLAINT.",
+                     "WARDEN INVESTIGATED. NOT A SPILL. THE FARMER WAS STACKING THE MANURE TO SPREAD.",
+                     "NO RELEASE AT TIME OF CALL. CALLER REQUESTING ASSISTANCE TO AVOID SPILL."):
+        a = _act("JOHN SAMPLE SPILL", incident, "MANURE PILE NEAR THE ROAD.", impacts=CREEK)
+        assert _kw(a) == ("complaint", "not stated"), incident
+        assert _basis(a).startswith("Complaint. DNR's record says: "), incident
+    # the party's own report is read first
+    a = _act("SAMPLE SPILL", "UNABLE TO SUBSTANTIATE COMPLAINT AT THE CREEK. OWNER ADMITTED THE PIT OVERFLOWED LAST WEEK.",
+             "COMPLAINT OF MANURE IN EXAMPLE CREEK.", impacts=CREEK)
+    assert _kw(a)[0] == "agency_record"
+    assert _basis(a).startswith('DNR\'s record, with the responsible party\'s own report: "OWNER ADMITTED THE PIT')
+    # words about something else, or about where the release did not go, leave the operator's report as it is
+    rows = [("DNR WAS UNABLE TO LOCATE THE OWNER FOR FOLLOW UP.", "FARM REPORTED A HOSE BREAK; 500 GALLONS OF MANURE "
+             "RAN INTO EXAMPLE CREEK.", CREEK),
+            ("UNABLE TO CONFIRM THE VOLUME RELEASED.", "HOSE BROKE AND MANURE RAN INTO EXAMPLE CREEK.", CREEK),
+            ("NO RELEASE OCCURRED TO SURFACE WATER.", "HOSE BROKE, 500 GALLONS OF MANURE SPILLED ONTO THE FIELD.", ()),
+            ("WARDEN VISITED; NO EVIDENCE OF A DISCHARGE TO THE CREEK.", "HOSE BROKE, 500 GALLONS SPILLED IN THE DITCH.",
+             ())]
+    for incident, cause, impacts in rows:
+        a = _act("SAMPLE DAIRY SPILL", incident, cause, impacts=impacts)
+        # the kind stays, and the water is the water rules' answer on the record's words
+        assert _kw(a) == ("agency_record", W.water_answer(a)["answer"]), incident
+    assert _kw(_act("SAMPLE DAIRY SPILL", "UNABLE TO CONFIRM THE VOLUME RELEASED.", "HOSE BROKE AND MANURE RAN INTO "
+                    "EXAMPLE CREEK.", impacts=CREEK)) == ("agency_record", "yes")
+    # the old rule's "no release" and "unable to confirm" took any object
+    assert W.NOTHING_FOUND.search("NO RELEASE OCCURRED TO SURFACE WATER.") is None
+    assert W.NOTHING_FOUND.search("UNABLE TO CONFIRM THE VOLUME RELEASED.") is None
+
+
+def test_a_finding_needs_an_official_subject_the_release_as_its_object_and_no_denial():
+    kept = ["WARDEN JOHN EXAMPLE CHECKED OUT THIS COMPLAINT AND CONFIRMED THAT THERE WAS MANURE IN THE CREEK.",
+            "WARDEN JANE SAMPLE WENT ON SITE TO WALK THE DITCH; THERE WERE AREAS OF IMPACTED WATER SMELLING OF MANURE.",
+            "AG STAFF ON SITE FOLLOWING COMPLAINT.\n- PONDED MANURE IN FIELD\n- MANURE DISCHARGED THROUGH TILE INTO "
+            "DRAINAGE DITCH",
+            "WARDEN SAMPLE REPORTS THAT IT APPEARS A HOSE BROKE AND MANURE WAS RELEASED ONTO THE ROAD SURFACE.",
+            "THE COMPLAINT WAS VERIFIED BY THE COUNTY ZONING AND PLANNING STAFF.",
+            "RECEIVED A CALL FROM EXAMPLE COUNTY DEPUTY WHO HAD PICTURES OF THE SPILL.",
+            "SAMPLE INFORMED THE OWNER THAT THE APPLICATION HAD RUNOFF THE FIELD.",
+            "WARDEN STOPPED OUT AND SAW A SMALL AMOUNT OF DRY MANURE IN THE DITCH."]
+    for incident in kept:
+        assert _kw(_act("SAMPLE DAIRY SPILL", incident, TIP))[0] == "agency_record", incident
+    refused = ["WARDEN FOUND NO MANURE IN THE CREEK.", "WARDEN OBSERVED NO MANURE IN THE CREEK.",
+               "WARDEN INSPECTED AND DETERMINED THAT NO MANURE ENTERED THE CREEK.",
+               "COUNTY STAFF CONFIRMED THERE WAS NO MANURE IN THE CREEK.",
+               "STAFF VERIFIED THE MANURE WAS FROM A DIFFERENT FARM.",
+               "WARDEN DOCUMENTED THE SITE WITH PHOTOS; NO MANURE WAS IN THE WATER.",
+               "THE WARDEN ARRIVED AND DID NOT OBSERVE ANY MANURE RUNNING OFF.",
+               "WARDEN CHECKED THE SITE. THE MANURE WAS GONE.",
+               "THE NEIGHBOR FOUND MANURE IN HIS POND.", "HOMEOWNER DISCOVERED MANURE IN EXAMPLE CREEK BEHIND HIS HOUSE.",
+               "WARDEN OBSERVED THE MANURE HAD BEEN INCORPORATED INTO THE FIELD.",
+               "WARDEN REPORTS THAT THE NEIGHBOR SAID MANURE WAS RUNNING INTO EXAMPLE CREEK.",
+               "WARDEN SAID THE CALLER SAW THAT MANURE WAS RUNNING INTO EXAMPLE CREEK.",
+               "WARDEN SAID THE CALLER SAW MANURE RUNNING INTO EXAMPLE CREEK.",
+               "WARDEN WILL GO OUT TO SEE IF MANURE IS IN THE CREEK.",
+               "WARDEN SAMPLE CONFIRMED THE MANURE MAY HAVE REACHED THE CREEK."]
+    for incident in refused:
+        assert _kw(_act("SAMPLE DAIRY SPILL", incident, TIP, impacts=CREEK)) == ("complaint", "not stated"), incident
+    # 585985's shape: the basis quotes the sentence that carries the finding, never the incorporation seen later
+    a = _act("SAMPLE SPILL", "SAMPLE INFORMED THE OWNER THAT THE APPLICATION HAD RUNOFF THE FIELD. SAMPLE DROVE PAST THE "
+             "FIELD AND OBSERVED THE MANURE WORKED INTO THE FIELD.", "CALLER WAS DRIVING PAST AND NOTICED MANURE.")
+    assert '"SAMPLE INFORMED THE OWNER THAT THE APPLICATION HAD RUNOFF THE FIELD"' in _basis(a)
+
+
+def test_a_visit_stays_in_its_narrative_and_is_never_a_denied_or_future_one():
+    for incident in ("WARDEN VISITED THE SITE.", "WARDEN WAS NOT ABLE TO GO ON SITE.", "WARDEN WILL GO ON SITE TOMORROW.",
+                     "WARDEN SAMPLE IS RESPONDING TO THE SITE."):
+        a = _act("SAMPLE SPILL", incident, "ANONYMOUS TIP OF A SPILL. MANURE WAS FLOWING INTO EXAMPLE CREEK.",
+                 impacts=CREEK)
+        assert _kw(a) == ("complaint", "not stated"), incident
+    a = _act("SAMPLE SPILL", "WARDEN VISITED THE SITE. MANURE WAS FLOWING INTO EXAMPLE CREEK FROM THE PIT.",
+             "ANONYMOUS TIP OF A SPILL.", impacts=CREEK)
+    assert _kw(a) == ("agency_record", "yes")
+
+
+def test_a_sanction_needs_no_denial_hedge_or_future_and_is_never_the_month():
+    for incident in ("WARDEN SPOKE WITH THE LANDOWNER. NO CITATION ISSUED.", "A CITATION MAY BE ISSUED.", "NO NOV NEEDED.",
+                     "WARDEN WILL FOLLOW UP WEEK OF NOV. 25, 2019.", "THE OWNER COULD BE CITED.",
+                     "THE COUNTY MAY ISSUE A CITATION.", "STILL UNSURE IF IT WILL BE AN NON OR NOV.",
+                     "A CITIATION IS LIKELY."):
+        assert _kw(_act("SAMPLE SPILL", incident, TIP, impacts=CREEK)) == ("complaint", "not stated"), incident
+    for incident in ("LANDOWNER WAS CITED FOR THE RELEASE AND CLEANUP WAS COMPLETED.",
+                     "A NOTICE OF VIOLATION WAS DELIVERED TO THE OWNER IN APRIL.", "NATURAL RESOURCES CITATION 1234567X.",
+                     "WARDEN WROTE UP A VIOLATION REPORT. WATER SAMPLES TAKEN."):
+        assert _kw(_act("SAMPLE SPILL", incident, TIP, impacts=CREEK))[0] == "agency_record", incident
+    # 560214's shape: a warden's violation report and DNR's description of the impact: the agency's record, yes
+    a = _act("SAMPLE FARMS SPILL", "DISPATCH CALLED WARDEN SAMPLE ON THE VIOLATION AND WROTE UP A VIOLATION REPORT. WATER "
+             "SAMPLES TAKEN.", "MANURE RUNOFF FROM FIELD DURING SNOW MELT.", impacts=CREEK)
+    a["file"]["spill"]["resource_damage_comment"] = "SURFACE WATER DISCHARGE"
+    a["file"]["spill"]["spill_comment"] += " JONES WILL BE FOLLOWING UP ON COMPLAINT."
+    assert _kw(a) == ("agency_record", "yes")
+
+
+def test_dnrs_words_about_the_party_and_the_partys_own_report_after_a_call():
+    for incident in ("RESPONSIBLE PARTY DID NOT LET ANYONE KNOW THE PIT WAS OVERFLOWING AND THE COUNTY GOT AN ANONYMOUS "
+                     "CALL.", "THE RP NEVER REPORTED THIS RELEASE.", "THE OWNER FAILED TO REPORT THE SPILL.",
+                     "BY THE TIME OF INVESTIGATION NOTHING COULD BE RECOVERED, FARM WAS TOLD OF THEIR RESPONSIBILITY TO "
+                     "SELF REPORT."):
+        a = _act("SAMPLE SPILL", incident, TIP, impacts=CREEK)
+        assert _kw(a) == ("agency_record", "not stated"), incident
+        assert _basis(a).startswith("DNR's record, with a finding by DNR or a responder: "), incident
+    for incident in ("COMPLAINT RECEIVED FROM CONCERNED CITIZEN ON 09/23. THEN FARMER REPORTED SPILL ON 09/25.",
+                     "NEIGHBOR CALLED ABOUT MANURE IN EXAMPLE CREEK. FARMER ADMITTED THE PIT OVERFLOWED.",
+                     "COMPLAINT CAME INTO THE COUNTY. SAMPLE SPOKE WITH RP AND STATED HE IS NO LONGER SPREADING. RP "
+                     "STATED SNOW MELT CAUSED MANURE TO FLOW INTO ROADSIDE DITCHES.",
+                     "A MAN CALLED AND SAID HE WAS DRIVING BY AND SAW MANURE IN THE DITCH. RP HAS STOPPED FLOW INTO "
+                     "EXAMPLE CREEK."):
+        a = _act("SAMPLE DAIRY SPILL", incident, impacts=CREEK)
+        # the impact row coded from the call is no finding of the water; the party's own words naming it are
+        water = "yes" if "INTO EXAMPLE CREEK" in incident.split("RP HAS")[-1] and "RP HAS" in incident else "not stated"
+        assert _kw(a) == ("agency_record", water), incident
+        assert "the responsible party's own report" in _basis(a), incident
+    # what is not the party's own report
+    for incident in ("THIS WAS PREVIOUSLY REPORTED BY A NEIGHBOR.",
+                     "DNR CONTACTED THE OWNER. OWNER SAID NO MANURE WAS SPILLED.",
+                     "DNR CONTACTED THE OWNER AND LEFT A MESSAGE. MANURE WAS RUNNING INTO THE DITCH PER THE TIP.",
+                     "CALL FROM JOHN SAMPLE OF SAMPLE FARMS, A NEIGHBOR, ABOUT MANURE FROM THE NEXT FARM."):
+        assert _kw(_act("SAMPLE SPILL", incident, "ANONYMOUS CALLER REPORTED MANURE IN EXAMPLE CREEK.",
+                        impacts=CREEK)) == ("complaint", "not stated"), incident
+    a = _act("SAMPLE SPILL", "", "RP STATED THE NEIGHBOR'S PIT IS OVERFLOWING INTO EXAMPLE CREEK. RP STOPPED TO TAKE "
+             "PHOTOS.", impacts=CREEK)
+    assert _kw(a) == ("complaint", "not stated")
+
+
+def test_the_basis_says_what_the_record_gives():
+    a = _act("SAMPLE SPILL", "", TIP, impacts=CREEK)
+    assert _basis(a) == f'Complaint. The record gives a third party\'s account: "{TIP[:-1]}".'
+    a = _act("SAMPLE SPILL", "WARDEN SAMPLE CONFIRMED THAT THERE WAS MANURE IN THE CREEK.", TIP, impacts=CREEK)
+    assert _basis(a) == ('DNR\'s record, with a finding by DNR or a responder: "WARDEN SAMPLE CONFIRMED THAT THERE WAS '
+                         f'MANURE IN THE CREEK". The third party\'s account: "{TIP[:-1]}".')
+    # an unnamed caller: the report quoted; the responsible party named in the row: its own report
+    a = _act("SAMPLE FARMS SPILL", "", "CALLER STATED THAT MANURE WAS RUNNING ACROSS DRIVEWAYS.")
+    assert _basis(a) == ('DNR\'s record of a spill reported to it, from the report: "CALLER STATED THAT MANURE WAS '
+                         'RUNNING ACROSS DRIVEWAYS".')
+    a = _act("SAMPLE FARMS SPILL", "", "CALLER STATED THAT MANURE WAS RUNNING ACROSS DRIVEWAYS. FARMER ADMITTED THE PIT "
+             "OVERFLOWED.")
+    assert _basis(a).startswith("DNR's record, with the responsible party's own report: ")
+    # an outsider's account with no caller word is listed as undecided (579637's shape)
+    a = _act("JOHN SAMPLE SPILL", "", "RAW MANURE BARNYARD RUNOFF IS BEING DUMPED INTO EXAMPLE CREEK WITH A PIPE FROM A "
+             "FARM.", impacts=CREEK)
+    assert _basis(a).startswith("DNR's record of a spill reported to it, from the report: ")
+    assert _kw(_act("SAMPLE SPILL", "", "HOSE BROKE.")) == ("agency_record", "not stated")
+    assert _basis(_act("SAMPLE SPILL", "", "HOSE BROKE.")) == "DNR's record of a spill reported to it."
+    for b in (W.KIND_BASIS.values()):
+        assert "no finding" not in b and "does not" not in b
+
+
+def test_the_meta_counts_the_kinds_and_lists_the_undecided(tmp_path):
+    def edit(data: bytes) -> bytes:
+        out = []
+        for ln in data.split(b"\r\n"):
+            f = ln.split(b"\t")
+            if f[0] == b"599127" and len(f) > 9:
+                f[9] = b"ANONYMOUS TIP THAT MANURE WAS RUNNING INTO EXAMPLE CREEK."
+            elif f[0] == b"599831" and len(f) > 9:
+                f[9] = b"CALLER STATED THAT MANURE WAS RUNNING ACROSS DRIVEWAYS."
+            out.append(b"\t".join(f))
+        return b"\r\n".join(out)
+    z = tmp_path / "bulk.zip"
+    z.write_bytes(rezip({"spilldetails.txt": edit}))
+    args = ["--at", AT, "--state", str(tmp_path / "s.json"), "--out-brrts", str(tmp_path / "b.json"),
+            "--out-open", str(tmp_path / "o.json"), "--bulk-file", str(z), "--bulk-page", str(FIX / "bulk-page.html")]
+    assert W.main(args) == 0
+    b = json.loads((tmp_path / "b.json").read_text())
+    kinds = {r["source_record_id"]: (r["farm"]["record_kind"], r["farm"]["water_reached"]) for r in b["records"]}
+    assert kinds["599127"] == ("complaint", "not stated") and kinds["599831"][0] == "agency_record"
+    assert b["meta"].get("record_kinds") == {"agency_record": 12, "complaint": 1}
+    assert b["meta"].get("record_kind_undecided") == ["599831"]
