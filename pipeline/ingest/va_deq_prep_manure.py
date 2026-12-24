@@ -40,23 +40,55 @@ Selection
 
 Records (one per IR_NUMBER; event id va-deq-prep-manure:<IR_NUMBER>; event_type farm_release, status "unknown", no
 end, no point: the table has none)
-  - record_kind agency_record when DEQ's own fields record a finding: WATERBODY_STATUS "Impacted" or "Threatened",
-    DEQ's INCIDENT_TYPES coding a fish kill ("Fish Kill (FKL)": 324717), DEQ's follow-up summary saying its own staff
-    saw it (STAFF_SAW: "BRRO WQM staff observed while on monitoring run", 326565; an investigation alone, a team that is
-    not DEQ's or a line that denies it says nothing), or a CLOSURE_REASON that states a violation, enforcement or a compliance or corrective action DEQ verified
-    (FINDING_CLOSURES: "Appropriate compliance actions completed and verified by DEQ." and "Corrective actions
-    taken by Resp. Party. Verified complete by DEQ. No additional actions required.", each an action DEQ verified,
-    which presupposes a release DEQ found; or a clause with FINDING_WORDS and no denial: "No violation observed." and "Violation ruled
-    out." state none); otherwise complaint (a
-    report from the public that DEQ logged: listed, never coloured, never traced). The closure reasons that leave a
-    report a complaint are in NOT_FINDING_CLOSURES; a reason
-    in neither list is a complaint and is counted in meta.closure_reasons_not_known.
-  - water_reached "yes" only for WATERBODY_STATUS "Impacted" (farm.water_reached_words quotes the field).
-    "Threatened" is "not stated", the status kept in raw.waterbody_status. Otherwise, for an agency record, the shared
-    clause rules (ia_dnr_focomp_spills.water_reached and drain_entered, imported unchanged) read DEQ's follow-up summary
-    (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS) only, never the caller's description: a no quotes its words in
-    raw._no_water_reason. A complaint is "not stated". ORIGINAL_REPORT_IMPACTED_THREATENED_WATERBODY is the caller's
-    claim and stays in raw.row only.
+  - record_kind by who speaks in the report (kind_of; raw.record_kind_basis quotes the words that decided). DEQ fills
+    WATERBODY_STATUS at intake from the report, and closes most cases with "Appropriate compliance actions completed and
+    verified by DEQ.", so neither is a finding by itself: 315184 is "Threatened" and closed "No release observed."
+    after "Site visit revealed the creek was flowing strong and clear", and 8520, a walk-in's question about a
+    neighbour's cattle, is "Impacted". In this order:
+    1. CLOSURE_REASON "No release observed." (NO_RELEASE_CLOSURES): a complaint, whatever else the fields hold; DEQ's
+       closing words stay in raw.case.
+    2. DEQ's own finding (deq_found): its follow-up summary saying its own staff saw the release (STAFF_SAW: an
+       investigation alone, a team that is not DEQ's, a line that denies it or a sighting of someone else's report or
+       photos says nothing; "BRRO WQM staff observed while on monitoring run", 326565, names nothing seen) or
+       confirmed it (STAFF_CONFIRMED with a release word and no denial: an application confirmed, 318738, is no
+       release); a fish kill DEQ coded with a sentence beside it that is no third party's (fish_kill_found); or an
+       enforcement step in its closing words (ENFORCEMENT: a notice of violation, a consent order, cost recovery, a
+       warning letter, a referral to enforcement; a closure reason's FINDING_WORDS) not denied in its sentence or the
+       next, and tied to a release by DEQ's own words (TIED_RELEASE in the sentence, DEQ's incident name, its closing
+       words, or its follow-up words that are not the caller's: deq_words). A bare step ("Moved to enforcement",
+       "Warning Letter response received") says nothing of what DEQ found: the agency's record.
+    3. DEQ passed the report on as not within its jurisdiction (the closure reason or the incident type): a complaint,
+       whoever reported it.
+    4. A report by the party responsible or an official responder, in a sentence of its own that names the release and
+       holds no third party's words (responder_report: the owner or operator of the farm, dairy or facility, never a
+       property, pond or adjacent owner; a regional hazardous materials officer; VDOT; a county or city code,
+       emergency, fire or police official; DEQ's words that the party responsible cleaned it up; the permittee's
+       "5 Day Letter", not denied), or by the party responsible's own staff (own_staff_report: the reporter's stated
+       organisation shares a distinctive word with the facility or incident name, 125173, 323189): the agency's record
+       of a reported spill.
+    5. A third party's account or DEQ's words that it found nothing (third_party): DEQ's incident name calls it a
+       complaint, a concern or alleged ("Horse Farm Complaint", "Manure Spreading Concerns"), unless an official made
+       the report (OFFICIAL: 34134, a state trooper's call); DEQ's closure comments call it a complaint or deny it
+       (DEQ_DENIAL: "non issue", "No evidence of burning horse manure or dumping it in the creek/stream was found"); or
+       a sentence of the report is a third party's (third_partys: it opens with the caller, an anonymous caller, a
+       walk-in, a complainant, an original complaint or a neighbour, never a form's "Caller Name:"; or it names a
+       caller, a citizen, a resident, a neighbour, a property, pond or home owner, or holds "alleged", "complain...",
+       "concerned about", "a neighbor of mine", "the farm next door"): a complaint (a report DEQ logged: listed, never
+       coloured, never traced).
+    6. None of these (the report says neither who reported it nor what DEQ found): the kind DEQ's fields gave before
+       (finding: WATERBODY_STATUS "Impacted" or "Threatened", a coded fish kill, its staff's sighting, a CLOSURE_REASON
+       in FINDING_CLOSURES or with FINDING_WORDS), else a complaint. Such a record, of either kind, carries
+       raw._record_kind_undecided and is listed in meta.record_kinds_undecided under its kind.
+    The closure reasons that state no finding are in NOT_FINDING_CLOSURES; a reason in neither list is counted in
+    meta.closure_reasons_not_known.
+  - water_reached for an agency record: "yes" for WATERBODY_STATUS "Impacted" (farm.water_reached_words quotes the
+    field) only where the kind rests on DEQ's own finding or the report of the party responsible or a responder (steps
+    2 and 4); on an undecided record the status alone is no answer. "Threatened" is "not stated", the status kept in
+    raw.waterbody_status. Otherwise the shared clause rules (ia_dnr_focomp_spills.water_reached and drain_entered,
+    imported unchanged) read DEQ's follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS) only, without its third
+    party's sentences, never the caller's description: a no quotes its words in raw._no_water_reason. A complaint is
+    "not stated" whatever its waterbody status (kept in raw.waterbody_status).
+    ORIGINAL_REPORT_IMPACTED_THREATENED_WATERBODY is the caller's claim and stays in raw.row only.
   - The water's name: DEQ's WATERBODY, else the caller's ORIGINAL_REPORT_WATERBODY (raw.water_name_basis says which); a
     value that names no water ("N/A", "Unknown", "None") is none. OTHER_WATERBODY_RECEPTOR stays in raw.row.
   - Times: the table's epochs hold Virginia's wall clock plus five hours all year (the layer's own time reference is
@@ -174,7 +206,7 @@ FINDING_CLOSURES = {
 FINDING_WORDS = re.compile(r"\b(?:violations?|enforcement|consent\s+order|notice\s+of\s+violation|NOV)\b", re.I)
 # a reason that denies or qualifies those words ("No violation observed.", "Not referred to enforcement.") states none
 FINDING_DENIED = re.compile(r"\b(?:no|not|none|never|without|nor|unfounded|unsubstantiated|ruled\s+out|dismissed|"
-                            r"cleared|withdrawn|disproven|false)\b|n't", re.I)
+                            r"cleared|withdrawn|disproven|false|alleged(?:ly)?|unable|cannot)\b|n't", re.I)
 # CLOSURE_REASON values that record no finding about the report: it stays a complaint
 NOT_FINDING_CLOSURES = {
     "not within deq jurisdiction. referred to external agency or locality for management.",
@@ -201,17 +233,144 @@ LIMITS = ("A pollution report DEQ logged that names manure among its materials. 
 # observed") and a sighting that is not of the release say nothing: what follows the verb must name the release by the
 # shared rules' material words or a release word (RELEASE_SEEN: "observed manure in the ditch", "saw the discharge";
 # never "observed clear water" or "observed while on monitoring run"), with no denial or other reporter before it
-# (STAFF_NOT_RELEASE: "observed no discharge", "observed the caller reporting manure")
+# (STAFF_NOT_RELEASE: "observed no discharge", "observed the caller reporting manure", "observed the photos the
+# complainant sent of manure")
 DEQ_NAMES = r"(?:DEQ|PREP|PReP|BRRO|WQM|VRO|VPA)"
 STAFF_SAW = re.compile(rf"^\W*(?-i:{DEQ_NAMES})(?:\s+(?-i:{DEQ_NAMES})){{0,2}}\s+(?:(?:staff|inspectors?|investigators?)\s+)?"
                        r"(?:observed|saw|witnessed)\b", re.I)
 STAFF_DENIED = re.compile(r"\b(?:no|not|never|nor|without|unable|cannot)\b|n't", re.I)
 RELEASE_SEEN = re.compile(rf"{S.MATERIAL_WORD.pattern}|\b(?:wastes?|waste\s*water|discharg\w*|releas\w*|run-?off|"
                           r"spill\w*|overflow\w*)\b", re.I)
-STAFF_NOT_RELEASE = re.compile(r"^\s*(?:(?:no|none|nothing|not|neither|nor)\b|n't|"
-                               r"(?:the|a|an)\s+(?:caller|complainant|reporter|resident|neighbou?r|citizen)s?\b)|"
-                               r"\breport(?:ing|ed|s)?\b", re.I)
+STAFF_NOT_RELEASE = re.compile(r"^\s*(?:(?:no|none|nothing|not|neither|nor)\b|n't)|"
+                               r"\b(?:callers?|complainants?|reporters?|residents?|neighbou?rs?|citizens?|"
+                               r"photo(?:graph)?s?|pictures?|images?|videos?)\b|\breport(?:ing|ed|s)?\b", re.I)
 
+
+# Who speaks in the report (kind_of). The fields that hold the report's words: DEQ's incident name, the report's media
+# details, the caller's description and DEQ's follow-up summary (which often repeats the caller's words as written)
+REPORT_FIELDS = ("INCIDENT_NAME", "MEDIA_SPECIFIC_INFORMATION", "ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT",
+                 "FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS")
+FIELD_LABELS = {"INCIDENT_NAME": "DEQ's incident name (INCIDENT_NAME)",
+                "MEDIA_SPECIFIC_INFORMATION": "the report's details (MEDIA_SPECIFIC_INFORMATION)",
+                "ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT":
+                    "the caller's description (ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT)",
+                "FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "DEQ's follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS)",
+                "CLOSURE_COMMENTS": "DEQ's closure comments (CLOSURE_COMMENTS)",
+                "CLOSURE_REASON": "DEQ's closure reason (CLOSURE_REASON)"}
+# step 1: a closure reason saying DEQ saw no release (315184, 324098): a complaint whatever else the fields hold
+NO_RELEASE_CLOSURES = {"no release observed."}
+# step 2: an enforcement step in DEQ's closing words: a notice of violation, a consent order, cost recovery, a warning
+# letter, a referral to enforcement. It is DEQ's finding of the release only where DEQ's own words tie it to one
+# (TIED_RELEASE in its sentence, or in DEQ's own words of the report, deq_words): "Warning Letter issued citing that and
+# unpermitted discharge issued" (305386); "Cleanup complete, repairs made to pit, NOV issued" (9818); "Warning Letter
+# was issued to permitted CAFO for applying manure within 100 foot buffer" (323456); "Cost recovery payment received"
+# under DEQ's title "Liquid Manure Release - Dry River" (320389). A bare step says nothing of what DEQ found: "Moved to
+# enforcement" (295595), "Enforcement issues NOV 6/28/2021" (299648), "Warning Letter response received" (312356)
+ENFORCEMENT = re.compile(r"(?-i:\bNOVs?\b)|\b(?:notices?\s+of\s+violation|consent\s+orders?|cost\s+recovery|"
+                         r"warning\s+letters?|(?:referred|moved|sent|forwarded|elevated)\s+to\s+"
+                         r"(?:compliance\s*(?:/|and|&)?\s*)?enforcement|(?:issued|issues)\s+by\s+enforcement|"
+                         r"enforcement\s+specialist)\b", re.I)
+TIED_RELEASE = re.compile(r"\b(?:releas\w*|discharg\w*|spill\w*|overflow\w*|run-?off|leak\w*|misappl\w*|"
+                          r"clean-?\s?up|cleaned\s+up|remediat\w*|fish\s+kill)\b|"
+                          r"\bmanure\b[^.;]{0,40}?\bappl(?:ied|ying|ication)\b|"
+                          r"\bappl(?:ied|ying|ication)\b[^.;]{0,40}?\bmanure\b", re.I)
+# "no further action" closes a case and denies nothing; a next sentence that says no step was taken ("Warning letter
+# considered; none issued.") denies the step before it
+NO_FURTHER = re.compile(r"\bno\s+(?:further|additional)\b[^.,;]*", re.I)
+STEP_DENIED = re.compile(r"^\W*(?:none\b|no\b[^.;]{0,30}?\b(?:issued|sent|warranted|taken)\b|"
+                         r"not\s+(?:issued|sent|warranted|taken))", re.I)
+# also step 2: DEQ's staff say they confirmed the release ("PReP staff verified that liquid manure reached the
+# ditch"): STAFF_CONFIRMED, then a release word (CONFIRMED_RELEASE) with no denial in the sentence before it or after
+# "that" (CONFIRMED_DENIED: "Staff found that there was no manure in the stream", "DEQ staff never confirmed that"); an
+# application (318738, "confirmed that beef or swine manure had been applied") or a storage check ("verified that the
+# manure storage had adequate freeboard") is no release
+STAFF_CONFIRMED = re.compile(rf"(?:^\W*(?:(?:a|an|the)\s+)?|\b(?-i:{DEQ_NAMES})\s+)"
+                             r"(?:staff|inspectors?|investigators?)\s+"
+                             r"(?:(?!(?:at|of|from|for|with|on|in)\b)[\w']+\s+){0,3}?"
+                             r"(?:confirmed|verified|observed|documented|found)\s+that\b", re.I)
+CONFIRMED_RELEASE = re.compile(r"\b(?:spill\w*|releas\w*|discharg\w*|overflow\w*|leak\w*|run-?off|r[au]n\s+off|"
+                               r"entered|entering|reached|flow(?:ed|ing|s)?\s+(?:in)?to|r[au]n(?:ning)?\s+into)\b",
+                               re.I)
+CONFIRMED_DENIED = re.compile(r"\b(?:no|not|never|none|nothing|neither|nor|without|unable|cannot|could\s+not)\b|n't",
+                              re.I)
+# the speakers of a third party's account, in any sentence: a caller (never a form's "Caller Name:" or "Caller's
+# Agency:"), a citizen, a resident, a complainant, an anonymous or walk-in reporter, a neighbour, a property, pond or
+# home owner
+THIRD_PARTY_SPEAKER = re.compile(r"\b(?:callers?\b(?!\s*(?:name|number|['\u2019]s|:))|citizens?|residents?|"
+                                 r"complainants?|anonymous(?:ly)?|walk-?\s?in|neighbou?r\w*|(?:property|pond|home|land)"
+                                 r"\s?owners?|next\s+door)\b", re.I)
+THIRD_PARTY_REPORTER = re.compile(r"\b(?:callers?\b(?!\s*(?:name|number|['\u2019]s|:))|citizens?|residents?|"
+                                  r"complainants?|anonymous(?:ly)?|walk-?\s?in|tip(?:ster)?s?)\b", re.I)
+# step 4: the party responsible or an official responder reports the release, in a sentence of its own that names the
+# release (RELEASE_EVENT; a bare "Reported by ..." after the sentence it attributes) and holds no third party's words
+# (third_partys; in DEQ's closure comments, third_party_reporter):
+# the owner or operator of the farm, dairy or facility ("Reported by owner of dairy", 292870; "owner/operator reported
+# that manure had run off", 9824); a regional hazardous materials officer ("RHMO [name] reports a liquid manure spill",
+# 311288; "RHMO [NAME] IS RESPONDING ... RESULTING IN RELEASE", 157074); VDOT ("[name], VDOT IMC, reporting an
+# overturned liquid manure truck", 318999); a county or city code, emergency, fire or police official ("with Powhatan
+# County Environmental Codes Compliance, reporting that biosolids were spilled", 292694); DEQ's words that the party
+# responsible cleaned it up ("Cleanup of manure completed by RP", 190377; "Remediation completed by Smith Farm
+# employees", 101009; a spill cleaned up by a party the incident name names, 32546); the permittee's "5 Day Letter"
+# (292073), not denied in its clause. A property, pond or adjacent owner is no party responsible
+OWNER_WHO = (r"(?:owner\s*/\s*operator|(?:farm|dairy|facility|operation)\s+(?:owner|operator)|owner\s+of\s+(?:the\s+)?"
+             r"(?:dairy|farm|facility|operation|feedlot|CAFO|AFO)\b|operator|permittee|responsible\s+party|RP|farmer)")
+RESPONDER = re.compile(
+    rf"\breported\s+by\s+(?:the\s+)?{OWNER_WHO}|\b{OWNER_WHO}\s+(?:self[- ]?)?(?:reported|reports|called)\b|"
+    r"\bRHMO\s+(?:[\w.'-]+\s+){0,2}?(?:reports?|reported|reporting|is\s+responding|responded|responding)\b|"
+    r"\bVDOT\b[^.]{0,30}?\breport(?:s|ed|ing)?\b|"
+    r"\bwith\s+(?:the\s+)?(?:[A-Z][\w.]*\s+){1,3}(?:County|City|Town)\s+(?:[A-Z][\w.]*\s+){0,3}?"
+    r"(?:Codes?|Compliance|Emergency|Fire|Police|Sheriff|Public\s+Safety|EMS)\b", re.I)
+CLEANUP_BY = re.compile(
+    rf"\b(?:clean-?\s?up|remediation)\b[^.]{{0,40}}?\b(?:completed|conducted|done|performed)\s+by\s+(?:the\s+)?"
+    rf"(?:{OWNER_WHO}|[\w ]{{0,30}}?\b(?:farm|dairy)\s+employees)\b|\b{OWNER_WHO}\s+cleaned\s+up\b", re.I)
+CLEANED_UP = re.compile(r"\b(?:spill|release|discharge)\s+(?:was\s+)?cleaned\s+up\b", re.I)
+FIVE_DAY = re.compile(r"\b(?:5|five)[- ]day\s+(?:letter|report)\b", re.I)
+RELEASE_EVENT = re.compile(r"\b(?:spill\w*|releas\w*|discharg\w*|overflow\w*|overturn\w*|leak\w*|run-?off|TTA|"
+                           r"r[au]n\s+off|bubbled\s+over|blew\s+out|entered|entering)\b", re.I)
+# also step 4: a report by the party responsible made by its own staff, where the reporter's stated organisation
+# (REPORTER_ORG, or a form's "Caller's Agency:") shares a distinctive word with the facility or incident name: "a call
+# from [name], Environmental Specialist with the Dept. of Corrections ... reporting that the DOC James River Work Center
+# ... had a release" (125173, facility "Dept. of Corrections James River Work Center"); "Caller's Agency: Joint Base
+# Myer-Henderson Hall" (323189, "Agricultural Wash Water Discharge - Ft Myer-Henderson Hall")
+REPORTER_ORG = re.compile(r"\b(?:with|of)\s+(?:the\s+)?(?P<org>(?:[A-Z][\w.&'-]*)(?:\s+(?:of\s+|and\s+)?[A-Z][\w.&'-]*)"
+                          r"{0,5})")
+AGENCY_FIELD = re.compile(r"Caller['\u2019]s\s+Agency:\s*(?P<org>.+?)(?=\s+Caller['\u2019]s\b|\s{2,}|\t|$)")
+ORG_WORD = re.compile(r"\b(?:Dept|Department|Corrections?|Base|Inc|LLC|Company|Corp\w*|Division|Agency|Authority|"
+                      r"University|College|Institute|Farms?|Dairy|Dairies|Hall|Center|Centre)\b")
+NAME_STOP = {"dept", "department", "of", "the", "and", "county", "city", "town", "virginia", "state", "commonwealth",
+             "farm", "farms", "dairy", "dairies", "inc", "llc", "company", "corp", "center", "centre", "office",
+             "services", "service", "environmental", "specialist", "unit", "division", "agency", "compliance", "road",
+             "creek", "river", "branch", "lake", "pond", "spring", "springs", "mill", "run", "fork", "north", "south",
+             "east", "west", "manure", "spill", "release", "discharge", "water", "waste", "field", "property", "lane",
+             "drive", "street", "route", "highway", "agricultural", "joint", "base", "hall"}
+# steps 3 and 5: DEQ passed the report on as not its own (a closure reason or an incident type: step 3, before
+# step 4), or DEQ's words call it a complaint or deny it, or the report is a third party's account
+NOT_IN_JURISDICTION = "not within deq jurisdiction. referred to external agency or locality for management."
+NDJ_TYPE = re.compile(r"\bnot\s+within\s+deq\s+jurisdiction\b", re.I)
+DEQ_TITLE_COMPLAINT = re.compile(r"\b(?:complaints?|concerns?|alleged(?:ly)?)\b", re.I)    # "Horse Farm Complaint"
+# an official who made the report (a state trooper, police, a sheriff, a fire department, a regional hazardous
+# materials officer, VDOT, VDEM): DEQ's title calling such a report a complaint does not make it a third party's
+# account ("I received a call from Trooper [name], Va State Police", 34134, titled "[name] complaint")
+OFFICIAL = re.compile(r"\b(?:Trooper|State\s+Police|Police|Sheriff|Deputy|RHMO|VDOT|VDEM|Fire\s+(?:Dept|Department|"
+                      r"Marshal)|EMS)\b")
+CLOSURE_COMPLAINT = re.compile(r"\bcomplain(?:t|ts|ant|ants)\b", re.I)    # "the complaint case was closed", 299517
+# "non issue - legal transfer of ag wastes" (295429), "No evidence of burning horse manure or dumping it in the
+# creek/stream was found" (18968); never "no evidence of spillage remaining" after a clean-up (157074)
+DEQ_DENIAL = re.compile(r"\b(?:unfounded|unsubstantiated)\b|\bnon[- ]?issue\b|"
+                        r"\bno\s+(?:visual\s+|visible\s+)?(?:evidence|signs?)\s+of\b(?![^.;]*\bremain)", re.I)
+# a sentence that opens with the one who called: "Caller reports" (291036), "The caller said" (299883), "Anonymous
+# caller reported" (313520), "Walk-in to office" (8520), "Original complaint forwarded to DEQ" (18968), "neighbor
+# downstream from dairy farm reports" (10164)
+THIRD_PARTY_OPENING = re.compile(r"^\W*(?:(?:the|a|an)\s+)?(?:anonymous|callers?\b(?!\s*(?:name|number|['\u2019]s|:))|"
+                                 r"walk-?\s?in|complainants?|original\s+complaint|neighbou?rs?)\b", re.I)
+# a third party's words anywhere: "VDH relayed an anonymous citizen complaint of alleged manure" (315184), "would like
+# to formerly complain" (317051), "We are also concerned about water runoof" (46196), "A neighbor of mine" (52965),
+# "my neighbor [name]" (323681), "regarding a neighbor" (322753), "the farm next door"
+THIRD_PARTY_WORDS = re.compile(r"\banonymous(?:ly)?\b|\balleged(?:ly)?\b|\bcomplain\w*|"
+                               r"\bconcerned\s+(?:about|with|that)\b|\b(?:my|our|his|her|their)\s+neighbou?rs?\b|"
+                               r"\ba\s+neighbou?r\s+of\s+(?:mine|ours)\b|\bregarding\s+(?:a|the|his|her|their)\s+"
+                               r"neighbou?r|\b(?:property|pond|home|land)\s?owners?\b|\bnext\s+door\b|"
+                               r"\bneighbou?ring\s+(?:farm|dairy|property|operation|feedlot)\b", re.I)
 
 def staff_saw(summary: str | None) -> str | None:
     """The line of DEQ's follow-up summary that says DEQ's staff saw the release (STAFF_SAW, then RELEASE_SEEN), as
@@ -426,26 +585,248 @@ def left_out_reason(row: dict) -> str | None:
 
 def finding_words(reason: str) -> bool:
     """Whether a closure reason states a violation or an enforcement step: a clause of it (split at . ; , and "but")
-    with FINDING_WORDS and no denial (FINDING_DENIED) in that clause."""
+    with FINDING_WORDS and no denial (FINDING_DENIED) in that clause, and no "alleged" anywhere in the reason ("Alleged
+    violation; referred to enforcement." states none)."""
+    if re.search(r"\balleged(?:ly)?\b", reason, re.I):
+        return False
     return any(FINDING_WORDS.search(c) and not FINDING_DENIED.search(c)
                for c in re.split(r"[.;,:]|\bbut\b", reason))
 
 
 def finding(row: dict) -> str | None:
-    """The words of DEQ's own fields that record a finding (record_kind agency_record), or None."""
+    """The words of DEQ's own fields that gave the kind before who speaks was read (WATERBODY_STATUS "Impacted" or
+    "Threatened", a coded fish kill, its staff's sighting, a closure reason in FINDING_CLOSURES or with FINDING_WORDS):
+    the kind a report that says neither who reported it nor what DEQ found keeps (kind_of, step 6), or None."""
     status = clean(row.get("WATERBODY_STATUS"))
     if status in (IMPACTED, THREATENED):
         return f'DEQ\'s waterbody status (WATERBODY_STATUS): "{status}"'
     types = clean(row.get("INCIDENT_TYPES"))
     if types and FISH_KILL.search(types):
-        return f'DEQ\'s incident types (INCIDENT_TYPES): "{types}"'
+        return _quote("DEQ's incident types (INCIDENT_TYPES)", types)
     saw = staff_saw(clean(row.get("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS")))
     if saw:
-        return f'DEQ\'s follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS): "{saw}"'
+        return _quote(FIELD_LABELS["FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS"], saw)
     reason = clean(row.get("CLOSURE_REASON"))
     if reason and (key(reason) in FINDING_CLOSURES or finding_words(reason)):
-        return f'DEQ\'s closure reason (CLOSURE_REASON): "{reason}"'
+        return _quote(FIELD_LABELS["CLOSURE_REASON"], reason)
     return None
+
+
+def sentences(text: str | None) -> list[str]:
+    """A text cut at line breaks, full stops (never after "Dept.", "Mr." and the like), semicolons, runs of dots and
+    " - " bullets, each piece trimmed."""
+    parts = re.split(r"[\n;!?]+|(?<!\bDept)(?<!\bMr)(?<!\bMs)(?<!\bMrs)(?<!\bDr)(?<!\bSt)(?<!\bRd)(?<!\bCo)\.+(?=\s|$)|"
+                     r"\.{2,}|\s-\s|^\s*-\s", text or "")
+    return [p.strip(" -\t") for p in parts if p and p.strip(" -\t")]
+
+
+def _quote(label: str, words: str) -> str:
+    return f'{label}: "{words}"'
+
+
+def third_party_reporter(sentence: str) -> bool:
+    """Whether a sentence opens with a third party or names one as the reporter (a caller, a citizen, a resident, a
+    complainant, an anonymous or walk-in reporter): the test for DEQ's own closing words, which may mention a
+    neighbour's well or the complainant without being their account."""
+    return bool(THIRD_PARTY_OPENING.search(sentence) or THIRD_PARTY_REPORTER.search(sentence))
+
+
+def third_partys(sentence: str) -> bool:
+    """Whether a sentence is a third party's account (THIRD_PARTY_OPENING, THIRD_PARTY_SPEAKER, THIRD_PARTY_WORDS)."""
+    return bool(THIRD_PARTY_OPENING.search(sentence) or THIRD_PARTY_SPEAKER.search(sentence)
+                or THIRD_PARTY_WORDS.search(sentence))
+
+
+def deq_words(row: dict) -> list[str]:
+    """DEQ's own sentences of the report: its incident name (unless it calls the report a complaint, a concern or
+    alleged), its closure reason and comments, and the sentences of its follow-up summary and the report's details that
+    are not the caller's description repeated; never a third party's sentence (third_partys; in the closing fields,
+    a sentence that opens with one)."""
+    caller = {key(s) for s in sentences(clean(row.get("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT")))}
+    out = []
+    name = clean(row.get("INCIDENT_NAME"))
+    if name and not DEQ_TITLE_COMPLAINT.search(name):
+        out.append(name)
+    for field in ("CLOSURE_REASON", "CLOSURE_COMMENTS"):
+        out += [s for s in sentences(clean(row.get(field))) if not THIRD_PARTY_OPENING.search(s)]
+    for field in ("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS", "MEDIA_SPECIFIC_INFORMATION"):
+        out += [s for s in sentences(clean(row.get(field))) if key(s) not in caller and not third_partys(s)]
+    return out
+
+
+def _denied_step(sentence: str, after: str | None) -> bool:
+    """Whether an enforcement sentence is denied: FINDING_DENIED in it ("No NOV issued.", "Unable to confirm, so the
+    case was referred to enforcement"), its "no further action" aside, or a next sentence saying no step was taken
+    (STEP_DENIED: "Warning letter considered; none issued.")."""
+    return bool(FINDING_DENIED.search(NO_FURTHER.sub(" ", sentence)) or (after and STEP_DENIED.search(after)))
+
+
+def enforcement(row: dict) -> str | None:
+    """DEQ's enforcement step on a release (kind_of, step 2), quoted, or None: a sentence of its closure comments or
+    closure reason with ENFORCEMENT, not denied (_denied_step), tied to a release by TIED_RELEASE in that sentence or in
+    DEQ's own words of the report (deq_words). A closure reason's FINDING_WORDS ("Violation documented") count the same
+    way."""
+    own = deq_words(row)
+    tied = any(TIED_RELEASE.search(s) for s in own)
+    for field in ("CLOSURE_COMMENTS", "CLOSURE_REASON"):
+        text = clean(row.get(field))
+        if field == "CLOSURE_REASON" and text and re.search(r"\balleged(?:ly)?\b", text, re.I):
+            continue                    # "Alleged violation; referred to enforcement." states no finding
+        parts = sentences(text)
+        for i, s in enumerate(parts):
+            words = ENFORCEMENT.search(s) or (field == "CLOSURE_REASON" and FINDING_WORDS.search(s))
+            if not words or THIRD_PARTY_OPENING.search(s) or _denied_step(s, parts[i + 1] if i + 1 < len(parts) else None):
+                continue
+            if TIED_RELEASE.search(s) or tied:
+                return _quote(FIELD_LABELS[field], s)
+    return None
+
+
+def staff_confirmed(sentence: str) -> bool:
+    """Whether a sentence of DEQ's says its staff confirmed the release: STAFF_CONFIRMED with no denial before it or in
+    it, then a release word (CONFIRMED_RELEASE) after "that", with no denial anywhere after "that" (CONFIRMED_DENIED)
+    and no other reporter before the release word (STAFF_NOT_RELEASE)."""
+    m = STAFF_CONFIRMED.search(sentence)
+    if not m or CONFIRMED_DENIED.search(sentence[:m.end()]):
+        return False
+    tail = sentence[m.end():]
+    seen = CONFIRMED_RELEASE.search(tail)
+    return bool(seen and not CONFIRMED_DENIED.search(tail) and not STAFF_NOT_RELEASE.search(tail[:seen.start()]))
+
+
+def first_match(row: dict, fields: tuple, test) -> str | None:
+    """The first sentence of the fields named that passes test, quoted with its field, or None."""
+    for field in fields:
+        for s in sentences(clean(row.get(field))):
+            if test(s):
+                return _quote(FIELD_LABELS[field], s)
+    return None
+
+
+def fish_kill_found(row: dict) -> str | None:
+    """A fish kill DEQ coded (INCIDENT_TYPES), with a sentence beside it that is not a third party's and names the
+    release or the fish kill (DEQ's incident name "Fish kill from manure release", 10164), quoted, or None: "Anonymous
+    caller saw dead fish below the dairy." alone is a complaint."""
+    types = clean(row.get("INCIDENT_TYPES"))
+    if not (types and FISH_KILL.search(types)):
+        return None
+    beside = (RELEASE_EVENT, FISH_KILL, re.compile(r"\bdead\s+fish\b|\bfish\s+(?:were\s+)?killed\b", re.I))
+    for field in REPORT_FIELDS + ("CLOSURE_COMMENTS",):
+        for s in sentences(clean(row.get(field))):
+            if not third_partys(s) and any(p.search(s) for p in beside):
+                return _quote("DEQ's incident types (INCIDENT_TYPES)", types)
+    return None
+
+
+def deq_found(row: dict) -> str | None:
+    """DEQ's own finding of the release (kind_of, step 2), quoted, or None: its staff's sighting (staff_saw) or
+    confirmation (staff_confirmed), a fish kill it coded with a sentence beside it (fish_kill_found), or an enforcement
+    step tied to a release (enforcement)."""
+    saw = staff_saw(clean(row.get("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS")))
+    if saw:
+        return _quote(FIELD_LABELS["FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS"], saw)
+    confirmed = first_match(row, ("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS", "CLOSURE_COMMENTS"), staff_confirmed)
+    return confirmed or fish_kill_found(row) or enforcement(row)
+
+
+def _name_words(text: str | None) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{4,}", (text or "").lower()) if w not in NAME_STOP}
+
+
+def own_staff_report(row: dict) -> str | None:
+    """A report made by the party responsible's own staff (kind_of, step 4), quoted, or None: a reporter's stated
+    organisation (REPORTER_ORG naming an organisation, ORG_WORD, in a sentence that reports a release; or a form's
+    "Caller's Agency:") sharing a distinctive word (_name_words) with the facility the report names or DEQ's incident
+    name."""
+    names = _name_words(clean(row.get("ORIGINAL_REPORT_FACILITY_NAME"))) | _name_words(clean(row.get("INCIDENT_NAME")))
+    if not names or not any(RELEASE_EVENT.search(clean(row.get(f)) or "") for f in REPORT_FIELDS):
+        return None
+    for field in REPORT_FIELDS[1:] + ("CLOSURE_COMMENTS",):
+        text = clean(row.get(field)) or ""
+        for m in AGENCY_FIELD.finditer(text):
+            if _name_words(m.group("org")) & names:
+                return _quote(FIELD_LABELS[field], m.group(0).strip())
+        for s in sentences(text):
+            if third_partys(s) or not RELEASE_EVENT.search(s) or not re.search(r"\b(?:call|report|e-?mail)", s, re.I):
+                continue
+            for m in REPORTER_ORG.finditer(s):
+                if ORG_WORD.search(m.group("org")) and _name_words(m.group("org")) & names:
+                    return _quote(FIELD_LABELS[field], s)
+    return None
+
+
+def responder_report(row: dict) -> str | None:
+    """The sentence that says the party responsible or an official responder reported the release (kind_of, step 4),
+    quoted, or None (the constants above RESPONDER say which)."""
+    if not any(RELEASE_EVENT.search(clean(row.get(f)) or "") for f in REPORT_FIELDS):
+        return None
+    names = _name_words(clean(row.get("ORIGINAL_REPORT_FACILITY_NAME"))) | _name_words(clean(row.get("INCIDENT_NAME")))
+    for field in REPORT_FIELDS + ("CLOSURE_COMMENTS",):
+        parts = sentences(clean(row.get(field)))
+        for i, s in enumerate(parts):
+            if third_party_reporter(s) or (field != "CLOSURE_COMMENTS" and third_partys(s)):
+                continue
+            before = parts[i - 1] if i else ""
+            named = RELEASE_EVENT.search(s) or (re.match(r"\W*reported\s+by\b", s, re.I) and RELEASE_EVENT.search(before))
+            if RESPONDER.search(s) and named:
+                return _quote(FIELD_LABELS[field], s)
+            if CLEANUP_BY.search(s) or (CLEANED_UP.search(s) and _name_words(s) & names):
+                return _quote(FIELD_LABELS[field], s)
+            if any(FIVE_DAY.search(c) and not FINDING_DENIED.search(c) for c in re.split(r"[,:]|\bbut\b", s)):
+                return _quote(FIELD_LABELS[field], s)
+    return own_staff_report(row)
+
+
+def not_in_jurisdiction(row: dict) -> str | None:
+    """DEQ's closure reason or incident type that it passed the report on as not within its jurisdiction, quoted."""
+    reason = clean(row.get("CLOSURE_REASON"))
+    if reason and key(reason) == NOT_IN_JURISDICTION:
+        return _quote(FIELD_LABELS["CLOSURE_REASON"], reason)
+    types = clean(row.get("INCIDENT_TYPES"))
+    if types and NDJ_TYPE.search(types):
+        return _quote("DEQ's incident types (INCIDENT_TYPES)", types)
+    return None
+
+
+def third_party(row: dict) -> str | None:
+    """What says the report is no finding of DEQ's (kind_of, step 5), quoted, or None: DEQ's incident name calls it a
+    complaint, a concern or alleged, unless an official made the report (OFFICIAL); DEQ's closure comments call it a
+    complaint or deny it (DEQ_DENIAL); or a sentence of the report is a third party's account (third_partys)."""
+    name = clean(row.get("INCIDENT_NAME"))
+    official = any(OFFICIAL.search(clean(row.get(f)) or "") for f in REPORT_FIELDS[1:])
+    if name and DEQ_TITLE_COMPLAINT.search(name) and not official:
+        return _quote(FIELD_LABELS["INCIDENT_NAME"], name)
+    closing = first_match(row, ("CLOSURE_COMMENTS",),
+                          lambda s: bool(DEQ_DENIAL.search(s) or CLOSURE_COMPLAINT.search(s)))
+    return closing or first_match(row, REPORT_FIELDS[1:], third_partys)     # the incident name: its own rule above
+
+
+def kind_of(row: dict) -> tuple[str, str, bool]:
+    """(record_kind, raw.record_kind_basis, decided): who speaks in the report, in this order (module docstring):
+    1 DEQ closed it with no release observed: a complaint; 2 DEQ's own finding (deq_found): the agency's record;
+    3 DEQ passed it on as not within its jurisdiction (not_in_jurisdiction): a complaint; 4 a report by the party
+    responsible or an official responder (responder_report): the agency's record of a reported spill; 5 a third party's
+    account or DEQ's words that it found nothing (third_party): a complaint; 6 none of these: the kind DEQ's fields
+    gave before (finding), and decided is False."""
+    reason = clean(row.get("CLOSURE_REASON"))
+    if reason and key(reason) in NO_RELEASE_CLOSURES:
+        return "complaint", "a complaint: " + _quote(FIELD_LABELS["CLOSURE_REASON"], reason), True
+    found = deq_found(row)
+    if found:
+        return "agency_record", found, True
+    passed = not_in_jurisdiction(row)
+    if passed:
+        return "complaint", "a complaint: " + passed, True
+    reported = responder_report(row)
+    if reported:
+        return "agency_record", "a report by the party responsible or an official responder: " + reported, True
+    other = third_party(row)
+    if other:
+        return "complaint", "a complaint: " + other, True
+    found = finding(row)
+    if found:
+        return "agency_record", found, False
+    return "complaint", "no field of DEQ's records a finding: a report DEQ logged", False
 
 
 def water_name(row: dict) -> tuple[str | None, str | None]:
@@ -459,27 +840,36 @@ def water_name(row: dict) -> tuple[str | None, str | None]:
     return None, None
 
 
-def water_answer(row: dict, kind: str) -> dict:
-    """{answer, words, hedged_words, drain_words, basis} (module docstring): WATERBODY_STATUS first, then, for an agency
-    record, the shared clause rules on DEQ's follow-up summary only."""
+def water_answer(row: dict, kind: str, decided: bool = True) -> dict:
+    """{answer, words, hedged_words, drain_words, basis} (module docstring): a complaint is "not stated"; for an agency
+    record, WATERBODY_STATUS "Impacted" is "yes" only where the kind rests on DEQ's own finding or the report of the
+    party responsible or a responder (decided), "Threatened" is "not stated", and otherwise the shared clause rules read
+    DEQ's follow-up summary without its third party's sentences (third_partys)."""
+    if kind != "agency_record":
+        return {"answer": "not stated",
+                "basis": "a complaint: neither the waterbody status nor the caller's words are read for an answer"}
     status = clean(row.get("WATERBODY_STATUS"))
-    if status == IMPACTED:
+    if status == IMPACTED and decided:
         return {"answer": "yes", "words": f'WATERBODY_STATUS: "{status}"',
                 "basis": "DEQ's waterbody status (WATERBODY_STATUS)"}
     if status == THREATENED:
         return {"answer": "not stated", "basis": "DEQ's waterbody status (WATERBODY_STATUS) is \"Threatened\""}
-    if kind != "agency_record":
-        return {"answer": "not stated", "basis": "a complaint: the caller's words are not read for an answer"}
     summary = clean(row.get("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS"))
+    parts = sentences(summary)
+    if any(third_partys(x) for x in parts):
+        summary = ". ".join(x for x in parts if not third_partys(x)) or None
     if not summary:
-        return {"answer": "not stated", "basis": "DEQ's follow-up summary is empty"}
+        return {"answer": "not stated", "basis": "DEQ's follow-up summary is empty or holds only a third party's words"}
     texts = [summary]
     w = S.water_reached([], texts)
     norm = [S.normalise_caps(t) for t in texts]
-    sentences = [(a, b) for n, o in zip(norm, texts) for a, b in zip(S.clauses(n), S.clauses(o))]
-    drain = S._restore(S.drain_entered(norm), sentences) if w["answer"] != "no" else None
-    return {**w, "drain_words": drain,
-            "basis": "DEQ's follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS), by the shared clause rules"}
+    pairs = [(a, b) for n, o in zip(norm, texts) for a, b in zip(S.clauses(n), S.clauses(o))]
+    drain = S._restore(S.drain_entered(norm), pairs) if w["answer"] != "no" else None
+    basis = "DEQ's follow-up summary (FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS), by the shared clause rules"
+    if status == IMPACTED:
+        basis += ("; its waterbody status \"Impacted\" is no answer by itself, as the report says neither who made it "
+                  "nor what DEQ found")
+    return {**w, "drain_words": drain, "basis": basis}
 
 
 def figure(v) -> Decimal | None:
@@ -537,9 +927,8 @@ def record(ir: str, saved: dict, at: str,
         return None, why
     release, smell = manure_materials(row.get("MATERIALS_INVOLVED"))
     release = release or smell              # an odour or burning report kept for DEQ's waterbody status
-    found = finding(row)
-    kind = "agency_record" if found else "complaint"
-    w = water_answer(row, kind)
+    kind, kind_basis, decided = kind_of(row)
+    w = water_answer(row, kind, decided)
     name, name_basis = water_name(row)
     summary = clean(row.get("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS"))
     facility = clean(row.get("ORIGINAL_REPORT_FACILITY_NAME"))
@@ -570,7 +959,7 @@ def record(ir: str, saved: dict, at: str,
     closed, _ = when(row.get("CLOSURE_DATE"))
     raw = {"ir_number": ir, "state": "VA", "county": county_of(row.get("FIPS_CITY_COUNTY")),
            "city": clean(row.get("INCIDENT_CITY")), "incident_name": clean(row.get("INCIDENT_NAME")),
-           "record_kind_basis": found or "no field of DEQ's records a finding: a report DEQ logged",
+           "record_kind_basis": kind_basis,
            "waterbody_status": clean(row.get("WATERBODY_STATUS")), "water_basis": w["basis"],
            "water_name_basis": name_basis,
            "follow_up_summary": summary,
@@ -590,6 +979,9 @@ def record(ir: str, saved: dict, at: str,
         raw["start_note"] = "the table gives no incident time"
     if reported and rp == "day":
         raw["reported_precision"] = "day"
+    if not decided:
+        raw["_record_kind_undecided"] = ("the report says neither who reported it nor what DEQ found: the kind DEQ's "
+                                         "status and closure fields give")
     if w["answer"] == "no":
         raw["_no_water_reason"] = f'DEQ\'s follow-up summary says: "{w["words"]}"'
     if w.get("hedged_words"):
@@ -717,6 +1109,8 @@ def main(argv=None, get=None) -> int:
             "table": {"note": note, **(state.get("table") or {})},
             "reports_saved": len(state.get("reports") or {}), "records": len(recs),
             "agency_records": kinds.count("agency_record"), "complaints": kinds.count("complaint"),
+            "record_kinds_undecided": {k: sorted(r["source_record_id"] for r in recs if r["raw"].get(
+                "_record_kind_undecided") and r["farm"]["record_kind"] == k) for k in ("agency_record", "complaint")},
             "left_out": left, "closure_reasons": reasons, "closure_reasons_not_known": unknown,
             "duplicates_of_sewage_records": sum(1 for r in recs if r.get("duplicate_of")),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),

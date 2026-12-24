@@ -59,9 +59,16 @@ def one(row: dict, **kw) -> dict | None:
     return r
 
 
+# DEQ's words of the real report 323456 put in plain words that say neither who reported it nor what DEQ found, so a
+# test of one field's rule sees that field alone
+PLAIN = {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Liquid dairy manure on the field.",
+         "FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Liquid dairy manure on the field.", "CLOSURE_COMMENTS": None,
+         "MEDIA_SPECIFIC_INFORMATION": None, "INCIDENT_NAME": "Field on Long Meadow Road", "CLOSURE_REASON": None}
+
+
 @pytest.fixture(scope="module")
 def base():
-    return by_ir(answer())["323456"]
+    return {**by_ir(answer())["323456"], **PLAIN}
 
 
 # ---------------------------------------------------------------- the fixture, whole
@@ -82,8 +89,9 @@ def test_the_records_of_2023_on_match_the_measurement(recs):
     for r in out.values():
         if r["reported_at"] >= "2023":
             kinds[r["farm"]["record_kind"]] = kinds.get(r["farm"]["record_kind"], 0) + 1
-    # 326565: DEQ's follow-up says "BRRO WQM staff observed while on monitoring run" and names nothing seen: a complaint
-    assert kinds == {"agency_record": 18, "complaint": 39}
+    # 326565: DEQ's follow-up says "BRRO WQM staff observed while on monitoring run" and names nothing seen: a complaint;
+    # the agency records: 311288, 312384, 318999, 320389, 323189, 323456, 324717
+    assert kinds == {"agency_record": 7, "complaint": 50}
 
 
 # ---------------------------------------------------------------- selection
@@ -105,7 +113,9 @@ def test_a_report_whose_manure_is_only_an_odour_or_burning_is_left_out(base, mat
 def test_an_odour_or_burning_report_deq_marks_impacted_or_threatened_is_kept(base, status, materials):
     assert V.left_out_reason({"MATERIALS_INVOLVED": materials, "WATERBODY_STATUS": status}) is None
     r = one(base, MATERIALS_INVOLVED=materials, WATERBODY_STATUS=status)
-    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["farm"]["record_kind"] == "agency_record" and r["raw"]["_record_kind_undecided"]
+    assert r["farm"]["water_reached"] == "not stated"          # the status alone is no answer on an undecided record
+    r = one(base, MATERIALS_INVOLVED=materials, WATERBODY_STATUS=status, CLOSURE_COMMENTS="NOV issued for the release.")
     assert r["farm"]["water_reached"] == ("yes" if status == "Impacted" else "not stated")
     assert r["farm"]["material_as_written"] == materials.replace("Tires, ", "")
 
@@ -134,28 +144,46 @@ def test_the_real_odour_and_burning_reports_are_left_out(recs):
         smell = mats in ("Manure Odor", "Burning Manure", "Tires, Manure Odor", "Dust, Manure Odor")
         found = saved["row"]["WATERBODY_STATUS"] in ("Impacted", "Threatened")
         assert gone == (smell and not found), ir
-    assert out["316013"]["farm"]["record_kind"] == "agency_record" and out["316013"]["farm"]["water_reached"] == "yes"
-    assert out["316013"]["farm"]["water_reached_words"] == 'WATERBODY_STATUS: "Impacted"'
+    # kept for its "Impacted" status, and a complaint: DEQ closed it as not within its jurisdiction
+    assert out["316013"]["farm"]["record_kind"] == "complaint" and out["316013"]["farm"]["water_reached"] == "not stated"
+    assert out["316013"]["raw"]["waterbody_status"] == "Impacted" and "water_reached_words" not in out["316013"]["farm"]
     assert out["316013"]["farm"]["material_as_written"] == "Manure Odor"
 
 
 # ---------------------------------------------------------------- record kind
 
-def test_impacted_is_an_agency_record_and_the_one_yes(recs):
+def test_impacted_on_an_agency_record_is_the_one_yes(recs):
     out, _, _ = recs
-    r = out["323681"]
+    r = out["33714"]          # "Referred to Compliance/Enforcement - see memo & photos in file"
     assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "yes"
     assert r["farm"]["water_reached_words"] == 'WATERBODY_STATUS: "Impacted"'
-    assert r["raw"]["reached_water"] is True and r["waterbody_text"] == "Reed Creek"
+    assert r["raw"]["reached_water"] is True and r["waterbody_text"] == "Beaverdam Creek"
     assert r["raw"]["water_name_basis"] == "DEQ's waterbody (WATERBODY)"
 
 
-def test_threatened_is_an_agency_record_with_the_water_not_stated_and_the_status_kept(recs):
+def test_impacted_on_a_complaint_is_no_yes(recs):
+    """323681: DEQ's status is "Impacted" and its incident type "Not Within DEQ Jurisdiction (NDJ)"; the report is a
+    neighbour's ("Caused by my neighbor"): a complaint, the water not stated, the status kept in raw."""
     out, _, _ = recs
-    r = out["324288"]
+    r = out["323681"]
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert r["raw"]["waterbody_status"] == "Impacted" and "reached_water" not in r["raw"]
+    assert "water_reached_words" not in r["farm"] and r["waterbody_text"] == "Reed Creek"
+    assert r["raw"]["record_kind_basis"] == 'a complaint: DEQ\'s incident types (INCIDENT_TYPES): "Not Within DEQ Jurisdiction (NDJ)"'
+
+
+def test_threatened_on_an_agency_record_is_not_stated_and_the_status_kept(base):
+    r = one(base, WATERBODY_STATUS="Threatened", CLOSURE_COMMENTS="NOV issued for the manure spill.")
     assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "not stated"
     assert r["raw"]["waterbody_status"] == "Threatened" and "reached_water" not in r["raw"]
     assert "water_reached_words" not in r["farm"]
+
+
+def test_a_callers_report_deq_marks_threatened_is_a_complaint(recs):
+    out, _, _ = recs
+    r = out["324288"]         # "Caller reporting that on Sunday they were walking in the North Fork Rockfish River"
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert r["raw"]["waterbody_status"] == "Threatened"
 
 
 def test_threatened_stays_not_stated_whatever_the_summary_says(base):
@@ -193,6 +221,326 @@ def test_a_closure_reason_in_neither_list_is_counted():
     assert V.closure_counts(state)[1] == ["Some new reason."]
 
 
+# ---------------------------------------------------------------- who speaks in the report
+
+# the real reports of the fixture that are the agency's record: DEQ's own finding (a fish kill beside DEQ's words, an
+# enforcement step tied to a release), a report by the party responsible or a responder, or a report that says
+# neither (312384: the kind its closure reason gives)
+REAL_AGENCY = {"9818", "10164", "33714", "39821", "44230", "55290", "55927", "157074", "292079", "311288", "312384",
+               "318999", "320389", "323189", "323456", "324717"}
+# a third party's account, a bare enforcement step, or DEQ's words that it found nothing or passed the report on
+REAL_TURNED_COMPLAINT = {"8520", "18968", "205518", "291036", "293645", "308459", "312356", "313520", "315184",
+                         "316013", "316406", "317051", "318738", "322753", "323681", "324098", "324288"}
+REAL_UNDECIDED = {"agency_record": ["312384"], "complaint": ["289247", "316755", "318476", "319946", "325113", "326227"]}
+CALLER = "Caller reports manure discharge to the creek."
+VERIFIED = "Appropriate compliance actions completed and verified by DEQ."
+
+
+def test_the_real_reports_take_the_kind_of_who_speaks(recs):
+    out, _, _ = recs
+    assert {k for k, r in out.items() if r["farm"]["record_kind"] == "agency_record"} == REAL_AGENCY
+    for ir in REAL_TURNED_COMPLAINT:
+        assert out[ir]["farm"]["record_kind"] == "complaint", ir
+        assert out[ir]["farm"]["water_reached"] == "not stated", ir
+        assert out[ir]["raw"]["record_kind_basis"].startswith("a complaint: "), ir
+    for kind, ids in REAL_UNDECIDED.items():
+        assert sorted(k for k, r in out.items() if r["raw"].get("_record_kind_undecided")
+                      and r["farm"]["record_kind"] == kind) == ids
+
+
+@pytest.mark.parametrize("ir", ["315184", "324098"])
+def test_a_report_deq_closed_with_no_release_observed_is_a_complaint_with_deqs_words_kept(recs, ir):
+    out, _, state = recs
+    r, row = out[ir], state["reports"][ir]["row"]
+    assert row["WATERBODY_STATUS"] == "Threatened"
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert r["raw"]["record_kind_basis"] == 'a complaint: DEQ\'s closure reason (CLOSURE_REASON): "No release observed."'
+    assert r["raw"]["case"]["closure_reason"] == "No release observed."
+    assert r["raw"]["case"]["closure_comments"] == row["CLOSURE_COMMENTS"].strip()
+
+
+@pytest.mark.parametrize("fields", [
+    {"WATERBODY_STATUS": "Impacted"}, {"WATERBODY_STATUS": "Threatened"},
+    {"INCIDENT_TYPES": "Fish Kill (FKL)", "INCIDENT_NAME": "Fish kill from manure release"},
+    {"CLOSURE_COMMENTS": "NOV issued for the manure discharge."},
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Reported by owner of the dairy: manure spilled into the ditch."}])
+def test_no_release_observed_outweighs_every_other_field(base, fields):
+    r = one(base, **fields)
+    assert r["farm"]["record_kind"] == "agency_record"
+    r = one(base, CLOSURE_REASON="No release observed.", **fields)
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+
+
+@pytest.mark.parametrize("field,words", [
+    ("MEDIA_SPECIFIC_INFORMATION", "Caller stated that the pile has set there since October."),
+    ("MEDIA_SPECIFIC_INFORMATION", "Caller reports stream running black for about two weeks."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "The caller said that manure was running off a feedlot."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "Anonymous caller reported poultry manure stored badly."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "Walk-in to office. Concerned about the cattle in a creek."),
+    ("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS", "Original complaint forwarded to DEQ by e-mail."),
+    ("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS", "Alleged manure lagoon overflow to stream."),
+    ("FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS", "VDH relayed an anonymous citizen report of manure in a creek."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "A neighbor of mine has been dumping chicken manure."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "Caused by my neighbor Sam Example, manure runs to the creek."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "Pat Example called regarding a neighbor's manure pile."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "We are also concerned about water runoff into the creek."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT", "Mill Creek Keepers would like to formally complain."),
+    ("ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT",
+     "Property owner called about manure runoff from the farm next door into her pond."),
+    ("INCIDENT_NAME", "Horse Farm Complaint"), ("INCIDENT_NAME", "Manure Spreading Concerns"),
+    ("INCIDENT_NAME", "Alleged Manure in Creek - Unknown RP"),
+    ("CLOSURE_COMMENTS", "Location of complaint was determined not to be part of any permitted facility."),
+    ("CLOSURE_COMMENTS", "non issue - legal transfer of ag wastes from a permitted afo"),
+    ("CLOSURE_COMMENTS", "No evidence of manure in the creek was found at the time of the site visit."),
+    ("CLOSURE_COMMENTS", "No evidence of a discharge; manure piles remain on site."),
+    ("CLOSURE_REASON", "Not within DEQ jurisdiction. Referred to external agency or locality for management."),
+    ("INCIDENT_TYPES", "Not Within DEQ Jurisdiction (NDJ)")])
+@pytest.mark.parametrize("status", ["Impacted", "Threatened"])
+def test_a_third_partys_account_is_a_complaint_whatever_deqs_status(base, field, words, status):
+    """DEQ's status alone keeps the agency's record, undecided (the report says neither who spoke nor what DEQ found);
+    a third party's account, or DEQ's words that it found nothing, make a complaint whose water is not stated."""
+    kept = one(base, WATERBODY_STATUS=status, CLOSURE_REASON=VERIFIED)
+    assert kept["farm"]["record_kind"] == "agency_record" and kept["raw"]["_record_kind_undecided"]
+    r = one(base, **{"WATERBODY_STATUS": status, "CLOSURE_REASON": VERIFIED, field: words})
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert "_record_kind_undecided" not in r["raw"] and r["raw"]["waterbody_status"] == status
+    assert r["raw"]["record_kind_basis"].startswith("a complaint: ")
+
+
+@pytest.mark.parametrize("words", ["Caller Name: PAT / DISPATCH Incident Date: 09/10/2019", "Callback Number: 555-0142"])
+def test_a_forms_caller_field_is_no_callers_account(base, words):
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=words)
+    assert r["farm"]["record_kind"] == "agency_record" and r["raw"]["_record_kind_undecided"]
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT="Caller says " + words)
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+# an enforcement step tied to a release by DEQ's own words: in its sentence, its closing words or its incident name
+@pytest.mark.parametrize("fields", [
+    {"CLOSURE_COMMENTS": "Warning Letter issued citing that and unpermitted discharge issued."},
+    {"CLOSURE_COMMENTS": "Cleanup complete, repairs made to pit, NOV issued and cost recovery payment received. "
+                         "No further actions required at this time."},
+    {"CLOSURE_COMMENTS": "Warning Letter was issued to the CAFO for applying manure within 100 foot buffer to the well."},
+    {"CLOSURE_COMMENTS": "Staff observed that dairy manure was applied too close to the complainant's well. Example "
+                         "Farms was sent a Warning Letter"},
+    {"CLOSURE_COMMENTS": "Cost recovery payment received.", "INCIDENT_NAME": "Liquid Manure Release - Mill Run"},
+    {"CLOSURE_COMMENTS": "Referred to Compliance/Enforcement - see memo",
+     "MEDIA_SPECIFIC_INFORMATION": "Overflowing manure pit reached state waters - see file."},
+    {"CLOSURE_REASON": "Violation documented; consent order for the manure overflow."}])
+def test_an_enforcement_step_tied_to_a_release_is_the_agencys_record_over_a_callers_account(base, fields):
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=CALLER, **fields)
+    assert r["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in r["raw"]
+    assert r["farm"]["water_reached"] == "yes"
+
+
+# a bare step says nothing of what DEQ found, and never outweighs a caller's account
+@pytest.mark.parametrize("comments", [
+    "NOV issued for failure to keep nutrient records.", "Warning letter sent.", "Moved to enforcement",
+    "Enforcement issues NOV 6/28/2021.", "Warning Letter response received on 2/15/24.",
+    "Incident case being managed by enforcement specialist.",
+    "The complainant was sent a warning letter about false reports.",                # not about a release
+    "Warning letter for the manure discharge considered; none issued.",              # denied in the next clause
+    "Unable to confirm, so the case was referred to enforcement for the spill records only.",
+    "Enforcement determined no NOV was warranted for the spill.",
+    "No warning letter was sent for the manure discharge."])
+def test_a_bare_or_denied_enforcement_step_does_not_outweigh_a_callers_account(base, comments):
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=CALLER,
+            CLOSURE_COMMENTS=comments)
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+
+
+def test_a_bare_enforcement_step_with_no_speaker_is_undecided(base):
+    r = one(base, WATERBODY_STATUS="Impacted", CLOSURE_REASON=VERIFIED, CLOSURE_COMMENTS="Warning letter sent.")
+    assert r["farm"]["record_kind"] == "agency_record" and r["raw"]["_record_kind_undecided"]
+    assert r["farm"]["water_reached"] == "not stated"        # "Impacted" alone is no answer on an undecided record
+    r = one(base, CLOSURE_COMMENTS="Incident case being managed by enforcement specialist.")
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["_record_kind_undecided"]
+
+
+@pytest.mark.parametrize("reason", ["Violation alleged by complainant.", "Alleged violation; referred to enforcement."])
+def test_alleged_denies_a_violation_in_the_closure_reason(base, reason):
+    assert not V.finding_words(reason)
+    r = one(base, WATERBODY_STATUS=None, CLOSURE_REASON=reason,
+            FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS="Manure discharge to the creek.")
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+@pytest.mark.parametrize("words,kind", [
+    ("PReP staff verified that liquid manure reached the ditch.", "agency_record"),
+    ("DEQ staff confirmed that manure entered the creek.", "agency_record"),
+    ("DEQ staff never confirmed that manure entered the creek.", "complaint"),
+    ("Staff found that there was no manure in the stream.", "complaint"),
+    ("Staff observed that manure was not present in the stream.", "complaint"),
+    ("DEQ inspector verified that the manure storage had adequate freeboard.", "complaint"),
+    ("DEQ staff could not confirm. Inspector found that the manure pile was covered and no runoff occurred.",
+     "complaint"),
+    ("A DEQ inspector responded and confirmed that beef or swine manure had been applied to a nearby field.",
+     "complaint"),                                                                   # an application, no release
+    ("Staff at the neighboring farm observed that manure was running into the creek.", "complaint"),
+    ("DEQ staff observed the photos the complainant sent of manure in the creek.", "complaint"),
+    ("DEQ staff observed no manure discharge, but complainant said manure spill entered creek.", "complaint")])
+def test_deqs_staff_confirming_the_release_in_both_directions(base, words, kind):
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=CALLER,
+            FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS=words)
+    assert r["farm"]["record_kind"] == kind
+
+
+def test_an_application_deq_confirmed_and_passed_on_is_a_complaint(recs):
+    """318738: "A DEQ inspector responded and confirmed that beef or swine manure had been applied to a nearby field"
+    (an application within 30 feet of a well), closed as not within DEQ's jurisdiction."""
+    out, _, _ = recs
+    r = out["318738"]
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+    assert "Not within DEQ jurisdiction" in r["raw"]["record_kind_basis"]
+
+
+@pytest.mark.parametrize("words", [
+    "Discharge of liquid dairy manure from the pit. Reported by owner of dairy, via call to DEQ-VRO.",
+    "Owner/operator reported that manure had run off from the field into Mill Creek.",
+    "RHMO Sam Example reports a liquid manure spill to roadway.",
+    "RHMO EXAMPLE IS RESPONDING TO A TRACTOR TRAILER ACCIDENT RESULTING IN RELEASE OF COW MANURE.",
+    "Pat Example, VDOT IMC, reporting an overturned liquid manure truck.",
+    "Call received from Pat Example with Example County Environmental Codes Compliance, reporting that manure was "
+    "spilled at the intersection."])
+def test_a_report_by_the_party_responsible_or_a_responder_is_the_agencys_record(base, words):
+    r = one(base, WATERBODY_STATUS="Impacted", CLOSURE_REASON=VERIFIED, FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS=words,
+            ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=words)
+    assert r["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in r["raw"]
+    assert r["raw"]["record_kind_basis"].startswith("a report by the party responsible or an official responder: ")
+    assert r["farm"]["water_reached"] == "yes"
+
+
+@pytest.mark.parametrize("fields", [
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT":
+     "Reported by owner of the adjacent property: manure spilled into the creek from the dairy."},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Pond owner reports manure runoff from the dairy."},
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "RP reported having a storage building for stockpiling manure."},
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Farmer called to say the neighbor's manure spilled onto his land."},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT":
+     "Caller states VDOT reported manure on the road near the creek, runoff into the ditch."},
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "RHMO Sam Example reports that a citizen saw manure spilled into the creek."},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Manure runoff into the creek from the dairy.",
+     "CLOSURE_COMMENTS": "Farmer notified of the complaint."},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Manure discharge to the creek.",
+     "CLOSURE_COMMENTS": "No 5 day letter received."},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Manure discharge to the creek.",
+     "CLOSURE_COMMENTS": "Spill was cleaned up before DEQ arrived."}])
+def test_a_report_that_is_no_party_or_responder_report(base, fields):
+    """None of these is the agency's record of a reported spill: an adjacent or pond owner, no release named, a
+    neighbour's spill, a caller passing on VDOT's words, an officer passing on a citizen's, a notice of the complaint,
+    a denied 5-day letter, a clean-up by no named party."""
+    r = one(base, WATERBODY_STATUS="Impacted", CLOSURE_REASON=VERIFIED, **fields)
+    assert not r["raw"]["record_kind_basis"].startswith("a report by the party responsible")
+    assert r["farm"]["water_reached"] == "not stated"
+
+
+def test_a_responders_report_does_not_outweigh_a_jurisdiction_closure(base):
+    words = "RHMO Sam Example reports a liquid manure spill to roadway."
+    assert one(base, ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=words)["farm"]["record_kind"] == "agency_record"
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=words,
+            CLOSURE_REASON="Not within DEQ jurisdiction. Referred to external agency or locality for management.")
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+
+
+@pytest.mark.parametrize("comments", ["Cleanup of manure completed by RP.", "RP cleaned up and recovered the manure.",
+                                      "Remediation completed by Example Farm employees",
+                                      "manure spill cleaned up and Exampleton hauling liquid manure to neighbors pit"])
+def test_deqs_words_that_the_party_responsible_cleaned_up_its_spill(base, comments):
+    spill = "A SPILL OF LIQUID MANURE INTO THE ROADWAY FROM THE CALLER'S FIELDS. CALLER ADV IT WILL BE CONTAINED."
+    r = one(base, WATERBODY_STATUS="Impacted", CLOSURE_COMMENTS=comments, INCIDENT_NAME="Manure Discharge - Exampleton",
+            ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=spill)
+    assert r["farm"]["record_kind"] == "agency_record"
+    r = one(base, WATERBODY_STATUS="Impacted", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=spill)
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+@pytest.mark.parametrize("fields", [
+    {"MEDIA_SPECIFIC_INFORMATION": "I received a call from Pat Example, Environmental Specialist with the Dept. of "
+                                   "Examples (555-0142) reporting that the Example Work Center had a release of manure "
+                                   "water from the old dairy pond.",
+     "ORIGINAL_REPORT_FACILITY_NAME": "Dept. of Examples Example Work Center"},
+    {"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Caller Name: NRC Caller's Agency: Fort Sample-Example Hall "
+                                                         "Caller's Phone Number: 555-0142 Wash water with horse waste "
+                                                         "overflowed into a storm drain.",
+     "INCIDENT_NAME": "Wash Water Discharge - Ft Sample-Example Hall"}])
+def test_a_report_by_the_party_responsibles_own_staff(base, fields):
+    """The reporter's organisation shares a distinctive word with the facility or incident name (125173, 323189)."""
+    r = one(base, WATERBODY_STATUS="Impacted", **fields)
+    assert r["farm"]["record_kind"] == "agency_record" and "_record_kind_undecided" not in r["raw"]
+    assert r["raw"]["record_kind_basis"].startswith("a report by the party responsible or an official responder: ")
+    other = {**fields}
+    if "ORIGINAL_REPORT_FACILITY_NAME" in other:
+        other["ORIGINAL_REPORT_FACILITY_NAME"] = "Mill Run Dairy"
+    else:
+        other["INCIDENT_NAME"] = "Wash Water Discharge - Mill Run Dairy"
+    r = one(base, WATERBODY_STATUS="Impacted", **other)
+    assert not r["raw"]["record_kind_basis"].startswith("a report by the party responsible")
+
+
+def test_the_real_reports_by_the_party_responsible_or_a_county_official(recs):
+    """125173 is not in the fixture; 323189 (the facility's own NRC report) and 292079 (cleaned up by the party
+    responsible and VDOT) are."""
+    out, _, _ = recs
+    assert out["323189"]["raw"]["record_kind_basis"].startswith("a report by the party responsible")
+    assert "_record_kind_undecided" not in out["323189"]["raw"]
+
+
+@pytest.mark.parametrize("fields,kind", [
+    ({"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Anonymous caller saw dead fish below the dairy."},
+     "complaint"),
+    ({"ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Anonymous caller saw dead fish below the dairy.",
+      "INCIDENT_NAME": "Fish kill from manure release"}, "agency_record"),
+    ({"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Manure lagoon release killed fish in the creek."}, "agency_record")])
+def test_a_coded_fish_kill_needs_a_sentence_beside_it_that_is_no_third_partys(base, fields, kind):
+    r = one(base, INCIDENT_TYPES="Fish Kill", WATERBODY_STATUS="Impacted", **fields)
+    assert r["farm"]["record_kind"] == kind
+    assert r["farm"]["water_reached"] == ("yes" if kind == "agency_record" else "not stated")
+
+
+@pytest.mark.parametrize("fields", [
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Neighbor says manure from the dairy flowed into Mill Creek.",
+     "CLOSURE_COMMENTS": "Moved to enforcement."},
+    {"FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS": "Manure from the dairy flowed into Mill Creek.",
+     "ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT": "Anonymous caller.", "CLOSURE_COMMENTS": "Moved to enforcement."}])
+def test_the_mill_creek_rows_colour_nothing(base, fields):
+    r = one(base, WATERBODY_STATUS="Impacted", **fields)
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+
+
+def test_an_agency_records_water_skips_a_third_partys_sentence(base):
+    r = one(base, CLOSURE_COMMENTS="NOV issued for the manure discharge.",
+            FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS="The caller said manure ran into Mill Creek. Site visit made.")
+    assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "not stated"
+    r = one(base, CLOSURE_COMMENTS="NOV issued for the manure discharge.",
+            FOLLOW_UP_SUMMARY_OF_INCIDENT_DETAILS="Manure entered Mill Creek. Site visit made.")
+    assert r["farm"]["water_reached"] == "yes"
+
+
+def test_nov_is_a_notice_of_violation_never_november(base):
+    r = one(base, ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=CALLER, WATERBODY_STATUS="Impacted",
+            CLOSURE_COMMENTS="Nov. 3 site visit of the manure discharge; no issues.")
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+def test_an_officials_report_deq_titles_a_complaint_is_undecided(base):
+    """34134: "I received a call from Trooper [name], Va State Police", titled "[name] complaint"."""
+    words = "I received a call from Trooper Example, Va State Police, concerning a farm. Manure is piled near a stream."
+    r = one(base, INCIDENT_NAME="Sam Example complaint", ORIGINAL_REPORT_REPORTED_DESCRIPTION_OF_INCIDENT=words)
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["_record_kind_undecided"]
+    r = one(base, INCIDENT_NAME="Sam Example complaint")
+    assert r["farm"]["record_kind"] == "complaint" and "_record_kind_undecided" not in r["raw"]
+
+
+def test_the_undecided_records_are_listed_in_meta_by_kind(tmp_path):
+    out = tmp_path / "events.json"
+    rc = V.main(["--at", AT, "--state", str(tmp_path / "s.json"), "--out", str(out), "--file", str(FIX / "rows.json"),
+                 "--sewage-events", str(tmp_path / "none.json")])
+    assert rc == 0
+    meta = json.loads(out.read_text())["meta"]
+    assert meta["record_kinds_undecided"] == REAL_UNDECIDED
+    assert meta["agency_records"] == len(REAL_AGENCY)
+
+
 # ---------------------------------------------------------------- water reached
 
 def test_a_complaint_never_reads_the_words_for_an_answer(base):
@@ -222,7 +570,8 @@ def test_the_real_noes_quote_deqs_summary(recs):
     out, _, _ = recs
     assert out["292079"]["farm"]["water_reached"] == "no"
     assert out["292079"]["raw"]["_no_water_reason"] == 'DEQ\'s follow-up summary says: "NO WATERWAYS WERE AFFECTED"'
-    assert out["291036"]["farm"]["water_reached"] == "no"
+    # 291036 is a private citizen's call ("Caller reports raw sewage spilling"): a complaint, its words read for nothing
+    assert out["291036"]["farm"]["record_kind"] == "complaint" and out["291036"]["farm"]["water_reached"] == "not stated"
 
 
 def test_the_callers_claim_stays_in_the_row_only(recs):
@@ -352,7 +701,7 @@ def test_the_real_facility_na_is_none(recs):
     assert "facility_as_written" not in out["292079"]["farm"]
 
 
-@pytest.mark.parametrize("status,reason", [(None, None), ("Unknown", "No release observed."),
+@pytest.mark.parametrize("status,reason", [(None, None),
                                            ("Unknown", "Not within DEQ jurisdiction. Referred to external agency or "
                                                        "locality for management.")])
 def test_a_fish_kill_coded_by_deq_is_an_agency_record_whatever_the_status_and_closure(base, status, reason):
@@ -837,7 +1186,7 @@ def build(records, monkeypatch):
 
 def test_status_an_impacted_report_on_a_named_water_takes_the_farm_caution(recs, monkeypatch):
     out, _, _ = recs
-    r = moved(out["323681"], started_at=iso(NOW - 2 * D), reported_at=iso(NOW - 2 * D),
+    r = moved(out["33714"], started_at=iso(NOW - 2 * D), reported_at=iso(NOW - 2 * D),
               water_slugs=["other-pond-ma"], water_match="name")
     st, hist = build([r], monkeypatch)
     assert st["waters"]["other-pond-ma"]["status_by_category"]["farm"] == "yellow"
