@@ -1513,7 +1513,10 @@ def test_the_lowest_saved_read_versions_that_may_be_exported():
     from operations import id_isda_feedlots as FL, mo_dnr_afo as MO, us_epa_icis_cafo as EPA
     assert OPS.MIN_SAVED_VERSION == {"mo-dnr-afo": 2, "us-epa-icis-cafo": 3, "id-isda-feedlots": 2,
                                      "id-isda-dairies": 2, "ut-ugrc-updes-cafo": 2}
-    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 4
+    # EPA's reader of version 4 read the CAFO component alone: a smaller set, every record of it still an NPDES
+    # permit's where a state shows EPA's file (its coverages under a state-issued master general permit are New
+    # York's, whose page shows the state's own list), so a saved read of version 3 or 4 may still be exported
+    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 5
     # Idaho's feedlot reader of version 1 kept the layer's address column as each feedlot's address
     assert FL.VERSION == OPS.MIN_SAVED_VERSION[FL.SOURCE_ID] == 2
     from operations import id_isda_dairies as DL, ut_ugrc_updes_cafo as UT
