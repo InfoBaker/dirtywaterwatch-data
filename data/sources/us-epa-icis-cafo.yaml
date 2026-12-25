@@ -5,7 +5,7 @@ url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 kind: "csv"
 level: "federal"
-description: "The U.S. Environmental Protection Agency publishes its national file of Clean Water Act discharge permits from the Integrated Compliance Information System. The rows kept are permits for animal feeding operations, in every state that sends them: the permits EPA marks with a concentrated animal feeding operation component, coverages under a general permit for feeding operations, and individual permits whose primary industry code is a livestock code. Each is one permit or coverage under a general permit, with the facility's name, street address, city, map point, permit type, status and dates. The file gives no animal kind or head count. It does not record releases. The file's date is its last update."
+description: "The U.S. Environmental Protection Agency publishes its national file of Clean Water Act discharge permits from the Integrated Compliance Information System. The rows kept are the file's records of animal feeding operations, in every state that sends them: the permits EPA marks with a concentrated animal feeding operation component, coverages under a general permit for feeding operations, individual permits whose primary industry code is a livestock code, and records of feeding operations without a federal discharge permit. Each has the facility's name, street address, city and map point, and a permit also its type, status and dates. The file gives no animal kind or head count. It does not record releases. The file's date is its last update."
 # Read by pipeline/operations/us_epa_icis_cafo.py in the weekly operations run, not by the hourly refresh; nothing on
 #   the site reads it yet. The archive's Last-Modified is the change probe (Sun, 20 Dec 2026 20:34:43 GMT when read
 #   2026-12-22). The archive (361,582,688 bytes) is never downloaded whole: its directory and five members are read by
@@ -44,9 +44,13 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 #   stated, with no words, whatever the permit's type (never counted as not in force). Any other code stops the read.
 # Permit type (PERMIT_TYPE_CODE) in the dictionary's words: NPD NPDES Individual Permit, GPC General Permit Covered
 #   Facility, SIN Individual State Issued Permit (Non-NPDES), IIU Individual IU Permit (Non-NPDES), APR Associated
-#   Permit Record, UFT Unpermitted Facility; NGP and SNN as above. Any other code stops the read. Only NPD and GPC (an
-#   NPDES permit or coverage under one) are read as operations; a row of any other type is left out, counted by its
-#   type, and so is a coverage under an SNN master (coverage under state law: New York's "ECL CAFO" permit).
+#   Permit Record, UFT Unpermitted Facility; NGP and SNN as above. Any other code stops the read. NPD and GPC (an
+#   NPDES permit or coverage under one) are read as operations with their permit line, and UFT as EPA's record of a
+#   feeding operation without a permit: no permit line, its type "Unpermitted Facility" as written, no status, its
+#   number kept as the id unpermitted_facility (never as a permit number), the mark the export and the site read. A UFT
+#   row with a status code is left out, counted (none on the archive of 2026-12-20). A row of any other type is left
+#   out, counted by its type, and so is a coverage under an SNN master (coverage under state law: New York's "ECL CAFO"
+#   permit).
 # Measured 2026-12-22 (archive of 2026-12-20): 6,741 CAF permit numbers; 59 master general permits left out.
 # Measured 2026-12-24 (the same archive, the farm permit set by this reader's build over the members): 12,994 numbers
 #   decided; 9,930 operations (5,765 by the component, 3,187 by a general permit for feeding operations, 978 by a
@@ -59,6 +63,12 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 #   267), Texas 599 and 1,703 (488 and 508), Iowa 11 and 185 (11 and 165), California 24 and 168 (0 and 76),
 #   Pennsylvania 550 and 654 (487 and 489), Nevada 5 and 31 (4 and 5), Mississippi 0 and 1,502 (0 and 31), New York
 #   1,194 and 525 (221 and 0).
+# Measured 2026-12-25 (the same archive, the reader's build at version 6 over the members): the 849 unpermitted
+#   facility records are kept, in 36 states, 671 with a point (10 of them outside their state's box), 710 with a street
+#   address, 848 with a Facility Registry Service number; all 849 have a blank status code. The 9,930 permit records are
+#   unchanged. In the states whose row names this file: Alabama 8, Colorado 11, Georgia 4, Idaho 41, Kansas 1, Nevada 41,
+#   Oklahoma 39, South Dakota 1, Utah 16 (none in Connecticut, New Hampshire, Virginia, Wyoming); Hawaii 1, Louisiana 13,
+#   North Dakota 37, New Jersey none.
 # Name: FACILITY_NAME ("the name of the facility"); else the current version's PERMIT_NAME ("the name of the facility
 #   having the [NPDES] permit"). The file has no owner or permittee name column among the three members read.
 # Address: LOCATION_ADDRESS ("The street address of the facility") and CITY ("the city in which the facility is
@@ -98,9 +108,9 @@ description: "The U.S. Environmental Protection Agency publishes its national fi
 cadence: "weekly"
 license: "U.S. government work (public domain)"
 attribution: "U.S. Environmental Protection Agency"
-# listed_as: the term for an entry, true of every record: each is the NPDES permit of an animal feeding operation (by
-#   the CAFO component, a general permit for feeding operations or a livestock industry code). The site's popup gives
-#   EPA's file its own fixed sentence and does not print this value.
+# listed_as: the term for an entry, true of every record: each is an animal feeding operation's NPDES permit, or EPA's
+#   record of one without a permit (by the CAFO component, a general permit for feeding operations or a livestock
+#   industry code). The site's popup gives EPA's file its own fixed sentences and does not print this value.
 listed_as: "animal feeding operation"
 enabled: true
 role: "permits"

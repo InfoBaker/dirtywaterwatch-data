@@ -36,7 +36,7 @@ def state_payload():
 
 
 def index_payload():
-    return {'IA': {'count_drawn': 2, 'count_listed': 3, 'count_not_in_force': 1,
+    return {'IA': {'count_drawn': 2, 'count_listed': 3, 'count_not_in_force': 1, 'count_epa_unpermitted': 0,
                    'sources': [{'source_id': 'ex-afo', 'read_at': '2026-12-21T00:00:00Z'}]}}
 
 
@@ -248,7 +248,8 @@ def test_count_check_fails_on_any_wrong_count():
     payload = state_payload()
     index = index_payload()
     check_operation_counts({'IA': payload}, index)
-    for key, value in [('count_drawn', 3), ('count_listed', 2), ('count_not_in_force', 0)]:
+    for key, value in [('count_drawn', 3), ('count_listed', 2), ('count_not_in_force', 0),
+                       ('count_epa_unpermitted', 1)]:
         wrong = copy.deepcopy(index)
         wrong['IA'][key] = value
         with pytest.raises(ValueError) as err:
@@ -259,7 +260,8 @@ def test_count_check_fails_on_any_wrong_count():
     with pytest.raises(ValueError):
         check_operation_counts({'IA': payload}, {})
     # A state emptied by removals counts nothing.
-    assert operation_counts(None) == {'count_drawn': 0, 'count_listed': 0, 'count_not_in_force': 0}
+    assert operation_counts(None) == {'count_drawn': 0, 'count_listed': 0, 'count_not_in_force': 0,
+                                      'count_epa_unpermitted': 0}
 
 
 def test_drawn_needs_a_whole_point_a_drawn_status_and_a_mapped_source():
@@ -794,7 +796,8 @@ def test_backstop_withdraws_an_operation_whose_name_still_holds_requested_text(t
 def test_the_count_check_rejects_a_drawn_mark_the_rule_does_not_give():
     op = {**operation('1001', 'Example Farm LLC', status='not_stated'), 'drawn': True}
     payload = {'state': 'IA', 'sources': [], 'count': 1, 'operations': [op]}
-    index = {'IA': {'count_drawn': 0, 'count_listed': 1, 'count_not_in_force': 0, 'sources': []}}
+    index = {'IA': {'count_drawn': 0, 'count_listed': 1, 'count_not_in_force': 0, 'count_epa_unpermitted': 0,
+                    'sources': []}}
     with pytest.raises(ValueError):
         check_operation_counts({'IA': payload}, index)                    # no list of current permits named
     check_operation_counts({'IA': payload}, {'IA': {**index['IA'], 'count_drawn': 1}}, current_sources=['ex-afo'])

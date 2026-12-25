@@ -8,11 +8,15 @@ The counts:
 - a state file's `count`: its operations;
 - the index's `count_listed`: the state's operations, drawn or not;
 - `count_not_in_force`: those whose normalised status is not_in_force;
+- `count_epa_unpermitted`: those that are EPA's records of an operation without a federal discharge permit (EPA's
+  permit file's unpermitted facility records, marked by the reader: operations/us_epa_icis_cafo.py unpermitted);
 - `count_drawn`: those in force, or with no status stated on a list that holds current permits only (its registry
-  file says lists_only_current: true) or on a list that gives no status (its registry file says gives_no_status:
-  true), with both coordinates, from a source that is mapped (the exporter names each of these sets of sources; the
-  unmapped ones are listed but not drawn, such as a stale list), and whose point is not marked outside its state's
-  box (point_outside_box: listed and in the download with the point as the source gives it, never drawn).
+  file says lists_only_current: true), on a list that gives no status (its registry file says gives_no_status:
+  true) or as one of EPA's unpermitted facility records (they hold no permit, so "in force" does not apply: such a
+  record is drawn like a listing whose list gives it no status), with both coordinates, from a source that is mapped
+  (the exporter names each of these sets of sources; the unmapped ones are listed but not drawn, such as a stale
+  list), and whose point is not marked outside its state's box (point_outside_box: listed and in the download with
+  the point as the source gives it, never drawn).
 """
 from __future__ import annotations
 
@@ -21,8 +25,16 @@ import re
 from datetime import date
 from numbers import Real
 
-COUNT_KEYS = ('count_drawn', 'count_listed', 'count_not_in_force')
-DRAWN_STATUSES = ('in_force', 'not_stated')    # not_stated only on a list of current permits or one with no status
+COUNT_KEYS = ('count_drawn', 'count_listed', 'count_not_in_force', 'count_epa_unpermitted')
+# not_stated only on a list of current permits or one with no status, or for EPA's unpermitted facility record
+DRAWN_STATUSES = ('in_force', 'not_stated')
+
+
+def epa_unpermitted(operation):
+    """True for EPA's record of an operation without a federal discharge permit (the reader's mark: its link id,
+    operations/us_epa_icis_cafo.py unpermitted)."""
+    from operations.us_epa_icis_cafo import unpermitted
+    return unpermitted(operation)
 
 
 def _coordinate(value):
@@ -32,7 +44,9 @@ def _coordinate(value):
 def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset(), no_status_sources=frozenset()):
     """unmapped_sources, current_sources, no_status_sources: sets (callers below read any iterable into one set
     once). A record with no status stated is drawn on a list of current permits (current_sources) and on a list that
-    gives no status (no_status_sources); on any other list it is listed and not drawn.
+    gives no status (no_status_sources), and as EPA's unpermitted facility record (epa_unpermitted: it holds no
+    permit, so the record's status is not stated and "in force" does not apply); on any other list it is listed and not
+    drawn.
 
     A record whose point is marked outside its state's box (point_outside_box: the state's extent with its margin,
     operations/schema.py) is never drawn: such a point is not where the operation is (a longitude that lost its minus
@@ -41,15 +55,17 @@ def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset(
     mark."""
     status = (operation.get('norm') or {}).get('status')
     sid = operation.get('source_id')
-    return ((status == 'in_force' or (status == 'not_stated' and (sid in current_sources or sid in no_status_sources)))
+    return ((status == 'in_force' or (status == 'not_stated' and (sid in current_sources or sid in no_status_sources
+                                                                  or epa_unpermitted(operation))))
             and _coordinate(operation.get('lat')) and _coordinate(operation.get('lon'))
             and operation.get('point_outside_box') is not True
             and sid not in unmapped_sources)
 
 
 def operation_counts(payload, unmapped_sources=(), current_sources=(), no_status_sources=()):
-    """The index's three counts for one state's payload, from its records. count_not_in_force counts what a list
-    says is not in force: never a record with no status, so 0 on a list that gives no status."""
+    """The index's four counts for one state's payload, from its records. count_not_in_force counts what a list
+    says is not in force: never a record with no status, so 0 on a list that gives no status; count_epa_unpermitted
+    counts EPA's unpermitted facility records (epa_unpermitted), drawn or not."""
     operations = (payload or {}).get('operations') or []
     unmapped_sources, current_sources = frozenset(unmapped_sources), frozenset(current_sources)
     no_status_sources = frozenset(no_status_sources)
@@ -57,6 +73,7 @@ def operation_counts(payload, unmapped_sources=(), current_sources=(), no_status
         'count_drawn': sum(1 for o in operations if is_drawn(o, unmapped_sources, current_sources, no_status_sources)),
         'count_listed': len(operations),
         'count_not_in_force': sum(1 for o in operations if (o.get('norm') or {}).get('status') == 'not_in_force'),
+        'count_epa_unpermitted': sum(1 for o in operations if isinstance(o, dict) and epa_unpermitted(o)),
     }
 
 
@@ -105,7 +122,7 @@ def check_operation_counts(payloads, index=None, unmapped_sources=(), current_so
 CONTRACT_FAILURE = 'operations payload outside the published shape'
 STATE_FILE = re.compile(r'operations/([a-z]{2})\.json')
 STATE_KEYS = {'state', 'sources', 'count', 'operations'}
-INDEX_KEYS = {'count_drawn', 'count_listed', 'count_not_in_force', 'sources'}
+INDEX_KEYS = {'count_drawn', 'count_listed', 'count_not_in_force', 'count_epa_unpermitted', 'sources'}
 OPERATION_KEYS = {'operation_id', 'source_key', 'operations'}
 # the index's optional version of a state's detail content: a short lower-case hexadecimal hash, nothing else
 DETAIL_VERSION = re.compile(r'[0-9a-f]{8,16}')
@@ -185,8 +202,9 @@ def check_operations_shape(relative, payload, farm_ids=None):
       that names no such record fails.
     - in either file, a source line's last good and held reads carry their read_at only, and its data_date is null or
       a year, a month or a day that exists ("2017", "2017-06", "2017-06-30": data_date_end).
-    - operations/index.json: per state {count_drawn, count_listed, count_not_in_force, sources[, box]
-      [, detail_version]} and no operation-level content; detail_version is 8 to 16 lower-case hexadecimal digits.
+    - operations/index.json: per state {count_drawn, count_listed, count_not_in_force, count_epa_unpermitted,
+      sources[, box][, detail_version]} and no operation-level content; detail_version is 8 to 16 lower-case
+      hexadecimal digits.
     A payload emptied by a removal (null) passes. Any other file or shape fails.
     """
     if payload is None:

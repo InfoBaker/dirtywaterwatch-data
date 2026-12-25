@@ -73,6 +73,7 @@ REQUIRED = {"fields", "list_key", "number_name", "never"}
 PATH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 LIST_KEY = re.compile(r"[a-z][a-z0-9_]*")
 OWN_KEY = "source_key"
+UNPERMITTED_KEY = "unpermitted_facility"   # link id of EPA's records of operations without a permit
 # lower-case words, or an abbreviation in capitals ("ID"), single-spaced
 NUMBER_NAME = re.compile(r"(?:[a-z]+|[A-Z]{2,})(?: (?:[a-z]+|[A-Z]{2,}))*")
 PRINTED = ("tied", "listings", "two or more listings", "no listing", "no number")
@@ -320,6 +321,10 @@ class Linker:
                         for o in payload.get("operations") or [] if isinstance(o, dict)]
             for oid, own, links in rows:
                 if not isinstance(oid, str):
+                    continue
+                # EPA's record of an operation without a permit is keyed by its unpermitted facility number, which is
+                # no permit or site number: a tie by a listing's own key never lands on it
+                if key == OWN_KEY and isinstance(links, dict) and links.get(UNPERMITTED_KEY):
                     continue
                 given = own if key == OWN_KEY else (links if isinstance(links, dict) else {}).get(key)
                 for v in given if isinstance(given, list) else [given]:

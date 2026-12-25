@@ -249,6 +249,14 @@ def test_a_listings_own_key_ties_by_source_key():
     assert "listed_operation" not in out[f"{MD}:2"]
 
 
+def test_a_tie_by_a_listings_own_key_never_lands_on_a_record_without_a_permit():
+    prep = prepared(listing("66003", st="MD", sid="md-mde-afo", lat=39.1, lon=-76.8, unpermitted_facility="66003"),
+                    listing("66004", st="MD", sid="md-mde-afo", lat=39.2, lon=-76.9))
+    out, _ = link_all(prep, [record(1, "66003", sid=MD, st="MD"), record(2, "66004", sid=MD, st="MD")])
+    assert "listed_operation" not in out[f"{MD}:1"]
+    assert out[f"{MD}:2"]["listed_operation"]["operation_id"] == "md-mde-afo:66004"
+
+
 def test_a_placeholder_entitys_number_never_ties():
     prep = prepared(listing("RN100000001", st="IA", tceq_rn="RN100000001"),
                     listing("RN100000002", st="IA", tceq_rn="RN100000002"), states=("IA",))

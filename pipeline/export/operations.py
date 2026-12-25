@@ -28,7 +28,10 @@ operations/us_epa_icis_cafo.py permit_numbers) that is the number of one of EPA'
 saved read holds them; the list's records are compared as their own saved read holds them, and the removal requests
 are applied to the records that remain (so a request that removes EPA's record, or the list's record's ids, never
 brings the list's record of the same number into view): EPA's record is the one kept. A record with no federal permit number is kept,
-and so is every record when EPA's file has no read to export. Nothing else of the list or of EPA's records changes,
+and so is every record when EPA's file has no read to export. EPA's unpermitted facility records hold their number
+under a link id of their own (operations/us_epa_icis_cafo.py UNPERMITTED_ID), never under npdes_permit, so a list's
+record that carries such a number as its federal permit number is kept beside EPA's record (counted under
+BESIDE_UNPERMITTED): the comparison reads npdes_permit alone. Nothing else of the list or of EPA's records changes,
 and the counts are counted from the records that remain like every count. The log line counts each of the list's
 records of its saved read per state under one fixed word (BESIDE_CASES), as it counts EPA's facility points.
 
@@ -76,7 +79,10 @@ out/operations/<st>.json  {state, sources, count, operations}
                            in_force, or not_stated on a source whose registry file says lists_only_current: true (a
                            list of current permits alone) or gives_no_status: true (a list with no status column
                            whose agency does not say it holds current permits only: every record's status is not
-                           stated, and the source line says so) (operation_counts.is_drawn). A registry file that
+                           stated, and the source line says so), or not_stated on EPA's unpermitted facility record
+                           (the reader's mark, operations/us_epa_icis_cafo.py unpermitted: it holds no permit, so "in
+                           force" does not apply, and it is drawn like a listing whose list gives it no status)
+                           (operation_counts.is_drawn). A registry file that
                            sets both keys stops the export, naming the source id (BOTH_FLAGS); so does a source whose
                            file says gives_no_status: true while one of its records gives a status as written, of
                            its own or on any of its permits (NO_STATUS_GIVEN).
@@ -110,7 +116,10 @@ out/operations/<st>.json  {state, sources, count, operations}
               than three years before the export: a list dated 2017 is stale once Dec. 31, 2017, is more than three
               years past), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the
               export) or not_available (no records could be read); null when mapped.
-out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, sources, box, detail_version}}
+out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, count_epa_unpermitted, sources, box,
+                           detail_version}}
+  count_epa_unpermitted  the state's listings that are EPA's records of an operation without a federal discharge permit
+                  (operation_counts.epa_unpermitted), drawn or not: 0 where there are none
   box             [west, south, east, north] of the state's drawn points (a point outside the state's box is never
                   drawn), null when none is drawn
   detail_version  a short hash of everything a popup prints: the state's operations (their releases included) and its
@@ -195,7 +204,9 @@ POINTS_NOT_OF_READ = "points file not of EPA's accepted read"
 # a list shown beside EPA's permit file (the module docstring's "A list beside EPA's permit file"): the fixed words the
 # log counts each of its records under, per state
 BESIDE_DROPPED = "listed in EPA's file too"
-BESIDE_CASES = ("listed in EPA's file too", "not in EPA's file", "no federal permit number", "EPA's file not read")
+BESIDE_UNPERMITTED = "number of an unpermitted facility record in EPA's file"
+BESIDE_CASES = ("listed in EPA's file too", "not in EPA's file", "no federal permit number", "EPA's file not read",
+                "number of an unpermitted facility record in EPA's file")
 # EPA's point must lie in the county the list names (or within COUNTY_PAD_M of its outline): the county outlines are
 # the state's county file, COUNTY_DIR/<st>-counties.json (Census TIGERweb, read by build.status.county_outlines); a
 # state with no such file gives no EPA point at all
@@ -464,12 +475,15 @@ def beside_epa(reg: dict) -> bool:
     return reg.get("beside_epa") is True
 
 
-def beside_epa_records(records: list, epa_numbers: set | None, tally: dict) -> list:
+def beside_epa_records(records: list, epa_numbers: set | None, tally: dict,
+                       unpermitted_numbers=frozenset()) -> list:
     """The records of a list shown beside EPA's permit file, without each one that carries a federal permit number
     that is in epa_numbers (the permit numbers of EPA's records of the same state, None when EPA's file has no read
     to export). Called on the list's saved read, before the removal requests (build), so a request that removes a
     record's ids never brings it into view beside EPA's record. tally counts each record under one fixed word
-    (BESIDE_CASES)."""
+    (BESIDE_CASES). unpermitted_numbers: the numbers of EPA's unpermitted facility records of the state, which are no
+    permit numbers (epa_numbers never holds them): a record that carries one is kept, counted under
+    BESIDE_UNPERMITTED."""
     from operations.us_epa_icis_cafo import permit_numbers
 
     def count(case):
@@ -484,6 +498,8 @@ def beside_epa_records(records: list, epa_numbers: set | None, tally: dict) -> l
         elif epa_numbers.intersection(nums):
             count(BESIDE_DROPPED)
             continue
+        elif unpermitted_numbers and set(unpermitted_numbers).intersection(nums):
+            count(BESIDE_UNPERMITTED)
         else:
             count("not in EPA's file")
         out.append(r)
@@ -743,6 +759,10 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
         epa_records = loaded.get(EPA_SOURCE, (None, None))[0] if EPA_SOURCE in national else None
         epa_numbers = None if epa_records is None else {
             n for o in epa_records if isinstance(o, dict) and o.get("state") == st for n in _permit_numbers(o)}
+        # and the numbers of its unpermitted facility records, which are no permit numbers (counted, never compared)
+        epa_unpermitted_numbers = frozenset() if epa_records is None else frozenset(
+            o["link_ids"][UNPERMITTED_LINK] for o in epa_records
+            if isinstance(o, dict) and o.get("state") == st and _unpermitted(o))
         for sid in national + own:
             records, failure = loaded.get(sid, (None, "state_missing"))
             reg = registry_row(sid, registry)
@@ -756,7 +776,7 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                     # a list shown beside EPA's file: without the records EPA's file lists too, judged on both saved
                     # reads before the requests (a request that removes a record's ids never shows it twice)
                     tally = (beside_tally if beside_tally is not None else {}).setdefault(st, {})
-                    records = beside_epa_records(records, epa_numbers, tally)
+                    records = beside_epa_records(records, epa_numbers, tally, epa_unpermitted_numbers)
                 read_of[sid] = records          # as read: before the requests
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
@@ -793,7 +813,8 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             o["releases"] = []
         ops.sort(key=lambda o: str(o.get("operation_id")))
         payloads[st] = {"state": st, "sources": sources, "count": 0, "operations": ops}
-        out_index[st] = {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "sources": sources,
+        out_index[st] = {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0, "count_epa_unpermitted": 0,
+                         "sources": sources,
                          "box": box_of(ops), "detail_version": detail_version(ops, sources)}
     recount_operations(payloads, out_index, unmapped, current, no_status)
     check_operation_counts(payloads, out_index, unmapped, current, no_status)
@@ -803,6 +824,14 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
 def _permit_numbers(rec: dict) -> list[str]:
     from operations.us_epa_icis_cafo import permit_numbers
     return permit_numbers(rec)
+
+
+UNPERMITTED_LINK = "unpermitted_facility"      # operations/us_epa_icis_cafo.py UNPERMITTED_ID (a test pins the two)
+
+
+def _unpermitted(rec: dict) -> bool:
+    from operations.us_epa_icis_cafo import unpermitted
+    return unpermitted(rec)
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -941,7 +970,8 @@ def finish(prepared: dict, out_dir: Path = OUT_DIR, stage_root: Path | None = No
     older, tally, beside = prepared["older"], prepared["tally"], prepared["beside"]
     files = write(out_dir, payloads, out_index, stage_root, farm_ids)
     return {"states": states, "files": len(files),
-            "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
+            "counts": {st: {k: out_index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force",
+                                                          "count_epa_unpermitted")}
                        for st in states},
             "failures": sorted({s["source_id"]: s["failure"]["kind"] for p in payloads.values()
                                 for s in p["sources"] if s["failure"]}.items()),
@@ -964,7 +994,9 @@ def summary(result: dict) -> str:
     shown beside EPA's file."""
     if not result["states"]:
         return "no state is live for feeding operations; nothing written"
-    parts = [f"{st} {c['count_drawn']} drawn of {c['count_listed']}" for st, c in result["counts"].items()]
+    parts = [f"{st} {c['count_drawn']} drawn of {c['count_listed']}"
+             + (f" ({c['count_epa_unpermitted']} EPA unpermitted facility records)" if c.get("count_epa_unpermitted")
+                else "") for st, c in result["counts"].items()]
     if result["failures"]:
         parts.append("failures " + ", ".join(f"{s} {k}" for s, k in result["failures"]))
     if result.get("without_records"):
