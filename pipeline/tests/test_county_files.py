@@ -17,9 +17,9 @@ from build import status as S
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "data" / "reference"
 FILES = sorted(REFERENCE.glob("*-counties.json"))
-# the ten files built by scripts/county_coverage.py: state FIPS and the Census county count
+# the eleven files built by scripts/county_coverage.py: state FIPS and the Census county count
 REBUILT = {"co": ("08", 64), "id": ("16", 44), "la": ("22", 64), "mn": ("27", 87), "mt": ("30", 56),
-           "nd": ("38", 53), "ok": ("40", 77), "sc": ("45", 46), "tn": ("47", 95), "tx": ("48", 254)}
+           "nd": ("38", 53), "ny": ("36", 62), "ok": ("40", 77), "sc": ("45", 46), "tn": ("47", 95), "tx": ("48", 254)}
 
 GEOMETRY_TYPES = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
 
@@ -63,7 +63,9 @@ def test_the_rebuilt_files_are_the_census_counties_as_one_valid_coverage(st):
     geoms = [shape(c["geometry"]) for c in doc["counties"]]
     assert shapely.coverage_is_valid(geoms)
     union = shapely.coverage_union_all(geoms)
-    assert union.geom_type == "Polygon" and not union.interiors      # one area, no enclosed gap
+    parts = list(getattr(union, "geoms", [union]))                    # one area, no enclosed gap, and the parts
+    assert len(parts) == 1 + CC.APART.get(st.upper(), 0)              # APART names (New York County's two islands)
+    assert all(p.geom_type == "Polygon" and not p.interiors for p in parts)
     url = doc["source"]["url"]
     assert "maxAllowableOffset" not in url and f"STATE%3D%27{fips}%27" in url
     assert doc["source"]["generalised"] == CC.GENERALISED
@@ -308,6 +310,19 @@ def test_two_counties_that_do_not_meet_stop_it(zz):
     east = [(1.0001, 0), (2, 0), (2, 1), (1.0001, 1), (1.0001, 0)]
     with pytest.raises(SystemExit, match=r"as received do not make one area: their union has 2 part\(s\)"):
         CC.counties("ZZ", _answer(_feature("99001", "West County", west), _feature("99002", "East County", east)))
+
+
+def test_parts_apart_from_the_rest_are_taken_only_where_apart_names_them(zz, monkeypatch):
+    zz(2)
+    west = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]
+    island = [(3, 0), (3.01, 0), (3.01, 0.01), (3, 0.01), (3, 0)]
+    answer = _answer(_feature("99001", "West County", west), _feature("99002", "Island County", island))
+    with pytest.raises(SystemExit, match=r"2 part\(s\)"):
+        CC.counties("ZZ", answer)
+    monkeypatch.setitem(CC.APART, "ZZ", 1)
+    rows, _ = CC.counties("ZZ", answer)
+    assert [r["geoid"] for r in rows] == ["99001", "99002"]
+    assert CC.APART == {"NY": 2, "ZZ": 1} and CC.SCRIPTS["NY"] == ("ny_counties", [])
 
 
 def test_an_enclosed_gap_stops_it(zz):

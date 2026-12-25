@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [archive.CallerRemark, archive.DECRemark]}
 id: "ny-dec-spills-farm"
 name: "New York DEC spill incidents that name manure or livestock waste"
 url: "https://data.ny.gov/resource/u44d-k5fk.json"
@@ -25,8 +25,24 @@ level: "state"
 #   its receipt, the resource affected per material (DEC's glossary: "The item that best represents the natural
 #   resource most affected by the spill"), the source and the cause. A resource affected that names Surface Water makes
 #   the spill DEC's record that surface water was affected. The app's version and request token are read each run.
-# Neither publication gives who reported a spill, the caller's and DEC's remarks or a point; DEC's bulk archive
-#   (https://extapps.dec.ny.gov/fs/data/spills.zip, about 289 MB a day) holds them and is not read here.
+# Also read, once a week by its own workflow (.github/workflows/ny-spills-archive.yml, ingest/ny_dec_spills_archive.py):
+#   DEC's bulk archive of the whole spills database (https://extapps.dec.ny.gov/fs/data/spills.zip, 289,010,072 bytes on
+#   2026-12-25, rebuilt each day; allspills.txt and allmats.txt, pipe-delimited), for each farm spill: who reported it,
+#   the caller's and DEC's remarks, the point, the spill and received times as written and each farm material's MedSW.
+#   DEC's data dictionary in the archive (Spills_datadictionary_ftp.xlsx, 2012): ReportedBy "The item that best
+#   identifies what entity notified DEC of the spill."; DECRemark "Remarks of DEC personnel."; SpillDate "Date of
+#   Spill."; RcvdDate "Date Spill information received."; Medsw "Indicates whether surface water is affected media.
+#   Maintained in Mediaaffected table. True or False". It defines no value of ReportedBy and has no entry for
+#   CallerRemark, Lattitude or Longitude. Values of ReportedBy on the 761 farm spills (2026-12-25): Other 371, Citizen
+#   171, Affected Persons 89, Responsible Party 46, DEC 23, Local Agency 23, Police Department 22, Fire Department 7,
+#   Health Department 7, Federal Government 2. A spill reported by the responsible party, by DEC or by a public body
+#   (Police Department, Fire Department, Health Department, Local Agency, Federal Government) is DEC's record of a
+#   reported spill, unless the remarks show a public body passing on another person's call; so is a spill whose
+#   DECRemark records a finding of DEC's staff. Who reported says nothing about a water; DEC's record whose water answer
+#   is open takes the answer of DEC's remark by the shared clause rules. A point is used only in the county the record
+#   names (data/reference/ny-counties.json, 500 m pad), as given or, outside New York as given, in the other order. The
+#   extract (R2 state/ny-dec-spills-archive.json, about 0.8 MB) is restored by each refresh; the reader makes no
+#   request for it.
 # Measured 2026-12-23: 1,216 rows of 1,207 spills from 2000 (2000-01-11 to 2026-12-14); 707 records, 177 of them with
 #   waterbody filled (DEC's surface-water record) and 530 complaints; left out 500 spills (milk, whey and other dairy
 #   products 434, other animal materials 40, not farm waste 15, silage 6, feces of no livestock animal 4, manure named
@@ -38,7 +54,14 @@ level: "state"
 #   changed spills, one or two a day, with the 3 version requests.
 # Measured 2026-12-23 on 21 spills read from the app: every one gained a time of day; 4 complaints became DEC's records
 #   by Surface Water as the resource affected; 2 spills with a water in the dataset give a resource of Unknown or Soil.
-cadence: "the dataset's count and rows once a day (2 requests); the search app's detail of each new or changed spill each refresh"
+# Measured 2026-12-25 with the archive on the 707 records of the day's dataset release: 60 complaints become DEC's
+#   records (by their reporter: Responsible Party 20, DEC 7, Police Department 11, Local Agency 11, Fire Department 3,
+#   Health Department 1; by a finding in DEC's remark 7); 13 spills read by hand stay complaints and one a public body
+#   passed on; 16 of DEC's records take a water answer from DEC's remark (10 yes, 6 no); 361 records gain a point
+#   (299 as given, 62 read in the other order) and 5 have none (3 outside the county DEC names, 2 outside New York).
+# Cost of the archive: a HEAD a week (nothing more while DEC's file stands still) and, when it changed, one GET of about
+#   289 MB (117 s from a Mac on 2026-12-25) and about 10 s of reading; one upload of the extract.
+cadence: "the dataset's count and rows once a day (2 requests); the search app's detail of each new or changed spill each refresh; the bulk archive once a week"
 license: "none stated (public records)"
 attribution: "New York State Department of Environmental Conservation"
 enabled: true
@@ -46,7 +69,7 @@ role: "events"
 event_types: ["farm_release"]
 states: ["NY"]
 access: ["api", "json"]
-access_detail: "The New York State Department of Environmental Conservation posts its spill incidents in two places, with no sign-in: a dataset on the state's open data site (https://data.ny.gov/Energy-Environment/Spill-Incidents/u44d-k5fk), updated each day, and its spills database search (https://appfactory.dec.ny.gov/DERExternalSearch/SpillsSearch). A spill appears in the dataset typically within 72 hours of its report. A record here is one spill whose material names manure or another livestock waste: the dates and times of the spill and of the report, the place, the material, the amount, the resource affected and the water affected when DEC entered one. DEC states that it enters each spill as reported and is unable to field check and verify all reported information. A spill with a water entered, or with surface water as the resource affected, is listed as DEC's record that surface water was affected; every other spill is listed as a complaint. Who reported a spill, the remarks and the location's coordinates are in DEC's bulk spill archive."
+access_detail: "The New York State Department of Environmental Conservation posts its spill incidents in three places, with no sign-in: a dataset on the state's open data site (https://data.ny.gov/Energy-Environment/Spill-Incidents/u44d-k5fk), updated each day, its spills database search (https://appfactory.dec.ny.gov/DERExternalSearch/SpillsSearch) and a bulk archive of the whole database (https://extapps.dec.ny.gov/fs/data/spills.zip), rebuilt each day. A spill appears in the dataset typically within 72 hours of its report. A record here is one spill whose material names manure or another livestock waste: the dates and times of the spill and of the report, the place, the material, the amount, the resource affected and the water affected when DEC entered one. The bulk archive, read once a week, adds who reported the spill, the caller's and DEC's remarks and a map point where DEC's coordinates place the spill in its county. DEC states that it enters each spill as reported and is unable to field check and verify all reported information. A spill with a water entered, or with surface water as the resource affected, is listed as DEC's record that surface water was affected. A spill DEC's field says was reported by the responsible party, DEC's staff, the police, a fire or health department, a local agency or the federal government is listed as DEC's record of a reported spill, as is a spill whose DEC remark records what DEC's staff found. A spill a public body passed on from another person's call, and every other spill, is listed as a complaint. On DEC's record, DEC's remark answers whether the spill reached a water when the dataset and the search leave it open."
 machine_readable: true
 legal_basis: "6 NYCRR 750-2.7 and GP-0-22-001 Part IV.B (a concentrated animal feeding operation reports a release to DEC's regional office within 24 hours)"
-checked: "2026-12-23"
+checked: "2026-12-25"

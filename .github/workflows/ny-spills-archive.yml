@@ -1,0 +1,108 @@
+name: New York spill archive
+# Weekly: New York DEC's bulk spill archive (https://extapps.dec.ny.gov/fs/data/spills.zip, about 289 MB, rebuilt each
+# day), read by pipeline/ingest/ny_dec_spills_archive.py: who reported each farm spill, the caller's and DEC's remarks
+# and the point, written as one small extract and uploaded once to R2 state/ny-dec-spills-archive.json. The hourly
+# refresh restores that object read only (refresh.yml) and pipeline/ingest/ny_dec_spills_farm.py fills its records
+# from it. A HEAD first: when DEC's file is the one the last extract was made from, nothing is downloaded or saved.
+# A file at R2 state/PAUSE pauses it like the refresh: nothing is fetched or saved.
+# Its own concurrency group: it writes only its own R2 object (never state/build.tar.gz, never current/), takes no
+# lease, restores and saves no build state and runs no export or publish, so the refresh never waits for it.
+# The secrets are given to the steps that use them, never to the job: CLOUDFLARE_R2_TOKEN and CLOUDFLARE_ACCOUNT_ID to
+# the steps that reach R2 (scripts/r2-s3-keys.sh). The step that reads the archive goes to DEC's host directly and
+# holds no key; its output reaches the public log through scripts/log_redact.py and names counts only.
+# Actions are pinned to a full commit (the version in the comment), wrangler and the Python packages to exact versions.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '53 12 * * 0'   # Sundays 12:53 UTC: after DEC's daily rebuild (Last-Modified about 11:34 UTC), outside the refresh's minute
+
+concurrency:
+  group: ny-spills-archive
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180   # one download of about 289 MB (117 s from a Mac on 2026-12-25; 70 minutes at the slowest rate measured, 68.9 KB/s) and about 10 s of reading; the module stops at 150 minutes
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Secrets present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are needed"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with: { persist-credentials: false }   # nothing here pushes
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: pipeline/requirements.txt }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
+        with: { node-version: 22 }
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+        working-directory: pipeline
+      - run: npm install -g wrangler@4.158.0 && sh scripts/wrangler-guard.sh   # every later wrangler call is filtered (no account name in the log)
+      - run: sh scripts/r2-s3-keys.sh   # R2 objects through R2's S3 endpoint: the token is limited to the pipeline's buckets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Pause switch (R2 state/PAUSE, shared with the refresh)
+        id: pause
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          rc=0; python3 -I scripts/state_paths.py fetch state/PAUSE pause.check || rc=$?
+          rm -f pause.check
+          case "$rc" in
+            0) echo "paused=1" >> "$GITHUB_OUTPUT"
+               echo "::notice::R2 state/PAUSE is set: nothing is fetched or saved this run" ;;
+            3) echo "R2 state/PAUSE is not set" ;;
+            *) echo "::error::R2 state/PAUSE could not be checked; nothing is fetched or saved this run"; exit 1 ;;
+          esac
+      - name: The last extract (R2 state/ny-dec-spills-archive.json)
+        if: steps.pause.outputs.paused != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # its Last-Modified and length (an unchanged archive is not downloaded) and its spill count (a much shorter
+          # extract is never written). Absent: the first run. There but not fetched: the run stops, so a run that
+          # lacked it never saves over it
+          rc=0; python3 -I scripts/state_paths.py fetch state/ny-dec-spills-archive.json previous.json || rc=$?
+          case "$rc" in
+            0) echo "the last extract is here" ;;
+            3) echo "no extract in R2 yet: the archive is read whole" ;;
+            *) echo "::error::the last extract could not be fetched; nothing read or saved"; exit 1 ;;
+          esac
+      - name: Read the archive
+        id: read
+        if: steps.pause.outputs.paused != '1'
+        # one line: the archive's Last-Modified and size, the requests, the lines read, the farm spills kept and their
+        # reporters' counts; counts only, never a remark
+        env:
+          AWS_ACCESS_KEY_ID: ''       # no storage keys here (scripts/r2-s3-keys.sh put them in the job's environment)
+          AWS_SECRET_ACCESS_KEY: ''
+        run: |
+          set -o pipefail
+          rc=0
+          (cd pipeline && exec .venv/bin/python -m ingest.ny_dec_spills_archive --previous ../previous.json \
+            --out ../ny-dec-spills-archive.json --work "${RUNNER_TEMP:-/tmp}/ny-spills-archive") 2>&1 \
+            | python3 -I scripts/log_redact.py || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          case "$rc" in
+            0) [ -s ny-dec-spills-archive.json ] || { echo "::error::no extract was written"; exit 1; } ;;
+            3) echo "the archive is unchanged since the last extract: nothing to save" ;;
+            *) echo "::error::the archive could not be read; the stored extract stands"; exit 1 ;;
+          esac
+      - name: Save the extract to R2 (state/ny-dec-spills-archive.json, one upload)
+        if: steps.pause.outputs.paused != '1' && steps.read.outputs.rc == '0'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          wrangler r2 object put dirtywaterwatch-data/state/ny-dec-spills-archive.json --file ny-dec-spills-archive.json --remote

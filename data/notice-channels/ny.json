@@ -292,7 +292,8 @@
    "channel_kind": "state_alert_page",
    "urls": [
     "https://data.ny.gov/Energy-Environment/Spill-Incidents/u44d-k5fk",
-    "https://appfactory.dec.ny.gov/DERExternalSearch/SpillsSearch"
+    "https://appfactory.dec.ny.gov/DERExternalSearch/SpillsSearch",
+    "https://extapps.dec.ny.gov/fs/data/spills.zip"
    ],
    "method": "json",
    "legal_basis": null,
@@ -302,8 +303,8 @@
    "feed_source_id": "ny-dec-spills-farm",
    "publishes": "notices",
    "noun": "Spill incidents",
-   "checked": "2026-12-23",
-   "note": "DEC posts its spill incidents on the state's open data site each day, typically within 72 hours of the report, and in its spills database search, which adds the time of day and the resource affected. Together they give the dates and times of the spill and of the report, the place, the material, the amount, the resource affected and the water affected when DEC entered one. Who reported a spill, the remarks and the location's coordinates are in DEC's bulk spill archive. We read the dataset once a day and the search for each new or changed spill, and publish each spill since 2000 whose material names manure or another livestock waste as a farm waste release. A spill with a water entered, or with surface water as the resource affected, is listed as DEC's record that surface water was affected; every other spill is listed as a complaint.",
+   "checked": "2026-12-25",
+   "note": "DEC posts its spill incidents on the state's open data site each day, typically within 72 hours of the report, and in its spills database search, which adds the time of day and the resource affected. Together they give the dates and times of the spill and of the report, the place, the material, the amount, the resource affected and the water affected when DEC entered one. DEC's bulk archive of the whole database, rebuilt each day, adds who reported each spill, the caller's and DEC's remarks and a map point where DEC's coordinates place the spill in its county. We read the dataset once a day, the search for each new or changed spill and the archive once a week, and publish each spill since 2000 whose material names manure or another livestock waste as a farm waste release. A spill with a water entered, or with surface water as the resource affected, is listed as DEC's record that surface water was affected. A spill DEC's field says was reported by the responsible party, DEC's staff, the police, a fire or health department, a local agency or the federal government is listed as DEC's record of a reported spill, as is a spill whose DEC remark records what DEC's staff found. A spill a public body passed on from another person's call, and every other spill, is listed as a complaint.",
    "sources": [
     "ny-dec-spills-farm"
    ],
