@@ -16,6 +16,17 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 pytestmark = pytest.mark.skipif(not shutil.which("sh") or not shutil.which("make"), reason="needs sh and make")
 
+def run_make(tmp_path, stub, env):
+    """`make refresh` with the stub interpreter; its output goes to files, not pipes: a helper process the Makefile
+    leaves behind (a feed's time-limit watcher still asleep) would hold a pipe open long after make itself has
+    ended, and the test waits for make, not for that."""
+    out, err = tmp_path / "make.out", tmp_path / "make.err"
+    with out.open("w") as fo, err.open("w") as fe:
+        r = subprocess.run(["make", "--no-print-directory", "-C", str(ROOT), "refresh", f"PYTHON={stub}"],
+                           stdout=fo, stderr=fe, env=env, timeout=600)
+    return subprocess.CompletedProcess(r.args, r.returncode, out.read_text(), err.read_text())
+
+
 
 def test_timed_prints_one_line_keeps_the_exit_code_and_collects_the_seconds(tmp_path):
     tf = tmp_path / "t.tsv"
@@ -42,8 +53,7 @@ def test_make_refresh_times_every_feed_extra_step_and_stage(tmp_path):
     tf = tmp_path / "t.tsv"
     env = {k: v for k, v in os.environ.items() if not k.startswith("MAKE")}
     env.update(TIMINGS_FILE=str(tf), FIXTURES="0")
-    r = subprocess.run(["make", "--no-print-directory", "-C", str(ROOT), "refresh", f"PYTHON={stub}"],
-                       capture_output=True, text=True, env=env, timeout=600)  # where it stops is tested, not how fast: a busy machine takes minutes
+    r = run_make(tmp_path, stub, env)
     assert r.returncode == 0, r.stdout + r.stderr
     names = [line.split("\t")[0] for line in tf.read_text().splitlines()]
     stages = [n for n in names if n.startswith("stage.")]
@@ -62,8 +72,7 @@ def test_make_refresh_stops_at_the_first_stage_that_fails(tmp_path):
     tf = tmp_path / "t.tsv"
     env = {k: v for k, v in os.environ.items() if not k.startswith("MAKE")}
     env.update(TIMINGS_FILE=str(tf), FIXTURES="0")
-    r = subprocess.run(["make", "--no-print-directory", "-C", str(ROOT), "refresh", f"PYTHON={stub}"],
-                       capture_output=True, text=True, env=env, timeout=600)  # where it stops is tested, not how fast: a busy machine takes minutes
+    r = run_make(tmp_path, stub, env)
     assert r.returncode != 0
     stages = [n for n in (line.split("\t")[0] for line in tf.read_text().splitlines()) if n.startswith("stage.")]
     assert stages[-1] == "stage.build" and "stage.charts" not in stages and "stage.export" not in stages
