@@ -36,6 +36,10 @@ The record
                       number as the source gives it
   animal_units_as_written, size_as_written, type_as_written
   permits             [{"number", "kind_as_written", "status_as_written", "dates_as_written", ...}] (PERMIT_KEYS)
+  ids_as_written      only for a list that gives a number of the operation's that is not a permit's (a farm's or a
+                      program's id): [{"label", "number", "kind_as_written", "status_as_written"}] (ID_KEYS), the label
+                      the agency's own heading for the number ("Farm ID #", "Program ID"), the number as written, and
+                      the program the number belongs to and its status, each as written, where the list gives them
   status_as_written, dates_as_written ({the source's own label: the date as written, or as a UTC date for a service
                       that gives epoch milliseconds})
   receiving_water_as_written, record_url (the agency's own page for the operation: an http or https address only),
@@ -131,12 +135,15 @@ KEYS = ("operation_id", "source_id", "source_key", "state", "name_as_written", "
         "town_as_written", "county_as_written", "lat", "lon", "point_basis", "point_words", "point_method_as_written",
         "point_outside_box", "animals_as_written", "animal_units_as_written", "size_as_written", "type_as_written",
         "permits", "status_as_written", "dates_as_written", "receiving_water_as_written", "record_url", "link_ids",
-        "source_updated", "read_at", "norm", "key_basis", "point_not_a_coordinate", "types_as_written")
-OPTIONAL = ("point_outside_box", "key_basis", "point_method_as_written", "point_not_a_coordinate", "types_as_written")
+        "source_updated", "read_at", "norm", "key_basis", "point_not_a_coordinate", "types_as_written",
+        "ids_as_written")
+OPTIONAL = ("point_outside_box", "key_basis", "point_method_as_written", "point_not_a_coordinate", "types_as_written",
+            "ids_as_written")
 REQUIRED = tuple(k for k in KEYS if k not in OPTIONAL)
 PERMIT_KEYS = ("number", "type_as_written", "kind_as_written", "status_as_written", "dates_as_written", "measure_id",
                "order_number_as_written", "npdes_number_as_written")
 ANIMAL_KEYS = ("label", "kind", "count")
+ID_KEYS = ("label", "number", "kind_as_written", "status_as_written")
 NORM_KEYS = ("family", "status", "class_as_listed")
 
 # Contact text: a value that reads as an e-mail address or a telephone number in any of the forms below is never part
@@ -455,6 +462,18 @@ def check_operation(rec) -> None:
             bad("a permit's dates are not a map")
         if not all(_trimmed(p.get(k)) for k in PERMIT_KEYS if k != "dates_as_written"):
             bad("a permits entry keeps blank text or trailing blanks")
+    if "ids_as_written" in rec:
+        ids = rec["ids_as_written"]
+        if not isinstance(ids, list) or not ids:
+            bad("ids_as_written is not a list of ids")
+        for e in ids:
+            if not isinstance(e, dict) or set(e) - set(ID_KEYS):
+                bad("an ids entry has an unknown key")
+            if not all(isinstance(e.get(k), str) and e[k] for k in ("label", "number")):
+                bad("an ids entry has no label or number")
+            if not all(e.get(k) is None or isinstance(e[k], str) for k in ID_KEYS) or not all(
+                    _trimmed(e.get(k)) for k in ID_KEYS):
+                bad("an ids entry keeps blank text or trailing blanks")
     if not isinstance(rec["dates_as_written"], dict):
         bad("dates_as_written is not a map")
     links = rec["link_ids"]

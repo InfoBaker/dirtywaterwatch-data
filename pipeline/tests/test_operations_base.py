@@ -1581,3 +1581,51 @@ def test_run_source_ends_the_reads_proxy_sessions_accepted_or_not(tmp_path, fail
     # the barrier note is kept with a failure only
     assert (e["failure"] or {}).get("barrier") == (
         "session cookie at apex.example is never sent through a proxy" if fail else None)
+
+
+# ------------------------------------------------------------------ a number of the operation's that is not a permit's
+
+def _with_ids(ids):
+    from operations import schema
+    rec = schema.operation("ia-dnr-afo", "99971", "IA", name_as_written="Example Ids Farm",
+                           read_at="2026-12-25T07:41:00Z", point_basis="none",
+                           norm={"family": "cattle", "status": "in_force", "class_as_listed": None}, ids_as_written=ids)
+    return schema, rec
+
+
+def test_a_record_carries_an_id_that_is_no_permits_under_the_agencys_label_and_none_where_it_has_none():
+    schema, rec = _with_ids([{"label": "Farm ID #", "number": "0042"},
+                             {"label": "Program ID", "number": "99-1001", "kind_as_written": "LWC",
+                              "status_as_written": "Active"}])
+    schema.check_operation(rec)
+    assert rec["ids_as_written"][0] == {"label": "Farm ID #", "number": "0042"}
+    schema, rec = _with_ids(None)
+    assert "ids_as_written" not in rec                        # optional: a record without one carries no key
+    schema.check_operation(rec)
+
+
+@pytest.mark.parametrize("ids,why", [
+    ([], "ids_as_written is not a list of ids"),
+    ({"label": "Farm ID #", "number": "1"}, "ids_as_written is not a list of ids"),
+    ([{"label": "Farm ID #"}], "an ids entry has no label or number"),
+    ([{"number": "1"}], "an ids entry has no label or number"),
+    ([{"label": "Farm ID #", "number": 42}], "an ids entry has no label or number"),
+    ([{"label": "", "number": "1"}], "an ids entry has no label or number"),
+    ([{"label": "Farm ID #", "number": "1", "owner": "Example Owner"}], "an ids entry has an unknown key"),
+    ([{"label": "Farm ID # ", "number": "1"}], "an ids entry keeps blank text or trailing blanks"),
+    ([{"label": "Program ID", "number": "1", "status_as_written": ""}],
+     "an ids entry keeps blank text or trailing blanks"),
+    ([{"label": "Program ID", "number": "1", "kind_as_written": 3}],
+     "an ids entry keeps blank text or trailing blanks"),
+])
+def test_an_ids_entry_outside_its_form_fails_the_record_check(ids, why):
+    schema, rec = _with_ids(ids)
+    rec["ids_as_written"] = ids
+    with pytest.raises(schema.OperationError, match=f"^{re.escape(why)}$"):
+        schema.check_operation(rec)
+
+
+def test_an_id_that_reads_as_a_telephone_number_fails_the_check_as_contact_text():
+    schema, rec = _with_ids([{"label": "Program ID", "number": "402-555-0101"}])
+    with pytest.raises(schema.ContactText):
+        schema.check_operation(rec)

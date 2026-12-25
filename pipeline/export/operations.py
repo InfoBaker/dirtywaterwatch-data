@@ -33,7 +33,10 @@ under a link id of their own (operations/us_epa_icis_cafo.py UNPERMITTED_ID), ne
 record that carries such a number as its federal permit number is kept beside EPA's record (counted under
 BESIDE_UNPERMITTED): the comparison reads npdes_permit alone. Nothing else of the list or of EPA's records changes,
 and the counts are counted from the records that remain like every count. The log line counts each of the list's
-records of its saved read per state under one fixed word (BESIDE_CASES), as it counts EPA's facility points.
+records of its saved read per state under one fixed word (BESIDE_CASES), as it counts EPA's facility points. A list
+whose saved read holds at least one record and every one of them is left out so (EPA's file has a read to export) is
+marked on its source line, all_in_epa_file true: a flag, never a count, so the site can say the list gives the state
+no listing of its own.
 
 EPA's facility points. A list whose source file says points_from_epa: true gives no point of its own but carries
 federal permit numbers (link_ids.npdes_permit). Before the removal requests are applied, each of its records that has
@@ -105,10 +108,16 @@ out/operations/<st>.json  {state, sources, count, operations}
               operation", "confined animal facility"; null when the file gives none; any other form stops the
               export, naming the source id: LISTED_AS, LISTED_AS_NEVER); note, one sentence of ours on what the list
               holds, from the registry file (absent when the file gives none; its form: note(), else the export stops
-              naming the source id); data_date
+              naming the source id); key_label, the agency's own word for the number the list's records are keyed by
+              as the registry file gives it ("Registration"; null when the file gives none; any other form stops the
+              export, naming the source id: KEY_LABEL); data_date
               (the list's own date where the registry file declares one, in the form the file states it, as the
               source gives it: a year "2017", a month "2017-06" or a day "2017-06-30"; any other form stops the
-              export, naming the source id: data_date); source_updated (the source's own update time as the reader
+              export, naming the source id: data_date); data_date_of, what that date is: "list", the list's own date
+              (the default), or "newest_entry", the newest entry's date among the rows read, where the registry
+              file says so (null with no data_date; another word, or the key without a data_date, stops the export:
+              DATA_DATE_OF); all_in_epa_file (true for a list beside EPA's permit file whose every record EPA's file
+              lists too, above; else false); source_updated (the source's own update time as the reader
               read it); read_at (the last whole read, whose records are listed) and last_good {read_at}; probed_at
               (the last time the change probe found the list unchanged); held {read_at} or null; failure {at, kind}
               or null (the latest run's, or the export's own word); mapped (false when the whole source is listed
@@ -231,6 +240,16 @@ NOTE_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 NOTE_ABBREVIATIONS = re.compile(r"\b(?:Jan|Feb|Aug|Sept|Oct|Nov|Dec)\. |\bU\.S\. ")
 LISTED_AS_NEVER = frozenset({"discharger", "polluter", "polluting", "pollution", "violation", "violator", "release",
                              "spill", "illegal", "unpermitted", "safe", "clean", "contaminated", "uncontaminated"})
+# what a source file's data_date is: the list's own date (the default), or the date of the newest entry among the rows
+# read, where the list states no date of its own (Utah's coverages: the newest issue or effective date)
+DATA_DATE_OF = ("list", "newest_entry")
+DATA_DATE_OF_FORM = "the source file's data_date_of is not one of its words, or it is given without a data_date"
+# a source file's key_label: the agency's own word for the number its records are keyed by, printed before the key
+# in a popup whose record holds no permit line ("Registration" for Alabama's registrations): one to four words of
+# letters, each starting with a capital letter, 40 characters at most, never a word of LISTED_AS_NEVER
+KEY_LABEL = re.compile(r"[A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*){0,3}")
+KEY_LABEL_MAX = 40
+KEY_LABEL_FORM = "the source file's key_label is not in its form"
 
 
 def live_states(rules: dict | None) -> list[str]:
@@ -297,6 +316,36 @@ def data_date(reg: dict, sid: str) -> tuple[str | None, date | None]:
     if end is None:
         raise ValueError(f"{sid}: {DATA_DATE_FORM}")
     return v, end
+
+
+def data_date_of(reg: dict, sid: str) -> str | None:
+    """What the registry file's data_date is (DATA_DATE_OF): "list", the list's own date (the default), or
+    "newest_entry", the date of the newest entry among the rows read where the list states no date of its own; None
+    when the file gives no data_date. A word outside DATA_DATE_OF, or data_date_of without a data_date, stops the
+    export: the message names the source id, never the value."""
+    v = reg.get("data_date_of")
+    if reg.get("data_date") is None:
+        if v is not None:
+            raise ValueError(f"{sid}: {DATA_DATE_OF_FORM}")
+        return None
+    if v is None:
+        return DATA_DATE_OF[0]
+    if v not in DATA_DATE_OF:
+        raise ValueError(f"{sid}: {DATA_DATE_OF_FORM}")
+    return v
+
+
+def key_label(reg: dict, sid: str) -> str | None:
+    """The registry file's key_label (KEY_LABEL: the agency's own word for the number the list's records are keyed
+    by); None when the file gives none. Any other form, or a word of LISTED_AS_NEVER, stops the export: the message
+    names the source id, never the value."""
+    v = reg.get("key_label")
+    if v is None:
+        return None
+    if not (isinstance(v, str) and len(v) <= KEY_LABEL_MAX and KEY_LABEL.fullmatch(v)
+            and not LISTED_AS_NEVER.intersection(v.lower().split(" "))):
+        raise ValueError(f"{sid}: {KEY_LABEL_FORM}")
+    return v
 
 
 def _years_before(d: date, years: int) -> date:
@@ -625,9 +674,12 @@ def check_no_status_given(records: list, sid: str) -> None:
             raise ValueError(f"{sid}: {NO_STATUS_GIVEN}")
 
 
-def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: dict, now: datetime) -> dict:
+def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: dict, now: datetime,
+                 all_in_epa_file: bool = False) -> dict:
     """The source's line as published: names from its registry file, times and fixed words from the readers' index.
-    No count: every count published is counted from the records that remain."""
+    No count: every count published is counted from the records that remain. all_in_epa_file: the list is shown
+    beside EPA's permit file and every record of its saved read is left out as one EPA's file lists too
+    (beside_epa_records), so the list gives the state no listing of its own."""
     entry = entry if isinstance(entry, dict) else {}
     lg = entry.get("last_good") if isinstance(entry.get("last_good"), dict) else {}
     held = entry.get("held") if isinstance(entry.get("held"), dict) else None
@@ -658,7 +710,10 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
         "title": _text(reg.get("name")),
         "gives_no_status": gives_no_status(reg),
         "listed_as": listed_as(reg, sid),
+        "key_label": key_label(reg, sid),
         "data_date": stated,
+        "data_date_of": data_date_of(reg, sid),
+        "all_in_epa_file": all_in_epa_file is True,
         "source_updated": updated,
         "read_at": read_at,
         "probed_at": probed_at,
@@ -748,7 +803,7 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
     as read, so a request never makes one (export/operation_links.py). Every listing's releases is [] here
     (export/operation_links.py sets them)."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
-    kept_of, read_of = {}, {}
+    kept_of, read_of, all_in_of = {}, {}, {}
     pts, why = epa_points if epa_points is not None else (None, "points file missing")
     for st in states:
         own = own_sources_of(st, sources_of, rows, registry)
@@ -776,7 +831,11 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                     # a list shown beside EPA's file: without the records EPA's file lists too, judged on both saved
                     # reads before the requests (a request that removes a record's ids never shows it twice)
                     tally = (beside_tally if beside_tally is not None else {}).setdefault(st, {})
+                    whole = len(records)
                     records = beside_epa_records(records, epa_numbers, tally, epa_unpermitted_numbers)
+                    # every record of the list's saved read is one EPA's file lists too: the list gives the state
+                    # no listing of its own, and its source line says so (a flag, never a count)
+                    all_in_of[sid] = epa_numbers is not None and whole > 0 and not records
                 read_of[sid] = records          # as read: before the requests
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
@@ -798,7 +857,8 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             kind = no_status_kind(reg, sid)
             if kind == "no_status":
                 check_no_status_given(kept or [], sid)
-            src = filtered(source_entry(sid, index.get(sid), failure, kept is not None, reg, now))
+            src = filtered(source_entry(sid, index.get(sid), failure, kept is not None, reg, now,
+                                        all_in_epa_file=all_in_of.get(sid, False)))
             if not src["mapped"]:
                 unmapped.add(sid)
             if kind == "current":

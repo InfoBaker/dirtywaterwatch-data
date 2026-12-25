@@ -251,61 +251,70 @@ def test_indiana_family_rule_one_family_two_and_none():
 
 
 FARM = "Farm ID #"
-APPROVAL = "Approval number"
+APPROVAL = "CFO Approval"
+FARM_IDS = lambda n: [{"label": FARM, "number": n}]
 
 
-def test_indiana_permits_and_dates():
+def test_indiana_permits_ids_and_dates():
     recs = in_()[0]
-    # IDEM's farm id first, under IDEM's own heading; the approval number under its column's name
-    assert recs["100001"]["permits"] == [{"number": "601", "kind_as_written": FARM},
-                                         {"number": "9001", "kind_as_written": APPROVAL}]
+    # IDEM's farm id under IDEM's own heading as an id of the farm, never a permit; the approval number as a permit
+    # whose kind is IDEM's name for it
+    assert recs["100001"]["ids_as_written"] == FARM_IDS("601")
+    assert recs["100001"]["permits"] == [{"number": "9001", "kind_as_written": APPROVAL}]
     assert recs["100001"]["dates_as_written"] == {"Approval date": "2018-06-01", "Effective date": "2018-06-15"}
+    assert recs["100002"]["ids_as_written"] == FARM_IDS("602")
     assert recs["100002"]["permits"] == [
-        {"number": "602", "kind_as_written": FARM}, {"number": "9002", "kind_as_written": APPROVAL},
+        {"number": "9002", "kind_as_written": APPROVAL},
         {"number": "INA009991", "kind_as_written": "NPDES Individual Coverage",
          "dates_as_written": {"NPDES issued date": "2020-02-03"}}]
     assert recs["100002"]["link_ids"] == {"npdes_permit": "INA009991"}
-    assert recs["100004"]["permits"] == [{"number": "604", "kind_as_written": FARM},
-                                         {"number": "9004", "kind_as_written": APPROVAL},
+    assert recs["100004"]["permits"] == [{"number": "9004", "kind_as_written": APPROVAL},
                                          {"kind_as_written": "NPDES General Construction"}]
     assert recs["100004"]["link_ids"] == {}
-    # no approval number and no federal permit: the farm id alone
-    assert recs["100005"]["permits"] == [{"number": "605", "kind_as_written": FARM}]
+    # no approval number and no federal permit: the farm id alone, and no permit entry
+    assert recs["100005"]["ids_as_written"] == FARM_IDS("605") and recs["100005"]["permits"] == []
+    for r in recs.values():
+        schema.check_operation(r)
 
 
 def test_indiana_the_general_npdes_number_stays_as_it_is_beside_the_farm_id():
     r = in_()[0]["100003"]
-    assert r["permits"] == [{"number": "603", "kind_as_written": FARM}, {"number": "9003", "kind_as_written": APPROVAL},
+    assert r["ids_as_written"] == FARM_IDS("603")
+    assert r["permits"] == [{"number": "9003", "kind_as_written": APPROVAL},
                             {"number": "ING809991", "kind_as_written": "NPDES General Renewal",
                              "dates_as_written": {"NPDES issued date": "2021-05-06"}}]
     assert r["link_ids"] == {"npdes_permit": "ING809991"}
 
 
-def test_indiana_every_permit_entry_with_a_number_names_its_column_and_none_is_a_bare_permit():
+def test_indiana_no_permit_entry_carries_an_id_heading_and_every_numbered_one_names_its_permit():
+    """The farm id is never a permit's number: no permit entry carries it or IDEM's heading for it, and every permit
+    entry with a number names the permit (IDEM's approval, or the federal permit's type)."""
     for r in in_()[0].values():
         for p in r["permits"]:
-            assert p.get("kind_as_written"), r["source_key"]
+            assert p.get("kind_as_written") and p["kind_as_written"] != FARM, r["source_key"]
         numbered = [p["kind_as_written"] for p in r["permits"] if "number" in p and not p["number"].startswith("IN")]
-        assert numbered and numbered[0] == FARM and set(numbered) <= {FARM, APPROVAL}
+        assert set(numbered) <= {APPROVAL}
+        assert all(e["label"] == FARM for e in r.get("ids_as_written", []))
 
 
 def test_indiana_a_row_with_no_farm_id_keeps_what_it_has():
     r = in_(with_row(IN_ROWS, "100002", "master_ai_id", alternate_ai_id=None))[0]["100002"]
+    assert "ids_as_written" not in r
     assert r["permits"] == [{"number": "9002", "kind_as_written": APPROVAL},
                             {"number": "INA009991", "kind_as_written": "NPDES Individual Coverage",
                              "dates_as_written": {"NPDES issued date": "2020-02-03"}}]
     r = in_(with_row(IN_ROWS, "100005", "master_ai_id", alternate_ai_id="  "))[0]["100005"]
-    assert r["permits"] == []                                     # a blank is no number
+    assert r["permits"] == [] and "ids_as_written" not in r       # a blank is no number
+    schema.check_operation(r)
 
 
 def test_indiana_the_farm_id_is_as_written_with_trailing_blanks_trimmed_and_two_equal_numbers_stay_two():
     r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="425 "))[0]["100001"]
-    assert r["permits"][0] == {"number": "425", "kind_as_written": FARM}
+    assert r["ids_as_written"] == FARM_IDS("425")
     r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="9001"))[0]["100001"]
-    assert r["permits"] == [{"number": "9001", "kind_as_written": FARM},
-                            {"number": "9001", "kind_as_written": APPROVAL}]
+    assert r["ids_as_written"] == FARM_IDS("9001") and r["permits"] == [{"number": "9001", "kind_as_written": APPROVAL}]
     r = in_(with_row(IN_ROWS, "100001", "master_ai_id", alternate_ai_id="0042"))[0]["100001"]
-    assert r["permits"][0]["number"] == "0042"                    # never read as a number
+    assert r["ids_as_written"][0]["number"] == "0042"            # never read as a number
 
 
 VFC = ("https://ecm.idem.in.gov/cs/idcplg?IdcService=GET_SEARCH_RESULTS&QueryText=xAIID+%3Cmatches%3E+%60{}%60+"
@@ -969,10 +978,12 @@ def test_rows_of_one_key_naming_different_contacts_are_withheld_and_nothing_of_t
 def test_every_reader_of_the_second_wave_is_at_its_version():
     from operations import mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock
     # Indiana 3: names that differ only in runs of blanks are one operation, so a withheld operation is published;
-    # 4: IDEM's farm id first among the permits, the approval number under its column's name
-    # Nebraska 3: the program ids, their status and the animal kinds from the department's facilities service
+    # 4: IDEM's farm id first among the permits, the approval number under its column's name; 5: the farm id an id of
+    # the farm (ids_as_written), the approval's kind IDEM's "CFO Approval"
+    # Nebraska 3: the program ids, their status and the animal kinds from the department's facilities service; 4: a
+    # program id that is not a federal permit number an id under the service's label
     assert {m.SOURCE_ID: m.VERSION for m in (IN, MD, NY, mn_mpca_feedlots, ne_dwee_lwc, sc_des_livestock)} == {
-        "in-idem-cfo": 4, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 3,
+        "in-idem-cfo": 5, "md-mde-afo": 3, "ny-dec-cafo": 2, "mn-mpca-feedlots": 3, "ne-dwee-lwc": 4,
         "sc-des-livestock": 4}
 
 
@@ -1000,8 +1011,9 @@ def test_indiana_an_older_version_on_an_unchanged_layer_date_reads_again(tmp_pat
     doc["version"] = 1
     (tmp_path / "in-idem-cfo.json").write_text(json.dumps(doc))
     e = run(IN, Layer(IN_ROWS, IN_LAYER, "objectid"), tmp_path, "2026-12-23T07:41:00Z")
-    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 4
-    assert saved(tmp_path, "in-idem-cfo")["operations"][0]["permits"][0]["kind_as_written"] == FARM
+    assert e["last_run"]["outcome"] == "accepted" and saved(tmp_path, "in-idem-cfo")["version"] == 5
+    first = saved(tmp_path, "in-idem-cfo")["operations"][0]
+    assert first["ids_as_written"][0]["label"] == FARM and first["permits"][0]["kind_as_written"] == APPROVAL
 
 
 # ------------------------------------------------------------------ a saved read the record check now refuses
