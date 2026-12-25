@@ -659,11 +659,13 @@ OFFICIAL_REP = re.compile(r"\b(?:sheriff\S*|police|fire\s+(?:department|dept\.?|
                           r"state\s+police|(?:water|sanitation|river|conservation|highway|road|county|state|public)\s+"
                           r"(?:[\w-]+\s+){0,2}?commiss?ion)\b", re.I)
 # a third party who speaks or is the source: an anonymous caller or complaint, a complaint's words retold, a report
-# or complaint "not been confirmed", a third party who called, said or saw, a call or complaint received from one
+# or complaint "not been confirmed", a third party who called, said or saw, a call or complaint received from one;
+# never one who was told or advised ("the homeowners were advised to make a report if it happened again")
 ANONYMOUS = re.compile(r"\banonymous\w*|\bcomplaint\s+(?:stated|said|says|reported|alleged|claimed)\b", re.I)
 UNCONFIRMED = re.compile(r"\b(?:has|have|had)\s+not\s+been\s+(?:confirmed|verified)\b", re.I)
 TOLD_WORD = re.compile(r"\b(?:complain\w*|reports?|reported|allegations?|alleg\w*|anonymous\w*)\b", re.I)
-SPEAKER = re.compile(rf"\b(?:(?:a|an|the|one)\s+)?(?:{_THIRD})\s+(?:[\w-]+\s+)?(?:called|calls|reported|reports|said|"
+SPEAKER = re.compile(rf"\b(?:(?:a|an|the|one)\s+)?(?:{_THIRD})\s+(?!(?:was|were|been|is|are)\s+(?:advised|told|informed)\b)"
+                     r"(?:[\w-]+\s+)?(?:called|calls|reported|reports|said|"
                      r"says|stated|states|told|saw|complained|noticed|observed|contacted|advised|claims?|claimed)\b|"
                      r"\b(?:received|took|got)\s+(?:a|an)\s+(?:call|complaint|report|tip)\s+(?:from|of|about)\s+"
                      rf"(?:(?:a|an|the)\s+)?(?:[\w-]+\s+)?(?:{_THIRD})\b|\bcaller\s+is\s+(?:a|an|the)\s+(?:{_THIRD})\b",
@@ -765,20 +767,21 @@ def _undenied(part: str, rx: re.Pattern) -> str | None:
 
 def _third_clause(parts: list[str], loose: bool = False) -> str | None:
     """The first part that gives a third party speaking or as the source (SPEAKER, ANONYMOUS, an unconfirmed
-    complaint or report, another's place), not denied; with loose, also any third-party word (the shared
-    OTHER_ACCOUNT) or the caller speaking of others' acts (OF_OTHERS)."""
+    complaint or report, another's place), not denied; with loose, also a third-party word that is a person speaking
+    (the shared third_party: not denied, not only a place's owner) or the caller speaking of others' acts
+    (OF_OTHERS)."""
     for p in parts:
         if _undenied(p, ANONYMOUS) or _undenied(p, SPEAKER) or _undenied(p, OTHER_PLACE) or \
                 (UNCONFIRMED.search(p) and TOLD_WORD.search(p)):
             return p.strip()
-        if loose and (_undenied(p, S.OTHER_ACCOUNT) or _undenied(p, NEAR_PLACE) or OF_OTHERS.search(p)):
+        if loose and (S.third_party(p) or _undenied(p, NEAR_PLACE) or OF_OTHERS.search(p)):
             return p.strip()
     return None
 
 
 def _own_caller(parts: list[str]) -> str | None:
     for p in parts:
-        if OWN_CALLER.search(p) and not NEGATED.search(p) and not _undenied(p, S.OTHER_ACCOUNT) and \
+        if OWN_CALLER.search(p) and not NEGATED.search(p) and not S.third_party(p) and \
                 not OTHER_PLACE.search(p) and not NEAR_PLACE.search(p):
             return p.strip()
     return None

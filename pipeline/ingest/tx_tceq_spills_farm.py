@@ -197,6 +197,7 @@ RECORD_NOTE = ("TCEQ's emergency response record of a spill reported to it, by t
 KIND_BASIS = {
     "agency": "TCEQ's own words record what its staff saw, measured or confirmed: \"{words}\"",
     "party": "the responsible party's own report of its spill, as the row says: \"{words}\"",
+    "official": "an official's own report of the spill, as the row says: \"{words}\"",
     "other": "another person's account, with no finding of TCEQ's in the row: \"{words}\"",
     None: "TCEQ's incident record with its tracking number; the row does not say who reported the spill",
 }

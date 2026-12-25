@@ -38,8 +38,10 @@ level: "state"
 #   dictionary and gives no start. CKAN's metadata_modified is written without a zone and is UTC.
 # Point: the row's PLACE LATITUDE and PLACE LONGITUDE, "used to map the regulated facility" (the data dictionary): the
 #   facility's location (171 of the 175 records).
-# Water reached by the shared clause rules over the board's own sentences (a complaint's sentences left out): yes 5,
-#   not stated 170. A water named downstream of a drain the waste entered stays in raw (428274 and 391954, and also 395933).
+# Water reached by the shared clause rules over the board's own sentences (a complaint's sentences left out): yes 25,
+#   not stated 150 (re-read 2026-12-25: a named drain, a bayou, a canal and "waters of the United States" are waters; an
+#   order's "to surface waters or property not under your control" names none). A water named downstream of a drain the
+#   waste entered stays in raw (428274 and 391954, whose named drains are the water reached, and also 395933).
 # Times again: with no stated start the status build counts the record's caution from the action's date, as it counts
 #   the Maryland AFO violations from the inspection's day; no rule of the status build lists such a farm record without
 #   colour (the CSV's listed_without_colour is the beach-reason rule's, and monitoring_only and history_only are other

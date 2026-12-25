@@ -553,7 +553,11 @@ def test_on_an_agency_record_the_shared_rules_read_the_departments_text_then_a_s
 @pytest.mark.parametrize("description,word", [
     # a forecast: the shared clause rules read it as no entry themselves, so nothing is left for the reader to set aside
     ("Complainant is concerned that runoff from the feedlot will eventually run into the creek.", None),
-    ("Flood irrigation causes large amounts of sediment from the corral to enter an unnamed tributary.", "sediment"),
+    # sediment with no waste named before it is another material by the shared rules, and "unsure if" a hedge: no yes
+    ("Flood irrigation causes large amounts of sediment from the corral to enter an unnamed tributary.", None),
+    ("The corral is 200 feet from the river, but the operator is unsure if runoff reaches the river.", None),
+    # a concern stays the reader's own word to set a yes aside
+    ("The operator is concerned that runoff from the corral entered the creek.", "concerned"),
 ])
 def test_a_yes_said_as_a_doubt_a_future_or_of_sediment_is_set_aside(description, word):
     r = rec(IMPACT_TO=None, DESCRIPTION=description, CLOSURE_COMMENTS=None, CLEANUP_SUMMARY=None,

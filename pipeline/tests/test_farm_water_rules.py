@@ -98,10 +98,12 @@ def test_a_person_or_an_animal_going_is_no_entry(text, expected):
 
 # ---------------------------------------------------------------- what would, will or should happen
 @pytest.mark.parametrize("text,expected", [
-    ("During a rain event, it would flow into Lake Example.", ("not stated", None)),
+    # a name after its kind is read ("Lake Example"); what would happen keeps it as a water that may have been reached,
+    # as "Manure typically runs into Bear Creek" does
+    ("During a rain event, it would flow into Lake Example.", ("not stated", "Lake Example")),
     ("Police will be sending me photos documenting unpermitted discharges into waters of the state.",
      ("not stated", None)),
-    ("Manure run-off will drain to ditch to Lake Example.", ("not stated", None)),
+    ("Manure run-off will drain to ditch to Lake Example.", ("not stated", "Lake Example")),
     ("Berm up the area where the manure would flow from the waterway to the creek.", ("not stated", None)),
     ("Manure typically runs into Bear Creek.", ("not stated", "Bear Creek")),
     ("We will issue an NOV because manure entered Bear Creek.", ("yes", "Bear Creek")),
@@ -253,7 +255,9 @@ def test_who_speaks(own, account, case):
 
 
 def test_another_agencys_finding_is_no_finding_of_this_one():
-    assert S.who_speaks(["TPWD observed dead fish and a discharge in Bear Creek."], [], ("TCEQ",))[0] is None
+    # an official's own report: the agency's record of a reported spill, never this agency's staff finding
+    assert S.who_speaks(["TPWD observed dead fish and a discharge in Bear Creek."], [], ("TCEQ",))[0] == "official"
+    assert S.staff_finding(["TPWD observed dead fish and a discharge in Bear Creek."], ("TCEQ",)) is None
     assert S.who_speaks(["TCEQ investigators observed a discharge of manure into Bear Creek."], [], ("TCEQ",))[0] == \
         "agency"
 
@@ -375,7 +379,10 @@ def test_before_entering_needs_the_waste_moving_before_it():
 
 @pytest.mark.parametrize("text,expected", [
     ("The order states: The discharge of wastewater to surface waters from cropland is prohibited.", ("not stated", None)),
+    # a named drain is a water (the drain's course names no water reached); an unnamed drain is a conduit
     ("Settlement for corral runoff entering Example Drain, which flows to Example Creek and then into the Example River.",
+     ("yes", "Example Drain")),
+    ("Settlement for corral runoff entering the drain, which flows to Example Creek and then into the Example River.",
      ("not stated", None)),
     ("NOV issued for an unpermitted manure wastewater discharge from the dairy into Example Creek.",
      ("yes", "Example Creek")),
@@ -383,3 +390,433 @@ def test_before_entering_needs_the_waste_moving_before_it():
 ])
 def test_a_rules_words_and_a_drains_course_are_no_release(text, expected):
     assert answer(text) == expected
+
+
+# ---------------------------------------------------------------- who speaks: the gaps met on real rows
+@pytest.mark.parametrize("texts,case,words", [
+    # a verb of finding whose subject is a private person, a caller or a third person is that person's account
+    (["Mr. Example observed a blue hose running from the dairy farm to the creek."], "other", "Mr. Example observed"),
+    (["The caller I spoke with observed manure flowing into Bear Creek."], "other", "The caller I spoke with observed"),
+    (["DEQ staff reported that the caller observed manure flowing into Bear Creek."], "other", "the caller observed"),
+    (["Manure was observed flowing into Bear Creek by Mr. Example."], "other",
+     "observed flowing into Bear Creek by Mr. Example"),
+    # the agency's staff, by its words, its initials or a named member, saw it
+    (["DEQ staff observed manure flowing into Bear Creek."], "agency", None),
+    (["Ms. Example of DEQ observed manure flowing into Bear Creek."], "agency", None),
+    (["Pat Example with the MoDNR observed manure flowing into Bear Creek."], "agency", None),
+    (["Dr. Example, the DEQ inspector, observed manure flowing into Bear Creek."], "agency", None),
+    (["The DEQ inspector observed manure flowing into Bear Creek."], "agency", None),
+    (["I observed manure flowing into Bear Creek."], "agency", None),
+    # a finding in a caller's photographs is the caller's; a person who only reports decides nothing
+    (["I observed manure flowing into Bear Creek in the photos the caller sent."], None, None),
+    (["Mr. Example reported cow waste in the creek."], None, None),
+    # an owner of a neighbouring place is no party, and is a third party
+    (["The caller, a neighboring property owner, reported manure running into the creek."], "other",
+     "neighboring property owner"),
+    (["The owner reported manure running into the creek."], "party", "The owner reported"),
+    (["The property owner called to report manure running into the creek."], "party", "owner called"),
+    # a pond's owner is a third person
+    (["The pond owner reported manure in the pond."], "other", "pond owner"),
+    # the farm's own people and a named operation report as the party
+    (["Pat Example is an employee of the pig farm and was instructed to make an OERS report."], "party",
+     "employee of the pig farm and was instructed to make an OERS report"),
+    (["Example Dairy reported manure entering Bear Creek. Neighbors complained of the smell."], "party",
+     "Example Dairy reported"),
+    (["Pat Example is a neighbor of the pig farm and was instructed to make an OERS report."], "other", "neighbor"),
+    # the party's report told by another, or after a third person in its sentence, is that person's account
+    (["The neighbor stated that the operator called to report a spill of manure into Bear Creek."], "other", "neighbor"),
+    (["The operator reported a release of manure into Bear Creek, the neighbor said."], "other", "neighbor"),
+    (["A citizen said that an employee of the dairy called to report manure in Bear Creek."], "other", "citizen"),
+    # a neighbour named only as the owner of the place the waste went to is no person speaking
+    (["The operator called to report manure ran into Bear Creek near the neighbor's house."], "party",
+     "The operator called"),
+    (["The farm's water drains off on to the neighbor's property."], None, None),
+    (["Manure ran on to the complainant's property."], "other", "complainant"),
+    (["Manure from the neighbor's farm runs into the ditch."], "other", "neighbor"),
+    # "complains" is a third party's word; a third-party word the text denies is none
+    (["The caller complains about manure on the road."], "other", "complains"),
+    (["Caller reported manure entering Bear Creek. No complaints were received."], None, None),
+    (["There have not been any complaints from the nearby residents."], None, None),
+    (["There were no complaints, but a neighbor called."], "other", "neighbor"),
+    # an official who reports, finds or visits: the agency's record of a reported spill
+    # an official whose report rests on a motorist's call in the row passes that call on
+    (["ODOT reported manure spilled into Bear Creek. A motorist called it in."], "other", "motorist"),
+    (["ODOT reported manure spilled into Bear Creek."], "official", "ODOT reported"),
+    (["A citizen called. ODA staff observed manure flowing into Bear Creek."], "official", "ODA staff observed"),
+    (["A citizen reported manure on the street. Sam Example of BES was checking the site out."], "official",
+     "Sam Example of BES was checking"),
+    (["The deputy found manure flowing into the ditch."], "official", "deputy found"),
+    # never an official who tells another's account, denies, or is still on the way
+    (["The sheriff reported that a citizen saw manure in Bear Creek."], "other", "citizen"),
+    (["The deputy found no manure in the ditch. A neighbor called."], "other", "neighbor"),
+    (["ODOT incident response is en route. A motorist called about manure on the road."], "other", "motorist"),
+    (["THE NRC REPORTED MANURE IN THE DITCH."], None, None),
+])
+def test_who_speaks_reads_the_speaker_of_each_part(texts, case, words):
+    got = S.who_speaks([], texts, ("DEQ",))
+    assert got[0] == case, texts
+    if words:
+        assert got[1] == words
+
+
+def test_a_non_staff_finding_relays_its_account():
+    text = "Mr. Example observed manure flowing into Bear Creek."
+    assert S.water_reached([], [text])["answer"] == "yes"
+    assert S.water_reached_own([], [text])["answer"] == "not stated"
+    assert S.staff_finding([text], ("DEQ",)) is None
+    # the finding carries to a bare verb of finding after it, and stops at the agency's own subject
+    parts = S.relayed_parts("The caller I spoke with observed manure in the ditch and noted manure entering Bear Creek. "
+                            "DEQ staff observed manure entering Mill Creek.")
+    assert [r for _, r in parts] == [True, True, False]
+    # the agency's own named staff relay nothing; a person who reports is no finder (his report relays by its verb)
+    assert not S.relays("Ms. Example of DEQ observed manure flowing into Bear Creek")
+    assert S.non_staff_finding("Mr. Example reported cow waste in the creek") is None
+
+
+def test_the_shared_place_and_denial_rules_of_third_party():
+    assert S.third_party("The farm's water drains off on to the neighbor's property.") is None
+    assert S.third_party("Manure ran past a resident's home into the ditch.") is None
+    assert S.third_party("No complaints were received.") is None
+    assert S.third_party("The neighbor reported that manure water drains on to her property.") == "neighbor"
+    assert S.third_party("A witness's photos show manure in the ditch.") == "witness"
+
+
+# ---------------------------------------------------------------- the clause rules: the gaps met on real rows
+@pytest.mark.parametrize("text,expected", [
+    # an either-or that does not say a water was reached (an order's words, California 235540); two waters do
+    ("CAO issued pursuant to Section 13304 of the California Water Code to clean up and abate, forthwith, the discharge "
+     "of manure wastewater to surface waters or property not under your control.", ("not stated", None)),
+    ("Manure flowed into the creek or onto the field.", ("not stated", None)),
+    ("Manure flowed into Bear Creek or Mud Creek.", ("yes", "Bear Creek")),
+    ("Discharge of manure wastewater to surface waters.", ("yes", None)),
+    # noun forms of a release: runoff, spillage, an overflow
+    ("Production area runoff to Example Creek.", ("yes", "Example Creek")),
+    ("Land application runoff to Example Creek and Example River.", ("yes", "Example Creek; Example River")),
+    ("Improper land application of manure resulted in runoff to waterbody.", ("yes", None)),
+    ("Failure to meet freeboard and spillage of waste to wetland.", ("yes", None)),
+    ("Overflow of the front runoff pond into Example Drain.", ("yes", "Example Drain")),
+    ("Clean runoff to Example Creek is diverted around the lot.", ("not stated", None)),
+    ("The runoff into the creek was stopped by a berm.", ("not stated", None)),
+    ("The overflow pipe to Example Creek was capped.", ("not stated", None)),
+    ("The overflow event carried a large amount of duckweed into the creek.", ("not stated", None)),
+    ("A rain event caused manure to runoff the feedlot into Example Creek.", ("yes", "Example Creek")),
+    # a name that goes on to a kind in another case is the whole name
+    ("Runoff of manure to ditch to South Fork Example RIver", ("yes", "South Fork Example RIver")),
+    ("The runoff goes into my pond, Example Creek that flows into the Example River.", ("yes", "Example Creek")),
+    # a bayou, a canal, receiving waters, waters of the United States, a named drain are waters
+    ("Discharge of dairy waste into Example Bayou.", ("yes", "Example Bayou")),
+    ("Leaky valve discharging wastewater into MID canal.", ("yes", None)),
+    ("Wastewater discharged to adjacent freshwater canal.", ("yes", None)),
+    ("Discharge of manure to receiving waters as a result of land application.", ("yes", None)),
+    ("Discharge of pollutants to a water of the United States without a permit.", ("yes", None)),
+    ("Discharge of pollutants to a water of the State in violation of a Basin Plan prohibition.", ("yes", None)),
+    ("Discharge of manure to South Example Drain.", ("yes", "South Example Drain")),
+    ("Discharge of wastewater into Example Drain 5 and 5B, waters of the United States.", ("yes", "Example Drain")),
+    # never a storm drain, a tile drain, a permit's or a rule's discharge
+    ("Manure entered the storm drain.", ("not stated", None)),
+    ("Manure Entered The Storm Drain Near The Barn.", ("not stated", None)),
+    ("Manure entered the Storm Drain.", ("not stated", None)),
+    ("The discharge of wastewater to surface waters from cropland is prohibited.", ("not stated", None)),
+    ("The facility's discharge to Example Creek is permitted under NPDES.", ("not stated", None)),
+    # hedges: unsure, a conditional if, unable to observe
+    ("It is about 200 feet to the Example River, but complainant is unsure if pollution reaches the river.",
+     ("not stated", None)),
+    ("COMPLAINANT WAS UNABLE TO OBSERVE IF WASTE HAS ENTERED POND.", ("not stated", None)),
+    ("We discussed the requirements IF the lagoon is leaking to ground water or discharging to surface water.",
+     ("not stated", None)),
+    ("If manure reaches Example Creek, call the office.", ("not stated", "Example Creek")),
+    ("We observed manure entering Example Creek, if not more.", ("yes", "Example Creek")),
+    # sediment, soil or mud with no waste named before it is another material; after the waste it is its load
+    ("FLOOD IRRIGATES THE LAND AND CAUSES LARGE AMOUNTS OF SEDIMENT FROM THE FIELD TO ENTER AN UNNAMED TRIBUTARY.",
+     ("not stated", None)),
+    ("Mud washed into Example Creek.", ("not stated", None)),
+    ("Manure and mud washed into Example Creek.", ("yes", "Example Creek")),
+    ("Sediment and manure entered Example Creek.", ("yes", "Example Creek")),
+    # a conduit the waste went on into that impacts or is connected to a named water
+    ("Manure went into a roadside ditch and into a culvert that impacts the Example River.", ("yes", "Example River")),
+    ("Manure went into a roadside ditch that is connected to the Example River.", ("yes", "Example River")),
+    ("Diesel went into a roadside ditch and into a culvert that impacts the Example River.", ("not stated", None)),
+    ("The culvert impacts the Example River.", ("not stated", None)),
+    # a named water a coordination passes over is reached too
+    ("Manure flowed into Mud Creek and Bear Creek.", ("yes", "Mud Creek; Bear Creek")),
+])
+def test_the_clause_rules_on_the_gaps_met(text, expected):
+    assert answer(text) == expected, text
+
+
+# ---------------------------------------------------------------- who speaks in a complaint register's own texts
+@pytest.mark.parametrize("own,case", [
+    # a finding in the passive or with no subject in the agency's own texts is the agency's
+    (["In response to a complaint an investigation was conducted. A discharge was observed and sampled."], "agency"),
+    (["During the investigation, evidence of a discharge of feedlot wastewater from the pond was observed."], "agency"),
+    # never one denied, done by another, of a relative clause or of the past
+    (["No discharge was observed at the time of the investigation. A neighbor called."], "other"),
+    (["A discharge was observed by the neighbor."], "other"),
+    (["The investigator mentioned the ditches that run into Example Creek, where discharges were documented in the "
+      "past."], None),
+    # a staff subject after a preamble of time or place
+    (["Upon arrival in the area (17:30) the investigator observed manure had been spilled along County Road 130."],
+     "agency"),
+    (["Upon investigation of the dairy, investigators found the retention control structure to be overflowing and "
+      "entering a nearby creek."], "agency"),
+    (["During the investigation, the investigator discovered a discharge from the dairy."], "agency"),
+    # staff the agency's texts name: their finding is the agency's, even by a title and a surname
+    (["The investigator, Pat Example, contacted Environmental Investigator, Sam Sample. Mr. Sample observed wastewater "
+      "flowing into Example Creek."], "agency"),
+    (["Pat Example and Sam Sample of the TCEQ Example Region Office investigated. Mr. Example observed wastewater "
+      "flowing into Example Creek."], "agency"),
+    # a person the texts do not name as staff stays a private person
+    (["Mr. Example observed wastewater flowing into Example Creek."], "other"),
+    # in capitals, "THE" is no other agency's initials
+    (["THE INVESTIGATORS OBSERVED MANURE FLOWING INTO THE CREEK."], "agency"),
+])
+def test_the_agencys_own_texts_in_a_complaint_register(own, case):
+    assert S.who_speaks(own, [], ("TCEQ", "investigator"))[0] == case, own
+
+
+@pytest.mark.parametrize("account,case", [
+    # the party's report names a release, or is the report itself
+    (["The operator reported that the tear was to be repaired the day of the investigation."], None),
+    (["The consultant for the facility contacted the office and stated the property had been removed."], None),
+    (["The operator reported a spill of manure from the lagoon."], "party"),
+    (["Pat Example, owner/operator of Example Dairy, called the Region Office to notify the TCEQ of a discharge from an "
+      "irrigation line."], "party"),
+    # a complaint's content told with words between: the complaint's
+    (["A complaint was phoned into the Region Office regarding the pumping of dairy waste into a lake."], "other"),
+])
+def test_the_party_and_the_complaint_in_a_complaint_register(account, case):
+    assert S.who_speaks([], account, ("TCEQ",))[0] == case, account
+
+
+@pytest.mark.parametrize("text,expected", [
+    # a place named for a water is no water reached; a water is
+    ("The investigator was returning from traveling west along US Highway 377 to the Example Creek Bridge.",
+     ("not stated", None)),
+    ("Manure flowed west along the road to Example Creek.", ("yes", "Example Creek")),
+    # an animal kept from a water
+    ("The creek was fenced off to prohibit the cows from entering the creek.", ("not stated", None)),
+    # a milk barn is a place, its wash water the dairy's waste; milk is another material
+    ("The retention control structure designed to catch the wash water from the milk barn was overflowing and "
+     "entering a nearby creek.", ("yes", None)),
+    ("Milk from the tanker entered Example Creek.", ("not stated", None)),
+    # a typographic apostrophe denies as a straight one does
+    ("He didn’t see any evidence that the material made it to Example Creek.", ("not stated", None)),
+    ("Manure didn’t reach Example Creek.", ("no", None)),
+])
+def test_places_animals_and_apostrophes(text, expected):
+    assert answer(text) == expected, text
+
+
+def test_a_typographic_apostrophe_denies_a_drain_entry():
+    assert S.drain_entered([S.normalise_caps("He didn’t see any evidence that the material made it to any storm "
+                                             "drain.")]) is None
+    assert S.drain_entered([S.normalise_caps("Manure made it to the storm drain.")]) == \
+        "Manure made it to the storm drain"
+
+
+@pytest.mark.parametrize("own,case", [
+    # a line that runs is no release; what a report says is no finding
+    (["The investigator noted a line running across the road from the pond to the neighbor's field."], None),
+    (["This complaint was in regard to the end gun spraying across the fence. Also reported was tail-water run-off "
+      "from the field was noted."], "other"),
+    # a third-party word that names a place's owner leaves the staff's finding standing
+    (["Investigators arrived and observed wastewater flowing from the dairy under the county road and on to an "
+      "adjacent landowners property."], "agency"),
+])
+def test_what_a_finding_needs(own, case):
+    assert S.who_speaks(own, [], ("TCEQ", "investigator"))[0] == case, own
+
+
+# ---------------------------------------------------------------- a finding in the passive: a release beyond the farm
+@pytest.mark.parametrize("own,case", [
+    # the farm's own application, and a finding the agency's texts deny, are no finding of a release
+    (["The wastewater was noted to be flowing south and west from the point of application."], None),
+    (["The wastewater was observed flowing across the field. No discharge was observed."], None),
+    (["The wastewater was noted to be flowing south and west from the point of application. No conclusive evidence of "
+      "a discharge from LMU1 was found."], None),
+    (["The wastewater was observed flowing across the field. A complainant called."], "other"),
+    # a release beyond it: a discharge, a spill, or the waste off the property, into a ditch, onto a road
+    (["A discharge was observed and sampled."], "agency"),
+    (["Wastewater was observed flowing off the property into the bar ditch."], "agency"),
+    (["Wastewater was observed flowing onto County Road 130."], "agency"),
+    (["It was discovered that manure had been spilled from a truck leaving the property."], "agency"),
+    (["Wastewater was observed flowing into Example Creek."], "agency"),
+    # a denial of a discharge cancels a passive finding of one in the same row
+    (["A discharge was observed at the pond. No discharge was observed."], None),
+    # "no discharge was occurring" at the time denies nothing found
+    (["Evidence of a discharge was noted. No discharge was occurring at the time of the investigation."], "agency"),
+])
+def test_a_passive_finding_needs_a_release_beyond_the_farms_application(own, case):
+    assert S.who_speaks(own, [], ("TCEQ", "investigator"))[0] == case, own
+
+
+# ---------------------------------------------------------------- Michigan's county drains
+@pytest.mark.parametrize("text,expected", [
+    ("Discharge to county drain due to failed pipe system.", ("yes", None)),
+    ("Fish kill resulting from discharge of milkhouse wastewater to culvert to county drain.", ("yes", None)),
+    ("Manure entered the intercounty drain.", ("yes", None)),
+    ("Discharge to county drain due to failed pipe system. Farm cleaned up ditch and stopped any further discharge "
+     "downstream in Example Drain. Discharge was considered to a waters of the state and not authorized.",
+     ("yes", "Example Drain")),
+    ("Discharge was considered to a waters of the state and not authorized.", ("yes", None)),
+    ("After rain event, the emergency float valve failed to shut off, allowing manure to backflow into the stormwater "
+     "discharge and out the line to Example Drain.", ("yes", "Example Drain")),
+    # never a county drain's tile, a permit's words or a rule's
+    ("Manure entered the county drain tile.", ("not stated", None)),
+    ("Discharges to the county drain are not authorized under the permit.", ("not stated", None)),
+    ("The permit allowing discharge to Example Creek was renewed.", ("not stated", None)),
+    ("Manure did not reach the county drain.", ("no", None)),
+])
+def test_a_county_drain_is_a_water(text, expected):
+    assert answer(text) == expected, text
+
+
+# ---------------------------------------------------------------- an official's own report, and the constant
+@pytest.mark.parametrize("texts,case", [
+    (["A motorist called it in. ODOT reported manure spilled into Bear Creek."], "other"),
+    (["ODOT reported manure spilled into Bear Creek. A complaint was received from a citizen."], "other"),
+    (["No citizen called. ODOT reported manure spilled into Bear Creek."], "official"),
+    # an official who found, saw or visited reports what he or she saw, whoever called
+    (["A motorist called. The deputy found manure flowing into Bear Creek."], "official"),
+    (["A citizen reported manure on the street. Sam Example of BES was checking the site out."], "official"),
+])
+def test_an_official_who_passes_on_a_call_is_that_persons_account(texts, case):
+    assert S.who_speaks([], texts, ("DEQ",))[0] == case, texts
+
+
+@pytest.mark.parametrize("official,texts,case", [
+    (True, ["ODOT reported manure spilled into Bear Creek."], "official"),
+    (True, ["A citizen called. ODA staff observed manure flowing into Bear Creek."], "official"),
+    (True, ["The deputy found manure flowing into the ditch."], "official"),
+    (False, ["ODOT reported manure spilled into Bear Creek."], None),
+    (False, ["A citizen called. ODA staff observed manure flowing into Bear Creek."], "other"),
+    (False, ["The deputy found manure flowing into the ditch."], None),
+])
+def test_the_official_case_is_one_constant(monkeypatch, official, texts, case):
+    monkeypatch.setattr(S, "OFFICIAL_CASE", official)
+    assert S.who_speaks([], texts, ("DEQ",))[0] == case, texts
+
+
+# ---------------------------------------------------------------- an either-or, a conditional, runoff as a noun
+@pytest.mark.parametrize("text,expected", [
+    # two waters: a water reached
+    ("Manure flowed into the river or the creek.", ("yes", None)),
+    ("Manure flowed to Bear Creek or a tributary of Bear Creek.", ("yes", "Bear Creek")),
+    ("Manure flowed to Bear Creek or its tributaries.", ("yes", "Bear Creek")),
+    # a water and land, in either order: not stated
+    ("Manure flowed into Bear Creek or onto the field.", ("not stated", "Bear Creek")),
+    ("Manure flowed onto the field or into Bear Creek.", ("not stated", "Bear Creek")),
+    ("Discharge of manure wastewater to property not under your control or surface waters.", ("not stated", None)),
+    # a conditional "if"; never "even if", "as if" or "if not more"
+    ("Manure flowed into Bear Creek if not stopped.", ("not stated", "Bear Creek")),
+    ("Manure flowed into Bear Creek, even if the farm denies it.", ("yes", "Bear Creek")),
+    ("Manure flowed into Bear Creek as if from a pipe.", ("yes", "Bear Creek")),
+    ("We observed manure entering Bear Creek, if not more than 500 gallons.", ("yes", "Bear Creek")),
+    # "as if" is no condition, and "going to" before a verb is what is to come
+    ("Manure is piled beside the creek as if they are going to push it into the creek again.", ("not stated", None)),
+    ("Manure is going to flow into Bear Creek.", ("not stated", "Bear Creek")),
+    ("Manure was going to Bear Creek.", ("yes", "Bear Creek")),
+    ("Manure was going into Bear Creek.", ("yes", "Bear Creek")),
+    # runoff as a noun: with a waste or a production area named, never bare, storm water's or a roof's
+    ("Stormwater runoff to Bear Creek from the roof.", ("not stated", None)),
+    ("Runoff to Bear Creek.", ("not stated", None)),
+    ("Roof runoff to Bear Creek from the feedlot barns.", ("not stated", None)),
+    ("Feedlot runoff to Bear Creek.", ("yes", "Bear Creek")),
+    ("Manure runoff to Bear Creek.", ("yes", "Bear Creek")),
+    ("Stormwater runoff to Bear Creek from the feedlot.", ("yes", "Bear Creek")),
+    # what a place has as a rule is no record of what it did
+    ("The lot has runoff to Bear Creek during storms.", ("not stated", "Bear Creek")),
+])
+def test_either_or_if_and_runoff(text, expected):
+    assert answer(text) == expected, text
+
+
+# ---------------------------------------------------------------- owners and operators of another place
+@pytest.mark.parametrize("texts,case,words", [
+    (["Property owner called about manure runoff from the farm next door into her pond."], "other", "owner called"),
+    (["The owner called to report manure from the dairy across the road entering Bear Creek."], "other",
+     "The owner called"),
+    (["The owner reported manure from the neighboring hog farm entering Bear Creek."], "other", "The owner reported"),
+    # a plant's operator is no party (and no third-party word: such a call is often what sent the agency's staff out)
+    (["The treatment plant operator called to report manure in the creek."], None, None),
+    (["The homeowner reported that manure flowed into Bear Creek."], "other", "homeowner"),
+    (["The house owner reported that manure flowed into Bear Creek."], "other", "house owner"),
+    (["The owner of the adjacent farm reported manure flowed into Bear Creek."], "other", "owner of the adjacent farm"),
+    # the owner of the neighbouring dairy who reports its own lagoon's overflow is no third person
+    (["The owner of the neighboring dairy called to report its lagoon overflowed into Bear Creek."], None, None),
+    # the operation's own owner or operator, its own lagoon or dairy the source, is the party
+    (["The owner called to report manure from the lagoon entering Bear Creek."], "party", "The owner called"),
+    (["The operator called to report a spill from the dairy."], "party", "The operator called"),
+])
+def test_an_owner_of_another_place_is_no_party(texts, case, words):
+    assert S.who_speaks([], texts, ("DEQ",)) == (case, words), texts
+    assert case == "party" or S.party_report(texts) is None
+
+
+# ---------------------------------------------------------------- staff and the party named in the row
+@pytest.mark.parametrize("texts,case", [
+    (["Jim Example, TCEQ investigator, arrived. Mr. Example observed wastewater discharging into Bear Creek."], "agency"),
+    (["The complaint was investigated by Jim Example, a TCEQ Example Region water quality investigator. Mr. Example "
+      "observed wastewater discharging into Bear Creek."], "agency"),
+    # a person the row does not name stays a private person; the party the row names finds as the party
+    (["Mr. Example observed wastewater discharging into Bear Creek."], "other"),
+    (["The dairy is owned and operated by Mr. Jakob 'Jack' Example. Mr. Example observed wastewater discharging into "
+      "Bear Creek."], "party"),
+    (["Pat Example, the owner, met the investigator. Mr. Example observed wastewater discharging into Bear Creek."],
+     "party"),
+    (["Pat Example, the neighboring property owner, met the investigator. Mr. Example observed wastewater discharging "
+      "into Bear Creek."], "other"),
+])
+def test_staff_and_the_party_named_in_the_row(texts, case):
+    assert S.who_speaks([], texts, ("TCEQ", "investigator"))[0] == case, texts
+
+
+def test_united_states_is_no_verb_of_speech():
+    text = ("Discharge of pollutants to a water of the United States without a National Pollutant Discharge Elimination "
+            "Permit.")
+    assert not S.relays(text)
+    assert S.water_reached_own([], [text])["answer"] == "yes"
+    assert S.relays("The neighbor states that manure entered Bear Creek.")
+
+
+# ---------------------------------------------------------------- names, drains, mud from a lot
+@pytest.mark.parametrize("text,expected", [
+    # a name after its kind
+    ("Manure was discharged into Bayou Example.", ("yes", "Bayou Example")),
+    ("Manure flowed into Lake Example near the farm.", ("yes", "Lake Example")),
+    ("Manure flowed into Lake Example Creek.", ("yes", "Lake Example Creek")),
+    # a name spelt one letter apart from one already taken is left out; a short one is a name of its own
+    ("Manure entered Example Creek. Manure ran into Exammple Creek.", ("yes", "Example Creek")),
+    ("Manure entered Bear Creek. Manure ran into Beer Creek.", ("yes", "Bear Creek; Beer Creek")),
+    # a named drain's tile, line or pipe is a conduit; a generic word is no name
+    ("Manure was discharged to the Example Drain tile.", ("not stated", None)),
+    ("Wastewater was discharged to the Ag Drain.", ("not stated", None)),
+    ("Wastewater was discharged to the Example Drain.", ("yes", "Example Drain")),
+    # mud or silt a barnyard, a feedlot, a lot or a pen sends is the waste's load; other sediment is not
+    ("Mud from the barnyard ran into Bear Creek.", ("yes", "Bear Creek")),
+    ("Silt entered Bear Creek from the feedlot.", ("yes", "Bear Creek")),
+    ("Feedlot mud washed into Bear Creek.", ("yes", "Bear Creek")),
+    ("Sediment from the construction pad entered Bear Creek.", ("not stated", None)),
+    ("Sediment from the corral entered Bear Creek.", ("not stated", None)),
+    ("Mud from the field washed into Bear Creek.", ("not stated", None)),
+])
+def test_names_drains_and_mud_from_a_lot(text, expected):
+    assert answer(text) == expected, text
+
+
+def test_a_name_spelt_one_letter_apart():
+    assert S.near_same_name("DANUSER CREEK", "DANEUSER CREEK")
+    assert not S.near_same_name("Bear Creek", "Beer Creek")
+    assert not S.near_same_name("Example Creek", "Example River")
+    assert S.distinct_names(["Example Creek", "Exammple Creek", "Example River"]) == ["Example Creek", "Example River"]
+
+
+def test_a_non_staff_finder_carries_to_the_next_pronoun():
+    text = "Mr. Example observed manure in the ditch. He noted manure entering Example Creek."
+    assert [r for _, r in S.relayed_parts(text)] == [True, True]
+    assert S.water_reached_own([], [text])["answer"] == "not stated"
+    assert S.who_speaks([text], [], ("DEQ",))[0] == "other"
+    # the agency's own staff carry nothing
+    staff = "DEQ staff observed manure in the ditch. He noted manure entering Example Creek."
+    assert [r for _, r in S.relayed_parts(staff)] == [False, False]
+    assert S.who_speaks([staff], [], ("DEQ",))[0] == "agency"

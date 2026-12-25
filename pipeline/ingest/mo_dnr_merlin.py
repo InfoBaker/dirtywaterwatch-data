@@ -909,28 +909,22 @@ def _sentences_of(texts: list[str]) -> list[str]:
     return [c for t in texts for c in S.clauses(t or "") if c.strip()]
 
 
-def _denied(before: str) -> bool:
-    """Whether a negation earlier in the part reaches the word: none of a comma, semicolon or "but" stands between
-    ("Caller did not see the spill himself, a man down the road told him ..." keeps "down the road")."""
-    m = None
-    for m in NEGATED.finditer(before):
-        pass
-    return bool(m) and not re.search(r"[,;]|\bbut\b", before[m.end():], re.I)
-
-
 def _undenied(sentence: str, rx: re.Pattern) -> str | None:
-    """The first match of rx in the sentence that no negation earlier in its own part denies ("There have not been any
-    complaints from the nearby residents" denies both words; "There have been no complaints but the neighbor says
-    ..." keeps "neighbor")."""
+    """The first match of rx in the sentence that no negation earlier in its own part denies ("no neighboring farms
+    ..." denies the place; the shared third_party reads the third-party words so)."""
+    # a comma, a semicolon or "but" ends a negation's reach ("Caller did not see the spill himself, a man down the
+    # road told him ..." keeps "down the road")
     for p in S.parts(sentence) or [sentence]:
         for m in rx.finditer(p):
-            if not _denied(p[:m.start()]):
+            if not S._negated_before(p[:m.start()]):
                 return m.group(0)
     return None
 
 
 def _third(sentence: str) -> str | None:
-    return _undenied(sentence, S.OTHER_ACCOUNT) or _undenied(sentence, OTHER_PLACE)
+    """A third party in the sentence: the shared third_party (a third-party word that is a person speaking, not denied
+    and not only a place's owner), or a third party's place or standing (OTHER_PLACE) no negation denies."""
+    return S.third_party(sentence) or _undenied(sentence, OTHER_PLACE)
 
 
 def _official(sentence: str, who: str, verbs: str) -> str:
@@ -957,10 +951,13 @@ def _official(sentence: str, who: str, verbs: str) -> str:
 
 
 def _party_report(sentence: str, party: str | None) -> bool:
-    m = S.PARTY_REPORT.search(sentence)
-    if not m or S.RELAYED.search(sentence) or _third(sentence):
+    """The party's own report by the shared party_report (never an owner of another's place, nor a report another
+    person tells), in a sentence with no third party (_third); an "owner", "operator", "manager", "facility" or
+    "company" only where the sentence names the record's responsible party."""
+    said = S.party_report([sentence])
+    if not said or _third(sentence):
         return False
-    if LOOSE_PARTY.search(m.group(0)):
+    if LOOSE_PARTY.search(said):
         names = [w for w in re.findall(r"[A-Za-z]{4,}", party or "") if w.lower() not in
                  {"farm", "farms", "llc", "inc", "unknown", "organization", "none"}]
         return bool(names) and any(re.search(rf"\b{re.escape(w)}\b", sentence, re.I) for w in names)
