@@ -697,6 +697,7 @@ def test_the_repository_declares_the_proven_ties():
                                          {"name": "generic incident"}),
         "tx-tceq-spills-farm": (["raw.rows.rn"], "tceq_rn", "regulated entity number", [],
                                 {"reg_ent_name": "generic incident"}),
+        "us-epa-icis-farm-sev": (["raw.npdes_id"], "npdes_permit", "permit number", [], {}),
     }
 
 

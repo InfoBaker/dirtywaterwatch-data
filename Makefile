@@ -318,6 +318,13 @@
 #                  Massachusetts beyond Springfield, Holyoke and Chicopee: each combined sewer outfall's monthly figures
 #                  from EPA's state DMR ZIP per fiscal year, month precision, through in_echo_cso_monthly; HEAD each
 #                  run, download when changed, a cache in data/build; `--backfill` once lifts the download budget)
+#                  EPA's farm permits: us_epa_icis_farm_sev (the single-event violations of EPA's ICIS-NPDES national
+#                  download at the farm permit set of operations/farm_permits.py that the recording agency entered under
+#                  a discharge code: farm waste releases, one record per permit and day since 2000; the archive's
+#                  directory once in 5.5 hours, the members when the archive changes, weekly, about 12 range requests
+#                  and 200 MB; event us-epa-icis-farm-sev; state data/build/us-epa-icis-farm-sev-state.json), with
+#                  us_epa_icis_farm_sev_link in INGEST_SNAPSHOTS after the feeds (a record at a permit and day that
+#                  EGLE's mi_egle_nsite_cafo_compliance holds is tied to EGLE's record; no network reads)
 #                  Louisiana: la_baton_rouge_quarterly (Baton Rouge's consent-decree quarterly reports, Part D collection-
 #                  system tables read with pypdf; a report used only when its rows match its own summary; each report once)
 #                  Nevada: nv_state_parks_hab (the state parks' HAB Advisory page: Watch, Warning and Danger bloom
@@ -443,13 +450,17 @@ export FEED_CAP_ingest_mi_egle_nsite_cafo_compliance ?= 1560
 # (fed_nrc_farm_waste.RUN_LIMIT_S, less two minutes kept for the last workbook) while it reads the years from 2000 in
 # its first run; its cap is that limit with room for the last workbook's read, so it ends on its own and writes its file
 export FEED_CAP_ingest_fed_nrc_farm_waste ?= 1680
+# EPA's farm violation reader reads about 200 MB of EPA's archive in about 12 ranges when the archive changes (37 s
+# on 2026-12-25) and starts no range after 25 minutes (us_epa_icis_farm_sev.RUN_LIMIT_S); its cap is that
+# limit with room for the last range, so a slow host ends the reader on its own limit and it writes its file
+export FEED_CAP_ingest_us_epa_icis_farm_sev ?= 1680
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0
 FIXTURE_FLAG = $(if $(filter 1 yes true,$(FIXTURES)),--fixtures,) $(if $(filter 1 yes true,$(NHDES)),--include-nhdes,)
 INGEST_SKIP ?= outfalls waters_extra waters_from_nhd   # waters_from_nhd runs as waters-nhd (INGEST_EXTRA), with a budget
 INGEST_PRE = nj_outfalls             # registries the feeds join (not feeds), run before them
-INGEST_SNAPSHOTS = ca_caloes ca_esmr_link nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link pa_dcnr_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations pa_dep_link fed_nrc_link ca_sewage_link   # snapshots read by build/ and links across feeds (not feeds), run after them
+INGEST_SNAPSHOTS = ca_caloes ca_esmr_link nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link pa_dcnr_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations pa_dep_link fed_nrc_link ca_sewage_link us_epa_icis_farm_sev_link   # snapshots read by build/ and links across feeds (not feeds), run after them
 # PA ECHO checks its archive validators hourly, then links after PWD, ALCOSAN and Erie have refreshed.
 INGEST_EXTRA = waters-nhd conditions rainfall   # not feeds (no events file), run after them
 # the NHD receiving-water build in the hourly run: new targets from this hour's reports, within a time budget (it stops
