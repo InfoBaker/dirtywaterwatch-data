@@ -119,10 +119,16 @@ FARM_MASTERS = frozenset({"MIG010000", "MIG019000", "MIG440000", "GAG810000", "C
 # and PAG053564 (SCHMIDT BAKING COMPANY); NE0122955 (GOLDEN GABLES CONOCO); TX0126845 (ESPERANZA WATER SERVICE WTP);
 # laboratory animal breeders VA0088382 (ENVIGO GLOBAL SERVICES INC) and NY0268992 (TACONIC BIOSCIENCES INC);
 # HI0020656 (CAMPBELL INDUSTRIAL PARK, HAWAIIAN MILLING CO); TX0130176 (TUSCANY LAKES); riding clubs KY0076139
-# (NORTHERN KENTUCKY SADDLE CLUB) and NM0025453 (THE SHERIFF'S POSSE, INC). Livestock markets stay: they hold animals.
+# (NORTHERN KENTUCKY SADDLE CLUB) and NM0025453 (THE SHERIFF'S POSSE, INC); a dairy co-operative's plant on a town
+# street, WI0062308 (FOREMOST FARMS USA COOP LANCASTER, 932 N MADISON ST, LANCASTER; SIC 0291 its one code); a
+# creamery, PA0267139 (LAPP VALLEY CREAMERY, held by OLD RD REALTY LLC); a racetrack's training center, LAU004016
+# (EVANGELINE TRAINING CENTER (FORMERLY EVANGELINE DOWNS), an unpermitted facility record). Livestock markets stay:
+# they hold animals. The table reaches only permits in by a livestock code (rule 3): a permit EPA's file marks with the
+# CAFO component, or a coverage under a general permit for feeding operations, is the agency's own record of a feeding
+# operation (racetracks' stables among them: 40 CFR 122.23(b)(4) counts horses), and stays.
 NOT_FARMS = frozenset({"NE0052361", "NM0021385", "NM0021580", "IL0063487", "OH0142221", "WA0031496", "PAG053507",
                        "PAG053519", "PAG053523", "PAG053564", "NE0122955", "TX0126845", "VA0088382", "NY0268992",
-                       "HI0020656", "TX0130176", "KY0076139", "NM0025453"})
+                       "HI0020656", "TX0130176", "KY0076139", "NM0025453", "WI0062308", "PA0267139", "LAU004016"})
 # a master's name that names animals or their operations ("Swine NPDES", "Wet Poultry NPDES", "ECL CAFO")
 ANIMAL_WORDS = re.compile(r"\bCAFOs?\b|animal|feedlot|feeding|livestock|swine|cattle|poultry|dairy|milk\s+cow",
                           re.IGNORECASE)

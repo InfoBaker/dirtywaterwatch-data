@@ -1521,7 +1521,7 @@ def test_the_lowest_saved_read_versions_that_may_be_exported():
     # York's, whose page shows the state's own list), so a saved read of version 3 or 4 may still be exported
     # Version 5 read the farm permit set and version 6 its unpermitted facility records too, each marked (its link id),
     # so a saved read of version 3, 4 or 5 holds none of them and may still be exported
-    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 6
+    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 7
     # Idaho's feedlot reader of version 1 kept the layer's address column as each feedlot's address
     assert FL.VERSION == OPS.MIN_SAVED_VERSION[FL.SOURCE_ID] == 2
     from operations import id_isda_dairies as DL, ut_ugrc_updes_cafo as UT
