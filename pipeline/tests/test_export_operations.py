@@ -1373,7 +1373,8 @@ def test_the_repository_rows_decide_each_states_sources():
         assert not (own and national) or all(OPS.beside_epa(yaml.safe_load(
             (ROOT / "data" / "sources" / f"{s}.yaml").read_text())) for s in own), st
         assert national == ([EPA_ID] if st in named else [])
-    for st, own in (("GA", ["ga-epd-gag930000"]), ("NV", ["nv-ndep-bwpc-cafo"]), ("CT", ["ct-doag-milk-producers"]),
+    for st, own in (("GA", ["ga-epd-gag930000", "ga-epd-geos-cafo"]), ("NV", ["nv-ndep-bwpc-cafo"]),
+                    ("CT", ["ct-doag-milk-producers"]),
                     ("ID", ["id-isda-dairies", "id-isda-feedlots"]), ("UT", ["ut-ugrc-updes-cafo"]),
                     ("AL", ["us-epa-frs-al-cafo"])):
         assert (OPS.own_sources_of(st, sources_of, rows), OPS.national_sources_of(st, sources_of, rows)) == (
