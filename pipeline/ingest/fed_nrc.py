@@ -24,6 +24,7 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -755,9 +756,13 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
                 if modified:
                     modified = parsedate_to_datetime(modified).astimezone(UTC).isoformat()
                 records, selected = apply_rows(records,joined,year,at,modified)
-                if not args.from_dir: save_raw(SOURCE_ID,content,f'{year}.xlsx')
+                kept=save_raw(SOURCE_ID,content,f'{year}.xlsx') if not args.from_dir else None
                 cache.update(complete=True, incident_rows=len(joined),selected_rows=selected,
                              etag=response_headers.get('ETag'),last_modified=response_headers.get('Last-Modified'))
+                # The saved copy of this answer, beside its validator: the farm waste reader of the same workbooks
+                # reads a copy only when it is the one recorded here (fed_nrc_farm_waste.sewage_copy).
+                for k in ('raw_file','bytes','sha256'): cache.pop(k,None)
+                if kept: cache.update(raw_file=kept.name,bytes=len(content),sha256=hashlib.sha256(content).hexdigest())
             for k in ('retry_after','error','transport_failures'): cache.pop(k,None)
             cache['checked_at']=at; read.append(year)
             # Checkpoint records before validators so a process cap cannot skip

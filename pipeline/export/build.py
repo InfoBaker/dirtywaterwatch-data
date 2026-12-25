@@ -177,10 +177,11 @@ def linked_notices_cell(v):
     return out or None
 
 
-# the farm block's keys events.json keeps (slim_event): what a report row prints, the kind (complaint mark), the water
-# answer, the material and the quantity as the source wrote them, the fish kill, and the facility named where the record
-# names no discharger; the event's own file has the whole block
-SLIM_FARM = ("record_kind", "water_reached", "material_as_written", "quantity_as_written", "fish_kill",
+# the farm block's keys events.json keeps (slim_event): what a report row prints, the kind (complaint mark) and a
+# complaint's kind of report (a caller's report is printed in its own words in rows, feeds and the events index), the
+# water answer, the material and the quantity as the source wrote them, the fish kill, and the facility named where the
+# record names no discharger; the event's own file has the whole block
+SLIM_FARM = ("record_kind", "report_kind", "water_reached", "material_as_written", "quantity_as_written", "fish_kill",
              "facility_as_written")
 SLIM_KEEP = {"event_id", "source_id", "event_type", "status", "water_slugs", "started_at", "ended_at", "sampled_at", "fixture", "file"}
 
