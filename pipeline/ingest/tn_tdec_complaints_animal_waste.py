@@ -10,7 +10,7 @@ Source (registry tn-tdec-complaints-animal-waste; public, no sign-in)
   Site, EFO (the field office), County, Permit No, Concerning (a coded subject: 37 values, one of them "Ag / Animal
   Waste"), Status (coded), Received, Investigated, Completed (dates, DD-MON-YYYY). No narrative, no water, no point,
   no quantity and no time of day. Each complaint has a public page (page 34251, "Complaint Details") that the record
-  links to; the reader does not read it.
+  links to and that the reader reads once (Complaint pages, below).
 
 The whole history and the window (measured 2026-12-23)
   The report's default view filters "Received is in the last 3 months", and the report gives at most 10,000 rows
@@ -69,6 +69,71 @@ Failed reads (the saved complaints stay; state.last_failure; the events file ok 
   empty keeps the saved value (raw.kept_from_an_earlier_read). A first read that fails writes no records; a later
   failed read writes the saved complaints with the feed's health false.
 
+Complaint pages (page 34251, DETAIL_URL: it opens with no session; refresh.yml probe run 51827770233, 2026-12-25)
+  The page shows a complaint's items (ITEMS, in the page's order): the DWR program area, the dates received,
+  assigned, investigated, completed and referred, how the complaint came in, the concern (and its "Other" text), when
+  the record was last updated, the status, the responsible party (and its number), where it was referred, the photos
+  item and the comments (the complaint's description and the division's write-up, typed by the division's staff).
+  The values are read by item name with the probe's parser (tn_tdec_page_probe.read_page, its fields: the item's
+  _DISPLAY element, the element whose id is its name, the value of an input of that name, or the option marked
+  selected in a select list of that name; line breaks kept). A page is read only when every REQUIRED item has a value
+  there (an empty one where the item's own element is empty); an element of the item's name inside its label, or a
+  select list with no option marked selected, gives none.
+  - Which pages: each saved complaint's page once, newest received first; again only when the list's Status differs
+    from the Status the list gave when the page was read (page.status_at_read). A run reads them after the list read,
+    or alone in the runs between daily list reads, until none is due, so the whole history is read in the first run
+    or two: one request a second (PAUSE_S), each answer held to MAX_DETAIL_BYTES while it is received, at most
+    PAGES_PER_RUN pages, PAGE_BYTES_RUN bytes of pages and PAGES_WALL_S seconds of the run (22 minutes; an answer
+    that ends after it is not kept). Each request waits at most PAGE_TIMEOUT (10 s to connect, 15 s between two parts
+    of the answer) whatever is left of the run: through the transport's four tiers a page that stalls everywhere takes
+    about 100 s, and about 200 s when every proxy also fails to connect, inside the PAGES_MARGIN_S (3 minutes) before
+    the run limit and the cap's minute after it. The state is saved every SAVE_EVERY_S while pages are read, so a run
+    stopped at the feed's cap keeps every page it read.
+  - The route: the transport's, as for the list (the host's exit and cookies kept for the feed's later requests). The
+    pages are for the data-centre and ISP tiers (or a direct read): their bytes come from the run's proxy budget
+    (WEBSHARE_MAX_BYTES), of which a run's pages take at most PAGE_BYTES_RUN. The residential tier's caps (6 MB a
+    run, 20 MB a day) are left to TDEC's Events Report, read through that tier once a day (about 2.2 MB): when the
+    list read or a page went through the residential tier (take_route), no further page is asked for PAGES_WAIT_H
+    hours (state.pages_wait_until, state.pages_wait_reason "residential"), so that tier carries at most one page a
+    day (about 55 KB as the transport counts it). Cost (pages of about 43 KB on the runner, 2026-12-25): the
+    history's 768 pages about 33 MB through the ISP tier, in about 26 to 38 minutes at a page every 2 to 3 seconds
+    (two runs); then the pages of new complaints and of status changes, a few a week.
+  - A page that fails keeps the saved complaint and its saved page as they were, is counted by kind in meta.pages
+    and is tried again after RETRY_H hours (after MAX_PAGE_FAILURES failures, SLOW_RETRY_H): an answer the
+    transport or the probe's verdict calls a challenge (a bot check, an empty 202, or a refusal after the transport
+    noted a bot check on any tier in the run), or a sign-in page (a password field, the application's sign-in
+    address), each of which ends the run's pages at once with no other route tried; a refusal (any status but 200)
+    or a failed request; another page of the application or another complaint's page ("elsewhere"); a page cut short
+    before </html> ("short"); a page that does not name itself Complaint Details or gives no value for one of the
+    REQUIRED items ("re-laid out", the missing items counted by name in meta.pages.items_missing); an answer over its
+    bound ("too large") or not text. STOP_AFTER failed pages in a row end the run's pages.
+  - The wait (WAIT_REASONS): after a challenge, a sign-in page, STOP_AFTER failed pages in a row or a run whose pages
+    end on a refusal (a list read that meets a bot check too), no page is asked for PAGES_WAIT_H hours
+    (state.pages_wait_until and pages_wait_reason; meta.pages.wait_until, wait_reason, and wait for the run's own).
+    The host is the one TDEC's sewage Events Report is read from, and the transport bars a host that answered a bot
+    check, and remembers one every tier refused, for the rest of the run: a page asked every hour against a challenge
+    or a refusal would leave the Events Report unread every hour.
+  - Saved (state complaints.<ID>.page): the day and time read, the list's status then, and every item's value as the
+    page shows it. In each record's raw.page, with the page's address and the day it was read, as TDEC wrote them.
+  - The kind and the water (page_reading): no run computes them, and no record, meta or state field holds them; every
+    record stays a complaint with water "not stated", and raw.page holds the page's words as TDEC wrote them.
+    page_reading is a pure function of a saved page's fields and the complaint's field office (fields_of_page gives
+    the fields from a published record's raw.page), by the shared functions of ia_dnr_focomp_spills, for a reading of
+    the saved pages that is checked by hand before any record's kind or water changes. who_speaks(own, account,
+    agency): the account is the comments; own is TDEC's own words: the page's Status and Referred To, and the
+    comments' sentences TDEC's staff write in the first person. The page is TDEC's record and its comments are
+    entered by TDEC's staff (complaint 28282's page: "We found that over the weekend a waste lagoon had overflowed"),
+    so a sentence with a part of the division's own (the shared relayed_parts on the whole comments, a relayed passage
+    left out) that opens on "I" or "we" (the shared OWN_SUBJECT, a preamble of time or place allowed; FIRST_PERSON
+    keeps its first-person words) is TDEC's. The agency's names (AGENCY): TDEC, DWR, the Division, the field office
+    and each of TDEC's eight field offices by the name the list's EFO column gives it (EFOS: "Columbia EFO",
+    "Johnson City Environmental Field Office"), whichever office the complaint is filed under. The case "agency"
+    (TDEC's staff saw or found the release), "party" (the responsible party's own report) and "official" (an
+    official's own report) are an agency record; "other" (another person's account) and a page that does not say are
+    a complaint. The water: water_reached_own on TDEC's own words (own, and the comments' sentences in which the
+    shared staff_finding finds); a water's name only for an agency record, and a complaint's "yes" is "not stated"
+    (its words kept as hedged_words). A notice of violation in the status alone states no release.
+
 Records (one per complaint ID; event id tn-tdec-complaints-animal-waste:<ID>; event_type farm_release, status
 "unknown", no start, no end, no point, no water, no quantity)
   - record_kind "complaint" for every row: TDEC's complaint list, listed and never coloured or traced.
@@ -88,12 +153,15 @@ Records (one per complaint ID; event id tn-tdec-complaints-animal-waste:<ID>; ev
     that names a place (ANIMAL_PLACE: "Turkey Creek", "Horse Creek", "Hog Hollow Road"); the basis quotes the name as
     written.
   - source_url is the complaint's public page (DETAIL_URL, which opens with no session).
+  - raw.page once the complaint's page is read (Complaint pages): the page's words as TDEC wrote them, nothing
+    computed from them.
 
 Run from pipeline/: python -m ingest.tn_tdec_complaints_animal_waste [--at ISO] [--state PATH] [--out PATH]
     [--raw-dir DIR] [--force] [--page-file page.html --csv-file complaints.csv]
-  [--mode whole|window]
+  [--mode whole|window] [--complaint-page ID=page.html ...]
   --page-file and --csv-file read saved answers instead of the network (tests, replays), as a whole read unless
-  --mode says window; --force reads within EVERY_HOURS; --mode whole makes a run's read a whole one.
+  --mode says window; --force reads within EVERY_HOURS; --mode whole makes a run's read a whole one;
+  --complaint-page reads a saved complaint page for a saved complaint instead of the network (no page is asked).
 """
 from __future__ import annotations
 
@@ -105,12 +173,13 @@ import json
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
+from requests.structures import CaseInsensitiveDict
 
 import zones
 from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text, event, http_get, now_iso, read_json
@@ -163,6 +232,62 @@ TIME_NOTE = ("Received as the list gives it, a date only, read in the county's z
              "Central elsewhere).")
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
                                       "dec"), 1)}
+
+# ---- the complaint pages (module docstring, Complaint pages)
+# the items of page 34251 in the page's order: (APEX item, key in raw.page, the page's label or None, required)
+ITEMS = (
+    ("P34251_ROW_ID", "complaint_id", None, True),
+    ("P34251_DIVISION", "program_area", "DWR Program Area", True),
+    ("P34251_DATE_RECEIVED", "date_received", "Date Received", True),
+    ("P34251_HOW_RECEIVED", "how_received", "How Received", True),
+    ("P34251_CONCERNING", "concerning", "Concerning", True),
+    ("P34251_CONCERNING_OTHER", "concerning_other", "Concerning (Other)", True),
+    ("P34251_ASSIGNED_DATE", "assigned_on", "Assigned on", True),
+    ("P34251_LASTUPDATED", "record_last_updated", "Record Last Updated", True),
+    ("P34251_SITE_ID", "site_id", None, False),
+    ("P34251_STATUS", "status", "Status", True),
+    ("P34251_DATE_INVESTIGATED", "date_investigated", "Date Investigated", True),
+    ("P34251_RESPONSIBLE_PARTY", "responsible_party", "Responsible Party", True),
+    ("P34251_RESPONSIBLE_PARTY_NO", "responsible_party_no", None, False),
+    ("P34251_DATE_COMPLETED", "completed_on", "Completed on", True),
+    ("P34251_REFERRED_TO", "referred_to", "Referred To", True),
+    ("P34251_DATE_REFERRED", "referred_on", "Referred on", True),
+    ("P34251_PHOTOS", "photos", "Photos", True),
+    ("P34251_COMMENTS", "comments", None, True),
+)
+REQUIRED = tuple(item for item, _, _, need in ITEMS if need)
+MAX_DETAIL_BYTES = 1_000_000     # a complaint's page, held to this while it is received (about 43 KB)
+PAGES_PER_RUN = 1_000            # complaint pages a run asks at most (the history is 768)
+PAGE_BYTES_RUN = 40_000_000      # bytes of complaint pages a run reads at most (the history is about 33 MB)
+# each request of a page waits at most 10 s to connect and 15 s between two parts of the answer, whatever is left of
+# the run; through the transport's four tiers (direct, data centre, ISP, residential) a page that stalls everywhere
+# takes about 100 s, and about 200 s when every proxy also fails to connect (three tries a tier, five through the
+# residential tier, 2 s apart): the pages stop PAGES_MARGIN_S before the run limit, and the feed's cap is a minute
+# after it, so a page that stalls ends before the cap (module docstring, Complaint pages)
+PAGE_TIMEOUT = (10, 15)
+PAGES_MARGIN_S = 180
+PAGES_WALL_S = RUN_WALL_S - PAGES_MARGIN_S   # a run asks no page after this many seconds (22 minutes)
+PAGES_WAIT_H = 24                # no page for this many hours after one of WAIT_REASONS
+# why no page is asked for PAGES_WAIT_H hours (state.pages_wait_reason): a challenge, a sign-in page, STOP_AFTER
+# failed pages in a row, a run's pages that end on a refusal, or the residential tier. TDEC's sewage Events Report is
+# read from the same host, and a bot check or a refusal there marks the host barred or refused for the rest of a run
+WAIT_REASONS = ("challenge", "sign-in", "failures", "refused", "residential")
+RETRY_H = 24                     # a page that failed is tried again after this many hours
+MAX_PAGE_FAILURES = 3            # and after this many failures in a row, once in SLOW_RETRY_H hours
+SLOW_RETRY_H = 7 * 24
+STOP_AFTER = 3                   # failed pages in a row that end a run's pages
+SAVE_EVERY_S = 60                # the state is saved this often while pages are read
+RESIDENTIAL = "proxy-residential"
+TIER_RANK = {"direct": 0, "proxy-datacenter": 1, "proxy-isp": 2, RESIDENTIAL: 3}
+# TDEC's environmental field offices, as the list's EFO column writes them: each is TDEC's staff on every complaint
+EFOS = ("Chattanooga", "Columbia", "Cookeville", "Jackson", "Johnson City", "Knoxville", "Memphis", "Nashville")
+# TDEC's names for itself in its comments (the agency of the shared who_speaks): the department, the division and
+# every field office
+AGENCY = ("TDEC", "DWR", "Division", "Division of Water Resources", "EFO", "Environmental Field Office",
+          "Field Office") + tuple(f"{e} {office}" for e in EFOS
+                                  for office in ("EFO", "Environmental Field Office", "Field Office"))
+# the first-person words of the shared OWN_SUBJECT: a sentence of TDEC's staff in the first person (module docstring)
+FIRST_PERSON = re.compile(r"\b(?:I|we)(?:\s+staff)?\s*$", re.I)
 
 
 class ReadError(ValueError):
@@ -403,6 +528,8 @@ def make_record(cid: str, saved: dict, at: str) -> dict:
         raw["kept_from_an_earlier_read"] = saved["kept"]
     if saved.get("gone_at"):
         raw["no_longer_listed_since"] = saved["gone_at"][:10]
+    if saved.get("page"):
+        raw["page"] = page_raw(cid, saved["page"])        # TDEC's words as written; nothing is computed from them here
     return event(source_id=SOURCE_ID, source_record_id=cid, event_type="farm_release", status="unknown",
                  waterbody_text=None, lat=None, lon=None, coord_source=None, started_at=None, ended_at=None,
                  time_precision="day" if reported else None, reported_at=reported, published_at=None,
@@ -548,6 +675,282 @@ def fetch(mode: str, counter, deadline: float, sess=None) -> tuple[int, bytes]:
     return total, get_answer(csv_url(mode, session), sess, counter, MAX_CSV_BYTES, False, deadline)[1]
 
 
+# ---------------------------------------------------------------- the complaint pages
+
+class PageError(ValueError):
+    """A complaint page that is not read (module docstring, Complaint pages): its kind and the missing items."""
+
+    def __init__(self, kind: str, words: str, missing=()):
+        super().__init__(words)
+        self.kind, self.missing = kind, list(missing)
+
+
+def read_detail(page: str, cid: str) -> dict:
+    """{item: its value as the page shows it} for the items of ITEMS a complaint's page shows (the probe's read_page,
+    its fields); PageError for a page cut short ("short"), one that does not name itself Complaint Details or gives no
+    value for a REQUIRED item ("re-laid out", the items named) and another complaint's page ("elsewhere"). An item
+    has a value only where the page shows it in the item's own element, its display element, an input of its name or
+    the selected option of a select list of its name (an empty value where that element is empty): an element of the
+    item's name inside its label, or a select list with no option selected, gives none, and the page is not read."""
+    from ingest import tn_tdec_page_probe as P
+    if not re.search(r"</html\s*>", page, re.I):
+        raise PageError("short", "the page ends before its close: cut short")
+    fields = P.read_page(page).fields
+    missing = [item for item in REQUIRED if item not in fields]
+    if missing or not P.named_complaint_details(page):
+        raise PageError("re-laid out", "the page is not the complaint's details in their known layout", missing)
+    if (fields.get("P34251_ROW_ID") or "").strip() != cid:
+        raise PageError("elsewhere", "another complaint's page answered")
+    return {item: fields[item] for item, *_ in ITEMS if item in fields}
+
+
+def _retry_h(fail: dict) -> float:
+    return SLOW_RETRY_H if int(fail.get("count") or 0) >= MAX_PAGE_FAILURES else RETRY_H
+
+
+def page_due(c: dict, at: str) -> bool:
+    """Whether a saved complaint's page is due: never read, or the list's Status differs from the one it gave when the
+    page was read; a page that failed waits RETRY_H hours (SLOW_RETRY_H after MAX_PAGE_FAILURES failures)."""
+    fail = c.get("page_failure")
+    if fail and _hours_since(fail.get("at"), at) < _retry_h(fail):
+        return False
+    page = c.get("page")
+    if not page:
+        return True
+    return ((c.get("row") or {}).get("Status") or "").strip() != (page.get("status_at_read") or "")
+
+
+def pages_due(state: dict, at: str) -> list[str]:
+    """The IDs of the due pages (page_due), newest received first."""
+    comps = state.get("complaints") or {}
+    due = [cid for cid, c in comps.items() if page_due(c, at)]
+    return sorted(due, key=lambda k: (day_of((comps[k].get("row") or {}).get("Received")) or "",
+                                      int(k) if k.isdigit() else 0), reverse=True)
+
+
+def _later(at: str, hours: float) -> str:
+    t = datetime.fromisoformat(at.replace("Z", "+00:00")) + timedelta(hours=hours)
+    return t.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def get_detail(url: str, sess, counter, deadline: float, meter: list) -> tuple[int, CaseInsensitiveDict, str, bytes]:
+    """(status, headers, final address, body) of one complaint page by the shared transport in the run's session,
+    redirects followed (the page opens its own session), counted; the body of an answer under 400 held to
+    MAX_DETAIL_BYTES while it is received (meter[0] the bytes received); each request's wait fixed (PAGE_TIMEOUT),
+    and RunLimit when the deadline passes before the request, while the answer is received or by its close."""
+    _past(deadline)
+    _take(counter)
+    r = http_get(url, get=sess.get, source_id=SOURCE_ID, headers=HEADERS, timeout=PAGE_TIMEOUT, stream=True,
+                 allow_redirects=True, request_budget=counter)
+    try:
+        status = int(r.status_code)
+        headers = CaseInsensitiveDict(dict(r.headers or {}))
+        body = []
+        if status < 400:
+            try:
+                stated = int(headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                stated = 0
+            if stated > MAX_DETAIL_BYTES:
+                raise PageError("too large", f"the answer states more than {MAX_DETAIL_BYTES} bytes: not read")
+            for piece in r.iter_content(1 << 16):
+                meter[0] += len(piece)
+                if meter[0] > MAX_DETAIL_BYTES:
+                    raise PageError("too large", f"the answer passed {MAX_DETAIL_BYTES} bytes: not read")
+                body.append(piece)
+                _past(deadline)
+        final = str(r.url or "")
+    finally:
+        r.close()
+    _past(deadline)
+    return status, headers, final, b"".join(body)
+
+
+def _text_of(body: bytes) -> str:
+    try:
+        return body.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise PageError("not text", "the page is not text") from e
+
+
+def _higher(a: str | None, b: str | None) -> str | None:
+    return b if b and (a is None or TIER_RANK.get(b, 0) > TIER_RANK.get(a, 0)) else a
+
+
+def _bot_check_noted() -> bool:
+    """Whether the transport noted a bot check for this feed in this run, on any tier (its barrier notes, read as the
+    probe reads them and left in place: the feed's write takes them, and taking them here would end its session)."""
+    import http_fallback as HF
+    notes = HF._barriers.get() or {}
+    return any(str(n).startswith("bot check") for n in (notes.get(SOURCE_ID) or notes.get(None) or ()))
+
+
+def _wait(state: dict, at: str, reason: str) -> None:
+    """No page is asked for PAGES_WAIT_H hours, for the reason (WAIT_REASONS)."""
+    state.update(pages_wait_until=_later(at, PAGES_WAIT_H), pages_wait_reason=reason)
+
+
+def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool, save=None,
+               files: dict | None = None) -> dict:
+    """Read the due complaint pages into state (module docstring, Complaint pages), or with files ({ID: saved page})
+    those pages instead of the network; returns the run's tally for meta.pages."""
+    from http_fallback import BotCheck, Deferred, RequestBudgetSpent, take_route
+    from ingest import tn_tdec_page_probe as P
+    comps = state.get("complaints") or {}
+    due = [cid for cid in files if cid in comps] if files is not None else pages_due(state, at)
+    tally = {"due": len(due), "asked": 0, "read": 0, "failed": {}, "items_missing": {}, "bytes": 0, "route": None,
+             "stopped": None, "wait": None}
+    if files is None and (state.get("pages_wait_until") or "") > at:
+        reason = state.get("pages_wait_reason") or "waiting"
+        tally.update(stopped=reason, wait=reason, left=len(due))
+        return tally
+    in_row, saved_at, last = 0, time.monotonic(), None
+    for cid in due:
+        if files is None:
+            stop = "count" if tally["asked"] >= PAGES_PER_RUN else "bytes" if tally["bytes"] >= PAGE_BYTES_RUN \
+                else "time" if time.monotonic() > deadline else None
+            if stop:
+                tally["stopped"] = stop
+                break
+            if asked:
+                time.sleep(PAUSE_S)
+            asked = True
+        tally["asked"] += 1
+        kind, fields, missing, meter, late = None, None, [], [0], False
+        try:
+            if files is not None:
+                text = Path(files[cid]).read_text(encoding="utf-8")
+            else:
+                status, headers, final, body = get_detail(DETAIL_URL.format(cid=cid), sess, counter, deadline, meter)
+                kind = P.verdict(status, headers, final, body)
+                text = None if kind else _text_of(body)
+            if kind is None:
+                fields = read_detail(text, cid)
+        except RunLimit:
+            late = True
+        except BotCheck:
+            kind = "challenge"
+        except Deferred:
+            kind = "deferred"
+        except RequestBudgetSpent:
+            kind = "budget"
+        except PageError as e:
+            kind, missing = e.kind, e.missing
+        except (requests.RequestException, OSError, ValueError) as e:
+            kind = P.failure(e)[0]
+        if kind == "refused" and files is None and _bot_check_noted():
+            kind = "challenge"                        # a tier met a bot check before the refusal came back
+        route = (take_route(SOURCE_ID) or "direct") if files is None else None
+        tally["route"] = _higher(tally["route"], route)
+        tally["bytes"] += meter[0]
+        residential = route == RESIDENTIAL or kind == "deferred"
+        if residential:
+            _wait(state, at, "residential")
+        if late:                                      # the answer came after the run's time: not kept
+            tally["stopped"] = "time"
+            break
+        last = kind
+        c = comps[cid]
+        if kind is None:
+            c["page"] = {"read_at": at, "status_at_read": ((c.get("row") or {}).get("Status") or "").strip(),
+                         "fields": fields}
+            c.pop("page_failure", None)
+            tally["read"] += 1
+            in_row = 0
+        else:
+            tally["failed"][kind] = tally["failed"].get(kind, 0) + 1
+            for item in missing:
+                tally["items_missing"][item] = tally["items_missing"].get(item, 0) + 1
+            if kind not in ("deferred", "budget"):
+                count = int((c.get("page_failure") or {}).get("count") or 0) + 1
+                c["page_failure"] = {"kind": kind, "at": at, "count": count}
+            in_row += 1
+        stop = kind if kind in ("challenge", "sign-in") else "residential" if residential else \
+            kind if kind == "budget" else "failures" if in_row >= STOP_AFTER else None
+        if stop:
+            tally["stopped"] = stop
+            break
+        if save and time.monotonic() - saved_at >= SAVE_EVERY_S:
+            save()
+            saved_at = time.monotonic()
+    if files is None:
+        # a challenge, a sign-in page, STOP_AFTER failures in a row, or pages that end on a refusal: no page for a day
+        reason = tally["stopped"] if tally["stopped"] in ("challenge", "sign-in", "failures") else \
+            "refused" if last == "refused" else None
+        if reason:
+            _wait(state, at, reason)
+        if (state.get("pages_wait_until") or "") > at:
+            tally["wait"] = state.get("pages_wait_reason") or "waiting"
+    tally["left"] = len(pages_due(state, at))
+    return tally
+
+
+# ---------------------------------------------------------------- the kind and the water from a page
+
+def agency_of(efo: str | None) -> tuple[str, ...]:
+    """TDEC's names for itself (AGENCY: the department, the division and its eight field offices), with the
+    complaint's own field office as the list writes it where it is not one of those."""
+    e = " ".join((efo or "").split())
+    own = tuple(f"{e} {office}" for office in ("EFO", "Environmental Field Office", "Field Office")) if e else ()
+    return AGENCY + tuple(a for a in own if a not in AGENCY)
+
+
+def first_person(comments: str) -> list[str]:
+    """The comments' sentences (the shared clauses) with a part of TDEC's own (the shared relayed_parts on the whole
+    comments) that opens on "I" or "we" (the shared OWN_SUBJECT; FIRST_PERSON): its staff writing in the first
+    person (module docstring)."""
+    sentences, out = S.clauses(comments), []
+    for part, relayed in S.relayed_parts(comments):
+        m = None if relayed else S.OWN_SUBJECT.search(part)
+        if m and FIRST_PERSON.search(m.group(0)):
+            s = next((s for s in sentences if part in s), part)
+            if s not in out:
+                out.append(s)
+    return out
+
+
+def page_reading(fields: dict, efo: str | None) -> tuple[dict, dict]:
+    """(the kind, the water) a saved page's words give by the shared functions (module docstring, Complaint pages):
+    a pure function of the page's fields ({item: value}; fields_of_page gives them from a record's raw.page) and the
+    complaint's field office. No run calls it: no record, meta or state field holds what it gives."""
+    comments = fields.get("P34251_COMMENTS") or ""
+    agency = agency_of(efo)
+    tdec = [v.strip() for v in (fields.get("P34251_STATUS"), fields.get("P34251_REFERRED_TO")) if v and v.strip()]
+    own = first_person(comments) + tdec
+    case, words = S.who_speaks(own, [comments] if comments.strip() else [], agency)
+    kind = "complaint" if case in ("other", None) else "agency_record"
+    found = {"record_kind": kind, "case": case, "words": words}
+    staff = [c for c in S.clauses(comments) if S.staff_finding([c], agency)]
+    texts = list(dict.fromkeys(own + staff))
+    w = S.water_reached_own([], texts) if texts else {"answer": "not stated"}
+    answer = w.get("answer") or "not stated"
+    water = {"water_reached": answer}
+    if kind == "complaint" and answer == "yes":       # a complaint names no water of the record
+        water.update(water_reached="not stated", hedged_words=w.get("words"))
+        return found, water
+    for k in ("words", "hedged_words"):
+        if w.get(k):
+            water[k] = w[k]
+    if kind == "agency_record" and answer != "no" and w.get("waterbody_text"):
+        water["waterbody_text"] = w["waterbody_text"]
+    return found, water
+
+
+def page_raw(cid: str, page: dict) -> dict:
+    """raw.page: the page's address, the day and time it was read and its items as TDEC wrote them."""
+    fields = page.get("fields") or {}
+    out = {"url": DETAIL_URL.format(cid=cid), "read_at": page.get("read_at")}
+    out.update({key: (fields.get(item) or None) for item, key, *_ in ITEMS
+                if item in fields and item != "P34251_ROW_ID"})
+    return out
+
+
+def fields_of_page(page: dict) -> dict:
+    """A record's raw.page as the page's fields ({item: value}, an item given as null an empty value), for
+    page_reading over published records."""
+    return {item: page.get(key) or "" for item, key, *_ in ITEMS if key in page}
+
+
 # ---------------------------------------------------------------- the run
 
 def _arg(argv, flag, default=None):
@@ -562,6 +965,16 @@ def _years(recs: list[dict]) -> dict:
     return dict(sorted(out.items()))
 
 
+def _files(argv, flag) -> dict[str, str]:
+    """{ID: path} of each "flag ID=path" in argv."""
+    out = {}
+    for i, a in enumerate(argv[:-1]):
+        if a == flag and "=" in argv[i + 1]:
+            k, v = argv[i + 1].split("=", 1)
+            out[k.strip()] = v
+    return out
+
+
 def main(argv=None, get_session=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     at = _arg(argv, "--at") or now_iso()
@@ -569,54 +982,77 @@ def main(argv=None, get_session=None) -> int:
     out = Path(_arg(argv, "--out") or EVENTS_DIR / f"{SOURCE_ID}.json")
     raw_dir = Path(_arg(argv, "--raw-dir") or RAW_DIR / SOURCE_ID)
     page_file, csv_file = _arg(argv, "--page-file"), _arg(argv, "--csv-file")
-    offline = bool(page_file or csv_file)
+    detail_files = _files(argv, "--complaint-page")
+    list_offline = bool(page_file or csv_file)
+    offline = list_offline or bool(detail_files)
     state = read_json(state_path, {}) or {}
-    if not offline and "--force" not in argv and out.exists() and \
-            _hours_since(state.get("last_read_at"), at) < EVERY_HOURS:
+    list_due = list_offline or (not offline and ("--force" in argv or not out.exists()
+                                                 or _hours_since(state.get("last_read_at"), at) >= EVERY_HOURS))
+    pages_on = not offline and PAGES_PER_RUN > 0 and (state.get("pages_wait_until") or "") <= at \
+        and bool(pages_due(state, at))
+    if not offline and not list_due and not pages_on:
         print(f"{SOURCE_ID}: read at {state['last_read_at']}; the next read after {EVERY_HOURS} hours")
         return 0
-    from http_fallback import Deferred, take_barriers, take_route
+    from http_fallback import BotCheck, Deferred, take_barriers, take_route
     from ingest.echo_pacing import Requests
     counter, errors, t0 = Requests(None), [], time.monotonic()
-    added, total, left_out, body = 0, None, {}, None
-    if offline:
-        mode = _arg(argv, "--mode") or "whole"
-    else:
-        whole_due = _hours_since(state.get("last_whole_at"), at) >= WHOLE_EVERY_DAYS * 24
-        mode = "whole" if whole_due or _arg(argv, "--mode") == "whole" else "window"
-    if mode not in MODES:
-        print(f"{SOURCE_ID}: --mode is whole or window", file=sys.stderr)
-        return 2
-    try:
-        if offline:
-            page = Path(page_file).read_text(encoding="utf-8") if page_file else None
-            total = read_page(page, mode) if page is not None else None
-            body = Path(csv_file).read_bytes() if csv_file else b""
+    added, total, left_out, body, mode, routes, challenged, pages = 0, None, {}, None, None, [], False, None
+    sess = None
+    if not offline:
+        sess = (get_session() if get_session else None) or requests.Session()
+        sess.headers.update(HEADERS)
+    if list_due:
+        if list_offline:
+            mode = _arg(argv, "--mode") or "whole"
         else:
-            total, body = fetch(mode, counter, t0 + RUN_WALL_S, get_session() if get_session else None)
-        rows = read_csv(body, total)
-        kept, left_out = select(rows)
-        if not offline:
-            _past(t0 + RUN_WALL_S)                    # nothing is folded after the run's time limit
-        added = fold(state, kept, at, mode)
-    except Deferred:
-        # the residential proxy read this source within its interval and the host gives no validator to ask with:
-        # not a failure; the events file stays as the last run wrote it (http_fallback's docstring)
-        take_route(SOURCE_ID)
-        take_barriers(SOURCE_ID)
-        print(f"{SOURCE_ID}: not read this run (read through the residential proxy within its interval); "
-              f"{len(state.get('complaints') or {})} complaints kept from the last read")
-        return 0
-    except RunLimit:
-        take_route(SOURCE_ID)
-        take_barriers(SOURCE_ID)
-        print(f"{SOURCE_ID}: the run's time limit passed during the read; nothing of it is kept, and it is made at "
-              "the next run")
-        return 0
-    except (requests.RequestException, ValueError, OSError) as e:
-        errors.append(error_text(e))
-        state["last_failure"] = {"at": at, "reason": error_text(e)}
-    if not errors and not offline and body:
+            whole_due = _hours_since(state.get("last_whole_at"), at) >= WHOLE_EVERY_DAYS * 24
+            mode = "whole" if whole_due or _arg(argv, "--mode") == "whole" else "window"
+        if mode not in MODES:
+            print(f"{SOURCE_ID}: --mode is whole or window", file=sys.stderr)
+            return 2
+        try:
+            if list_offline:
+                page = Path(page_file).read_text(encoding="utf-8") if page_file else None
+                total = read_page(page, mode) if page is not None else None
+                body = Path(csv_file).read_bytes() if csv_file else b""
+            else:
+                total, body = fetch(mode, counter, t0 + RUN_WALL_S, sess)
+            rows = read_csv(body, total)
+            kept, left_out = select(rows)
+            if not list_offline:
+                _past(t0 + RUN_WALL_S)                # nothing is folded after the run's time limit
+            added = fold(state, kept, at, mode)
+        except Deferred:
+            # the residential proxy read this source within its interval and the host gives no validator to ask with:
+            # not a failure; the events file stays as the last run wrote it (http_fallback's docstring)
+            take_route(SOURCE_ID)
+            take_barriers(SOURCE_ID)
+            print(f"{SOURCE_ID}: not read this run (read through the residential proxy within its interval); "
+                  f"{len(state.get('complaints') or {})} complaints kept from the last read")
+            return 0
+        except RunLimit:
+            take_route(SOURCE_ID)
+            take_barriers(SOURCE_ID)
+            print(f"{SOURCE_ID}: the run's time limit passed during the read; nothing of it is kept, and it is made "
+                  "at the next run")
+            return 0
+        except (requests.RequestException, ValueError, OSError) as e:
+            challenged = not list_offline and (isinstance(e, BotCheck) or _bot_check_noted())
+            errors.append(error_text(e))
+            state["last_failure"] = {"at": at, "reason": error_text(e)}
+        if not list_offline:
+            routes.append(take_route(SOURCE_ID) or "direct")
+            if challenged:                            # no page for a day after a bot check (WAIT_REASONS)
+                _wait(state, at, "challenge")
+            elif routes[-1] == RESIDENTIAL:           # the pages leave the residential tier to the Events Report
+                _wait(state, at, "residential")
+    if detail_files:
+        pages = read_pages(state, at, counter, float("inf"), None, False, files=detail_files)
+    elif not offline and PAGES_PER_RUN > 0 and not challenged:
+        pages = read_pages(state, at, counter, t0 + PAGES_WALL_S, sess, counter.made > 0,
+                           save=lambda: write_json(state_path, state))
+        routes.append(pages["route"])
+    if not errors and list_due and not list_offline and body:
         digest = hashlib.sha256(body).hexdigest()
         if digest != state.get("csv_sha256"):         # a copy of each CSV that differs from the last one kept
             raw_dir.mkdir(parents=True, exist_ok=True)
@@ -629,9 +1065,11 @@ def main(argv=None, get_session=None) -> int:
     for r in recs:
         s = r["raw"].get("status") or "none"
         statuses[s] = statuses.get(s, 0) + 1
-    meta = {"registry_ids": [SOURCE_ID], "url": REPORT_URL, "read_url": page_url(mode), "mode": mode,
+    meta = {"registry_ids": [SOURCE_ID], "url": REPORT_URL, "read_url": page_url(mode) if mode else None,
+            "mode": mode, "list_read": list_due,
             "concern": CONCERN, "search": CONTROL, "scope": {"quote": HELP_QUOTE, "url": REPORT_URL}, "limits": LIMITS,
-            "last_whole_at": state.get("last_whole_at"), "whole_every_days": WHOLE_EVERY_DAYS, "rows_counted": total,
+            "last_whole_at": state.get("last_whole_at"), "last_list_read_at": state.get("last_read_at"),
+            "whole_every_days": WHOLE_EVERY_DAYS, "rows_counted": total,
             "left_out": left_out, "new_complaints": added, "complaints_saved": len(comps),
             "records": len(recs), "complaints": len(recs), "agency_records": 0,
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),
@@ -640,8 +1078,19 @@ def main(argv=None, get_session=None) -> int:
             "time_reading": "Received, a date only, in the county's zone (America/New_York in East Tennessee, "
                             "America/Chicago elsewhere)",
             "errors": errors[:20],
+            "pages": {**(pages or {"asked": 0, "read": 0}), "saved": sum(1 for c in comps.values() if c.get("page")),
+                      "failing": sum(1 for c in comps.values() if c.get("page_failure")),
+                      "wait_until": state.get("pages_wait_until"), "wait_reason": state.get("pages_wait_reason"),
+                      "per_run": PAGES_PER_RUN, "bytes_per_run": PAGE_BYTES_RUN, "wall_s": PAGES_WALL_S,
+                      "timeout_s": list(PAGE_TIMEOUT)},
             "cadence": ("once a day: the report page and its CSV, the concern's complaints of the last three months, "
-                        "and every complaint under the concern in the first run and once a week")}
+                        "and every complaint under the concern in the first run and once a week; each complaint's "
+                        "page once, and again when its status changes")}
+    route = None
+    for r in routes:
+        route = _higher(route, r)
+    if route and route != "direct":
+        meta["fetch_route"] = route
     if errors and comps:
         # the saved complaints are the records (a lost events file is written again from them); health stays false
         write_events(SOURCE_ID, recs, ok=False, partial=True, error="; ".join(errors[:5]), meta=meta, path=out)
@@ -649,9 +1098,13 @@ def main(argv=None, get_session=None) -> int:
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]), meta=meta, path=out)
     else:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
-    print(f"{SOURCE_ID}: {mode} read, {total if total is not None else 'no'} rows counted, {len(recs)} complaints "
-          f"({added} new, {len(meta['no_longer_listed'])} no longer listed); {counter.made} requests"
-          + (f"; failed: {errors[0]}" if errors else ""))
+    p = pages or {}
+    said = (f"{mode} read, {total if total is not None else 'no'} rows counted" if list_due else
+            f"list read at {state.get('last_read_at')}")
+    print(f"{SOURCE_ID}: {said}, {len(recs)} complaints ({added} new, {len(meta['no_longer_listed'])} no longer "
+          f"listed); pages: {p.get('read', 0)} read, {sum((p.get('failed') or {}).values())} failed, "
+          f"{p.get('left', 0)} due" + (f" (stopped: {p['stopped']})" if p.get("stopped") else "")
+          + f"; {counter.made} requests" + (f"; failed: {errors[0]}" if errors else ""))
     return 0 if not errors else 1
 
 

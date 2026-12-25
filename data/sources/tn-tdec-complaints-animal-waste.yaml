@@ -1,4 +1,4 @@
-raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [page.comments]}
 id: "tn-tdec-complaints-animal-waste"
 name: "Tennessee Department of Environment and Conservation Division of Water Resources Complaints: agricultural and animal waste"
 url: "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250"
@@ -25,10 +25,16 @@ level: "state"
 # Cost: a whole read is two requests, the page (about 82 KB) and the CSV (94 KB on 2026-12-23); a daily window read
 #   is the page (about 39 KB) and a CSV of a few rows (365 bytes for 2 on 2026-12-23), or the page alone when the
 #   three months hold none.
-# Each complaint's public page (page 34251, "Complaint Details") adds the program area, how the complaint came in,
-#   the place and city, the agency it was referred to and the complaint's description; it is the record's link and
-#   is not read here.
-cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week"
+# Each complaint's public page (page 34251, "Complaint Details") is the record's link. The reader reads it once, and
+#   again when the list shows the complaint's status changed, through the same route as the list (the ISP tier on the
+#   runner; the residential tier is left to TDEC's Events Report): the program area, how the complaint came in, the
+#   dates, the responsible party, where it was referred and the comments (the complaint's description and the
+#   division's write-up), kept in raw.page as TDEC wrote them; nothing is computed from them into a record, and every
+#   record stays a complaint with water "not stated". The division's staff write the comments, in the first person
+#   where they report what they found ("We found ...", "I observed ..."). About 43 KB a page; the history's 768 pages
+#   about 33 MB, read in the first run or two. After a bot check, a sign-in page, three failed pages in a row or a
+#   run whose pages end on a refusal, no page is asked for a day: TDEC's Events Report is read from the same host.
+cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week; each complaint's page once, and again when its status changes"
 license: "none stated (public records)"
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"
 enabled: true
@@ -36,7 +42,7 @@ role: "events"
 event_types: ["farm_release"]
 states: ["TN"]
 access: ["html", "csv"]
-access_detail: "The Tennessee Department of Environment and Conservation's Division of Water Resources posts the complaints it receives, from 2009 on, with no sign-in. The division describes the list this way: \"This report summarizes all complaint-related activities and information collected by the DWR staff.\" Each complaint gives the day the division received it, the site, the county and field office, a permit number where one applies, the subject of the complaint and the division's status for it. We list each complaint the division files under \"Ag / Animal Waste\" as a farm waste complaint, with the division's status as written. A status of \"NOV\" means the division issued a notice of violation. The list gives no time of a release, no water, no point and no quantity."
+access_detail: "The Tennessee Department of Environment and Conservation's Division of Water Resources posts the complaints it receives, from 2009 on, with no sign-in. The division describes the list this way: \"This report summarizes all complaint-related activities and information collected by the DWR staff.\" Each complaint gives the day the division received it, the site, the county and field office, a permit number where one applies, the subject of the complaint and the division's status for it. Each complaint's page adds how the complaint came in, the responsible party, where the division referred it, the dates of its investigation and the division's comments, which we keep with the record as the division wrote them. We list each complaint the division files under \"Ag / Animal Waste\" as a farm waste complaint, with the division's status as written. A status of \"NOV\" means the division issued a notice of violation. The list gives no time of a release, no water, no point and no quantity."
 machine_readable: true
 legal_basis: "Tenn. Comp. R. & Regs. 0400-40-05-.07(2)(o) (a permit holder reports noncompliance to TDEC); the complaint list is the division's own publication"
 checked: "2026-12-23"

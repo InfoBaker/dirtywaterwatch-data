@@ -67,6 +67,8 @@ def _no_network(monkeypatch):
         raise AssertionError("no network in tests")
     monkeypatch.setattr(T, "http_get", refuse)
     monkeypatch.setattr(T.time, "sleep", lambda s: None)
+    # the list's tests: no complaint page is asked (the pages: tests/test_tn_tdec_complaint_pages.py)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 0)
 
 
 def rows_of(text: str | None = None) -> list[dict]:

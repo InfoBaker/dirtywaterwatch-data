@@ -10798,7 +10798,7 @@
    "feed_source_id": "tn-tdec-complaints-animal-waste",
    "publishes": "documents",
    "noun": "Complaints about agricultural and animal waste",
-   "note": "TDEC's DWR Complaints lists the complaints the Division of Water Resources receives, from 2009 on, with no sign-in: the day received, the site, the county and field office, the permit number where one applies, the subject and the division's status, and a page for each complaint. On Dec. 23, 2026, the subject \"Ag / Animal Waste\" held 768 complaints, received from 2009 to 2026. We read every complaint under that subject in the first run and once a week, and the last three months' once a day, and publish each as a farm waste complaint, with the division's status as written. (tn-tdec-complaints-animal-waste)",
+   "note": "TDEC's DWR Complaints lists the complaints the Division of Water Resources receives, from 2009 on, with no sign-in: the day received, the site, the county and field office, the permit number where one applies, the subject and the division's status, and a page for each complaint. On Dec. 23, 2026, the subject \"Ag / Animal Waste\" held 768 complaints, received from 2009 to 2026. We read every complaint under that subject in the first run and once a week, and the last three months' once a day, and publish each as a farm waste complaint, with the division's status as written. We read each complaint's page once, and again when its status changes, and keep how the complaint came in, the responsible party, the referral, the dates and the division's comments with the record as the division wrote them. (tn-tdec-complaints-animal-waste)",
    "sources": [
     "tn-tdec-complaints-animal-waste"
    ],

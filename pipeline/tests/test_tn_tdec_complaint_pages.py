@@ -1,0 +1,866 @@
+"""TDEC's complaint pages (page 34251, "Complaint Details") read by ingest/tn_tdec_complaints_animal_waste.py: each
+field by its item, the pages a run asks and their limits, the failures, and the kind and the water computed into raw
+only (every record stays a complaint with water "not stated"). The farm_release records, their record_kind and the
+shared rules (ia_dnr_focomp_spills) they are read by.
+
+fixtures/tn_tdec_complaint_pages/complaint.html is a page built from the items the refresh workflow's probe listed on
+two real pages (run 51827770233, 2026-12-25), in the order it listed them, in the APEX theme's display-only markup, with
+invented values only: telephone numbers in area code 555, addresses at example.org, names like Pat Example. The list's
+answers come from fixtures/tn_tdec_complaints_animal_waste (the host's answers of 2026-12-23).
+Run from pipeline/: python -m pytest tests/test_tn_tdec_complaint_pages.py -q
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import http_fallback as HF  # noqa: E402
+from ingest import tn_tdec_complaints_animal_waste as T  # noqa: E402
+from ingest import tn_tdec_page_probe as P  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = Path(__file__).resolve().parent / "fixtures" / "tn_tdec_complaint_pages"
+LIST = Path(__file__).resolve().parent / "fixtures" / "tn_tdec_complaints_animal_waste"
+AT = "2026-12-26T16:00:00Z"
+BASE = "https://dataviewers.tdec.tn.gov/dataviewers/"
+FINAL_PAGE = BASE + "f?p=2005:34251:5000000000002::NO:34251:P34251_ROW_ID:{cid}"
+FINAL_LIST = BASE + "f?p=2005:34250:1000000000001:::CIR:IR_ROWFILTER:Ag%20%2F%20Animal%20Waste"
+FINAL_WINDOW = FINAL_LIST.replace(":::CIR:", ":::RIR:")
+NEWEST = ["144777", "144745"]          # the list's two complaints of the last three months, newest first
+
+
+def page(cid: str = "990001", comments: str | None = None, drop=(), **values) -> str:
+    """The fixture page for complaint cid, with other comments, other item values or items taken out."""
+    t = (FIX / "complaint.html").read_text(encoding="utf-8").replace('value="990001"', f'value="{cid}"')
+    if comments is not None:
+        values["P34251_COMMENTS"] = comments
+    for item, v in values.items():
+        t, n = re.subn(rf'(<span id="{item}_DISPLAY"[^>]*>).*?(</span>)', lambda m: m.group(1) + v + m.group(2), t,
+                       count=1, flags=re.S)
+        assert n == 1, item
+    for item in drop:
+        t = t.replace(f'id="{item}_DISPLAY"', 'id="GONE_DISPLAY"').replace(f'id="{item}"', 'id="GONE"') \
+             .replace(f'name="{item}"', 'name="GONE"')
+    return t
+
+
+def list_rows() -> list[dict]:
+    return T.read_csv((LIST / "complaints.csv").read_bytes(), None)
+
+
+class Resp:
+    def __init__(self, body: bytes, status=200, headers=None, url="", redirect=False, clock=None, step=0.0):
+        self.body, self.status_code, self.headers, self.url, self.is_redirect = body, status, headers or {}, url, \
+            redirect
+        self.clock, self.step, self.closed = clock, step, False
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+    def iter_content(self, n):
+        for i in range(0, len(self.body), n):
+            if self.clock is not None:
+                self.clock[0] += self.step
+            yield self.body[i:i + n]
+
+    def close(self):
+        self.closed = True
+
+
+class Host:
+    """dataviewers.tdec.tn.gov: the list's page and CSV of each mode, and each complaint's page (answer(cid): a Resp
+    or an exception, else the fixture page in its own session); each GET kept with its options."""
+
+    def __init__(self, monkeypatch, answer=None, route=None):
+        self.seen, self.kw, self.answer, self.route = [], [], answer, route
+        self.list_page = (LIST / "page-ag.html").read_text(encoding="utf-8")
+        self.window_page = (LIST / "page-window.html").read_text(encoding="utf-8")
+        self.csv, self.window_csv = (LIST / "complaints.csv").read_bytes(), (LIST / "window.csv").read_bytes()
+
+        def get(url, *, get=None, source_id=None, request_budget=None, **kw):
+            assert source_id == T.SOURCE_ID and kw.get("stream") is True and request_budget is not None
+            assert kw["headers"]["User-Agent"].startswith("Mozilla/5.0")
+            self.seen.append(url)
+            if self.route:                           # the transport's memory of the tier that read the request
+                HF._remember_route(T.SOURCE_ID, self.route(url) if callable(self.route) else self.route)
+            if ":34251:" in url:
+                self.kw.append(kw)
+                cid = url.rsplit(":", 1)[1]
+                a = self.answer(cid) if self.answer else None
+                a = a if a is not None else Resp(page(cid).encode(), url=FINAL_PAGE.format(cid=cid))
+                if isinstance(a, BaseException):
+                    raise a
+                return a
+            window = ":RIR:" in url
+            if ":CSV::" in url:
+                return Resp(self.window_csv if window else self.csv, url=url)
+            return Resp((self.window_page if window else self.list_page).encode(),
+                        url=FINAL_WINDOW if window else FINAL_LIST)
+        monkeypatch.setattr(T, "http_get", get)
+
+    def pages(self) -> list[str]:
+        return [u.rsplit(":", 1)[1] for u in self.seen if ":34251:" in u]
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch):
+    def refuse(*a, **k):
+        raise AssertionError("no network in tests")
+    monkeypatch.setattr(T, "http_get", refuse)
+    slept = []
+    monkeypatch.setattr(T.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 4)
+    for k in ("WEBSHARE_API", "WEBSHARE_SOCKET"):
+        monkeypatch.delenv(k, raising=False)
+    HF.take_route(T.SOURCE_ID)
+    HF.take_barriers(T.SOURCE_ID)
+    yield slept
+    HF.take_route(T.SOURCE_ID)
+    HF.take_barriers(T.SOURCE_ID)
+
+
+def run(tmp_path, at=AT, *extra):
+    out = tmp_path / "out.json"
+    rc = T.main(["--at", at, "--state", str(tmp_path / "s.json"), "--out", str(out), "--raw-dir",
+                 str(tmp_path / "raw"), *extra])
+    return rc, json.loads(out.read_text()) if out.exists() else None
+
+
+def state(tmp_path) -> dict:
+    return json.loads((tmp_path / "s.json").read_text())
+
+
+def by_id(d: dict) -> dict:
+    return {r["source_record_id"]: r for r in d["records"]}
+
+
+# ---------------------------------------------------------------- the fields
+
+def test_each_item_is_read_by_its_name_as_the_page_shows_it():
+    f = T.read_detail(page("142154"), "142154")
+    assert f["P34251_ROW_ID"] == "142154" and f["P34251_DIVISION"] == "Example Program Area"
+    assert f["P34251_DATE_RECEIVED"] == "13-MAR-2026" and f["P34251_HOW_RECEIVED"] == "Telephone"
+    assert f["P34251_CONCERNING"] == "Ag / Animal Waste" and f["P34251_CONCERNING_OTHER"] == ""
+    assert f["P34251_ASSIGNED_DATE"] == "13-MAR-2026" and f["P34251_LASTUPDATED"] == "20-MAR-2026 09:15AM"
+    assert f["P34251_SITE_ID"] == "880001" and f["P34251_STATUS"] == "Example Status"
+    assert f["P34251_DATE_INVESTIGATED"] == "14-MAR-2026"
+    assert f["P34251_RESPONSIBLE_PARTY"] == "Example Hollow Farm, Pat Example, (555) 555-0142, farm@example.org"
+    assert f["P34251_RESPONSIBLE_PARTY_NO"] == "770001" and f["P34251_DATE_COMPLETED"] == "20-MAR-2026"
+    assert f["P34251_REFERRED_TO"] == "Example Department" and f["P34251_DATE_REFERRED"] == "15-MAR-2026"
+    assert f["P34251_PHOTOS"] == "Yes"
+    assert f["P34251_COMMENTS"] == (
+        "Complainant states manure from Example Hollow Farm is running into Example Branch. Caller: Lee Placeholder, "
+        "(555) 555-0199, lee@example.org.\n\nWe inspected the farm on 14-MAR-2026 and found that the waste lagoon had "
+        "overflowed into Example Branch.\nAn NOV was issued to the owner.")
+    assert set(f) == {item for item, *_ in T.ITEMS}            # the line and the site region's link are no fields
+
+
+def test_the_items_are_the_ones_the_probe_listed_in_its_order():
+    lines = [x for x in P.page_lines(page()) if x.startswith("item ")]
+    order = [re.match(r"item (\w+)", x).group(1) for x in lines]
+    assert order == ["P34251_ROW_ID", "P34251_DIVISION", "P34251_DATE_RECEIVED", "P34251_HOW_RECEIVED",
+                     "P34251_CONCERNING", "P34251_CONCERNING_OTHER", "P34251_ASSIGNED_DATE", "P34251_LASTUPDATED",
+                     "P34251_SITE_ID", "P34031_SITE_ID", "P34251_STATUS", "P34251_DATE_INVESTIGATED",
+                     "P34251_RESPONSIBLE_PARTY", "P34251_RESPONSIBLE_PARTY_NO", "P34251_DATE_COMPLETED",
+                     "P34251_REFERRED_TO", "P34251_DATE_REFERRED", "P34251_PHOTOS", "P34251_HOR_LINE_4",
+                     "P34251_COMMENTS"]
+    assert [item for item, *_ in T.ITEMS] == [x for x in order if x not in ("P34031_SITE_ID", "P34251_HOR_LINE_4")]
+
+
+def test_the_probe_still_prints_no_field_value():
+    printed = "\n".join(P.page_lines(page()))
+    for v in ("Example Program Area", "Telephone", "Example Status", "Pat Example", "555", "example.org",
+              "Example Department", "Complainant", "880001", "770001"):
+        assert v not in printed
+
+
+@pytest.mark.parametrize("raw, text", [
+    ("one<br />two", "one\ntwo"),
+    ("one<br />\n   two", "one\ntwo"),                       # a break tag and the source's line break: one break
+    ("one\n<br>two", "one\ntwo"),
+    ("one<br /><br />two", "one\n\ntwo"),                    # two breaks: a paragraph
+    ("one<br />\n<br />\ntwo", "one\n\ntwo"),
+    ("one\n\n\n\ntwo", "one\n\ntwo"),
+    ("<p>one</p><p>two</p>", "one\n\ntwo"),
+    ("  one   two  \n  three ", "one two\nthree"),
+    ("a &amp; b&nbsp;c", "a & b c"),
+])
+def test_a_fields_line_breaks_are_kept_and_its_spaces_made_single(raw, text):
+    assert T.read_detail(page(comments=raw), "990001")["P34251_COMMENTS"] == text
+
+
+def test_a_display_element_wins_over_a_hidden_input_of_the_same_item():
+    t = page().replace('<span id="P34251_STATUS_DISPLAY"',
+                       '<input type="hidden" name="P34251_STATUS" id="P34251_STATUS" value="NOV" />'
+                       '<span id="P34251_STATUS_DISPLAY"')
+    assert T.read_detail(t, "990001")["P34251_STATUS"] == "Example Status"
+    assert T.read_detail(page(), "990001")["P34251_ROW_ID"] == "990001"        # an input alone gives its value
+
+
+def test_raw_page_carries_the_address_the_day_read_and_the_fields_as_written():
+    f = T.read_detail(page("142154"), "142154")
+    raw = T.page_raw("142154", {"read_at": AT, "fields": f})
+    assert raw["url"] == T.DETAIL_URL.format(cid="142154") and raw["read_at"] == AT
+    assert raw["how_received"] == "Telephone" and raw["referred_to"] == "Example Department"
+    assert raw["concerning_other"] is None and "complaint_id" not in raw
+    assert raw["responsible_party"] == "Example Hollow Farm, Pat Example, (555) 555-0142, farm@example.org"
+    assert raw["comments"].startswith("Complainant states manure") and "\n\nWe inspected" in raw["comments"]
+
+
+# ---------------------------------------------------------------- pages that are not read
+
+def test_a_page_cut_short_is_short():
+    t = page()
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(t[:t.index("</main>")], "990001")
+    assert e.value.kind == "short"
+
+
+@pytest.mark.parametrize("item", ["P34251_ROW_ID", "P34251_STATUS", "P34251_COMMENTS", "P34251_REFERRED_TO",
+                                  "P34251_DATE_RECEIVED", "P34251_PHOTOS"])
+def test_a_page_without_a_required_item_is_re_laid_out_and_names_it(item):
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(page(drop=[item]), "990001")
+    assert e.value.kind == "re-laid out" and e.value.missing == [item]
+
+
+@pytest.mark.parametrize("item", ["P34251_SITE_ID", "P34251_RESPONSIBLE_PARTY_NO", "P34251_HOR_LINE_4"])
+def test_an_unlabelled_item_may_be_missing(item):
+    f = T.read_detail(page(drop=[item]), "990001")
+    assert item not in f and f["P34251_STATUS"] == "Example Status"
+
+
+LABEL_HELD = ('<label for="P34251_COMMENTS_DISPLAY" id="P34251_COMMENTS_LABEL" class="t-Form-label">Comments '
+              '<span id="P34251_COMMENTS_DISPLAY" class="display_only apex-item-display-only">We found manure in '
+              'Example Creek.</span></label>')
+
+
+def _comments_in_label() -> str:
+    t = page()
+    a = t.index('<label for="P34251_COMMENTS_DISPLAY"')
+    b = t.index("</span>", t.index('<span id="P34251_COMMENTS_DISPLAY"')) + len("</span>")
+    return t[:a] + LABEL_HELD + t[b:]
+
+
+def test_a_comments_element_inside_its_label_gives_no_value_and_the_page_is_not_read():
+    t = _comments_in_label()
+    assert "P34251_COMMENTS" in P.read_page(t).shown_items          # an element of the item's name is there
+    assert "P34251_COMMENTS" not in P.read_page(t).fields           # but no value of the item's own
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(t, "990001")
+    assert e.value.kind == "re-laid out" and e.value.missing == ["P34251_COMMENTS"]
+
+
+def _status_select(options: str) -> str:
+    return re.sub(r'<span id="P34251_STATUS_DISPLAY"[^>]*>.*?</span>',
+                  f'<select id="P34251_STATUS" name="P34251_STATUS" class="selectlist apex-item-select">{options}'
+                  '</select>', page(), count=1, flags=re.S)
+
+
+@pytest.mark.parametrize("options, status", [
+    ('<option value="OPEN">Open</option><option value="NOV" selected="selected">NOV</option>'
+     '<option value="CLOSED">Closed</option>', "NOV"),
+    ('<option value="OPEN">Open<option value="REF" selected>Referred to\n  other Agency<option value="C">Closed',
+     "Referred to other Agency"),                     # options the page leaves open end at the next one
+    ('<optgroup label="Open"><option value="A" selected>Pending</option></optgroup>', "Pending"),
+    ('<option value="">- Select -</option><option value="NOV" selected>NOV</option>'
+     '<option value="C" selected>Closed</option>', "NOV"),     # the first option marked selected
+])
+def test_a_status_shown_as_a_select_list_is_its_selected_option(options, status):
+    f = T.read_detail(_status_select(options), "990001")
+    assert f["P34251_STATUS"] == status and f["P34251_COMMENTS"].startswith("Complainant states")
+
+
+@pytest.mark.parametrize("options", [
+    '<option value="OPEN">Open</option><option value="NOV">NOV</option>',      # none marked: not guessed
+    '',
+])
+def test_a_status_select_list_with_no_option_selected_is_a_failed_read(options):
+    t = _status_select(options)
+    assert "P34251_STATUS" in P.read_page(t).shown_items and "P34251_STATUS" not in P.read_page(t).fields
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(t, "990001")
+    assert e.value.kind == "re-laid out" and e.value.missing == ["P34251_STATUS"]
+
+
+def test_a_selected_option_inside_a_label_or_another_list_gives_no_value():
+    t = _status_select('<option value="A">Open</option>').replace(
+        '<label for="P34251_PHOTOS_DISPLAY" id="P34251_PHOTOS_LABEL" class="t-Form-label">Photos</label>',
+        '<label for="P34251_PHOTOS_DISPLAY" id="P34251_PHOTOS_LABEL" class="t-Form-label">Photos <select '
+        'name="P34251_STATUS"><option selected>NOV</option></select></label>'
+        '<select name="X_OTHER"><option selected>Closed</option></select>')
+    assert "P34251_STATUS" not in P.read_page(t).fields
+
+
+def test_the_probe_prints_the_same_lines_for_a_select_list_and_a_label_held_value():
+    for t in (_status_select('<option value="NOV" selected>NOV</option>'), _comments_in_label()):
+        printed = "\n".join(P.page_lines(t))
+        assert "NOV" not in printed and "We found" not in printed and "Example Creek" not in printed
+
+
+def test_a_page_that_does_not_name_itself_complaint_details_is_re_laid_out():
+    t = page().replace("<title>Complaint Details</title>", "<title>Sign In</title>") \
+        .replace(">Complaint Details</h1>", ">Welcome</h1>")
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(t, "990001")
+    assert e.value.kind == "re-laid out" and e.value.missing == []
+
+
+def test_another_complaints_page_is_elsewhere():
+    with pytest.raises(T.PageError) as e:
+        T.read_detail(page("990002"), "990001")
+    assert e.value.kind == "elsewhere"
+
+
+# ---------------------------------------------------------------- the runs
+
+def test_a_first_run_reads_the_list_then_the_newest_pages_a_second_apart_through_the_readers_route(
+        tmp_path, monkeypatch, _isolated):
+    h = Host(monkeypatch)
+    rc, d = run(tmp_path)
+    assert rc == 0 and d["ok"] is True and len(d["records"]) == 768
+    assert h.pages() == NEWEST + h.pages()[2:] and len(h.pages()) == 4
+    received = [T.day_of(by_id(d)[c]["raw"]["received_as_written"]) for c in h.pages()]
+    assert received == sorted(received, reverse=True)
+    assert all(kw["allow_redirects"] is True and kw["timeout"] == T.PAGE_TIMEOUT for kw in h.kw)
+    assert _isolated == [T.PAUSE_S] * 5                    # the CSV and each page a second after the request before
+    m = d["meta"]["pages"]
+    assert m["read"] == 4 and m["asked"] == 4 and m["due"] == 768 and m["left"] == 764 and m["stopped"] == "count"
+    assert m["saved"] == 4 and d["meta"]["requests"] == 6 and d["meta"]["list_read"] is True
+    s = state(tmp_path)["complaints"]["144777"]["page"]
+    assert s["read_at"] == AT and s["status_at_read"] == "Referred to other Agency"
+    assert s["fields"]["P34251_ROW_ID"] == "144777"
+
+
+def test_the_runs_between_list_reads_ask_only_the_pages_due(tmp_path, monkeypatch):
+    h = Host(monkeypatch)
+    run(tmp_path)
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")
+    assert rc == 0 and d["ok"] is True and d["meta"]["list_read"] is False and d["meta"]["mode"] is None
+    assert all(":34251:" in u for u in h.seen) and len(h.seen) == 4
+    assert d["meta"]["pages"]["saved"] == 8 and d["meta"]["requests"] == 4 and len(d["records"]) == 768
+
+
+def test_a_page_is_read_once_and_again_when_the_lists_status_changes(tmp_path, monkeypatch):
+    h = Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
+    run(tmp_path)
+    assert len(h.pages()) == 768
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-26T18:00:00Z")        # nothing due and the list not due: nothing asked
+    assert rc == 0 and h.seen == []
+    h.window_csv = h.window_csv.replace(b",Referred to other Agency,21-DEC-2026", b",Closed,21-DEC-2026", 1)
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")        # the daily window shows 144777's status changed
+    assert h.pages() == ["144777"] and d["meta"]["pages"]["read"] == 1
+    assert state(tmp_path)["complaints"]["144777"]["page"]["status_at_read"] == "Closed"
+
+
+def test_the_whole_history_is_read_in_one_run_within_the_limits(tmp_path, monkeypatch):
+    Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and m["read"] == 768 and m["left"] == 0 and m["stopped"] is None
+    assert m["bytes"] == sum(len(page(r["ID"]).encode()) for r in list_rows()) and m["bytes"] < T.PAGE_BYTES_RUN
+
+
+def test_a_runs_pages_stop_at_their_byte_budget(tmp_path, monkeypatch):
+    Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
+    one = len(page("144777").encode())
+    monkeypatch.setattr(T, "PAGE_BYTES_RUN", 3 * one)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert m["read"] == 3 and m["stopped"] == "bytes" and m["bytes"] == 3 * one and m["left"] == 765
+
+
+class Clock:
+    def __init__(self):
+        self.now = [0.0]
+
+    def __call__(self):
+        return self.now[0]
+
+
+def test_the_pages_stop_at_their_time_and_an_answer_after_it_is_not_kept(tmp_path, monkeypatch):
+    assert T.PAGES_WALL_S == T.RUN_WALL_S - T.PAGES_MARGIN_S == T.RUN_WALL_S - 180
+    clock = Clock()
+    monkeypatch.setattr(T.time, "monotonic", clock)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
+
+    def answer(cid):                                     # the third page is received past the pages' time
+        n = len([u for u in h.seen if ":34251:" in u])
+        if n == 3:
+            return Resp(page(cid).encode(), url=FINAL_PAGE.format(cid=cid), clock=clock.now,
+                        step=T.PAGES_WALL_S + 1)
+        return None
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and d["ok"] is True and m["read"] == 2 and m["asked"] == 3 and m["stopped"] == "time"
+    assert "page" not in state(tmp_path)["complaints"][h.pages()[2]]
+    h.seen.clear()
+    monkeypatch.setattr(T, "PAGES_WALL_S", -1)          # past the pages' time before a page is asked
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")
+    assert h.seen == [] and d["meta"]["pages"]["stopped"] == "time" and d["meta"]["pages"]["asked"] == 0
+
+
+@pytest.mark.parametrize("left", [30, 500, 0.2])
+def test_each_request_of_a_page_waits_a_fixed_time_whatever_is_left_of_the_run(monkeypatch, left):
+    from ingest.echo_pacing import Requests
+    clock, seen = Clock(), []
+    monkeypatch.setattr(T.time, "monotonic", clock)
+
+    def get(url, **kw):
+        seen.append(kw["timeout"])
+        return Resp(page("990001").encode(), url=FINAL_PAGE.format(cid="990001"))
+    monkeypatch.setattr(T, "http_get", get)
+    status, headers, final, body = T.get_detail(T.DETAIL_URL.format(cid="990001"), requests.Session(),
+                                                Requests(None), left, [0])
+    assert seen == [T.PAGE_TIMEOUT] == [(10, 15)] and status == 200 and final.endswith(":990001")
+    with pytest.raises(T.RunLimit):
+        T.get_detail(T.DETAIL_URL.format(cid="990001"), requests.Session(), Requests(None), -1, [0])
+
+
+def test_a_page_that_stalls_on_every_tier_ends_before_the_feeds_cap():
+    connect, read = T.PAGE_TIMEOUT
+    assert connect <= HF.PROXY_CONNECT_S                 # the transport keeps a connect wait within its own limit
+    tier = lambda tries: tries * connect + (tries - 1) * 2 + read  # noqa: E731 - tries 2 s apart, then a read
+    stalls = 4 * (connect + read)                        # direct, data centre, ISP and residential, one try each
+    worst = (connect + read) + 2 * tier(HF.TRIES) + tier(HF.RES_TRIES)
+    assert stalls == 100 and worst == 196
+    cap = int(re.search(r"^export FEED_CAP_ingest_tn_tdec_complaints_animal_waste \?= (\d+)$",
+                        (ROOT / "Makefile").read_text(), re.M).group(1))
+    assert T.PAGES_WALL_S + stalls < T.RUN_WALL_S and T.PAGES_WALL_S + worst < cap
+
+
+def test_the_state_is_saved_while_pages_are_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "SAVE_EVERY_S", 0)
+
+    def answer(cid):                                     # the run is stopped from outside at the third page
+        if len([u for u in h.seen if ":34251:" in u]) == 3:
+            raise SystemExit(124)
+        return None
+    h = Host(monkeypatch, answer=answer)
+    with pytest.raises(SystemExit):
+        run(tmp_path)
+    saved = state(tmp_path)["complaints"]
+    assert sum(1 for c in saved.values() if c.get("page")) == 2 and len(saved) == 768
+
+
+# ---------------------------------------------------------------- failed pages
+
+def _first_due() -> str:
+    return NEWEST[0]
+
+
+@pytest.mark.parametrize("answer, kind", [
+    (lambda cid: HF.BotCheck("bot check at dataviewers.tdec.tn.gov"), "challenge"),
+    (lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"}, url=FINAL_PAGE.format(cid=cid)), "challenge"),
+    (lambda cid: Resp(b"", 202, url=FINAL_PAGE.format(cid=cid)), "challenge"),
+    (lambda cid: HF.ProxyFetchError("HTTP 202 at dataviewers.tdec.tn.gov"), "challenge"),
+])
+def test_a_challenge_ends_the_runs_pages_at_once_with_no_other_route(tmp_path, monkeypatch, answer, kind):
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and h.pages() == [_first_due()] and m["failed"] == {kind: 1} and m["stopped"] == "challenge"
+    c = state(tmp_path)["complaints"][_first_due()]
+    assert "page" not in c and c["page_failure"]["kind"] == "challenge" and c["page_failure"]["count"] == 1
+
+
+SIGN_IN = (b'<!DOCTYPE html><html><head><title>Sign In</title></head><body><form>'
+           b'<input type="text" name="P9999_USERNAME"><input type="password" name="P9999_PASSWORD"></form></body></html>')
+
+
+def _refused_after_a_bot_check(cid):
+    HF._note_barrier(T.SOURCE_ID, "bot check at dataviewers.tdec.tn.gov")      # a tier the transport tried
+    return Resp(b"", 403, url=FINAL_PAGE.format(cid=cid))
+
+
+@pytest.mark.parametrize("answer, reason, asked", [
+    (lambda cid: HF.BotCheck("bot check at dataviewers.tdec.tn.gov"), "challenge", 1),
+    (lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"}, url=FINAL_PAGE.format(cid=cid)), "challenge", 1),
+    (_refused_after_a_bot_check, "challenge", 1),
+    (lambda cid: Resp(SIGN_IN, url=FINAL_PAGE.format(cid=cid)), "sign-in", 1),
+    (lambda cid: Resp(page(cid).encode(), url=BASE + "f?p=2005:LOGIN_DESKTOP:5000000000002"), "sign-in", 1),
+    (lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid)), "failures", 3),
+    (lambda cid: requests.ConnectionError("no connection"), "failures", 3),
+    (lambda cid: Resp(page(cid)[:3000].encode(), url=FINAL_PAGE.format(cid=cid)), "failures", 3),
+])
+def test_after_a_challenge_a_sign_in_or_three_failures_no_page_is_asked_for_a_day(tmp_path, monkeypatch, answer,
+                                                                                   reason, asked):
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and len(h.pages()) == asked and m["stopped"] == reason and m["read"] == 0
+    assert m["wait"] == m["wait_reason"] == reason and m["wait_until"] == "2026-12-27T16:00:00Z"
+    assert reason in T.WAIT_REASONS
+    s = state(tmp_path)
+    assert s["pages_wait_until"] == "2026-12-27T16:00:00Z" and s["pages_wait_reason"] == reason
+    for at in ("2026-12-26T17:00:00Z", "2026-12-26T18:00:00Z"):     # the next two hourly runs ask nothing
+        h.seen.clear()
+        rc, _ = run(tmp_path, at)
+        assert rc == 0 and h.seen == []
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-27T15:00:00Z")                  # the list's daily read, still within the day
+    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True and d["meta"]["pages"]["stopped"] == reason
+    h.answer, h.seen = None, []
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")                  # a day later the pages are asked again
+    m = d["meta"]["pages"]
+    assert len(h.pages()) == 4 and m["read"] == 4 and m["wait"] is None and m["wait_reason"] == reason
+
+
+@pytest.mark.parametrize("answer, kind", [
+    (lambda cid: Resp(SIGN_IN, url=FINAL_PAGE.format(cid=cid)), "sign-in"),
+    (_refused_after_a_bot_check, "challenge"),
+])
+def test_a_sign_in_page_or_a_bot_check_noted_before_a_refusal_ends_the_pages_at_once(tmp_path, monkeypatch, answer,
+                                                                                     kind):
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    assert h.pages() == [NEWEST[0]] and d["meta"]["pages"]["failed"] == {kind: 1}
+    assert state(tmp_path)["complaints"][NEWEST[0]]["page_failure"] == {"kind": kind, "at": AT, "count": 1}
+
+
+def test_a_refusal_with_no_bot_check_noted_is_a_refusal(tmp_path, monkeypatch):
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid))
+             if len(h.pages()) == 1 else None)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert m["failed"] == {"refused": 1} and m["read"] == 3 and m["stopped"] == "count" and m["wait"] is None
+    assert "pages_wait_until" not in state(tmp_path)
+
+
+def test_a_run_whose_pages_end_on_a_refusal_waits_a_day(tmp_path, monkeypatch):
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 404, url=FINAL_PAGE.format(cid=cid))
+             if len(h.pages()) == T.PAGES_PER_RUN else None)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert m["read"] == 3 and m["failed"] == {"refused": 1} and m["stopped"] == "count"
+    assert m["wait"] == "refused" and state(tmp_path)["pages_wait_until"] == "2026-12-27T16:00:00Z"
+    for at in ("2026-12-26T17:00:00Z", "2026-12-26T18:00:00Z"):
+        h.seen.clear()
+        run(tmp_path, at)
+        assert h.seen == []
+
+
+@pytest.mark.parametrize("bot", ["raised", "noted before a refusal"])
+def test_a_list_read_that_meets_a_bot_check_asks_no_page_for_a_day(tmp_path, monkeypatch, bot):
+    Host(monkeypatch)
+    run(tmp_path)
+    seen = []
+
+    def get(url, **kw):
+        seen.append(url)
+        if bot == "raised":
+            raise HF.BotCheck("bot check at dataviewers.tdec.tn.gov")
+        HF._note_barrier(T.SOURCE_ID, "bot check at dataviewers.tdec.tn.gov")
+        return Resp(b"", 403, url=url)
+    monkeypatch.setattr(T, "http_get", get)
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")
+    assert rc == 1 and len(seen) == 1 and ":34250" in seen[0] and d["meta"]["pages"]["asked"] == 0
+    assert d["meta"]["pages"]["wait_reason"] == "challenge" and d["meta"]["pages"]["wait_until"] == \
+        "2026-12-28T17:00:00Z"
+    h = Host(monkeypatch)
+    rc, d = run(tmp_path, "2026-12-27T18:00:00Z")                  # the list is read again; no page within the day
+    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True
+
+
+@pytest.mark.parametrize("answer, kind", [
+    (lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid)), "refused"),
+    (lambda cid: Resp(b"", 404, url=FINAL_PAGE.format(cid=cid)), "refused"),
+    (lambda cid: Resp(b"", 500, url=FINAL_PAGE.format(cid=cid)), "refused"),
+    (lambda cid: requests.ConnectionError("no connection"), "failed"),
+    (lambda cid: Resp(page(cid).encode(), url=BASE + "f?p=2005:1:5000000000002"), "elsewhere"),
+    (lambda cid: Resp(page("990009").encode(), url=FINAL_PAGE.format(cid=cid)), "elsewhere"),
+    (lambda cid: Resp(page(cid)[:3000].encode(), url=FINAL_PAGE.format(cid=cid)), "short"),
+    (lambda cid: Resp(page(cid, drop=["P34251_COMMENTS"]).encode(), url=FINAL_PAGE.format(cid=cid)), "re-laid out"),
+    (lambda cid: Resp(b"\xff\xfe" + b"x" * 100, url=FINAL_PAGE.format(cid=cid)), "not text"),
+    (lambda cid: Resp(b"x" * (T.MAX_DETAIL_BYTES + 1), url=FINAL_PAGE.format(cid=cid)), "too large"),
+    (lambda cid: Resp(b"x", headers={"Content-Length": str(T.MAX_DETAIL_BYTES + 1)},
+                      url=FINAL_PAGE.format(cid=cid)), "too large"),
+])
+def test_a_failed_page_is_counted_kept_unread_and_three_in_a_row_end_the_runs_pages(tmp_path, monkeypatch, answer,
+                                                                                     kind):
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and d["ok"] is True and len(h.pages()) == T.STOP_AFTER and m["failed"] == {kind: T.STOP_AFTER}
+    assert m["stopped"] == "failures" and m["read"] == 0 and m["failing"] == T.STOP_AFTER
+    assert all("page" not in c for c in state(tmp_path)["complaints"].values())
+    assert all(r["farm"]["record_kind"] == "complaint" and "page" not in r["raw"] for r in d["records"])
+
+
+def test_a_re_laid_out_page_names_its_missing_items_in_meta(tmp_path, monkeypatch):
+    Host(monkeypatch, answer=lambda cid: Resp(page(cid, drop=["P34251_PHOTOS", "P34251_STATUS"]).encode(),
+                                              url=FINAL_PAGE.format(cid=cid)))
+    rc, d = run(tmp_path)
+    assert d["meta"]["pages"]["items_missing"] == {"P34251_STATUS": 3, "P34251_PHOTOS": 3}
+
+
+def test_a_failed_page_is_tried_again_after_a_day_and_after_three_failures_once_a_week(tmp_path, monkeypatch):
+    bad = {_first_due()}
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 500, url=FINAL_PAGE.format(cid=cid)) if cid in bad else None)
+    run(tmp_path)
+    assert h.pages()[0] == _first_due() and state(tmp_path)["complaints"][_first_due()]["page_failure"]["count"] == 1
+    for at, asked in (("2026-12-27T10:00:00Z", False), ("2026-12-27T17:00:00Z", True),
+                      ("2026-12-28T17:00:00Z", True), ("2026-12-29T17:00:00Z", False),
+                      ("2027-01-04T17:00:00Z", True)):
+        h.seen.clear()
+        run(tmp_path, at)
+        assert (_first_due() in h.pages()) is asked, at
+    bad.clear()
+    h.seen.clear()
+    run(tmp_path, "2027-01-11T17:00:00Z")
+    c = state(tmp_path)["complaints"][_first_due()]
+    assert c["page"]["read_at"] == "2027-01-11T17:00:00Z" and "page_failure" not in c
+
+
+def test_a_re_read_that_fails_keeps_the_saved_page(tmp_path, monkeypatch):
+    fail = []
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 503, url=FINAL_PAGE.format(cid=cid)) if fail else None)
+    run(tmp_path)
+    before = state(tmp_path)["complaints"]["144777"]["page"]
+    fail.append(1)
+    h.window_csv = h.window_csv.replace(b",Referred to other Agency,21-DEC-2026", b",Closed,21-DEC-2026", 1)
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")
+    c = state(tmp_path)["complaints"]["144777"]
+    assert c["page"] == before and c["page_failure"]["kind"] == "refused"
+    assert by_id(d)["144777"]["raw"]["page"]["read_at"] == AT
+
+
+# ---------------------------------------------------------------- the residential tier
+
+def test_a_page_the_residential_tier_carried_ends_the_pages_for_a_day(tmp_path, monkeypatch):
+    h = Host(monkeypatch, route=lambda url: "proxy-residential" if ":34251:" in url else "proxy-isp")
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert h.pages() == [NEWEST[0]] and m["read"] == 1 and m["stopped"] == "residential"
+    assert m["route"] == "proxy-residential" and m["wait_until"] == "2026-12-27T16:00:00Z"
+    assert d["meta"]["fetch_route"] == "proxy-residential"
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-27T10:00:00Z")        # within the day: no page, and no list (read within 20 h)
+    assert h.seen == [] and rc == 0
+    h.route = "proxy-isp"
+    run(tmp_path, "2026-12-27T17:00:00Z")
+    assert len(h.pages()) == 4
+
+
+def test_a_list_read_through_the_residential_tier_asks_no_page_that_day(tmp_path, monkeypatch):
+    h = Host(monkeypatch, route="proxy-residential")
+    rc, d = run(tmp_path)
+    assert rc == 0 and h.pages() == [] and d["meta"]["pages"]["stopped"] == "residential"
+    assert state(tmp_path)["pages_wait_until"] == "2026-12-27T16:00:00Z"
+
+
+def test_a_page_deferred_by_the_residential_tier_waits_a_day_and_marks_no_failure(tmp_path, monkeypatch):
+    h = Host(monkeypatch, answer=lambda cid: HF.Deferred("not read this run at dataviewers.tdec.tn.gov"))
+    rc, d = run(tmp_path)
+    assert h.pages() == [NEWEST[0]] and d["meta"]["pages"]["stopped"] == "residential"
+    assert "page_failure" not in state(tmp_path)["complaints"][NEWEST[0]]
+
+
+def test_the_isp_route_is_the_feeds_route(tmp_path, monkeypatch):
+    Host(monkeypatch, route="proxy-isp")
+    rc, d = run(tmp_path)
+    assert d["meta"]["fetch_route"] == "proxy-isp" and d["meta"]["pages"]["route"] == "proxy-isp"
+    assert d["meta"]["pages"]["read"] == 4
+
+
+# ---------------------------------------------------------------- step 1 changes no record
+
+# what a computed reading would leave in a record, its meta or the state (page_reading's keys and words)
+READING_KEYS = ("kind_from_page", "water_from_page", "case_from_page", "agency_records_from_page_by_year",
+                "hedged_words", "agency_record")
+AGENCY_PAGE = "We found that over the weekend a waste lagoon had overflowed into Example Creek."
+
+
+def test_step_one_changes_no_records_kind_or_water(tmp_path, monkeypatch):
+    agency = page(comments=AGENCY_PAGE)
+    h = Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 0)
+    run(tmp_path)
+    before = by_id(json.loads((tmp_path / "out.json").read_text()))
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
+    h.answer = lambda cid: Resp(agency.replace('value="990001"', f'value="{cid}"').encode(),
+                                url=FINAL_PAGE.format(cid=cid))
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")
+    after = by_id(d)
+    assert d["meta"]["pages"]["read"] == 768 and d["meta"]["agency_records"] == 0
+    assert T.page_reading(T.read_detail(page("1", comments=AGENCY_PAGE), "1"), "Columbia")[0]["record_kind"] == \
+        "agency_record"                                   # what the pages' words would give, were it computed
+    for cid, r in after.items():
+        assert r["farm"] == before[cid]["farm"] and r["farm"]["record_kind"] == "complaint"
+        assert r["farm"]["water_reached"] == "not stated" and r["waterbody_text"] is None
+        assert r["status"] == before[cid]["status"] == "unknown"
+        assert r["raw"]["page"]["comments"] == AGENCY_PAGE
+        rest = {k: v for k, v in r["raw"].items() if k != "page"}
+        assert rest == before[cid]["raw"]
+
+
+def test_no_record_meta_or_state_carries_a_computed_reading(tmp_path, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("step 1 computes no kind or water")
+    for name in ("page_reading", "first_person", "agency_of"):
+        monkeypatch.setattr(T, name, never)
+    for name in ("who_speaks", "water_reached_own", "staff_finding"):
+        monkeypatch.setattr(T.S, name, never)
+    Host(monkeypatch, answer=lambda cid: Resp(page(cid, comments=AGENCY_PAGE).encode(),
+                                              url=FINAL_PAGE.format(cid=cid)))
+    rc, d = run(tmp_path)
+    assert rc == 0 and d["meta"]["pages"]["read"] == 4
+    st = state(tmp_path)
+    for blob in [json.dumps(d["meta"]), json.dumps(st)] + [json.dumps(r) for r in d["records"]]:
+        assert not any(f'"{k}"' in blob for k in READING_KEYS)       # as a key or a value
+    for r in d["records"]:
+        page_words = r["raw"].get("page", {}).get("comments") or ""
+        text = json.dumps({**r, "raw": {k: v for k, v in r["raw"].items() if k != "page"}})
+        assert "Example Creek" not in text and "TDEC's own words" not in text and "staff saw or found" not in text
+        assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
+        assert set(r["raw"].get("page", {})) <= {"url", "read_at", *(key for _, key, *_ in T.ITEMS)}
+        assert page_words in ("", AGENCY_PAGE)
+    saved = [c["page"] for c in st["complaints"].values() if c.get("page")]
+    assert len(saved) == 4 and all(set(p) == {"read_at", "status_at_read", "fields"} for p in saved)
+
+
+def test_offline_saved_pages_replay_into_raw(tmp_path):
+    out, st = tmp_path / "o.json", tmp_path / "s.json"
+    T.main(["--at", AT, "--state", str(st), "--out", str(out), "--page-file", str(LIST / "page-ag.html"),
+            "--csv-file", str(LIST / "complaints.csv")])
+    saved = tmp_path / "p.html"
+    saved.write_text(page("142154"), encoding="utf-8")
+    rc = T.main(["--at", "2026-12-26T17:00:00Z", "--state", str(st), "--out", str(out), "--complaint-page",
+                 f"142154={saved}"])
+    d = json.loads(out.read_text())
+    r = by_id(d)["142154"]
+    assert rc == 0 and d["meta"]["requests"] == 0 and d["meta"]["pages"]["read"] == 1
+    assert r["raw"]["page"]["how_received"] == "Telephone" and r["farm"]["record_kind"] == "complaint"
+
+
+# ---------------------------------------------------------------- the kind and the water (the shared functions)
+
+def reading(comments: str, efo: str = "Columbia", status: str = "Example Status", referred: str = "") -> tuple:
+    k, w = T.page_reading({"P34251_COMMENTS": comments, "P34251_STATUS": status, "P34251_REFERRED_TO": referred},
+                          efo)
+    return k["record_kind"], k["case"], w["water_reached"], w.get("waterbody_text")
+
+
+@pytest.mark.parametrize("comments, expected", [
+    # TDEC's staff in the first person: TDEC's finding
+    ("We found that over the weekend a waste lagoon had overflowed.", ("agency_record", "agency", "not stated", None)),
+    ("Upon arrival, I observed manure flowing into Example Creek from the lagoon.",
+     ("agency_record", "agency", "yes", "Example Creek")),
+    # another person's account, a water named on it: a complaint, no yes
+    ("Complainant states manure is running into Example Creek from the dairy.",
+     ("complaint", "other", "not stated", None)),
+    ("Mr. Example observed manure flowing into Example Creek.", ("complaint", "other", "not stated", None)),
+    # the complainant's own words in the first person, told after a colon: theirs
+    ("Complainant stated the following:\nWe see manure in our creek every week.\nIt comes from the dairy.",
+     ("complaint", "other", "not stated", None)),
+    # the division and its field office
+    ("The Division observed a discharge of manure to Example Creek.",
+     ("agency_record", "agency", "yes", "Example Creek")),
+    ("Columbia EFO staff observed manure entering Example Creek.", ("agency_record", "agency", "yes", "Example Creek")),
+    # the responsible party's own report
+    ("The owner called to report that the lagoon overflowed into the field.",
+     ("agency_record", "party", "not stated", None)),
+    # TDEC's own denial is a no; what it did not find settles nothing
+    ("We confirmed that manure did not reach Example Creek.", ("complaint", None, "no", None)),
+    ("We found no evidence that manure reached Example Creek.", ("complaint", None, "not stated", None)),
+    # a page with no comments says nothing
+    ("", ("complaint", None, "not stated", None)),
+])
+def test_the_kind_and_the_water_come_from_the_shared_functions(comments, expected):
+    assert reading(comments) == expected
+
+
+@pytest.mark.parametrize("office", T.EFOS)
+@pytest.mark.parametrize("efo", ["Jackson", "Columbia", "", None])
+def test_every_field_office_of_tdec_is_tdecs_own_on_every_complaint(office, efo):
+    assert reading(f"{office} EFO staff observed manure entering Example Creek.", efo=efo) == \
+        ("agency_record", "agency", "yes", "Example Creek")
+
+
+def test_the_eight_field_offices_are_named_as_the_list_writes_them():
+    assert T.EFOS == ("Chattanooga", "Columbia", "Cookeville", "Jackson", "Johnson City", "Knoxville", "Memphis",
+                      "Nashville")
+    listed = {r["EFO"].strip() for r in list_rows() if r["EFO"].strip()}
+    assert listed == set(T.EFOS)
+    for e in T.EFOS:
+        assert {f"{e} EFO", f"{e} Environmental Field Office", f"{e} Field Office"} <= set(T.AGENCY)
+    assert T.agency_of("Jackson") == T.AGENCY and T.agency_of(None) == T.AGENCY
+    assert T.agency_of("Example Office")[-3:] == ("Example Office EFO", "Example Office Environmental Field Office",
+                                                  "Example Office Field Office")
+
+
+def test_a_notice_of_violation_in_the_status_alone_states_no_release():
+    assert reading("Complainant states manure is running into Example Creek.", status="NOV") == \
+        ("complaint", "other", "not stated", None)
+    assert reading("We found that the waste lagoon had overflowed into Example Creek.", status="NOV") == \
+        ("agency_record", "agency", "yes", "Example Creek")
+
+
+def test_only_first_person_sentences_of_tdecs_own_are_own():
+    text = ("Anonymous caller reported hog waste in Example Branch. We investigated and found the lagoon full.\n"
+            "Complainant stated the following:\nWe see manure in our creek.")
+    assert T.first_person(text) == ["We investigated and found the lagoon full"]
+
+
+def test_the_kind_quotes_the_deciding_words_and_the_water_its_sentences_with_no_wording_of_its_own():
+    k, w = T.page_reading({"P34251_COMMENTS": "Upon arrival, I observed manure flowing into Example Creek."}, None)
+    assert k == {"record_kind": "agency_record", "case": "agency",
+                 "words": "Upon arrival, I observed manure flowing into Example Creek"}
+    assert w == {"water_reached": "yes", "words": "Upon arrival, I observed manure flowing into Example Creek",
+                 "waterbody_text": "Example Creek"}
+    assert not hasattr(T, "KIND_BASIS") and not hasattr(T, "WATER_BASIS")
+
+
+def test_the_reading_is_a_pure_function_of_the_page_and_reads_a_published_raw_page_alike():
+    fields = T.read_detail(page("142154", comments=AGENCY_PAGE, P34251_STATUS="NOV"), "142154")
+    kept = json.loads(json.dumps(fields))
+    first = T.page_reading(fields, "Columbia")
+    assert T.page_reading(fields, "Columbia") == first and fields == kept
+    published = json.loads(json.dumps(T.page_raw("142154", {"read_at": AT, "fields": fields})))
+    again = T.fields_of_page(published)
+    assert T.page_reading(again, "Columbia") == first
+    assert again["P34251_CONCERNING_OTHER"] == "" and again["P34251_COMMENTS"] == AGENCY_PAGE
+    assert "P34251_ROW_ID" not in again and set(again) == set(fields) - {"P34251_ROW_ID"}
+
+
+def test_a_complaints_yes_is_not_stated_and_names_no_water(monkeypatch):
+    monkeypatch.setattr(T.S, "who_speaks", lambda own, account, agency: ("other", "complainant"))
+    k, w = T.page_reading({"P34251_COMMENTS": "We observed manure flowing into Example Creek."}, None)
+    assert k["record_kind"] == "complaint" and w["water_reached"] == "not stated" and "waterbody_text" not in w
+    assert w["hedged_words"] == "We observed manure flowing into Example Creek"
+
+
+# ---------------------------------------------------------------- the files beside the reader
+
+def test_the_feed_cap_is_above_the_run_limit():
+    mk = (ROOT / "Makefile").read_text()
+    cap = int(re.search(r"^export FEED_CAP_ingest_tn_tdec_complaints_animal_waste \?= (\d+)$", mk, re.M).group(1))
+    assert cap == T.RUN_WALL_S + 60 and T.PAGES_WALL_S < T.RUN_WALL_S < cap
+
+
+def test_the_source_file_names_what_the_pages_add():
+    y = (ROOT / "data" / "sources" / f"{T.SOURCE_ID}.yaml").read_text()
+    assert "page.comments" in y.splitlines()[0]
+    assert "Each complaint's page adds how the complaint came in" in y
+
+
+def test_the_fixture_carries_invented_contacts_only():
+    t = (FIX / "complaint.html").read_text(encoding="utf-8")
+    assert all(m.endswith("@example.org") for m in re.findall(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", t))
+    assert all(m.startswith("(555)") for m in re.findall(r"\(\d{3}\)\s*\d{3}-\d{4}", t))
+    assert not re.findall(r"2005(?::|&#x3A;)\d+(?::|&#x3A;)(?!4000000000001)\d{6,}", t)
