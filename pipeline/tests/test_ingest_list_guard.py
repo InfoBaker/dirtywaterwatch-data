@@ -31,6 +31,8 @@ EXCLUDED = {
                     "and registry records of the same outfalls; it writes its events file there, every hour",
     "pa_echo_violations": "INGEST_SNAPSHOTS: Pennsylvania's ECHO single-event violations, run after PWD, ALCOSAN and Erie "
                           "have refreshed so its records link to theirs; it writes its events file there",
+    "us_epa_icis_farm_sev_link": "INGEST_SNAPSHOTS: ties EPA's farm violation records to the Michigan department's own "
+                                 "records after the feeds; its feed, us_epa_icis_farm_sev, is in the ingest list",
     "rainfall": "INGEST_EXTRA (make rainfall), after the feeds; writes no events file",
     "waters_from_nhd": "INGEST_SKIP: runs as waters-nhd (INGEST_EXTRA) with a time budget",
     "waters_extra": "INGEST_SKIP: a water-record builder, no events file",
