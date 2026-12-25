@@ -14,15 +14,19 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_webshare_secret_only_reaches_ingestion_step():
     workflow = yaml.safe_load((ROOT / '.github/workflows/refresh.yml').read_text())
     found = []
-    for job in workflow['jobs'].values():
+    for name, job in workflow['jobs'].items():
         assert 'WEBSHARE_API' not in job.get('env', {})
         for step in job['steps']:
             if 'WEBSHARE_API' in step.get('env', {}):
-                found.append(step)
-                assert step['id'] == 'ingest'
-                assert 'proxy_run.py' in step['run'] and '--ingest-only' in step['run']
+                found.append((name, step.get('id')))
+                assert 'proxy_run.py' in step['run']
                 assert 'set -o pipefail' in step['run'] and 'scripts/log_redact.py' in step['run']
-    assert len(found) == 1
+                if name == 'probe':   # the dispatch-only probe job (tests/test_tn_tdec_page_probe.py pins it)
+                    assert 'ingest.tn_tdec_page_probe' in step['run']
+                    assert step['env']['WEBSHARE_RESIDENTIAL_RUN_BYTES'] == '0'
+                else:
+                    assert '--ingest-only' in step['run']
+    assert found == [('refresh', 'ingest'), ('probe', 'probe')]
     refresh = next(s for j in workflow['jobs'].values() for s in j['steps'] if s.get('id') == 'refresh')
     assert '--after-ingest' in refresh['run']
     assert refresh['env']['INGEST_SKIPPED'] == "${{ steps.ingest.outputs.skipped }}"
