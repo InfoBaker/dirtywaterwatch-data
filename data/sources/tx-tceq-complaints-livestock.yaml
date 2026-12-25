@@ -21,8 +21,13 @@ level: "state"
 #   its application 62. Left out 395: odour, flies or dust 229, no waste or water named 74, drinking water systems 47,
 #   aquaculture 21, carcasses 16, no allegation 8. Kept by year: in the audit.
 # notice_type: "Type of notice the regulated entity received for the incident, which will be a Notice of Violation (NOV)
-#   or Notice of Enforcement (NOE)" (TCEQ's description of the field); kept as written;
-#   every record is a complaint.
+#   or Notice of Enforcement (NOE)" (TCEQ's description of the field); kept as written. The record kind follows who
+#   speaks in the row, by the shared who_speaks (ingest/ia_dnr_focomp_spills.py): TCEQ's comment and action record
+#   what its investigators saw, measured or confirmed of a release, the party's own report or an official's own
+#   report: TCEQ's record; else a complaint. A complaint the shared rules read as TCEQ's record whose comment and
+#   action leave the release in doubt stays a complaint, listed by its number with TCEQ's words and the reason
+#   (UNDECIDED; raw.undecided, meta.undecided). Water reached is read on TCEQ's own words only. The allegation is the
+#   record's description.
 # No point, no water field, no quantity, no time of a release: Incident Start Date and End Date follow the receipt in
 #   the complaints of 2023 on and come before it in older ones; both stay in raw.
 # Cost: 2 requests a day (the count, a few bytes; one page, about 1.4 MB); a read stops after 300 seconds.
@@ -34,7 +39,7 @@ role: "events"
 event_types: ["farm_release"]
 states: ["TX"]
 access: ["api", "csv"]
-access_detail: "The Texas Commission on Environmental Quality posts the complaints it receives on the state's open data portal, with no sign-in. We read the complaints received since 2000 about animal production operations that the commission's water programs handle. Each row gives the date the complaint was received, the operation and county as entered, and a one-sentence summary of what the complainant alleged. We list each complaint whose summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint. Complaints about odor, flies or dust, about a prison's drinking water and about other matters are left out. A notice of violation or of enforcement, where the row lists one, is kept as written. The rows give dates only, with no point."
+access_detail: "The Texas Commission on Environmental Quality posts the complaints it receives on the state's open data portal, with no sign-in. We read the complaints received since 2000 about animal production operations that the commission's water programs handle. Each row gives the date the complaint was received, the operation and county as entered, a one-sentence summary of what the complainant alleged, the region's comment and the action taken. We list each complaint whose summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint. Where the commission's comment or action records what its investigators saw, measured or confirmed of a release, or the operation's report of its own release, we list it as the commission's record. Complaints about odor, flies or dust, about a prison's drinking water and about other matters are left out. A notice of violation or of enforcement, where the row lists one, is kept as written. The rows give dates only, with no point."
 machine_readable: true
 legal_basis: null
 checked: "2026-12-23"
