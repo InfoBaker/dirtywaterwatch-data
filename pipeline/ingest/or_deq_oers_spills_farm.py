@@ -73,29 +73,24 @@ Records (one per OERS_No; event id or-deq-oers-spills-farm:<OERS_No>; event_type
     so both are read as the account (who_speaks's account; AGENCY "DEQ"), the title first:
     1. DEQ's staff saw, measured or confirmed the release (a part with DEQ or its staff as the subject and a verb of
        finding, the release named, no denial, hedge or third party: "DEQ staff observed manure flowing into Bear
-       Creek"): agency_record;
+       Creek", "Ms. Example of DEQ observed ..."; never a caller's or another person's finding that DEQ's words tell,
+       "DEQ staff reported that the caller observed ...", nor a finding in photographs a caller sent): agency_record;
     2. the party responsible reports its own release ("The operator called to report the spill", "The facility
-       self-reported", "company reported"): agency_record;
-    3. another person's account (the shared third-party words: a complaint, a citizen, a neighbour, an anonymous
-       caller, a complainant: "Citizen reported that a business next to her ...", "Complaint - Manure" in DEQ's title):
-       complaint, "complaint, not confirmed";
-    4. the row does not say who reported ("Caller reported ...": a caller is often the farm, a hauler or a road crew):
-       agency_record, the OERS report DEQ verified, as the layer's name says.
-    Two guards after who_speaks (who_decides), each a rule over the sentence:
-    - a verb of finding whose subject is a person who is not DEQ's staff (NON_STAFF: a title and a name, a caller, a
-      neighbour, a citizen, a resident, a complainant and the other shared third-party persons; at the part's head,
-      after its last "that", or named after "by" in a passive finding) is that person's account: it is no part of DEQ's
-      staff finding (case 1 rests on the other parts, and with none left the row is read again without it), and in a
-      row case 2 or 3 does not decide it makes case 3 ("Mr. Example observed a hose running from the dairy farm to the
-      creek"; "DEQ staff reported that the caller observed manure ..."). A span that names DEQ is DEQ's staff ("Ms.
-      Example of DEQ observed ..."). A person who only reports ("Mr. Example reported ...") decides nothing (case 4);
-    - the farm's own report (FARM_REPORT: the farm, a dairy or another operation, or one of its people, an employee,
-      the owner or the manager, reports: "Example Dairy reported ...", "... is an employee of the pig farm and was
-      instructed to make an OERS report") is case 2 where who_speaks gives case 3 or 4, unless the sentence relays
-      another's words, denies the report, or names a neighbour, a caller or another third party before it; and a
-      third-party word that names a person only as a place's owner, the place the waste ran to ("drains off on to the
-      neighbor's property") or any place in the possessive ("near the neighbor's house"), is no person speaking
-      (third_party; a complainant, an anonymous caller or a witness always is).
+       self-reported", "company reported", "Example Dairy reported ...", "... is an employee of the pig farm and was
+       instructed to make an OERS report"; never an owner of a neighbouring place, nor a report a neighbour tells):
+       agency_record;
+    3. an official reports, finds or visits (a sheriff, the police, a fire department, ODOT, another agency's staff, a
+       named person of another agency: "ODOT reported manure spilled into Bear Creek", "... of BES was checking the
+       site out"): agency_record, an official's own report;
+    4. another person's account (the shared third-party words, a complaint, a citizen, a neighbour, an anonymous
+       caller, a complainant: "Citizen reported that a business next to her ...", "Complaint - Manure" in DEQ's title;
+       or a verb of finding whose subject is a person who is not DEQ's staff, "Mr. Example observed a hose running from
+       the dairy farm to the creek"): complaint, "complaint, not confirmed". A third-party word the text denies ("No
+       complaints were received") or that names a person only as the owner of the place the waste went to ("drains off
+       on to the neighbor's property", "near the neighbor's house") is no person speaking;
+    5. the row does not say who reported ("Caller reported ...": a caller is often the farm, a hauler or a road crew;
+       "Mr. Example reported ..."): agency_record, the OERS report DEQ verified, as the layer's name says.
+    The order is the shared who_speaks's: 1, then 2, 3, 4, 5.
     raw.record_kind_basis names the case and quotes the words that decided it (KIND_BASIS).
   - reported_at: Date2 and Time as the sewage reader reads them (or_deq_oers_spills.times, in the incident's own clock:
     Pacific, or Mountain in Malheur County north of township 35 South, or_deq_oers_spills.zone_of): minute precision,
@@ -252,52 +247,11 @@ AGENCY = ("DEQ",)
 KIND_BASIS = {
     "agency": "what DEQ's staff saw, measured or confirmed, in {where}: \"{words}\"",
     "party": "the responsible party's own report, in {where}: \"{words}\"",
+    "official": "an official's own report, in {where}: \"{words}\"",
     "other": "another person's account, in {where}: \"{words}\"",
     None: "an OERS report DEQ verified, as the layer's name says",
 }
 WHERE = {"title": "DEQ's title (Name)", "narrative": "DEQ's narrative (Situation)"}
-# Two guards after who_speaks (who_decides, module docstring "record_kind"; Missouri's reader guards the same gaps):
-# 1. the subject of a verb of finding: a person who is not DEQ's staff (a title and a name, a caller, a neighbour, a
-#    citizen, a resident, a complainant and the other shared third-party persons), at the part's head or after its
-#    last "that", or named after "by" in a passive finding ("was observed ... by Mr. Example"); a span that names DEQ is
-#    DEQ's staff ("Ms. Example of DEQ observed")
-NON_STAFF = (rf"(?:(?:the|a|an|one|another)\s+)?(?:[\w-]+\s+)?(?:callers?\b|{S.THIRD_PERSON.pattern})|"
-             r"(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+(?-i:[A-Z])[\w'’-]*")
-NON_STAFF_HEAD = re.compile(r"^\W*(?:[\d:/]+\s*(?:hrs?|[AP]\.?M\.?)?\s*[-:,]?\s*)?"
-                            rf"(?:(?:and|but|then|so|later|also),?\s+)*(?P<who>{NON_STAFF})", re.I)
-NON_STAFF_BY = re.compile(rf"\b(?:was|were|been|is|are)\s+(?P<v>{S.FINDING_VERB.pattern})[^.;]{{0,80}}?\bby\s+"
-                          rf"(?P<who>{NON_STAFF})", re.I)
-THAT = re.compile(r"\bthat\b", re.I)
-AGENCY_NAMED = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in AGENCY) + r")\b")
-# 2. the farm's own report: the operation (a farm, a dairy, a ranch, a feedlot ...) or one of its people (an employee,
-#    the owner, the manager ...) as the one who reports, in a sentence that relays no one ("Example Dairy reported ...",
-#    "... is an employee of the pig farm and was instructed to make an OERS report"); a neighbour, an adjacent or nearby
-#    owner in those words is no party (Missouri's OTHER_OWNER)
-OPERATION_NOUN = r"(?:farms?|dair(?:y|ies)|ranch(?:es)?|feed\s*lots?|CAFOs?|digesters?|facilit(?:y|ies)|operations?)"
-FARM_ROLE = (r"(?:employees?|workers?|owners?|operators?|managers?|fore(?:man|men)|herds(?:man|men)|staff|personnel|"
-             r"representatives?)")
-REPORTS = r"(?:report(?:ed|ing|s)?|self[-\s]?report\w*|called|calling|notified|contacted)"
-FARM_REPORT = re.compile(
-    rf"\b{FARM_ROLE}\s+(?:of|at|for|with)\s+(?:the|a|an|this|that|their|his|her)\s+(?:[\w'’-]+\s+){{0,2}}?"
-    rf"{OPERATION_NOUN}\b[^.;]{{0,80}}?\b{REPORTS}\b|"
-    rf"\b(?:the|a|an)\s+(?:[\w'’-]+\s+){{0,2}}?{OPERATION_NOUN}(?:'s|’s)\s+(?:[\w-]+\s+)?{FARM_ROLE}\b"
-    rf"[^.;]{{0,80}}?\b{REPORTS}\b|"
-    rf"^\W*(?:(?:the|a|an)\s+)?(?:[\w'’&-]+\s+){{0,3}}?{OPERATION_NOUN}\s+(?:(?:has|had|have|also|then|later)\s+)*"
-    rf"{REPORTS}\b", re.I)
-OTHER_OWNER = re.compile(r"\b(?:neighbou?r\w*|adjacent|nearby|(?:property|land|home)\s*owners?)\b", re.I)
-REPORT_DENIED = re.compile(r"\b(?:not|never|no|failed|refused|unable)\b|n't", re.I)
-#    and a third-party word that names a person only as the owner of a place, the place the waste ran to ("drains off
-#    on to the neighbor's property") or any place in the possessive ("near the neighbor's house"), is no person
-#    speaking; a word that names a person by the report itself is
-POSSESSIVE = re.compile(r"^(?:'s|’s|'|’)\s")
-REPORTER_WORD = re.compile(r"(?:complain|anonymous|witness|tipster|informant|person\s+who)", re.I)
-TO_PLACE_BEFORE = re.compile(r"\b(?:on\s*to|into|in\s+to|to|toward|towards|across|over|under|through|entered|entering|"
-                             r"enters|reached|reaching|reaches|flooded|flooding|floods|impacted|impacting|impacts|"
-                             r"affected|affecting|affects)\s+(?:(?:the|a|an|his|her|their|its|one|two|several|"
-                             r"adjoining|adjacent|nearby)\s+)?(?:[\w-]+\s+)?$", re.I)
-PLACE_AFTER = re.compile(r"^(?:'s|’s|'|’)?\s+(?:[\w-]+\s+)?(?:propert(?:y|ies)|lands?|yards?|fields?|pastures?|"
-                         r"lots?|parcels?|acreage|homes?|houses?|driveways?|wells?|ponds?|ditch(?:es)?|"
-                         r"fence(?:\s*lines?)?|gardens?|lawns?|grounds?|farms?|ranch(?:es)?|barns?)\b", re.I)
 WATER_MEDIA = {"surface water", "marine water"}
 DRAIN_MEDIA = {"storm drain", "catch basin or vault", "storm drain or outfall"}
 NO_UNIT = {"", "NULL", "NONE"}
@@ -614,105 +568,12 @@ def _parts(texts: list[str]) -> list[str]:
     return [x for t in texts for c in S.clauses(t or "") for x, _ in S.relayed_parts(c)]
 
 
-def non_staff_finding(part: str) -> str | None:
-    """Guard 1 (NON_STAFF): the words of a part in which a person who is not DEQ's staff saw or found the waste or a
-    release ("Mr. Example observed a hose running from the dairy to the creek"), or None."""
-    m = S.FINDING_VERB.search(part)
-    if not m or not (S.WASTE_NAMED.search(part) or S.RELEASE_NAMED.search(part)):
-        return None
-    head = part[:m.start()]
-    heads = [head] + [head[t.end():] for t in THAT.finditer(head)][-1:]
-    for h in heads:
-        s = NON_STAFF_HEAD.match(h)
-        if s and not AGENCY_NAMED.search(h):
-            return f"{h[s.start('who'):].strip()} {m.group(0)}"
-    b = NON_STAFF_BY.search(part)
-    return part[b.start("v"):b.end()] if b else None
-
-
-def _non_staff_in(parts: list[str]) -> list[str]:
-    """The parts that are a non-staff person's finding (non_staff_finding), and a bare verb of finding that continues
-    one ("The caller I spoke with observed manure in the ditch and noted manure entering Oak Creek")."""
-    out, carried = [], False
-    for x in parts:
-        carried = bool(non_staff_finding(x)) or (carried and bool(S.FINDING_VERB.match(x.strip())))
-        if carried:
-            out.append(x)
-    return out
-
-
-def farm_report(texts: list[str]) -> str | None:
-    """Guard 2 (FARM_REPORT): the words in which the farm or one of its people reports, in a sentence that relays no
-    one and names no neighbour or other person before them, the report not denied; or None."""
-    for t in texts:
-        for c in S.clauses(t or ""):
-            m = FARM_REPORT.search(c)
-            if not m or S.RELAYED.search(c) or REPORT_DENIED.search(m.group(0)):
-                continue
-            if OTHER_OWNER.search(c[max(0, m.start() - 40):m.end()]) or \
-                    re.search(rf"\bcallers?\b|{S.OTHER_ACCOUNT.pattern}", c[:m.start()], re.I):
-                continue
-            return m.group(0).strip()
-    return None
-
-
-def third_party(text: str) -> str | None:
-    """The first of the shared third-party words (OTHER_ACCOUNT) in a text that is a person speaking. A word that
-    names a person only as the owner of a place is passed over: the place the waste ran to ("drains off on to the
-    neighbor's property"), or any place in the possessive ("near the neighbor's house", "past a resident's home"); a
-    word that names a person by the report itself (a complainant, an anonymous caller, a witness) is never passed
-    over."""
-    for m in S.OTHER_ACCOUNT.finditer(text or ""):
-        after = text[m.end():]
-        if PLACE_AFTER.match(after) and not REPORTER_WORD.match(m.group(0)) and \
-                (POSSESSIVE.match(after) or TO_PLACE_BEFORE.search(text[:m.start()])):
-            continue
-        return m.group(0)
-    return None
-
-
-def _without(text: str, parts: list[str]) -> str:
-    for x in parts:
-        text = text.replace(x, "", 1)
-    return text
-
-
 def who_decides(rows: list[dict]) -> tuple[str | None, list[str]]:
     """(case, words) of the row: the shared who_speaks with no text of DEQ's own and DEQ's title and narrative as the
-    account, the title first, then the two guards (module docstring "record_kind"):
-    - "agency": the parts DEQ's staff finding rests on, less those whose finder is a person who is not DEQ's staff;
-      with none left, the shared rules again without those parts;
-    - the farm's own report (farm_report) makes "party" where the shared rules give "other" or None;
-    - "other" needs a third-party word that is a person speaking (third_party);
-    - with None, a non-staff person's finding in the row makes "other".
-    words: what decided, each piece as the row writes it."""
+    account, the title first (module docstring "record_kind"); words: what decided, as the row writes it."""
     name, sit = texts_of(rows)
-    texts = [t for t in (name, sit) if t]
-    case, words = S.who_speaks([], texts, AGENCY)
-    refused: list[str] = []
-    while case == "agency":
-        found = [x for x in _parts(texts) if x in words]
-        bad = [x for x in _non_staff_in(_parts(texts)) if x in found]
-        if not found or len(bad) < len(found):
-            return "agency", [x for x in found if x not in bad] or [words]
-        refused += [w for w in map(non_staff_finding, bad) if w]
-        rest = [_without(t, bad) for t in texts]
-        if rest == texts:
-            case, words = None, None
-            break
-        texts = rest
-        case, words = S.who_speaks([], texts, AGENCY)
-    if case == "party":
-        return case, [words]
-    party = farm_report(texts)
-    if party:
-        return "party", [party]
-    if case == "other":
-        word = next((w for w in map(third_party, texts) if w), None)
-        if word:
-            return "other", [word]
-    seen = refused or [w for w in map(non_staff_finding, _non_staff_in(_parts(texts))) if w]
-    return ("other", seen[:1]) if seen else (None, [])
+    case, words = S.who_speaks([], [t for t in (name, sit) if t], AGENCY)
+    return case, [words] if words else []
 
 
 def _in_title(name: str, words: list[str]) -> bool:
@@ -737,9 +598,9 @@ def kind_of(rows: list[dict]) -> tuple[str, str]:
 
 
 def _other_parts(parts: list[str]) -> list[str]:
-    """The parts that give another person's account: a third-party word that is a person speaking, or a non-staff
-    person's finding."""
-    return [x for x in parts if third_party(x)] + [x for x in _non_staff_in(parts) if not third_party(x)]
+    """The parts that give another person's account by a third-party word that is a person speaking (the shared
+    third_party); a non-staff person's finding is a relayed part of the shared rules already."""
+    return [x for x in parts if S.third_party(x)]
 
 
 def _own_words(text: str, pieces: list[str]) -> str:
@@ -756,7 +617,8 @@ def _own_words(text: str, pieces: list[str]) -> str:
 def another_account(rows: list[dict]) -> bool:
     """Whether DEQ's title or narrative holds another person's account (_other_parts): an agency record's water is
     then read on DEQ's narrative with that account taken out (water_answer)."""
-    return any(third_party(t) for t in texts_of(rows) if t) or bool(_non_staff_in(_parts(list(texts_of(rows)))))
+    texts = [t for t in texts_of(rows) if t]
+    return any(S.third_party(t) for t in texts) or any(S.non_staff_finding(x) for x in _parts(texts))
 
 
 def farm_rows(rows: list[dict]) -> list[dict]:

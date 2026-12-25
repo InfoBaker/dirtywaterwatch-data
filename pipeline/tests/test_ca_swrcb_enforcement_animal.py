@@ -239,7 +239,8 @@ def test_water_reached_by_the_shared_rules_and_the_water_named_where_the_waste_w
     assert recs["229915"]["raw"]["reached_water"] is True and recs["436928"]["raw"]["reached_water"] is True
     # a rule's words and a drain's course are no release reaching a water
     assert recs["430090"]["farm"]["water_reached"] == "not stated"
-    assert recs["391954"]["farm"]["water_reached"] == "not stated"
+    # a named drain is a water ("corral runoff entering Palmer Drain, which flows to Dry Creek ..."): yes, Palmer Drain
+    assert recs["391954"]["farm"]["water_reached"] == "yes" and recs["391954"]["waterbody_text"] == "Palmer Drain"
     assert all(r["farm"]["water_reached"] != "no" for r in recs.values())
 
 
@@ -645,9 +646,10 @@ def test_the_board_s_words_that_put_the_ground_off_the_containment_are_quoted(fi
 
 def test_a_water_downstream_of_the_drain_the_waste_entered_stays_in_raw(first):
     recs, _ = first
-    assert recs["428274"]["waterbody_text"] is None
+    # the named drain the waste entered is the water reached; the waters it flows on to stay in raw
+    assert recs["428274"]["waterbody_text"] == "Lone Tree Drain"
     assert recs["428274"]["raw"]["downstream_waters_as_written"] == ["Lone Tree Creek"]
-    assert recs["391954"]["waterbody_text"] is None
+    assert recs["391954"]["waterbody_text"] == "Palmer Drain"
     assert recs["391954"]["raw"]["downstream_waters_as_written"] == ["Dry Creek", "Tuolumne River"]
     assert recs["436928"]["waterbody_text"] == "Black Rascal Creek"
 

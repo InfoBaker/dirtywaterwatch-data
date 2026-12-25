@@ -913,11 +913,12 @@ def _impact_name(rows: list[dict]) -> list[str]:
 
 
 def _join_names(first: list[str], more: str | None) -> str | None:
-    """'; '-joined names, each once (compared without regard to case or spacing), the impact comment's first."""
+    """'; '-joined names, each once (compared without regard to case or spacing, a name spelt one letter apart from
+    one already taken left out: S.near_same_name), the impact comment's first."""
     out, seen = [], set()
     for n in first + (more.split("; ") if more else []):
         k = re.sub(r"\s+", " ", n).strip().lower()
-        if k and k not in seen:
+        if k and k not in seen and not any(S.near_same_name(k, o) for o in seen):
             seen.add(k)
             out.append(n.strip())
     return "; ".join(out) or None

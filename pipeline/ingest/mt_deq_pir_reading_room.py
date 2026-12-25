@@ -194,11 +194,11 @@ Water reached (farm.water_reached; never a model; a "no" only from the shared ru
   4. a "no" of the words decides where IMPACT_TO does not say "Surface Water"; beside it, the two disagree: "not
      stated".
   A "yes" of the shared rules is set aside (raw.yes_set_aside, the words and the word that set it aside) where its
-  quoted sentences hold a future, a condition, a doubt or a concern, or name sediment (YES_FAILS: will, would, could,
-  may, might, if, whether, unsure, unable, concerned, worried, potential, possible, eventually, threat, sediment): the rules
-  were written for spill records, and a report tells what may happen ("will eventually run into the creek"), what no
-  one saw ("was unable to observe if waste has entered pond") and what is unsure ("unsure if pollution reaches the
-  river").
+  quoted sentences hold a future, a doubt or a concern (YES_FAILS: will, would, could, may, might, whether, unable,
+  concerned, worried, potential, possible, eventually, threat): a report tells what may happen ("will eventually run
+  into the creek") and what no one saw. A condition ("if"), "unsure" and sediment named as what entered are the shared
+  rules' own (a hedge, another material): "was unable to observe if waste has entered pond", "unsure if pollution
+  reaches the river" and "causes large amounts of sediment ... to enter an unnamed tributary" give no "yes" there.
   5. Else "not stated"; hedged words stay in raw._water_words. IMPACT_TO "Soil", "Ground Water" or "Air" is never a
      "no": it names the medium of one pollutant, not that no water was reached.
   The water's name (waterbody_text) only from DEQ's fields, on every record (a complaint's as the complainant gave it):
@@ -1304,12 +1304,11 @@ def water_name(rows: list[dict], farm_rows: list[dict]) -> str | None:
     return None
 
 
-# a "yes" of the shared rules over a text stands only where none of its quoted sentences holds a future, a condition, a
-# doubt or a concern, or names sediment (yes_fails): the rules were written for spill records, and a
-# complaint tells what may happen ("will eventually run into the creek"), what no one saw ("was unable to observe if
-# waste has entered the pond") and what is unsure ("unsure if pollution reaches the river")
-YES_FAILS = re.compile(r"\b(?:will|would|could|may|might|if|whether|unsure|unable|concern\w*|worr\w*|fears?|feared|"
-                       r"potential\w*|possibl[ey]|eventually|threat\w*|sediment)\b", re.I)
+# a "yes" of the shared rules over a text stands only where none of its quoted sentences holds a future, a doubt or a
+# concern (yes_fails): a complaint tells what may happen ("will eventually run into the creek") and what no one saw; a
+# condition, "unsure" and sediment are the shared rules' own (a hedge, another material)
+YES_FAILS = re.compile(r"\b(?:will|would|could|may|might|whether|unable|concern\w*|worr\w*|fears?|feared|"
+                       r"potential\w*|possibl[ey]|eventually|threat\w*)\b", re.I)
 
 
 def yes_fails(words: str | None) -> str | None:

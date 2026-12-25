@@ -1013,3 +1013,16 @@ def test_an_anonymous_callers_basis_quotes_the_row_not_the_name():
     assert r["raw"]["record_kind_basis"] == ('Complaint. The record gives a third party\'s account: "caller again '
                                              'wishes to remain anonymous".')
     assert "Lee Sample" not in r["raw"]["record_kind_basis"] and r["raw"]["caller"] == "Lee Sample (Anonymous)"
+
+
+def test_a_third_party_who_was_told_does_not_speak():
+    # the caller's citizen value decides the basis; the homeowners who were advised are no speaker
+    told = _call("Pat Sample", "Private Citizen", "To be determined", "manure",
+                 "Caller is reporting a possible release of hog manure to a residential lake. This has happened before "
+                 "and the homeowners were advised to make a report if it happened again.")
+    assert told["farm"]["record_kind"] == "complaint"
+    assert "homeowners were advised" not in told["raw"]["record_kind_basis"]
+    # a homeowner who reports speaks
+    said = _call("Pat Sample", "", "Unknown", "manure", "The homeowner reported manure running into the lake.")
+    assert said["farm"]["record_kind"] == "complaint"
+    assert "homeowner reported" in said["raw"]["record_kind_basis"]

@@ -132,10 +132,26 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      pond"); a distance ("stopped approximately 500' from the Turkey River" [209953], "about 100 yards south of Tipton
      Creek" [219510]); a finding after the water that it was not seen there ("Impact to Richland Creek not observed"
      [219194]); a verb whose subject is a water or a conduit ("The tributary flows into a private farm pond" [218723]);
-     "Dead fish were found in Bear Creek" (no waste named). A water is a creek, river, stream, brook, slough,
-     tributary, lake, pond, reservoir, wetland, marsh, "surface water", "water(s) of the state" ("WOS"), a water body, a
-     waterway that is not a grassed waterway, or a named Branch, Run or Fork; a ditch, a tile line or intake, a drain,
-     a culvert, a ravine, a dry creek bed and a grassed waterway are not ("Manure entered intake" [219712]: not stated).
+     "Dead fish were found in Bear Creek" (no waste named). A release noun counts as the verb does: the discharge, an
+     overflow, spillage ("spillage of waste to wetland"), and runoff in a phrase with no verb after the water and a
+     waste or a production area named with it ("Production area runoff to Cedar Creek"; never "Clean runoff to Bear
+     Creek is diverted around the lot", "Runoff to Bear Creek.", "Stormwater runoff to Bear Creek from the roof.", or
+     what a place has as a rule, "The lot has runoff to Bear Creek during storms."). A named water the coordination
+     passes over is reached too ("runoff to Duck Creek and Coldwater River": both). An either-or of a water and a place
+     that is no water, in either order, does not say a water was reached and is hedged ("the discharge of manure
+     wastewater to surface waters or property not under your control", an order's words under Water Code 13304, and
+     "onto the field or into Bear Creek": not stated; "into Bear Creek or Mud Creek", "into the river or the creek" and
+     "to Bear Creek or its tributaries" name waters: yes). A water is a creek, river, stream, brook, slough, tributary,
+     lake, pond, reservoir, wetland, marsh, bayou, canal, "surface water", "water(s) of the state" ("WOS"), "receiving
+     waters", "waters of the United States", a county or intercounty drain, a water body, a waterway that is not a
+     grassed waterway, or a named Branch, Run, Fork, Bayou, Canal or Drain, its name before or after its kind ("Bayou
+     Teche", "Lake Example") ("Red Run Drain": a county drain is a watercourse and so a water of the state in Michigan,
+     Part 31 of NREPA; never a storm, tile, field or floor drain, a drain a generic word names, "the Ag Drain", or a
+     named drain's tile, line or pipe); a ditch, a tile line or intake, a drain, a culvert, a ravine, a dry creek bed
+     and a grassed waterway are not ("Manure entered intake" [219712]: not stated). A permit's, a design's or a rule's
+     discharge is no release; one "without a permit", "in violation of" a prohibition or "not authorized" is. A name
+     that goes on to a kind written in another case is the whole name ("South Fork Bad RIver"); a name spelt one letter
+     apart from one already given is left out.
   2. No needs a clause that plainly says no water, no surface water or the named water was reached or affected, or
      that the waste was stopped short of or prevented from entering it ("No waterbodies or tile intakes impacted"
      [210370], "did not reach any surface water or drains" [211772], "The spilled manure was contained before in
@@ -159,8 +175,11 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      beside an entry leave it not stated, rule 8). A question ends at its mark: what follows it is read on its own.
      A text in capitals is read through its reading copy ("Texts in capitals", above water_reached).
   3. A hedge in a clause makes that clause not stated: may, might, could, possibly, potentially, likely, probably,
-     appears, apparently, seems, believed, thought, suspected, unclear, unknown, unconfirmed, whether, "cannot be
-     ruled out", "could not determine". "It appears manure reached Bear Creek", "Manure may not have reached Bear
+     appears, apparently, seems, believed, thought, suspected, unclear, unknown, unconfirmed, unsure, whether, a
+     conditional "if" (never "if not more than", "even if", "as if"), "unable to observe", "cannot be ruled out", "could
+     not determine" ("but
+     complainant is unsure if pollution reaches the river", "COMPLAINANT WAS UNABLE TO OBSERVE IF WASTE HAS ENTERED
+     POND"). "It appears manure reached Bear Creek", "Manure may not have reached Bear
      Creek", "No waters of the state or tiles appeared to be impacted" [211408]: not stated. A hedged entry to one water
      beside a denial of another is not stated: "Manure did not reach Mud Creek. It may have reached Bear Creek." keeps
      Bear Creek in waterbody_text. Counter-example: "An unknown amount entered Coon Creek directly" [168125] is yes
@@ -169,9 +188,15 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      before the water: diesel, fuel, oil, milk, hydraulic fluid, silage ...) is not a farm-waste entry, wherever manure
      is mentioned: "The diesel spill entered Bear Creek. Manure was contained on land." and "Manure was contained on
      land and diesel entered Bear Creek": not stated. Counter-example: "Diesel and manure entered Bear Creek" and "The
-     spill entered Bear Creek" (no material named, the spill holds manure): yes.
+     spill entered Bear Creek" (no material named, the spill holds manure): yes. Sediment, silt, soil or mud with no
+     farm waste named before it is another material ("CAUSES LARGE AMOUNTS OF SEDIMENT FROM THE FIELD TO ENTER AN
+     UNNAMED TRIBUTARY", "Sediment from the construction pad"); after the waste it is the waste's load ("Manure and
+     mud washed into Bear Creek": yes), and so is mud or silt from a barnyard, a feedlot, a lot or a pen ("Mud from the
+     barnyard ran into Bear Creek": yes).
   5. A conduit: manure that entered a ditch, tile line, intake, drain or storm sewer, culvert, grassed waterway, ravine,
-     gully or swale that the record says leads, drains, flows or went to a named water is an entry to that water, in
+     gully or swale (or one it went on into: "went into a roadside ditch and into a culvert that impacts the Willamette
+     River") that the record says leads, drains, flows, went to, impacts or is connected to a named water is an entry
+     to that water, in
      the same sentence or another, its words quoted: "released manure to the road ditch that went to a un-named
      tributary of Roff Creek" [206517], "a release ... in to the storm drains ... The storm drains into Linn Creek"
      [183825], "Manure entered the road ditch which drains into Bear Creek": yes. Counter-examples: "Manure entered the
@@ -208,9 +233,10 @@ Water reached (farm.water_reached), by fixed rules on the page's own words, neve
      the same clause is that lake; a text typed with every word capitalised is read through a reading copy as a text in
      capitals is (title_text). The readers' own selection rules keep the public WATER, WATER_NOUN, RELEASE, NEGATION
      and MATERIAL_WORD as they were; these rules read through REACHED_WATER, REACH_RELEASE, NEGATION_W and MOVER_WORD.
-  Whose words (relays, relayed_parts, water_reached_own, staff_finding, who_speaks, log_account, account_only; the
-     comment above them): a reader of a complaint system or an incident log reads water reached on the agency's own
-     words only and decides record_kind by who speaks; this reader uses log_account for the field office's log.
+  Whose words (relays, relayed_parts, water_reached_own, staff_finding, party_report, official_report, third_party,
+     non_staff_finding, who_speaks, log_account, account_only; the comments above them): a reader of a complaint
+     system or an incident log reads water reached on the agency's own words only and decides record_kind by who
+     speaks; this reader uses log_account for the field office's log.
   Whenever the rules disagree and none of them settles it: not stated. water_reached_words quotes the sentences of a
   yes (with "Medium: Surface Water" first when the medium decided); raw._no_water_reason quotes those of a no; a not
   stated answer keeps the sentences that bear on it in raw._water_words.
@@ -272,6 +298,7 @@ import json
 import re
 import sys
 import time
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urljoin
@@ -405,8 +432,43 @@ WATER = rf"(?:{NAMED_WATER}|{WATER_NOUN})"
 # the water rules' own: WATER_NOUN and WATER without a pond of the waste system (_POND). WATER_NOUN and WATER keep every
 # pond for the readers that select records by them ("the manure ponds ... may have been overtopped")
 # a marsh may carry a word of its kind before it ("INTO A HAY MARSH")
-REACHED_WATER_NOUN = WATER_NOUN.replace("ponds?", _POND, 1).replace("|marsh|", r"|(?:[a-z]+\s+)?marsh(?:es)?|", 1)
-REACHED_WATER = rf"(?:{NAMED_WATER}|{REACHED_WATER_NOUN})"
+# the water rules' own waters beside WATER_NOUN, each a water by the law that defines the receiving water: a bayou (a
+# slow stream); a canal (an open channel that carries surface water on: California's Water Code 13050(e) counts "any
+# surface water" a water of the state, and the regional boards cite discharges "into MID canal"); "receiving waters", the
+# permit's word for the water a discharge goes to; "waters of the United States", the Clean Water Act's (33 U.S.C.
+# 1362); a county or intercounty drain (Michigan's county drains are watercourses and so waters of the state under
+# Part 31 of NREPA: "Discharge to county drain due to failed pipe system"), never its tile, line or pipe
+_DRAIN_PART = r"(?!\s+(?i:tiles?|lines?|pipes?|piping|outlets?|inlets?|grates?|covers?|boxes?|systems?)\b)"
+_MORE_WATER = (r"(?:bayous?|(?:(?:(?-i:[A-Z][\w.-]*)|open|irrigation|freshwater|fresh\s+water|main|lateral|supply|"
+               r"district|concrete|lined)\s+){0,5}canals?|receiving\s+(?:waters?|streams?)|waters?\s+of\s+the\s+"
+               r"(?:united\s+states|u\.?\s?s\.?)(?:\s+of\s+america)?|(?-i:WOTUS)|"
+               rf"(?:inter-?\s*)?county\s+drains?\b{_DRAIN_PART})\b")
+REACHED_WATER_NOUN = (WATER_NOUN.replace("ponds?", _POND, 1).replace("|marsh|", r"|(?:[a-z]+\s+)?marsh(?:es)?|", 1)
+                      .replace("(?:(?:un-?named", f"(?:{_MORE_WATER}|(?:un-?named", 1))
+# a name of the water rules' own kinds beside NAMED_KIND: a Bayou, a Canal, and a named Drain ("Red Run Drain", "South
+# Medina Drain", "Dixie Drain 5"): a drain with a proper name is a mapped watercourse (Michigan's county drains are
+# "watercourses" and so waters of the state under Part 31 of NREPA, MCL 324.3101; California's Imperial Valley drains
+# are named "waters of the United States" in the board's own words), never a storm, tile, field, floor, French, roof,
+# trench, area, yard, sanitary, sewer, catch-basin, footing or main drain, a drain a generic word names ("the Ag Drain",
+# "the County Drain", a water with no name) or a named drain's tile, line or pipe ("the Smith Drain tile": a conduit)
+_DRAIN_NAMED = "".join(rf"(?<!\b{w}\s)" for w in (
+    "Storm", "Tile", "Field", "Floor", "French", "Roof", "Trench", "Area", "Yard", "Sanitary", "Sewer", "Catch",
+    "Footing", "Basin", "Main", "Drainage", "Gutter", "Shower", "Sink", "Ag", "Agricultural", "Farm", "Barn", "Lot",
+    "Feedlot", "Pit", "Parlor", "Lagoon", "Manure", "Silage", "Bunk", "Pad", "Private", "County", "Intercounty",
+    "Road", "Ditch", "Driveway", "Perimeter", "Curtain", "Interceptor", "Surface", "Subsurface", "Underground",
+    "Pipe", "Culvert", "Gravity", "Outlet", "Inlet", "Center", "Open", "The")) + "Drain" + _DRAIN_PART
+# a name after its kind ("Bayou Teche", "Lake Example"), its words never a road's, a place's or a county's
+_PLACE_WORD = (r"(?:County|Road|Rd|Street|St|Drive|Dr|Lane|Ln|Avenue|Ave|Highway|Hwy|Trail|Bridge|Township|Twp|City|"
+               r"Park|Estates|Village|Subdivision|School|Elementary|Church|Golf|Apartments|Farms?|Dairy|Ranch|Feedlot|"
+               r"Shores?|Heights|Hills|Campground|Boulevard|Blvd|Court|Ct|Place|Way|Circle|Area|District|Association|"
+               r"Inc|LLC|Co|Company)")
+_KIND_FIRST_NAME = (rf"(?-i:(?:Bayou|Lake)(?:\s+(?:(?:of|Of)\s+(?:the|The)\s+)?(?!{_PLACE_WORD}\b)[A-Z][\w'’-]*)"
+                    r"{1,3})")
+_REACHED_NAME = (rf"(?:(?-i:(?:[A-Z][\w'’.-]*\s+){{1,4}}(?:{NAMED_KIND}|Bayou|Canal|{_DRAIN_NAMED}))|"
+                 rf"{_KIND_FIRST_NAME})\b")
+REACHED_NAMED_WATER = rf"(?:{_TRIB}?{_REACHED_NAME})"
+REACHED_NAMED_CASE = re.compile(REACHED_NAMED_WATER, re.I)
+REACHED_WATER = rf"(?:{REACHED_NAMED_WATER}|{REACHED_WATER_NOUN})"
 # a place that carries water on to a water: a ditch, a tile line or intake, a drain or storm sewer, a culvert, a grassed
 # waterway, a ravine, a gully, a swale (rule 5)
 CONDUIT = (r"(?:(?:road\s*|roadside\s+|road-side\s+|field\s+|drainage\s+|storm\s+)?ditch(?:es)?|"
@@ -426,7 +488,8 @@ _COORD = r"(?:(?:[\w'-]+[\s,]+){1,3}?(?:and|then)\s+)?"
 RELEASE = (r"(?:entered|enter(?:s|ing)?|reached|reach(?:es|ing)?|impacted|flow(?:ed|s|ing)?|ran|run(?:s|ning)?|went|"
            r"go(?:es|ing)?|drain(?:ed|s|ing)?|discharg(?:ed|es|ing)|released?|releasing|spill(?:ed|s|ing)?|wash(?:ed|es)|"
            r"seep(?:ed|s|ing)|emptied|pump(?:ed|ing)|leak(?:ed|ing)|travel(?:l?ed|l?ing)|roll(?:ed|ing)|"
-           r"ended\s+up|got|made\s+(?:it|its\s+way)|eventually|overflow(?:ed|ing)|spread(?:s|ing)?)")
+           r"ended\s+up|got|made\s+(?:it|its\s+way)|eventually|overflow(?:ed|ing)|spread(?:s|ing)?|"
+           r"back-?flow(?:ed|ing|s)?)")
 # the words between the release and the water may not pass to another place that leads on ("into a ditch which
 # leads to a small private farm pond", "a dry ravine that feeds a UT to Jones Creek"): that is rule 5's, not a reach
 _GAP = r"(?:(?!\b(?:which|that|leads?|leading|feeds?|feeding|toward|towards|where)\b)[^.;\n]){0,80}?"
@@ -436,16 +499,62 @@ _GAP = r"(?:(?!\b(?:which|that|leads?|leading|feeds?|feeding|toward|towards|wher
 # capped", "The discharge structure to the unnamed tributary was closed") and never "to discharge", what may be done
 _FIXTURE = (r"pipes?|points?|structures?|lines?|valves?|outlets?|permits?|hoses?|ports?|risers?|areas?|locations?|"
             r"ditch\w*|channels?|boxes?|culverts?|spillways?|piping|elevations?|limits?|monitoring|records?")
-REACH_RELEASE = (rf"(?:(?:discharg(?:ed|es|ing)|(?<!\bto\s)discharge)(?!\s+(?:{_FIXTURE})\b)|washing|{RELEASE})")
+REACH_RELEASE = (rf"(?:(?:discharg(?:ed|es|ing)|(?<!\bto\s)discharge)(?!\s+(?:{_FIXTURE})\b)|"
+                 r"(?:overflows?|spillage)(?=\s+(?:of|from|in(?:to)?|to)\b)|runoffs?(?=\s+(?:of|in(?:to)?|to)\b)|"
+                 r"(?<=\bto\s)runoff\b|"
+                 rf"washing|{RELEASE})")
 # a part that speaks of a permit or a design is the permit's, never a release, for a discharge word ("The facility's
 # discharge to Bear Creek is permitted under NPDES", "The lagoon has a designed discharge to Bear Creek in a 25-year
 # storm", "The only permitted discharges to Bear Creek are boiler blow-down water"), or a rule's words ("The discharge of
 # wastewater to surface waters from cropland is prohibited")
-PERMIT_PART = re.compile(r"\b(?:permit\w*|authori[sz]\w*|allow\w*|design\w*|npdes|prohibit\w*|shall)\b", re.I)
+# ("allowing manure to backflow into ..." is what the operation let happen, never a permit's word)
+PERMIT_PART = re.compile(r"\b(?:permit\w*|authori[sz]\w*|allow(?!ing\b)\w*|design\w*|npdes|prohibit\w*|shall)\b", re.I)
+# a permit or a prohibition the discharge broke is no permit's discharge ("Discharge of pollutants to a water of the
+# United States without a National Pollutant Discharge Elimination Permit", "... in violation of a Basin Plan
+# prohibition"), nor is one the record says was not authorized ("Discharge was considered to a waters of the state and
+# not authorized")
+PERMIT_BROKEN = re.compile(r"\b(?:without|in\s+violation\s+of|violat\w*|contrary\s+to)\s+(?:(?:a|an|the|any|its|their)\s+)?"
+                           r"(?:[\w-]+\s+){0,5}?(?:permit\w*|prohibitions?|authori[sz]ations?)\b|"
+                           r"\b(?:was|were|and)\s+(?:(?:also|thus|therefore|so)\s+)?not\s+(?:authori[sz]ed|permitted)\b",
+                           re.I)
 # "run-off" as the noun before its own verb is no release verb ("MANURE RUN-OFF WILL DRAIN TO DITCH ..."); as a verb it
 # is ("CAUSING MANURE TO RUN-OFF THE FIELD INTO A TRIBUTARY")
-RUNOFF_NOUN = r"(?!run-?off\s+(?:will|would|was|were|is|are|has|had|drain\w*|flow\w*|enter\w*|ran|went|reach\w*|from|and|to|,)\b)"
-REACH_INTO = re.compile(rf"\b{RUNOFF_NOUN}{REACH_RELEASE}\b{_GAP}\b(?P<prep>into|in\s+to|to)\s+{_COORD}{_ART}(?P<w>{REACHED_WATER})", re.I)
+RUNOFF_NOUN = r"(?!run-?off\s+(?:will|would|was|were|is|are|has|had|drain\w*|flow\w*|enter\w*|ran|went|reach\w*|from|and|,)\b)"
+# the nouns runoff ("runoff", or "run-off to"), overflow and spillage are an entry only in a phrase with no verb between
+# the noun and the water nor after the water ("Production area runoff to Cedar Creek.", "resulted in runoff to
+# waterbody", "Runoff of manure to ditch to ...", "Overflow of front runoff pond into Red Run Drain"; never "Clean runoff
+# to Bear Creek is diverted around the lot", "the runoff into the creek was stopped", "The overflow event carried a large
+# amount of the concentrated duckweed into the creek"); "to runoff" is the verb ("caused manure to runoff the feedlot into
+# Upper Brush Creek")
+RUNOFF_TO = re.compile(r"^(?:runoffs?|overflows?|spillage)\b(?!\s+(?!(?:of|in(?:to)?|to|from)\b)\w)|"
+                       r"^run-offs?\s+to\b", re.I)
+# the noun runoff is the waste's only with a waste or a production area named in its part ("Production area runoff to
+# Cedar Creek", "Runoff of manure to ditch", "Land application runoff to Duck Creek", "resulted in runoff to waterbody"
+# after "land application of manure"); never bare runoff, storm water's or a roof's ("Runoff to Bear Creek.",
+# "Stormwater runoff to Bear Creek from the roof."); a lot's storm water is its runoff, as _mover reads it
+RUNOFF_WASTE = re.compile(r"\b(?:manure|litter|slurry|effluent|lagoons?|feces|fecal|waste\w*|sludge|leachate|silage|"
+                          r"process\s+water)\b", re.I)
+RUNOFF_SOURCE = re.compile(rf"{RUNOFF_WASTE.pattern}|\b(?:production\s+areas?|feed\s*lots?|lots?(?!\s+of\b)|"
+                           rf"barnyards?|(?:open\s+)?yards?|pens?|corrals?|land[-\s]+appli\w+|"
+                           rf"appli(?:ed|cation)\s+(?:fields?|areas?|sites?)|{'|'.join(_ANIMAL_ALT.values())})\b", re.I)
+# what a place has as a rule is no record of what it did ("The lot has runoff to Bear Creek during storms.")
+RUNOFF_HABIT = re.compile(r"\b(?:has|have|had)\s+(?:(?:\w+\s+){0,2}?)run-?offs?\b|"
+                          r"\bduring\s+(?:\w+\s+)?(?:storms|rains|rain\s+events|storm\s+events|rainfall\s+events|"
+                          r"wet\s+weather)\b|\bwhen(?:ever)?\s+it\s+rains\b|\bafter\s+(?:\w+\s+)?rains\b", re.I)
+
+
+def _runoff_of_waste(part: str, start: int) -> bool:
+    """Whether the noun runoff at start is the waste's (RUNOFF_SOURCE in its part, the word itself left out); a roof's
+    runoff needs a waste word (RUNOFF_WASTE)."""
+    rest = part[:start] + " " + re.sub(r"^run-?offs?", " ", part[start:], flags=re.I)
+    if not RUNOFF_SOURCE.search(rest):
+        return False
+    return not re.search(r"\broofs?\b", part, re.I) or bool(RUNOFF_WASTE.search(rest))
+
+
+# (a release "downstream in" a water is in it: "stopped any further discharge downstream in Eskes Drain")
+REACH_INTO = re.compile(rf"\b{RUNOFF_NOUN}{REACH_RELEASE}\b{_GAP}\b(?P<prep>into|in\s+to|to|(?:down|up)stream\s+in)\s+"
+                        rf"{_COORD}{_ART}(?P<w>{REACHED_WATER})", re.I)
 # a release's path that goes on "then into" a water, the release verb earlier in the clause ("THE MAJORITY OF THE MANURE
 # FLOWED TO THE NORTH THROUGH THE FARMERS FIELD THEN ONTO THE NEIGHBORS PROPERTY/FIELD AND THEN INTO A HAY MARSH")
 REACH_THEN = re.compile(rf"\b(?:and\s+)?then\s+(?:in)?to\s+{_ART}(?P<w>{REACHED_WATER})", re.I)
@@ -481,31 +590,52 @@ HARM_NONE = re.compile(rf"(?P<w>{REACHED_WATER})\s+(?:(?:was|were|is|are|has|hav
 # a hearsay, an attribution, a presumption or a condition on a water said harmed ("the creek was reportedly impacted",
 # "river allegedly polluted", "The caller said the creek heavily impacted", "If the creek heavily impacted, call DEQ"):
 # the entry is hedged (rule 3), never a yes; the denials keep their own reading of these words
-HEARSAY = re.compile(r"\b(?:reportedly|allegedly|presumably|supposedly|purportedly|said|says|stated|states|told|"
-                     r"claim\w*|alleg\w*|according\s+to|believe\w*|if|unless|in\s+case)\b", re.I)
+# an either-or of a water and a place that is not a water, in either order: "to surface waters or property not under
+# your control", "into the creek or onto the field", "onto the field or into the creek"; an either-or of two waters
+# names a water reached ("into Bear Creek or Mud Creek", "into the river or the creek", "to Bear Creek or a tributary of
+# Bear Creek", "to Bear Creek or its tributaries")
+_EITHER_TO = r"(?:(?:to|into|in\s+to|onto|on\s+to|on|in|across|over)\s+)"
+EITHER_OR = re.compile(rf"^\s*,?\s*(?:and/)?or\s+{_EITHER_TO}?(?!{_ART}{REACHED_WATER})\w", re.I)
+EITHER_BEFORE = re.compile(rf"\b{_EITHER_TO}(?!{_ART}{REACHED_WATER})(?:[\w'’-]+\s+){{1,5}}?(?:and/)?or\s+"
+                           rf"{_EITHER_TO}?{_ART}$", re.I)
+# a conditional "if" (never "if not more than", "even if", "as if": "We observed manure entering Bear Creek, if not
+# more"; "Manure flowed into Bear Creek if not stopped" is a condition)
+IF = r"(?<!\beven\s)(?<!\bas\s)if(?!\s+not\s+(?:more|less)\b(?:\s+than\b|\s*[.,;:)]|\s*$))"
+# "States" of "the United States" is no verb of speech
+STATES = r"(?<!\bunited\s)states"
+HEARSAY = re.compile(rf"\b(?:reportedly|allegedly|presumably|supposedly|purportedly|said|says|stated|{STATES}|told|"
+                     rf"claim\w*|alleg\w*|according\s+to|believe\w*|{IF}|unless|in\s+case)\b", re.I)
 # rule 5: the waste went into a conduit ("released manure to the road ditch", "Manure entered the tile line") ...
 CONDUIT_ENTRY = re.compile(rf"\b(?:{RELEASE}\b{_GAP}\b(?:into|in\s+to|to|in|down)|reached|entered|enters?)\s+{_ART}"
                            rf"(?P<c>{CONDUIT})", re.I)
+NAME_OF_PLACE = re.compile(r"\s+(?:bridge|road|rd|lane|ln|street|drive|highway|hwy|crossing|park|church|school|estates|"
+                           r"subdivision|trail|avenue|ave|elementary|golf|apartments|village|ranch|dairy|farms?|"
+                           r"feedlot|feeders|cattle|road\s+bridge)\b\.?", re.I)
+NAME_GOES_ON = re.compile(rf"(?:\s+(?-i:[A-Z][\w'’.-]*)){{0,3}}\s+(?=(?-i:[A-Z]))(?i:{NAMED_KIND}|Bayou|Canal|Drain)\b")
+LEAD_NAMED = re.compile(rf"(?<![\w'’-]){_ART}(?P<w>{REACHED_NAMED_WATER})", re.I)
+CONDUIT_ON = re.compile(rf"\s*,?\s*(?:and\s+)?(?:then\s+)?(?:in)?to\s+{_ART}(?P<c>{CONDUIT})", re.I)
 # ... and the record says the conduit leads, drains, flows or went to a named water ("the road ditch that went to a
 # un-named tributary of Roff Creek", "The ditch drains into Bear Creek")
 CONDUIT_LINK = re.compile(rf"(?P<c>{CONDUIT})\s*,?\s*(?:(?:which|that|where)\s+)?(?:then\s+|eventually\s+|also\s+)?"
                           r"(?:continues?\s+to\s+|continued\s+to\s+)?"
-                          r"(?:leads?|led|leading|drains?|drained|draining|flows?|flowed|flowing|goes|went|runs?|ran|"
+                          r"(?:(?:leads?|led|leading|drains?|drained|draining|flows?|flowed|flowing|goes|went|runs?|ran|"
                           r"empties|emptied|feeds?|fed|discharges?|discharged|outlets?)\s+(?:directly\s+|eventually\s+)?"
-                          rf"(?:into|in\s+to|to)\s+{_ART}(?P<w>{NAMED_WATER})", re.I)
+                          r"(?:into|in\s+to|to)\s+|(?:impacts?|impacted|enters?|entered|joins?|joined|reaches|reached)\s+|"
+                          r"(?:(?:is|are|was|were)\s+)?connect(?:s|ed)\s+(?:in)?to\s+)"
+                          rf"{_ART}(?P<w>{REACHED_NAMED_WATER})", re.I)
 # a verb whose subject is a water or a conduit says where that place drains, not what the waste reached: at the start
 # of the clause ("The tributary flows into a private farm pond") or through a relative word ("a small creek that
 # leads to a farm pond")
-PLACE_SUBJECT = re.compile(rf"^\W*(?:(?:the|this|that|a|an)\s+)?(?:[\w-]+\s+){{0,2}}?(?:{WATER_NOUN}|{CONDUIT}|"
-                           rf"{NAMED_WATER})\s*$", re.I)
-PLACE_RELATIVE = re.compile(rf"(?:{WATER_NOUN}|{CONDUIT}|{NAMED_WATER}|drainage(?:\s+(?:area|way|path))?|"
+PLACE_SUBJECT = re.compile(rf"^\W*(?:(?:the|this|that|a|an)\s+)?(?:[\w-]+\s+){{0,2}}?(?:{WATER_NOUN}|{_MORE_WATER}|"
+                           rf"{CONDUIT}|{REACHED_NAMED_WATER})\s*$", re.I)
+PLACE_RELATIVE = re.compile(rf"(?:{WATER_NOUN}|{_MORE_WATER}|{CONDUIT}|{REACHED_NAMED_WATER}|drainage(?:\s+(?:area|way|path))?|"
                             r"drainageways?)[^\w]*(?:[\w-]+\s+){0,4}?"
                             r"(?:which|that|where)\s+(?:(?:is|was|are|were)\s+)?(?:then\s+|eventually\s+|also\s+)?$",
                             re.I)
 # a clause that opens on a water or a conduit and its verb describes where that place goes, wherever the release verb
 # comes later ("The tributary passes through a large wetland area prior to reaching the river")
-PLACE_OPEN = re.compile(rf"^\W*(?:(?:the|this|that|a|an)\s+)?(?:[\w-]+\s+){{0,2}}?(?:{WATER_NOUN}|{CONDUIT}|"
-                        rf"{NAMED_WATER})\s+(?:then\s+|also\s+|eventually\s+)?(?:pass(?:es|ed)?|flows?|flowed|runs?|"
+PLACE_OPEN = re.compile(rf"^\W*(?:(?:the|this|that|a|an)\s+)?(?:[\w-]+\s+){{0,2}}?(?:{WATER_NOUN}|{_MORE_WATER}|"
+                        rf"{CONDUIT}|{REACHED_NAMED_WATER})\s+(?:then\s+|also\s+|eventually\s+)?(?:pass(?:es|ed)?|flows?|flowed|runs?|"
                         r"ran|drains?|drained|leads?|led|goes|went|travels?|continues|continued|meanders?|crosses|"
                         r"crossed|winds|joins|joined|empties|emptied|feeds|fed)\b", re.I)
 # a person or an animal that goes somewhere is no waste reaching a water: "1:31 PM: I went to the stream at the
@@ -550,7 +680,8 @@ NEGATION = re.compile(r"\b(?:no|not|never|nor|none|before|prevent\w*|without|avo
 # across a vegetated area before entering the unnamed tributary" says it entered)
 _STOP_ACT = (r"\b(?:contain\w*|stop\w*|berm\w*|dam(?:s|med|ming)?|dik\w*|plug\w*|block\w*|shut\w*|recover\w*|"
              r"clean\w*|caught|catch\w*|prevent\w*|pump\w*|scrap\w*|absorb\w*|captur\w*)\b")
-NEGATION_W = re.compile(r"\b(?:no|not|never|nor|none|prevent\w*|without|avoid\w*|keep|kept)\b|n't|"
+NEGATION_W = re.compile(r"\b(?:no|not|never|nor|none|prevent\w*|without|avoid\w*|keep|kept)\b|n['’]t|"
+                        r"\bprohibit(?:s|ed|ing)?\s+(?:[\w-]+\s+){0,3}?from\b|"
                         rf"\bnothing\s+(?:[\w'-]+\s+){{0,2}}?(?:{RELEASE}|reach\w*|enter\w*)\b|"
                         rf"{_STOP_ACT}[^.;\n]{{0,120}}?\b(?:before|prior\s+to)\s+(?:[\w'-]+\s+){{0,3}}?"
                         rf"(?:{RELEASE}|reach\w*|enter\w*|get\w*|flow\w*|mak\w*)\b", re.I)
@@ -559,7 +690,9 @@ NEGATION_W = re.compile(r"\b(?:no|not|never|nor|none|prevent\w*|without|avoid\w*
 HEDGE = re.compile(r"\b(?:may(?!\s+\d)|might|could|can(?:not|'t|\s+not)\s+be\s+ruled\s+out|ruled\s+out|possibl[ey]|"
                    r"potential(?:ly)?|likely|likley|probabl[ey]|appear\w*|apparent(?:ly)?|seem\w*|thought|believed?|"
                    r"suspect\w*|(?:unknown|unclear|uncertain|undetermined)(?!\s+(?:amount|quantity|volume|number|"
-                   r"gallons?|of\s+manure))|not\s+(?:sure|known|clear|certain|confirmed)|unconfirmed|if\s+any|whether|"
+                   r"gallons?|of\s+manure))|not\s+(?:sure|known|clear|certain|confirmed)|unconfirmed|unsure|"
+                   rf"{IF}(?![&/])|whether|"
+                   r"unable\s+to\s+(?:observe|see|determine|tell|confirm|verify|say)|"
                    r"check(?:ed|ing)?\s+for|to\s+(?:verify|determine|confirm|see\s+if)|threat)\b", re.I)
 # what would, will or should happen, or what happens as a rule, is no record of what did: an entry is hedged when one
 # of these words is its verb's own auxiliary ("during a rain event, it would flow into Lake Example", "Manure run-off
@@ -571,6 +704,10 @@ HEDGE = re.compile(r"\b(?:may(?!\s+\d)|might|could|can(?:not|'t|\s+not)\s+be\s+r
 # should not affect fish taken out of the River"); "will not" keeps its denial ("HE FEEL THAT MANURE WILL NOT MAKE IT
 # TO CREEK").
 FUTURE = re.compile(r"\b(?:would|will|should)\b(?!\s+(?:still\s+)?continue)", re.I)
+# "going to" before a verb is what is to come ("as if they are going to push it into the creek again", "Manure is going
+# to flow into Bear Creek"); "going to Bear Creek" is where it went
+GOING_TO = re.compile(rf"^go(?:es|ing)\s+to\s+(?!{_ART}{REACHED_WATER})(?!(?:the|a|an|this|that|its|their|his|her|any)\b)"
+                      r"[a-z]+\b", re.I)
 FUTURE_AUX = re.compile(r"(?:\b(?:would|will|should|could)\s+(?:not\s+)?(?:(?:have|be|still|also|then)\s+)*|"
                         r"\b(?:typically|usually|generally|normally|often)\s+)(?:\w+ly\s+)?$", re.I)
 NOUN_BEFORE = re.compile(r"\b(?:a|an|the|any|unpermitted|permitted|illegal|several|two|three|ongoing|direct|these|those|"
@@ -614,9 +751,9 @@ MATERIAL_WORD = re.compile(r"\b(?:(?P<farm>manure|litter|slurry|effluent|lagoon|
 # leak in a hose bib that was running ... into an unnamed tributary"), and a material word before a kind of water read
 # as a water's name ("Oil Creek")
 MOVER_WORD = re.compile(r"\b(?:(?P<farm>manure|litter|slurry|effluent|lagoon|feces)|(?P<other>diesel|fuel|gasoline|"
-                        r"gas|oil|hydraulic|antifreeze|coolant|milk|whey|silage|fertili[sz]er|anhydrous|ammonia|"
+                        r"gas|oil|hydraulic|antifreeze|coolant|milk(?!\s*(?:barns?|parlou?rs?|house|rooms?|center)\b)|whey|silage|fertili[sz]er|anhydrous|ammonia|"
                         r"pesticides?|herbicides?|chemicals?)|(?P<clean>hose\s+bibs?|(?:fresh|well)\s*water(?:\s*lines?)?|"
-                        r"water\s*lines?))\b"
+                        r"water\s*lines?)|(?P<soil>sediments?|silt|soils?|mud|dirt|topsoil))\b"
                         rf"(?!\s+{NAMED_KIND}\b)", re.I)
 # storm water or rain water named as what moved, with no waste named before it, is not the waste ("There was also
 # evidence of storm water travelling to the creek from the roadway ditches"); bare "water" and "runoff" are not read
@@ -626,6 +763,13 @@ STORM_MOVER = re.compile(r"\b(?:(?:storm|rain|flood)\s*-?\s*waters?|stormwater|r
 # from the open feedlot ran into Bear Creek", "Rain water from the cattle lot flowed into Bear Creek")
 LOT_WORD = re.compile(rf"\b(?:feedlots?|lots?|yards?|barnyards?|pens?|confinements?|barns?|{'|'.join(_ANIMAL_ALT.values())})\b",
                       re.I)
+# mud or silt tied to a barnyard, a feedlot, a lot or a pen: the lot word before it ("barnyard mud", "feedlot silt") or
+# after "from", "off", "out of" or "of" in its part ("Mud from the barnyard", "Silt ... from the feedlot"); sediment
+# from any other place stays another material ("Sediment from the construction pad", "sediment from the corral")
+_LOT = r"(?:barn\s*yards?|feed\s*lots?|(?:(?!parking\b)[\w-]+\s+)?lots?(?!\s+of\b)|(?:[\w-]+\s+)?pens?)"
+SOIL_OF_LOT = re.compile(rf"\b{_LOT}\s+(?:silt|mud)\b|"
+                         rf"\b(?:from|off|out\s+of|of)\s+(?:(?:the|a|an|this|that|its|their|his|her)\s+)?"
+                         rf"(?:[\w-]+\s+){{0,2}}?{_LOT}\b", re.I)
 DISTANCE = re.compile(r"(?:\d[\d,.]*\s*(?:'|feet|foot|ft|yards?|yds?|miles?|mi)\.?(?:\s+(?:to|from|of))?|\bnear(?:by)?|"
                       r"\bfrom|\bof|\bdry|\b(?:due|next|close|adjacent|up|according)\s+to|"
                       r"\btoward(?:s)?|\balong|\bbeside|\babove|\bbelow|\bupstream|\bdownstream)\s*$", re.I)
@@ -686,6 +830,7 @@ IMPACT_NONE = [re.compile(p, re.I) for p in (
 IMPACT_NEGATED = re.compile(r"\b(?:not|never|untrue|false|nor)\b|n't", re.I)
 CLAUSE =re.compile(r"[.;\n]+(?:\s|$)|\n")
 GENERIC_WATER = re.compile(r"^(?:waters?|surface\s+waters?|waters?\s+of\s+the\s+state|wos|water\s*bod(?:y|ies)|"
+                           r"receiving\s+waters?|waters?\s+of\s+the\s+(?:united\s+states|u\.?\s?s\.?)|wotus|"
                            r"waterbod(?:y|ies)|waterways?|water\s*ways)$", re.I)
 
 # ---------------------------------------------------------------- a drain entered, by fixed words (Drain entered)
@@ -880,7 +1025,7 @@ def parts(sentence: str) -> list[str]:
 def _named(w: str) -> str | None:
     """The named water of a matched water text ("Four Mile Creek", "Unnamed Tributary to Roberts Creek"), or None for
     a water with no name ("a water of the state", "the creek")."""
-    m = NAMED_CASE.search(w)
+    m = REACHED_NAMED_CASE.search(w)
     if not m:
         return None
     return re.sub(r"^(?:the|a|an)\s+", "", m.group(0).strip(), flags=re.I)
@@ -894,6 +1039,10 @@ def _head(w: str) -> str:
         return "tributary"
     if GENERIC_WATER.match(t) or re.search(r"\bwaters?\b", t):
         return "water"
+    first = re.match(r"(bayou|lake)\s+(?!.*\b(?:creek|creeek|crick|river|pond|branch|run|slough|reservoir|brook|fork|"
+                     r"marsh|bayou|canal|drain)$)", t)
+    if first:
+        return first.group(1)           # a name after its kind ("Bayou Teche")
     last = re.findall(r"[a-z]+", t)[-1]
     last = {"creeek": "creek", "crick": "creek", "creeeks": "creek", "cricks": "creek"}.get(last, last)
     return re.sub(r"(?<!s)s$", "", last)
@@ -916,6 +1065,36 @@ def _norm(name: str) -> str:
     return re.sub(r"\b(?:creeek|crick)\b", "creek", re.sub(r"\btribuary\b", "tributary", t))
 
 
+def _one_letter_apart(a: str, b: str) -> bool:
+    """Whether two words differ by one letter added, dropped or changed."""
+    if a == b or abs(len(a) - len(b)) > 1:
+        return a == b
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def near_same_name(a: str, b: str) -> bool:
+    """Whether two water names are one name spelt two ways: the same kind and the same words but one, which differs
+    from its counterpart by a single letter and is five letters or more ("DANUSER CREEK" and "DANEUSER CREEK"; never
+    "Bear Creek" and "Beer Creek")."""
+    x, y = _norm(a).split(), _norm(b).split()
+    if len(x) != len(y) or not x or x[-1] != y[-1]:
+        return False
+    diff = [(p, q) for p, q in zip(x, y) if p != q]
+    return len(diff) == 1 and min(len(diff[0][0]), len(diff[0][1])) >= 5 and _one_letter_apart(*diff[0])
+
+
+def distinct_names(names) -> list[str]:
+    """The names, each once: a name already taken or spelt one letter apart from one (near_same_name) is left out."""
+    out = []
+    for n in names:
+        if n and n not in out and not any(near_same_name(n, o) for o in out):
+            out.append(n)
+    return out
+
+
 def _same(a: tuple, b: tuple) -> bool:
     """Whether two waters (name or None, kind) may be the same water: the same name, or the same kind where either
     has no name. A tributary is a water of its own: "tributary of Bear Creek" is never "Bear Creek" (rule 6)."""
@@ -924,19 +1103,27 @@ def _same(a: tuple, b: tuple) -> bool:
     return a[1] == b[1]
 
 
-def _mover(before: str, water: bool = False) -> str:
+def _mover(before: str, water: bool = False, part: str | None = None) -> str:
     """'farm' or 'other': the last material named before the water (rule 4; MOVER_WORD); 'farm' when none is named;
     clean water named after the waste leaves the waste the mover. Storm water or rain water named before the water
     with no material, waste, lot or animal named is 'other' (STORM_MOVER, LOT_WORD). With water (the drain rule), water that
     is the clause's subject with no waste named is 'other' too: storm water, rain, runoff that no animal or lot word
     qualifies (WATER_MOVER: "Storm water entered the intake"; never "The tanker rolled near the water and ..."); a
-    waste or another material named anywhere before decides as rule 4 does."""
+    waste or another material named anywhere before decides as rule 4 does. part, the whole part: soil, mud or silt
+    its part ties to a barnyard, a feedlot, a lot or a pen is the waste's load (SOIL_OF_LOT)."""
     last, farm_seen = None, False
     for m in MOVER_WORD.finditer(before):
         farm_seen = farm_seen or bool(m.group("farm"))
         # clean water (a hose bib, a water line) after the waste leaves the waste the mover ("Manure from the barn and
         # water from the hose bib ran into Bear Creek")
-        last = "farm" if m.group("farm") or (m.group("clean") and farm_seen) else "other"
+        # and soil, sediment or mud after the waste is the waste's load ("manure and mud washed into the creek"); with no
+        # waste named before it, it is another material ("CAUSES LARGE AMOUNTS OF SEDIMENT FROM THE FIELD TO ENTER AN
+        # UNNAMED TRIBUTARY"), unless its part ties it to a barnyard, a feedlot, a lot or a pen ("Mud from the barnyard
+        # ran into Bear Creek", "Silt entered Bear Creek from the feedlot"; never "Sediment from the construction pad")
+        soil_of_lot = bool(m.group("soil")) and re.match(r"(?:mud|silt)$", m.group("soil"), re.I) and \
+            bool(SOIL_OF_LOT.search(part if part is not None else before))
+        last = "farm" if m.group("farm") or ((m.group("clean") or m.group("soil")) and farm_seen) or soil_of_lot \
+            else "other"
     storm = [x for x in STORM_MOVER.finditer(before) if not re.search(r"\bwith\b[^.;,]{0,20}$", before[:x.start()], re.I)]
     if last is None and storm and not WASTE_NAMED.search(before) and not LOT_WORD.search(before):
         return "other"                  # never what the waste was mixed with ("some mixed with snow melt/stormwater")
@@ -1017,15 +1204,36 @@ def entries_in(part: str) -> list[dict]:
                     continue
             if NOT_SEEN.search(part[m.end("w"):]):
                 continue
-            if rx is REACH_INTO and re.match(r"discharg", m.group(0), re.I) and PERMIT_PART.search(part):
+            if rx is REACH_INTO and re.match(r"discharg", m.group(0), re.I) and PERMIT_PART.search(PERMIT_BROKEN.sub(" ", part)):
                 continue                                  # a permit's or a design's discharge
-            farm = _mover(before if rx not in passive else part) == "farm"
-            said = hedged or (rx in passive and bool(HEARSAY.search(part)))
+            if rx is REACH_INTO and RUNOFF_TO.match(m.group(0)) and \
+                    (re.search(rf"{CLAUSE_VERB.pattern}|\b{RELEASE}\b", part[m.end("w"):], re.I) or
+                     re.search(rf"{CLAUSE_VERB.pattern}|\b{RELEASE}\b", part[m.start() + RUNOFF_TO.match(m.group(0)).end():
+                                                                          m.start("prep")], re.I) or
+                     re.search(r"\bclean\s+(?:water\s+)?$", part[:m.start()], re.I)):
+                continue                                  # a release noun with a verb in its phrase, or clean runoff
+            runoff_noun = rx is REACH_INTO and bool(RUNOFF_TO.match(m.group(0))) and \
+                re.match(r"run", m.group(0), re.I)
+            if runoff_noun and not _runoff_of_waste(part, m.start()):
+                continue                                  # runoff that no waste or production area is named with
+            farm = _mover(before if rx not in passive else part, part=part) == "farm"
+            said = hedged or (rx in passive and bool(HEARSAY.search(part))) or \
+                bool(runoff_noun and RUNOFF_HABIT.search(part))
             if rx is not REACH_SEEN and rx not in passive:
                 ahead = part[:m.start()]
                 noun = bool(NOUN_BEFORE.search(ahead)) and re.match(r"(?:discharg|releas|spill)", m.group(0), re.I)
                 said = said or bool(FUTURE_AUX.search(ahead)) or bool(noun and FUTURE.search(ahead))
             waters = [m.group("w")]
+            # a name that goes on past the kind matched, to a kind in any case ("South Fork Bad RIver"), is the whole
+            # name
+            goes_on = NAME_GOES_ON.match(part, m.end("w"))
+            if _named(m.group("w")) and NAME_OF_PLACE.match(part, m.end("w")):
+                continue                                  # "to the Leon Creek Bridge": a place named for the water
+            if rx is REACH_INTO:
+                # a named water the coordination passes over is reached too ("runoff to Duck Creek and Coldwater
+                # River", "into Mud Creek and Bear Creek")
+                lead = part[m.end("prep"):ws]
+                waters = [x.group("w") for x in LEAD_NAMED.finditer(lead)] + waters
             tail = part[m.end("w"):]
             while True:
                 c = re.match(rf"(?:\s*,\s*(?:and\s+)?|\s+and\s+){_ART}(?P<w>{REACHED_WATER})", tail, re.I)
@@ -1033,14 +1241,21 @@ def entries_in(part: str) -> list[dict]:
                     break
                 waters.append(c.group("w"))
                 tail = tail[c.end():]
+            # an either-or that does not say a water was reached: "the discharge of manure wastewater to surface waters or
+            # property not under your control" (an order's words, Water Code 13304)
+            said = said or bool(EITHER_OR.match(tail)) or \
+                (rx is not REACH_SEEN and rx not in passive and bool(EITHER_BEFORE.search(part[:ws]))) or \
+                (rx is REACH_INTO and bool(GOING_TO.match(m.group(0))))
             for w in waters:
                 name = _named(w)
                 if not name and w == m.group("w") and re.search(r"\bthe\s+$", part[:ws], re.I):
                     # "the lake" after the lake's name in the same part is that lake ("the ditch continues to flow into
                     # Example Lake where there is evidence of manure floating in the lake")
-                    same = [n for n in (_named(x.group(0)) for x in NAMED_CASE.finditer(part[:ws]))
+                    same = [n for n in (_named(x.group(0)) for x in REACHED_NAMED_CASE.finditer(part[:ws]))
                             if n and _head(n) == _head(w)]
                     name = same[-1] if same else None
+                if goes_on and w == m.group("w"):
+                    name = (name + goes_on.group(0)) if name else None
                 out.append({"w": name or w, "name": name, "kind": _head(w), "hedged": said, "farm": farm,
                             "harm": rx in passive})
     seen, uniq = set(), []
@@ -1062,6 +1277,14 @@ def conduits_in(part: str) -> tuple[list[dict], list[dict]]:
         if NEGATION_W.search(before) or _place_subject(part, m.start()):
             continue
         got.append({"kind": _conduit(m.group("c")), "hedged": hedged, "farm": _mover(before) == "farm"})
+        # the conduits the same entry goes on into ("went into a roadside ditch and into a culvert that impacts ...")
+        tail = part[m.end("c"):]
+        while True:
+            c = CONDUIT_ON.match(tail)
+            if not c:
+                break
+            got.append({"kind": _conduit(c.group("c")), "hedged": hedged, "farm": _mover(before) == "farm"})
+            tail = tail[c.end():]
     for m in CONDUIT_LINK.finditer(part):
         if NEGATION_W.search(part[m.start():m.start("w")]):
             continue
@@ -1182,9 +1405,16 @@ def normalise_caps(text: str | None) -> str:
     if isinstance(text, ReadingCopy):
         return text
     text = str(text or "")
+    # a typographic apostrophe reads as a straight one ("He didn’t see any evidence that the material made it to any
+    # storm drain" is a denial)
+    plain = text.replace("’", "'").replace("‘", "'")
     if not (caps_text(text) or title_text(text)):
-        return text
-    low = text.lower()
+        if plain == text:
+            return text
+        copy = ReadingCopy(plain)
+        copy.source = text
+        return copy
+    low = plain.lower()
     if len(low) != len(text):
         return text
     chars = list(low)
@@ -1205,7 +1435,7 @@ def normalise_caps(text: str | None) -> str:
         for i in words + [m.start()]:
             chars[i] = chars[i].upper()
     if not caps_text(text):
-        for m in KIND_FIRST.finditer(text):
+        for m in KIND_FIRST.finditer(plain):
             chars[m.start():m.end()] = list(m.group(0))
     copy = ReadingCopy("".join(chars))
     copy.source = text
@@ -1295,7 +1525,7 @@ def _water_reached(materials: list[dict], texts: list[str]) -> dict:
     farm = [e for e in entries if e["farm"] and not e["hedged"]]
     kept = [e for e in farm if not denied(e)]                      # rule 8: the waters entered and not denied
     maybe = [e for e in entries if e["farm"] and e["hedged"] and not denied(e)]
-    names = lambda es: "; ".join(dict.fromkeys(e["name"] for e in es if e["name"])) or None  # noqa: E731
+    names = lambda es: "; ".join(distinct_names(e["name"] for e in es)) or None  # noqa: E731
     words = lambda xs: ". ".join(dict.fromkeys(xs))  # noqa: E731
     stopped = [d for d in denials if not d["general"] and STOPPED.search(d["clause"])]
     if medium and not kept and not farm and not maybe and stopped:
@@ -1386,12 +1616,22 @@ def drain_entered(texts: list[str]) -> str | None:
 # nearby creek"; "We investigated the complaint about manure in Bear Creek and observed manure entering Bear Creek"
 # keeps its finding). A noun that only names the case ("the complaint", "the trip report") relays nothing.
 
-# the words for a third party, one list for every rule that reads them
-THIRD_PARTY = (r"anonymous(?:ly)?(?:\s+(?:caller|call|person|complaint|report))?|complain(?:ant|ants|t|ts|ed|ing)|"
-               r"complaintants?|(?:private\s+|concerned\s+)?citizens?|residents?|neighbou?rs?|fisherm[ae]n|"
+# the words for a third party, one list for every rule that reads them; an owner of a neighbouring, adjacent or
+# downstream place is one ("The caller, a neighboring property owner, reported ...", "The owner of the adjacent farm
+# reported ..."), so are a pond's, a home's or a house's owner ("The pond owner reported ...", "The homeowner reported
+# ...")
+THIRD_PARTY = (r"anonymous(?:ly)?(?:\s+(?:caller|call|person|complaint|report))?|complain(?:ant|ants|t|ts|s|ed|ing)|"
+               r"complaintants?|(?:private\s+|concerned\s+)?citizens?|residents?|neighbou?rs?|"
+               r"(?:neighbou?ring|adjacent|adjoining|downstream)\s+(?:property\s+|land\s*|home\s*)?owners?|fisherm[ae]n|"
+               r"(?:pond|lake|home|house|residence)\s*-?\s*owners?|"
+               r"owners?\s+of\s+(?:the\s+|an?\s+)?(?:adjacent|adjoining|neighbou?ring|nearby|downstream)\s+[\w-]+|"
                r"passer-?s?by|passers?-by|motorists?|witness(?:es|ed)?|tipsters?|informants?|"
                r"person\s+who\s+wished\s+to\s+remain\s+anonymous")
 OTHER_ACCOUNT = re.compile(rf"\b(?:{THIRD_PARTY})\b", re.I)
+# the people of THIRD_PARTY (a complaint named as the case is no person speaking: "During the complaint investigation,
+# manure was observed flowing into ...")
+THIRD_PERSON = re.compile(rf"\b(?:{THIRD_PARTY.replace('complain(?:ant|ants|t|ts|s|ed|ing)|', 'complainants?|')})\b",
+                          re.I)
 # an official who reports what they found on scene: a sheriff, a deputy, the police, a fire department, a road crew
 OFFICIAL = (r"(?:county\s+)?(?:sheriff\S*|deput(?:y|ies)|police|(?:state\s+)?troopers?|state\s+patrol|"
             r"fire\s+(?:department|dept\.?|chief|crew)|firefighters?|hazmat|(?-i:DOT)|(?:road|highway)\s+crews?|"
@@ -1405,15 +1645,18 @@ OWN_SUBJECT = re.compile(r"^\W*(?:(?:and|but|then|so)\s+)*(?:(?:then|later|also|
                          rf"(?:{OWN_WORDS})\b(?:\s+staff)?", re.I)
 # words of attribution: the part is another's account whoever writes it
 RELAYED = re.compile(r"\b(?:reportedly|allegedly|supposedly|purportedly|told|tells|claim(?:s|ed|ing)|"
-                     r"alleg(?:es|ed|ing)|according\s+to|if(?!\s+not\b)|unless|in\s+case|"
+                     rf"alleg(?:es|ed|ing)|according\s+to|{IF}|unless|in\s+case|"
                      r"per\s+(?:the\s+|an?\s+)?(?:anonymous\s+)?(?:complainant|caller|reporter|neighbou?r)|"
                      r"(?:from|by)\s+(?:the\s+|a\s+)?(?:complainant|caller|neighbou?r|resident|citizen|reporter)|"
                      r"(?:complainant|caller|neighbou?r|resident)(?:'s|’s)\s+(?:photos?|pictures?|videos?|images?)|"
+                     r"(?:photos?|pictures?|videos?|images?|footage)\s+(?:that\s+)?(?:the\s+|a\s+)?(?:complainant|"
+                     r"caller|neighbou?r|resident|citizen|reporter)s?\s+(?:sent|provided|took|taken|submitted|shared|"
+                     r"e-?mailed|texted|forwarded)|"
                      r"(?:complaint|allegation|concern)s?\s+(?:which|that)\s+(?:dealt|deals|concerned|concerns|"
                      r"was\s+about|is\s+about|involved|involves|alleged|claimed))\b|"
                      r"\b(?:complainant|caller|complaint|neighbou?r|reporter)\s*:", re.I)
 # a verb of speech: another's account only when another person speaks
-SPEECH = re.compile(r"\b(?:said|says|stated|states|stating|reported|reporting|"
+SPEECH = re.compile(rf"\b(?:said|says|stated|{STATES}|stating|reported|reporting|"
                     r"(?<!trip\s)(?<!site\s)(?<!inspection\s)(?<!investigation\s)reports(?!\s*[.,;:]|$)|"
                     r"indicat(?:es|ed|ing)|explain(?:s|ed|ing)|described|complained|thinks?|texted|e-?mailed|"
                     r"mention(?:s|ed)|contend(?:s|ed)|assert(?:s|ed)|believes?|believed|feels?|spoke\s+of|"
@@ -1425,7 +1668,8 @@ THING_WORDS = re.compile(r"^(?:samples?|sampling|results?|tests?|testing|reports
                          r"readings?|analysis|analyses|screening|monitoring|investigations?|inspections?|maps?|"
                          r"topography|strips?|observations?|findings?|letters?|memo)$", re.I)
 OWN_WORD = re.compile(rf"^(?:{OWN_WORDS})$", re.I)
-CASE_CONTENT = re.compile(r"\b(?:complaints?|allegations?|concerns?|reports?)\s+(?:of|about|regarding|concerning)\b", re.I)
+CASE_CONTENT = re.compile(r"\b(?:complaints?|allegations?|concerns?|reports?)\s+(?:of|about|regarding|concerning)\b|"
+                          r"\b(?:complaints?|allegations?)\b[^.;:]{0,80}?\b(?:regarding|concerning)\b", re.I)
 
 
 def _speaker_word(before: str) -> str:
@@ -1436,9 +1680,53 @@ def _speaker_word(before: str) -> str:
     return words[-1].strip(".") if words else ""
 
 
+# A verb of finding whose subject is a person who is not the agency's staff is that person's account, and relays it
+# as a verb of speech would (non_staff_finding): a title and a name ("Mr. Example observed a hose running from the
+# dairy farm to the creek"), a caller ("The caller I spoke with observed ..."), or a third person ("The neighbor
+# observed ..."), at the part's head or after its last "that" ("DEQ staff reported that the caller observed ..."), or
+# named after "by" in a passive finding ("Manure was observed flowing into Bear Creek by the neighbor"). A span that
+# names the agency is its staff ("Ms. Example of DEQ observed ...", "Dr. Example, the DEQ inspector, observed ..."). A
+# person who only reports ("Mr. Example reported ...") is no finder.
+NON_STAFF = (rf"(?:(?:the|a|an|one|another)\s+)?(?:[\w-]+\s+)?(?:callers?\b|{THIRD_PERSON.pattern})|"
+             r"(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+(?-i:[A-Z])[\w'’-]*")
+NON_STAFF_HEAD = re.compile(r"^\W*(?:[\d:/]+\s*(?:hrs?|[AP]\.?M\.?)?\s*[-:,]?\s*)?"
+                            rf"(?:(?:and|but|then|so|later|also),?\s+)*(?P<who>{NON_STAFF})", re.I)
+NON_STAFF_BY = re.compile(rf"\b(?:was|were|been|is|are)\s+(?P<v>{FINDING_VERB.pattern})[^.;]{{0,80}}?\bby\s+"
+                          rf"(?P<who>{NON_STAFF})", re.I)
+# the surnames of the agency's staff its texts name (staff_names), while a row is read
+_KNOWN_STAFF: ContextVar[frozenset] = ContextVar("_KNOWN_STAFF", default=frozenset())
+SUBJECT_CUT = re.compile(r"\b(?:that|where|when|while|and|because)\b(?=\s+(?:we|i|he|she|they|staff|the|a|an|"
+                         r"(?-i:[A-Z])))", re.I)
+OWN_HEAD = re.compile(rf"^\W*(?:{OWN_WORDS})\b", re.I)
+# the agency named in a person's span: its initials (OWN_WORDS) or its own words for itself
+STAFF_NAMED = re.compile(r"\b(?:(?-i:" + OWN_WORDS.split("(?-i:")[1].rstrip(")") + r")|Mo\s*DNR|department|division|"
+                         r"agency|field\s+office)\b", re.I)
+
+
+def non_staff_finding(part: str) -> str | None:
+    """The words of a part in which a person who is not the agency's staff saw or found the waste or a release (the
+    comment above: "Mr. Example observed"), or None."""
+    m = FINDING_VERB.search(part)
+    if not m or not (WASTE_NAMED.search(part) or RELEASE_NAMED.search(part)):
+        return None
+    head = part[:m.start()]
+    # the verb's own subject: the words after the last "that", "where", "when" or "and" that opens a clause of its own
+    # ("Mr. Example escorted us to the field where we documented ..." is the agency's finding)
+    cuts = list(SUBJECT_CUT.finditer(head))
+    h = head[cuts[-1].end():] if cuts else head
+    if not NON_STAFF_HEAD.match(h) and OWN_HEAD.match(h):
+        return None
+    s = NON_STAFF_HEAD.match(h)
+    known = _KNOWN_STAFF.get()
+    if s and not STAFF_NAMED.search(h) and not any(re.search(rf"\b{re.escape(n)}\b", s.group("who")) for n in known):
+        return f"{h[s.start('who'):].strip()} {m.group(0)}"
+    b = NON_STAFF_BY.search(part)
+    return part[b.start("v"):b.end()] if b and not STAFF_NAMED.search(b.group("who")) else None
+
+
 def relays(x: str) -> bool:
-    """Whether a part relays another's account (the comment above)."""
-    if RELAYED.search(x):
+    """Whether a part relays another's account (the comment above), a non-staff person's finding included."""
+    if RELAYED.search(x) or non_staff_finding(x):
         return True
     for m in SPEECH.finditer(x):
         who = _speaker_word(x[:m.start()])
@@ -1460,13 +1748,32 @@ def relayed_parts(text: str | None) -> list[tuple[str, bool]]:
     """[(part, relayed)] of a text by the sentence and part cutters (clauses, parts), by the rule in the comment
     above. A passage a relaying sentence opens with a colon or "the following" runs to the paragraph's end; one that a
     sentence of speaking with another person opens (SPOKE_WITH) runs until a part on the agency's own subject."""
+    token = _KNOWN_STAFF.set(_KNOWN_STAFF.get() | frozenset(staff_names([str(text or "")])))
+    try:
+        return _relayed_parts(text)
+    finally:
+        _KNOWN_STAFF.reset(token)
+
+
+# a person who is not the agency's staff and found something in one sentence is the "he", "she" or "they" who finds in
+# the next ("Mr. Example observed manure in the ditch. He noted manure entering Bear Creek." is Mr. Example's account)
+PRONOUN_FINDER = re.compile(rf"^\W*(?:(?:and|then|later|also),?\s+)*(?:he|she|they)\b(?:\s+[\w-]+){{0,2}}?\s+"
+                            rf"{FINDING_VERB.pattern}", re.I)
+
+
+def _relayed_parts(text: str | None) -> list[tuple[str, bool]]:
     out = []
     for para in re.split(r"\n\s*\n", str(text or "")):
-        passage = None
+        passage, finder = None, False
         for c in clauses(para):
             carried, case, opens = passage is not None, False, None
+            before, finder = finder, False
             for x in parts(c):
-                if relays(x) or SPOKE_WITH.match(x):
+                if non_staff_finding(x) or (before and PRONOUN_FINDER.match(x)):
+                    finder = True
+                elif OWN_SUBJECT.search(x):
+                    finder = before = False
+                if (before and PRONOUN_FINDER.match(x)) or relays(x) or SPOKE_WITH.match(x):
                     carried = True
                     if c.rstrip().endswith(":") or re.search(r"\bthe\s+following\b", x, re.I):
                         opens = "colon"
@@ -1496,10 +1803,23 @@ def own_texts(texts: list[str]) -> list[str]:
     return out
 
 
+def _staff_known(texts: list[str], agency: tuple[str, ...] = ()):
+    """Set the agency's named staff (staff_names) of a row's texts for the reading of that row; returns the token."""
+    return _KNOWN_STAFF.set(_KNOWN_STAFF.get() | frozenset(staff_names([str(t or "") for t in texts], agency)))
+
+
 def water_reached_own(materials: list[dict], texts: list[str]) -> dict:
     """water_reached on the agency's own parts only (relayed_parts): its yes, its no and the waters it names come from
     them. Where the whole text gives a yes the agency's own parts do not, relayed is True and the relayed words are
     kept in hedged_words (raw), never as a named water or a denial."""
+    token = _staff_known(texts)
+    try:
+        return _water_reached_own(materials, texts)
+    finally:
+        _KNOWN_STAFF.reset(token)
+
+
+def _water_reached_own(materials: list[dict], texts: list[str]) -> dict:
     w = water_reached(materials, texts)
     if not any(r for t in texts for _, r in relayed_parts(t)):
         return w
@@ -1510,51 +1830,451 @@ def water_reached_own(materials: list[dict], texts: list[str]) -> dict:
     return {**own, "hedged_words": ". ".join(dict.fromkeys(said)) or None, "relayed": True}
 
 
-# Who speaks in a source's row (who_speaks), three cases:
+# Who speaks in a source's row (who_speaks), four cases:
 #   "agency": the agency's own staff saw, measured or confirmed the release (staff_finding: a part whose subject is
-#     the agency or its staff, with a verb of finding and a release named, no negation, no hedge, no third party and
-#     no attribution in the part; a bare verb after such a subject in the same sentence keeps it: "Investigators
-#     responded to a complaint and noted manure entering Bear Creek"), or the agency's own parts give a yes;
-#   "party": the party responsible reports its own release, the party the subject of an active verb of reporting
-#     (PARTY_REPORT: "The responsible party called to report a spill", "The operator called to report the spill at
-#     the dairy", "The facility self-reported the overflow"; never "The responsible party was contacted");
-#   "other": anyone else's account (OTHER_ACCOUNT: a complaint, a complainant, a private citizen, a neighbour, an
-#     anonymous caller, a witness): a complaint, "complaint, not confirmed";
+#     the agency or its staff, by its words for itself, its initials or a named member of it, "Ms. Example of DEQ",
+#     "Dr. Example, the DEQ inspector,", with a verb of finding and a release named, no negation, no hedge, no third
+#     party and no attribution in the part, and the finding its own, never a caller's or another person's it tells
+#     (non_staff_finding: "DEQ staff reported that the caller observed ..."); a bare verb after such a subject in the
+#     same sentence keeps it: "Investigators responded to a complaint and noted manure entering Bear Creek"; a preamble
+#     of time or place may come first, "Upon arrival in the area (17:30) the investigator observed ..."; staff the
+#     texts name, "Environmental Investigator, Sam Example", "Sam Example, TCEQ investigator,", "investigated by Sam
+#     Example", are staff by their surname afterwards, "Mr. Example observed ..."; never a finding of a relative clause,
+#     "... where discharges were documented in the past"), or a finding in the passive in the agency's own texts of a
+#     release beyond the farm's own application ("A discharge was observed and sampled"; never "The wastewater was noted
+#     to be flowing south and west from the point of application") that no denial of a discharge in those texts
+#     cancels ("No conclusive evidence of a discharge was found": passive_finding), or the agency's own parts give a
+#     yes;
+#   "party": the party responsible reports its own release (party_report): the party the subject of an active verb of
+#     reporting (PARTY_REPORT: "The responsible party called to report a spill", "The operator called to report the
+#     spill at the dairy", "The facility self-reported the overflow"; never "The responsible party was contacted"), or
+#     the operation or one of its people (FARM_REPORT: "Example Dairy reported ...", "... is an employee of the pig
+#     farm and was instructed to make an OERS report"), a release or the waste named in its sentence or the report
+#     itself made (never "The operator reported that the tear was to be repaired"); never an owner of another's place
+#     (OTHER_OWNER: "The caller, a neighboring property owner, reported ...", a pond's or a home's owner, the owner of
+#     the adjacent farm, a treatment plant's operator), never an owner or operator whose sentence names another
+#     operation as the source (OTHER_SOURCE: "Property owner called about manure runoff from the farm next door into
+#     her pond", a third person's account), never a report another person tells ("The neighbor stated that the
+#     operator called to report ...", "The operator reported a release ..., the neighbor said") or that follows a
+#     caller or another third person named before it in its sentence, never a report denied; or a person the row names
+#     as the party who saw or found a release (party_finding: "owned and operated by Mr. Jack Example ... Mr. Example
+#     observed wastewater discharging into Bear Creek");
+#   "official": an official who is not the agency's staff reports, finds or visits (official_report: a sheriff, a
+#     deputy, the police, a fire department, a road crew, a state's DOT, "ODOT reported manure spilled into Bear Creek";
+#     another agency's staff, "ODA staff observed ...", "TPWD observed dead fish and a discharge ..."; a named person of
+#     another agency, "Sam Example of BES was checking the site out"; a city or county official): the agency's record
+#     of a reported spill; never an official who tells another's account ("The sheriff reported that a citizen saw
+#     ..."), who only reports, calls or notifies where a citizen's, a motorist's or a caller's call is in the row ("ODOT
+#     reported manure spilled into Bear Creek. A motorist called it in.": that person's account, called_in), denies,
+#     hedges or is still on the way; OFFICIAL_CASE turns this case off;
+#   "other": anyone else's account (third_party: a complaint, a complainant, a private citizen, a neighbour, an
+#     anonymous caller, a witness, a neighbouring property owner; a third-party word the text denies, "No complaints
+#     were received", or one that names a person only as the owner of the place the waste went to, "drains off on to
+#     the neighbor's property", "near the neighbor's house", is none), or a non-staff person's finding
+#     (non_staff_finding: "Mr. Example observed a hose running from the dairy farm to the creek", and the "he", "she"
+#     or "they" who finds in the next sentence, PRONOUN_FINDER): a complaint, "complaint, not confirmed";
 #   None: the row does not say who speaks; the reader keeps its own rule.
-# The staff's own finding wins over the other two; the party's own report wins over words of a complaint.
+# The staff's own finding wins over the others; the party's own report and an official's win over another's account.
 STAFF_SUBJECT = rf"(?:{OWN_WORDS})"
+# the agency's own nouns for its staff, without the pronouns: "I" and "we" are the staff only at the part's head ("The
+# caller I spoke with observed ..." is the caller)
+STAFF_NOUN = OWN_WORDS.replace("we|i|", "", 1)
+STAFF_INITIALS = OWN_WORDS.split("(?-i:")[1].rstrip(")")
+_PERSON = r"(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?(?-i:[A-Z][\w'’-]+)(?:\s+(?-i:[A-Z][\w'’-]+)){0,2}"
 RELEASE_NAMED = re.compile(r"\b(?:discharg\w*|releas\w*|spill\w*|overflow\w*|overtop\w*|leak\w*|run-?off|wash-?outs?|"
                            r"flowing|entering|draining|running)\b", re.I)
+# a release named in a finding: never a line, a hose, a pipe, a road, a fence or a water that runs or flows ("The
+# investigator noted a line running across the road")
+FIXTURE_RUNS = re.compile(r"\b(?:lines?|hoses?|pipes?|pipelines?|roads?|fences?|ditch(?:es)?|creeks?|streams?|rivers?)\s+$",
+                          re.I)
+
+
+def release_named(x: str) -> bool:
+    """Whether a part names a release (RELEASE_NAMED), never what a fixture or a water does (FIXTURE_RUNS)."""
+    return any(not FIXTURE_RUNS.search(x[:m.start()]) for m in RELEASE_NAMED.finditer(x))
+
+
 PARTY_REPORT = re.compile(r"\bself[-\s]?report\w*|\b(?:the\s+)?(?:responsible\s+party|(?-i:RP)|owner|operator|"
                           r"permittee|hauler|applicator|contractor|facility|company|(?:farm\s+|site\s+)?manager)"
-                          r"\s*,?\s+(?:of\s+the\s+(?:farm|dairy|facility|operation)\s+)?(?:itself\s+)?"
+                          r"\s*,?\s+(?:of\s+the\s+(?:farm|dairy|facility|operation)\s+|of\s+(?:the\s+)?(?:[\w'’&.-]+\s+){0,4}?"
+                          r"(?:farms?|dair(?:y|ies)|facilit(?:y|ies)|operations?|feed\s*lots?|ranch(?:es)?)\s*,\s+)?"
+                          r"(?:itself\s+)?"
                           r"(?:called|reported|notified|contacted)\b(?!\s+by\b)", re.I)
+# the operation (a farm, a dairy, a ranch, a feedlot ...) or one of its people (an employee, the owner, the manager ...)
+# as the one who reports
+OPERATION_NOUN = r"(?:farms?|dair(?:y|ies)|ranch(?:es)?|feed\s*lots?|CAFOs?|digesters?|facilit(?:y|ies)|operations?)"
+FARM_ROLE = (r"(?:employees?|workers?|owners?|operators?|managers?|fore(?:man|men)|herds(?:man|men)|staff|personnel|"
+             r"representatives?)")
+REPORTS = r"(?:report(?:ed|ing|s)?|self[-\s]?report\w*|called|calling|notified|contacted)"
+FARM_REPORT = re.compile(
+    rf"\b{FARM_ROLE}\s+(?:of|at|for|with)\s+(?:the|a|an|this|that|their|his|her)\s+(?:[\w'’-]+\s+){{0,2}}?"
+    rf"{OPERATION_NOUN}\b[^.;]{{0,80}}?\b{REPORTS}\b|"
+    rf"\b(?:the|a|an)\s+(?:[\w'’-]+\s+){{0,2}}?{OPERATION_NOUN}(?:'s|’s)\s+(?:[\w-]+\s+)?{FARM_ROLE}\b"
+    rf"[^.;]{{0,80}}?\b{REPORTS}\b|"
+    rf"^\W*(?:(?:the|a|an)\s+)?(?:[\w'’&-]+\s+){{0,3}}?{OPERATION_NOUN}\s+(?:(?:has|had|have|also|then|later)\s+)*"
+    rf"{REPORTS}\b", re.I)
+# an owner of another's place, within the words before the report: a neighbouring, adjacent, nearby, downstream or
+# upstream owner, a pond's, a lake's or a home's (the third-party words), or the operator of a plant that is no farm
+# ("The treatment plant operator called to report manure in the creek": no party; the plant's operator, who may be the
+# one who called it in for the agency to find, is no third-party word)
+OTHER_OPERATOR = (r"(?:(?:waste)?water\s+|sewage\s+|sewer\s+|treatment\s+|ethanol\s+|power\s+|processing\s+)+"
+                  r"(?:plant\s+)?(?:operators?|owners?|managers?|superintendents?)|plant\s+(?:operators?|managers?)")
+OTHER_OWNER = re.compile(rf"\b(?:neighbou?r\w*|adjacent|nearby|downstream|upstream|{THIRD_PARTY}|{OTHER_OPERATOR})\b",
+                         re.I)
+# another operation named as the source of what is reported: "manure runoff from the farm next door", "manure from the
+# dairy across the road", "from the neighboring hog farm"; the owner or operator who reports it is no party
+_OTHER_OP = rf"(?:{OPERATION_NOUN}|confinements?|(?:hog\s+|cattle\s+|dairy\s+|turkey\s+|poultry\s+)?barns?|lots?|sites?)"
+OTHER_SOURCE = re.compile(
+    rf"\bfrom\s+(?:the|a|an|that|this)\s+(?:[\w'’-]+\s+){{0,2}}?{_OTHER_OP}\s+(?:next\s+door|across\s+(?:the\s+)?"
+    rf"(?:road|street|highway|way|field|creek|ditch|fence)|nearby|down\s+the\s+(?:road|street|hill)|up\s+the\s+"
+    rf"(?:road|street|hill)|(?:to\s+the\s+)?(?:north|south|east|west)(?:east|west)?(?:\s+of\b)?|upstream|upgradient)\b|"
+    rf"\bfrom\s+(?:the|a|an)\s+(?:neighbou?ring|adjacent|adjoining|nearby|neighbou?r['’]?s|other|another|upstream)\s+"
+    rf"(?:[\w'’-]+\s+){{0,2}}?{_OTHER_OP}\b", re.I)
+REPORT_DENIED = re.compile(r"\b(?:not|never|no|failed|refused|unable)\b|n['’]t", re.I)
+# a person who speaks: a caller or a third person (a verb of speech whose subject is one tells that person's account)
+SPEAKER_WORD = re.compile(rf"^(?:callers?|reporters?|{THIRD_PERSON.pattern})$", re.I)
+
+
+def _negated_before(before: str) -> bool:
+    """Whether a negation earlier in a part reaches the word after before: none of a comma, a semicolon or "but"
+    stands between ("There have not been any complaints from the nearby residents"; "There have been no complaints
+    but the neighbor says ..." keeps "neighbor")."""
+    m = None
+    for m in re.finditer(r"\b(?:no|not|never|nor|none|without)\b|n['’]t", before, re.I):
+        pass
+    return bool(m) and not re.search(r"[,;]|\bbut\b", before[m.end():], re.I)
+
+
+# a third-party word that names a person only as the owner of a place: the place the waste ran to ("drains off on to
+# the neighbor's property") or any place in the possessive ("near the neighbor's house", "past a resident's home"); a
+# farm, a barn or a lot is the operation's, never such a place ("Manure from the neighbor's farm" is a neighbour's
+# word); a word that names a person by the report itself (a complainant, an anonymous caller, a witness) is never a
+# place's owner
+POSSESSIVE = re.compile(r"^(?:'s|’s|'|’)\s")
+REPORTER_WORD = re.compile(r"(?:complain|anonymous|witness|tipster|informant|person\s+who)", re.I)
+TO_PLACE_BEFORE = re.compile(r"\b(?:on\s*to|into|in\s+to|to|toward|towards|across|over|under|through|entered|entering|"
+                             r"enters|reached|reaching|reaches|flooded|flooding|floods|impacted|impacting|impacts|"
+                             r"affected|affecting|affects)\s+(?:(?:the|a|an|his|her|their|its|one|two|several|"
+                             r"adjoining|adjacent|nearby)\s+)?(?:[\w-]+\s+)?$", re.I)
+PLACE_AFTER = re.compile(r"^(?:'s|’s|'|’)?\s+(?:[\w-]+\s+)?(?:propert(?:y|ies)|lands?|yards?|fields?|pastures?|"
+                         r"parcels?|acreage|homes?|houses?|driveways?|wells?|ponds?|ditch(?:es)?|"
+                         r"fence(?:\s*lines?)?|gardens?|lawns?|grounds?)\b", re.I)
+
+
+# the release the reporter names as the reporter's operation's own: "its lagoon overflowed", "his own pit"
+OWN_RELEASE = re.compile(r"\b(?:its|his|her|their)\s+own\b|\b(?:its|his|her|their)\s+(?:[\w-]+\s+)?(?:lagoons?|pits?|"
+                         r"tanks?|basins?|storage|structures?|spreaders?|tankers?|pumps?|hoses?|pipes?)\b", re.I)
+
+
+def third_party(text: str | None) -> str | None:
+    """The first third-party word (OTHER_ACCOUNT) of a text that is a person speaking, or None: not one a negation
+    earlier in its own part reaches ("No complaints were received"), nor one that names a person only as the owner of
+    a place (the comment above). An owner or an operator who reports what another operation released (OTHER_SOURCE in
+    the sentence: "Property owner called about manure runoff from the farm next door into her pond") is a third person
+    too: the words of the report."""
+    for c in clauses(str(text or "")):
+        for p in parts(c) or [c]:
+            for m in OTHER_ACCOUNT.finditer(p):
+                if _negated_before(p[:m.start()]):
+                    continue
+                after = p[m.end():]
+                if PLACE_AFTER.match(after) and not REPORTER_WORD.match(m.group(0)) and \
+                        (POSSESSIVE.match(after) or TO_PLACE_BEFORE.search(p[:m.start()])):
+                    continue
+                if re.match(r"owners?\s+of\b", m.group(0), re.I) and OWN_RELEASE.search(c[c.find(p) + m.end():]):
+                    continue            # the owner of the neighbouring dairy who reports its own lagoon's overflow
+                return m.group(0)
+        if OTHER_SOURCE.search(c):
+            for rx in (PARTY_REPORT, FARM_REPORT):
+                m = rx.search(c)
+                if m and not REPORT_DENIED.search(m.group(0)) and m.start() < OTHER_SOURCE.search(c).start():
+                    return m.group(0).strip()
+    return None
+
+
+def _told_by_other(span: str) -> bool:
+    """Whether a span tells another person's account: a word of attribution, or a verb of speech whose speaker is a
+    caller or a third person ("..., the neighbor said")."""
+    if RELAYED.search(span):
+        return True
+    return any(SPEAKER_WORD.match(_speaker_word(span[:m.start()])) for m in SPEECH.finditer(span))
+
+
+def party_report(texts: list[str]) -> str | None:
+    """The words in which the party responsible reports its own release (the comment above: PARTY_REPORT, FARM_REPORT,
+    with their guards), or None."""
+    for t in texts:
+        for c in clauses(str(t or "")):
+            ps = parts(c) or [c]
+            for rx in (PARTY_REPORT, FARM_REPORT):
+                for m in rx.finditer(c):
+                    if REPORT_DENIED.search(m.group(0)) or OTHER_OWNER.search(c[max(0, m.start() - 40):m.end()]):
+                        continue
+                    if OTHER_SOURCE.search(c, m.start()):
+                        continue                # another operation is the source ("Property owner called about manure
+                        #                         runoff from the farm next door into her pond")
+                    if not (WASTE_NAMED.search(c) or RELEASE_NAMED.search(c) or re.search(r"\breport$", m.group(0), re.I)):
+                        continue                # a report of no release ("The operator reported that the tear was to
+                        #                         be repaired"; "The consultant for the facility contacted the office
+                        #                         and stated the property had been removed")
+                    # the parts the words run through, and what is said before them in the sentence
+                    pos, span = 0, []
+                    for x in ps:
+                        i = c.find(x, pos)
+                        if i < 0:
+                            continue
+                        pos = i + len(x)
+                        if i < m.end() and pos > m.start():
+                            span.append(x)
+                    if _told_by_other(" ".join(span) or m.group(0)):
+                        continue
+                    if re.search(r"\bcallers?\b", c[:m.start()], re.I) or third_party(c[:m.start()]):
+                        continue
+                    return m.group(0).strip()
+    return party_finding(texts)
+
+
+def party_finding(texts: list[str]) -> str | None:
+    """The words in which a person the row names as the party responsible (party_names: "owned and operated by Mr. Jack
+    Example", "Pat Example, the owner") saw or found a release ("Mr. Example observed wastewater discharging into Bear
+    Creek"): the party's own account; or None. A person the row does not name so stays a private person
+    (non_staff_finding)."""
+    names = party_names(texts)
+    if not names:
+        return None
+    who = re.compile(r"^\W*(?:(?:and|then|later|also),?\s+)*(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?(?:[A-Z][\w'’-]+\s+)?"
+                     r"(?-i:" + "|".join(map(re.escape, sorted(names))) + r")\b")
+    for t in texts:
+        for c in clauses(str(t or "")):
+            for x in parts(c) or [c]:
+                m = FINDING_VERB.search(x)
+                if not m or not who.match(x[:m.start()]) or not release_named(x):
+                    continue
+                if re.search(r"[,;]|\b(?:that|where|when|who|which)\b", x[who.match(x).end():m.start()], re.I):
+                    continue                    # the name is not the verb's own subject
+                if NEGATION_W.search(x) or HEDGE.search(x) or third_party(x):
+                    continue
+                return x[:m.end()].strip()
+    return None
+
+
+# an official who is not the agency's staff: a sheriff, a deputy, the police, a fire department, a road crew, a state's
+# DOT (OFFICIAL); another agency's initials, as a subject or before its staff ("ODOT reported ...", "ODA staff
+# observed ...", "TPWD observed ..."); a named person of another agency ("Sam Example of BES"); a city's, a county's or
+# a state's official
+_ACRONYM = (r"(?-i:(?:[A-Z]|Mo|Tx|Mn|Penn){0,3}(?:DOT|DA|DFW|DFG|WD|SP|HP|DNR|DEQ|DEP|DEC|DEM|EPA|ES|FWS|DOH|DH|DPH|OEM|"
+            r"EMA|EMS|PD|FD|SO|CS|DC|DWR|DWQ|BLM|USDA|NRCS|USGS|DOA|DOC|DOI|ACE|COE))")
+NOT_AGENCY = {"RP", "PRP", "NRC", "OERS", "LLC", "INC", "CAFO", "CAFOS", "AFO", "NOV", "NOVS", "NPDES", "CNMP", "BMP",
+              "BMPS", "GPS", "ATV", "HWY", "MP", "AM", "PM", "US", "USA", "UT", "WOS", "NE", "NW", "SE", "SW", "ID",
+              "NA", "OK", "TBD", "PPE", "II", "III", "IV", "CO", "RD", "ST", "AVE", "TV", "PH", "BOD", "TSS", "NH",
+              "DO", "ER", "UTV", "MOU", "MS", "MR", "DR", "MRS", "SPCC", "FYI", "ASAP", "EST", "CST", "CDT", "MST",
+              "MDT", "PST", "PDT", "EDT", "HRS", "ML", "MG", "GAL", "GALS", "LBS", "AKA", "DBA", "CR", "FM", "SH",
+              "SR", "IH", "LMU", "LMUS", "RCS", "RCSS", "BOD", "TDS", "NH", "TCEQ", "CCI", "NOE", "AO"}
+OFFICIAL_WHO = (rf"{OFFICIAL}|{_PERSON}\s*,?\s+(?:of|with|from)\s+(?:the\s+)?(?P<pa>{_ACRONYM})|"
+                rf"(?P<sa>{_ACRONYM})\s+(?:staff|personnel|inspectors?|investigators?|crews?|officers?|officials?|"
+                r"agents?|representatives?|employees?|dispatch(?:ers?)?|incident\s+response|biologists?|wardens?)|"
+                r"(?:city|county|state|federal|municipal|town|village|township)\s+(?:[\w-]+\s+){0,3}?(?:officials?|"
+                r"inspectors?|officers?|agents?|employees?|crews?|staff|personnel)|"
+                rf"^\W*(?:[\d:/]+\s*(?:hrs?|[AP]\.?M\.?)?\s*[-:,]?\s*)?(?:the\s+)?(?P<ha>{_ACRONYM})(?=\s+(?:had\s+|has\s+)?"
+                r"(?:found|observed|confirmed|located|verified|noticed|discovered|saw|documented|identified|traced|"
+                r"reported|called|notified|responded|arrived|investigated|inspected|visited|checked)\b)")
+_OFFICIAL_SEEN = (r"found|observed|confirmed|located|verified|noticed|discovered|saw|documented|identified|traced|"
+                  r"reported|reports|called|notified")
+_OFFICIAL_VISIT = (r"responded|arrived|investigated|inspected|visited|checked|(?:was|were|is|are)\s+(?:checking|"
+                   r"on\s*-?\s*scene|at\s+the\s+(?:site|scene))")
+OFFICIAL_SAID = re.compile(rf"\b(?P<who>{OFFICIAL_WHO})(?P<gap>[^.;]{{0,60}}?)\b(?:(?P<seen>{_OFFICIAL_SEEN})|"
+                           rf"(?P<visit>{_OFFICIAL_VISIT}))\b", re.I)
+# another's account told by the official: after its verb ("reported that a citizen saw ...", "reported that they had
+# received a concern"), or between ("The sheriff reported that a citizen saw ..."); and what is still to come
+OFFICIAL_RETOLD = re.compile(rf"^\s*(?:that\s+)?(?:(?:a|an|the|one)\s+)?(?:(?:[\w-]+\s+)?(?:{THIRD_PARTY})|callers?|"
+                             r"individual|reporting\s+party|concerns?|complaints?)\b|"
+                             r"^\s*(?:that\s+)?(?:he|she|they|it|staff)\s+(?:had\s+|has\s+|have\s+)?received\b", re.I)
+OFFICIAL_GAP_TOLD = re.compile(rf"\b(?:reported|reports|said|says|stated|{STATES}|told|advised|indicated)\s+(?:that\s+)?"
+                               rf"(?!(?:he|she|they|staff|it)\b)\w+|\b(?:{THIRD_PARTY}|callers?)\b", re.I)
+OFFICIAL_AHEAD = re.compile(r"\b(?:will|would|shall|to\s+(?:investigate|confirm|determine|verify|see)|on\s+the\s+way|"
+                            r"en\s+route|in\s+route|is\s+responding|are\s+responding|advised)\b", re.I)
+
+
+# a third person's call in the row: an official who only reports, calls or notifies passes that call on ("ODOT reported
+# manure spilled into Bear Creek. A motorist called it in." is the motorist's account); an official who finds, sees or
+# visits reports what he or she saw ("A citizen called. ODA staff observed manure flowing into Bear Creek.")
+_CALLER_WORD = rf"(?:{THIRD_PARTY}|callers?)"
+CALLED_IN = re.compile(rf"\b{_CALLER_WORD}\b[^.;]{{0,40}}?\b(?:called|calls|phoned|reported|reports|notified|contacted|"
+                       rf"complained|alerted|flagged)\b|"
+                       rf"\b(?:calls?|reports?|tips?|complaints?)\s+(?:(?:was|were)\s+(?:[\w-]+\s+){{0,2}}?)?"
+                       rf"(?:from|by)\s+(?:(?:a|an|the|one)\s+)?(?:[\w-]+\s+)?{_CALLER_WORD}\b|"
+                       rf"\b{_CALLER_WORD}(?:'s|’s)\s+(?:call|report|complaint|tip)\b", re.I)
+_PASSED_ON = re.compile(r"^(?:reported|reports|called|notified)$", re.I)
+# the fourth case of who speaks, an official's own report (the agency's record of a reported spill): True reads it
+# (official_report), False leaves an official's report to the other cases
+OFFICIAL_CASE = True
+
+
+def called_in(texts: list[str]) -> str | None:
+    """The words of a third person's call in a row's texts (CALLED_IN), never one a negation reaches ("No citizen
+    called"), or None."""
+    for t in texts:
+        for c in clauses(str(t or "")):
+            for p in parts(c) or [c]:
+                for m in CALLED_IN.finditer(p):
+                    if not _negated_before(p[:m.start()]):
+                        return m.group(0)
+    return None
+
+
+def official_report(texts: list[str], agency: tuple[str, ...] = ()) -> str | None:
+    """The words in which an official who is not the agency's staff reports, finds or visits (the comment above), or
+    None. A report or a finding names the waste or a release in its part; a visit need not. Initials count only in a
+    text that is not written in capitals, and never the agency's own (agency, OWN_WORDS) or a word of NOT_AGENCY. An
+    official who only reports, calls or notifies where a third person's call is in the row passes that call on
+    (called_in) and is none."""
+    ours = set(agency) | set(re.findall(r"[A-Z]{2,6}", STAFF_INITIALS)) | {"MoDNR"}
+    call = called_in(texts)
+    for t in texts:
+        caps = caps_text(t)
+        for c in clauses(str(t or "")):
+            for x, _ in relayed_parts(c):
+                if RELAYED.search(x):
+                    continue
+                for m in OFFICIAL_SAID.finditer(x):
+                    initials = [m.group(g) for g in ("pa", "sa", "ha") if m.group(g)]
+                    if initials and (caps or any(a in ours or a.upper() in NOT_AGENCY for a in initials)):
+                        continue
+                    if SPEECH.search(x[:m.start()]):
+                        continue                # another's words tell of the official ("He further stated that a
+                        #                         deputy from the sheriff's office visited him")
+                    gap, after = m.group("gap"), x[m.end():]
+                    obj = re.split(r"\s*[,;]|\s+(?:and|but)\s+", after, maxsplit=1)[0]
+                    if REPORT_DENIED.search(gap) or REPORT_DENIED.search(obj) or OFFICIAL_AHEAD.search(gap + " " + obj):
+                        continue
+                    if OFFICIAL_RETOLD.search(after) or OFFICIAL_GAP_TOLD.search(gap) or HEDGE.search(obj):
+                        continue
+                    if m.group("seen") and not (WASTE_NAMED.search(x) or RELEASE_NAMED.search(x)):
+                        continue
+                    if call and m.group("seen") and _PASSED_ON.match(m.group("seen")):
+                        continue                # the report rests on a third person's call in the row
+                    return x[m.start():m.end()].strip()
+    return None
+
+
+# a preamble of time or place before the staff subject ("Upon arrival in the area (17:30) the investigator observed
+# ...", "Upon investigation of the dairy, investigators found ...", "During the investigation, the investigator
+# discovered ...")
+PREAMBLE = (r"(?:(?:upon|during|after|following|on|while|when)\s+(?:(?!(?:the\s+)?(?:" + STAFF_NOUN +
+            r")\b)[\w()/:.'’#-]+,?\s+){0,10}?)?")
+# the agency's staff named in its texts: "Mr. Pat Example, Investigator for the TCEQ ...", "Pat Example and Sam Example
+# of the TCEQ San Angelo Region Office investigated ...", "the investigators, Pat Example and Sam Example, observed ...",
+# "Environmental Investigator, Sam Example"; their surnames are the staff's afterwards ("Mr. Example arrived ...")
+_NOT_A_NAME = (r"(?!(?:The|An?|And|Environmental|Field|Regional|Investigators?|Inspectors?|Staff|Upon|During|On|In|"
+               r"At|Region|Office|County)\b)")
+_NAMED_ONE = (rf"(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?{_NOT_A_NAME}(?-i:[A-Z][a-z][\w'’-]*)(?:\s+(?-i:[A-Z]\.))?"
+              rf"(?:\s+{_NOT_A_NAME}(?-i:[A-Z][a-z][\w'’-]*))?")
+_NAMED_SET = rf"{_NAMED_ONE}(?:\s*,?\s+and\s+{_NAMED_ONE})?"
+# "Sam Example, TCEQ investigator, arrived", "investigated by Sam Example, a TCEQ Example Region water quality
+# investigator"
+STAFF_NAME_SAID = (rf"(?P<a>{_NAMED_SET})\s*,?\s+(?:(?:the|an?)\s+)?(?:(?:(?-i:{{initials}})\s+)(?:[\w-]+\s+){{0,5}}?|"
+                   r"(?:(?:environmental|field|regional)\s+)?)(?:investigators?|inspectors?)\b|"
+                   rf"(?:investigators?|inspectors?)\s*,?\s+(?P<b>{_NAMED_SET})\b|"
+                   rf"(?P<c>{_NAMED_SET})\s+(?:of|with|from)\s+(?:the\s+)?(?-i:{{initials}})\b|"
+                   rf"\b(?:investigated|inspected)\s+by\s+(?P<d>{_NAMED_SET})\b")
+
+
+# the party responsible named in a row's texts: "owned and operated by Mr. Jakob 'Jack' Example", "Pat Example, the
+# owner", "the operator, Mr. Example"; never an owner the third-party words name ("Pat Example, the neighboring property
+# owner")
+_PARTY_NAMED = (rf"(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?{_NOT_A_NAME}(?-i:[A-Z][a-z][\w'’-]*)"
+                rf"(?:\s+['\"‘“](?-i:[A-Z][a-z]+)['\"’”])?"
+                rf"(?:\s+(?-i:[A-Z]\.))?(?:\s+{_NOT_A_NAME}(?-i:[A-Z][a-z][\w'’-]*)){{0,2}}")
+_PARTY_ROLE = (r"(?:owners?|operators?|owner/operators?|owner\s+and\s+operator|managers?|producers?|permittees?|"
+               r"responsible\s+party)")
+PARTY_NAME_SAID = re.compile(
+    rf"\b(?:owned|operated)\s+(?:and\s+(?:operated|owned)\s+)?by\s+(?P<a>{_PARTY_NAMED})|"
+    rf"(?P<b>{_PARTY_NAMED})\s*,\s+(?:the\s+|an?\s+)?(?P<r>(?:[\w'’-]+\s+){{0,2}}?){_PARTY_ROLE}\b|"
+    rf"\b(?:the\s+)?{_PARTY_ROLE}\s*,?\s+(?P<c>(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+{_PARTY_NAMED}|{_PARTY_NAMED}\s*,)", re.I)
+
+
+def party_names(texts: list[str]) -> set[str]:
+    """The surnames of the party responsible its texts name (PARTY_NAME_SAID)."""
+    out = set()
+    for t in texts:
+        if caps_text(t):
+            continue
+        for m in PARTY_NAME_SAID.finditer(str(t or "")):
+            if m.group("r") and OTHER_OWNER.search(m.group("r")):
+                continue
+            said = (m.group("a") or m.group("b") or m.group("c") or "").rstrip(" ,")
+            last = re.findall(r"(?-i:[A-Z][a-z][\w'’-]*)", re.sub(r"['\"‘“][A-Z][a-z]+['\"’”]", " ", said))
+            if last and last[-1] not in {"The", "An", "And", "Mr", "Mrs", "Ms", "Miss", "Dr"}:
+                out.add(last[-1])
+    return out
+
+
+def staff_names(texts: list[str], agency: tuple[str, ...] = ()) -> set[str]:
+    """The surnames of the agency's staff its texts name (STAFF_NAME_SAID)."""
+    names = "|".join(re.escape(a) for a in agency if a)
+    rx = re.compile(STAFF_NAME_SAID.replace("{initials}", names + ("|" if names else "") + STAFF_INITIALS +
+                                            r"|Mo\s*DNR"), re.I)
+    out = set()
+    for t in texts:
+        if caps_text(t):
+            continue
+        for m in rx.finditer(str(t or "")):
+            said = m.group("a") or m.group("b") or m.group("c") or m.group("d")
+            for one in re.split(r"\s*,?\s+and\s+", said):
+                last = re.findall(r"(?-i:[A-Z][a-z][\w'’-]*)", one)
+                if last and last[-1].lower() not in {"the", "an", "and", "environmental", "field", "regional"}:
+                    out.add(last[-1])
+    return out
 
 
 def staff_finding(texts: list[str], agency: tuple[str, ...] = ()) -> str | None:
     """The agency's own parts that record what its staff saw, measured or confirmed of a release (the comment above),
     quoted; or None. agency: the agency's own names as the row writes them ("TCEQ"), beside the general staff words;
     another agency named as the subject ("TPWD observed dead fish ...") finds nothing for this one."""
+    token = _staff_known(texts, agency)
+    try:
+        return _staff_finding(texts, agency)
+    finally:
+        _KNOWN_STAFF.reset(token)
+
+
+def _staff_finding(texts: list[str], agency: tuple[str, ...] = ()) -> str | None:
     names = "|".join(re.escape(a) for a in agency if a)
+    initials = names + ("|" if names else "") + STAFF_INITIALS + r"|Mo\s*DNR"
+    named = (rf"{_PERSON}\s*,?\s+(?:of|with|from)\s+(?:the\s+)?(?-i:{initials})|"
+             rf"{_PERSON}\s*,\s+(?:the|a|an)\s+(?:(?-i:{initials})\s+)?(?:{STAFF_NOUN})\s*,")
+    lone = rf"(?:(?!(?:callers?|{THIRD_PARTY})\b)\w+\s+)?(?:{STAFF_NOUN})"
+    known = staff_names(texts, agency)
+    known_rx = (r"(?:(?:Mr|Mrs|Ms|Miss|Dr)\.?\s+)?(?:[A-Z][\w'’-]+\s+)?(?-i:" + "|".join(map(re.escape, sorted(known))) + ")"
+                if known else None)
     subject = re.compile(rf"^\W*(?:[\d:]+\s*(?:[AP]\.?M\.?)?\s*[-:]?\s*)?(?:(?:and|then|later|also|upon\s+\w+),?\s+)*"
-                         rf"(?:the\s+)?(?:{names + '|' if names else ''}(?:\w+\s+)?(?:{STAFF_SUBJECT}))\b", re.I)
+                         rf"{PREAMBLE}(?:the\s+)?(?:{named}|{known_rx + '|' if known_rx else ''}"
+                         rf"(?:{names + '|' if names else ''}{lone}|i|we)\b)", re.I)
     others = re.compile(r"\b[A-Z]{2,6}\b")
-    ours = set(agency) | set(re.findall(r"[A-Z]{2,6}", OWN_WORDS.split("(?-i:")[1]))
+    ours = set(agency) | set(re.findall(r"[A-Z]{2,6}", STAFF_INITIALS))
     said = []
     for t in texts:
+        caps = caps_text(t)
         for c in clauses(t):
             carried = False
             for x, r in relayed_parts(c):
                 head = subject.search(x)
-                if head and any(a not in ours for a in others.findall(x[:head.end()])):
+                if head and not caps and any(a not in ours and a.upper() not in NOT_AGENCY
+                                             for a in others.findall(x[:head.end()])):
                     head = None                 # another agency's initials as the subject
+                if head:
+                    fv = FINDING_VERB.search(x, head.end())
+                    if fv and RELATIVE.search(x[head.end():fv.start()]):
+                        head = None             # a finding of a relative clause ("... where discharges were documented
+                        #                         in the past"), not the subject's
                 bare = bool(FINDING_VERB.match(x.strip()))
                 ok = bool(head) or (carried and bare)
                 carried = bool(head) or (carried and bare)
-                if r or not ok or not FINDING_VERB.search(x) or not RELEASE_NAMED.search(x):
+                if r or not ok or not FINDING_VERB.search(x) or not release_named(x):
                     continue
-                if NEGATION_W.search(x) or HEDGE.search(x) or OTHER_ACCOUNT.search(x) or re.search(r"\bunable\b", x, re.I):
-                    continue
+                if NEGATION_W.search(x) or HEDGE.search(x) or third_party(x) or re.search(r"\bunable\b", x, re.I):
+                    continue                    # a third party who speaks; "on to an adjacent landowners property" is
+                    #                             a place
                 said.append(x)
     return ". ".join(dict.fromkeys(said)) or None
 
@@ -1563,21 +2283,114 @@ def who_speaks(own: list[str], account: list[str], agency: tuple[str, ...] = ())
     """(case, words) of a row (comment above): own the agency's own texts, account the texts that tell the report as
     it came in (a caller's description, a complaint's nature; its parts with a staff subject count as the agency's
     finding), agency the agency's own names. The words quote what decided the case."""
-    found = staff_finding(own + account, agency)
+    token = _staff_known(own + account, agency)
+    try:
+        return _who_speaks(own, account, agency)
+    finally:
+        _KNOWN_STAFF.reset(token)
+
+
+# a finding in the passive or with no subject, in the agency's own texts (its comment, its action), is the agency's ("A
+# discharge was observed and sampled.", "During the investigation, evidence of a discharge of feedlot wastewater ... was
+# observed"); never one done by someone ("... by the neighbor"), one a relative clause or the past holds ("... where
+# discharges were documented in the past"), nor one denied or hedged. The release found goes beyond the farm's own
+# application of its waste (RELEASE_BEYOND, PLACE_BEYOND): a discharge, a spill, an overflow, a leak, a washout, or the
+# waste flowing or running into a water, a ditch or another conduit, off the property or onto a road or a neighbouring
+# place; never "flowing south and west from the point of application" or "flowing across the field". A denial of a
+# discharge in the agency's own texts of the row (DISCHARGE_DENIED: "No conclusive evidence of a discharge from LMU1 was
+# found", "No discharge was observed") cancels it.
+RELEASE_BEYOND = re.compile(r"\b(?:discharg\w*|spill\w*|overflow\w*|overtop\w*|leak\w*|wash-?outs?|washed\s+out)\b",
+                            re.I)
+_ROAD = r"(?:[\w-]+\s+){0,2}?(?:roads?|roadways?|highways?|hwy|streets?|(?-i:CR|FM|SH|US)\b|county\s+roads?)"
+PLACE_BEYOND = re.compile(rf"\boff(?:\s+of)?\s+(?:the\s+|its\s+|their\s+|this\s+)?(?:[\w-]+\s+)?(?:site|propert(?:y|ies)|"
+                          rf"facility|premises|farm|dairy|lmus?)\b|\bleaving\s+(?:the\s+)?(?:site|property|facility|"
+                          rf"premises|farm|dairy)\b|"
+                          rf"\b(?:on\s*to|into|in\s+to|to|across|onto|entering|reaching|reached|entered|enters|reach(?:es)?)"
+                          rf"\s+{_ART}(?:{REACHED_WATER}|{CONDUIT}|{_ROAD}\b|(?:neighbou?r\w*|adjacent|adjoining)\s+"
+                          rf"(?:[\w-]+\s+)?(?:propert\w+|lands?|fields?|pastures?))", re.I)
+_RELEASE_NOUN = r"(?:discharg\w*|releases?|spill\w*|overflow\w*|run-?off)"
+DISCHARGE_DENIED = re.compile(
+    rf"\b(?:no|not|never|without)\b[^.;]{{0,40}}?\b{_RELEASE_NOUN}\b[^.;]{{0,60}}?\b(?:observed|found|noted|seen|"
+    rf"detected|documented|confirmed|evident|occurred)\b|"
+    rf"\b{_RELEASE_NOUN}\b[^.;]{{0,40}}?\b(?:was|were|is|are|has|have)\s*(?:not|never|n['’]t)\s+(?:been\s+)?(?:observed|"
+    rf"found|noted|seen|detected|documented|confirmed)\b|"
+    rf"\b(?:did|does|do|could)\s*(?:not|n['’]t)\s+(?:observe|find|note|see|detect|document|confirm)\s+(?:an?\s+|any\s+)?"
+    rf"(?:[\w-]+\s+){{0,2}}?{_RELEASE_NOUN}\b", re.I)
+
+
+def release_beyond(x: str) -> bool:
+    """Whether a part names a release beyond the farm's own application of its waste (the comment above)."""
+    return bool(RELEASE_BEYOND.search(x) or PLACE_BEYOND.search(x))
+
+
+def discharge_denied(own: list[str]) -> str | None:
+    """The first part of the agency's own texts that denies a discharge was found (DISCHARGE_DENIED), or None."""
+    for t in own:
+        for c in clauses(str(t or "")):
+            for x, r in relayed_parts(c):
+                if not r and DISCHARGE_DENIED.search(x):
+                    return x
+    return None
+
+
+PASSIVE_FINDING = re.compile(r"\b(?:was|were|been|is|are)\s+(?:\w+ly\s+)?(?:observed|noted|found|documented|confirmed|"
+                             r"detected|photographed|sampled|witnessed|verified|identified|seen|discovered)\b", re.I)
+PAST_TIME = re.compile(r"\bin\s+the\s+past\b|\bpreviously\b|\bhistorically\b|"
+                       r"\b(?:previous|prior|earlier|last)\s+(?:occasions?|years?|inspections?|investigations?|"
+                       r"investigation\s+reports?|reports?|visits?)\b", re.I)
+
+
+def passive_finding(own: list[str]) -> str | None:
+    """The parts of the agency's own texts with a finding in the passive and a release or the waste named (the comment
+    above), quoted; or None."""
+    said = []
+    for t in own:
+        for c in clauses(str(t or "")):
+            for x, r in relayed_parts(c):
+                m = PASSIVE_FINDING.search(x)
+                if r or not m or not release_named(x):
+                    continue                    # a release named, as a staff finding needs ("Several piles of soil and
+                    #                             manure were observed" is none)
+                if re.search(r"\bby\b", x[m.end():], re.I) or RELATIVE.search(x[:m.start()]) or PAST_TIME.search(x):
+                    continue
+                if SPEECH.search(x):
+                    continue                    # what a report says ("Also reported was tail-water run-off from the LMU
+                    #                             was noted")
+                if NEGATION_W.search(x) or HEDGE.search(x) or third_party(x) or re.search(r"\bunable\b", x, re.I):
+                    continue
+                if not release_beyond(x):
+                    continue                    # the farm's own application ("The wastewater was noted to be flowing
+                    #                             south and west from the point of application")
+                said.append(x)
+    if said and discharge_denied(own):
+        return None                     # "No conclusive evidence of a discharge from LMU1 was found."
+    return ". ".join(dict.fromkeys(said)) or None
+
+
+def _who_speaks(own: list[str], account: list[str], agency: tuple[str, ...] = ()) -> tuple[str | None, str | None]:
+    found = staff_finding(own + account, agency) or passive_finding(own)
     if found:
         return "agency", found
     w = water_reached_own([], own)
     if w["answer"] == "yes":
         return "agency", w["words"]
-    for t in own + account:
-        for x, _ in relayed_parts(t or ""):
-            m = PARTY_REPORT.search(x)
-            if m and not RELAYED.search(x):
-                return "party", m.group(0)
-    for t in own + account:
-        m = OTHER_ACCOUNT.search(t or "")
-        if m:
-            return "other", m.group(0)
+    texts = [str(t or "") for t in own + account]
+    party = party_report(texts)
+    if party:
+        return "party", party
+    official = official_report(texts, agency) if OFFICIAL_CASE else None
+    if official:
+        return "official", official
+    for t in texts:
+        word = third_party(t)
+        if word:
+            return "other", word
+    for t in texts:
+        for c in clauses(t):
+            for x, _ in relayed_parts(c):
+                seen = non_staff_finding(x)
+                if seen:
+                    return "other", seen
     return None, None
 
 
@@ -1633,10 +2446,6 @@ OPERATOR_SAID = re.compile(r"(?:\b(?:owner|operator|responsible\s+party|applicat
                            r"employee|facility|site\s+contact)s?\b|(?-i:\bR\.P\.|\bRP\b))[^.;]{0,30}?\b(?:stated|said|"
                            r"indicated|explained|reported|confirmed|called|told)\b", re.I)
 
-
-# the people of THIRD_PARTY (a complaint named as the case is no person speaking: "During the complaint investigation,
-# manure was observed flowing into ...")
-THIRD_PERSON = re.compile(rf"\b(?:{THIRD_PARTY.replace('complain(?:ant|ants|t|ts|ed|ing)|', 'complainants?|')})\b", re.I)
 
 
 def _affirms(x: str) -> bool:

@@ -296,7 +296,11 @@ def test_the_records_and_their_years(first):
     assert (by["2004"], by["2021"], by["2022"], by["2023"], by["2024"], by["2025"], by["2026"]) == \
         (8, 25, 21, 34, 25, 22, 15)
     assert "no start" not in by and d["meta"]["no_start"] == []
-    assert d["meta"]["water_reached"] == {"yes": 15, "no": 0, "not stated": 398}
+    # 11 of EGLE's comments name a release by a noun ("Production area runoff to Cedar Creek", "spillage of waste to
+    # wetland") or a named county drain ("Discharge of manure to South Medina Drain"): yes by the shared rules; 3 more
+    # a county drain ("discharge of milkhouse wastewater to culvert to county drain") or the line to a named one ("out
+    # the line to Jones Drain")
+    assert d["meta"]["water_reached"] == {"yes": 29, "no": 0, "not stated": 384}
     assert d["meta"]["with_site_point"] == 412 and d["meta"]["with_a_row_selected_by_comment"] == 8
 
 
