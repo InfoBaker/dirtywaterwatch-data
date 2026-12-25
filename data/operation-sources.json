@@ -107,13 +107,13 @@
   },
   {
    "state": "GA",
-   "sources": ["us-epa-icis-cafo", "ga-epd-gag930000"],
+   "sources": ["us-epa-icis-cafo", "ga-epd-gag930000", "ga-epd-geos-cafo"],
    "status": "read",
    "barrier": null,
    "barrier_text": null,
    "status_text": null,
    "request": null,
-   "checked": "2026-12-23"
+   "checked": "2026-12-25"
   },
   {
    "state": "HI",
