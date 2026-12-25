@@ -850,7 +850,7 @@
  "farm": {
   "doc": "How we show reported releases of manure and other livestock waste.",
   "exemption": {
-   "text": "The Clean Water Act requires a permit for a discharge from a point source. Its definition of a point source excludes agricultural stormwater discharges and return flows from irrigated agriculture (33 U.S.C. 1362(14)). The releases listed here are those reported to the state.",
+   "text": "The Clean Water Act requires a permit for a discharge from a point source. Its definition of a point source excludes agricultural stormwater discharges and return flows from irrigated agriculture (33 U.S.C. 1362(14)). The releases listed here are those reported to the agency each row names.",
    "cite": "33 U.S.C. 1362(14)",
    "source": "Clean Water Act, sections 402 and 502(14), 33 U.S.C. 1342 and 1362(14)"
   },
