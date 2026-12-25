@@ -42,15 +42,46 @@ Which complaints are kept (complaint_class: fixed words, never a model; the sele
 
 Records (one per Complaint Tracking Number, incid_track_num; event id tx-tceq-complaints-livestock:<number>;
 event_type farm_release, status "unknown", no end)
-  - farm.record_kind "complaint" for every record, whatever Notice Type holds: notice_type is "Type of notice the
-    regulated entity received for the incident, which will be a Notice of Violation (NOV) or Notice of Enforcement
-    (NOE)" (TCEQ's description of the field). It says TCEQ issued a notice after the complaint and does not say what
-    the violation was or that waste reached a water: kept as written in raw.notice_type, with its words from that
-    description (raw.notice_type_words).
-  - farm.water_reached "not stated" on every record: no field says it, and the allegation is the complainant's
-    (raw.allegation, as written). No water name is taken from it; no point (the table has none). The regulated entity
-    number (rn) and name stay in raw (raw.regulated_entities, every one the rows give, in the rows' order); the first
-    name is farm.facility_as_written, as written.
+  - farm.record_kind by who speaks in the row, by the shared who_speaks of ingest/ia_dnr_focomp_spills.py, no pattern
+    of the reader's own (kind_of; raw.record_kind_basis quotes the words that decided; the undecided list below
+    holds a record by its number). TCEQ's own words are the region's comment (incid_comment) and the action taken
+    (incid_action), passed as the agency's own texts; the allegation (incid_desc, TCEQ's "Brief summary of the
+    incident provided by the complainant") is the account; the agency's names are "TCEQ",
+    "investigator" and the region's office as the row gives it (office_names: "REGION 04 - DFW METROPLEX", "Region 4",
+    "DFW METROPLEX Regional Office"). The cases:
+      "agency": TCEQ's investigators saw, measured or confirmed the release (staff_finding: "The investigators traced
+        the discharge back to the retention control structure"), or TCEQ's own words, the parts that relay another's
+        account taken out, say waste reached a water ("A discharge into the creek was observed"): "agency_record";
+      "party": the party responsible reported its own release ("Self Reported discharge from an LMU due to equipment
+        failure."): "agency_record", TCEQ's record of a reported spill;
+      "official": an official who is not TCEQ's staff reports, finds or visits (the shared official_report: "A Smith
+        County deputy observed manure from the dairy spilled on County Road 12"; never an official who tells another's
+        account or only passes on a caller's): "agency_record", TCEQ's record of a reported spill;
+      "other": the complainant's account with no such finding of TCEQ's: "complaint" (complaint, not confirmed);
+      none: the row does not say who spoke: "complaint", TCEQ's own name for the record (the table lists complaints).
+    Undecided (UNDECIDED, by tracking number, never a pattern): a complaint the shared rules read as TCEQ's record
+    whose comment and action, read whole against the allegation, leave it in doubt that TCEQ found the release. It
+    stays a "complaint" (no water "yes"), with TCEQ's words and the reason in raw.undecided and its number in
+    meta.undecided; an entry the shared rules no longer read as TCEQ's, or whose quoted words TCEQ's texts no longer
+    hold, is listed in meta.undecided_to_read_again and still holds the record a complaint. 15707 ("sent to the
+    Enforcement Division on February 5, 2003, for unauthorized discharges into Dement Creek": a referral made before
+    the complaint was received; its own visit: "There were no discharges into Dement Creek at the time of the
+    investigation"); 91871 ("runoff water leaving the facility and entering Big Creek", "minimum impact on the creek",
+    the structure "at the point of breaching", no discharge among the violations); 115136 ("Wastewater was observed
+    standing in pools across the LMU in a trail leading onto a neighbor's property": on the LMU, its leaving not said).
+    Notice Type stays in raw as written: notice_type is "Type of notice the regulated entity received for the incident,
+    which will be a Notice of Violation (NOV) or Notice of Enforcement (NOE)" (TCEQ's description of the field). A
+    notice says TCEQ found a violation, which may be a release or a paper failing ("failure to amend the permit"): it
+    counts only through TCEQ's own words that state the release, as above (raw.notice_type, raw.notice_type_words).
+  - farm.water_reached by the shared clause rules on TCEQ's own words only (water_of: water_reached_own over the
+    comment and the action, the parts that relay another's account taken out, and the allegation's sentences in which
+    TCEQ's staff are the subject of a finding): "yes" with its words quoted (farm.water_reached_words), "no" with
+    TCEQ's words of denial, else "not stated". A water the complainant names is never a "yes"; a complaint never takes
+    one. The water a "yes" names is the record's waterbody_text (an agency record only); no point (the table has none).
+  - The allegation (raw.allegation, as written) is the record's description (pipeline/export/detail.py), with
+    raw.description_label saying whose words they are. The regulated entity number (rn) and name stay in raw
+    (raw.regulated_entities, every one the rows give, in the rows' order); the first name is
+    farm.facility_as_written, as written.
   - reported_at: Complaint Received Date (incid_rcvd_dt, "Date TCEQ was notified of the incident through a filed
     complaint"), day precision: the table gives dates only (every value is midnight). The portal states no time zone,
     so the day is read on Texas's clock (America/Chicago), said on the record (raw.time_note). No started_at: the
@@ -127,6 +158,41 @@ NOTICE_FIELD = ("Type of notice the regulated entity received for the incident, 
 NOTICE_WORDS = {"NOV": "Notice of Violation", "NOE": "Notice of Enforcement"}
 RECORD_NOTE = ("A complaint received by TCEQ about an animal production operation, handled by its water programs, as "
                "the table records it. The complaint's own words are the complainant's allegation.")
+DESCRIPTION_LABEL = "The complainant's allegation, as TCEQ recorded it (Incident Description)"
+# record_kind by who speaks in the row (the shared who_speaks; module docstring): TCEQ's names beside the region's office
+AGENCY = ("TCEQ", "investigator")
+KIND = {"agency": "agency_record", "party": "agency_record", "official": "agency_record", "other": "complaint",
+        None: "complaint"}
+KIND_BASIS = {
+    "agency": "TCEQ's own words record what its investigators saw, measured or confirmed: \"{words}\"",
+    "party": "the responsible party's own report of its release, in TCEQ's record: \"{words}\"",
+    "official": "an official's own report, in TCEQ's record: \"{words}\"",
+    "other": "the complainant's account, with no finding of a release in TCEQ's comment and action: \"{words}\"",
+    None: "TCEQ's complaint record with its tracking number; the row does not say who made the complaint",
+}
+# Complaints the shared rules read as TCEQ's record whose comment and action leave the release in doubt (module
+# docstring): tracking number -> (TCEQ's words, each as written in its comment or action; the reason). Each stays a
+# complaint.
+UNDECIDED = {
+    "15707": (("The facility was sent to the Enforcement Division on February 5, 2003, for unauthorized discharges "
+               "into Dement Creek",
+               "There were no discharges into Dement Creek at the time of the investigation."),
+              "TCEQ's words of a release are a referral made before the complaint was received; the investigation of "
+              "the complaint found no discharge"),
+    "91871": (("made field tests of runoff water leaving the facility and entering Big Creek",
+               "the runoff measured had minimum impact on the creek",
+               "The RCS was without freeboard and was at the point of breaching the dam.",
+               "The violations include; inadequate freeboard, failing to maintain freeboard records and unpolluted "
+               "water allowed to flow into the retention structure"),
+              "TCEQ names no waste in the runoff it measured, the retention structure had not overflowed, and the "
+              "violations name no discharge"),
+    "115136": (("Wastewater was observed standing in pools across the LMU in a trail leading onto a neighbor's "
+                "property.",
+                "This was a repeat violation and was referred to enforcement."),
+               "TCEQ places the standing wastewater on the farm's land and does not say it left the property; the "
+               "violation is not named"),
+}
+UNDECIDED_BASIS = "the complainant's account; TCEQ's comment and action leave the release in doubt ({reason}): {words}"
 TIME_NOTE = ("The table gives dates without times and states no time zone; each date is read as the day on Texas's "
              "clock ({zone}).")
 DATES_NOTE = ("Incident Start Date and Incident End Date are kept as written. In the complaints received since 2023 they "
@@ -310,6 +376,71 @@ def firsts(rows: list[dict], field: str) -> str | None:
     return next((v for v in (clean(r.get(field)) for r in rows) if v), None)
 
 
+def every(rows: list[dict], *fields: str) -> list[str]:
+    """Every distinct value of the fields over the rows, in order (a complaint repeats on rows)."""
+    return list(dict.fromkeys(t for r in rows for t in (clean(r.get(f)) for f in fields) if t))
+
+
+def tceq_texts(rows: list[dict]) -> list[str]:
+    """TCEQ's own words: the region's comment (incid_comment) and the action taken (incid_action)."""
+    return every(rows, "incid_comment", "incid_action")
+
+
+def allegation_texts(rows: list[dict]) -> list[str]:
+    """The complainant's allegation as TCEQ recorded it (incid_desc)."""
+    return every(rows, "incid_desc")
+
+
+def office_names(rows: list[dict]) -> tuple[str, ...]:
+    """The agency's names for the row (who_speaks's agency): "TCEQ", "investigator" and the region's office as the rows
+    give it (region_for_rn "REGION 04 - DFW METROPLEX": the field, "REGION 04", "Region 4", and the place's office as
+    TCEQ writes it, "DFW METROPLEX Regional Office", "... Region Office", "... Office")."""
+    out = list(AGENCY)
+    for v in every(rows, "region_for_rn"):
+        out.append(v)
+        m = re.fullmatch(r"(?i)(region)\s+0*(\d+)(?:\s*-\s*(.+))?", v)
+        if not m:
+            continue
+        out += [f"{m.group(1)} {m.group(2).zfill(2)}", f"Region {m.group(2)}"]
+        if m.group(3):
+            out += [f"{m.group(3)} {w}" for w in ("Regional Office", "Region Office", "Office")]
+    return tuple(dict.fromkeys(out))
+
+
+def kind_of(rows: list[dict]) -> tuple[str, str | None, str | None]:
+    """(record_kind, case, words) by the shared who_speaks (module docstring): TCEQ's comment and action as the agency's
+    own texts, the allegation as the account, the office's names as the agency."""
+    case, words = S.who_speaks(tceq_texts(rows), allegation_texts(rows), office_names(rows))
+    return KIND[case], case, words
+
+
+def held_of(key: str, rows: list[dict], kind: str) -> dict | None:
+    """raw.undecided of a complaint in UNDECIDED (module docstring), else None: TCEQ's words and the reason, whether
+    TCEQ's texts still hold the words and whether the shared rules read the record as TCEQ's."""
+    if key not in UNDECIDED:
+        return None
+    words, reason = UNDECIDED[key]
+    own = " ".join(tceq_texts(rows))
+    return {"tceq_words": list(words), "reason": reason, "words_found": all(w in own for w in words),
+            "read_as_tceqs_record": kind == "agency_record"}
+
+
+def staff_texts(rows: list[dict]) -> list[str]:
+    """TCEQ's own texts, then the allegation's sentences in which TCEQ's staff are the subject of a finding (the shared
+    staff_finding: "Investigators responded to the complaint and observed wastewater entering the creek")."""
+    names = office_names(rows)
+    return tceq_texts(rows) + [c for t in allegation_texts(rows) for c in S.clauses(t) if S.staff_finding([c], names)]
+
+
+def water_of(rows: list[dict], kind: str) -> dict:
+    """{answer, words, waterbody_text, hedged_words} on TCEQ's own words (staff_texts) by the shared water_reached_own:
+    a part that relays another's account decides nothing. A complaint takes no "yes": its words are kept as hedged."""
+    w = S.water_reached_own([], staff_texts(rows))
+    if kind == "complaint" and w["answer"] == "yes":
+        return {"answer": "not stated", "words": None, "waterbody_text": None, "hedged_words": w.get("words")}
+    return w
+
+
 def record(key: str, c: dict, at: str) -> tuple[dict | None, str]:
     """(the farm_release record of a saved complaint or None, its class)."""
     rows = all_rows(c)
@@ -324,7 +455,14 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, str]:
     zone = ZONE
     received = day_of(firsts(rows, "incid_rcvd_dt"))
     animal, basis = animal_from(rows, name)
-    farm = {"record_kind": "complaint", "animal": animal, "water_reached": "not stated"}
+    kind, case, case_words = kind_of(rows)
+    held = held_of(key, rows, kind)
+    if held:
+        kind = "complaint"
+    w = water_of(rows, kind)
+    farm = {"record_kind": kind, "animal": animal, "water_reached": w["answer"]}
+    if w.get("words"):
+        farm["water_reached_words"] = w["words"]
     if basis:
         farm["animal_basis"] = basis
     if name:
@@ -337,6 +475,10 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, str]:
            "allegation": firsts(rows, "incid_desc"), "allegation_basis": ("Incident Description, TCEQ's \"Brief "
                                                                           "summary of the incident provided by the "
                                                                           "complainant\""),
+           "description_label": DESCRIPTION_LABEL,
+           "record_kind_basis": (UNDECIDED_BASIS.format(reason=held["reason"], words="; ".join(
+               f'"{t}"' for t in held["tceq_words"])) if held and held["read_as_tceqs_record"]
+                                 else KIND_BASIS[case].format(words=case_words)),
            "region_comment": firsts(rows, "incid_comment"), "action": firsts(rows, "incid_action"),
            "region": firsts(rows, "region_for_rn"), "status": firsts(rows, "inc_status"),
            "status_date": day_of(firsts(rows, "incid_status_dt")),
@@ -353,13 +495,20 @@ def record(key: str, c: dict, at: str) -> tuple[dict | None, str]:
         raw["notice_type"] = "; ".join(notices)
         raw["notice_type_words"] = "; ".join(NOTICE_WORDS.get(n.upper(), n) for n in notices)
         raw["notice_type_field"] = NOTICE_FIELD
+    if w["answer"] == "no":
+        raw["_no_water_reason"] = w.get("words")
+    elif w.get("hedged_words"):
+        raw["_water_words"] = w["hedged_words"]
+    if held:
+        raw["undecided"] = held
     if c.get("earlier_rows"):
         raw["rows_from_an_earlier_read"] = c["earlier_rows"]
     if c.get("gone_at"):
         raw["no_longer_listed_since"] = c["gone_at"][:10]
         raw["last_seen_in_source"] = (c.get("last_seen_at") or "")[:10] or None
+    water = w.get("waterbody_text") if kind == "agency_record" and w["answer"] == "yes" else None
     rec = event(source_id=SOURCE_ID, source_record_id=key, event_type="farm_release", status="unknown",
-                waterbody_text=None, lat=None, lon=None, coord_source=None, started_at=None, ended_at=None,
+                waterbody_text=water, lat=None, lon=None, coord_source=None, started_at=None, ended_at=None,
                 time_precision="day" if received else None, reported_at=local_day(received, zone), published_at=None,
                 source_updated_at=None, fetched_at=c.get("last_seen_at") or at, material=None, volume_gal=None,
                 volume_text=None, estimate_flag="unknown", authority=AUTHORITY,
@@ -427,6 +576,7 @@ def main(argv=None, get=None) -> int:
                                                              "rows": read["rows"]}))
     write_json(state_path, state)
     recs, left, left_ids = records(state, at)
+    held = [r for r in recs if r["raw"].get("undecided")]
     by_year: dict = {}
     for r in recs:
         y = (r["raw"].get("received_date") or "")[:4]
@@ -435,9 +585,16 @@ def main(argv=None, get=None) -> int:
             "requests": counter.made, "time_limit_s": WALL_S,
             "table": {"note": note, **(state.get("table") or {})},
             "complaints_saved": len(state.get("complaints") or {}), "records": len(recs), "complaints": len(recs),
+            "record_kinds": {k: sum(1 for r in recs if r["farm"]["record_kind"] == k)
+                             for k in ("agency_record", "complaint")},
+            "water_reached": {a: sum(1 for r in recs if r["farm"]["water_reached"] == a)
+                              for a in ("yes", "no", "not stated")},
             "kept_classes": {k: sum(1 for r in recs if r["raw"]["allegation_class"] == k) for k in KEPT},
             "left_out": public_counts(left, LEFT_OUT_WORDS), "left_out_ids": left_ids, "by_year": dict(sorted(by_year.items())),
             "no_longer_listed": sorted(r["source_record_id"] for r in recs if r["raw"].get("no_longer_listed_since")),
+            "undecided": sorted((r["source_record_id"] for r in held), key=int),
+            "undecided_to_read_again": sorted((r["source_record_id"] for r in held if not (
+                r["raw"]["undecided"]["words_found"] and r["raw"]["undecided"]["read_as_tceqs_record"])), key=int),
             "time_reading": "dates only, on Texas's clock (America/Chicago)",
             "errors": errors[:10], "cadence": f"the count and the rows, paged, once in {CHECK_H} hours"}
     if not state.get("complaints"):
@@ -446,8 +603,9 @@ def main(argv=None, get=None) -> int:
         write_events(SOURCE_ID, recs, ok=False, partial=True, error="; ".join(errors[:5]), meta=meta, path=out)
     else:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
-    print(f"{SOURCE_ID}: table {note}; {len(recs)} records (complaints), {sum(left.values())} complaints left out; "
-          f"{counter.made} requests")
+    kinds = meta["record_kinds"]
+    print(f"{SOURCE_ID}: table {note}; {len(recs)} records ({kinds['agency_record']} agency records, "
+          f"{kinds['complaint']} complaints), {sum(left.values())} complaints left out; {counter.made} requests")
     return 0 if state.get("complaints") else 1
 
 

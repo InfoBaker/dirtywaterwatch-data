@@ -187,7 +187,8 @@
 #                  overflow, which it marks as the row's duplicate in TCEQ's events file; --backfill from 2024;
 #                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS) and
 #                  tx_tceq_complaints_livestock (TCEQ's complaints about animal production operations handled by its
-#                  water programs, since 2000: farm waste complaints; the count and the rows, paged, once a day;
+#                  water programs, since 2000: farm waste complaints, and TCEQ's record where its own words find
+#                  the release; the count and the rows, paged, once a day;
 #                  event tx-tceq-complaints-livestock; state data/build/tx-tceq-complaints-livestock-state.json) and
 #                  tx_tceq_spills_farm (TCEQ's emergency response spill records since 2000 whose material or account
 #                  names manure or other livestock waste: farm waste releases; the count and the rows, paged, once a
