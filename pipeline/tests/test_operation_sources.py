@@ -85,7 +85,7 @@ def test_every_row_has_its_keys_and_values(row):
     assert list(row) == KEYS
     assert row["status"] in STATUSES
     assert isinstance(row["sources"], list) and all(isinstance(s, str) for s in row["sources"])
-    assert date.fromisoformat(row["checked"]) <= date(2026, 12, 24)
+    assert date.fromisoformat(row["checked"]) <= date(2026, 12, 25)
     assert row["request"] is None or (isinstance(row["request"], str) and row["request"].startswith("docs/requests/"))
     # a barrier with its one plain sentence, said once: in barrier_text, or in status_text for a blocked list
     assert row["barrier"] is None or row["barrier"] in BARRIERS
@@ -122,9 +122,9 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row does not name them yet: read each week and exported nowhere until the row
-# changes over to them, once GitHub's runner has read it (Georgia's row, naming EPA's permit file and the division's
-# list of facilities covered under GAG930000, is to name GEOS's applications beside them)
-READ_NOT_SHOWN = {"GA": ["ga-epd-geos-cafo"]}
+# changes over to them, once GitHub's runner has read it (none since Georgia's row named GEOS's applications beside
+# EPA's permit file and the division's list of facilities covered under GAG930000)
+READ_NOT_SHOWN = {}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = set()
 
@@ -357,13 +357,14 @@ def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
 
 def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
     """Georgia: EPA's permit file first (the export lists its line first), then the division's list of facilities
-    covered under its 2022 general permit, which declares beside_epa; the sentence names the two lists read."""
+    covered under its 2022 general permit and GEOS's applications for coverage under its general permits, each
+    declaring beside_epa; read, with no sentence of its own (the site prints the counts)."""
     rows = {r["state"]: r for r in ROWS}
     ga = rows["GA"]
-    assert ga["sources"] == [EPA, "ga-epd-gag930000"] and ga["status"] == "read" and ga["checked"] == "2026-12-23"
-    assert ga["status_text"] is None
+    assert ga["sources"] == [EPA, "ga-epd-gag930000", "ga-epd-geos-cafo"] and ga["status"] == "read"
+    assert ga["checked"] == "2026-12-25" and ga["status_text"] is None
     assert (ga["barrier"], ga["barrier_text"], ga["request"]) == (None, None, None)
-    assert beside_epa("ga-epd-gag930000")
+    assert beside_epa("ga-epd-gag930000") and beside_epa("ga-epd-geos-cafo")
 
 
 def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
@@ -385,9 +386,9 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     assert all(rows[st]["sources"] in ([EPA], []) or (rows[st]["sources"][0] == EPA and all(
         beside_epa(s) for s in rows[st]["sources"][1:])) for st in READ_NOT_SHOWN)
     assert CHANGE_OVER <= waiting
-    assert named == {"ga-epd-gag930000", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers", "id-isda-feedlots",
-                     "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo"}
-    assert waiting - CHANGE_OVER == {"ga-epd-geos-cafo"}
+    assert named == {"ga-epd-gag930000", "ga-epd-geos-cafo", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers",
+                     "id-isda-feedlots", "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo"}
+    assert waiting - CHANGE_OVER == set()
     assert declared == named | (waiting - CHANGE_OVER)
 
 
