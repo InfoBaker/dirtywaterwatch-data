@@ -8,7 +8,8 @@ Source (registry ny-dec-spills-farm; public, no sign-in, no token)
   check and verify all reported information"; "Posting Frequency: Daily"; "Spills are added to the data set typically
   within 72 hours of the date they are reported." The column waterbody is "Name of surface water body affected by the
   spill. Filled in when resource affected is surface water." The dataset gives no reporter, no remarks, no time of
-  day and no point; DEC's own search of the spills database and its bulk archive are not read here.
+  day and no point: DEC's spills search (below, The search app) gives the time of day, and DEC's bulk spill archive
+  (below, The spill archive) who reported the spill, the remarks and the point.
 
 Requests (each counted in meta.requests; at most MAX_REQUESTS a run; PAUSE_S between two)
   A read is the service's own count of the rows WHERE selects (count(*) and count(distinct spill_number)), then the rows
@@ -47,7 +48,7 @@ Selection (a row's material_name, its "other  -  " prefix and HTML entities take
   is kept when one of its rows is; it is left out with the reason of its first row otherwise.
 
 Records (one per spill_number; event id ny-dec-spills-farm:<spill_number>; event_type farm_release, status "unknown",
-no end, no point)
+no end; a point only from the spill archive)
   - The spill's kept rows are its lines (a spill with two manure lines keeps both materials: 0405840); its other rows
     of the selection stay in raw.other_lines as served. A farm line the dataset no longer lists while the spill is
     still listed (its manure row gone, its milk row still there) keeps its place on the record, in raw.earlier_lines
@@ -56,7 +57,8 @@ no end, no point)
   - record_kind complaint (a report to the state's spill hotline, as entered: DEC's words quoted in
     raw.record_kind_basis), EXCEPT a spill a kept line of which has waterbody filled: DEC's record that surface water is
     the resource affected, so agency_record with water_reached "yes", farm.water_reached_words quoting the column and
-    DEC's description of it. Every other spill is "not stated".
+    DEC's description of it. Every other spill is "not stated". The search app and the spill archive can make a
+    complaint DEC's record (below); nothing makes DEC's record a complaint.
   - The water's name: waterbody as written. A value made only of words that name no particular water (NO_NAME_WORDS:
     "UNNAMED", "UNKNOWN", "CREEK", "POND", "WETLANDS", "CULVERT&DITCH", "ROADSIDE DITCH", "CLASS C(T) STREAM"; the part
     after a place word such as NEAR is not read: "POND NEAR DAISY BARN") gives no waterbody_text; the record still
@@ -95,8 +97,66 @@ The search app (ingest/ny_dec_spills_app.py: its requests, budget, time limit an
     meta.app.disagreements counts it. Unknown, Soil, On Land, In Sewer, Groundwater or Air alone change nothing;
   - Source_Name, Cause_Name, the app's Waterbody, Close_Date and the spill's page in the app, in raw.app.
 
+The spill archive (ingest/ny_dec_spills_archive.py, run once a week by its own workflow; this reader makes no request
+for it)
+  DEC's bulk archive, https://extapps.dec.ny.gov/fs/data/spills.zip, is the whole spills database (about 289 MB packed,
+  rebuilt each day). The weekly job keeps, of each spill a material of which the rule above keeps (material_class, the
+  same function), DEC's columns ReportedBy ("The item that best identifies what entity notified DEC of the spill."),
+  CallerRemark, DECRemark ("Remarks of DEC personnel."), SpillDate, RcvdDate ("Date of Spill.", "Date Spill information
+  received."), Lattitude and Longitude (DEC's spelling), and each farm material's MedSW ("Indicates whether surface
+  water is affected media."), the quoted definitions from DEC's data dictionary (Spills_datadictionary_ftp.xlsx; it
+  defines no value of ReportedBy and holds no entry for CallerRemark, Lattitude or Longitude). Its extract (one JSON
+  object, R2 state/ny-dec-spills-archive.json) is restored by the refresh to ARCHIVE_PATH (data/raw, which neither state
+  archive packs), and each run reads it from disk (--archive):
+  - taken into state["archive"] when it is DEC's extract (archive_problem: its Last-Modified no later than the day
+    after the weekly job read it, LM_AHEAD), not older than the saved one (its Last-Modified) and holds at least
+    ARCHIVE_SHARE of the saved spills still listed; a spill a newer extract no longer holds keeps its saved entry with
+    the day (gone_since: raw.archive_no_longer_lists_since). An extract that is absent, unreadable, older or short
+    changes nothing: every record keeps what it had (meta.archive.note says which);
+  - raw.archive: the spill's columns as written under DEC's names, with its farm materials and their MedSW;
+    raw.archive_file: the archive's address, its Last-Modified and when the weekly job read it;
+  - the record kind, of a spill the dataset and the search app leave a complaint (kind_by_archive), in this order:
+    1. ReportedBy "Responsible Party" (the party's own report of its spill) or "DEC" (the department's staff): DEC's
+       record of a reported spill, agency_record, raw.record_kind_basis "Reported by (DEC's field): Responsible Party",
+       as DEC wrote the value.
+    2. ReportedBy naming an official who is not DEC's staff (OFFICIAL_REPORTERS: Fire Department, Police Department,
+       Health Department, Local Agency, Federal Government, the values of DEC's file that name a public body): with
+       OFFICIAL_REPORTER_FIELD, the official is the reporter by DEC's field, and the spill is DEC's record of a reported
+       spill (basis "Reported by (DEC's field): Police Department") unless the remarks say the official passed on
+       another person's call (the shared rules' relay reading, ia_dnr_focomp_spills.called_in over both remarks: "A
+       COMPLAINT WAS CALLED IN"), which leaves a complaint with raw.record_kind_relay quoting the words. Without it, the
+       spill is DEC's record only where the shared rules read an official's own report in the remarks (who_speaks, case
+       "official"), the words quoted in the basis.
+    3. With DEC_REMARK_OWN, DECRemark is DEC's own words: the shared who_speaks over DECRemark alone (own; the
+       caller's remark is the report as it came in) with DEC's names (AGENCY_NAMES); case "agency", a finding of DEC's
+       staff, makes DEC's record, the basis quoting DEC's words.
+    Every other value of ReportedBy (Other, Citizen, Affected Persons, Tank Tester, "Missing Code in Old Data - Must be
+    fixed": none says who in plain words) leaves the kind as the dataset and the search app set it. HELD names a spill
+    read by hand whose promotion is doubtful (its staff found no spilled manure, the remarks pass on a complaint, a
+    water answer the remark's words do not carry): it stays a complaint (raw.record_kind_held quoting the words) while
+    either remark holds those words;
+  - the water reached: who reported says nothing about a water. With DEC_REMARK_OWN, DEC's record whose answer is still
+    "not stated" takes the shared clause rules' answer on DEC's remark alone (ia_dnr_focomp_spills.water_reached_own
+    over DECRemark): yes or no, farm.water_reached_words quoting DEC's words and naming the field, and the water the rules
+    name in a yes when the record names none; WATER_HELD names a record read by hand whose answer the words do not
+    carry, which stays "not stated" (raw.water_reached_held) while DEC's remark holds them. A complaint's water stays
+    "not stated";
+  - the point (point_of): DEC's Lattitude and Longitude are used only where they fall in the county DEC's own county
+    column names (raw.county, matched with build/status.py county_key in data/reference/ny-counties.json, the Census
+    outlines scripts/ny_counties.py writes; read by this reader alone): inside the county's outline or within
+    COUNTY_PAD_M, 500 m, of it (operations/counties.py, the repository's pad for a point checked against the county its
+    record names: a spill on a road that runs on a county line, or strung along a road across it, sits on the line,
+    and the outlines are simplified to about 20 m). The pair as given first; where the pair as given falls outside New
+    York's box (operations/schema.py STATE_BOX), the pair read the other way round (DEC writes them in the other order
+    since 2025). coord_source "source" (DEC's own numbers) and raw.point_basis naming the order and the county;
+    otherwise no point, and raw.point_note gives the values as written and why;
+  - the times: started_at and reported_at stay as the dataset and the search app set them. SpillDate and RcvdDate are
+    kept as written in raw.archive; one that differs from the time the record uses, to the minute where the record has
+    the search app's clock and to the day where it keeps the dataset's day, is named in raw.archive_times_differ and
+    raw.archive_time_note with the source of the record's time.
+
 Run from pipeline/: python -m ingest.ny_dec_spills_farm [--at ISO] [--state PATH] [--out PATH] [--raw-dir DIR]
-    [--file ANSWER]
+    [--file ANSWER] [--archive EXTRACT]
   --file reads a saved answer ({"fields": [...], "rows": [...]}, as the raw directory keeps it) instead of the network
   (tests, replays); its own length stands for the count, and it is read whatever the hour.
 """
@@ -107,20 +167,22 @@ import json
 import re
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import requests
 
-from common import BROWSER_HEADERS, BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text, event, http_get, now_iso, read_json
-from common import stamp, write_events, write_json
+from common import BROWSER_HEADERS, BUILD_DIR, DATA_DIR, EVENTS_DIR, RAW_DIR, error_text, event, http_get, now_iso
+from common import read_json, stamp, write_events, write_json
 from ingest import ia_dnr_focomp_spills as S
 from ingest import ny_dec_spills_app as A
 from ingest.echo_pacing import Requests
 from ingest.left_out_words import LeftOutLabels
+from operations.schema import in_box
 
 SOURCE_ID = "ny-dec-spills-farm"
 DATASET = "https://data.ny.gov/resource/u44d-k5fk.json"
@@ -196,18 +258,78 @@ WHERE_WORDS = frozenset(("near", "behind", "beside", "next", "at", "by", "on", "
                          "above", "from", "adjacent", "between"))
 WATERBODY_DESCRIPTION = ("Name of surface water body affected by the spill. Filled in when resource affected is surface "
                          "water.")
+# DEC's bulk spill archive, read once a week by ingest/ny_dec_spills_archive.py on the runner (its own workflow): the
+# extract it writes is restored by the refresh to ARCHIVE_PATH (data/raw: packed by neither state archive)
+ARCHIVE_URL = "https://extapps.dec.ny.gov/fs/data/spills.zip"
+ARCHIVE_SCHEMA = 1
+ARCHIVE_KEPT = ("ReportedBy", "CallerRemark", "DECRemark", "SpillDate", "RcvdDate", "Lattitude", "Longitude")
+ARCHIVE_PATH = RAW_DIR / "ny-dec-spills-archive.json"
+ARCHIVE_SHARE = 0.9         # an extract with fewer spills than this share of the saved ones still listed is refused
+# an extract whose Last-Modified is later than the time the weekly job read it plus this is refused: a wrong clock or
+# header at DEC's host once would otherwise hold every later extract back as older
+LM_AHEAD = timedelta(days=1)
+# DEC's data dictionary (Spills_datadictionary_ftp.xlsx in the archive)
+REPORTED_BY_WORDS = "The item that best identifies what entity notified DEC of the spill."
+DEC_REMARK_WORDS = "Remarks of DEC personnel."
+# ReportedBy values that make DEC's record of a reported spill: the party's own report of its spill, and the
+# department's own staff
+AGENCY_REPORTERS = ("Responsible Party", "DEC")
+# ReportedBy values that name an official who is not DEC's staff: every value of DEC's file that names a public body
+# (2026-12-25: Fire Department 22,975 lines, Police Department 16,976, Health Department 8,323, Local Agency 29,483,
+# Federal Government 6,113 of 566,633)
+OFFICIAL_REPORTERS = ("Fire Department", "Police Department", "Health Department", "Local Agency", "Federal Government")
+# True: an official DEC's ReportedBy names is the reporter by DEC's field, and the spill is DEC's record of a reported
+# spill unless the remarks say the official passed on another person's call (called_in); False: DEC's record only where
+# the shared rules read an official's own report in the remarks (who_speaks, case "official")
+OFFICIAL_REPORTER_FIELD = True
+# True: DECRemark is DEC's own words: a finding of DEC's staff there makes DEC's record, and DEC's record whose water
+# answer is "not stated" takes the answer of DEC's words; False: the remarks change no kind and no water answer
+DEC_REMARK_OWN = True
+AGENCY_NAMES = ("DEC", "NYSDEC")        # DEC's own names in its remarks, for who_speaks
+# spills read by hand whose promotion is doubtful (each read against both remarks on 2026-12-25): listed as a complaint
+# while either remark holds these words (the remark is named in raw.record_kind_held)
+HELD = {
+    # DEC's officer found no spilled manure
+    "0651713": "FOUND NO SPILT MANURE EITHER ON LAND OR IN THE TWO TRIBS HE CHECKED",
+    # an official in ReportedBy whose remarks hold another person's complaint, or no release
+    "0300443": "complaint of a farmer spraying manure on top of the snow",
+    "0308394": "unknown if any spilled",
+    "0802343": "THERE WAS NO SPILL",
+    "1305771": "SP DEALT WITH COMPAINTENT",
+    "1703198": "a citizen who lives nearby smelled a strong odor..he called the SCPD",
+    "2005040": "called the complaint in",
+    "2502281": "request to be anonymous",
+    # a finding in DEC's remark whose water answer the words do not carry (a ditch leading toward a water, a spill near
+    # a water, manure kept out of a creek, the creek's flow untouched, a ditch that may lead to a creek)
+    "0402615": "Manure in ditch leading to Trout Brook",
+    "1507076": "SPILL IS IN PROXIMITY TO A TRIBUTARY OF THE GENESEE RIVER",
+    "1904454": "Manure was contained from entering adjacent creek",
+    "2209339": "NO MANURE HIT THE GENERAL FLOW OF THE CREEK",
+    "2410131": "The roadside ditch potentially leads to a creek such as Crow Creek",
+}
+# DEC's records read by hand whose water answer from DEC's remark the words do not carry (an impact called unlikely):
+# the answer stays "not stated" while DEC's remark holds these words (raw.water_reached_held)
+WATER_HELD = {"1809193": "IMPACT TO THE CANAL (2.5 MILES NORTH) IS UNLIKELY"}
+# a point from DEC's spill archive is used only in the county DEC's record names (point_of): the county file, read by
+# this reader alone (New York is not one of build/status.py COUNTY_STATES)
+COUNTY_FILE = DATA_DIR / "reference" / "ny-counties.json"
 RECORD_NOTE = ('DEC on the dataset: "Data is entered from each spill incident as reported. NYSDEC is unable to field '
-               'check and verify all reported information." A spill is listed as a report to the state\'s spill '
-               'hotline unless DEC filled in its waterbody column ("' + WATERBODY_DESCRIPTION + '") or DEC\'s spills '
-               'search gives Surface Water as the resource affected ("' + A.GLOSSARY + '").')
+               'check and verify all reported information." A spill is listed as DEC\'s record when DEC filled in its '
+               'waterbody column ("' + WATERBODY_DESCRIPTION + '"), when DEC\'s spills search gives Surface Water as '
+               'the resource affected ("' + A.GLOSSARY + '"), when DEC\'s spill archive names the responsible party, '
+               'DEC, the police, a fire department, a health department, a local agency or the federal government as '
+               'the one that notified DEC ("' + REPORTED_BY_WORDS + '"), unless the remarks show a public body passing '
+               'on another person\'s call, or when DEC\'s remark records what its staff found ("' + DEC_REMARK_WORDS +
+               '"). Every other spill is listed as a report to the state\'s spill hotline.')
 APP_TIME_NOTE = ("The dataset gives days; DEC's search app gives the time of day of the spill and of the report. "
                  "Each time is read as New York's clock (America/New_York) on the dataset's day.")
 TIME_NOTE = ("The dataset gives the spill's date and the date DEC received the report, as days with no time; each is "
              "read as that day in New York.")
 LIMITS = ("A spill DEC entered that names manure or another livestock waste among its materials. The dataset gives the "
           "spill and received dates, the place as written, the material, the quantity, the source and cause DEC "
-          "entered and the name of a water affected when one was entered; it gives no reporter, no remarks, no time of "
-          "day, no point and no end of the release.")
+          "entered and the name of a water affected when one was entered. DEC's search app adds the time of day and "
+          "the resource affected; DEC's spill archive adds who reported the spill, the caller's and DEC's remarks and "
+          "a map point where DEC's coordinates place the spill in its county. The record gives no end of the release.")
 
 
 def clean(v) -> str | None:
@@ -524,10 +646,13 @@ def distinct(lines: list[dict], key: str) -> list[str]:
     return list(dict.fromkeys(clean(a.get(key)) for a in lines if clean(a.get(key))))
 
 
-def record(num: str, saved: dict, at: str, detail: dict | None = None) -> tuple[dict | None, str | None]:
+def record(num: str, saved: dict, at: str, detail: dict | None = None, archive: dict | None = None,
+           archive_file: dict | None = None) -> tuple[dict | None, str | None]:
     """(the farm_release record of a saved spill, None) or (None, why it is left out). detail: the spill's saved
     entry of the search app (state["details"][num]), whose times, resource affected, source and cause the record takes
-    by the rules of the module docstring (The search app)."""
+    by the rules of the module docstring (The search app); archive: the spill's saved entry of DEC's spill archive
+    (state["archive"]["spills"][num]) and archive_file the extract it came from, whose reporter, remarks and point the
+    record takes by the rules of the module docstring (The spill archive)."""
     lines = saved.get("lines") or []
     earlier = [e for e in saved.get("earlier_lines") or [] if material_class(e["row"].get("material_name")) == "farm"]
     classes = [material_class(a.get("material_name")) for a in lines]
@@ -603,8 +728,12 @@ def record(num: str, saved: dict, at: str, detail: dict | None = None) -> tuple[
     if app:
         started, reported, precision, named = with_app(app, detail, head, materials, waters, named,
                                                        started, reported, farm, raw)
+    lat = lon = None
+    if archive:
+        lat, lon, named = with_archive(archive, archive_file or {}, farm, raw, named, started, reported)
     return event(source_id=SOURCE_ID, source_record_id=num, event_type="farm_release", status="unknown",
-                 waterbody_text="; ".join(named) or None, lat=None, lon=None, coord_source=None,
+                 waterbody_text="; ".join(named) or None, lat=lat, lon=lon,
+                 coord_source="source" if lat is not None else None,
                  started_at=started, ended_at=None, time_precision=precision, reported_at=reported,
                  published_at=None, source_updated_at=None, fetched_at=saved.get("last_seen_at") or at,
                  material=material, volume_gal=q.get("volume_gal"), volume_text=q.get("volume_text"),
@@ -675,12 +804,266 @@ def with_app(app: dict, detail: dict, head: dict, materials: list[str], waters: 
     return started, reported, precision, named
 
 
+def with_archive(e: dict, archive_file: dict, farm: dict, raw: dict, named: list[str], started: str | None,
+                 reported: str | None) -> tuple[float | None, float | None, list[str]]:
+    """(lat, lon, the waters the record names) after the spill's entry of DEC's spill archive (module docstring, The
+    spill archive); farm and raw are changed in place. started and reported: the record's times as the dataset and the
+    search app set them."""
+    raw["archive"] = {**{k: e.get(k) for k in ARCHIVE_KEPT}, "materials": e.get("materials") or []}
+    raw["archive_file"] = {"url": ARCHIVE_URL, "last_modified": archive_file.get("last_modified"),
+                           "read_at": archive_file.get("read_at")}
+    if e.get("gone_since"):
+        raw["archive_no_longer_lists_since"] = e["gone_since"]
+    if farm["record_kind"] == "complaint":
+        kind_by_archive(e, raw.get("spill_number") or "", farm, raw)
+    if DEC_REMARK_OWN and farm["record_kind"] == "agency_record" and farm.get("water_reached") == "not stated":
+        named = water_by_remark(e, farm, raw, named)
+    lat, lon, basis, note = point_of(e.get("Lattitude"), e.get("Longitude"), raw.get("county"))
+    if lat is not None:
+        raw["point_basis"] = basis
+    elif note:
+        raw["point_note"] = note
+    differ = archive_times(e, started, reported, raw)
+    if differ:
+        raw["archive_times_differ"] = [col for col, _, _ in differ]
+        raw["archive_time_note"] = "; ".join(f"{col} in DEC's spill archive reads {v}; the record keeps the time from "
+                                             f"{src}" for col, v, src in differ)
+    return lat, lon, named
+
+
+def kind_by_archive(e: dict, num: str, farm: dict, raw: dict) -> None:
+    """A complaint's kind by DEC's spill archive (module docstring, The spill archive: the record kind); farm and raw are
+    changed in place."""
+    rb = (e.get("ReportedBy") or "").strip()
+    dec, caller = e.get("DECRemark") or "", e.get("CallerRemark") or ""
+    basis = relay = None
+    if rb in AGENCY_REPORTERS:
+        basis = f"Reported by (DEC's field): {rb}"
+    elif rb in OFFICIAL_REPORTERS and OFFICIAL_REPORTER_FIELD:
+        relay = S.called_in([dec, caller])
+        if not relay:
+            basis = f"Reported by (DEC's field): {rb}"
+    elif rb in OFFICIAL_REPORTERS:
+        case, words = S.who_speaks([dec], [caller], AGENCY_NAMES)
+        if case == "official":
+            basis = f'Reported by (DEC\'s field): {rb}. The official\'s own report, in the remarks: "{words}"'
+    lead = basis
+    if basis is None and DEC_REMARK_OWN:
+        case, words = S.who_speaks([dec], [], AGENCY_NAMES)
+        if case == "agency":
+            basis = f'DEC\'s remark (DECRemark, "{DEC_REMARK_WORDS}") records what DEC\'s staff found: "{words}"'
+            lead = "A finding of DEC's staff in DEC's remark (DECRemark)"
+    held = HELD.get(num)
+    where = None if not (basis and held) else "DEC's remark" if held in dec else \
+        "The caller's remark" if held in caller else None
+    if basis and where:
+        raw["record_kind_held"] = f'{lead}. {where}: "{held}". Listed as a complaint.'
+    elif basis:
+        farm["record_kind"] = "agency_record"
+        raw["record_kind_basis"] = basis
+    if relay and farm["record_kind"] == "complaint":
+        raw["record_kind_relay"] = (f'Reported by (DEC\'s field): {rb}. The remarks pass on another person\'s call: '
+                                    f'"{relay}". Listed as a complaint.')
+
+
+def water_by_remark(e: dict, farm: dict, raw: dict, named: list[str]) -> list[str]:
+    """The water answer of DEC's record from DEC's remark alone (the shared clause rules, water_reached_own); the waters
+    the record names after it. farm and raw are changed in place."""
+    dec = e.get("DECRemark") or ""
+    if not dec.strip():
+        return named
+    held = WATER_HELD.get(raw.get("spill_number") or "")
+    if held and held in dec:
+        raw["water_reached_held"] = f'DEC\'s remark (DECRemark): "{held}". The water reached is listed as not stated.'
+        return named
+    w = S.water_reached_own([], [dec])
+    if w.get("answer") not in ("yes", "no") or not w.get("words"):
+        return named
+    farm["water_reached"] = w["answer"]
+    farm["water_reached_words"] = f'DEC\'s remark (DECRemark, "{DEC_REMARK_WORDS}"): "{w["words"]}"'
+    if w["answer"] == "yes" and not named and w.get("waterbody_text"):
+        named = [w["waterbody_text"]]
+        raw["water_name_basis"] = "DEC's remark (DECRemark), read by the shared clause rules"
+    return named
+
+
+_COUNTIES: dict = {}
+
+
+def county_check(county, lat: float, lon: float) -> tuple[str | None, str | None]:
+    """(None, "inside" or "near") when the point lies in the county the record names (matched by county_key in
+    COUNTY_FILE), inside its outline or within operations/counties.py COUNTY_PAD_M of it; else (that module's fixed
+    word for the case, None)."""
+    from build.status import county_named_in, county_outlines, near_outline
+    from operations import counties as C
+    key = str(COUNTY_FILE)
+    if key not in _COUNTIES:
+        _COUNTIES[key] = county_outlines(COUNTY_FILE) if COUNTY_FILE.is_file() else []
+    if not _COUNTIES[key]:
+        return C.NO_COUNTY_FILE, None
+    if not (isinstance(county, str) and county.strip()):
+        return C.NO_COUNTY_NAMED, None
+    hit = county_named_in(_COUNTIES[key], county)
+    if hit is None:
+        return C.COUNTY_NOT_FOUND, None
+    if hit[2] is None:
+        return C.NO_USABLE_OUTLINE, None
+    from shapely.geometry import Point
+    if hit[2].covers(Point(lon, lat)):
+        return None, "inside"
+    return (None, "near") if near_outline(hit[2], lat, lon, C.COUNTY_PAD_M) else (C.OUTSIDE_COUNTY, None)
+
+
+def point_of(lat_text, lon_text, county=None) -> tuple[float | None, float | None, str | None, str | None]:
+    """(lat, lon, raw.point_basis, None) of DEC's Lattitude and Longitude where they fall in the county the record
+    names (module docstring, The spill archive: the point), or (None, None, None, raw.point_note): both blank is no
+    point and no note; 0, 0 and a value that is no number are none."""
+    from operations import counties as C
+    a, b = str(lat_text or "").strip(), str(lon_text or "").strip()
+    if not a and not b:
+        return None, None, None, None
+    said = f"DEC's spill archive gives Lattitude {a or 'blank'} and Longitude {b or 'blank'}."
+    try:
+        la, lo = float(a), float(b)
+    except ValueError:
+        return None, None, None, said + " The record has no point."
+    if la == 0 and lo == 0:
+        return None, None, None, said + " The record has no point."
+    if in_box("NY", la, lo):
+        y, x, order = la, lo, "as given"
+    elif in_box("NY", lo, la):
+        y, x, order = lo, la, "read in the other order"         # DEC's newer entries: the longitude in Lattitude
+    else:
+        return None, None, None, said + (" Read as given or in the other order, that place is outside New York, so "
+                                         "the record has no point.")
+    miss, where = county_check(county, y, x)
+    name = str(county or "").strip()
+    if miss is None:
+        at = "inside" if where == "inside" else f"within {C.COUNTY_PAD_M} m of the outline of"
+        return y, x, (f"Lattitude and Longitude in DEC's spill archive, {order} (Lattitude {a}, Longitude {b}): "
+                      f"{at} {name} County, the county DEC's record names"), None
+    why = {C.OUTSIDE_COUNTY: f"that place is outside {name} County, the county DEC's record names",
+           C.NO_COUNTY_NAMED: "the record names no county to hold the point",
+           C.COUNTY_NOT_FOUND: f"{name} is no county of New York's county file",
+           C.NO_USABLE_OUTLINE: f"the outline of {name} County is unusable",
+           C.NO_COUNTY_FILE: "New York's county file is missing"}[miss]
+    read = "Read as given" if order == "as given" else "Read in the other order"
+    return None, None, None, f"{said} {read}, {why}, so the record has no point."
+
+
+def archive_times(e: dict, started: str | None, reported: str | None, raw: dict) -> list[tuple[str, str, str]]:
+    """(the archive's column, its value as written, where the record's time comes from) of each of SpillDate and
+    RcvdDate that differs from the time the record uses: to the minute where the record has the search app's clock
+    (raw started_precision or reported_precision "minute"), else to the day, the dataset's."""
+    out = []
+    for col, iso, pk in (("SpillDate", started, "started_precision"), ("RcvdDate", reported, "reported_precision")):
+        v = str(e.get(col) or "").strip()
+        if not v:
+            continue
+        if not iso:
+            out.append((col, v, "the dataset (no date)"))
+        elif raw.get(pk) == "minute":
+            used = iso[:19].replace("T", " ")
+            if v[:19] != used:
+                out.append((col, v, f"DEC's search app ({used})"))
+        elif v[:10] != iso[:10]:
+            out.append((col, v, f"the dataset ({iso[:10]})"))
+    return out
+
+
+def http_time(v) -> datetime | None:
+    """An HTTP date (a Last-Modified) as a UTC time, or None."""
+    try:
+        t = parsedate_to_datetime(str(v))
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if t is None:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def iso_time(v) -> datetime | None:
+    """An ISO time (an extract's read_at) as a UTC time, or None."""
+    try:
+        t = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def lm_ahead(last_modified, read_at) -> bool:
+    """Whether a Last-Modified is later than the time it was read plus LM_AHEAD (or either is unreadable)."""
+    lm, read = http_time(last_modified), iso_time(read_at)
+    return lm is None or read is None or lm > read + LM_AHEAD
+
+
+def archive_problem(d) -> str | None:
+    """Why an extract of the spill archive is not one the reader takes (fixed words), or None."""
+    if not isinstance(d, dict) or d.get("schema") != ARCHIVE_SCHEMA or d.get("source") != ARCHIVE_URL:
+        return "not an extract of DEC's spill archive"
+    if http_time(d.get("last_modified")) is None:
+        return "the extract gives no Last-Modified"
+    if iso_time(d.get("read_at")) is None:
+        return "the extract gives no time it was read"
+    if lm_ahead(d["last_modified"], d["read_at"]):
+        return "the extract's Last-Modified is later than the day after it was read"
+    spills = d.get("spills")
+    if not isinstance(spills, dict) or not spills:
+        return "the extract holds no spill"
+    for num, e in spills.items():
+        if not SPILL_RE.fullmatch(str(num)) or not isinstance(e, dict):
+            return "the extract holds a spill the reader cannot read"
+        if any(not isinstance(e.get(k), str) for k in ARCHIVE_KEPT):
+            return "the extract holds a spill the reader cannot read"
+        mats = e.get("materials")
+        if not isinstance(mats, list) or any(not isinstance(m, dict) or not all(isinstance(m.get(k), str) for k in
+                                                                               ("MaterialName", "MedSW")) for m in mats):
+            return "the extract holds a spill the reader cannot read"
+    return None
+
+
+def take_archive(state: dict, path: Path) -> str:
+    """Fold the extract at path into state["archive"] (module docstring, The spill archive); a fixed word for the run.
+    An extract that is absent, unreadable, older than the saved one or short changes nothing."""
+    if not path.is_file():
+        return "no extract here: the saved entries stay"
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return "the extract could not be read: the saved entries stay"
+    why = archive_problem(d)
+    if why:
+        return why + ": the saved entries stay"
+    a = state.get("archive") or {}
+    lm, saved_lm = http_time(d["last_modified"]), http_time(a.get("last_modified"))
+    if saved_lm and lm_ahead(a.get("last_modified"), a.get("read_at")):
+        saved_lm = None                 # a saved stamp later than the day after its read orders nothing
+    if saved_lm and lm < saved_lm:
+        return "the extract is older than the saved one: the saved entries stay"
+    saved = a.get("spills") or {}
+    listed = sum(1 for e in saved.values() if not e.get("gone_since"))
+    if len(d["spills"]) < ARCHIVE_SHARE * listed:
+        return (f"the extract holds {len(d['spills'])} spills where {listed} are saved: a short extract, the saved "
+                "entries stay")
+    for num, e in d["spills"].items():
+        saved[num] = {**{k: e[k] for k in ARCHIVE_KEPT}, "materials": e["materials"]}
+    for num, e in saved.items():
+        if num not in d["spills"] and not e.get("gone_since"):
+            e["gone_since"] = lm.date().isoformat()
+    same = bool(saved_lm) and lm == saved_lm
+    state["archive"] = {"last_modified": d["last_modified"], "length": d.get("length"), "read_at": d["read_at"],
+                        "spills": saved}
+    return "the saved extract again" if same else f"taken: {len(d['spills'])} spills"
+
+
 def records(state: dict, at: str) -> tuple[list[dict], dict]:
     """(records, left-out counts by reason) of every saved spill, newest spill first."""
     out, left = [], {}
     details = state.get("details") or {}
+    archive = state.get("archive") or {}
+    entries = archive.get("spills") or {}
     for num, saved in sorted((state.get("spills") or {}).items()):
-        r, why = record(num, saved, at, details.get(num))
+        r, why = record(num, saved, at, details.get(num), entries.get(num), archive)
         if r is None:
             left[why] = left.get(why, 0) + 1
             continue
@@ -738,6 +1121,7 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
     state_path = Path(_arg(argv, "--state") or STATE_PATH)
     out = Path(_arg(argv, "--out") or EVENTS_DIR / f"{SOURCE_ID}.json")
     raw_dir = Path(_arg(argv, "--raw-dir") or RAW_DIR / SOURCE_ID)
+    archive_path = Path(_arg(argv, "--archive") or ARCHIVE_PATH)
     saved_file = _arg(argv, "--file")
     state = read_json(state_path, {}) or {}
     counter, errors, note, read = Requests(MAX_REQUESTS), [], "not due", None
@@ -769,6 +1153,7 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
         app["checked_at"] = at
         app_out = A.read_details(app_spills(state, at), state, at, app_counter, app_get, app_post)
         app.update(note=app_out["note"], last_run={k: app_out[k] for k in ("due", "read", "left", "stop")})
+    archive_note = take_archive(state, archive_path) if state.get("spills") else "not read: no spill saved"
     recs, left = records(state, at)
     write_json(state_path, state)
     kinds = [r["farm"]["record_kind"] for r in recs]
@@ -791,9 +1176,11 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
                                                       .startswith("the search app")),
                     "disagreements": sorted(r["source_record_id"] for r in recs if r["raw"].get("app_disagreement")),
                     "dates_differ": sorted(r["source_record_id"] for r in recs if r["raw"].get("app_dates_differ"))},
+            "archive": archive_meta(state, recs, archive_note),
             "cadence": (f"the dataset's count and rows (2 requests) once in {READ_EVERY_H} hours; the spills search's "
                         "detail of each due spill every refresh (3 version requests and one a spill, at most "
-                        f"{A.WALL_S // 60} minutes)")}
+                        f"{A.WALL_S // 60} minutes); DEC's spill archive by its own weekly job, its extract read "
+                        "from disk every refresh")}
     if not state.get("spills"):
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]) or "no dataset read yet", meta=meta, path=out)
     elif errors:
@@ -803,7 +1190,44 @@ def main(argv=None, get=None, app_get=None, app_post=None) -> int:
     print(f"{SOURCE_ID}: dataset {note}; {len(recs)} records ({kinds.count('complaint')} complaints), "
           f"{sum(left.values())} spills left out; {_n(counter.made, 'dataset request')}; "
           f"{app_line(app_out, app_counter)}")
+    m = meta["archive"]
+    print(f"{SOURCE_ID} spill archive: {archive_note}; {m['records_with_an_entry']} records with an entry, "
+          f"{len(m['agency_records_by_reporter'])} DEC's records by their reporter and "
+          f"{len(m['agency_records_by_remark'])} by DEC's remark, {len(m['held'])} held, "
+          f"{len(m['water_by_remark'])} water answers from DEC's remark, {m['records_with_a_point']} with a point "
+          f"({len(m['points_read_other_order'])} read in the other order)")
     return 0 if state.get("spills") else 1
+
+
+def archive_meta(state: dict, recs: list[dict], note: str) -> dict:
+    """What DEC's spill archive gave the records: the extract's stamp, the kinds by reporter as DEC's field names them,
+    the records whose kind comes from the reporter or from DEC's remark, those held or passed on, the water answers
+    from DEC's remark, the points and the times that differ."""
+    a = state.get("archive") or {}
+    by: dict[str, dict] = {}
+    for r in recs:
+        rb = ((r["raw"].get("archive") or {}).get("ReportedBy") or "").strip()
+        if rb:
+            k = by.setdefault(rb, {"agency_record": 0, "complaint": 0})
+            k[r["farm"]["record_kind"]] += 1
+    return {"note": note, "url": ARCHIVE_URL, "last_modified": a.get("last_modified"), "read_at": a.get("read_at"),
+            "spills_saved": len(a.get("spills") or {}),
+            "records_with_an_entry": sum(1 for r in recs if r["raw"].get("archive")),
+            "kinds_by_reporter": dict(sorted(by.items())),
+            "agency_records_by_reporter": sorted(r["source_record_id"] for r in recs
+                                                 if r["raw"].get("record_kind_basis", "").startswith("Reported by")),
+            "agency_records_by_remark": sorted(r["source_record_id"] for r in recs
+                                               if r["raw"].get("record_kind_basis", "").startswith("DEC's remark")),
+            "held": sorted(r["source_record_id"] for r in recs if r["raw"].get("record_kind_held")),
+            "passed_on": sorted(r["source_record_id"] for r in recs if r["raw"].get("record_kind_relay")),
+            "water_by_remark": sorted(r["source_record_id"] for r in recs
+                                      if (r["farm"].get("water_reached_words") or "").startswith("DEC's remark")),
+            "water_held": sorted(r["source_record_id"] for r in recs if r["raw"].get("water_reached_held")),
+            "records_with_a_point": sum(1 for r in recs if r["lat"] is not None),
+            "points_read_other_order": sorted(r["source_record_id"] for r in recs
+                                              if "read in the other order" in (r["raw"].get("point_basis") or "")),
+            "points_not_used": sorted(r["source_record_id"] for r in recs if r["raw"].get("point_note")),
+            "times_differ": sorted(r["source_record_id"] for r in recs if r["raw"].get("archive_times_differ"))}
 
 
 def _n(n: int, word: str) -> str:

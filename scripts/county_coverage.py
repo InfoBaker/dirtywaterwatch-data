@@ -1,15 +1,16 @@
-"""County outlines for the ten states whose generalised TIGERweb answer holds self-crossing outlines: Colorado, Idaho,
-Louisiana, Minnesota, Montana, North Dakota, Oklahoma, South Carolina, Tennessee and Texas.
+"""County outlines for the eleven states whose generalised TIGERweb answer holds self-crossing outlines: Colorado,
+Idaho, Louisiana, Minnesota, Montana, New York, North Dakota, Oklahoma, South Carolina, Tennessee and Texas.
 
 The source is the U.S. Census Bureau's TIGERweb, State_County MapServer layer 1 (counties), read at full resolution
 (no maxAllowableOffset), one request a state. The checks: the Census county count; every GEOID five digits, unique and
 beginning with the state's FIPS; every outline as received valid and not empty; the state's outlines a valid coverage
 (no overlap, every shared line matched) whose union is one polygon with no hole (an enclosed gap of any size, or a
-county apart from the rest, stops the script). The union check cannot see a notch open to the outside along the state
-line; only the state's own outline could show one. A failed check stops the script. The one exception is an outline
-whose only fault is one ring touching itself at one point (Tennessee's Roane County): it is written as the same area
-in valid form, a shell and a hole touching it at that point, when the two differ by less than 1 square metre, and the
-file's source says so.
+county apart from the rest, stops the script), save the parts APART names for a state (New York County's Liberty
+Island and its part of Ellis Island, in New Jersey's waters). The union check cannot see a notch open to the outside
+along the state line; only the state's own outline could show one. A failed check stops the script. The one exception
+is an outline whose only fault is one ring touching itself at one point (Tennessee's Roane County): it is written as
+the same area in valid form, a shell and a hole touching it at that point, when the two differ by less than 1 square
+metre, and the file's source says so.
 
 The outlines are then simplified together by GEOS's coverage simplification at 0.0002 degree, so each line two
 counties share is simplified once and both keep it, and rounded to 5 decimals (at 4, outlines in Colorado, Idaho,
@@ -17,11 +18,12 @@ Minnesota and Montana become invalid again). The rounded outlines are checked ag
 area received within 0.05%.
 
 The state scripts call it: mountain_counties.py (CO, MT), id_counties.py, la_counties.py, mn_counties.py,
-nd_counties.py, nv_ok_counties.py (OK), sc_counties.py, tn_eastern_time_counties.py and tx_counties.py. Run with a
-state code, it runs that state's script, so each file has one writer.
+nd_counties.py, ny_counties.py, nv_ok_counties.py (OK), sc_counties.py, tn_eastern_time_counties.py and
+tx_counties.py. Run with a state code, it runs that state's script, so each file has one writer.
 
 Run from the repository root:
-  pipeline/.venv/bin/python scripts/county_coverage.py CO|ID|LA|MN|MT|ND|OK|SC|TN|TX [--file counties.geojson --fetched-at ISO]
+  pipeline/.venv/bin/python scripts/county_coverage.py CO|ID|LA|MN|MT|ND|NY|OK|SC|TN|TX [--file counties.geojson
+      --fetched-at ISO]
 """
 from __future__ import annotations
 
@@ -37,10 +39,13 @@ from al_counties import HEADERS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STATES = {"CO": ("08", 64), "ID": ("16", 44), "LA": ("22", 64), "MN": ("27", 87), "MT": ("30", 56),
-          "ND": ("38", 53), "OK": ("40", 77), "SC": ("45", 46), "TN": ("47", 95), "TX": ("48", 254)}
+          "ND": ("38", 53), "NY": ("36", 62), "OK": ("40", 77), "SC": ("45", 46), "TN": ("47", 95), "TX": ("48", 254)}
+# parts of a state's counties apart from the rest, by the Census outlines: New York County's Liberty Island and its part
+# of Ellis Island lie in New Jersey's waters
+APART = {"NY": 2}
 # the script that writes each state's file, and the arguments that name the state to it
 SCRIPTS = {"CO": ("mountain_counties", ["CO"]), "MT": ("mountain_counties", ["MT"]), "ID": ("id_counties", []),
-           "LA": ("la_counties", []), "MN": ("mn_counties", []), "ND": ("nd_counties", []),
+           "LA": ("la_counties", []), "MN": ("mn_counties", []), "ND": ("nd_counties", []), "NY": ("ny_counties", []),
            "OK": ("nv_ok_counties", ["ok"]), "SC": ("sc_counties", []), "TN": ("tn_eastern_time_counties", []),
            "TX": ("tx_counties", [])}
 TOLERANCE = 0.0002
@@ -212,12 +217,13 @@ def _pinch(label: str, g):
 
 
 def _one_area(st: str, geoms, when: str) -> float:
-    """The area of the union of the state's outlines (a valid coverage), when that union is one polygon with no hole;
-    SystemExit otherwise: an enclosed gap of any size leaves a hole, and counties that do not meet leave two parts."""
+    """The area of the union of the state's outlines (a valid coverage), when that union is one polygon with no hole,
+    or one polygon and the parts APART names for the state; SystemExit otherwise: an enclosed gap of any size leaves a
+    hole, and counties that do not meet leave two parts."""
     import shapely
     u = shapely.coverage_union_all(geoms)
     parts = list(getattr(u, "geoms", [u]))
-    if u.geom_type != "Polygon" or u.interiors:
+    if len(parts) != 1 + APART.get(st, 0) or any(p.geom_type != "Polygon" or p.interiors for p in parts):
         holes = sum(len(p.interiors) for p in parts)
         raise SystemExit(f"{st}'s outlines {when} do not make one area: their union has {len(parts)} part(s) and "
                          f"{holes} enclosed gap(s)")

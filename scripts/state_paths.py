@@ -59,6 +59,11 @@ State objects:
   state/attains-geom.tar.gz the ATTAINS assessment-unit geometry per state (data/raw/attains/geom/<ST>.json.gz and its
                            manifest.json), public map-layer answers kept so the weekly job fetches a state again only
                            when EPA reloaded it; written and read by the weekly job only (unpack-attains).
+  state/ny-dec-spills-archive.json New York's spill archive extract (pipeline/ingest/ny_dec_spills_archive.py), written
+                           only by the weekly archive job (.github/workflows/ny-spills-archive.yml) and restored read
+                           only by the hourly refresh into data/raw/ny-dec-spills-archive.json, a path neither
+                           build.tar.gz nor raw-cache.tar.gz packs; missing or unreadable, New York's farm reader keeps
+                           what its records had.
 
 History copies of state/build.tar.gz (2026-11-21). R2 keeps no versions and the bucket has no expiry rule, so each
 save of state/build.tar.gz replaces the only copy: a run that ends well with less history than it restored (a module
@@ -257,7 +262,10 @@ GENERATION_KEY = re.compile(r"state/daily/(?:build|frozen)-(?:Mon|Tue|Wed|Thu|Fr
                             r"|state/monthly/(?:build|frozen)-[0-9]{4}-(?:0[1-9]|1[0-2])\.(?:tar\.gz|json)"
                             r"|state/held/(?:build|frozen)-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-z][0-9a-z-]{0,39}\.tar\.gz")
 # state/PAUSE: the shared pause switch; the history copies may be fetched too (to look at one before a rollback)
-STATE_KEY = re.compile(r"state/[a-z0-9][a-z0-9._-]*\.tar\.gz|state/PAUSE|state/removal-list\.json|" + GENERATION_KEY.pattern)
+# state/ny-dec-spills-archive.json: New York's spill archive extract, written by the weekly archive job
+# (.github/workflows/ny-spills-archive.yml) and restored read only by the refresh into data/raw, outside both archives
+STATE_KEY = re.compile(r"state/[a-z0-9][a-z0-9._-]*\.tar\.gz|state/PAUSE|state/removal-list\.json|"
+                       r"state/ny-dec-spills-archive\.json|" + GENERATION_KEY.pattern)
 # wrangler's answer for a key that is not there ("The specified key does not exist."): a first run, not a failure
 MISSING = re.compile(r"specified key does not exist|NoSuchKey", re.I)
 FETCHED, ABSENT, FAILED = 0, 3, 1
