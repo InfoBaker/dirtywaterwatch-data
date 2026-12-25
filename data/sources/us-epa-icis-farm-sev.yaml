@@ -1,0 +1,78 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [comments, "violations[].comment", row.SINGLE_EVENT_VIOLATION_COMMENT, record_kind_basis, _water_words, _no_water_reason]}
+id: "us-epa-icis-farm-sev"
+# The site cites a record "<authority> via <name>" (site src/lib/citation-who.ts): the authority is the agency that
+#   recorded the violation (a state agency named by its state, or the U.S. Environmental Protection Agency), so the
+#   name says neither.
+name: "Discharge findings at farm permits"
+url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
+homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
+kind: "csv"
+level: "federal"
+# Read by ingest/us_epa_icis_farm_sev.py: the member NPDES_SE_VIOLATIONS.csv of EPA's ICIS-NPDES national download
+#   (361,582,688 bytes, Last-Modified Sun, 20 Dec 2026 20:34:43 GMT, read 2026-12-25), by range requests from the
+#   archive's directory as operations/us_epa_icis_cafo.py reads its members (its request, checks and member code by
+#   import). The permits: the farm permit set of operations/farm_permits.py (read_farm_permits, by import), so these
+#   records and the feeding operations listed from the same file (us-epa-icis-cafo) cover the same permits; its
+#   classes npdes (an NPDES permit or coverage), state (a permit under state law) and unpermitted (EPA's record of an
+#   unpermitted facility) are read. The set keeps every permit with EPA's CAFO component, racetracks and equestrian
+#   centres among them, so a record names the facility as EPA's file does: an animal feeding operation, with EPA's own
+#   name for it. A violation whose permit leaves the set leaves the records (counted in meta.left_out).
+# The findings, by code (EPA's description rides in every row): A0019 "WW CAFO - Production Area Runoff", A0A12 and
+#   A0A22 (CAFO numeric and narrative effluent violations), D0A11 "WW CAFO - Discharge without a permit", F004C and
+#   F005C ("Evidence of unauthorized discharge of pollutants from production area / land application area to a water
+#   of the U.S."), F017C "Evidence of discharges to waters of the U.S. without an NPDES permit", B0038 and F011C (direct
+#   contact of animals with waters of the U.S.), and the general codes A0011 (unapproved bypass), A0012 and A0022
+#   (numeric and narrative effluent violations), A0015 (unauthorized discharge), A0016 (reported fish kill), A0023
+#   (industrial spill) and D0011 (discharge without a valid permit). Every other code at a farm permit is an
+#   operation's history: counted by code in the events file's meta.read_counts.other_codes and left out.
+# One record per permit and day: an agency often enters one occurrence under several codes on one day (25 permit-days
+#   held 53 findings on the archive of Dec. 20, 2026); the record holds every violation of the day (raw.violations),
+#   its id the lowest violation id. 540 findings make 512 records on 2026-12-25 (npdes 410, state 43, unpermitted
+#   59); water reached yes 28, not stated 484.
+# Measured 2026-12-25 (archive of Dec. 20, 2026): 319,034 rows in the member; 12,994 permit numbers decided by the
+#   farm permit set, 11,465 of them farms (npdes, state, unpermitted); 6,550 violations at farm permits; 540 findings
+#   from 2000-01-04 to 2026; left out 6,001 violations of other codes and 9 findings dated before 2000. By class: npdes
+#   424, state 45, unpermitted 71. By agency type: ST6 (State) 454, EP6 (U.S. EPA) 85, OTH (Other) 1. By state: MI
+#   191, WI 77, NY 63, PA 60, IL 40, MT 22, TX 16, UT 13, CO 8, MO 6, IN 5, KY 5, CT 4, FL 4, KS 3, LA 3, CA 2, IA 2,
+#   MN 2, NE 2, OH 2, WA 2, GA 1, ID 1, ND 1, NM 1, OK 1, SD 1, VA 1, WY 1. 151 carry the agency's comment.
+# Kind: the recording agency's own finding as entered in EPA's database (record_kind agency_record); the agency from
+#   SINGLE_EVENT_AGENCY_TYPE_CODE in the words of EPA's data element dictionary ("EP6 U.S. EPA, ST6 State, OT6 Other -
+#   State, OTH Other, TR6 Tribal, CT6 County, MN6 Municipal, CR6 Contractor, EO6 Other - EPA, SE6 Senior Environmental
+#   Employment (SEE) Inspector, EC6 EPA Contractor").
+# Water reached: yes where a violation of the day has a code whose description EPA writes as a discharge to a water
+#   (F004C, F005C, F017C), quoted, unless an agency comment of the day reads no by the shared rules; else the shared
+#   clause rules over the agency's comments, their own parts, with EPA's "w/o" read as "without" and quoted as
+#   written; else not stated. The water's name only from the comments.
+# Ties: a record at a permit and day that the Michigan department's own reader (mi-egle-nsite-cafo-compliance) holds is
+#   the duplicate of the department's record (ingest/us_epa_icis_farm_sev_link.py, after the feeds): 177 of the 186
+#   Michigan records on 2026-12-25.
+# Times: SINGLE_EVENT_VIOLATION_DATE, a day, in the facility's local time (its state; a facility point in a state of
+#   two zones); SINGLE_EVENT_END_DATE stays in raw as the violation's end, never the end of a discharge.
+# Place: the facility's name, address, city, county code and state as EPA's facility file gives them; EPA's facility
+#   point stays in raw (raw.facility_point), never the record's point.
+# Cost (the reader itself, 2026-12-25): a read of a new archive 12 requests, 198,945,002 bytes, 37 to 41 s, peak
+#   memory 346 MB; a probe of an unchanged archive 1 request (262,144 bytes); the runs between probes none.
+cadence: "the archive's directory once in 5.5 hours (1 range request); the members when EPA rebuilds the archive, weekly (about 12 range requests, about 200 MB)"
+license: "U.S. federal government data"
+attribution: "U.S. Environmental Protection Agency, ICIS-NPDES data download (ECHO)"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+# The places EPA's file holds that the site covers: the fifty states, the District of Columbia and Puerto Rico
+#   (operations/us_epa_icis_cafo.py JURISDICTIONS). The site counts a federal source's records apart from the states'
+#   own farm sources.
+states: ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "PR", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
+access: ["csv", "zip"]
+access_detail: "EPA's ICIS-NPDES database holds the violations that state agencies, EPA and other agencies record at permitted animal feeding operations. Each record here holds the violations entered under a discharge code at one operation on one day since 2000: the agency that recorded them, the day, EPA's description of each violation and the agency's comment. The operations include those permitted under state law and those EPA's file lists without a permit."
+machine_readable: true
+legal_basis: "Clean Water Act sections 301 and 402, 33 U.S.C. 1311 and 1342 (a discharge of pollutants needs an NPDES permit); 40 CFR 122.23 (concentrated animal feeding operations); 40 CFR 123.26 and 123.45 (state programs' compliance evaluation and reporting of noncompliance to EPA)"
+checked: "2026-12-25"
+notes: "We read every violation EPA's file holds at the permits of animal feeding operations and keep those entered under a code of a discharge, runoff from the production area, a spill, a bypass, an effluent violation, animals in contact with a water or a reported fish kill. The other violations (records, plans, reports, management practices, monitoring, fees) are counted and left out. A record holds the violations at one permit on one day; its id is the lowest violation id among them."
+# The number a record shares with a listed operation (pipeline/export/operation_links.py): the permit number
+#   (raw.npdes_id, EPA's NPDES_ID), the key the feeding operations listed from the same file carry
+#   (operations/us_epa_icis_cafo.py: link_ids.npdes_permit).
+operation_tie:
+  fields: [raw.npdes_id]
+  list_key: npdes_permit
+  number_name: "permit number"
+  never: []

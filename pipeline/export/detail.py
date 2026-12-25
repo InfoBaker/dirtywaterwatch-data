@@ -508,6 +508,16 @@ SOURCES: dict[str, dict] = {
         "notes": joined(text("note"), text("time_basis"), text("water_basis"),
                         text("volume_conversion"), text("conflicts[]")),
     },
+    # EPA's single-event violations at farm permits, one record per permit and day: EPA's description of each
+    # violation, the agency's comments, the violations' own end dates (never a discharge's end), the reader's note on
+    # the time and the tie to the Michigan department's own record
+    "us-epa-icis-farm-sev": {
+        "report_kind": text("violation_descriptions[]"),
+        "description": text("comments[]"),
+        "source_end_date": text("source_end_date"),
+        "source_end_text": text("source_end_note"),
+        "notes": joined(text("time_note"), text("duplicate_basis")),
+    },
     "pa-echo-violations": {
         "report_kind": text("row.VIOLATION_DESC"),
         "description": text("row.SINGLE_EVENT_VIOLATION_COMMENT"),
