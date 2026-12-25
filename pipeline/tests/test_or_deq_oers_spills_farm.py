@@ -360,12 +360,13 @@ def test_a_private_persons_finding_is_a_complaint_and_the_pig_farms_report_the_p
 def test_a_city_officials_finding_beside_a_citizens_call(recs):
     # 2015-1381: "Citizen ... reported that a truck ... left a 100' trail ..." and "... of BES was checking the site
     # out. He found that the material left a stain for about two blocks": an official of a city's environmental
-    # services went out and found the release, an official's own report; the water is read on DEQ's words without the
-    # citizen's account ("He didn't see any evidence that the material made it to any storm drain")
+    # services went out and found the release, an official's own report (the finding, never the visit); the water is
+    # read on DEQ's words without the citizen's account ("He didn't see any evidence that the material made it to any
+    # storm drain")
     out, _, _ = recs
     r = out["2015-1381"]
     assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "not stated"
-    assert re.fullmatch(r'an official\'s own report, in DEQ\'s narrative \(Situation\): "\w+ \w+ of BES was checking"',
+    assert re.fullmatch(r'an official\'s own report, in DEQ\'s narrative \(Situation\): "\w+ \w+ of BES \.\.\. He found"',
                         r["raw"]["record_kind_basis"])
 
 
