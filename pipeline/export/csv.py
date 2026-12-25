@@ -10,8 +10,10 @@ writes, under out_dir (the export passes out/csv):
                              reports)
   operator/<id>.csv          one file per discharger in out/dischargers.json with at least one report
   state/<st>.csv             one file per covered state, lowercase two-letter code
-  all-reports-<year>.csv     every report, one file per calendar year of started_at, else sampled_at
-                             (reports with neither date are in the latest year's file); a year that would pass
+  all-reports-<year>.csv     every report, one file per calendar year of the date the site's pages use for it
+                             (filing_date: started_at, else reported_at, else published_at, else sampled_at, else
+                             source_updated_at; reports with none of them are in the latest year's file); a year that
+                             would pass
                              SPLIT_BYTES is written by quarter instead, all-reports-<year>-q1.csv to -q4.csv (the
                              quarters with reports), and a quarter that would still pass it by month,
                              all-reports-<year>-<mm>.csv (all_report_parts)
@@ -104,7 +106,7 @@ LATER_DETAIL_COLUMNS = ("resolution", "notes")
 LIST_SEP = ";"
 # children of out_dir this module owns (and replaces on every run); everything else in out_dir is left alone
 MANAGED_DIRS = ("water", "operator", "state")
-ALL_REPORTS = "all-reports"                 # all-reports-<year>.csv, calendar year of started_at else sampled_at
+ALL_REPORTS = "all-reports"                 # all-reports-<year>.csv, calendar year of the filing date (filing_date)
 # a large year's parts (all_report_parts): all-reports-<year>-q<n>.csv by quarter, all-reports-<year>-<mm>.csv by month
 # keys of an event's `raw` that hold the link to an official notice or memo (a link only; the value must be http or https)
 RAW_NOTICE_KEYS = ("notice_url", "memo_pdf", "MoreInfo")
@@ -126,6 +128,12 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 SPLIT_BYTES = 24 * 1024 * 1024
 STARTED = COLUMNS.index("started_at")
 SAMPLED = COLUMNS.index("sampled_at")
+# the date a report is filed by in the year files: the one the site's pages use for it (site/src/lib/data.ts eventDate:
+# the start, else the time reported to the source, else the time published, else the sample date; and the year pages'
+# archiveDay, which takes the time the source last updated the record where none of those is given), so a record with
+# no start sits in the year its pages and its links give it, never in the latest year for want of a start
+FILING = (STARTED, COLUMNS.index("reported_at"), COLUMNS.index("published_at"), SAMPLED,
+          COLUMNS.index("source_updated_at"))
 _SAFE = re.compile(r"[A-Za-z0-9._-]")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
@@ -556,16 +564,22 @@ def _write(path: Path, rows: list[bytes]) -> None:
         f.writelines(rows)
 
 
+def filing_date(row: list[str]) -> str:
+    """The first of the FILING fields the row gives (the start, the time reported, the time published, the sample
+    date, the time the source last updated it), as written; "" when it gives none."""
+    return next((row[i] for i in FILING if (row[i] or "").strip()), "")
+
+
 def year_of(row: list[str]) -> str | None:
-    """Calendar year of the start, else sample date as written; None when neither is supplied."""
-    m = re.match(r"\s*(\d{4})-", row[STARTED] or row[SAMPLED])
+    """Calendar year of the row's filing date as written; None when it gives none, or one written without a year."""
+    m = re.match(r"\s*(\d{4})-", filing_date(row))
     return m.group(1) if m else None
 
 
 def month_of(row: list[str]) -> int | None:
-    """Calendar month (1 to 12) of the start, else sample date as written, read from the same field as year_of; None
-    when that field gives no month."""
-    m = re.match(r"\s*\d{4}-(\d{2})(?!\d)", row[STARTED] or row[SAMPLED])
+    """Calendar month (1 to 12) of the row's filing date as written, read from the same field as year_of; None when
+    that field gives no month."""
+    m = re.match(r"\s*\d{4}-(\d{2})(?!\d)", filing_date(row))
     return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 12 else None
 
 
@@ -574,8 +588,8 @@ def all_report_parts(year: str, idx, months, sizes, header_size: int) -> list[tu
     when it would not pass SPLIT_BYTES; else one file per quarter with reports (all-reports-<year>-q1.csv to -q4.csv),
     and a quarter that would still pass it one file per month (all-reports-<year>-01.csv to -12.csv). A split that would
     leave one file is not made, so a year or quarter whose reports are all in one month keeps its name (and is
-    reported as oversize if it passes the host's limit). A row with no month (no start or sample date, or one written
-    without a month) goes in the year's latest part, as an undated report goes in the latest year. months[i] is
+    reported as oversize if it passes the host's limit). A row with no month (no filing date, or one written without
+    a month) goes in the year's latest part, as an undated report goes in the latest year. months[i] is
     month_of(row i), sizes[i] its encoded bytes; positions keep their order."""
     idx = sorted(set(idx))
     whole = [(f"{ALL_REPORTS}-{year}.csv", idx)]
@@ -603,8 +617,8 @@ def all_report_parts(year: str, idx, months, sizes, header_size: int) -> list[tu
 
 
 def by_year(rows: list[list[str]], idx, latest: str) -> dict[str, list[int]]:
-    """{year: row positions}, newest year first; rows with no start or sample date go in the latest year's file (the
-    latest year among these rows, else `latest`). Positions keep the newest-first order of `rows`."""
+    """{year: row positions}, newest year first; rows with no filing date go in the latest year's file (the latest year
+    among these rows, else `latest`). Positions keep the newest-first order of `rows`."""
     idx = sorted(set(idx))
     return _by_year({i: year_of(rows[i]) for i in idx}, idx, latest)
 
@@ -675,7 +689,7 @@ def write_csvs(events: list[dict], waters, dischargers: list[dict], out_dir, *, 
     shutil.rmtree(tmp, ignore_errors=True)
     counts = {"files": 0, "water": 0, "operator": 0, "state": 0, "events": len(rows), "all_reports": [], "split": [],
               "oversize": []}
-    # the year undated reports go to when nothing else says: the newest start year in the data, else this year
+    # the year undated reports go to when nothing else says: the newest filing year in the data, else this year
     latest = max((y for y in row_years if y), default=None) or \
         str((status_mod.parse_time(as_of) or datetime.now(UTC)).year)
 

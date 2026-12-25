@@ -548,3 +548,38 @@ def test_operator_coordinate_basis_in_download(tmp_path):
     assert r["place_tier"] == "1" and r["place_method"] == "operator_coordinates"
     assert r["place_precision_m"] == "" and r["place_basis"] == e["place_basis"]
     assert r["lat"] == "29.80289" and r["lon"] == "-95.47903"
+
+
+def test_a_report_is_filed_by_the_date_the_pages_use():
+    """The start, else the time reported to the source, else the time published, else the sample date (the site's
+    eventDate): a record with no start sits in the year its page gives it."""
+    def row(**cells):
+        r = [""] * len(csv_export.COLUMNS)
+        for k, v in cells.items():
+            r[csv_export.COLUMNS.index(k)] = v
+        return r
+    assert csv_export.year_of(row(started_at="2026-01-02T00:00:00-05:00", reported_at="2009-05-01")) == "2026"
+    assert csv_export.year_of(row(reported_at="2009-05-01T08:00:00-05:00", published_at="2017-01-01")) == "2009"
+    assert csv_export.year_of(row(published_at="2017-03-04", sampled_at="2016-12-30")) == "2017"
+    assert csv_export.year_of(row(sampled_at="2016-12-30", source_updated_at="2026-01-01")) == "2016"
+    assert csv_export.year_of(row(source_updated_at="2024-11-25T22:03:57-05:00")) == "2024"
+    assert csv_export.year_of(row()) is None
+    assert csv_export.month_of(row(reported_at="2009-05-01T08:00:00-05:00")) == 5
+    assert csv_export.FILING == tuple(csv_export.COLUMNS.index(k) for k in
+                                      ("started_at", "reported_at", "published_at", "sampled_at", "source_updated_at"))
+
+
+def test_a_record_with_no_start_is_in_its_reported_years_files_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(csv_export, "SPLIT_BYTES", 1)               # the state file splits by year
+    old = ev("old", None, ended_at=None, status="unknown", reported_at="2009-06-01T09:00:00-04:00")
+    new = ev("new", "2026-10-02T00:00:00-04:00")
+    mid = ev("mid", "2017-04-02T00:00:00-04:00")
+    out, counts = write(tmp_path, [old, new, mid])
+    state = sorted(p.name for p in (out / "state").glob("ma*.csv"))
+    assert state == ["ma-2009.csv", "ma-2017.csv", "ma-2026.csv"]
+    assert [r["record_id"] for r in read(out / "state" / "ma-2009.csv")] == ["old"]
+    assert [r["record_id"] for r in read(out / "state" / "ma-2026.csv")] == ["new"]
+    assert counts["all_reports"] == ["all-reports-2026.csv", "all-reports-2017.csv", "all-reports-2009.csv"]
+    # every record in one year file of each kind, none lost
+    seen = [r["record_id"] for p in out.glob("all-reports-*.csv") for r in read(p)]
+    assert sorted(seen) == ["mid", "new", "old"]
