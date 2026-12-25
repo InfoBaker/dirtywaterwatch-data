@@ -63525,7 +63525,7 @@
    "feed_source_id": "tx-tceq-complaints-livestock",
    "publishes": "documents",
    "noun": "Complaints",
-   "note": "TCEQ posts the complaints it receives on the state's open data portal, updated daily: 245,980 rows since 2000, a row per complaint and customer. Each row gives the date TCEQ received the complaint, the regulated entity and county as entered, the program, a one-sentence summary of what the complainant alleged, and any notice of violation or of enforcement TCEQ issued. We read the complaints received since 2000 about animal production operations that TCEQ's water programs handle and publish each one whose summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint.",
+   "note": "TCEQ posts the complaints it receives on the state's open data portal, updated daily: 245,980 rows since 2000, a row per complaint and customer. Each row gives the date TCEQ received the complaint, the regulated entity and county as entered, the program, a one-sentence summary of what the complainant alleged, and any notice of violation or of enforcement TCEQ issued. We read the complaints received since 2000 about animal production operations that TCEQ's water programs handle and publish each one whose summary names a discharge, wastewater, manure, waste or a water as a farm waste complaint. Where TCEQ's comment or action records what its investigators saw, measured or confirmed of a release, or the operation's report of its own release, we list it as TCEQ's record.",
    "sources": [
     "tx-tceq-complaints-livestock"
    ],

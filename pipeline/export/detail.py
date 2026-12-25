@@ -411,6 +411,8 @@ _mt_density.with_record = True
 SOURCES: dict[str, dict] = {
     # Arkansas DEQ's complaints: the division's own word for the record ("Complaint") and the complainant's description
     "ar-deq-complaints-livestock": {"report_kind": text("form_type"), "description": text("complainant_description")},
+    # TCEQ's complaints: the complainant's allegation as TCEQ recorded it (Incident Description)
+    "tx-tceq-complaints-livestock": {"description": text("allegation")},
     "ca-swrcb-esmr": {"duration_text": text("duration_text"), "notes": text("comments"),
                       "description": text("date_basis"),
                       "location_description": text("location_description")},
@@ -577,6 +579,16 @@ SOURCES: dict[str, dict] = {
                           "duration_text": text("duration_text"),
                           "resolution": text("INCIDENT_DETAILS.DESC_REMEDIAL_ACTION"),
                           "notes": text("clock_note")},
+    # the Center's farm waste reports: the caller's description and the place as the Center recorded them (its
+    # IF_REACHED_WATER is filled from a caller's account and stays in raw: the farm block holds the water answer)
+    "fed-nrc-farm-waste": {"cause": text("INCIDENT_COMMONS.INCIDENT_CAUSE"),
+                           "description": text("INCIDENT_COMMONS.DESCRIPTION_OF_INCIDENT"),
+                           "location_description": joined(text("INCIDENT_COMMONS.INCIDENT_LOCATION"),
+                               text("INCIDENT_COMMONS.LOCATION_ADDRESS"), text("INCIDENT_COMMONS.LOCATION_STREET1"),
+                               text("INCIDENT_COMMONS.LOCATION_STREET2")),
+                           "town": text("INCIDENT_COMMONS.LOCATION_NEAREST_CITY"),
+                           "duration_text": text("duration_text"),
+                           "resolution": text("INCIDENT_DETAILS.DESC_REMEDIAL_ACTION")},
     "ca-caloes-spill-reports": {"report_kind": text("Original/Update"),
                                  "cause": joined(text("CAUSE"), text("CAUSE_Other")),
                                  "description": text("Description"), "location_description": text("Location"),

@@ -850,7 +850,7 @@
  "farm": {
   "doc": "How we show reported releases of manure and other livestock waste.",
   "exemption": {
-   "text": "The Clean Water Act requires a permit for a discharge from a point source. Its definition of a point source excludes agricultural stormwater discharges and return flows from irrigated agriculture (33 U.S.C. 1362(14)). The releases listed here are those reported to the state.",
+   "text": "The Clean Water Act requires a permit for a discharge from a point source. Its definition of a point source excludes agricultural stormwater discharges and return flows from irrigated agriculture (33 U.S.C. 1362(14)). The releases listed here are those reported to the agency each row names.",
    "cite": "33 U.S.C. 1362(14)",
    "source": "Clean Water Act, sections 402 and 502(14), 33 U.S.C. 1342 and 1362(14)"
   },
@@ -870,7 +870,7 @@
   }
  },
  "operations": {
-  "live_states": ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
+  "live_states": ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"],
   "_doc": "The states whose lists of animal feeding operations are exported (pipeline/export/operations.py: out/operations/<st>.json and index.json). Empty: no operations file is written. A state is added after its list has been read and audited against the agency's own records."
  },
  "rain_likely": {

@@ -607,13 +607,17 @@ OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source 
 #   drain_entered_words  the source's words saying the waste entered a tile intake or line, a drain tile, an intake, a
 #                        storm drain or a storm sewer, quoted; with water_reached "not stated" the status build traces
 #                        the record from its point on them; never beside water_reached "no" (a no is final)
+#   report_kind          a complaint's kind of report where its source says what its reports are: "caller_report" (a
+#                        caller's report to a center that publishes its reports as received, the National Response
+#                        Center's); only beside record_kind "complaint"; absent on every other record
 FARM_RECORD_KINDS = ("agency_record", "complaint")
+FARM_REPORT_KINDS = ("caller_report",)
 FARM_ANIMALS = ("cattle", "swine", "poultry", "horses", "mixed", "not stated")
 FARM_WATER_REACHED = ("yes", "no", "not stated")
 FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", "quantity_as_written",
                   "recovered_as_written", "cause_as_written", "facility_as_written", "drain_entered_words",
                   "case_status_as_written")
-FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill") + FARM_TEXT_KEYS
+FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill", "report_kind") + FARM_TEXT_KEYS
 
 
 # farm.water_reached and the raw flag every reader of a water answer sets (raw.reached_water): yes is True, no is
@@ -639,8 +643,8 @@ def farm_reached_flag(farm: dict, raw: dict):
 def check_farm(farm, event_type) -> None:
     """Raise ValueError unless `farm` is a valid farm block for a record of event_type: only farm_release records carry
     one; known keys only; record_kind present and one of FARM_RECORD_KINDS; animal and water_reached from their lists;
-    fish_kill a boolean; every text a string; drain_entered_words never beside water_reached "no". A null value is
-    the same as an absent key."""
+    fish_kill a boolean; report_kind one of FARM_REPORT_KINDS and only on a complaint; every text a string;
+    drain_entered_words never beside water_reached "no". A null value is the same as an absent key."""
     if event_type != "farm_release":
         raise ValueError(f"a farm block on a {event_type!r} record")
     if not isinstance(farm, dict):
@@ -655,6 +659,9 @@ def check_farm(farm, event_type) -> None:
             raise ValueError(f"bad farm.{key} {farm[key]!r}")
     if farm.get("fish_kill") is not None and not isinstance(farm["fish_kill"], bool):
         raise ValueError(f"bad farm.fish_kill {farm['fish_kill']!r}")
+    if farm.get("report_kind") is not None and (farm["report_kind"] not in FARM_REPORT_KINDS
+                                                or farm.get("record_kind") != "complaint"):
+        raise ValueError(f"bad farm.report_kind {farm['report_kind']!r} (a complaint's kind of report only)")
     for key in FARM_TEXT_KEYS:
         if farm.get(key) is not None and not isinstance(farm[key], str):
             raise ValueError(f"farm.{key} must be text")

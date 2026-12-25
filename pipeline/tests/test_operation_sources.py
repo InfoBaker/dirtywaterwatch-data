@@ -40,9 +40,24 @@ def none_found_sentence(st):
     return f"We found no public {scope} of animal feeding operations for {name} (searched Dec. 22, 2026)."
 
 
-def epa_only_sentence(st):
+def epa_only_sentence(st, day="Dec. 22, 2026"):
     return f"EPA's permit file is the only public list of feeding operations we have read for {cov.STATE_NAMES[st]} " \
-           "(checked Dec. 22, 2026)."
+           f"(checked {day})."
+
+
+# the rows that joined EPA's file with its unpermitted facility records (Hawaii, Louisiana and New Jersey by the farm
+# permit set too), checked on Dec. 22, 2026 (the search of their own pages)
+EPA_JOINED = {"HI", "LA", "ND", "NJ"}
+JOINED_DAY = "Dec. 22, 2026"
+
+
+AP_MONTHS = ("Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec.")
+
+
+def row_day(row):
+    """The AP day of a row's check date, as its sentences print it ("Dec. 22, 2026")."""
+    d = date.fromisoformat(row["checked"])
+    return f"{AP_MONTHS[d.month - 1]} {d.day}, {d.year}"
 
 
 def epa_after_a_list(st):
@@ -112,7 +127,7 @@ def test_every_row_has_its_keys_and_values(row):
         # publishes a list not read yet, what it is, with the date, and EPA's file is not named again; otherwise that
         # EPA's file is the one list read. Never that the state has no list of its own.
         if row["state"] not in OLDER_EPA_ONLY_FORM:
-            assert row["status_text"] == epa_only_sentence(row["state"]) or (
+            assert row["status_text"] == epa_only_sentence(row["state"], row_day(row)) or (
                 row["status_text"].endswith(f" {CHECKED_AP}") and "EPA" not in row["status_text"]
                 and cov.STATE_NAMES[row["state"]] in row["status_text"]
                 and len(row["status_text"]) > len(CHECKED_AP) + 40), row["state"]
@@ -205,7 +220,8 @@ def test_epas_file_is_named_exactly_where_no_list_of_the_states_own_is_read_and_
         if EPA in r["sources"]:
             assert r["sources"] == [EPA] or (r["sources"][0] == EPA and all(beside_epa(s) for s in r["sources"][1:])), \
                 r["state"]
-    assert named == {"AL", "CO", "CT", "GA", "ID", "KS", "NV", "NH", "OK", "SD", "UT", "VA", "WY"}
+    assert named == {"AL", "CO", "CT", "GA", "HI", "ID", "KS", "LA", "ND", "NJ", "NV", "NH", "OK", "SD", "UT", "VA",
+                     "WY"}
     rows = {r["state"]: r for r in ROWS}
     assert (rows["PA"]["status"], rows["PA"]["status_text"], rows["PA"]["sources"], rows["PA"]["barrier"],
             rows["PA"]["barrier_text"], rows["PA"]["checked"]) == ("read", None, ["pa-dep-cafo"], None, None,
@@ -275,8 +291,22 @@ def test_the_rows_searched_again_on_dec_22_say_what_was_found():
     assert rows["PR"]["barrier_text"] == ("A Puerto Rico Planning Board map service with agricultural layers answered "
                                           "that it was not started, and its server's certificate failed a check "
                                           "(checked Dec. 22, 2026).")
-    for st in ("AK", "HI", "LA", "ND", "NJ", "RI", "DC", "PR"):
+    for st in ("AK", "RI", "DC", "PR"):
         assert rows[st]["status"] == "none_found" and rows[st]["status_text"] == none_found_sentence(st), st
+
+
+def test_the_four_rows_that_joined_epas_file_say_it_is_the_one_list_read():
+    """Hawaii, Louisiana, New Jersey and North Dakota show EPA's file (North Dakota and Louisiana by its unpermitted
+    facility records): each row is epa_only with the one sentence, checked Dec. 22, 2026, and no barrier (the search
+    met none on a list of the state's own); EPA's registry file names each among its states."""
+    rows = {r["state"]: r for r in ROWS}
+    for st in EPA_JOINED:
+        assert rows[st] == {"state": st, "sources": [EPA], "status": "epa_only", "barrier": None, "barrier_text": None,
+                            "status_text": epa_only_sentence(st, JOINED_DAY), "request": None,
+                            "checked": "2026-12-22"}, st
+        assert st in EPA_STATES
+    assert rows["ND"]["status_text"] == ("EPA's permit file is the only public list of feeding operations we have read "
+                                         "for North Dakota (checked Dec. 22, 2026).")
 
 
 # ------------------------------------------------------------------ coverage.json farm_operations
@@ -338,8 +368,10 @@ def test_an_epa_only_sentence_says_once_that_epas_file_is_read():
         assert "EPA" not in text and "we read" not in text and text.count(CHECKED_AP) == 1, st
     for st in ("CO", "KS", "NH", "WY"):
         assert (rows[st]["status"], rows[st]["status_text"]) == ("epa_only", epa_only_sentence(st)), st
+    for st in EPA_JOINED:
+        assert (rows[st]["status"], rows[st]["status_text"]) == ("epa_only", epa_only_sentence(st, JOINED_DAY)), st
     epa_only = {r["state"] for r in ROWS if r["status"] == "epa_only"}
-    assert epa_only == own_list | OLDER_EPA_ONLY_FORM | {"CO", "KS", "NH", "WY"}
+    assert epa_only == own_list | OLDER_EPA_ONLY_FORM | {"CO", "KS", "NH", "WY"} | EPA_JOINED
     # "we read EPA's permit file" is said by no other row, and never in a barrier sentence
     assert {r["state"] for r in ROWS if "we read EPA" in (r["status_text"] or "")} == OLDER_EPA_ONLY_FORM
     assert not [r["state"] for r in ROWS if "EPA" in (r["barrier_text"] or "")]
@@ -352,7 +384,7 @@ def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
     counts = {}
     for r in ROWS:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    assert counts == {"read": 35, "epa_only": 7, "none_found": 9, "list_none_in_force": 1}
+    assert counts == {"read": 35, "epa_only": 11, "none_found": 5, "list_none_in_force": 1}
 
 
 def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():

@@ -1,0 +1,65 @@
+# Feed row: pipeline/ingest/fed_nrc_farm_waste.py (runs after fed_nrc, the same workbooks' sewage reader).
+id: "fed-nrc-farm-waste"
+registry_ids: ["fed-nrc-farm-waste"]
+# The site cites a record "<authority> via <name>" (site src/lib/citation-who.ts): the authority is "U.S. Coast Guard
+#   National Response Center", so the name does not say the Center again.
+name: "Incident reports of manure and livestock waste"
+url: "https://nrc.uscg.mil/FOIAFiles/CY26.xlsx"
+homepage: "https://nrc.uscg.mil/"
+kind: "xlsx"
+level: "federal"
+role: "events"
+event_types: ["farm_release"]
+enabled: true
+# The places the Center's workbooks can hold (as fed-nrc-incidents lists them). The site counts a federal source's
+#   records apart from the states whose own farm reports we read.
+states: ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "PR", "VI", "GU", "AS", "MP"]
+access: ["xlsx"]
+machine_readable: true
+# Read by ingest/fed_nrc_farm_waste.py: the Center's annual workbooks https://nrc.uscg.mil/FOIAFiles/CY{yy}.xlsx, joined
+#   by SEQNOS as fed_nrc joins them (CALLS, INCIDENT_COMMONS, INCIDENT_DETAILS, INCIDENTS, MATERIAL_INVOLVED). A year
+#   the sewage reader read after this reader's last check is read from its saved copy with no request, when that
+#   reader's state records the copy (its file, size and digest, beside the answer's validator); any other year from
+#   the host.
+# Measured 2026-12-25 from a Mac: HEAD of CY99 to CY26 all 200, 12.4 to 19.3 MB each (CY06 19,251,612 bytes, the
+#   largest; CY00 17,473,727; CY26 12,398,057, Last-Modified 2026-12-21; CY25 rewritten 2026-05-21); the same
+#   five-sheet layout in every year from 2000. An answer over 64 MiB for one year is refused. No column of the five
+#   sheets names the caller or the caller's tie to the release (CALLS: SEQNOS,
+#   DATE_TIME_RECEIVED, DATE_TIME_COMPLETE, CALLTYPE, RESPONSIBLE_COMPANY, RESPONSIBLE_ORG_TYPE, RESPONSIBLE_CITY,
+#   RESPONSIBLE_STATE, RESPONSIBLE_ZIP, SOURCE), so the kind is read from the description by the shared rules.
+# Candidates (the material or the description naming manure, animal or livestock waste, a hog, swine, poultry or
+#   cattle waste or litter, a feedlot, digestate or a digester, a CAFO, a named kind of farm, or a manure, hog, swine or
+#   dairy lagoon, pit or pond): 745 from 2000 to Dec. 21, 2026; 212 kept, 533 left out by fixed rules (the reader's
+#   docstring): 318 continuous release reports (ammonia and hydrogen sulfide from lagoons and houses, 2000-2017), 82
+#   an odor, smoke or a release to the air, 40 no livestock waste named, 32 another material, 28 slaughter or food
+#   processing, 11 whey or milk, 10 a potential release, 5 dead animals, 5 a person's or a pet's waste, 2 outside the
+#   United States. Kept by year received: 2000 6, 2001 4, 2002 6, 2003 2, 2004 3, 2005 6, 2006 7, 2007 5, 2008 7,
+#   2009 6, 2010 7, 2011 9, 2012 2, 2013 8, 2014 7, 2015 8, 2016 6, 2017 8, 2018 9, 2019 18, 2020 12, 2021 12,
+#   2022 8, 2023 12, 2024 7, 2025 11, 2026 16. 2014 to 2026 counted again on the current rules from the saved
+#   workbooks; 2000 to 2013 as first read, before blood beside a livestock waste and "ran off" were read on. The 96
+#   candidates of 2022 to 2026 read by hand keep 52; the rule keeps 54 (four differ, each on its words:
+#   tests/test_fed_nrc_farm_waste.py).
+# Kind: a caller's report (record_kind complaint, report_kind caller_report) unless the description says the caller
+#   is the party responsible or an official reporting what he or she found (the agency's record of a reported
+#   release). In the Center's descriptions "RP" is the reporting party, the caller, not the responsible party: NRC
+#   1392790 "THE RP REPORTED CHEST AND THROAT PAINS"; NRC 1480913 "RP STATES THIS IS COMING FROM A HOG HOUSE NEARBY"
+#   (the caller's account of the source); the suspected responsible party is "SRP". The reader writes "RP" out as
+#   "reporting party" before the shared rules read a description. Water reached: on a caller's report "not stated"
+#   (the Center's IF_REACHED_WATER and BODY_OF_WATER are filled from the caller's account and stay in raw); the water's
+#   name from BODY_OF_WATER as written.
+# Times: no zone in the workbooks: calendar days, the clock values in raw; the incident day is the start only where
+#   INCIDENT_DTG is OCCURRED; never an end.
+# Cost (the reader itself, from a Mac, 2026-12-25): the first run 67 requests, 435,864,742 bytes, 574 s (every year
+#   from 2000 in one run, peak memory 351 MB); the next run 0 requests; a run with the current year due one conditional
+#   request (304); a run with every past year due 27 conditional requests (304), about 38 s.
+cadence: "hourly check: the current year's workbook when the sewage reader has read it, else once in 8 days; each past year's workbook once in 30 days"
+attribution: "U.S. Coast Guard National Response Center; initial caller reports may be unverified."
+license: "U.S. federal public records; retain attribution and the NRC report number."
+legal_basis: "Federal law requires reports to the U.S. Coast Guard's National Response Center of oil spills (Clean Water Act section 311) and of hazardous substance releases above set amounts (CERCLA section 103). Callers also report manure and other livestock waste to the Center."
+checked: "2026-12-25"
+raw_fields:
+  reporter_contact: ["CALLS", "INCIDENT_DETAILS", "INCIDENTS"]
+  customer_identifier: []
+  description: ["INCIDENT_COMMONS"]
+access_detail: "The U.S. Coast Guard's National Response Center takes reports of pollution releases by telephone and online and publishes them each year in public workbooks. Each record here is a report since 2000 that names manure or another livestock waste: when it was reported, the place, the material, the water named and the caller's description. The Center publishes them as it received them."
+notes: "We read every report since 2000 whose material or description names manure or another livestock waste, and leave out by fixed rules slaughter and food processing waste, odors and releases to the air, whey and milk, dead animals, a person's or a pet's waste, continuous release reports and reports outside the United States. Identity is SEQNOS. A report that updates an earlier report it names by number is listed as the same report. The Center's own fields for water reached are filled from the caller's account and are kept with the record."

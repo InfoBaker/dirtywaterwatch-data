@@ -69,14 +69,23 @@ def test_the_fixture_reads_whole_and_keeps_the_complaints_about_waste_or_a_relea
     assert all(r["event_id"] == f"tx-tceq-complaints-livestock:{k}" for k, r in out.items())
 
 
-def test_every_record_is_a_complaint_with_water_not_stated_no_point_no_start(recs):
+def test_no_point_no_start_and_a_complaint_names_no_water(recs):
     out, _, _, _ = recs
+    kinds = {k: (r["farm"]["record_kind"], r["farm"]["water_reached"]) for k, r in out.items()}
+    assert sum(1 for v in kinds.values() if v[0] == "agency_record") == 4
+    assert sum(1 for v in kinds.values() if v == ("agency_record", "yes")) == 2
+    assert kinds["41837"] == ("agency_record", "no") and kinds["131995"] == ("complaint", "not stated")
+    assert kinds["15707"] == ("complaint", "not stated")      # undecided (T.UNDECIDED)
     for r in out.values():
         assert r["event_type"] == "farm_release" and r["status"] == "unknown"
-        assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] == "not stated"
-        assert r["lat"] is None and r["lon"] is None and r["waterbody_text"] is None
+        assert r["lat"] is None and r["lon"] is None
         assert r["started_at"] is None and r["ended_at"] is None and r["time_precision"] == "day"
-        assert "reached_water" not in r["raw"]
+        if r["farm"]["record_kind"] == "complaint":
+            assert r["farm"]["water_reached"] != "yes" and r["waterbody_text"] is None
+            assert "water_reached_words" not in r["farm"] and "reached_water" not in r["raw"]
+        elif r["farm"]["water_reached"] == "yes":
+            assert r["raw"]["reached_water"] is True and r["farm"]["water_reached_words"]
+        assert r["raw"]["record_kind_basis"]
 
 
 def test_the_received_date_is_the_day_on_texas_clock(recs):
@@ -152,7 +161,7 @@ def test_a_complaint_with_no_allegation_is_left_out(recs):
 
 # ---------------------------------------------------------------- the record's fields
 
-def test_a_notice_of_violation_stays_a_complaint_with_tceqs_words(recs):
+def test_a_notice_of_violation_alone_stays_a_complaint_with_tceqs_words(recs):
     out, _, _, _ = recs
     r = out["467598"]
     assert r["farm"]["record_kind"] == "complaint"
@@ -161,6 +170,225 @@ def test_a_notice_of_violation_stays_a_complaint_with_tceqs_words(recs):
     noe = one(rows_of("467598"), notice_type="NOE")
     assert noe["farm"]["record_kind"] == "complaint" and noe["raw"]["notice_type_words"] == "Notice of Enforcement"
     assert "notice_type" not in out["432437"]["raw"]
+
+
+# ---------------------------------------------------------------- the record kind, by who speaks (shared who_speaks)
+# the rows of 432437 (a complaint of 2024, Region 5) with the allegation, TCEQ's comment and action written for the case
+
+ALLEGES = "The complainant alleges a discharge of wastewater into Example Creek from the dairy."
+NOTHING = "No violations were documented during the investigation."
+
+
+def made(desc: str = ALLEGES, comment: str | None = NOTHING, action: str | None = None, **kw) -> dict:
+    return one(rows_of("432437"), incid_desc=desc, incid_comment=comment, incid_action=action, **kw)
+
+
+def kind(r: dict) -> tuple:
+    return r["farm"]["record_kind"], r["farm"]["water_reached"], r["waterbody_text"]
+
+
+def test_tceqs_own_finding_is_the_agencys_record(recs):
+    out, _, _, _ = recs
+    r = out["80577"]            # TCEQ's investigator: "The water flowed into an unnamed tributary to Willow Creek ..."
+    assert kind(r) == ("agency_record", "yes", "unnamed tributary to Willow Creek")
+    assert r["raw"]["record_kind_basis"].startswith("TCEQ's own words record what its investigators saw")
+    assert "unnamed tributary to Willow Creek" in r["farm"]["water_reached_words"]
+    r = made(action="Upon arrival the investigators observed wastewater discharging from the RCS into Example Creek.")
+    assert kind(r) == ("agency_record", "yes", "Example Creek")
+    r = made(action="The investigators traced the discharge back to the retention control structure.")
+    assert kind(r) == ("agency_record", "not stated", None)
+    assert "traced the discharge" in r["raw"]["record_kind_basis"]
+
+
+def test_tceqs_finding_of_tailwater_off_the_lmu_with_its_denial_of_the_pond_is_the_agencys_record_and_a_no(recs):
+    out, _, _, _ = recs
+    r = out["41837"]            # the complaint told in TCEQ's comment ("... going into a lake") decides nothing
+    assert kind(r) == ("agency_record", "no", None)
+    assert "The investigation found tailwater run-off leaving the LMU" in r["raw"]["record_kind_basis"]
+    assert r["farm"]["water_reached_words"] == r["raw"]["_no_water_reason"] == "the run-off had not entered the pond"
+
+
+def test_stormwater_through_a_sluice_gate_with_no_wastewater_stays_a_complaint(recs):
+    out, _, _, _ = recs
+    # TCEQ: "the source of the water was stormwater ... No wastewater appeared to be in the water"
+    r = out["131995"]
+    assert kind(r) == ("complaint", "not stated", None) and "undecided" not in r["raw"]
+    assert r["raw"]["record_kind_basis"].startswith("the complainant's account, with no finding of a release")
+    assert "No wastewater appeared to be in the water" in r["raw"]["action"]
+
+
+# (allegation, comment, action) of three complaints as written, whole or the sentences that decide (data.texas.gov,
+# read 2026-12-25), which the shared rules read as TCEQ's record and which UNDECIDED holds as complaints
+HELD = {
+    "15707": ("In the letter received on 02/11/03, the complainant alleges that one of the dairies is polluting the "
+              "water in Dement Creek.",
+              "The facility was sent to the Enforcement Division on February 5, 2003, for unauthorized discharges "
+              "into Dement Creek as well as several other violations.   No violations will be added at this time.  "
+              "The Enforcement Division will order corrective actions.",
+              "On March 4, 2003, the investigator walked up Dement Creek from the freshwater pond to the property line "
+              "near CR 4453.  There were no discharges into Dement Creek at the time of the investigation."),
+    "91871": ("THE LAGOON OVERFLOWED AND DISCHARGED INTO BIG CREEK SEVERAL TIMES THE WEEK OF 05/21/07.",
+              "An NOV will be mailed to the facility. The violations include; inadequate freeboard, failing to "
+              "maintain freeboard records and unpolluted water allowed to flow into the retention structure( "
+              "gutters on a freestall barn flow into the RCS).",
+              "The RCS was without freeboard and was at the point of breaching the dam. A heavy rain was falling "
+              "during the investigation. Rob Cook, with the SWQM program made field tests of runoff water leaving "
+              "the facility and entering Big Creek. The parameters recorded at the time of the investigation "
+              "indicated that the runoff measured had minimum impact on the creek."),
+    "115136": ("ALLEGES VEREECKEN  DAIRY WHILE IRRIGATING AN LMU ALLOWED DAIRY WASTE TO DISCHARGE FROM THE PROPERTY "
+               "AND DRAIN INTO STOCK POND.",
+               None,
+               "An investigation was conducted on 09/25/2008. LMUs of question were observed. Wastewater was observed "
+               "standing in pools across the LMU in a trail leading onto a neighbor's property.\n\nThis was a repeat "
+               "violation and was referred to enforcement."),
+}
+
+
+@pytest.mark.parametrize("key", sorted(HELD))
+def test_an_undecided_complaint_stays_a_complaint_with_tceqs_words_and_the_reason(key):
+    desc, comment, action = HELD[key]
+    rows = [{**rows_of("432437")[0], "incid_desc": desc, "incid_comment": comment, "incid_action": action}]
+    # the shared rules read it as TCEQ's record: under another number it is one
+    other = one(rows)
+    assert other["farm"]["record_kind"] == "agency_record" and "undecided" not in other["raw"]
+    r = one([{**rows[0], "incid_track_num": key}])
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] != "yes"
+    assert r["waterbody_text"] is None and "water_reached_words" not in r["farm"]
+    words, reason = T.UNDECIDED[key]
+    assert r["raw"]["undecided"] == {"tceq_words": list(words), "reason": reason, "words_found": True,
+                                     "read_as_tceqs_record": True}
+    assert r["raw"]["record_kind_basis"].startswith("the complainant's account; TCEQ's comment and action leave")
+    assert all(f'"{w}"' in r["raw"]["record_kind_basis"] for w in words)
+    assert r["raw"]["allegation"] == T.clean(desc) and r["raw"]["description_label"] == T.DESCRIPTION_LABEL
+
+
+def test_the_fixtures_undecided_complaint_is_held_on_tceqs_rows(recs):
+    out, _, _, _ = recs
+    r = out["15707"]            # TCEQ's rows as served: the shared rules read a referral made before the complaint
+    assert T.kind_of(rows_of("15707"))[:2] == ("agency_record", "agency")
+    assert kind(r) == ("complaint", "not stated", None) and r["raw"]["undecided"]["words_found"] is True
+    assert "Dement Creek" in r["raw"]["_water_words"]
+
+
+def test_an_undecided_entry_the_row_no_longer_bears_out_is_read_again_and_still_held(tmp_path):
+    desc, comment, action = HELD["91871"]
+    base = {**rows_of("432437")[0], "incid_track_num": "91871", "incid_desc": desc}
+    # TCEQ rewrites its comment: the quoted words are gone, the record stays a complaint and is listed to read again
+    r = one([{**base, "incid_comment": "An NOV will be mailed to the facility.", "incid_action": action}])
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["undecided"]["words_found"] is False
+    # the shared rules no longer read it as TCEQ's: still listed, the shared rules' basis kept
+    rows = [{**base, "incid_comment": comment, "incid_action": None}]
+    r = one(rows)
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["undecided"]["read_as_tceqs_record"] is False
+    _, case, words = T.kind_of(rows)
+    assert case in ("other", None) and r["raw"]["record_kind_basis"] == T.KIND_BASIS[case].format(words=words)
+    rows = [{**base, "incid_comment": "An NOV will be mailed to the facility.", "incid_action": action},
+            {**rows_of("432437")[0], "incid_track_num": "15707", "incid_desc": HELD["15707"][0],
+             "incid_comment": HELD["15707"][1], "incid_action": HELD["15707"][2]}]
+    (tmp_path / "rows.json").write_text(json.dumps(rows))
+    assert T.main(["--at", AT, "--state", str(tmp_path / "s.json"), "--out", str(tmp_path / "o.json"),
+                   "--raw-dir", str(tmp_path / "raw"), "--file", str(tmp_path / "rows.json")]) == 0
+    meta = json.loads((tmp_path / "o.json").read_text())["meta"]
+    assert meta["undecided"] == ["15707", "91871"] and meta["undecided_to_read_again"] == ["91871"]
+    assert meta["record_kinds"] == {"agency_record": 0, "complaint": 2}
+
+
+def test_the_undecided_list_is_numbers_and_words_never_a_pattern():
+    assert set(T.UNDECIDED) == {"15707", "91871", "115136"}
+    for key, (words, reason) in T.UNDECIDED.items():
+        assert key.isdigit() and words and all(isinstance(w, str) and w for w in words) and reason
+
+
+def test_the_complainants_account_alone_is_a_complaint_and_its_water_no_yes():
+    r = made()
+    assert kind(r) == ("complaint", "not stated", None) and "water_reached_words" not in r["farm"]
+    assert r["raw"]["record_kind_basis"].startswith("the complainant's account, with no finding of a release")
+    # the complainant's words told again in TCEQ's comment decide nothing
+    r = made(comment="The complainant stated wastewater was entering Example Creek from the dairy.")
+    assert kind(r) == ("complaint", "not stated", None)
+    # a finding the investigators did not make is none
+    r = made(action="The investigator did not observe any discharge into Example Creek.")
+    assert r["farm"]["record_kind"] == "complaint" and r["farm"]["water_reached"] != "yes"
+
+
+def test_a_complaint_never_takes_a_yes():
+    rows = [{**rows_of("432437")[0], "incid_action": "Investigators observed wastewater entering Example Creek."}]
+    assert T.water_of(rows, "agency_record")["answer"] == "yes"
+    w = T.water_of(rows, "complaint")
+    assert w["answer"] == "not stated" and w["waterbody_text"] is None and "Example Creek" in w["hedged_words"]
+
+
+def test_a_staff_sentence_of_the_allegation_is_tceqs_and_a_complainants_is_not():
+    r = made("Investigators responded to the complaint and observed wastewater entering Example Creek.", None)
+    assert kind(r) == ("agency_record", "yes", "Example Creek")
+    r = made("The complainant observed wastewater entering Example Creek from the dairy.", None)
+    assert kind(r) == ("complaint", "not stated", None)
+
+
+def test_the_partys_own_report_is_the_agencys_record(recs):
+    out, _, _, _ = recs
+    r = out["102137"]           # "Self Reported discharge from an LMU due to equipment failure."
+    assert r["farm"]["record_kind"] == "agency_record"
+    assert r["raw"]["record_kind_basis"] == ("the responsible party's own report of its release, in TCEQ's record: "
+                                             "\"Self Reported\"")
+    r = made("The operator called to report a discharge of wastewater from the lagoon.", None)
+    assert r["farm"]["record_kind"] == "agency_record" and r["farm"]["water_reached"] == "not stated"
+    r = made("The complainant called to report a discharge of wastewater from the lagoon.", None)
+    assert r["farm"]["record_kind"] == "complaint"
+
+
+def test_an_officials_own_report_is_the_agencys_record_and_a_relayed_one_a_complaint():
+    # the shared official_report decides: an official who is not TCEQ's staff reports what he or she saw
+    r = made("A Smith County deputy observed manure from the dairy spilled on County Road 12.")
+    assert kind(r) == ("agency_record", "not stated", None)
+    assert r["raw"]["record_kind_basis"] == "an official's own report, in TCEQ's record: \"County deputy observed\""
+    assert T.kind_of([{"incid_comment": "The county road crew observed wastewater flowing from the dairy onto County "
+                                        "Road 12."}])[:2] == ("agency_record", "official")
+    assert made("TxDOT reported manure spilled on FM 219 from a truck leaving the dairy.")["farm"]["record_kind"] == (
+        "agency_record")
+    # an official who tells another's account, or passes on a caller's, is no official's own report
+    r = made("The sheriff reported that a citizen saw manure entering the creek.")
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["record_kind_basis"].startswith("the complainant's")
+    r = made("TxDOT reported manure spilled into Bear Creek. A motorist called it in.")
+    assert kind(r) == ("complaint", "not stated", None)
+    assert set(T.KIND) == set(T.KIND_BASIS) >= {"agency", "party", "official", "other", None}
+
+
+def test_a_notice_counts_only_through_tceqs_words_of_the_release():
+    r = made(comment="An NOV will be issued for failure to amend the permit.", notice_type="NOV")
+    assert r["farm"]["record_kind"] == "complaint" and r["raw"]["notice_type"] == "NOV"
+    r = made(comment="Due to the serious nature of the violation, the matter will be referred for enforcement.",
+             action="Investigators found the RCS overflowing into Example Creek.", notice_type="NOE")
+    assert kind(r) == ("agency_record", "yes", "Example Creek")
+
+
+def test_a_row_that_does_not_say_who_spoke_stays_a_complaint():
+    r = made("Notification of a discharge was received in the regional office.", None)
+    assert kind(r) == ("complaint", "not stated", None)
+    assert r["raw"]["record_kind_basis"] == T.KIND_BASIS[None]
+
+
+def test_the_regions_office_is_the_agency():
+    rows = [{"region_for_rn": "REGION 05 - TYLER"}]
+    assert T.office_names(rows) == ("TCEQ", "investigator", "REGION 05 - TYLER", "REGION 05", "Region 5",
+                                    "TYLER Regional Office", "TYLER Region Office", "TYLER Office")
+    assert T.office_names([{"region_for_rn": None}]) == T.AGENCY
+    found = "The Tyler Regional Office documented a discharge from the retention control structure."
+    assert made(action=found)["farm"]["record_kind"] == "agency_record"
+    # another region's office is no subject of TCEQ's for this row
+    assert made(action=found, region_for_rn="REGION 04 - DFW METROPLEX")["farm"]["record_kind"] == "complaint"
+
+
+def test_the_allegation_is_the_records_description_labelled_the_complainants(recs):
+    from export import detail as D
+    out, _, _, _ = recs
+    for k in ("80577", "432437"):
+        r = out[k]
+        assert r["raw"]["allegation"] and r["raw"]["description_label"] == T.DESCRIPTION_LABEL
+        assert D.detail_of(r)["description"] == r["raw"]["allegation"]
+    assert D.detail_of(out["432437"]) == {"description": "The complainant alleges a discharge of wastewater into a "
+                                                         "creek in Hopkins County."}
+    assert D.detail_of({**out["432437"], "raw": {**out["432437"]["raw"], "allegation": None}}) == {}
 
 
 def test_the_operation_as_written_and_every_entity_in_raw(recs):
@@ -378,6 +606,9 @@ def test_a_run_reads_once_a_day_and_a_failure_keeps_the_records(tmp_path, monkey
     assert code == 0 and out["ok"] is True and len(out["records"]) == 71 and out["meta"]["requests"] == 2
     assert out["meta"]["by_year"]["2003"] == 5 and out["meta"]["left_out"]["an odor, flies or dust"] == 49
     assert out["meta"]["kept_classes"] == {"water_or_release": 62, "livestock_waste": 9}
+    assert out["meta"]["record_kinds"] == {"agency_record": 4, "complaint": 67}
+    assert out["meta"]["water_reached"] == {"yes": 2, "no": 1, "not stated": 68}
+    assert out["meta"]["undecided"] == ["15707"] and out["meta"]["undecided_to_read_again"] == []
     code, out = run(tmp_path, "2026-12-23T20:00:00Z", [], monkeypatch)
     assert out["meta"]["requests"] == 0 and out["meta"]["table"]["note"] == "not due" and len(out["records"]) == 71
     code, out = run(tmp_path, "2026-12-24T17:00:00Z", [Answer(b"", status=500)], monkeypatch)
@@ -419,6 +650,15 @@ def test_status_a_complaint_is_listed_never_coloured_or_traced(recs, monkeypatch
         pl = st["placements"][e["event_id"]]
         assert pl["unconfirmed_complaint"]["label"] == "complaint, not confirmed" and "reach" not in pl
     assert st["counts"]["unconfirmed_complaint"] == 2
+
+
+def test_status_tceqs_own_record_is_no_complaint(recs, monkeypatch):
+    out, _, _, _ = recs
+    evs = [{**out[k], "reported_at": iso(NOW - 2 * H), "_fixture": False} for k in ("80577", "432437")]
+    st, _ = _build(evs, monkeypatch)
+    assert "unconfirmed_complaint" not in st["placements"][evs[0]["event_id"]]
+    assert "unconfirmed_complaint" in st["placements"][evs[1]["event_id"]]
+    assert st["counts"]["unconfirmed_complaint"] == 1
 
 
 # ---------------------------------------------------------------- the files beside the reader

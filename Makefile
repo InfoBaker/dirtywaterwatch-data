@@ -187,7 +187,8 @@
 #                  overflow, which it marks as the row's duplicate in TCEQ's events file; --backfill from 2024;
 #                  tx_houston_tceq_link links again after the generic readers, in INGEST_SNAPSHOTS) and
 #                  tx_tceq_complaints_livestock (TCEQ's complaints about animal production operations handled by its
-#                  water programs, since 2000: farm waste complaints; the count and the rows, paged, once a day;
+#                  water programs, since 2000: farm waste complaints, and TCEQ's record where its own words find
+#                  the release; the count and the rows, paged, once a day;
 #                  event tx-tceq-complaints-livestock; state data/build/tx-tceq-complaints-livestock-state.json) and
 #                  tx_tceq_spills_farm (TCEQ's emergency response spill records since 2000 whose material or account
 #                  names manure or other livestock waste: farm waste releases; the count and the rows, paged, once a
@@ -307,6 +308,12 @@
 #                  at an outlet; month precision; a weekly cache in data/build) and wv_dep_hab_advisories (DEP's algal bloom
 #                  advisory map, three layers, poll-dated); outlets from DEP's layer (data/outfalls-wv.json, built by hand with
 #                  scripts/build_wv_outfalls.py --fetch)
+#                  The National Response Center: fed_nrc (its annual workbooks, the sewage and wastewater reports)
+#                  and fed_nrc_farm_waste (the same workbooks' reports that name manure or another livestock waste,
+#                  from 2000: callers' reports of farm waste releases; sorted order matters: it runs after fed_nrc and
+#                  reads that run's saved copy of a year with no request, else the year from the host; every year
+#                  in its first run, then the current year after 8 days and the others after 30; event
+#                  fed-nrc-farm-waste; state data/build/fed-nrc-farm-waste-state.json)
 #                  EPA's per-state DMR files: echo_dmr_cso_states (Ohio, Kentucky, Illinois, Tennessee, Kansas, Georgia and
 #                  Massachusetts beyond Springfield, Holyoke and Chicopee: each combined sewer outfall's monthly figures
 #                  from EPA's state DMR ZIP per fiscal year, month precision, through in_echo_cso_monthly; HEAD each
@@ -432,6 +439,10 @@ export FEED_CAP_ingest_mt_deq_pir_reading_room ?= 1560
 # (mi_egle_nsite_cafo_compliance.RUN_LIMIT_S), so its cap is that limit and a minute: a slow day ends on the reader's
 # own limit and writes its file
 export FEED_CAP_ingest_mi_egle_nsite_cafo_compliance ?= 1560
+# The National Response Center's farm waste reader starts no annual workbook after 25 minutes
+# (fed_nrc_farm_waste.RUN_LIMIT_S, less two minutes kept for the last workbook) while it reads the years from 2000 in
+# its first run; its cap is that limit with room for the last workbook's read, so it ends on its own and writes its file
+export FEED_CAP_ingest_fed_nrc_farm_waste ?= 1680
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0
