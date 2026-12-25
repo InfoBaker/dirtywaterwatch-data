@@ -217,7 +217,8 @@
 #                  street, gallons, duration and the stream named, if any; the index hourly, --backfill from 2023) and
 #                  tn_tdec_complaints_animal_waste (TDEC's DWR Complaints filed under "Ag / Animal Waste": farm waste
 #                  complaints; once a day the report page with its row search and that search's CSV, the last three
-#                  months, and every complaint since 2009 in the first run and once a week; event
+#                  months, and every complaint since 2009 in the first run and once a week; each complaint's page
+#                  once, and again when its status changes, the history in the first run or two; event
 #                  tn-tdec-complaints-animal-waste; state
 #                  data/build/tn-tdec-complaints-animal-waste-state.json)
 #                  Ohio: oh_sso_annual (operator-posted SSO tables and consent-decree history; indexes daily, documents weekly,
@@ -443,6 +444,11 @@ export FEED_CAP_ingest_mi_egle_nsite_cafo_compliance ?= 1560
 # (fed_nrc_farm_waste.RUN_LIMIT_S, less two minutes kept for the last workbook) while it reads the years from 2000 in
 # its first run; its cap is that limit with room for the last workbook's read, so it ends on its own and writes its file
 export FEED_CAP_ingest_fed_nrc_farm_waste ?= 1680
+# TDEC's farm complaint reader reads each complaint's page once, one a second, the history's 768 pages in its first
+# run or two; it asks no page after 22 minutes, each page's requests waiting at most 10 s to connect and 15 s to read,
+# and folds nothing after 25 (tn_tdec_complaints_animal_waste.PAGES_WALL_S, PAGE_TIMEOUT, RUN_WALL_S), saving its state
+# each minute, so its cap is that limit and a minute
+export FEED_CAP_ingest_tn_tdec_complaints_animal_waste ?= 1560
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0

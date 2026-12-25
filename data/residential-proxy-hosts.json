@@ -21,7 +21,7 @@
       "sources": ["tn-tdec-events-report", "tn-tdec-complaints-animal-waste", "tn-tdec-cafo"],
       "session": true,
       "min_interval_hours": 24,
-      "min_interval_reason": "The table gives no ETag or Last-Modified and its rows trail the events by about five days (the newest event was two days old on 2026-12-06), so one residential read a day is enough: about 2.2 MB each (the page, then the 2.1 MB CSV); the complaints report's page and CSV about 0.04 MB a day and 0.18 MB once a week; the Permits report's page and CSV about 0.28 MB once a week."
+      "min_interval_reason": "The table gives no ETag or Last-Modified and its rows trail the events by about five days (the newest event was two days old on 2026-12-06), so one residential read a day is enough: about 2.2 MB each (the page, then the 2.1 MB CSV); the complaints report's page and CSV about 0.04 MB a day and 0.18 MB once a week (its complaint pages, page 34251, are for the data-centre and ISP tiers: the reader asks no page for a day after this tier carried one, so at most one page of about 43 KB a day); the Permits report's page and CSV about 0.28 MB once a week."
     }
   }
 }

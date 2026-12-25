@@ -29,6 +29,10 @@ What it prints (the workflow's log is public)
   A label or header holding such an element, or standing inside one, is withheld as "holds a value the page shows".
   A list's terms (<dt>) and a row's header (<th scope="row">) can hold values and are never printed; scripts, styles,
   templates, noscript parts and the page's title are never read.
+  read_page also keeps each item's value as the page shows it (fields: the text of its display element or of the
+  element whose id is its name, the value of an input of its name, or the text of the option marked selected in a
+  select list of its name; none for an element inside a label), for the complaints reader
+  (tn_tdec_complaints_animal_waste), which reads the pages by item name; the probe never prints a field.
 
 The route (the hourly reader's, tn_tdec_complaints_animal_waste)
   Each page is one GET by the shared transport, common.http_get, as that reader asks its report page: a requests
@@ -124,12 +128,27 @@ def item_name(value: str | None) -> str | None:
 
 
 class _Capture:
-    __slots__ = ("tag", "depth", "kind", "item", "order", "text", "held", "told")
+    __slots__ = ("tag", "depth", "kind", "item", "order", "text", "held", "told", "own", "rank", "raw")
 
     def __init__(self, tag, kind, item, order, held=False, told=False):
         self.tag, self.depth, self.kind, self.item, self.order, self.text = tag, 1, kind, item, order, []
         self.held = held     # a label or header that stands inside a value or holds one: withheld
         self.told = told     # a column header with the theme's class (told from a value)
+        self.own, self.rank, self.raw = None, 0, []    # the item whose own element this is; its text with breaks
+
+
+# a line break the markup makes (<br>, a paragraph, a division, a list entry or a table row), in a field's text
+BREAK = "\ue000"   # the mark of a break: a private-use character
+BREAK_TAGS = {"br", "p", "div", "li", "tr"}
+
+
+def field_text(raw: str) -> str:
+    """A field's text as the page shows it: each line's spaces made single, a break tag and the source's own line
+    break beside it one line break, three or more in a row a blank line (a paragraph), outer blank lines dropped."""
+    s = raw.replace("\r\n", "\n").replace("\r", "\n")
+    s = re.sub(rf"(?:\n[^\S\n]*)?{BREAK}(?:[^\S\n]*\n)?", "\n", s)
+    out = "\n".join(" ".join(line.split()) for line in s.split("\n")).strip("\n")
+    return re.sub(r"\n{3,}", "\n\n", out)
 
 
 class _Page(HTMLParser):
@@ -147,6 +166,28 @@ class _Page(HTMLParser):
         self.open: list[_Capture] = []
         self.hidden = 0
         self.thead = 0
+        # item -> (rank, value): the text of its _DISPLAY element (rank 0), of the element whose id is its name or of
+        # the option marked selected in a select list of that id or name (1), or the value attribute of an input of
+        # that id or name (2); the lowest rank, then the first, is the item's
+        self._shown: dict[str, tuple[int, str]] = {}
+        self._select: str | None = None      # the item whose select list is open (outside a label)
+        self._option: list[str] | None = None    # the text of its selected option while that option is open
+
+    @property
+    def fields(self) -> dict[str, str]:
+        """{item: its value as the page shows it} (field_text), for every item the page shows (module docstring)."""
+        return {item: field_text(v) for item, (_, v) in self._shown.items()}
+
+    def _keep(self, item: str, rank: int, value: str) -> None:
+        if item not in self._shown or rank < self._shown[item][0]:
+            self._shown[item] = (rank, value)
+
+    def _end_option(self) -> None:
+        """The selected option ends (its close, the next option or group, the list's close): its text is the item's,
+        on one line as a list shows it."""
+        if self._option is not None and self._select:
+            self._keep(self._select, 1, " ".join("".join(self._option).split()))
+        self._option = None
 
     def _close(self, tags) -> None:
         for c in [c for c in self.open if c.tag in tags]:
@@ -160,6 +201,8 @@ class _Page(HTMLParser):
                 self.values.append(text)
         if c.kind != "value":
             self.entries.append((c.order, c.kind, c.item, text, c.held, c.told))
+        elif c.own:
+            self._keep(c.own, c.rank, "".join(c.raw))
 
     def handle_starttag(self, tag, attrs):
         self.n += 1
@@ -182,6 +225,18 @@ class _Page(HTMLParser):
         for name in (own, field if item_name(field) == field else None):
             if name:
                 self.shown_items.add(name)          # the page shows this item: its label can be told from a value
+                if tag == "input":
+                    self._keep(name, 2, a.get("value", ""))
+        if tag in BREAK_TAGS:
+            for c in self.open:
+                c.raw.append(BREAK)
+        if tag in ("select", "option", "optgroup"):     # a select list's value: the option marked selected
+            self._end_option()
+            if tag == "select":
+                named = own or (field if item_name(field) == field else None)
+                self._select = None if any(c.kind == "label" for c in self.open) else named
+            elif tag == "option" and self._select and "selected" in a:
+                self._option = []
         for key in ("href", "src", "action"):      # an item an address names (f?p=...:P34251_X:...): its name only
             for name in ITEM_IN_ADDRESS.findall(a.get(key, "")):
                 self.items.setdefault(name, self.n)
@@ -219,7 +274,10 @@ class _Page(HTMLParser):
         elif tag in VALUE_TAGS or tag == "dt" or DISPLAY.search(cls):
             kind = "value"           # a list's term can hold a value too: never printed, kept as a value
         if kind:
-            self.open.append(_Capture(tag, kind, item, self.n, held=in_value and kind != "value", told=told))
+            cap = _Capture(tag, kind, item, self.n, held=in_value and kind != "value", told=told)
+            if kind == "value" and own and not in_label and tag != "select":    # a list's options are no value
+                cap.own, cap.rank = own, 0 if ident == own + "_DISPLAY" else 1
+            self.open.append(cap)
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -234,6 +292,13 @@ class _Page(HTMLParser):
             return
         if tag == "thead":
             self.thead = max(0, self.thead - 1)
+        if tag in BREAK_TAGS:
+            for c in self.open:
+                c.raw.append(BREAK)
+        if tag in ("select", "option", "optgroup"):
+            self._end_option()
+            if tag == "select":
+                self._select = None
         for c in [c for c in self.open if c.tag == tag]:
             c.depth -= 1
             if c.depth == 0:
@@ -244,8 +309,11 @@ class _Page(HTMLParser):
         if self.hidden:
             return
         inner = bool(data.strip())
+        if self._option is not None:
+            self._option.append(data)
         for i, c in enumerate(self.open):
             c.text.append(data)
+            c.raw.append(data)
             # a label or header with a value open inside it holds that value's text: never printed
             if inner and c.kind != "value" and any(d.kind == "value" for d in self.open[i + 1:]):
                 c.held = True
@@ -256,6 +324,7 @@ class _Page(HTMLParser):
             if c.kind == "value":
                 self._emit(c)
         self.open = []
+        self._option = self._select = None      # a select list the page never closes gives no value
 
 
 def read_page(page: str) -> _Page:
