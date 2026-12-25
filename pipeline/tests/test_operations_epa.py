@@ -173,7 +173,7 @@ def test_a_permit_whose_type_is_not_an_npdes_permit_is_left_out_and_counted_by_i
     assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "APR"))
     assert all(r["permits"][0]["kind_as_written"] in ("NPDES Individual Permit", "General Permit Covered Facility")
                for r in recs.values() if not EPA.unpermitted(r))
-    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 6
+    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 7
 
 
 UFT_FACILITY = {"NPDES_ID": "KS0990017", "FACILITY_UIN": "110099999017", "FACILITY_NAME": "Example Unpermitted Yard",

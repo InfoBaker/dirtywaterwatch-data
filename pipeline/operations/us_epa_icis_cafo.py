@@ -179,10 +179,11 @@ from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
 STATE = "US"                 # national: each record carries its own state (JURISDICTIONS)
-VERSION = 6                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
+VERSION = 7                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
                              # with the record's own town, state and ZIP keeps its street part (street_part); 5: the
                              # farm permit set (operations.farm_permits), no longer the CAFO component alone; 6: EPA's
-                             # unpermitted facility records of the set, marked (UNPERMITTED_ID), with no permit line
+                             # unpermitted facility records of the set, marked (UNPERMITTED_ID), with no permit line;
+                             # 7: three more permits of other businesses in farm_permits.NOT_FARMS
 ZIP_URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 DICTIONARY = "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 TAIL_BYTES = 262_144         # the archive's directory sits in its last bytes (about 2 KB on 2026-12-22)

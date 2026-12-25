@@ -231,7 +231,8 @@ def test_the_general_permits_for_feeding_operations_without_the_component_are_th
 def test_the_permits_named_as_another_business_are_these():
     assert FP.NOT_FARMS == {"NE0052361", "NM0021385", "NM0021580", "IL0063487", "OH0142221", "WA0031496",
                             "PAG053507", "PAG053519", "PAG053523", "PAG053564", "NE0122955", "TX0126845",
-                            "VA0088382", "NY0268992", "HI0020656", "TX0130176", "KY0076139", "NM0025453"}
+                            "VA0088382", "NY0268992", "HI0020656", "TX0130176", "KY0076139", "NM0025453",
+                            "WI0062308", "PA0267139", "LAU004016"}
 
 
 def test_a_permit_named_as_another_business_is_out_whatever_its_primary_code(monkeypatch):
@@ -241,6 +242,13 @@ def test_a_permit_named_as_another_business_is_out_whatever_its_primary_code(mon
     assert decide(sics=sics, permits=rows) == {"XX0990071": FP.NOT_A_FARM}
     # the table never takes out a permit with the CAFO component
     assert decide([comp("XX0990071")], sics, permits=rows) == {"XX0990071": None}
+
+
+def test_an_unpermitted_facility_record_in_the_table_is_out_before_its_codes_are_read(monkeypatch):
+    monkeypatch.setattr(FP, "NOT_FARMS", frozenset({"XXU990072"}))
+    rows, sics = [perm("XXU990072", "UFT")], [sic("XXU990072", "0272", "N")]
+    assert decide(sics=sics, permits=rows) == {"XXU990072": FP.NOT_A_FARM}
+    assert classes(sics=sics, permits=rows) == {"XXU990072": ("out", FP.NOT_A_FARM)}
 
 
 def test_mississippis_construction_series_is_out():
