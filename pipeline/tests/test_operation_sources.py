@@ -122,9 +122,9 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row does not name them yet: read each week and exported nowhere until the row
-# changes over to them, once GitHub's runner has read it (none since Alabama's row named EPA's registry copy of the
-# state's registrations beside EPA's permit file)
-READ_NOT_SHOWN = {}
+# changes over to them, once GitHub's runner has read it (Georgia's row, naming EPA's permit file and the division's
+# list of facilities covered under GAG930000, is to name GEOS's applications beside them)
+READ_NOT_SHOWN = {"GA": ["ga-epd-geos-cafo"]}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = set()
 
@@ -136,8 +136,12 @@ def test_read_rows_name_the_readers_and_their_registry_files():
         if mod.STATE != "US":                                       # EPA's national file: below
             readers.setdefault(mod.STATE, []).append(mod.SOURCE_ID)
     read = {r["state"]: sorted(s for s in r["sources"] if s != EPA) for r in ROWS if r["status"] == "read"}
-    assert read == {st: sorted(ids) for st, ids in readers.items() if st not in READ_NOT_SHOWN}
-    assert {st: sorted(ids) for st, ids in readers.items() if st in READ_NOT_SHOWN} == READ_NOT_SHOWN
+    # a state's readers less the ones its row does not name yet (READ_NOT_SHOWN): a state may have both
+    waiting = {s for ids in READ_NOT_SHOWN.values() for s in ids}
+    shown = {st: sorted(s for s in ids if s not in waiting) for st, ids in readers.items()}
+    assert read == {st: ids for st, ids in shown.items() if ids}
+    assert all(set(ids) <= set(readers.get(st, ())) and not set(ids) & set(read.get(st, ()))
+               for st, ids in READ_NOT_SHOWN.items())
     for r in ROWS:
         assert bool(r["sources"]) == (r["status"] == "read" or r["sources"] == [EPA])
         for sid in r["sources"]:
@@ -364,8 +368,9 @@ def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
 
 def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     """The declaration is true or absent, and a source file declares it exactly when a row names its list beside EPA's
-    file, or when its reader is read and not shown yet (READ_NOT_SHOWN) while its state's row names EPA's file alone or
-    no list, unless its list is to replace EPA's file in that row (CHANGE_OVER: it declares nothing)."""
+    file, or when its reader is read and not shown yet (READ_NOT_SHOWN) while its state's row names EPA's file alone,
+    no list, or EPA's file with lists beside it, unless its list is to replace EPA's file in that row (CHANGE_OVER: it
+    declares nothing)."""
     import yaml
     declared = set()
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
@@ -376,11 +381,13 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     named = {s for r in ROWS if EPA in r["sources"] for s in r["sources"] if s != EPA}
     waiting = {s for ids in READ_NOT_SHOWN.values() for s in ids}
     rows = {r["state"]: r for r in ROWS}
-    assert all(rows[st]["sources"] in ([EPA], []) for st in READ_NOT_SHOWN)
+    # the row names EPA's file alone, no list, or EPA's file first with lists that declare beside_epa (Georgia's)
+    assert all(rows[st]["sources"] in ([EPA], []) or (rows[st]["sources"][0] == EPA and all(
+        beside_epa(s) for s in rows[st]["sources"][1:])) for st in READ_NOT_SHOWN)
     assert CHANGE_OVER <= waiting
     assert named == {"ga-epd-gag930000", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers", "id-isda-feedlots",
                      "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo"}
-    assert waiting - CHANGE_OVER == set()
+    assert waiting - CHANGE_OVER == {"ga-epd-geos-cafo"}
     assert declared == named | (waiting - CHANGE_OVER)
 
 

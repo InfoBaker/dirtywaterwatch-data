@@ -1,0 +1,19 @@
+[
+  {"facility": "EXAMPLE CREEK DAIRY, LLC", "submittal": "990117", "app_type": "Concentrated Animal Feeding Operation (CAFO) - New", "submitted": "12/21/2026", "status": "Admin Review Start"},
+  {"facility": "SAMPLE RIDGE FARMS", "submittal": "990116", "app_type": "Concentrated Animal Feeding Operation (CAFO) - New", "submitted": "12/14/2026", "status": "Admin Review Start"},
+  {"facility": "EXAMPLE HOLLOW DAIRY", "submittal": "990115", "app_type": "Concentrated Animal Feeding Operation (CAFO) - New", "submitted": "08/05/2026", "status": "Engineering Review"},
+  {"facility": "SAMPLE MEADOW DAIRY", "submittal": "990114", "app_type": "Concentrated Animal Feeding Operation (CAFO) - New", "submitted": "07/16/2026", "status": "Approved"},
+  {"facility": "EXAMPLE PINES DAIRY FARM INC.", "submittal": "990113", "app_type": "CAFO - Terminate", "submitted": "11/16/2025", "status": "Engineering Review"},
+  {"facility": "SAMPLE COUNTRY EGG FARM", "submittal": "990112", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Modify", "submitted": "09/17/2025", "status": "Engineering Review"},
+  {"facility": "EXAMPLE BRANCH HOG FARM", "submittal": "990111", "app_type": "CAFO - Terminate", "submitted": "08/28/2025", "status": "Engineering Review"},
+  {"facility": "SAMPLE HOLSTEINS", "submittal": "990110", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Modify", "submitted": "07/15/2025", "status": "Engineering Review"},
+  {"facility": "EXAMPLE ENTERPRISES, INC. SAMPLE FARM", "submittal": "990109", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Modify", "submitted": "02/20/2025", "status": "Admin Review Completed"},
+  {"facility": "SAMPLE HOLSTEINS", "submittal": "990108", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Modify", "submitted": "06/21/2024", "status": "Admin Review Completed"},
+  {"facility": "EXAMPLE FARMS CFF-1", "submittal": "990107", "app_type": "CAFO - Terminate", "submitted": "05/29/2024", "status": "Public Comment Period Closed"},
+  {"facility": "SAMPLE &amp; EXAMPLE DAIRY", "submittal": "990106", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Renew", "submitted": "03/28/2024", "status": "Technical Review"},
+  {"facility": "EXAMPLE VALLEY DAIRY", "submittal": "990105", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Renew", "submitted": "03/27/2024", "status": "Renewal Archived"},
+  {"facility": "SAMPLE FLATS DAIRY, LLC", "submittal": "990104", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Renew", "submitted": "03/25/2024", "status": "Permit Issued"},
+  {"facility": "EXAMPLE STATION- SAMPLE RESEARCH CENTER", "submittal": "990103", "app_type": "Concentrated Animal Feeding Operation (CAFO) - Renew", "submitted": "04/01/2024", "status": "Revision Archived"},
+  {"facility": "SAMPLE OAKS DAIRY", "submittal": "990102", "app_type": "CAFO - Terminate", "submitted": "", "status": "Permit Issued"},
+  {"facility": "EXAMPLE GULLY DAIRY LLC", "submittal": "990101", "app_type": "CAFO - Terminate", "submitted": "10/13/2021", "status": "Public Comment Period Open"}
+]

@@ -1,0 +1,78 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ga-epd-geos-cafo"
+name: "Georgia EPD GEOS submitted applications: General Permits for CAFOs"
+url: "https://geos.epd.georgia.gov/GA/GEOS/Public/Client/GA_GEOS/Public/Pages/PublicApplicationList.aspx"
+homepage: "https://geos.epd.georgia.gov/GA/GEOS/Public/Client/GA_GEOS/Public/Pages/PublicApplicationList.aspx"
+kind: "html"
+level: "state"
+description: "GEOS, the Georgia Environmental Protection Division's online permit system, lists the applications submitted through it. Each entry is a facility named in its applications for coverage under the division's general permits for concentrated animal feeding operations, with the latest application's type (new coverage, renewal, modification or termination), submitted date and review status, and each application's submittal number and date. The list gives no permit number, county, address or map point. It does not record releases."
+# Read by pipeline/operations/ga_epd_geos_cafo.py in the weekly operations run, not by the hourly refresh. The page,
+#   "GEOS - Public", tab "Submitted Applications", is an ASP.NET form: the reader GETs the page through the shared
+#   transport, then POSTs the search with the Application filter "General Permits for CAFOs" and each further page of
+#   the grid (15 rows a page) from the same requests.Session, whose cookies the page sets (a public session, no
+#   sign-in). The POSTs go directly to the host: the shared transport reads by GET only. GitHub's runner read the page
+#   directly on 2026-12-23 (200, 88,672 bytes). No page gives a data date, so the list is read whole each week.
+# Measured 2026-12-25 (read whole from this Mac, directly): 149 applications on 10 pages, 11 requests; 149 submittal
+#   numbers, 94 facility names as written; App Type "Concentrated Animal Feeding Operation (CAFO) - Renew" 55, "CAFO -
+#   Terminate" 51, "... - New" 28, "... - Modify" 15; submitted Sept. 29, 2020, to Dec. 21, 2026 (one row gives no
+#   date). Review status: Technical Review 66, Permit Issued 31, Public Comment Period Closed 13, Renewal Archived 12,
+#   Admin Review Completed 11, Engineering Review 8, Revision Archived 4, Admin Review Start 2, Approved 1, Public
+#   Comment Period Open 1.
+# What a row is: an application (a submittal), in GEOS's own words "Submitted Applications"; the grid's headings are
+#   Facility, App Info. (the submittal number, the application's name and its App Type), Type (the program and
+#   "Submitted on:") and Review Status. A row says that an application was submitted for the facility and where its
+#   review stands; an application is a request for coverage, and a "Terminate" application asks to end one.
+# One record per facility: applications whose Facility cells agree once case, blanks and punctuation are folded are
+#   one facility's (94 records from the 149 applications on 2026-12-25: 35 facilities are named in two to five
+#   applications, 90 in all). The record is read from the latest application (by submitted date, then the higher
+#   submittal number) and lists every application's submittal number and date. The grid gives no town, county or
+#   facility number, so two facilities of exactly the same name would be one record.
+# Measured against EPA's ICIS-NPDES permit file for Georgia (236 records, read from the site's download on
+#   2026-12-25), by facility name (neither list gives a county): 55 of the 94 facility names are facilities EPA's file
+#   lists (32 under GAG810000, the swine general permit EPA's file lists as terminated, 24 under GAG930000 and one
+#   under an individual permit; two under both general permits); by that name comparison, 39 names, with 60
+#   applications, are on no other list the site shows. The Permit No. filter places 112 of the 149 applications under permit numbers that
+#   begin GAG92 or GAG94 (the division's general permits for land application systems, whose coverages EPA's file
+#   does not hold) or GAG930 (the NPDES general permit); the grid gives no permit number, so the reader reads none.
+# Status: the Review Status as written, one of the page's own submittal statuses (its Submittal Status filter, read
+#   2026-12-25: Admin Review Completed, Admin Review Start, Approved, Certificate Issued, Complete Submittal,
+#   Engineering Review, Final Technical Review, On Hold, Partial Submittal, Permit Issued, Pre- Application Review
+#   Complete, Public Comment Period Closed, Public Comment Period Open, ReAssignSubmittalType, Renewal Archived,
+#   Revision Archived, Technical Review, Technical Review Completed, WLA Review); any other word fails the read. A
+#   review status is the application's (a record gives its latest application's): every record's status is not
+#   stated as in force or not in force, and no record is drawn by it. lists_only_current and gives_no_status are not declared (the list gives a status).
+# Name: the latest application's Facility column as written, the grid's one name column.
+# Type: the latest application's App Type as written, the kind of application.
+# Dates: each application's "Submitted on" as the grid writes it (MM/DD/YYYY), written YYYY-MM-DD, under the label
+#   "Submitted on (Submittal No. N)" with the application's own number, latest first.
+# Key: "f" and 16 hexadecimal digits of the SHA-256 of the folded facility name; each application's submittal number
+#   is in link_ids (geos_submittal).
+# Point: none; the grid gives no location, address or county. points_from_epa is not declared: no record carries a
+#   permit number.
+# Left out of every record: the program ("Wastewater" on every row), the application's name ("General Permits for
+#   CAFOs" on every row, checked), the Metadata column (blank on every row) and the view button (a form event, not an
+#   address). The grid carries no owner, contact, mailing address, telephone number or e-mail address.
+# Record link: none.
+# Contact text: a cell read that holds a telephone number or e-mail address is left blank and counted.
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Georgia Environmental Protection Division"
+# listed_as: the agency's own term for an entry of the list: the grid's column heading "Facility" (an entry is a
+#   facility named in one or more applications).
+listed_as: "facility"
+# note: what the list is, for a reader of the site (its earliest application was submitted in 2020).
+note: "The entries are facilities named in applications filed through the division's online permit system since 2020 for coverage under its general permits for concentrated animal feeding operations."
+# beside_epa: the list is to be shown beside EPA's ICIS-NPDES permit file and the division's list of facilities
+#   covered under GAG930000, which Georgia's row names. The export leaves out of a list beside EPA's file every record
+#   whose federal permit number is one of EPA's records of Georgia; no record of this list carries one, so every
+#   facility is shown.
+beside_epa: true
+enabled: true
+role: "permits"
+event_types: []
+states: ["GA"]
+access: ["html"]
+access_detail: "Public web page, no login: an ASP.NET search form; the search and each page of its results are form posts in the session the page opens."
+machine_readable: false
+legal_basis: "Georgia Water Quality Control Act (O.C.G.A. 12-5-20 et seq.); Rules and Regulations of the State of Georgia 391-3-6-.20 and 391-3-6-.21 (permit requirements for swine and other animal feeding operations), under which the division issues its general permits; 40 CFR 122.23"
+checked: "2026-12-25"
