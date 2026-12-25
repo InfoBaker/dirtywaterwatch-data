@@ -43,7 +43,7 @@ def test_make_refresh_times_every_feed_extra_step_and_stage(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("MAKE")}
     env.update(TIMINGS_FILE=str(tf), FIXTURES="0")
     r = subprocess.run(["make", "--no-print-directory", "-C", str(ROOT), "refresh", f"PYTHON={stub}"],
-                       capture_output=True, text=True, env=env, timeout=120)
+                       capture_output=True, text=True, env=env, timeout=600)  # where it stops is tested, not how fast: a busy machine takes minutes
     assert r.returncode == 0, r.stdout + r.stderr
     names = [line.split("\t")[0] for line in tf.read_text().splitlines()]
     stages = [n for n in names if n.startswith("stage.")]
@@ -63,7 +63,7 @@ def test_make_refresh_stops_at_the_first_stage_that_fails(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("MAKE")}
     env.update(TIMINGS_FILE=str(tf), FIXTURES="0")
     r = subprocess.run(["make", "--no-print-directory", "-C", str(ROOT), "refresh", f"PYTHON={stub}"],
-                       capture_output=True, text=True, env=env, timeout=120)
+                       capture_output=True, text=True, env=env, timeout=600)  # where it stops is tested, not how fast: a busy machine takes minutes
     assert r.returncode != 0
     stages = [n for n in (line.split("\t")[0] for line in tf.read_text().splitlines()) if n.startswith("stage.")]
     assert stages[-1] == "stage.build" and "stage.charts" not in stages and "stage.export" not in stages
