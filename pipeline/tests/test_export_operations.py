@@ -126,7 +126,7 @@ def test_an_earlier_operations_folder_goes_when_no_state_is_live(tmp_path):
 
 def test_the_repository_rules_name_the_states_whose_lists_were_read_against_the_agencies_records():
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert rules["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
+    assert rules["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"] and OPS.live_states(rules) == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
     # every state named has a list this code reads: its own (data/operation-sources.json status "read") or, where
     # none of its own is read, EPA's permit file ("epa_only")
     rows = {r["state"]: r for r in json.loads((ROOT / "data" / "operation-sources.json").read_text())["jurisdictions"]}
@@ -622,7 +622,7 @@ def test_out_rules_carries_the_operations_switch_only_once_a_state_is_on_it():
     assert live_rules(rules, {"IA"})["operations"] == {"live_states": ["IA"]}
     # as the repository's rules stand
     rules = json.loads((ROOT / "data" / "rules.json").read_text())
-    assert live_rules(rules, {"AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
+    assert live_rules(rules, {"AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})["operations"]["live_states"] == ["AL", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"]
 
 
 # ------------------------------------------------------------------ the hourly refresh restores the lists read only
