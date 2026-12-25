@@ -31,12 +31,15 @@ description: "The Indiana Department of Environmental Management keeps a map lay
 #     dairy_calves -> "Dairy calves"; veal_calves -> "Veal calves"; diary_heifers -> "Dairy heifers" (the layer's own
 #     spelling of the column); layers -> "Layers"; pullets -> "Pullets"; broilers -> "Broilers"; poults -> "Poults";
 #     turkeys -> "Turkeys"; ducks -> "Ducks"; sheep -> "Sheep"; horses -> "Horses".
-# Permits: IDEM's farm ID number first (alternate_ai_id, as written), under IDEM's own heading "Farm ID #", the first
-#   column of its spreadsheet of issued CFO and CAFO permits (issued_permits below; read 2026-12-23); IDEM's file
-#   cabinet calls the same number "CFO/CAFO #". The layer gives it on all 1,755 rows (2026-12-23), and 417 of the
-#   420 general NPDES numbers are ING80 and it in four digits. Then the approval number (approval_number, as written)
-#   under the column's name in words, "Approval number" (the alias is APPROVAL_NUMBER): 1,711 rows give one, 2 equal
-#   the farm ID number. Then the federal permit (npdes_permit_nbr) with its type and NPDES issued date.
+# Farm ID: IDEM's farm ID number (alternate_ai_id, as written), under IDEM's own heading "Farm ID #", the first
+#   column of its spreadsheet of issued CFO and CAFO projects (issued_permits below; read 2026-12-23); IDEM's file
+#   cabinet calls the same number "CFO/CAFO #". The number is the farm's, not a permit's, so the records carry it as
+#   an id of the farm (ids_as_written), never as a permit entry. The layer gives it on all 1,755 rows (2026-12-23),
+#   and 417 of the 420 general NPDES numbers are ING80 and it in four digits.
+# Permits: the approval number (approval_number, as written), the number of the operation's approval, with IDEM's
+#   name for that permit as its kind, "CFO Approval" (the spreadsheet's "Project Type" names the approvals so; the
+#   alias is APPROVAL_NUMBER): 1,711 rows give one, 2 equal the farm ID number. Then the federal permit
+#   (npdes_permit_nbr) with its type and NPDES issued date.
 # Record link: IDEM's Virtual File Cabinet (ecm.idem.in.gov; public, no sign-in), the cabinet's own search address
 #   for the site's documents of the confined feeding program by its AI ID (the layer's master_ai_id), newest first.
 #   The cabinet answers with an HTML page naming each document by content id, date, program and type. Opened for

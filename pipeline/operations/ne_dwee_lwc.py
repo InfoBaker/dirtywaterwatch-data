@@ -39,12 +39,20 @@ Record (operations/schema.py), one per LWC row
   status      ACTIVITY_STATUS: Active in force, Inactive not in force; any other word fails the read, on any row,
               a row whose key is set aside included. The service's program status never changes the record's status.
   permits     from the service's LWC rows of the facility id (join): one entry per distinct ProgramID as written
-              (trailing blanks trimmed), sorted: number the ProgramID; kind_as_written the row's Program value as
-              written ("LWC": the field has no domain and the service describes no value); status_as_written the
-              ProgramStatus as written (Active and Inactive on 2026-12-23). Rows of one program id that disagree on
-              the status give that permit no status (counted). A ProgramID that holds no digit is a word in the
-              number's place, not a number ("NPDES GENERAL PERMIT", "GENERAL OPEN LOT", "NOTIFICATIONS": 977 of the
-              17,446 rows on 2026-12-23): it gives no permit (counted). A row with no ProgramID gives none either.
+              (trailing blanks trimmed) that has the federal permit number's form (NPDES), sorted: number the
+              ProgramID; kind_as_written the row's Program value as written ("LWC": the field has no domain, and
+              neither the service nor the department's pages read spell the code out beside it, so it is kept as
+              written); status_as_written the ProgramStatus as written (Active and Inactive on 2026-12-23).
+  ids         every other ProgramID with a digit, sorted, under the field's alias, "Program ID" (ID_LABEL, checked in
+              the service's description on every read with the interests label: interests_label_ok): an id of the
+              department's program and no permit's number (the department names no permit for it), so
+              ids_as_written {label, number, kind_as_written "LWC", status_as_written}, never a permit entry (the
+              read of 2026-12-25: 16,356 program id entries on 14,381 records, 2,820 of them federal permit numbers
+              on 2,592 records and 13,536 ids of forms such as "14-026", "9-001" and "14-1017" on 13,503 records).
+              For both: rows of one program id that disagree on the status give that entry no status (counted). A
+              ProgramID that holds no digit is a word in the number's place, not a number ("NPDES GENERAL PERMIT",
+              "GENERAL OPEN LOT", "NOTIFICATIONS": 977 of the 17,446 rows on 2026-12-23): it gives no entry
+              (counted). A row with no ProgramID gives none either.
   link_ids    npdes_permit: the program ids in the federal form (NPDES: NE0 or NEG and six digits), one as text,
               several as a sorted list.
   animals     the service's ProgramInterests ("Program Interests", the field's alias), a free-text field of the
@@ -98,7 +106,9 @@ from operations.schema import as_written, operation, reads_as_contact
 
 SOURCE_ID = "ne-dwee-lwc"
 STATE = "NE"
-VERSION = 3          # 3: the program ids, their status and the animal kinds from the department's facilities service
+VERSION = 4          # 4: a program id that is not a federal permit number is an id under the service's own label
+                     #    ("Program ID", ids_as_written), never a permit entry
+                     # 3: the program ids, their status and the animal kinds from the department's facilities service
                      # 2: point basis not stated; a contact cell blanked after the rows are compared
 LAYER = "https://giscat.ne.gov/agencyext/rest/services/NDEE_LWC_Facility_Locations/MapServer/0"
 WHERE = "1=1"
@@ -114,6 +124,7 @@ FAC_WHERE = f"Program = '{PROGRAM}'"
 FAC_COLUMNS = {"FacilityID": ("int", True), "Program": ("text", True), "ProgramID": ("text", True),
                "ProgramStatus": ("text", True), "ProgramInterests": ("text", True)}
 INTERESTS_LABEL = "Program Interests"           # the alias of ProgramInterests
+ID_LABEL = "Program ID"                         # the alias of ProgramID
 NPDES = re.compile(r"NE(?:0\d{6}|G\d{6})")      # a federal permit number: NE0123456, NEG012345 (2026-12-23)
 # the words a ProgramInterests value may hold to be read as kinds of animal (animal_kind): ANIMAL_WORDS name animals
 # (dairy and beef as the department writes them alone, for dairy and beef cattle); KIND_WORDS name a kind of them and
@@ -207,11 +218,15 @@ def animal_kind(value) -> bool:
 
 def interests_label_ok(info: dict) -> None:
     """The service's description gives ProgramInterests the alias the records carry as the animals' label
-    (INTERESTS_LABEL); another alias, or none, fails the read: a changed label is a code change."""
+    (INTERESTS_LABEL) and ProgramID the alias they carry as the ids' label (ID_LABEL); another alias, or none, fails
+    the read: a changed label is a code change."""
     aliases = {f.get("name"): f.get("alias") for f in info.get("fields") or [] if isinstance(f, dict)}
     if aliases.get("ProgramInterests") != INTERESTS_LABEL:
         raise ReadError("columns", "the facilities service's label for the program interests is not the one the "
                                    "reader carries")
+    if aliases.get("ProgramID") != ID_LABEL:
+        raise ReadError("columns", "the facilities service's label for the program ids is not the one the reader "
+                                   "carries")
 
 
 def _same_kind(v: str) -> str:
@@ -219,9 +234,9 @@ def _same_kind(v: str) -> str:
 
 
 def join(records: list[dict], fac_rows: list[dict]) -> tuple[list[dict], dict]:
-    """(the records, each with its LWC program ids as permits, its federal numbers and its animal kinds from the
-    service's rows; the join's counts by fixed word, JOIN_NOTES). Independent of row order; a record given is never
-    changed."""
+    """(the records, each with its LWC program ids (the federal permit numbers as permits, the others as ids), its
+    federal numbers and its animal kinds from the service's rows; the join's counts by fixed word, JOIN_NOTES).
+    Independent of row order; a record given is never changed."""
     check_columns(fac_rows, FAC_COLUMNS)
     if any(as_written(a["Program"]) != PROGRAM for a in fac_rows):
         raise ReadError("malformed", "the facilities service answered a row of another program")
@@ -251,7 +266,7 @@ def join(records: list[dict], fac_rows: list[dict]) -> tuple[list[dict], dict]:
                 tally[FAC_NO_PROGRAM_ID] += 1
                 continue
             statuses.setdefault(pid, set()).add(as_written(a["ProgramStatus"]))
-        permits = []
+        permits, ids = [], []
         for pid in sorted(statuses):
             if reads_as_contact(pid):
                 tally[FAC_CONTACT] += 1
@@ -268,7 +283,11 @@ def join(records: list[dict], fac_rows: list[dict]) -> tuple[list[dict], dict]:
                 if reads_as_contact(status):
                     tally[FAC_CONTACT] += 1
                     status = None
-            permits.append({"number": pid, "kind_as_written": PROGRAM, "status_as_written": status})
+            if NPDES.fullmatch(pid):
+                permits.append({"number": pid, "kind_as_written": PROGRAM, "status_as_written": status})
+            else:
+                ids.append({"label": ID_LABEL, "number": pid, "kind_as_written": PROGRAM,
+                            **({"status_as_written": status} if status is not None else {})})
         kinds: dict[str, str] = {}
         for a in rows:
             v = as_written(a["ProgramInterests"])
@@ -288,7 +307,8 @@ def join(records: list[dict], fac_rows: list[dict]) -> tuple[list[dict], dict]:
         if federal:
             links["npdes_permit"] = federal[0] if len(federal) == 1 else federal
             tally[FAC_NPDES] += 1
-        out.append({**r, "permits": permits, "animals_as_written": animals, "link_ids": links})
+        out.append({**r, "permits": permits, "animals_as_written": animals, "link_ids": links,
+                    **({"ids_as_written": ids} if ids else {})})
     return out, {k: n for k, n in tally.items() if n}
 
 

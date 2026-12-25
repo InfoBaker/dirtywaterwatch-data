@@ -27,8 +27,9 @@ FIX = Path(__file__).parent / "fixtures" / "operations"
 AT = "2026-12-22T07:41:00Z"
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 LIVE = {"operations": {"live_states": ["IA", "CA", "MT"]}}
-SOURCE_KEYS = {"source_id", "agency", "title", "gives_no_status", "listed_as", "data_date", "source_updated", "read_at", "probed_at", "last_good",
-               "held", "failure", "mapped", "mapped_reason"}
+SOURCE_KEYS = {"source_id", "agency", "title", "gives_no_status", "listed_as", "key_label", "data_date", "data_date_of",
+               "all_in_epa_file", "source_updated", "read_at", "probed_at", "last_good", "held", "failure", "mapped",
+               "mapped_reason"}
 REGISTRY = {"ia-dnr-afo": {"attribution": "Example Iowa Agency", "name": "Example Iowa list"},
             "ca-ciwqs-cafo": {"attribution": "Example California Agency", "name": "Example California list"},
             "mt-deq-cafo": {"attribution": "Example Montana Agency", "name": "Example Montana list"}}
@@ -174,7 +175,8 @@ def test_source_lines_from_the_registry_and_the_readers_index(tmp_path):
     result, out = run(tmp_path, fixture_records())
     src = read(out, "mt.json")["sources"][0]
     assert src == {"source_id": "mt-deq-cafo", "agency": "Example Montana Agency", "title": "Example Montana list",
-                   "gives_no_status": False, "listed_as": None, "data_date": None, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
+                   "gives_no_status": False, "listed_as": None, "key_label": None, "data_date": None, "data_date_of": None,
+                   "all_in_epa_file": False, "source_updated": "2026-12-22T03:04:49Z", "read_at": AT, "probed_at": None,
                    "last_good": {"read_at": AT}, "held": None, "failure": None, "mapped": True, "mapped_reason": None}
 
 
@@ -2504,3 +2506,125 @@ def test_beside_epa_records_counts_an_unpermitted_facility_records_number_and_ke
     tally = {}
     assert OPS.beside_epa_records([rec], {"GAG939970"}, tally, frozenset({"GAG939970"})) == []
     assert tally == {OPS.BESIDE_DROPPED: 1}
+
+
+# ------------------------------------------------------------------ a list whose every record EPA's file lists too
+
+def test_a_list_whose_every_record_epas_file_lists_is_marked_on_its_source_line_with_no_count(tmp_path):
+    """Georgia's roster of ten, every one of its permit numbers in EPA's file: the list gives the state no listing of
+    its own, and its source line says so as a flag (the site prints one sentence for it); EPA's line and every other
+    list's stay false."""
+    listed = [ga_listed("GAG939901"), ga_listed("GAG939902")]
+    sources = {**ga_sources(), GA_ID: ("GA", listed, None)}
+    result, out = ga_export(tmp_path, sources=sources)
+    for doc in (read(out, "ga.json"), read(out, "index.json")["GA"]):
+        line = {s["source_id"]: s for s in doc["sources"]}
+        assert line[GA_ID]["all_in_epa_file"] is True and line[EPA_ID]["all_in_epa_file"] is False
+        assert 2 not in [v for v in line[GA_ID].values() if type(v) is int]   # a flag, never a count
+    assert not [o for o in read(out, "ga.json")["operations"] if o["source_id"] == GA_ID]
+    assert result["beside_epa"] == {"GA": {"listed in EPA's file too": 2}}
+    assert read(out, "ks.json")["sources"][0]["all_in_epa_file"] is False
+    for name in ("ga.json", "ks.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+@pytest.mark.parametrize("case", ["some kept", "no read of EPA's file", "no read of the list", "not beside"])
+def test_a_list_that_gives_the_state_a_listing_or_was_not_compared_is_not_marked(tmp_path, case):
+    """The flag is true only when the list's saved read holds at least one record and EPA's file lists every one:
+    a list with a record EPA's file lacks, a list read while EPA's file has no read to export, a list with no read
+    to export and a list without the declaration stay false."""
+    sources, registry = ga_sources(), ga_registry()
+    if case == "no read of EPA's file":
+        sources = {GA_ID: ("GA", [ga_listed("GAG939901")], None)}
+    elif case == "no read of the list":
+        sources = {EPA_ID: sources[EPA_ID]}
+    elif case == "not beside":
+        sources, registry = {**sources, GA_ID: ("GA", [ga_listed("GAG939901")], None)}, ga_registry(beside=False)
+    result, out = ga_export(tmp_path, sources=sources, registry=registry)
+    line = {s["source_id"]: s for s in read(out, "ga.json")["sources"]}
+    assert line[GA_ID]["all_in_epa_file"] is False
+
+
+def test_a_request_removing_the_lists_records_leaves_the_mark_as_the_saved_reads_give_it(tmp_path):
+    """The comparison is made on the saved reads before the requests: a request that removes the list's record or
+    EPA's leaves the mark as the two files give it, so the flag never tells what a request removed."""
+    listed = [ga_listed("GAG939901"), ga_listed("GAG939902")]
+    sources = {**ga_sources(), GA_ID: ("GA", listed, None)}
+    requests = [{"id": "ga-9", "added": "2026-12-25", "kind": "record", "match": f"{GA_ID}:GAG939901"},
+                {"id": "ga-10", "added": "2026-12-25", "kind": "record", "match": f"{EPA_ID}:GAG939902"}]
+    result, out = ga_export(tmp_path, sources=sources, requests=requests)
+    line = {s["source_id"]: s for s in read(out, "ga.json")["sources"]}
+    assert line[GA_ID]["all_in_epa_file"] is True
+
+
+# ------------------------------------------------------------------ what a list's date is, and the word for its key
+
+def test_a_lists_date_is_the_lists_own_unless_its_source_file_says_it_is_the_newest_entrys(tmp_path):
+    for given, want in ((None, "list"), ("list", "list"), ("newest_entry", "newest_entry")):
+        extra = {} if given is None else {"data_date_of": given}
+        reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date": "2008-12-01", **extra}}
+        result, out = run(tmp_path / str(given), ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
+        for src in (read(out, "ia.json")["sources"][0], read(out, "index.json")["IA"]["sources"][0]):
+            assert src["data_date"] == "2008-12-01" and src["data_date_of"] == want
+            assert src["mapped_reason"] == "stale"                  # the three-year rule reads the date either way
+    result, out = run(tmp_path / "none", ia_only(invented("99961")), rules=IA_LIVE)
+    assert read(out, "ia.json")["sources"][0]["data_date_of"] is None     # no date, nothing said of it
+
+
+@pytest.mark.parametrize("value,date_given", [("newest entry", True), ("Newest_entry", True), ("oldest_entry", True),
+                                              ("", True), (True, True), (["list"], True), ("list", False),
+                                              ("newest_entry", False)])
+def test_a_data_date_of_outside_its_words_or_without_a_date_stops_the_export_naming_the_source_only(tmp_path, value,
+                                                                                                    date_given):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "data_date_of": value,
+                          **({"data_date": "2008-12-01"} if date_given else {})}}
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
+    assert str(e.value) == f"ia-dnr-afo: {OPS.DATA_DATE_OF_FORM}"
+    assert not (tmp_path / "out" / "operations").exists()
+
+
+def test_utahs_date_is_its_newest_coverages_and_every_file_that_says_what_its_date_is_says_it_in_form():
+    import yaml
+    seen = {}
+    for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
+        row = yaml.safe_load(path.read_text())
+        if isinstance(row, dict) and "data_date_of" in row:
+            seen[path.stem] = OPS.data_date_of(row, path.stem)
+    assert seen == {"ut-ugrc-updes-cafo": "newest_entry"}
+    ut = yaml.safe_load((ROOT / "data" / "sources" / "ut-ugrc-updes-cafo.yaml").read_text())
+    assert ut["data_date"] == "2008-12-01"
+
+
+def test_a_key_label_is_carried_on_both_source_rows(tmp_path):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "key_label": "Registration"}}
+    result, out = run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
+    assert read(out, "ia.json")["sources"][0]["key_label"] == "Registration"
+    assert read(out, "index.json")["IA"]["sources"][0]["key_label"] == "Registration"
+    result, out = run(tmp_path / "b", ia_only(invented("99961")), rules=IA_LIVE)
+    assert read(out, "ia.json")["sources"][0]["key_label"] is None
+
+
+BAD_KEY_LABEL = ["registration", "Registration:", "Registration number #", " Registration", "Registration ",
+                 "Two  Words", "One Two Three Four Five", "Reg-istration", "Registration 2", "", "A" * 41, 7, True,
+                 ["Registration"], "Violation Number", "Unpermitted Facility", "Release Id", "Spill Number",
+                 "Polluter Id"]
+
+
+@pytest.mark.parametrize("value", BAD_KEY_LABEL)
+def test_a_key_label_outside_its_form_stops_the_export_naming_the_source_only(tmp_path, value):
+    reg = {"ia-dnr-afo": {**REGISTRY["ia-dnr-afo"], "key_label": value}}
+    with pytest.raises(ValueError) as e:
+        run(tmp_path, ia_only(invented("99961")), rules=IA_LIVE, registry=reg)
+    assert str(e.value) == f"ia-dnr-afo: {OPS.KEY_LABEL_FORM}"
+    assert not (tmp_path / "out" / "operations").exists()
+
+
+def test_alabamas_registrations_name_their_key_and_every_file_that_names_one_names_it_in_form():
+    import yaml
+    seen = {}
+    for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):
+        row = yaml.safe_load(path.read_text())
+        if isinstance(row, dict) and "key_label" in row:
+            seen[path.stem] = OPS.key_label(row, path.stem)
+    assert seen == {"us-epa-frs-al-cafo": "Registration"}

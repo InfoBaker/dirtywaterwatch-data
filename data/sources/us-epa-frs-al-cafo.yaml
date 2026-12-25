@@ -64,6 +64,10 @@ license: "U.S. government work (public domain)"
 attribution: "U.S. Environmental Protection Agency"
 # listed_as: the interest type's words, "CONCENTRATED ANIMAL FEEDING OPERATION".
 listed_as: "concentrated animal feeding operation"
+# key_label: the word printed before a record's key, which is the department's registration number (the ids are ADEM's
+#   registration numbers; ADEM's page calls its program "a Concentrated Animal Feeding Operation (CAFO) NPDES
+#   registration by rule program"). The records carry no permit entry, so the popup prints the key with this word.
+key_label: "Registration"
 # note: what the list is, for a reader of the site (whose registrations, and whose statuses).
 note: "The list is EPA's registry copy of the Alabama Department of Environmental Management's feeding operation registrations, with the status EPA's copy records."
 # beside_epa: the list is shown beside EPA's ICIS-NPDES permit file. The export leaves out of this list every record

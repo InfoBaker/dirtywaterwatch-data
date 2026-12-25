@@ -17,12 +17,15 @@ description: "The Nebraska Department of Water, Energy, and Environment publishe
 #   6,360) for 13,629 facility numbers; 13,509 of the layer's 14,381 numbers have one or more LWC rows, 872 have none;
 #   120 numbers of the service (123 rows) are not in the layer and are not used. Its field aliases: "Facility ID",
 #   "Program", "Program ID", "Program Status", "Program Interests"; no field has a domain.
-# Permits: one entry for each distinct Program ID of a facility's LWC rows, as written, with the program's word "LWC"
-#   as its kind and the Program Status as written (Active or Inactive). The record's own status stays the layer's
-#   ACTIVITY_STATUS. Rows of one Program ID that disagree on the status give that entry no status. A Program ID that
-#   holds no digit is a word in the number's place (NPDES GENERAL PERMIT 532 rows, GENERAL OPEN LOT 437,
-#   NOTIFICATIONS 6, two misspellings) and gives no entry. Program IDs in the federal form (NE0 or NEG and six
-#   digits: 2,824 rows) are also kept as the record's federal permit numbers.
+# Program IDs: one entry for each distinct Program ID of a facility's LWC rows, as written, with the program's word
+#   "LWC" as written (neither the service nor the department's pages read spell the code out beside it) and the
+#   Program Status as written (Active or Inactive). A Program ID in the federal form (NE0 or NEG and six digits: 2,824
+#   rows on 2026-12-23) is a permit entry and one of the record's federal permit numbers. Every other Program ID is an
+#   id of the department's program, under the field's alias "Program ID" (ids_as_written), never a permit entry: the
+#   department names no permit for it (the read of 2026-12-25: 13,536 such ids on 13,503 records; 2,820 federal
+#   numbers on 2,592). The record's own status stays the layer's ACTIVITY_STATUS. Rows of one Program ID that
+#   disagree on the status give that entry no status. A Program ID that holds no digit is a word in the number's place
+#   (NPDES GENERAL PERMIT 532 rows, GENERAL OPEN LOT 437, NOTIFICATIONS 6, two misspellings) and gives no entry.
 # Animals: Program Interests is a free-text field. Beside kinds of animal it holds permit notes ("NPDES - Exempt"),
 #   states of a site ("Never Built"), sizes, references to other facility numbers and people's names. An entry is kept
 #   only when it names animals and nothing else (no digit; every word an animal word, a word for a kind of them

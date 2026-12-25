@@ -45,15 +45,19 @@ Record (operations/schema.py)
                 beef_calves    Beef calves            broilers       Broilers
                 dairy_cattle   Dairy cattle
               (the column diary_heifers is the layer's own spelling.)
-  permits     first IDEM's number for the operation, alternate_ai_id as written, under IDEM's own heading for it,
-              "Farm ID #" (FARM_ID: the first column of IDEM's spreadsheet of issued CFO and CAFO permits, linked from
-              its pending and issued permits page; the layer's alias repeats the column name). IDEM files the
-              operation's documents, projects and general NPDES permit under this number (ING80 and the number in
-              four digits on 417 of 420 general permits, 2026-12-23). Then approval_number as written under the
-              column's name in words, "Approval number" (APPROVAL: the alias is APPROVAL_NUMBER); it equals the farm
-              id on 2 of 1,755 rows (2026-12-23), and the two stay two entries, each under its own column's name.
-              A row with no value in either column has no entry for it. Then the federal permit: npdes_permit_nbr
-              with npdes_type as written and "NPDES issued date"; an NPDES type without a number is kept as its type.
+  ids         IDEM's number for the farm, alternate_ai_id as written, under IDEM's own heading for it, "Farm ID #"
+              (FARM_ID: the first column of IDEM's spreadsheet of issued CFO and CAFO projects, linked from its
+              pending and issued permits page; the layer's alias repeats the column name): ids_as_written, never a
+              permit entry, since the number is the farm's and no permit's. IDEM files the operation's documents,
+              projects and general NPDES permit under this number (ING80 and the number in four digits on 417 of 420
+              general permits, 2026-12-23). A row with no farm id has no ids entry.
+  permits     first approval_number as written, the number of the operation's approval, with IDEM's own name for
+              that permit as its kind, "CFO Approval" (APPROVAL: the "Project Type" of IDEM's spreadsheet of issued
+              projects names the approvals so, beside "CFO Approval Amendment", "CFO Approval Transfer" and the
+              rest; the layer's alias is APPROVAL_NUMBER); it equals the farm id on 2 of 1,755 rows (2026-12-23), and
+              the two stay two entries. A row with no approval number has no entry for it. Then the federal permit:
+              npdes_permit_nbr with npdes_type as written and "NPDES issued date"; an NPDES type without a number is
+              kept as its type.
   dates       "Approval date" (approval_date) and "Effective date" (effective_date), UTC dates of the layer's epoch
               milliseconds, under the column names in words.
   point       y_coord_standard_value (latitude) and x_coord_standard_value (longitude) as given in the attributes
@@ -98,16 +102,18 @@ from operations.schema import as_written, family_of, operation
 
 SOURCE_ID = "in-idem-cfo"
 STATE = "IN"
-VERSION = 4          # 2: a cell that reads as a contact is blanked after the rows are compared
+VERSION = 5          # 2: a cell that reads as a contact is blanked after the rows are compared
                      # 3: names that differ only in runs of blanks are one operation
                      # 4: the farm id first among the permits; the approval number under its column's name; a
                      #    record link to the site's documents in IDEM's file cabinet
+                     # 5: the farm id under IDEM's heading as an id of the farm (ids_as_written), never a permit; the
+                     #    approval number's permit kind in IDEM's words, "CFO Approval"
 LAYER = "https://gisdata.in.gov/server/rest/services/Hosted/Confined_Feeding_Operations/FeatureServer/2080"
 WHERE = "1=1"
 
 ANIMAL_LABEL = "Number of animals handled"
-FARM_ID = "Farm ID #"                # IDEM's heading for alternate_ai_id (its spreadsheet of issued permits)
-APPROVAL = "Approval number"         # approval_number's column name in words (the alias is APPROVAL_NUMBER)
+FARM_ID = "Farm ID #"                # IDEM's heading for alternate_ai_id (its spreadsheet of issued projects)
+APPROVAL = "CFO Approval"            # IDEM's name for the permit approval_number numbers (the spreadsheet's types)
 KIND = {"nursery_pigs": "Nursery pigs", "finishers": "Finishers", "sows": "Sows", "boars": "Boars",
         "beef_cattle": "Beef cattle", "beef_calves": "Beef calves", "dairy_cattle": "Dairy cattle",
         "dairy_calves": "Dairy calves", "veal_calves": "Veal calves", "diary_heifers": "Dairy heifers",
@@ -150,9 +156,9 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
     lat, lon = a["y_coord_standard_value"], a["x_coord_standard_value"]
     has_point = lat is not None and lon is not None
     npdes, npdes_type = as_written(a["npdes_permit_nbr"]), as_written(a["npdes_type"])
-    permits = [{"number": number, "kind_as_written": label}
-               for column, label in (("alternate_ai_id", FARM_ID), ("approval_number", APPROVAL))
-               if (number := as_written(a[column]))]
+    farm_id = as_written(a["alternate_ai_id"])
+    approval = as_written(a["approval_number"])
+    permits = [{"number": approval, "kind_as_written": APPROVAL}] if approval else []
     if npdes or npdes_type:
         issued = epoch_date(a["npdes_issued_date"])
         permits.append({k: v for k, v in {"number": npdes, "kind_as_written": npdes_type,
@@ -168,6 +174,7 @@ def record(a: dict, read_at: str, source_updated: str | None) -> dict:
         point_basis="not_stated" if has_point else "none",
         animals_as_written=[{"label": ANIMAL_LABEL, "kind": KIND[h], "count": a[h]} for h in heads],
         size_as_written=a["farm_size_desc"], permits=permits,
+        ids_as_written=[{"label": FARM_ID, "number": farm_id}] if farm_id else None,
         dates_as_written={label: d for k, label in DATES if (d := epoch_date(a[k]))},
         link_ids={"npdes_permit": npdes} if npdes and NPDES.fullmatch(npdes) else {},
         record_url=record_url(str(a["master_ai_id"])), source_updated=source_updated, read_at=read_at,

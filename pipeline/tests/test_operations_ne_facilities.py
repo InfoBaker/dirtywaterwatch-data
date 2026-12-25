@@ -53,24 +53,35 @@ def web(**kw):
     return Layer(NE_ROWS, NE_LAYER, page=4, facilities=kw.pop("facilities", None) or ne_facilities(**kw))
 
 
-# ------------------------------------------------------------------ the program id and its status as a permit
+# ------------------------------------------------------------------ the program id and its status: a permit or an id
 
-def test_each_distinct_program_id_is_its_own_permit_with_the_programs_word_and_its_status_as_written():
+def pid(number, status="Active"):
+    """A program id that is no federal permit number, as the record carries it: an id under the service's label."""
+    return {"label": "Program ID", "number": number, "kind_as_written": "LWC",
+            **({"status_as_written": status} if status is not None else {})}
+
+
+def entries(r):
+    return r["permits"] + r.get("ids_as_written", [])
+
+
+def test_each_distinct_program_id_is_a_permit_when_it_is_a_federal_number_and_else_an_id_under_the_services_label():
     r = joined()[0]
-    assert r["99002"]["permits"] == [
-        {"number": "99-1002", "kind_as_written": "LWC", "status_as_written": "Active"},
-        {"number": "99-1003", "kind_as_written": "LWC", "status_as_written": "Inactive"},
-        {"number": "NEG099002", "kind_as_written": "LWC", "status_as_written": "Active"}]
-    assert r["99001"]["permits"] == [
-        {"number": "99-1001", "kind_as_written": "LWC", "status_as_written": "Active"},
-        {"number": "NE0999001", "kind_as_written": "LWC", "status_as_written": "Inactive"}]
-    assert r["99005"]["permits"] == [{"number": "99-1005", "kind_as_written": "LWC", "status_as_written": "Active"}]
-    assert r["999"]["permits"] == [{"number": "9-101", "kind_as_written": "LWC", "status_as_written": "Inactive"}]
+    assert r["99002"]["permits"] == [{"number": "NEG099002", "kind_as_written": "LWC", "status_as_written": "Active"}]
+    assert r["99002"]["ids_as_written"] == [pid("99-1002"), pid("99-1003", "Inactive")]
+    assert r["99001"]["permits"] == [{"number": "NE0999001", "kind_as_written": "LWC", "status_as_written": "Inactive"}]
+    assert r["99001"]["ids_as_written"] == [pid("99-1001")]
+    assert r["99005"]["permits"] == [] and r["99005"]["ids_as_written"] == [pid("99-1005")]
+    assert r["999"]["permits"] == [] and r["999"]["ids_as_written"] == [pid("9-101", "Inactive")]
+    # no permit entry carries a program id of the department's own form
+    for rec in r.values():
+        assert all(NE.NPDES.fullmatch(p["number"]) for p in rec["permits"]), rec["source_key"]
+        check_operation(rec)
 
 
 def test_the_program_id_keeps_its_text_without_the_services_trailing_blank():
     assert all(a["ProgramID"].endswith(" ") for a in fac() if a["ProgramID"])      # as the service writes them
-    nums = [p["number"] for r in joined()[0].values() for p in r["permits"]]
+    nums = [p["number"] for r in joined()[0].values() for p in entries(r)]
     assert nums and all(n == n.strip() for n in nums)
 
 
@@ -81,21 +92,24 @@ def test_the_records_own_status_stays_the_lwc_layers():
     rows = [dict(a, ProgramStatus="Inactive") if a["FacilityID"] == 99001 else a for a in fac()]
     r = joined(rows=rows)[0]["99001"]
     assert (r["status_as_written"], r["norm"]["status"]) == ("Active", "in_force")
-    assert {p["status_as_written"] for p in r["permits"]} == {"Inactive"}
+    assert {p["status_as_written"] for p in entries(r)} == {"Inactive"}
     # 99005's one program row Active: the record stays Inactive, not in force
     r = joined()[0]["99005"]
     assert (r["status_as_written"], r["norm"]["status"]) == ("Inactive", "not_in_force")
-    assert r["permits"][0]["status_as_written"] == "Active"
+    assert r["ids_as_written"][0]["status_as_written"] == "Active"
 
 
-def test_two_rows_of_one_program_id_that_disagree_on_the_status_give_that_permit_no_status_counted():
+def test_two_rows_of_one_program_id_that_disagree_on_the_status_give_that_entry_no_status_counted():
     r, tally, _ = joined()
-    assert r["99003"]["permits"] == [{"number": "99-1004", "kind_as_written": "LWC", "status_as_written": None}]
+    assert r["99003"]["permits"] == [] and r["99003"]["ids_as_written"] == [pid("99-1004", None)]
     assert tally[NE.FAC_STATUS_DISAGREES] == 1
-    # the same two rows agreeing: one permit with the status
+    # the same two rows agreeing: one id with the status
     r, tally, _ = joined(rows=with_fac(19, ProgramStatus="Active"))
-    assert r["99003"]["permits"] == [{"number": "99-1004", "kind_as_written": "LWC", "status_as_written": "Active"}]
+    assert r["99003"]["ids_as_written"] == [pid("99-1004")]
     assert NE.FAC_STATUS_DISAGREES not in tally
+    # a federal number's rows disagreeing: its permit entry has no status
+    r, tally, _ = joined(rows=with_fac(19, ProgramID="NE0999003 ", ProgramStatus="Inactive"))
+    assert {p["number"]: p["status_as_written"] for p in r["99003"]["permits"]}.get("NE0999003") == "Inactive"
 
 
 def test_a_program_id_with_no_digit_is_no_permit_number_and_is_counted():
@@ -103,15 +117,15 @@ def test_a_program_id_with_no_digit_is_no_permit_number_and_is_counted():
     assert "NPDES GENERAL PERMIT" not in json.dumps(r) and tally[NE.FAC_WORD_ID] == 1
     for word in ("GENERAL OPEN LOT ", "NOTIFICATIONS ", "NPDES GENERAL PREMIT "):
         r, tally, _ = joined(rows=with_fac(20, ProgramID=word))
-        assert r["99005"]["permits"] == [] and tally[NE.FAC_WORD_ID] == 2
+        assert entries(r["99005"]) == [] and tally[NE.FAC_WORD_ID] == 2
     # a number with letters in it is a number
     r = joined(rows=with_fac(20, ProgramID="10-102B "))[0]
-    assert r["99005"]["permits"][0]["number"] == "10-102B"
+    assert r["99005"]["ids_as_written"][0]["number"] == "10-102B"
 
 
-def test_a_row_with_no_program_id_gives_no_permit_and_is_counted():
+def test_a_row_with_no_program_id_gives_no_entry_and_is_counted():
     r, tally, _ = joined(rows=with_fac(20, ProgramID=None))
-    assert r["99005"]["permits"] == [] and tally[NE.FAC_NO_PROGRAM_ID] == 1
+    assert entries(r["99005"]) == [] and tally[NE.FAC_NO_PROGRAM_ID] == 1
 
 
 def test_federal_numbers_are_kept_in_link_ids_one_as_text_several_as_a_list():
@@ -122,15 +136,16 @@ def test_federal_numbers_are_kept_in_link_ids_one_as_text_several_as_a_list():
     assert tally[NE.FAC_NPDES] == 2
     r = joined(rows=with_fac(17, ProgramID="NE0999017 "))[0]
     assert r["99002"]["link_ids"] == {"npdes_permit": ["NE0999017", "NEG099002"]}
-    # a number not in the federal form (the letter O for a zero; eight digits) stays a permit and is no federal number
-    for pid in ("NEO999001 ", "NE09990011 ", "NE099901 "):
-        r = joined(rows=with_fac(12, ProgramID=pid))[0]
-        assert r["99001"]["link_ids"] == {} and pid.strip() in [p["number"] for p in r["99001"]["permits"]]
+    # a number not in the federal form (the letter O for a zero; eight digits) is an id and no federal number
+    for v in ("NEO999001 ", "NE09990011 ", "NE099901 "):
+        r = joined(rows=with_fac(12, ProgramID=v))[0]
+        assert r["99001"]["link_ids"] == {} and r["99001"]["permits"] == []
+        assert v.strip() in [e["number"] for e in r["99001"]["ids_as_written"]]
 
 
 def test_a_facility_id_without_a_row_keeps_no_permit_and_rows_of_another_id_are_counted_not_used():
     r, tally, _ = joined()
-    assert r["99004"]["permits"] == [] and r["99004"]["animals_as_written"] == []
+    assert entries(r["99004"]) == [] and r["99004"]["animals_as_written"] == []
     assert tally[NE.FAC_UNMATCHED] == 1 and tally[NE.FAC_MATCHED] == 5
     assert tally[NE.FAC_OTHER_ID] == 1 and tally[NE.FAC_NO_ID] == 1                  # 88888; a row with no id
     assert "88-8888" not in json.dumps(r) and "77-7777" not in json.dumps(r)
@@ -168,9 +183,9 @@ def test_a_column_of_the_service_missing_fails_the_read():
 
 def test_a_value_that_reads_as_a_contact_is_left_out_and_counted():
     r, tally, _ = joined(rows=with_fac(20, ProgramID="402-555-0101 "))
-    assert r["99005"]["permits"] == [] and tally[NE.FAC_CONTACT] == 1
+    assert entries(r["99005"]) == [] and tally[NE.FAC_CONTACT] == 1
     r, tally, _ = joined(rows=with_fac(20, ProgramStatus="call 555-0101"))
-    assert r["99005"]["permits"] == [{"number": "99-1005", "kind_as_written": "LWC", "status_as_written": None}]
+    assert r["99005"]["ids_as_written"] == [pid("99-1005", None)]
     assert tally[NE.FAC_CONTACT] == 1 and "555-0101" not in json.dumps(r)
 
 
@@ -281,7 +296,8 @@ def test_the_service_is_read_after_the_lwc_layer_its_lwc_rows_only_and_the_colum
     for d in NEVER:
         assert d not in text, d
     saved = {r["source_key"]: r for r in json.loads(text)["operations"]}
-    assert saved["99002"]["permits"][2]["number"] == "NEG099002"
+    assert saved["99002"]["permits"][0]["number"] == "NEG099002"
+    assert [e["number"] for e in saved["99002"]["ids_as_written"]] == ["99-1002", "99-1003"]
 
 
 def test_the_lwc_layer_is_read_whole_before_the_service_is_asked_for_anything(tmp_path):
@@ -355,13 +371,16 @@ def test_the_log_line_carries_the_joins_counts_and_no_value_of_a_row(tmp_path):
     assert set(e["last_run"]["notes"]) <= set(NE.JOIN_NOTES) | {base.CONTACT_NOTE}
 
 
-@pytest.mark.parametrize("alias", ["Animal categories", None, "Program interests"])
-def test_a_changed_label_for_the_program_interests_fails_the_read_and_keeps_the_last_good(tmp_path, alias):
+@pytest.mark.parametrize("field,alias", [("ProgramInterests", "Animal categories"), ("ProgramInterests", None),
+                                         ("ProgramInterests", "Program interests"), ("ProgramID", "Permit Number"),
+                                         ("ProgramID", None), ("ProgramID", "Program Id")])
+def test_a_changed_label_for_the_program_interests_or_ids_fails_the_read_and_keeps_the_last_good(tmp_path, field,
+                                                                                                alias):
     good = run(NE, web(), tmp_path)
     assert good["failure"] is None
     layer = copy.deepcopy(NE_FAC_LAYER)
     for f in layer["fields"]:
-        if f["name"] == "ProgramInterests":
+        if f["name"] == field:
             f["alias"] = alias
     svc = Layer(NE_FAC_ROWS, layer, where=program_rows, facilities=False)
     e = run(NE, Layer(NE_ROWS, NE_LAYER, page=4, facilities=svc), tmp_path, LATER)
@@ -379,9 +398,9 @@ def test_a_withheld_facility_names_its_number_alone_and_no_value_of_the_service(
     assert "99-1002" not in (tmp_path / "ne-dwee-lwc.json").read_text()
 
 
-def test_the_reader_is_at_version_3_and_a_saved_read_of_version_2_stays_exportable():
+def test_the_reader_is_at_version_4_and_a_saved_read_of_version_3_stays_exportable():
     from export import operations as OPS
-    assert NE.VERSION == 3 and NE.SOURCE_ID not in OPS.MIN_SAVED_VERSION
+    assert NE.VERSION == 4 and NE.SOURCE_ID not in OPS.MIN_SAVED_VERSION
 
 
 def test_the_source_file_says_what_the_service_gives_and_leaves_out():

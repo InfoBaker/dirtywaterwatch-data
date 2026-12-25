@@ -27,6 +27,9 @@ data_date: "2008-12-01"
 # data_date: the list's own date, the newest issue or effective date among the rows read: Dec. 1, 2008 (issue dates run
 #   from Jan. 1, 2000, to Dec. 1, 2008). A row dated after Dec. 1, 2008, or before Jan. 1, 2000, fails the read until
 #   this date, the note and the reader are updated.
+# data_date_of: the date is the newest entry's among the rows read, not a date the layer states for itself (the layer
+#   is updated weekly from EPA's records; its own edit date is the source line's updated date).
+data_date_of: "newest_entry"
 # Status: gives_no_status is true. The layer's dates are not kept current: it gives 67 of the 68 rows an expiration date
 #   of Sept. 30, 2008, and EPA's permit file (its archive of Dec. 20, 2026) holds eight of these coverages with the same
 #   expiration date and a later termination date (seven on Aug. 1, 2014, one on April 28, 2009). So no status is
