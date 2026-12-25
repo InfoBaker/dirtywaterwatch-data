@@ -115,10 +115,12 @@ listed_as: "animal feeding operation"
 enabled: true
 role: "permits"
 event_types: []
-# states: the jurisdictions whose rows are measured against this file (tests/test_operation_sources.py). The farm permit
-#   set adds permits in HI, KY, LA, MS, NJ, OH and WV (archive of 2026-12-20); HI, LA and NJ show no list of their own,
-#   so they join the list with their rows after the runner has read the set.
-states: ["CA", "CO", "CT", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "NE", "NH", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
+# states: the jurisdictions whose rows are measured against this file (tests/test_operation_sources.py): those it holds
+#   at least one record of a feeding operation for. The farm permit set adds permits in HI, KY, LA, MS, NJ, OH and WV
+#   (archive of 2026-12-20), and its unpermitted facility records add North Dakota (37 records, none a permit); HI, LA,
+#   NJ and ND show no list of their own, so they join the list with their rows (epa_only) once the runner has read the
+#   set with those records.
+states: ["CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MD", "ME", "MI", "MN", "MO", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WY"]
 access: ["csv"]
 access_detail: "Public ZIP archive of CSV files on EPA's ECHO download page, no login; read by HTTP range requests."
 machine_readable: true
