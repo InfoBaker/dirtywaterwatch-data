@@ -120,16 +120,17 @@ def read(host, **kw):
 
 def test_one_record_per_cafo_permit_and_the_count_check():
     recs, dropped, notes, withheld, _ = build()
-    assert sorted(recs) == ["COG990003", "FLG990015", "KSG990001", "MDG990011", "NE0990002", "NYG990010",
-                            "OK0990004", "PRG990007", "TXG990005", "VAG990012", "WYG990006"]
+    assert sorted(recs) == ["COG990003", "FLG990015", "KS0990017", "KSG990001", "MDG990011", "NE0990002",
+                            "NYG990010", "OK0990004", "PRG990007", "TXG990005", "VAG990012", "WYG990006"]
     assert dropped == {"master general permits (not an operation)": 2,
                        "outside the fifty states, the District of Columbia and Puerto Rico": 1,
                        "permits whose rows disagree": 1,
                        "permits whose type is not an NPDES permit: Individual State Issued Permit (Non-NPDES)": 1,
-                       "permits whose type is not an NPDES permit: Unpermitted Facility": 1,
                        "permits whose type is not an NPDES permit: Associated Permit Record": 1}
     assert withheld == ["PAG990009"]
-    # 18 distinct CAF permit numbers: 11 records + 7 accounted for; the stormwater permit is never read
+    # KS0990017 is EPA's unpermitted facility record: a record, counted in the notes
+    assert notes["operations without a federal discharge permit (EPA's unpermitted facility records)"] == 1
+    # 18 distinct CAF permit numbers: 12 records + 6 accounted for; the stormwater permit is never read
     assert len(recs) + sum(dropped.values()) == 18
     assert "KSR990013" not in recs
 
@@ -140,11 +141,12 @@ def test_status_from_epa_codes_written_out():
                 "TXG990005": ("Terminated", "not_in_force"), "WYG990006": ("Effective", "in_force"),
                 "PRG990007": ("Administratively Continued", "in_force"), "NYG990010": ("Pending", "not_in_force"),
                 "MDG990011": ("Not Needed", "not_in_force"), "VAG990012": ("Retired", "not_in_force"),
-                "FLG990015": ("Effective", "in_force")}
+                "FLG990015": ("Effective", "in_force"), "KS0990017": (None, "not_stated")}
     recs = build()[0]
     assert {k: (r["status_as_written"], r["norm"]["status"]) for k, r in recs.items()} == expected
-    assert {k: r["permits"][0].get("status_as_written") for k, r in recs.items()} == {
-        k: v[0] for k, v in expected.items()}
+    # every permit's line carries its status; the unpermitted facility record has no permit line
+    assert {k: r["permits"][0].get("status_as_written") for k, r in recs.items() if r["permits"]} == {
+        k: v[0] for k, v in expected.items() if k != "KS0990017"}
 
 
 @pytest.mark.parametrize("kind", ["GPC", "NPD"])
@@ -155,21 +157,92 @@ def test_a_blank_status_code_is_not_stated_whatever_the_type_and_never_counted_n
     recs, _d, _n, _w, states = build(p=p)
     r = recs["KSG990001"]
     assert r["norm"]["status"] == "not_stated" and r["status_as_written"] is None
-    assert states["KS"]["not_in_force"] == 0 and states["KS"]["not_stated"] == 1 and states["KS"]["in_force"] == 0
+    # Kansas also holds the fixtures' unpermitted facility record (KS0990017), not stated too
+    assert states["KS"]["not_in_force"] == 0 and states["KS"]["not_stated"] == 2 and states["KS"]["in_force"] == 0
 
 
-@pytest.mark.parametrize("kind", ["SIN", "IIU", "APR", "UFT"])
+@pytest.mark.parametrize("kind", ["SIN", "IIU", "APR"])
 def test_a_permit_whose_type_is_not_an_npdes_permit_is_left_out_and_counted_by_its_type(kind):
-    """The site says of every record of EPA's file that it holds a federal discharge permit: only NPDES types are
-    read as operations (NPD, GPC); any other type is left out and counted in EPA's words for the type."""
+    """The site says of a record of EPA's file that it holds a federal discharge permit unless it is marked as an
+    unpermitted facility record: NPDES types (NPD, GPC) and UFT are read as operations; any other type is left out and
+    counted in EPA's words for the type."""
     c, p, f = fixture_rows()
     p = [dict(x, PERMIT_TYPE_CODE=kind) if x["EXTERNAL_PERMIT_NMBR"] == "NE0990002" else x for x in p]
     recs, dropped, *_ = build(p=p)
     assert "NE0990002" not in recs
-    assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "UFT", "APR"))
+    assert dropped[f"{EPA.NOT_FEDERAL}: {EPA.TYPE[kind]}"] == 1 + (kind in ("SIN", "APR"))
     assert all(r["permits"][0]["kind_as_written"] in ("NPDES Individual Permit", "General Permit Covered Facility")
-               for r in recs.values())
-    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 5
+               for r in recs.values() if not EPA.unpermitted(r))
+    assert set(EPA.FEDERAL) == {"NPD", "GPC"} and EPA.VERSION == 6
+
+
+UFT_FACILITY = {"NPDES_ID": "KS0990017", "FACILITY_UIN": "110099999017", "FACILITY_NAME": "Example Unpermitted Yard",
+                "LOCATION_ADDRESS": "17 Example Road", "CITY": "Exampleton", "COUNTY_CODE": "KS998", "STATE_CODE": "KS",
+                "GEOCODE_LATITUDE": "38.3", "GEOCODE_LONGITUDE": "-98.2", "ZIP": "00000-0000"}
+
+
+def test_an_unpermitted_facility_record_is_a_record_marked_by_its_own_id_with_no_permit_line():
+    """EPA's unpermitted facility record (UFT) of the farm permit set: name, address, town, county code and point by the
+    same rules as any record; no permit line; EPA's type words as its type; no status; its number under its own link id,
+    never under npdes_permit (it is not a permit number)."""
+    c, p, f = fixture_rows()
+    recs, dropped, notes, _w, states = build(f=f + [dict(UFT_FACILITY)])
+    r = recs["KS0990017"]
+    assert r["permits"] == [] and r["type_as_written"] == "Unpermitted Facility"
+    assert r["status_as_written"] is None and r["norm"] == {"family": "not_stated", "status": "not_stated",
+                                                           "class_as_listed": None}
+    assert r["link_ids"] == {"unpermitted_facility": "KS0990017", "frs_id": "110099999017", "county_code": "KS998"}
+    assert "npdes_permit" not in r["link_ids"] and EPA.permit_numbers(r) == []
+    assert (r["name_as_written"], r["address_as_written"], r["address_basis"], r["town_as_written"]) == (
+        "Example Unpermitted Yard", "17 Example Road", "location", "Exampleton")
+    assert (r["lat"], r["lon"], r["point_basis"]) == (38.3, -98.2, "epa_facility")
+    assert r["dates_as_written"] == {} and r["receiving_water_as_written"] is None
+    assert EPA.unpermitted(r) and not any(EPA.unpermitted(x) for k, x in recs.items() if k != "KS0990017")
+    assert notes[EPA.UNPERMITTED_NOTE] == 1
+    assert not any("Unpermitted" in k for k in dropped)
+    # never counted as not in force; counted as an unpermitted facility record of its state
+    assert states["KS"]["not_in_force"] == 0 and states["KS"]["unpermitted"] == 1
+    assert states["KS"]["unpermitted_with_point"] == 1
+
+
+def test_an_unpermitted_facility_record_takes_the_type_words_from_the_table_and_its_dates_as_any_record():
+    c, p, f = fixture_rows()
+    p = [dict(x, ISSUE_DATE="03/04/2021") if x["EXTERNAL_PERMIT_NMBR"] == "KS0990017" else x for x in p]
+    r = build(p=p, f=f + [dict(UFT_FACILITY)])[0]["KS0990017"]
+    assert r["type_as_written"] == EPA.TYPE["UFT"] == "Unpermitted Facility"
+    assert r["dates_as_written"] == {"Issue date": "2021-03-04"}
+
+
+@pytest.mark.parametrize("code", ["EFF", "TRM", "ADC"])
+def test_an_unpermitted_facility_record_with_a_status_code_is_left_out_and_counted(code):
+    """A status code is a permit's; a UFT row that carries one is left out, counted, never worded."""
+    c, p, f = fixture_rows()
+    p = [dict(x, PERMIT_STATUS_CODE=code) if x["EXTERNAL_PERMIT_NMBR"] == "KS0990017" else x for x in p]
+    recs, dropped, notes, *_ = build(p=p, f=f + [dict(UFT_FACILITY)])
+    assert "KS0990017" not in recs and dropped[EPA.UNPERMITTED_WITH_STATUS] == 1
+    assert EPA.UNPERMITTED_NOTE not in notes
+    assert len(recs) + sum(dropped.values()) == 18
+
+
+def test_an_unpermitted_facility_record_outside_the_jurisdictions_or_disagreeing_is_left_out_as_any_record():
+    c, p, f = fixture_rows()
+    recs, dropped, _n, withheld, _s = build(f=f + [dict(UFT_FACILITY), dict(UFT_FACILITY, GEOCODE_LATITUDE="38.4")])
+    assert "KS0990017" not in recs and "KS0990017" in withheld
+    recs, dropped, *_ = build(f=f + [dict(UFT_FACILITY, STATE_CODE="GU")])
+    assert "KS0990017" not in recs
+    assert dropped["outside the fifty states, the District of Columbia and Puerto Rico"] == 2
+
+
+def test_the_mark_is_the_records_own_link_id_of_this_source():
+    rec = build(f=fixture_rows()[2] + [dict(UFT_FACILITY)])[0]["KS0990017"]
+    assert EPA.unpermitted(rec) and EPA.UNPERMITTED_ID == "unpermitted_facility"
+    permit = build()[0]["KSG990001"]
+    assert not EPA.unpermitted(permit)
+    assert not EPA.unpermitted(dict(rec, source_id="xx-example-list"))          # another list's record
+    assert not EPA.unpermitted(dict(rec, link_ids={"unpermitted_facility": "not a key"}))
+    assert not EPA.unpermitted(dict(rec, link_ids={"npdes_permit": "KS0990017"}))
+    assert not EPA.unpermitted(dict(rec, link_ids=["KS0990017"])) and not EPA.unpermitted(None)
+    assert not EPA.unpermitted("KS0990017")
 
 
 @pytest.mark.parametrize("address,town", [("(UNKNOWN ADDRESS)", "(UNKNOWN CITY)"), ("CONFIDENTIAL", "Exampleton")])
@@ -200,7 +273,7 @@ def test_the_current_version_decides_status_and_kind():
 
 
 def test_kind_words_from_the_permit_type_column():
-    recs = build()[0]
+    recs = {k: r for k, r in build()[0].items() if r["permits"]}      # the unpermitted facility record has no line
     kinds = {k: r["permits"][0]["kind_as_written"] for k, r in recs.items()}
     assert kinds["NE0990002"] == "NPDES Individual Permit"
     assert kinds["OK0990004"] == "NPDES Individual Permit"
@@ -328,14 +401,14 @@ def test_no_point_from_zero_a_word_or_a_blank():
     for k in ("NYG990010", "FLG990015", "TXG990005", "WYG990006"):
         assert (recs[k]["lat"], recs[k]["lon"], recs[k]["point_basis"]) == (None, None, "none"), k
     assert notes["points that are not a pair of numbers, or zero"] == 2
-    assert notes["operations without a point"] == 4
+    assert notes["operations without a point"] == 5        # KS0990017, the unpermitted facility record, has no row
 
 
 def test_no_facility_row_state_and_name_from_the_permit():
     recs, _d, notes, *_ = build()
     r = recs["WYG990006"]
     assert (r["state"], r["name_as_written"], r["address_as_written"]) == ("WY", "Example Sheep Lot", None)
-    assert notes["permits with no facility row (state from the permit number)"] == 1
+    assert notes["permits with no facility row (state from the permit number)"] == 2       # and KS0990017
 
 
 def test_state_is_where_the_facility_is():
@@ -360,7 +433,8 @@ def test_no_animals_family_not_stated():
     for r in build()[0].values():
         assert r["animals_as_written"] == [] and r["norm"] == {"family": "not_stated", "status": r["norm"]["status"],
                                                               "class_as_listed": None}
-        assert r["type_as_written"] is None and r["county_as_written"] is None
+        assert r["type_as_written"] == ("Unpermitted Facility" if EPA.unpermitted(r) else None)
+        assert r["county_as_written"] is None
 
 
 def test_receiving_water_as_written():
@@ -414,13 +488,13 @@ def test_disagreeing_facility_rows_withheld():
 
 def test_per_state_table():
     states = build()[4]
-    assert states["KS"] == {"permits": 1, "in_force": 1, "not_in_force": 0, "not_stated": 0, "with_point": 1,
-                            "in_force_with_point": 1}
+    assert states["KS"] == {"permits": 2, "in_force": 1, "not_in_force": 0, "not_stated": 1, "with_point": 1,
+                            "in_force_with_point": 1, "unpermitted": 1, "unpermitted_with_point": 0}
     assert states["OK"] == {"permits": 1, "in_force": 0, "not_in_force": 0, "not_stated": 1, "with_point": 1,
-                            "in_force_with_point": 0}
+                            "in_force_with_point": 0, "unpermitted": 0, "unpermitted_with_point": 0}
     assert states["WY"] == {"permits": 1, "in_force": 1, "not_in_force": 0, "not_stated": 0, "with_point": 0,
-                            "in_force_with_point": 0}
-    assert sum(s["permits"] for s in states.values()) == 11
+                            "in_force_with_point": 0, "unpermitted": 0, "unpermitted_with_point": 0}
+    assert sum(s["permits"] for s in states.values()) == 12
 
 
 def test_the_shared_boxes_cover_every_jurisdiction():
@@ -448,7 +522,7 @@ def test_records_of_other_states_need_their_boxes_in_the_shared_table(monkeypatc
 def test_read_by_ranges_whole():
     host = Host(archive())
     res, c = read(host)
-    assert res.stated_count == 18 and res.rows_read == 18 and len(res.records) == 11
+    assert res.stated_count == 18 and res.rows_read == 18 and len(res.records) == 12
     assert res.source_updated == "2026-12-20T20:34:43Z"
     assert res.withheld == ["PAG990009"]
     assert c.meter.requests == 8                    # the tail, then one range per member (the two code members twice)
@@ -463,18 +537,18 @@ def test_read_by_ranges_whole():
 def test_read_in_small_ranges(monkeypatch):
     monkeypatch.setattr(EPA, "CHUNK_BYTES", 200)
     res, c = read(Host(archive()))
-    assert len(res.records) == 11 and c.meter.requests > 6
+    assert len(res.records) == 12 and c.meter.requests > 6
 
 
 def test_stored_members_read_too():
     res, _c = read(Host(archive(stored=True)))
-    assert len(res.records) == 11
+    assert len(res.records) == 12
 
 
 def test_directory_before_the_tail_takes_one_more_range(monkeypatch):
     monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
     res, c = read(Host(archive(pad=4096)))
-    assert len(res.records) == 11 and c.meter.requests == 9
+    assert len(res.records) == 12 and c.meter.requests == 9
 
 
 def test_last_modified_is_the_change_probe():
@@ -711,7 +785,7 @@ def test_the_directory_before_the_tail_is_asked_once_more_too(monkeypatch):
     monkeypatch.setattr(EPA, "TAIL_BYTES", 120)
     host = Flaky(archive(pad=4096), {2: ("cut", 50)})
     res, c, _slept = flaky_read(host)
-    assert len(res.records) == 11 and len(host.calls) == 10 and len(c.asked_twice) == 1
+    assert len(res.records) == 12 and len(host.calls) == 10 and len(c.asked_twice) == 1
     a, b = re.fullmatch(r"bytes=(\d+)-(\d+)", ranges(host)[1]).groups()
     assert ranges(host)[2] == f"bytes={int(a) + 50}-{b}"
 
@@ -801,7 +875,7 @@ def test_the_rest_of_a_range_is_never_asked_without_a_condition_on_the_archive(c
     host = Flaky(archive(), {call: ("cut", 10)})
     host.etag = 'W/"5596c5e0"'                        # with a Last-Modified date: the rest is asked on that condition
     res, c, _slept = flaky_read(host)
-    assert len(res.records) == 11 and len(c.asked_twice) == 1
+    assert len(res.records) == 12 and len(c.asked_twice) == 1
     assert host.calls[call].get("If-Unmodified-Since") == MODIFIED and "If-Match" not in host.calls[call]
 
 
@@ -969,7 +1043,9 @@ def test_another_reader_gets_the_same_set_from_the_shared_function():
     got = FP.read_farm_permits(c, EPA.archive_info(c))
     listed = {k for k, (cls, _w) in got.items() if cls == FP.NPDES}
     res, _c = read(Host(archive(set_members())))
-    assert listed == {r["source_key"] for r in res.records} | {"PAG990009", "GUG990008"}   # withheld; outside
+    assert listed == {r["source_key"] for r in res.records if not EPA.unpermitted(r)} | {"PAG990009", "GUG990008"}
+    assert {k for k, (cls, _w) in got.items() if cls == FP.UNPERMITTED} == {
+        r["source_key"] for r in res.records if EPA.unpermitted(r)} == {"KS0990017"}
     assert got["KS0990017"] == ("unpermitted", "permits whose type is not an NPDES permit: Unpermitted Facility")
     assert got["SD0990016"][0] == "state" and got["PAD990203"] == ("out", FP.CONSTRUCTION)
     assert c.meter.requests == 7            # the tail, the two code members twice, the components, the permit file
@@ -990,12 +1066,13 @@ def test_run_source_saves_then_finds_the_archive_unchanged(tmp_path):
     host = Host(archive())
     e = base.run_source(EPA, ctx(host), tmp_path / "operations")
     assert e["failure"] is None and e["last_run"]["outcome"] == "accepted" and e["saved"] is True
-    assert e["last_good"]["count"] == 11 and e["last_good"]["stated_count"] == 18
+    assert e["last_good"]["count"] == 12 and e["last_good"]["stated_count"] == 18
     line = base.log_line(e)
     assert "us-epa-icis-cafo: accepted" in line and "Example" not in line
-    assert "permits whose type is not an NPDES permit: Unpermitted Facility 1" in line
+    assert "operations without a federal discharge permit (EPA's unpermitted facility records) 1" in line
+    assert "Unpermitted Facility" not in line
     doc = json.loads((tmp_path / "operations" / "us-epa-icis-cafo.json").read_text())
-    assert doc["count"] == 11
+    assert doc["count"] == 12
     again = base.run_source(EPA, base.Context(source_id=EPA.SOURCE_ID, read_at="2026-12-29T07:41:00Z",
                                               meter=base.Meter(), get=host, sleep=lambda s: None),
                             tmp_path / "operations")

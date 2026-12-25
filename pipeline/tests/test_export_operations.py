@@ -16,8 +16,8 @@ import pytest
 
 from build.removal_inputs import ACTIVE
 from export import operations as OPS
-from export.operation_counts import (CONTRACT_FAILURE, INDEX_KEYS, STATE_KEYS, check_operations_shape,
-                                     operation_counts)
+from export.operation_counts import (CONTRACT_FAILURE, COUNT_KEYS, INDEX_KEYS, STATE_KEYS,
+                                     check_operations_shape, operation_counts)
 from export.removals import RemovalList
 from operations import base, ca_ciwqs_cafo as CA, ia_dnr_afo as IA, mt_deq_cafo as MT
 from operations.schema import operation
@@ -155,8 +155,7 @@ def test_only_live_states_are_written_and_the_two_shapes_are_exact(tmp_path):
                 == given[o["operation_id"]]
             assert list(o)[-3:] == ["drawn", "detail_cell", "releases"] and o["releases"] == []
         assert payload["count"] == index[st]["count_listed"] == len(given)
-        assert {k: index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")} \
-            == operation_counts(payload)
+        assert {k: index[st][k] for k in COUNT_KEYS} == operation_counts(payload)
     check_operations_shape("operations/index.json", index)
 
 
@@ -555,7 +554,9 @@ def test_the_removal_gate_end_to_end(tmp_path):
     for st in ("IA", "CA", "MT"):
         payload = read(out, f"{st.lower()}.json")
         counts = {k: index[st][k] for k in ("count_drawn", "count_listed", "count_not_in_force")}
-        assert counts == operation_counts(payload) == cover[st]["farm_operations"]["counts"]
+        assert counts == {k: v for k, v in operation_counts(payload).items() if k in counts} \
+            == cover[st]["farm_operations"]["counts"]
+        assert index[st]["count_epa_unpermitted"] == operation_counts(payload)["count_epa_unpermitted"] == 0
         for src in payload["sources"] + index[st]["sources"] + cover[st]["farm_operations"]["lists"]:
             assert list(_numbers(src)) == []
     assert index["IA"]["count_drawn"] == sum(o["drawn"] for o in ia["operations"])
@@ -938,7 +939,7 @@ def dated_payloads(value):
     sources = [{"source_id": "ia-dnr-afo", "data_date": value}]
     return (("operations/ia.json", {"state": "IA", "count": 0, "operations": [], "sources": sources}),
             ("operations/index.json", {"IA": {"count_drawn": 0, "count_listed": 0, "count_not_in_force": 0,
-                                              "sources": sources}}))
+                                              "count_epa_unpermitted": 0, "sources": sources}}))
 
 
 @pytest.mark.parametrize("value", ["2017", "2017-06", "2017-06-30", None])
@@ -1517,7 +1518,9 @@ def test_the_lowest_saved_read_versions_that_may_be_exported():
     # EPA's reader of version 4 read the CAFO component alone: a smaller set, every record of it still an NPDES
     # permit's where a state shows EPA's file (its coverages under a state-issued master general permit are New
     # York's, whose page shows the state's own list), so a saved read of version 3 or 4 may still be exported
-    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 5
+    # Version 5 read the farm permit set and version 6 its unpermitted facility records too, each marked (its link id),
+    # so a saved read of version 3, 4 or 5 holds none of them and may still be exported
+    assert MO.VERSION >= OPS.MIN_SAVED_VERSION["mo-dnr-afo"] and EPA.VERSION == 6
     # Idaho's feedlot reader of version 1 kept the layer's address column as each feedlot's address
     assert FL.VERSION == OPS.MIN_SAVED_VERSION[FL.SOURCE_ID] == 2
     from operations import id_isda_dairies as DL, ut_ugrc_updes_cafo as UT
@@ -1741,7 +1744,7 @@ def test_epas_own_records_are_never_given_a_point_from_the_points_file(tmp_path)
             r.pop("point_outside_box", None)
     state = tmp_path / "state"
     write_state(state, {EPA_ID: ("US", recs, None), "ia-dnr-afo": fixture_records()["ia-dnr-afo"]})
-    points_file(state, points={r["link_ids"]["npdes_permit"]: [38.5, -98.5] for r in recs})
+    points_file(state, points={n: [38.5, -98.5] for r in recs for n in OPS._permit_numbers(r)})
     reg = {**EPA_REGISTRY, EPA_ID: {**EPA_REGISTRY[EPA_ID], "points_from_epa": True}}
     out = tmp_path / "out"
     result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": EPA_LIVE}}, registry=reg,
@@ -1806,7 +1809,7 @@ def test_wisconsins_list_takes_epas_point_and_epas_own_wisconsin_record_is_not_e
     current, expired = wi["0099101"], wi["0099103"]
     assert (current["norm"]["status"], expired["norm"]["status"]) == ("in_force", "not_in_force")
     assert all(r["lat"] is None and r["point_basis"] == "none" for r in wi.values())
-    epa = copy.deepcopy([r for r in epa_records() if r["state"] == "KS"][0])
+    epa = copy.deepcopy([r for r in epa_records() if r["source_key"] == "KSG990001"][0])
     epa.update(operation_id=f"{EPA_ID}:WI0099101", source_key="WI0099101", state="WI", lat=44.5, lon=-89.5,
                permits=[{**epa["permits"][0], "number": "WI0099101"}],
                link_ids={"npdes_permit": "WI0099101", "frs_id": "110099999101"})
@@ -2286,7 +2289,8 @@ def test_the_counts_are_the_sum_of_what_is_kept(tmp_path):
     # EPA's permit in force with a point is drawn; the list's records have no point; the list gives no status
     assert index["count_drawn"] == sum(o["drawn"] for o in ops) == 1
     assert index["count_not_in_force"] == sum(o["norm"]["status"] == "not_in_force" for o in ops) == 1
-    assert result["counts"]["GA"] == {"count_drawn": 1, "count_listed": 6, "count_not_in_force": 1}
+    assert result["counts"]["GA"] == {"count_drawn": 1, "count_listed": 6, "count_not_in_force": 1,
+                                      "count_epa_unpermitted": 0}
 
 
 def test_a_record_with_no_federal_permit_number_is_kept(tmp_path):
@@ -2335,7 +2339,8 @@ def test_a_request_removing_epas_record_never_brings_the_lists_record_into_view(
 
 def test_the_beside_words_are_fixed():
     assert OPS.BESIDE_CASES == ("listed in EPA's file too", "not in EPA's file", "no federal permit number",
-                                "EPA's file not read")
+                                "EPA's file not read", "number of an unpermitted facility record in EPA's file")
+    assert OPS.BESIDE_UNPERMITTED == OPS.BESIDE_CASES[4]
     assert OPS.BESIDE_DROPPED == OPS.BESIDE_CASES[0]
     assert OPS.beside_epa({"beside_epa": True}) and not OPS.beside_epa({"beside_epa": "true"})
     assert not OPS.beside_epa({})
@@ -2357,3 +2362,144 @@ def test_a_request_removing_the_lists_ids_never_shows_its_record_twice(tmp_path,
                    for o in payload["operations"])
     assert result["beside_epa"] == {"GA": {"listed in EPA's file too": 2, "not in EPA's file": 2,
                                            "no federal permit number": 2}}
+
+
+# ------------------------------------------------------------------ EPA's unpermitted facility records
+
+def epa_with_unpermitted(**facility):
+    """EPA's fixture records with the fixtures' unpermitted facility record (KS0990017) given a facility row: in Kansas,
+    with EPA's point unless `facility` changes it."""
+    import test_operations_epa as E
+    c, p, f = E.fixture_rows()
+    return list(E.build(f=f + [{**E.UFT_FACILITY, **facility}])[0].values())
+
+
+def uft_run(tmp_path, records=None, rows=None, live=("KS", "CO"), registry=EPA_REGISTRY, requests=None, extra=None):
+    state = tmp_path / "state"
+    write_state(state, {EPA_ID: ("US", epa_with_unpermitted() if records is None else records, None), **(extra or {})})
+    policy = RemovalList(requests) if requests is not None else None
+    if policy is not None:
+        for p in sorted(state.iterdir()):
+            policy.register(json.loads(p.read_text()))
+    token = ACTIVE.set(policy)
+    out = tmp_path / "out"
+    try:
+        result = OPS.export(out, state_dir=state, rules={"operations": {"live_states": list(live)}}, registry=registry,
+                            now=NOW, operation_rows=rows or {"KS": {"state": "KS", "sources": [EPA_ID]},
+                                                             "CO": {"state": "CO", "sources": [EPA_ID]}})
+    finally:
+        ACTIVE.reset(token)
+    return result, out
+
+
+def test_epas_unpermitted_facility_record_is_drawn_like_a_listing_with_no_status_and_counted(tmp_path):
+    """It holds no permit, so "in force" does not apply: with a point inside its state's box on a mapped source it is
+    drawn, like a listing whose list gives it no status; never counted as not in force; counted per state."""
+    result, out = uft_run(tmp_path)
+    ks, idx = ops_of(out, "ks"), read(out, "index.json")
+    r = ks["KS0990017"]
+    assert r["norm"]["status"] == "not_stated" and r["permits"] == [] and r["drawn"] is True
+    assert r["link_ids"]["unpermitted_facility"] == "KS0990017" and "npdes_permit" not in r["link_ids"]
+    assert r["detail_cell"] == OPS.cell(38.3, -98.2)
+    assert (idx["KS"]["count_drawn"], idx["KS"]["count_listed"], idx["KS"]["count_not_in_force"],
+            idx["KS"]["count_epa_unpermitted"]) == (2, 2, 0, 1)
+    assert idx["CO"]["count_epa_unpermitted"] == 0
+    assert idx["KS"]["box"] == [-98.54321, 38.12345, -98.2, 38.3]
+    assert result["counts"]["KS"]["count_epa_unpermitted"] == 1
+    line = OPS.summary(result)
+    assert "KS 2 drawn of 2 (1 EPA unpermitted facility records)" in line and "CO 0 drawn of 1;" in line
+    assert "Example" not in line and "KS0990017" not in line
+    for name in ("ks.json", "co.json", "index.json"):
+        OPS.check_operations_shape(f"operations/{name}", read(out, name))
+
+
+@pytest.mark.parametrize("facility,why", [({"GEOCODE_LATITUDE": "", "GEOCODE_LONGITUDE": ""}, "no point"),
+                                          ({"GEOCODE_LATITUDE": "45.0", "GEOCODE_LONGITUDE": "-98.2"}, "outside")])
+def test_epas_unpermitted_facility_record_with_no_point_or_outside_the_box_is_listed_not_drawn(tmp_path, facility, why):
+    result, out = uft_run(tmp_path, records=epa_with_unpermitted(**facility))
+    r = ops_of(out, "ks")["KS0990017"]
+    assert r["drawn"] is False and read(out, "index.json")["KS"]["count_epa_unpermitted"] == 1
+    assert (r["lat"] is None) is (why == "no point") and (r.get("point_outside_box") is True) is (why == "outside")
+
+
+def test_epas_unpermitted_facility_record_on_a_stale_or_unmapped_source_is_not_drawn(tmp_path):
+    reg = {**EPA_REGISTRY, EPA_ID: {**EPA_REGISTRY[EPA_ID], "data_date": "2015-12-03"}}
+    result, out = uft_run(tmp_path, registry=reg)
+    assert ops_of(out, "ks")["KS0990017"]["drawn"] is False
+    idx = read(out, "index.json")["KS"]
+    assert idx["count_drawn"] == 0 and idx["count_epa_unpermitted"] == 1
+
+
+def test_is_drawn_reads_the_readers_mark_of_an_unpermitted_facility_record():
+    from export.operation_counts import epa_unpermitted, is_drawn
+    rec = {"source_id": EPA_ID, "lat": 38.3, "lon": -98.2, "norm": {"status": "not_stated"},
+           "link_ids": {"unpermitted_facility": "KS0990017"}}
+    assert epa_unpermitted(rec) and is_drawn(rec) is True
+    assert is_drawn(rec, {EPA_ID}) is False                                         # not mapped
+    assert is_drawn({**rec, "point_outside_box": True}) is False
+    assert is_drawn({**rec, "lat": None}) is False
+    # an EPA record with no status and no mark (a permit of blank status), and another source's record with the id name
+    assert is_drawn({**rec, "link_ids": {"npdes_permit": "KS0990017"}}) is False
+    assert is_drawn({**rec, "source_id": "ia-dnr-afo"}) is False
+    assert is_drawn({**rec, "link_ids": {"unpermitted_facility": "not a key"}}) is False
+    # a record marked and given a status by any means is judged by that status
+    assert is_drawn({**rec, "norm": {"status": "not_in_force"}}) is False
+    assert OPS.UNPERMITTED_LINK == __import__("operations.us_epa_icis_cafo", fromlist=["x"]).UNPERMITTED_ID
+
+
+def test_the_index_counts_epas_unpermitted_facility_records_and_the_shape_requires_the_count(tmp_path):
+    from export.operation_counts import check_operation_counts
+    result, out = uft_run(tmp_path)
+    index, ks = read(out, "index.json"), read(out, "ks.json")
+    assert set(index["KS"]) == INDEX_KEYS | {"box", "detail_version"} and "count_epa_unpermitted" in INDEX_KEYS
+    assert operation_counts(ks)["count_epa_unpermitted"] == 1
+    bad = {"KS": {k: v for k, v in index["KS"].items() if k != "count_epa_unpermitted"}}
+    with pytest.raises(ValueError, match="outside the published shape"):
+        check_operations_shape("operations/index.json", bad)
+    wrong = {"KS": {**index["KS"], "count_epa_unpermitted": 0}}
+    with pytest.raises(ValueError, match="index counts"):
+        check_operation_counts({"KS": ks}, wrong)
+
+
+def test_a_request_that_removes_the_records_ids_takes_it_off_the_map_and_out_of_the_count(tmp_path):
+    """The mark is the record's link id: a request that removes link_ids from it leaves a record with no status and
+    no mark, which is listed and not drawn (nothing then reads it as a permit's record on the map)."""
+    requests = [{"id": "ks-1", "added": "2026-12-25", "kind": "field", "match": "link_ids",
+                 "scope": {"operation_id": f"{EPA_ID}:KS0990017"}}]
+    result, out = uft_run(tmp_path, requests=requests)
+    r = ops_of(out, "ks")["KS0990017"]
+    assert "link_ids" not in r or r["link_ids"] in ({}, None)
+    assert r["drawn"] is False and read(out, "index.json")["KS"]["count_epa_unpermitted"] == 0
+
+
+def test_a_list_beside_epas_file_keeps_its_record_of_an_unpermitted_facility_records_number(tmp_path):
+    """The beside rule compares federal permit numbers (npdes_permit) alone: EPA's unpermitted facility record holds
+    its number under its own link id, so a state list's record that carries that number is kept, counted under its
+    own word, and EPA's record is shown beside it."""
+    uft = epa_with_unpermitted(STATE_CODE="GA", GEOCODE_LATITUDE="33.05", GEOCODE_LONGITUDE="-83.25")
+    ga_uft = next(r for r in uft if r["source_key"] == "KS0990017")
+    assert ga_uft["state"] == "GA"
+    sources = ga_sources()
+    sources[EPA_ID] = ("US", [r for r in sources[EPA_ID][1] if r["source_key"] != "KS0990017"] + [ga_uft], None)
+    sources[GA_ID] = ("GA", sources[GA_ID][1] + [ga_listed("KS0990017")], None)
+    result, out = ga_export(tmp_path, sources=sources)
+    ids = {o["operation_id"] for o in read(out, "ga.json")["operations"]}
+    assert {f"{EPA_ID}:KS0990017", f"{GA_ID}:KS0990017"} <= ids
+    assert f"{GA_ID}:GAG939901" not in ids                      # a permit number EPA's file lists: dropped as before
+    assert result["beside_epa"]["GA"] == {"listed in EPA's file too": 2, "not in EPA's file": 2,
+                                          "no federal permit number": 2,
+                                          "number of an unpermitted facility record in EPA's file": 1}
+    idx = read(out, "index.json")["GA"]
+    assert idx["count_epa_unpermitted"] == 1 and idx["count_listed"] == 8
+    # Kansas lost the record to Georgia (its facility's state): nothing of it is left in Kansas' file
+    assert read(out, "index.json")["KS"]["count_epa_unpermitted"] == 0
+
+
+def test_beside_epa_records_counts_an_unpermitted_facility_records_number_and_keeps_the_record():
+    tally = {}
+    rec = ga_listed("GAG939970")
+    kept = OPS.beside_epa_records([rec], {"GAG939901"}, tally, frozenset({"GAG939970"}))
+    assert kept == [rec] and tally == {OPS.BESIDE_UNPERMITTED: 1}
+    tally = {}
+    assert OPS.beside_epa_records([rec], {"GAG939970"}, tally, frozenset({"GAG939970"})) == []
+    assert tally == {OPS.BESIDE_DROPPED: 1}

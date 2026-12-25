@@ -12,7 +12,9 @@ Source (registry us-epa-icis-cafo; public, no sign-in, no key; U.S. government d
 The farm permit set (operations.farm_permits, shared with every reader of the file, so that this list and the records
 read from EPA's other members cover the same permits): the permits with the CAFO component, the coverages under a
 general permit for feeding operations, and the permits with a livestock industry code that its rules keep; of these,
-the NPDES permits are the operations (the rules, their order and their counts are in that module's docstring).
+the NPDES permits are the operations (the rules, their order and their counts are in that module's docstring), and so
+are EPA's records of the set's farms without a permit (farm_permits.UNPERMITTED: PERMIT_TYPE_CODE UFT, "Unpermitted
+Facility"), each marked as such (below: "EPA's records of operations without a federal discharge permit").
 
 A run reads five members of the archive by HTTP range requests, never the whole archive:
   1. the archive's last TAIL_BYTES (a suffix range): the size, Last-Modified and ETag from the answer's headers, and the
@@ -83,19 +85,18 @@ Record (operations/schema.py), one per permit number
               permit version"), in EPA's own words by STATUS: Effective (EFF) and Administratively Continued (ADC) in
               force; Expired (EXP), Not Needed (NON), Pending (PND), Retired (RET) and Terminated (TRM) not in force.
               A blank code gives no status: it has no words and is not stated, whatever the permit's type; never
-              counted as not in force (240 records on 2026-12-22, unpermitted facility records among them, which
-              are left out by their type, below). Any other code stops the read, on any version. Earlier versions
-              never decide the status or the type.
+              counted as not in force (240 records on 2026-12-22, unpermitted facility records among them, below).
+              Any other code stops the read, on any version. Earlier versions never decide the status or the type.
   permits     one line: the permit number, its kind in EPA's words for the current version's PERMIT_TYPE_CODE (TYPE),
               and its status in words. Master general permits (NGP "NPDES Master General Permit", SNN "State Issued
               Master General Permit (Non-NPDES)") are permits that others are covered under, never an operation: left
-              out, counted. Only an NPDES permit type is read as an operation (FEDERAL: NPD "NPDES Individual
-              Permit", GPC "General Permit Covered Facility"); a row of any other type of TYPE (SIN "Individual State
-              Issued Permit (Non-NPDES)", IIU "Individual IU Permit (Non-NPDES)", APR "Associated Permit Record",
-              UFT "Unpermitted Facility") is left out, counted by EPA's words for its type, and so is a coverage
-              under an SNN master, which is coverage under state law (farm_permits.permit_class; New York's 673
-              coverages under its "ECL CAFO" permit on the archive of Dec. 20, 2026). A code outside TYPE stops the
-              read.
+              out, counted. An NPDES permit type is read as an operation with its permit line (FEDERAL: NPD "NPDES
+              Individual Permit", GPC "General Permit Covered Facility"), and so is an unpermitted facility record
+              (UFT), with none (below); a row of any other type of TYPE (SIN "Individual State Issued Permit
+              (Non-NPDES)", IIU "Individual IU Permit (Non-NPDES)", APR "Associated Permit Record") is left out,
+              counted by EPA's words for its type, and so is a coverage under an SNN master, which is coverage under
+              state law (farm_permits.permit_class; New York's 673 coverages under its "ECL CAFO" permit on the
+              archive of Dec. 20, 2026). A code outside TYPE stops the read.
   dates       the current version's dates under EPA's element names in words (DATES), written YYYY-MM-DD from the
               file's MM/DD/YYYY; a date in another form is kept as written and counted.
   receiving water  the current version's STATE_WATER_BODY_NAME ("The state's name for the water body into which the
@@ -107,6 +108,29 @@ Record (operations/schema.py), one per permit number
   link_ids    npdes_permit (the permit number), frs_id (FACILITY_UIN, the Facility Registry Service's number),
               master_general_permit (MASTER_EXTERNAL_PERMIT_NMBR, "the Master General Permit for a General Permit
               Covered Facility"), county_code (COUNTY_CODE), where each is given.
+
+EPA's records of operations without a federal discharge permit (UNPERMITTED_ID)
+  A number of the farm permit set whose current version's PERMIT_TYPE_CODE is UFT ("Unpermitted Facility": the
+  dictionary's word for a facility the file records without a permit; farm_permits.UNPERMITTED) is EPA's record of a
+  feeding operation that holds no federal discharge permit. It is a record like any other of the file (name, address,
+  town, county code, point, frs_id, by the same cells and rules), with these differences:
+    permits      none: it holds no permit, so no permit line.
+    type_as_written  EPA's words for its type, "Unpermitted Facility" (TYPE["UFT"]): where the record contract keeps
+                 a type when there is no permit line to hold the kind.
+    status       not stated (no words; norm.status not_stated), never counted as not in force. Every one on the archive
+                 of Dec. 20, 2026 has a blank PERMIT_STATUS_CODE (849 of 849); a UFT row with a status code is left
+                 out, counted (UNPERMITTED_WITH_STATUS), since a permit's status has no meaning the dictionary gives for
+                 a record that holds no permit.
+    link_ids     the number under UNPERMITTED_ID ("unpermitted_facility"), never under npdes_permit: it is not a permit
+                 number, and the export ties farm waste records and clears a list shown beside EPA's file by
+                 npdes_permit (permit_numbers). frs_id and county_code as for any record.
+  The mark: link_ids[UNPERMITTED_ID] is how the export and the site tell such a record from a permit's record
+  (unpermitted(rec)) without reading a text field: link_ids is the contract's map of ids under the pipeline's own fixed
+  names, so the key is ours and the value is the record's own key; every other field the contract holds is the
+  source's text (type_as_written, status_as_written) or a closed list whose values mean something else (norm,
+  point_basis, key_basis). The reader's notes count them (UNPERMITTED_NOTE); they are among the operations the count
+  check accounts for. On the archive of Dec. 20, 2026: 849 in 36 states, 671 with a point (10 of them outside their
+  state's box).
 
 Points for other lists (operations.base POINTS)
   A state list that gives no point of its own but carries federal permit numbers, and whose source file says
@@ -155,9 +179,10 @@ from operations.schema import STATE_BOX, as_written, operation, po_box
 
 SOURCE_ID = "us-epa-icis-cafo"
 STATE = "US"                 # national: each record carries its own state (JURISDICTIONS)
-VERSION = 5                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
+VERSION = 6                  # 3: only NPDES permit types are read as operations (FEDERAL); 4: an address that ends
                              # with the record's own town, state and ZIP keeps its street part (street_part); 5: the
-                             # farm permit set (operations.farm_permits), no longer the CAFO component alone
+                             # farm permit set (operations.farm_permits), no longer the CAFO component alone; 6: EPA's
+                             # unpermitted facility records of the set, marked (UNPERMITTED_ID), with no permit line
 ZIP_URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 DICTIONARY = "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 TAIL_BYTES = 262_144         # the archive's directory sits in its last bytes (about 2 KB on 2026-12-22)
@@ -186,8 +211,9 @@ STATUS = {"EFF": ("Effective", "in_force"), "ADC": ("Administratively Continued"
 # (coverage under a general permit) are federal; every other type is not an NPDES permit: "(Non-NPDES)" in its own
 # words (SIN, IIU), no permit (UFT "Unpermitted Facility") or a record associated with a permit and not itself one
 # (APR "Associated Permit Record"); and a coverage under a "State Issued Master General Permit (Non-NPDES)" (SNN) is
-# coverage under state law. The site says of every record of this file that it holds a federal discharge permit, so a
-# row of another type, or such a coverage, is left out, counted by its words (farm_permits.permit_class).
+# coverage under state law. The site says of a record of this file that it holds a federal discharge permit unless it
+# carries the mark of an unpermitted facility record (UNPERMITTED_ID), so a row of another type, or such a coverage, is
+# left out, counted by its words (farm_permits.permit_class); an unpermitted facility record (UFT) is kept, marked.
 TYPE, MASTER, FEDERAL, NOT_FEDERAL = (farm_permits.TYPE, farm_permits.MASTER_TYPES, farm_permits.FEDERAL,
                                       farm_permits.NOT_FEDERAL)
 # the current version's dates, under EPA's element names in words
@@ -218,6 +244,11 @@ ADDRESS_MAIL_ONLY = "addresses that receive mail only, left out with their town"
 BY_CODE = "operations by a livestock industry code (no CAFO component)"
 BY_MASTER = "operations by a general permit for feeding operations (no CAFO component)"
 TOWN_LEFT_OUT = "addresses that ended with the record's own town, state and ZIP code, kept to the street part"
+# EPA's records of operations without a federal discharge permit (the module docstring): the link id that marks them,
+# the reader's note that counts them, and the words a UFT row with a status code is left out under
+UNPERMITTED_ID = "unpermitted_facility"
+UNPERMITTED_NOTE = "operations without a federal discharge permit (EPA's unpermitted facility records)"
+UNPERMITTED_WITH_STATUS = "unpermitted facility records with a permit status code"
 
 
 # ------------------------------------------------------------------ the archive by ranges
@@ -621,13 +652,15 @@ def facility_point(f: dict) -> tuple[tuple[float, float] | None, bool]:
 
 
 def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_updated: str | None,
-           counts: dict) -> dict:
-    words, status = STATUS[p["PERMIT_STATUS_CODE"]]
+           counts: dict, unpermitted: bool = False) -> dict:
+    """The record of a permit (an NPDES permit type), or with unpermitted True of EPA's unpermitted facility record (the
+    module docstring: no permit line, EPA's type words as its type, no status, the number under UNPERMITTED_ID)."""
+    words, status = (None, "not_stated") if unpermitted else STATUS[p["PERMIT_STATUS_CODE"]]
     kind = TYPE[p["PERMIT_TYPE_CODE"]]
     name = (as_written(f["FACILITY_NAME"]) if f else None) or as_written(p["PERMIT_NAME"])
     address = town = None
     lat = lon = None
-    links = {"npdes_permit": key}
+    links = {UNPERMITTED_ID: key} if unpermitted else {"npdes_permit": key}
     if f:
         address, town = place(f["LOCATION_ADDRESS"]), place(f["CITY"])
         street = street_part(address, town, state, f.get(FACILITY_ZIP))
@@ -670,7 +703,9 @@ def record(key: str, state: str, p: dict, f: dict | None, read_at: str, source_u
         town_as_written=town, county_as_written=None,
         lat=lat, lon=lon, point_basis="epa_facility" if has_point else "none",
         point_outside_box=True if outside else None,
-        permits=[{k: v for k, v in {"number": key, "kind_as_written": kind, "status_as_written": words}.items() if v}],
+        permits=[] if unpermitted else [
+            {k: v for k, v in {"number": key, "kind_as_written": kind, "status_as_written": words}.items() if v}],
+        type_as_written=kind if unpermitted else None,
         status_as_written=words, dates_as_written=dates,
         receiving_water_as_written=p["STATE_WATER_BODY_NAME"], record_url=None, link_ids=links,
         source_updated=source_updated, read_at=read_at,
@@ -735,7 +770,11 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
         if f is not None and len({_folded(x.get(FACILITY_ZIP) or "") for x in fs}) != 1:
             f[FACILITY_ZIP] = None              # the rows give different ZIP codes: none to compare an address with
         cls, words = farm_permits.permit_class(p, sel.master_type(p["MASTER_EXTERNAL_PERMIT_NMBR"]))
-        if cls != farm_permits.NPDES:
+        unpermitted = cls == farm_permits.UNPERMITTED
+        if unpermitted and p["PERMIT_STATUS_CODE"].strip():
+            drop(UNPERMITTED_WITH_STATUS)
+            continue
+        if cls != farm_permits.NPDES and not unpermitted:
             drop(words)            # EPA's fixed words for the type (TYPE), never a raw cell
             continue
         st = (f["STATE_CODE"].strip() if f else "") or k[:2]
@@ -751,7 +790,9 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
         (p,), n_p = blank_contact_cells([p], PERMIT_TEXT)
         fb, n_f = blank_contact_cells([f], FACILITY_TEXT) if f else ([None], 0)
         counts[CONTACT_NOTE] = counts.get(CONTACT_NOTE, 0) + n_p + n_f
-        out.append(record(k, st, p, fb[0], read_at, source_updated, counts))
+        out.append(record(k, st, p, fb[0], read_at, source_updated, counts, unpermitted))
+        if unpermitted:
+            counts[UNPERMITTED_NOTE] = counts.get(UNPERMITTED_NOTE, 0) + 1
         if k not in sel.caf:
             why = BY_CODE if k in sel.coded and not sel.farm_master(p["MASTER_EXTERNAL_PERMIT_NMBR"].strip()) else BY_MASTER
             counts[why] = counts.get(why, 0) + 1
@@ -765,12 +806,17 @@ def build(components: list[dict], permits: list[dict], facilities: list[dict], r
 
 
 def by_state(records: list[dict]) -> dict:
-    """{state: {"permits", "in_force", "not_in_force", "not_stated", "with_point", "in_force_with_point"}}."""
+    """{state: {"permits", "in_force", "not_in_force", "not_stated", "with_point", "in_force_with_point",
+    "unpermitted", "unpermitted_with_point"}}: "permits" counts every record, the unpermitted facility records among
+    them (unpermitted)."""
     t = {}
     for r in records:
         s = t.setdefault(r["state"], {"permits": 0, "in_force": 0, "not_in_force": 0, "not_stated": 0,
-                                       "with_point": 0, "in_force_with_point": 0})
+                                       "with_point": 0, "in_force_with_point": 0, "unpermitted": 0,
+                                       "unpermitted_with_point": 0})
         s["permits"] += 1
+        s["unpermitted"] += unpermitted(r)
+        s["unpermitted_with_point"] += unpermitted(r) and r["lat"] is not None
         live = r["norm"]["status"] == "in_force"
         s[r["norm"]["status"]] += 1
         s["with_point"] += r["lat"] is not None
@@ -813,6 +859,15 @@ def asking_sources(sources_dir=None) -> list[str]:
         if isinstance(reg, dict) and reg.get("points_from_epa") is True:
             out.append(sid)
     return sorted(out)
+
+
+def unpermitted(rec) -> bool:
+    """True for EPA's record of an operation without a federal discharge permit: a record of this source whose link_ids
+    holds its number under UNPERMITTED_ID (the module docstring). The export's count and drawing rule and the site read
+    this mark; no text field decides it."""
+    links = rec.get("link_ids") if isinstance(rec, dict) else None
+    return (isinstance(links, dict) and rec.get("source_id") == SOURCE_ID
+            and isinstance(links.get(UNPERMITTED_ID), str) and bool(KEY.fullmatch(links[UNPERMITTED_ID])))
 
 
 def permit_numbers(rec) -> list[str]:

@@ -52,10 +52,11 @@ The rules, in order (each permit number decided once; counts measured on the arc
 
 Measured (archive of Dec. 20, 2026, the rules above): 12,994 numbers decided; 9,930 NPDES farm permits (the CAF
 component alone: 6,437), 849 farm records without a permit, 686 farm permits under state law (673 of them coverages
-under New York's state-issued "ECL CAFO" permit). The listings take the NPDES class alone (each record of EPA's file is
-said to hold a federal discharge permit); a reader of EPA's other members takes the classes it
-can word. The listing also withholds a number whose rows disagree and leaves out a permit outside the fifty states, the
-District of Columbia and Puerto Rico (us_epa_icis_cafo.build), which classify cannot see: a reader that ties its
+under New York's state-issued "ECL CAFO" permit). The listings take the NPDES class, each record said to hold a
+federal discharge permit, and the UNPERMITTED class, each record marked as EPA's record of an operation without one
+(us_epa_icis_cafo.UNPERMITTED_ID); a reader of EPA's other members takes the classes it can word. The listing also
+withholds a number whose rows disagree and leaves out a permit outside the fifty states, the District of Columbia and
+Puerto Rico (us_epa_icis_cafo.build), which classify cannot see: a reader that ties its
 records to the listing ties them by the listing's own records.
 
 How a reader uses it: read_codes (the two code members, twice each), read the components with keep_component (CAF
