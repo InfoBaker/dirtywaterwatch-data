@@ -12,6 +12,9 @@ name: Feeding operation lists
 # result, data/build/operations/<source>.json and index.json (each source's last good read, a held read and the
 # latest failure, with their times; pipeline/operations/base.py), is restored from and saved to R2 state/operations.tar.gz
 # only. Nothing else reads it yet.
+# The Kansas Register (ks-sos-register-kdhe-livestock) is read on the Mac's own runner by the private site repository's
+# job, never here: rules.ks.gov answers GitHub's runner with a CAPTCHA. The run skips it with one line and refuses a
+# dispatch that names it (pipeline/operations/base.py, READ_ON); the hourly refresh merges the read the Mac delivers.
 # A file at R2 state/PAUSE pauses it like the refresh: nothing is fetched or saved.
 # Its own concurrency group: it writes only its own R2 object (never state/build.tar.gz, never current/), so it never
 # waits on, blocks or cancels an hourly refresh or a state batch.
@@ -40,7 +43,9 @@ permissions:
 jobs:
   operations:
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # twenty-eight sources, about 130 requests and 280 MB, 180 MB of it EPA's file when it changes (2026-12-22)
+    # a weekly run: twenty-eight sources, about 130 requests and 280 MB, 180 MB of it EPA's file when it changes
+    # (2026-12-22); the Kansas Register's first read (about 3,400 requests) runs on the Mac's runner, not here
+    timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: '1'
     steps:

@@ -17,6 +17,8 @@ The counts:
   (the exporter names each of these sets of sources; the unmapped ones are listed but not drawn, such as a stale
   list), and whose point is not marked outside its state's box (point_outside_box: listed and in the download with
   the point as the source gives it, never drawn).
+- a source line's `count_outside_term`, only for a source whose records carry a term of ours (norm.term_basis: the
+  Kansas Register): its records marked outside_term (export/operations.py mark_term), drawn never; absent otherwise.
 """
 from __future__ import annotations
 
@@ -52,13 +54,15 @@ def is_drawn(operation, unmapped_sources=frozenset(), current_sources=frozenset(
     operations/schema.py) is never drawn: such a point is not where the operation is (a longitude that lost its minus
     sign, a placeholder such as latitude 90, longitude 180), and the map would place a square in another state or on
     another continent. The record stays listed and in the download, with its point as the source gives it and the
-    mark."""
+    mark. Nor is a record marked outside_term (export/operations.py mark_term: a permit term of ours, from the state's
+    rule, that does not run on the export's day): it stays listed with its last notice date."""
     status = (operation.get('norm') or {}).get('status')
     sid = operation.get('source_id')
     return ((status == 'in_force' or (status == 'not_stated' and (sid in current_sources or sid in no_status_sources
                                                                   or epa_unpermitted(operation))))
             and _coordinate(operation.get('lat')) and _coordinate(operation.get('lon'))
             and operation.get('point_outside_box') is not True
+            and operation.get('outside_term') is not True
             and sid not in unmapped_sources)
 
 
@@ -77,6 +81,27 @@ def operation_counts(payload, unmapped_sources=(), current_sources=(), no_status
     }
 
 
+def outside_term_count(operations, source_id):
+    """How many of a source's records are marked outside_term; None when none of its records carries a term of ours
+    (norm.term_basis), so its source line carries no such count."""
+    mine = [o for o in operations or [] if isinstance(o, dict) and o.get('source_id') == source_id]
+    if not any(isinstance(o.get('norm'), dict) and 'term_basis' in o['norm'] for o in mine):
+        return None
+    return sum(1 for o in mine if o.get('outside_term') is True)
+
+
+def _source_counts(sources, payload):
+    """Each source line's count_outside_term from the payload's records, in place (taken out where None)."""
+    operations = (payload or {}).get('operations') or []
+    for s in sources if isinstance(sources, list) else []:
+        if isinstance(s, dict):
+            k = outside_term_count(operations, s.get('source_id'))
+            if k is None:
+                s.pop('count_outside_term', None)
+            else:
+                s['count_outside_term'] = k
+
+
 def recount_operations(payloads, index=None, unmapped_sources=(), current_sources=(), no_status_sources=()):
     """Set every stated count from the remaining records, in place.
 
@@ -88,11 +113,19 @@ def recount_operations(payloads, index=None, unmapped_sources=(), current_source
     for state, payload in payloads.items():
         if isinstance(payload, dict):
             payload['count'] = len(payload.get('operations') or [])
+            _source_counts(payload.get('sources'), payload)
     if index is not None:
         for state, row in index.items():
             if isinstance(row, dict):
                 row.update(operation_counts(payloads.get(state), unmapped_sources, current_sources, no_status_sources))
+                _source_counts(row.get('sources'), payloads.get(state))
     return payloads, index
+
+
+def _source_counts_agree(sources, payload) -> bool:
+    operations = (payload or {}).get('operations') or []
+    return all(s.get('count_outside_term') == outside_term_count(operations, s.get('source_id'))
+               for s in (sources if isinstance(sources, list) else []) if isinstance(s, dict))
 
 
 def check_operation_counts(payloads, index=None, unmapped_sources=(), current_sources=(), no_status_sources=()):
@@ -102,6 +135,8 @@ def check_operation_counts(payloads, index=None, unmapped_sources=(), current_so
     for state, payload in payloads.items():
         if isinstance(payload, dict) and payload.get('count') != len(payload.get('operations') or []):
             raise ValueError(f'operations count for {state} does not match its records')
+        if isinstance(payload, dict) and not _source_counts_agree(payload.get('sources'), payload):
+            raise ValueError(f'operations source counts for {state} do not match the records')
         # a record's own drawn mark is the rule's, as the counts are
         for o in (payload or {}).get('operations') or []:
             if isinstance(o, dict) and 'drawn' in o \
@@ -112,6 +147,8 @@ def check_operation_counts(payloads, index=None, unmapped_sources=(), current_so
             expected = operation_counts(payloads.get(state), unmapped_sources, current_sources, no_status_sources)
             if not isinstance(row, dict) or any(row.get(k) != v for k, v in expected.items()):
                 raise ValueError(f'operations index counts for {state} do not match the records')
+            if not _source_counts_agree(row.get('sources'), payloads.get(state)):
+                raise ValueError(f'operations index source counts for {state} do not match the records')
         for state, payload in payloads.items():
             if state not in index and (payload or {}).get('operations'):
                 raise ValueError(f'operations index has no counts for {state}')
@@ -174,6 +211,8 @@ def _sources(value):
                 _refuse()
         # the list's own date, null or as its source states it: a year, a month or a day (data_date_end)
         if s.get('data_date') is not None and data_date_end(s['data_date']) is None:
+            _refuse()
+        if 'count_outside_term' in s and not _count(s['count_outside_term']):
             _refuse()
 
 

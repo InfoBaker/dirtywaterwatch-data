@@ -655,10 +655,47 @@ def test_the_refresh_restores_the_operations_read_only_after_its_build_state():
     assert "operations" not in (ROOT / "scripts" / "upload-current.sh").read_text()
 
 
-def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: bool):
+KS_KEY = "state/ks-sos-register-kdhe-livestock.tar.gz"
+
+
+def test_the_refresh_merges_the_kansas_read_after_the_operations_restore_read_only_and_never_fails():
+    steps = refresh_steps()
+    names = [s.get("name", "") for s in steps]
+    ro = next(i for i, n in enumerate(names) if n.startswith("Restore the feeding operations"))
+    mk = next(i for i, n in enumerate(names) if n.startswith("Merge the Kansas Register read"))
+    # after the restore that replaces data/build/operations whole, before the export
+    assert ro < mk < next(i for i, n in enumerate(names) if n.startswith("Refresh ("))
+    step = steps[mk]
+    script = step["run"]
+    assert step["if"] == steps[ro]["if"]
+    assert "continue-on-error" not in step
+    # never stops the refresh: no exit, and the merge's failure is a warning
+    assert "exit " not in script and "set -e" not in script
+    merge = next(line for line in script.splitlines() if "operations.base merge-delivered" in line)
+    follow = script.split(merge, 1)[1].lstrip().splitlines()[0]
+    assert follow.startswith('|| echo "::warning::')
+    fetch = next(line for line in script.splitlines() if "s.fetch(" in line)
+    assert f's.fetch("{KS_KEY}"' in fetch and "tries=1" in fetch and fetch.rstrip().endswith("|| rc=$?")
+    # read only: the key is fetched in this step alone and never put, saved or deleted anywhere in the workflow
+    text = (ROOT / ".github/workflows/refresh.yml").read_text()
+    for i, s in enumerate(steps):
+        if i != mk:
+            assert KS_KEY not in (s.get("run") or "") and "ks-sos-register" not in (s.get("run") or "")
+    commands = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+    for word in ("put", "save", "upload", "delete", "wrangler r2 object"):
+        assert word not in commands, word
+    assert set(step["env"]) == {"CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"}
+    assert "ks-sos-register" not in (ROOT / "scripts" / "upload-current.sh").read_text()
+    assert text.count(KS_KEY) == 4      # the header's note, the step's name, its fetch and its warning
+
+
+def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: bool, r2: dict | None = None):
     import shutil
     import test_state_workflows as TSW
     TSW.checkout(tmp_path)
+    for key, body in (r2 or {}).items():            # other objects in R2 (key: bytes)
+        (tmp_path / "r2" / key).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "r2" / key).write_bytes(body)
     shutil.copytree(ROOT / "pipeline" / "operations", tmp_path / "pipeline" / "operations",
                     ignore=shutil.ignore_patterns("__pycache__"))
     if copy_in_build_state:                     # the copy an earlier run left inside the build state
@@ -679,6 +716,20 @@ def _archive(tmp_path) -> bytes:
 def _restored_keys(tmp_path):
     doc = json.loads((tmp_path / "run" / "data" / "build" / "operations" / "ia-dnr-afo.json").read_text())
     return [o["source_key"] for o in doc["operations"]]
+
+
+def test_the_refreshs_kansas_merge_says_not_read_yet_or_warns_and_never_fails(tmp_path, monkeypatch):
+    # nothing delivered: "not read yet"; a cut archive: the warning, and the state keeps what it held
+    (tmp_path / "run").mkdir()
+    r = _refresh(tmp_path / "run", monkeypatch, _archive(tmp_path), copy_in_build_state=False)
+    assert not r["failed"], r["log"]
+    assert "ks-sos-register-kdhe-livestock: not read yet (no read delivered from the Mac's runner)" in r["log"]
+    (tmp_path / "cut" / "run").mkdir(parents=True)
+    r = _refresh(tmp_path / "cut" / "run", monkeypatch, _archive(tmp_path), copy_in_build_state=False,
+                 r2={KS_KEY: b"\x1f\x8b not a whole archive"})
+    assert not r["failed"], r["log"]
+    assert "the Kansas Register read the Mac delivered could not be merged; the state keeps what it held" in r["log"]
+    assert _restored_keys(tmp_path / "cut") == ["99961", "99962"]
 
 
 def test_the_refresh_restores_this_weeks_lists_over_the_build_states_copy(tmp_path, monkeypatch):
@@ -804,12 +855,12 @@ def test_only_the_lists_without_a_status_column_declare_a_flag_and_any_declarati
         assert row.get("data_date") is None or OPS.data_date(row, sid)[1] is not None
     # New York's, Indiana's and Illinois' layers and North Carolina's and Mississippi's lists have no status column,
     # Pennsylvania's report, Georgia's list of covered facilities, Idaho's feedlot layer and Utah's layer of permit
-    # sites neither, and no agency says its list holds current permits only; Washington's layer says it holds every
-    # active dairy (Idaho's dairy layer gives status letters: neither flag)
+    # sites neither, nor Kansas' notices of proposed permits, and no agency says its list holds current permits only;
+    # Washington's layer says it holds every active dairy (Idaho's dairy layer gives status letters: neither flag)
     assert current == {"wa-wsda-dairies"} and no_status == {"in-idem-cfo", "ny-dec-cafo", "nc-deq-afo", "il-iepa-afo",
                                                              "ms-mdeq-afo", "or-oda-cafo", "vt-aafm-lfo-mfo",
                                                              "pa-dep-cafo", "ga-epd-gag930000", "id-isda-feedlots",
-                                                             "ut-ugrc-updes-cafo"}
+                                                             "ut-ugrc-updes-cafo", "ks-sos-register-kdhe-livestock"}
 
 
 # ------------------------------------------------------------------ a list that gives no status
@@ -2081,6 +2132,9 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
                               "concentrated animal feeding operations.",
         "us-epa-frs-al-cafo": "The list is EPA's registry copy of the Alabama Department of Environmental Management's "
                               "feeding operation registrations, with the status EPA's copy records.",
+        "ks-sos-register-kdhe-livestock": "The list holds the state livestock permits the Kansas Department of Health "
+                                          "and Environment noticed in the Kansas Register since July 5, 2001, each "
+                                          "from its latest notice.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):

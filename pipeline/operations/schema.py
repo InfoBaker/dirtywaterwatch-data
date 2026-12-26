@@ -45,7 +45,12 @@ The record
   receiving_water_as_written, record_url (the agency's own page for the operation: an http or https address only),
                       link_ids ({name: id or [ids]}), source_updated (with its zone when the source gives a time),
                       read_at
-  norm                {"family", "status", "class_as_listed"}: for filtering only (FAMILIES, STATUSES)
+  norm                {"family", "status", "class_as_listed"}: for filtering only (FAMILIES, STATUSES); a list read
+                      with a permit term of ours from the state's rule (the Kansas Register) adds all four of
+                      NORM_TERM_KEYS: term_basis "notice" (term_from a notice's date YYYY-MM-DD, term_years 5 or 10,
+                      term_end term_from plus those years, add_years), "termination" (term_end null; term_from and
+                      term_years both a value or both null) or "none" (all three null). The export draws such a
+                      record only while its term runs (export/operations.py).
   key_basis           only for a source whose key is not a field of its own (none of the first readers)
 
 Owner and contact fields a list carries beside the operation's own (a contact person, a title, a mailing address, a
@@ -56,6 +61,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import date
 from urllib.parse import unquote_plus, urlsplit
 
 POINT_BASIS = ("site", "entrance", "feature", "address_match", "section", "epa_facility", "not_stated", "none")
@@ -145,6 +151,9 @@ PERMIT_KEYS = ("number", "type_as_written", "kind_as_written", "status_as_writte
 ANIMAL_KEYS = ("label", "kind", "count")
 ID_KEYS = ("label", "number", "kind_as_written", "status_as_written")
 NORM_KEYS = ("family", "status", "class_as_listed")
+NORM_TERM_KEYS = ("term_basis", "term_from", "term_years", "term_end")
+TERM_BASES = ("notice", "termination", "none")
+TERM_YEARS = (5, 10)
 
 # Contact text: a value that reads as an e-mail address or a telephone number in any of the forms below is never part
 # of a record (check_operation fails it; operations.base.blank_contact_cells blanks such a cell before a reader maps
@@ -484,8 +493,10 @@ def check_operation(rec) -> None:
     if not isinstance(rec["read_at"], str) or not READ_AT.fullmatch(rec["read_at"]):
         bad("read_at is not a UTC time")
     norm = rec["norm"]
-    if not isinstance(norm, dict) or set(norm) != set(NORM_KEYS):
+    if not isinstance(norm, dict) or set(norm) not in (set(NORM_KEYS), set(NORM_KEYS) | set(NORM_TERM_KEYS)):
         bad("norm is not {family, status, class_as_listed}")
+    if "term_basis" in norm and not term_ok(norm):
+        bad("norm's term is not in its form")
     if norm["family"] not in FAMILIES:
         bad("norm.family is not one of its values")
     if norm["status"] not in STATUSES:
@@ -505,6 +516,37 @@ def check_operation(rec) -> None:
             raise ContactText("a value reads as an e-mail address")
         if phone_in(s):
             raise ContactText("a value reads as a telephone number")
+
+
+def add_years(d: date, years: int) -> date:
+    """The same day `years` later; Feb. 29 becomes Feb. 28 in a year with no Feb. 29."""
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:
+        return d.replace(year=d.year + years, day=28)
+
+
+def _iso_day(v) -> date | None:
+    if not isinstance(v, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+        return None
+    try:
+        return date.fromisoformat(v)
+    except ValueError:
+        return None
+
+
+def term_ok(norm: dict) -> bool:
+    """norm's term keys in their form (module docstring, norm)."""
+    basis, start, years, end = (norm.get(k) for k in NORM_TERM_KEYS)
+    yr_ok = years is None or (isinstance(years, int) and not isinstance(years, bool) and years in TERM_YEARS)
+    if basis not in TERM_BASES or not yr_ok or (start is not None and _iso_day(start) is None):
+        return False
+    if basis == "notice":
+        return (start is not None and years is not None and _iso_day(end) is not None
+                and add_years(_iso_day(start), years) == _iso_day(end))
+    if basis == "termination":
+        return end is None and (start is None) == (years is None)
+    return start is None and years is None and end is None
 
 
 def family_of(families) -> str:
