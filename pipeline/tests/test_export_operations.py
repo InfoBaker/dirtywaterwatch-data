@@ -689,7 +689,8 @@ def test_the_refresh_merges_the_kansas_read_after_the_operations_restore_read_on
     assert text.count(KS_KEY) == 4      # the header's note, the step's name, its fetch and its warning
 
 
-def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: bool, r2: dict | None = None):
+def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: bool, r2: dict | None = None,
+             records: bytes | None = None):
     import shutil
     import test_state_workflows as TSW
     TSW.checkout(tmp_path)
@@ -703,6 +704,9 @@ def _refresh(tmp_path, monkeypatch, archive: bytes | None, copy_in_build_state: 
     if archive is not None:
         (tmp_path / "r2" / "state").mkdir(parents=True, exist_ok=True)
         (tmp_path / "r2" / "state" / "operations.tar.gz").write_bytes(archive)
+    if records is not None:
+        (tmp_path / "r2" / "state").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "r2" / "state" / "operation-records.tar.gz").write_bytes(records)
     return TSW.simulate("refresh.yml", tmp_path)
 
 
@@ -748,6 +752,47 @@ def test_a_missing_or_unreadable_archive_keeps_the_copy_and_never_fails_the_refr
     assert _restored_keys(tmp_path) == ["99961"]
     if archive is not None:
         assert "state/operations.tar.gz could not be read; the export uses the copy in the build state" in r["log"]
+
+
+def test_the_refresh_restores_the_record_readers_state_read_only_beside_the_lists():
+    steps = refresh_steps()
+    names = [s.get("name", "") for s in steps]
+    ro = next(i for i, n in enumerate(names) if n.startswith("Restore the feeding operations"))
+    rr = next(i for i, n in enumerate(names) if n.startswith("Restore the operation records"))
+    assert ro < rr < next(i for i, n in enumerate(names) if n.startswith("Refresh ("))
+    script = steps[rr]["run"]
+    assert 'fetch("state/operation-records.tar.gz", Path("operation-records.tar.gz"), tries=1,' in script
+    assert 'budget_s=s.optional_budget("marker")' in script
+    assert "-m operations.base restore --records ../operation-records.tar.gz" in script
+    assert "exit 1" not in script and steps[rr]["if"] == steps[ro]["if"]
+    text = (ROOT / ".github/workflows/refresh.yml").read_text()
+    assert "object put dirtywaterwatch-data/state/operation-records" not in text      # restored only, never saved
+    assert "operation-records" not in (ROOT / "scripts" / "upload-current.sh").read_text()
+
+
+def _records_archive(tmp_path) -> bytes:
+    from test_operations_base import syn_records
+    root = tmp_path / "recroot"
+    syn_records(root / "data" / "build" / "operation-records")
+    assert base.pack(tmp_path / "rec.tar.gz", root=root, records=True) == 0
+    return (tmp_path / "rec.tar.gz").read_bytes()
+
+
+@pytest.mark.parametrize("records", ["whole", None, "unreadable"])
+def test_the_refresh_restores_the_records_beside_the_lists_and_never_fails_without_them(tmp_path, monkeypatch,
+                                                                                     records):
+    archive = _archive(tmp_path)
+    given = {"whole": _records_archive(tmp_path), None: None, "unreadable": b"\x1f\x8b not a whole archive"}[records]
+    (tmp_path / "run").mkdir()
+    r = _refresh(tmp_path / "run", monkeypatch, archive, copy_in_build_state=False, records=given)
+    assert not r["failed"], r["log"]
+    assert _restored_keys(tmp_path) == ["99961", "99962"]                  # the lists, whatever the records
+    restored = tmp_path / "run" / "data" / "build" / "operation-records" / "us-epa-icis-farm-history.json"
+    assert restored.exists() == (records == "whole")
+    if records == "unreadable":
+        assert "state/operation-records.tar.gz could not be read; the export uses the copy in the build state" in r["log"]
+    if records is None:
+        assert "no operation records in R2 yet" in r["log"]
 
 
 def test_a_source_of_a_state_that_is_not_live_is_never_read(tmp_path, monkeypatch):

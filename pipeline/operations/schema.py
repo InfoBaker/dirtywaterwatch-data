@@ -6,7 +6,8 @@ kept; a record that fails stops the read (the last good read stays).
 
 The record
   operation_id        "<source_id>:<source_key>", the source's own key, never a row number
-  source_id, source_key, state (the list's state, two letters)
+  source_id, source_key, state (the list's state, two letters); source_key is not blank, has no blanks around it
+                      and holds no line break (blanks inside it are kept: "21661 - 31041")
   name_as_written, address_as_written, town_as_written, county_as_written
                       text exactly as the source wrote it: trailing blanks trimmed, nothing else changed; a blank
                       field (or the source's own blank marker, named by the reader) is null
@@ -420,6 +421,9 @@ def check_operation(rec) -> None:
         bad("source_id is not a source id")
     if not isinstance(key, str) or not key or key != key.strip():
         bad("source_key is blank or padded")
+    if "\n" in key or "\r" in key:
+        # an operation's identifier is one line wherever it is published (export/operation_records.py OPERATION_ID)
+        bad("source_key holds a line break")
     if rec["operation_id"] != f"{sid}:{key}":
         bad("operation_id is not source_id:source_key")
     if rec["state"] not in STATE_BOX:

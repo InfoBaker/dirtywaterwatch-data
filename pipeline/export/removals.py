@@ -34,6 +34,15 @@ a request scoped to the record reaches inside it, one scoped to the operation do
 literal text never read it (as an operation's `releases` is not its source text). A request or a removed operation
 that would change the link removes the whole link (both CSV cells) and leaves the record and its row. `changes()`
 tells, without changing anything, whether the requests would change an object as the last pass reads it.
+
+An inspection or enforcement record of a listed operation (export/operation_records.py) is identified by its
+record_id (<source_id>:<key>): a record request naming it removes the record wherever it stands. Its context is its
+own source and the operation it is tied to (its operation_id), so a request scoped to either reaches it, and a removed
+operation takes its records with it. A field or text request removes what it names from the record, as from any
+record; a number a field request removes is removed from the rest of that record only (its record_id owns it, never
+the operation it is tied to). `as_published()` gives, without changing anything, an object as the last pass would
+leave it (the export decides each tie by it). Payloads under operation-records/ must have their published shape
+(export/operation_records.py check_records_shape) or the export stops.
 """
 from __future__ import annotations
 
@@ -56,6 +65,8 @@ WITHDRAW = object()
 # A number equal to one a field request removed from the same record: its key goes; in a list its place stays, empty.
 ABSENT = object()
 OPERATION_ID = re.compile(r'[^\s:]+:\S+')
+# An operation record's identifier (export/operation_records.py): <source_id>:<key>.
+RECORD_ID = re.compile(r'[a-z]{2}-[a-z0-9-]+:[A-Za-z0-9][A-Za-z0-9._-]*')
 # A record's link to a listed operation (export/operation_links.py): the record's own field, removed whole.
 LINK = 'listed_operation'
 LINK_CELLS = ('listed_operation_id', 'listed_operation_number')
@@ -231,6 +242,12 @@ class RemovalList:
                 if inherited.get('operation_id'):
                     # A copy inside an operation's record is the operation's too.
                     ctx['operation_id'] = inherited['operation_id']
+            elif (isinstance(obj.get('record_id'), str) and RECORD_ID.fullmatch(obj['record_id'])
+                  and not inherited.get('event_id') and not inherited.get('operation_id')):
+                # An operation record: its own source, and the operation it is tied to.
+                ctx = {'record_id': obj['record_id'], 'source_id': obj['record_id'].split(':', 1)[0]}
+                if obj.get('operation_id'):
+                    ctx['operation_id'] = str(obj['operation_id'])
             elif obj.get('operation_id'):
                 ctx = {'operation_id': str(obj['operation_id'])}
                 sid = obj.get('source_id') or self.operations.get(ctx['operation_id'])
@@ -260,8 +277,9 @@ class RemovalList:
                 return ctx['operation_id'] == oid
             if 'event_id' in ctx:
                 return False
-        elif 'event_id' in e.get('scope', {}) and 'operation_id' in ctx and 'event_id' not in ctx:
-            # Likewise one event's request never reaches an operation's own record.
+        elif 'event_id' in e.get('scope', {}) and ('operation_id' in ctx or 'record_id' in ctx) \
+                and 'event_id' not in ctx:
+            # Likewise one event's request never reaches an operation's own record, or an operation record.
             return False
         return all(key not in ctx or ctx[key] == value for key, value in self.scopes[e['id']].items())
 
@@ -340,16 +358,21 @@ class RemovalList:
 
     def identities(self, ctx):
         """The records whose removed numbers a context may hold copies of: an event's (each one a derived row
-        lists), an operation's, or both for an event listed in an operation's record."""
+        lists), an operation's, or both for an event listed in an operation's record; an operation record's own
+        (its record_id: a record tied to an operation is a record of its own, never a copy of the operation's)."""
+        if ctx.get('record_id') and not ctx.get('event_id'):
+            return (f"record_id:{ctx['record_id']}",)
         return tuple([f'event_id:{i}' for i in self.events_of(ctx)]
                      + ([f"operation_id:{ctx['operation_id']}"] if ctx.get('operation_id') else []))
 
     @staticmethod
     def owner(ctx):
-        """The one record a field is removed from: an event's own record, else an operation's own. A row built
-        from several events owns nothing: its numbers are no event's."""
+        """The one record a field is removed from: an event's own record, an operation record's own, else an
+        operation's own. A row built from several events owns nothing: its numbers are no event's."""
         if ctx.get('event_id'):
             return (f"event_id:{ctx['event_id']}",)
+        if ctx.get('record_id'):
+            return (f"record_id:{ctx['record_id']}",)
         return (f"operation_id:{ctx['operation_id']}",) if ctx.get('operation_id') else ()
 
     def learn(self, e, value, ctx):
@@ -427,6 +450,15 @@ class RemovalList:
         import copy
         out = self._walk(copy.deepcopy(obj), {}, records=False)
         return out is DROP or out is WITHDRAW or out is ABSENT or out != obj
+
+    def as_published(self, obj):
+        """The object as the export's last pass would leave it, or None when the requests remove it whole. A probe, as
+        changes() is: a copy is walked; nothing is registered or learned, and no identifier is withdrawn."""
+        if not self.entries:
+            return obj
+        import copy
+        out = self._walk(copy.deepcopy(obj), {}, records=False)
+        return None if out is DROP or out is WITHDRAW or out is ABSENT else out
 
     def register(self, obj, *, records=True):
         """Learn identities and removed field values before any derived payload is written."""
@@ -609,6 +641,12 @@ class RemovalList:
             if eid in self.removed_ids:
                 if check:
                     hits.update(self.removed_by.get(eid, ()))
+                return DROP
+            rid = '' if eid or link or feature else str(obj.get('record_id') or '')
+            if rid and RECORD_ID.fullmatch(rid) and rid in self.removed_ids:
+                # An operation record a request names goes whole, wherever it stands.
+                if check:
+                    hits.update(self.removed_by.get(rid, ()))
                 return DROP
             for e in self.entries:
                 if e['kind'] == 'record' and self.scoped(e, ctx) and eid and 'operation_id' not in e.get('scope', {}):
@@ -1013,9 +1051,20 @@ class RemovalList:
         return count
 
     def check_operations_contract(self, root):
-        """Every payload under operations/ has a published shape this code can filter, or the export stops."""
+        """Every payload under operations/ and operation-records/ has a published shape this code can filter, or the
+        export stops."""
         from export.operation_counts import CONTRACT_FAILURE, check_operations_shape
+        from export.operation_records import FOLDER, check_records_shape
         root = Path(root)
+        for path in self._files(root / FOLDER):
+            relative = path.relative_to(root).as_posix()
+            try:
+                payload = json.loads(path.read_text(encoding='utf-8')) if path.suffix == '.json' else ...
+            except (ValueError, UnicodeError):
+                raise ValueError(CONTRACT_FAILURE) from None
+            if payload is ...:
+                raise ValueError(CONTRACT_FAILURE)
+            check_records_shape(relative, payload)
         for path in self._files(root / 'operations'):
             relative = path.relative_to(root).as_posix()
             try:

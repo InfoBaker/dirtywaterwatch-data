@@ -1,0 +1,41 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "md-mde-afo-inspections"
+name: "Maryland MDE animal feeding operation inspections (Maryland Open Data)"
+url: "https://opendata.maryland.gov/resource/jtnq-pm89.csv"
+homepage: "https://opendata.maryland.gov/d/jtnq-pm89"
+kind: "csv"
+level: "state"
+description: "The Maryland Department of the Environment publishes its animal feeding operation inspections as open data. Each row is one inspection with the site number, the inspection's type, date and reason, the site condition the inspector recorded, the recommended actions and a link to the inspection's report."
+# Read by pipeline/operations/md_mde_afo_inspections.py in the weekly operations run (operations/base.py RECORD_READERS),
+#   exported by pipeline/export/operation_records.py to out/operation-records/md.json, each record with the one listing
+#   whose own key is its site number. rowsUpdatedAt (api/views/jtnq-pm89.json) is the change probe; on a change, the
+#   count(*) and the whole data set as CSV, only the columns read (3 requests).
+# One record per inspection, keyed by the report id (the ID= of the row's report link); a row with no link is keyed by
+#   its site number, date and reason. The site condition, the recommended actions and the compliance assistance mark
+#   are as written; every site condition alike. The report link is kept as written for the download only: MDE opens
+#   it only from its own Open Data page, and the reader never opens it. The date is the day of the inspection date; the
+#   clock time the data set writes with it is not described and is not kept. The columns carry headings only.
+# Measured 2026-12-26 (3 requests, 263,703 bytes; rowsUpdatedAt 2026-12-25T09:14:54Z): 1,095 rows and records, 1,034
+#   with a report link and 61 keyed by their published fields; a site condition on 954.
+#   Against the Maryland list of Dec. 24, 2026: 1,080 tie (15 name a site number no listing carries); with MDE's
+#   enforcement actions, 470 of the list's 681 listings gain a record, the most on one listing 63.
+cadence: "weekly: the data set's description (1 request); its count and rows when MDE updates it (2 requests)"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+enabled: true
+role: "operation_records"
+event_types: []
+states: ["MD"]
+access: ["api", "csv"]
+access_detail: "Public Socrata data set on Maryland Open Data, no login; the whole file as CSV in one request."
+machine_readable: true
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-26"
+# The number a record shares with a listed operation (pipeline/export/operation_records.py): MDE's site number, against
+#   the Maryland list's own key (md-mde-afo), exactly one listing.
+operation_tie:
+  fields: [number]
+  list_key: source_key
+  sources: [md-mde-afo]
+  number_name: "MDE site number"
+  never: []

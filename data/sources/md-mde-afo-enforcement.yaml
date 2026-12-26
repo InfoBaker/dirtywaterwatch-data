@@ -1,0 +1,41 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "md-mde-afo-enforcement"
+name: "Maryland MDE animal feeding operation enforcement actions (Maryland Open Data)"
+url: "https://opendata.maryland.gov/resource/cjxm-kk5w.csv"
+homepage: "https://opendata.maryland.gov/d/cjxm-kk5w"
+kind: "csv"
+level: "state"
+description: "The Maryland Department of the Environment publishes its animal feeding operation enforcement actions as open data. Each row is one action with the site number, the action's type and number, the day it was issued and, where closed, the day its case closed."
+# Read by pipeline/operations/md_mde_afo_enforcement.py in the weekly operations run (operations/base.py RECORD_READERS),
+#   exported by pipeline/export/operation_records.py to out/operation-records/md.json, each record with the one listing
+#   whose own key is its site number. rowsUpdatedAt (api/views/cjxm-kk5w.json) is the change probe; on a change, the
+#   count(*) and the whole data set as CSV, only the columns read (3 requests).
+# One record per action, keyed by MDE's enforcement action number; a row with no number is keyed by its site number,
+#   issue date and type. "Site Complaint" is MDE's name for one of its enforcement instruments (numbered
+#   SC-O-<yy>-AF-<nnnn>): written as MDE writes it, a state action like the rest. The PENALTY AMOUNT column holds the
+#   words "Administrative Penalty" on every filled row and no number, and PENALTY TYPE "Animal Feeding Operations (AFO)"
+#   on one row; neither column is described, so both are kept as written and no amount is read or called assessed.
+#   MDE's complaints (data set 8shx-3frb) carry no site number and are not read.
+# Measured 2026-12-26 (3 requests, 37,703 bytes; rowsUpdatedAt 2026-12-25T06:44:26Z): 143 rows, 142 records (one action
+#   number on two rows that differ only in a penalty type one leaves blank; 3 keyed by their published fields); all
+#   142 tie to the Maryland list of Dec. 24, 2026.
+cadence: "weekly: the data set's description (1 request); its count and rows when MDE updates it (2 requests)"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+enabled: true
+role: "operation_records"
+event_types: []
+states: ["MD"]
+access: ["api", "csv"]
+access_detail: "Public Socrata data set on Maryland Open Data, no login; the whole file as CSV in one request."
+machine_readable: true
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-26"
+# The number a record shares with a listed operation (pipeline/export/operation_records.py): MDE's site number, against
+#   the Maryland list's own key (md-mde-afo), exactly one listing.
+operation_tie:
+  fields: [number]
+  list_key: source_key
+  sources: [md-mde-afo]
+  number_name: "MDE site number"
+  never: []

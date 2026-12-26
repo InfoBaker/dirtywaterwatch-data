@@ -1,0 +1,76 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "us-epa-icis-farm-history"
+name: "EPA ICIS-NPDES inspection and enforcement records at farm permits"
+url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
+homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
+kind: "csv"
+level: "federal"
+description: "The U.S. Environmental Protection Agency's national file of Clean Water Act permits holds the inspections, informal and formal enforcement actions, violations and missed report and order schedule items that state agencies and EPA enter at each permit. The records kept are those at the permits of animal feeding operations, from 2000 on as the file holds them; EPA's case file adds the status, outcome and penalty of the EPA cases its orders name. A discharge finding is a farm waste release record, not one of these."
+# Read by pipeline/operations/us_epa_icis_farm_history.py in the weekly operations run (operations/base.py
+#   RECORD_READERS), exported by pipeline/export/operation_records.py to out/operation-records/<st>.json, each record
+#   with the one listing that carries its permit number. Two archives, read by HTTP range requests with
+#   operations/us_epa_icis_cafo.py's code (each member's check sum verified):
+#   the ICIS-NPDES download (361,582,688 bytes, Last-Modified Sun, 20 Dec 2026 20:34:43 GMT): the farm permit set's
+#     members (operations/farm_permits.py, by import), ICIS_FACILITIES.csv (each permit's state), NPDES_INSPECTIONS.csv,
+#     NPDES_INFORMAL_ENFORCEMENT_ACTIONS.csv, NPDES_FORMAL_ENFORCEMENT_ACTIONS.csv, NPDES_SE_VIOLATIONS.csv,
+#     NPDES_PS_VIOLATIONS.csv, NPDES_CS_VIOLATIONS.csv and NPDES_VIOLATION_ENFORCEMENTS.csv (the actions EPA's file
+#     links to a discharge finding);
+#   EPA's case download (case_downloads.zip, 81,975,747 bytes, Last-Modified Sat, 19 Dec 2026 23:06:45 GMT):
+#     CASE_ENFORCEMENTS.csv and CASE_ENFORCEMENT_CONCLUSIONS.csv, the cases EPA's own orders at the farm permits name.
+#   Each archive is read only when its size, ETag or Last-Modified changed (the ICIS archive's change reads both).
+# The permits: the farm permit set's classes npdes, state and unpermitted (11,462 permits on the archive of Dec. 20,
+#   2026, of 12,994 decided). One record per act: an inspection or an enforcement action by permit and ACTIVITY_ID
+#   (rows that differ only in their type joined: 91 inspections, 2 informal and 1 formal action), a violation or a
+#   schedule item by NPDES_VIOLATION_ID; rows that repeat another in every column read once (3,463 in the informal member). The 539
+#   discharge findings at these permits are farm waste records (us-epa-icis-farm-sev), never records here.
+# Measured 2026-12-25 on the archives above (the reader's own read): 45,854 records: inspections 27,179, informal
+#   actions 3,796, formal actions 1,859, violations 5,999, permit schedule items 6,096, order schedule items 925; 431
+#   EPA actions joined to their case; 199 actions linked to a discharge finding; 164 records with no date and 2 whose
+#   date is kept as written. A read: 21 range requests, 346,991,519 bytes, 61 seconds and 432 MB of memory, measured
+#   locally.
+# Kinds and fields: pipeline/operations/us_epa_icis_farm_history.py (its docstring) and operations/record_schema.py.
+#   Values as written; a penalty is the amount assessed, as the file gives it: EPA's dictionary defines both penalty
+#   columns (FED_PENALTY_ASSESSED_AMT, STATE_LOCAL_PENALTY_AMT) as the civil penalties "assessed or agreed to" at a
+#   formal enforcement action, summed over a case's settlements, and a text that names the source's word says
+#   "assessed or agreed to" (amount_basis action, operations/record_schema.py). Free text (EPA's violation comments,
+#   case names and summaries) is kept as written, for the download.
+cadence: "weekly: each archive's directory (one range request each); the members when EPA rebuilds an archive (about 21 range requests, about 350 MB)"
+license: "U.S. government work (public domain)"
+attribution: "U.S. Environmental Protection Agency"
+enabled: true
+role: "operation_records"
+event_types: []
+states: ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "PR", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
+access: ["csv", "zip"]
+access_detail: "Public ZIP archives of CSV files on EPA's ECHO download page, no login; read by HTTP range requests."
+machine_readable: true
+legal_basis: "Clean Water Act sections 308, 309 and 402, 33 U.S.C. 1318, 1319 and 1342 (inspections, enforcement and permits); 40 CFR 122.23 (concentrated animal feeding operations); 40 CFR 123.26 and 123.45 (state programs' compliance evaluation and reporting to EPA)"
+checked: "2026-12-25"
+# The number a record shares with a listed operation (pipeline/export/operation_records.py): the permit number
+#   (NPDES_ID), within the record's own state, exactly one listing. npdes_permit on every list; on the lists named,
+#   New York's SPDES permit numbers, Texas's TXG9 coverages (its WQ state permits never), Montana's list key (its
+#   MTG01 number), Washington's WAG numbers and Florida's FLA facility ids (the same numbers as 55 farm permits in EPA's
+#   file). The twelve general permits EPA's file names as permits for feeding operations never tie; no master general
+#   permit makes a record.
+operation_tie:
+  fields: [number]
+  list_key: npdes_permit
+  number_name: "permit number"
+  never: [CAG017001, CAG018001, COA931000, COA934000, COG930000, GAG810000, MIG010000, MIG019000, MIG440000, MSG200000, MSG220000, TNG440000]
+  list_keys:
+    - {list_key: spdes_permit, sources: [ny-dec-cafo]}
+    - {list_key: tceq_permit, sources: [tx-tceq-cafo], starts_with: "TXG9"}
+    - {list_key: source_key, sources: [mt-deq-cafo]}
+    - {list_key: cafo_permit, sources: [wa-wsda-dairies], starts_with: "WAG"}
+    - {list_key: facility_id, sources: [fl-dep-afo]}
+  not_tied:
+    - {list_key: source_key, sources: [us-epa-icis-cafo, mi-egle-cafo, me-dep-cafo, wv-dep-cafo, ga-epd-gag930000, ut-ugrc-updes-cafo, tn-tdec-cafo], reason: "The listing's own key is its permit number, compared under npdes_permit."}
+    - {list_key: source_key, sources: [ny-dec-cafo], reason: "The listing's own key is its SPDES permit number, compared under spdes_permit."}
+    - {list_key: source_key, sources: [fl-dep-afo], reason: "The listing's own key is its facility id, compared under facility_id."}
+    - {list_key: master_general_permit, sources: [us-epa-icis-cafo, ga-epd-gag930000, ut-ugrc-updes-cafo], reason: "A master general permit is the permit many operations are covered under, never one operation's number."}
+    - {list_key: unpermitted_facility, sources: [us-epa-icis-cafo], reason: "EPA's number for a facility it lists without a permit is no permit number; the farm waste records' tie leaves it out too."}
+    - {list_key: permit, sources: [mo-dnr-afo], reason: "Missouri's permit numbers of every kind; the federal ones among them are compared under npdes_permit."}
+    - {list_key: source_key, sources: [mo-dnr-afo], reason: "The listing's own key is its permit number of any kind; the federal ones are compared under npdes_permit."}
+    - {list_key: nc_permit, sources: [nc-deq-afo], reason: "North Carolina's permit numbers of every kind; the federal ones (NCA) are compared under npdes_permit, and EPA's file holds none of its state permits (AWS, AWI, AWC)."}
+    - {list_key: source_key, sources: [nc-deq-afo], reason: "The listing's own key is its permit number of any kind; the federal ones are compared under npdes_permit."}
+    - {list_key: source_key, sources: [nv-ndep-bwpc-cafo], reason: "The listing's own key is its permit number of either kind; the federal ones (NV) are compared under npdes_permit, and its NS groundwater permits are in no EPA file."}

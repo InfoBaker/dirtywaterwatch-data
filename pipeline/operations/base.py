@@ -1,10 +1,13 @@
 """The base of the feeding-operation readers: reading, count checks, the change probe, last good and held reads.
 
-Run (from pipeline/):  python -m operations.base run [--source SOURCE_ID]
+Run (from pipeline/):  python -m operations.base run [--source SOURCE_ID] [--deadline EPOCH_SECONDS]
                        python -m operations.base run --mac --source SOURCE_ID [--minutes N] [--stop-file F]
                                                         [--parts-limit N]   (a reader read on the Mac's runner)
                        python -m operations.base pack FILE      (the state as a .tar.gz, for R2 state/operations.tar.gz)
                        python -m operations.base restore FILE   (the same archive back, every member checked first)
+                       python -m operations.base pack --records FILE, restore --records FILE
+                                                                (the record readers' state, R2
+                                                                state/operation-records.tar.gz)
                        python -m operations.base merge-delivered --source SOURCE_ID [FILE]   (the hourly refresh:
                                                         a Mac reader's delivered read into the state, below)
                        python -m operations.base delivered-status --source SOURCE_ID   (one JSON line, below)
@@ -50,7 +53,8 @@ Reading
     last whole read is less than WHOLE_READ_DAYS (28 days) old: a source is read whole at least that often, and
     whenever its last whole read is dated after the run's own clock.
 
-Last good and held reads (data/build/operations/, not in git; R2 state/operations.tar.gz)
+Last good and held reads (data/build/operations/, not in git; R2 state/operations.tar.gz; the record readers' in
+data/build/operation-records/, R2 state/operation-records.tar.gz)
   <source_id>.json is the last good read: {source_id, read_at, count, stated_count, rows_read, source_updated,
   version, operations}. A read that fails (a request, the count check, an unknown status word, a record that fails
   operations.schema.check_operation) keeps it unchanged. A read whose count is below HOLD_SHARE (nine tenths) of the
@@ -116,6 +120,37 @@ Readers read on the Mac's own runner (READ_ON = "mac")
   line, unsorted): complete is false while the last good read's own notes say it stopped, while a held read is kept
   beside it, or with no read kept.
 
+Record readers (RECORD_READERS)
+  A record reader reads an agency's inspection and enforcement records of the listed operations' permits or sites
+  (operations/record_schema.py: one record per act, never an operation), as a module with SOURCE_ID, STATE, VERSION,
+  MAX_REQUESTS, RUN_LIMIT_S, probe(ctx), plan(last, probed, whole) and read(ctx, probed, last, archives) (an
+  archive is a file or a data set the reader reads whole: EPA's two downloads, the Water Boards' table, each of MDE's
+  data sets). EPA's ICIS-NPDES and case downloads, the California Water Boards' enforcement actions at animal
+  facilities and MDE's animal feeding operation inspections and enforcement actions are read so. It runs in
+  the same weekly run, after the lists, and its state is a generation of its own beside the lists'
+  (data/build/operation-records/, RECORDS_STATE_DIR; R2 state/operation-records.tar.gz), written, read back, swapped
+  in, packed and restored by the same code as the lists' state, so the lists' state keeps the form the code before
+  the record readers reads (kind_problem: pack and restore refuse a record reader's source in the lists' state and a
+  list's in the record readers'). No records state is no read yet (every record reader starts afresh).
+  <source_id>.json (and .held.json) holds {source_id, read_at, count, stated_count, rows_read, source_updated, version,
+  dropped, notes, withheld, source_times, archives, records} (RECORDS_DOC_KEYS), each record checked by
+  record_schema.check_record, and its index entry has the same keys as a list's. run_records applies the same rules:
+  the change probe (plan names the archives to read: none when every archive is the one of the last good read and the
+  last whole read is under WHOLE_READ_DAYS old, nothing is held and the reader's VERSION is the same; a reader may
+  give whole_read_at(last), the time of its last whole read, when a read of part of its archives leaves the saved
+  read's read_at newer), the last good read kept on any failure, a read below HOLD_SHARE of the last good count held,
+  a request budget (the reader's MAX_REQUESTS) and a run limit (no request starts after the reader's RUN_LIMIT_S). A
+  read the reader keeps although a part of it failed (EPA's case archive: operations/us_epa_icis_farm_history.py)
+  gives that part's failure with it: the read is accepted or held as any other, and the failure is the index entry's
+  (the log names it and the run exits 1). The log line counts records by kind under fixed words. A saved read whose
+  file is out of its shape (a record check made stricter since) is set aside at load as a list's read is for contact
+  text: only that source is read whole again.
+
+The job's deadline (run --deadline)
+  The weekly workflow gives the job's own deadline (about 50 minutes into its 60-minute limit): no reader starts after
+  it (the log line says NOT_STARTED, its state is untouched and the run exits 1), and a reader that started asks no
+  request after it, so the state is saved within the job's time.
+
 Points for other lists (POINTS)
   A reader may give asked_permits(docs): the permit numbers, taken from the saved reads of the generation as it stands
   before the reader runs, whose points it is to keep (EPA's permit file reader keeps EPA's facility point for the
@@ -161,6 +196,9 @@ from operations.schema import (ContactText, OperationError, check_operation, mar
                                placeholder, po_box, web_address, without_placeholders, without_po_box)
 
 STATE_DIR = BUILD_DIR / "operations"
+# the record readers' own state (module docstring, Record readers): a folder beside the lists' state, never inside it
+RECORDS_DIR_NAME = "operation-records"
+RECORDS_STATE_DIR = BUILD_DIR / RECORDS_DIR_NAME
 READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc_des_livestock", "ne_dwee_lwc",
            "in_idem_cfo", "md_mde_afo", "ny_dec_cafo", "fl_dep_afo", "mi_egle_cafo", "mo_dnr_afo", "nc_deq_afo",
            "nm_env_dairy", "oh_epa_cafo", "tx_tceq_cafo", "wa_wsda_dairies", "ms_mdeq_afo", "ky_eec_kndop",
@@ -169,6 +207,11 @@ READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc
            "nv_ndep_bwpc_cafo", "ct_doag_milk_producers", "id_isda_feedlots", "id_isda_dairies",
            "ut_ugrc_updes_cafo", "us_epa_frs_al_cafo", "ks_sos_register_kdhe_livestock",
            "us_epa_icis_cafo")
+# the record readers (module docstring, Record readers), run after the lists; RECORD_SOURCES are their source ids
+RECORD_READERS = ("us_epa_icis_farm_history", "ca_swrcb_enforcement_animal_history", "md_mde_afo_inspections",
+                  "md_mde_afo_enforcement")
+RECORD_SOURCES = frozenset({"us-epa-icis-farm-history", "ca-swrcb-enforcement-animal-history",
+                            "md-mde-afo-inspections", "md-mde-afo-enforcement"})
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
 READER_MAX_REQUESTS = 20_000  # the highest a reader may set its own MAX_REQUESTS (request_cap)
@@ -190,6 +233,10 @@ OUTCOMES = ("accepted", "accepted_after_hold", "held", "unchanged", "failed")
 HEADERS = {**BROWSER_HEADERS, "Accept": "application/json, text/csv, */*"}
 STATE_MEMBER = re.compile(r"data/build/operations/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held|\.points)?)\.json")
 STATE_DIRS = {"data", "data/build", "data/build/operations"}
+RECORDS_MEMBER = re.compile(r"data/build/operation-records/(?:index|[a-z]{2}-[a-z0-9-]+(?:\.held)?)\.json")
+RECORDS_DIRS = {"data", "data/build", "data/build/operation-records"}
+# a reader not started because the job's deadline passed (run): the log's fixed words
+NOT_STARTED = "not started: the job's deadline passed"
 MEMBER_MAX = 300_000_000
 
 
@@ -740,6 +787,10 @@ def parts_ok(parts) -> bool:
             and all(isinstance(p, str) and 0 < len(p) <= PART_MAX for p in parts) and len(set(parts)) == len(parts))
 
 
+RECORDS_DOC_KEYS = {"source_id", "read_at", "count", "stated_count", "rows_read", "source_updated", "version",
+                    "dropped", "notes", "withheld", "source_times", "archives", "records"}
+
+
 def doc_keys_ok(doc: dict) -> bool:
     """A read's file holds every key of DOC_KEYS, no other but DOC_OPTIONAL, source_times, when there, is a map of
     data set names to times (text), and parts_read, when there, passes parts_ok."""
@@ -885,6 +936,25 @@ def _check_doc(doc, sid: str) -> bool:
     return refused
 
 
+def _check_records_doc(doc, sid: str) -> bool:
+    """Raise StateError unless the file holds a record reader's whole read (RECORDS_DOC_KEYS, every record checked);
+    False (a records read is never set aside)."""
+    from operations.record_schema import RecordError, check_records
+    bad = StateError("state_unreadable", "a state file does not hold a whole read")
+    if not isinstance(doc, dict) or set(doc) != RECORDS_DOC_KEYS or doc["source_id"] != sid:
+        raise bad
+    recs, n = doc["records"], doc["count"]
+    if not isinstance(recs, list) or not isinstance(n, int) or isinstance(n, bool) or len(recs) != n or not recs:
+        raise bad
+    if not isinstance(doc["read_at"], str) or not isinstance(doc["version"], int):
+        raise bad
+    try:
+        check_records(recs, sid)
+    except RecordError as e:
+        raise bad from e
+    return False
+
+
 def validate_generation(index, docs: dict) -> dict:
     """The index and the files agree: every file belongs to a source the index holds, every last good and held read
     the index names is there whole with the count and time the index gives, and nothing else is. A source whose saved
@@ -911,8 +981,17 @@ def validate_generation(index, docs: dict) -> dict:
             summary, doc = e[kind], docs.get(name)
             if (summary is None) != (doc is None):
                 raise StateError("state_unreadable", "the index and the state files disagree")
-            if doc is not None:
+            if doc is not None and sid in RECORD_SOURCES:
+                # a record reader's saved read out of its shape (a record check made stricter) is set aside, as a
+                # list's read is for contact text: that source alone is read whole again
+                try:
+                    _check_records_doc(doc, sid)
+                except StateError:
+                    refused = True
+                    continue
+            elif doc is not None:
                 refused = _check_doc(doc, sid) or refused
+            if doc is not None:
                 if not isinstance(summary, dict) or set(summary) != set(keys) \
                         or any(summary[k] != doc[k] for k in keys):
                     raise StateError("state_unreadable", "the index and the state files disagree")
@@ -923,8 +1002,9 @@ def validate_generation(index, docs: dict) -> dict:
             raise StateError("state_unreadable", "a points file belongs to no accepted read of its source")
         if refused:
             docs.pop(points_name(sid), None)        # the points go with the accepted read they belong to
-            n = sum(docs.pop(name)["count"] for name in (f"{sid}.json", f"{sid}.held.json") if name in docs)
-            index[sid] = {**e, "last_good": None, "held": None, "set_aside": {"count": n}}
+            counts = [docs.pop(name) for name in (f"{sid}.json", f"{sid}.held.json") if name in docs]
+            n = sum(d["count"] for d in counts if isinstance(d, dict) and type(d.get("count")) is int)
+            index[sid] = {**e, "last_good": None, "held": None, "set_aside": {"count": max(n, 1)}}
             set_aside[sid] = n
     return set_aside
 
@@ -1207,6 +1287,146 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
     return {**entry, "saved": True, **({"set_aside_now": aside} if aside else {})}
 
 
+def _limited(sleep, limit_s: float, clock=time.monotonic):
+    """The context's sleep, which refuses (ReadError budget) a pause that would end after the run's limit: every
+    request but the first is preceded by a pause, so no request starts after it."""
+    end = clock() + limit_s
+
+    def pause(s: float) -> None:
+        if clock() + s >= end:
+            raise ReadError("budget", "the run's time limit is reached")
+        sleep(s)
+    return pause
+
+
+def run_records(mod, ctx: Context, state_dir: Path = RECORDS_STATE_DIR, clock=time.monotonic) -> dict:
+    """Read one record source (module docstring, Record readers) and apply the rules; returns its index entry. The
+    new generation is written whole or not at all."""
+    from operations.record_schema import RecordError, check_records, counts_by_kind
+    sid = mod.SOURCE_ID
+    good, heldname = f"{sid}.json", f"{sid}.held.json"
+    aside = {}
+    try:
+        index, docs = load_generation(state_dir, aside)
+    except StateError as e:
+        return _failed(mod, ctx, e.kind, error_detail(e), {"source_id": sid, "state": mod.STATE})
+    kept = copy.deepcopy(index.get(sid)) or {"source_id": sid, "state": mod.STATE, "last_good": None, "held": None}
+    entry = dict(index.get(sid) or {})
+    last, held = docs.get(good), docs.get(heldname)
+    if getattr(mod, "RUN_LIMIT_S", None):
+        ctx.sleep = _limited(ctx.sleep, mod.RUN_LIMIT_S, clock)
+    outcome, failure, partial, this_read = None, None, None, {}
+    try:
+        probed = mod.probe(ctx)
+        # the last whole read: the reader's own when a read of part of its archives leaves the saved read's time newer
+        whole_at = mod.whole_read_at(last) if last and hasattr(mod, "whole_read_at") else (last or {}).get("read_at")
+        whole = (not last or held is not None or last.get("version") != mod.VERSION
+                 or not 0 <= _days(whole_at, ctx.read_at) < WHOLE_READ_DAYS)
+        archives = mod.plan(last, probed, whole)
+        if not archives:
+            outcome = "unchanged"
+        else:
+            res = mod.read(ctx, probed, last, archives)
+            partial = _partial_failure(res.get("failure"), ctx.read_at)
+            records = check_records(res["records"], sid)
+            if not records:
+                raise ReadError("empty", "the read made no records")
+            doc = {"source_id": sid, "read_at": ctx.read_at, "count": len(records),
+                   "stated_count": res.get("stated_count"), "rows_read": res.get("rows_read"),
+                   "source_updated": res.get("source_updated"), "version": mod.VERSION,
+                   "dropped": res.get("dropped") or {}, "notes": res.get("notes") or {},
+                   "withheld": res.get("withheld") or [], "source_times": res.get("source_times") or {},
+                   "archives": res.get("archives") or {}, "records": records}
+            if judge(last, held, len(records)) == "hold":
+                docs[heldname] = doc
+                outcome = "held"
+            else:
+                docs[good] = doc
+                docs.pop(heldname, None)
+                entry.pop("set_aside", None)
+                outcome = ("accepted_after_hold" if held and abs(len(records) - held["count"])
+                           <= ACCEPT_SHARE * held["count"] else "accepted")
+                entry["dropped"], entry["notes"], entry["withheld_keys"] = doc["dropped"], doc["notes"], doc["withheld"]
+            this_read = {"rows_read": doc["rows_read"], "stated_count": doc["stated_count"], "count": len(records),
+                         "dropped": doc["dropped"], "notes": doc["notes"], "withheld_keys": doc["withheld"],
+                         "archives_read": list(archives), "by_kind": counts_by_kind(records)}
+    except ReadError as e:
+        failure = {"at": ctx.read_at, "kind": e.kind, "text": error_detail(e)}
+        if e.kind == "transport" and e.raised:
+            failure["raised"] = e.raised
+    except RecordError as e:
+        failure = {"at": ctx.read_at, "kind": "record_check", "text": f"a record failed the check: {error_detail(e)}"}
+    except Exception as e:  # a reader's own fault: a fixed category and the class and place, never the exception's text
+        failure = {"at": ctx.read_at, "kind": "error", "text": "the reader stopped on an unexpected error",
+                   "raised": raised_at(e)}
+    try:
+        from http_fallback import take_barriers
+        notes = take_barriers(sid)
+    except Exception:
+        notes = []
+    if failure:
+        outcome = "failed"
+    else:
+        failure = partial            # the read is kept; the part it could not read is its failure
+    if failure and notes:
+        failure["barrier"] = "; ".join(notes)[:300]
+    entry["read_at"] = (docs.get(good) or {}).get("read_at")
+    entry["probed_at"] = ctx.read_at if outcome == "unchanged" else entry.get("probed_at")
+    entry.update(source_id=sid, state=mod.STATE, last_good=_summary(docs.get(good)),
+                 held=_summary(docs.get(heldname), ("read_at", "count")), failure=failure,
+                 last_run={"at": ctx.read_at, "outcome": outcome, **this_read, "requests": ctx.meter.requests,
+                           "bytes": ctx.meter.bytes,
+                           **({"asked_twice": len(ctx.asked_twice)} if ctx.asked_twice else {})})
+    index[sid] = entry
+    try:
+        commit_generation(state_dir, dict(sorted(index.items())), docs)
+    except StateError as e:
+        return _failed(mod, ctx, e.kind, error_detail(e), kept)
+    return {**entry, "saved": True, **({"set_aside_now": aside} if aside else {})}
+
+
+def _partial_failure(given, at: str) -> dict | None:
+    """The failure of a read that is kept (a record reader's read of part of its archives: EPA's case archive), as the
+    index holds it: {at, kind, text, raised}; a kind outside FAILURE_KINDS is error. None when the read gives none."""
+    if not isinstance(given, dict):
+        return None
+    kind = given.get("kind") if given.get("kind") in FAILURE_KINDS else "error"
+    out = {"at": at, "kind": kind, "text": str(given.get("text") or "a part of the read failed")[:300]}
+    if isinstance(given.get("raised"), str) and RAISED.fullmatch(given["raised"]):
+        out["raised"] = given["raised"]
+    return out
+
+
+def records_log_line(entry: dict) -> str:
+    """One line for a record source: the outcome, the archives read, records by kind and the read's counts under
+    fixed words, the last good and held reads, the failure's kind, requests and bytes; counts and ids only."""
+    lg, h, f, r = entry.get("last_good") or {}, entry.get("held"), entry.get("failure"), entry["last_run"]
+    parts = [f"{entry['source_id']}: {r['outcome']}"]
+    if "count" in r:
+        parts.append("archives read " + ", ".join(r.get("archives_read") or []))
+        parts.append(f"rows read {r.get('rows_read')}, records {r['count']}"
+                     + (" (" + ", ".join(f"{k} {n}" for k, n in (r.get("by_kind") or {}).items()) + ")"
+                        if r.get("by_kind") else ""))
+        for k in ("dropped", "notes"):
+            if r.get(k):
+                parts.append(f"{k} " + ", ".join(f"{a} {b}" for a, b in sorted(r[k].items())
+                                                 if isinstance(b, int) and not isinstance(b, bool)))
+        if r.get("withheld_keys"):
+            parts.append("records withheld (rows disagree) " + ", ".join(r["withheld_keys"]))
+    parts.append(f"last good {lg.get('count')} read {lg.get('read_at')}" if lg else "no last good read")
+    parts.append(f"held {h['count']} read {h['read_at']}" if h else "nothing held")
+    raised = f.get("raised") if f else None
+    raised = f" ({raised})" if isinstance(raised, str) and RAISED.fullmatch(raised) else ""
+    parts.append(f"failure {f['kind']}{raised}" if f else "no failure")
+    for sid, n in sorted((entry.get("set_aside_now") or {}).items()):
+        parts.append(f"saved read set aside (record check): {sid} {n} records")
+    if entry.get("saved") is False:
+        parts.append("state not saved")
+    parts.append(f"requests {r['requests']}, bytes {r['bytes']}"
+                 + (f", requests asked twice {r['asked_twice']}" if r.get("asked_twice") else ""))
+    return "; ".join(parts)
+
+
 def log_line(entry: dict) -> str:
     """One line a source: counts and keys only."""
     lg, h, f, r = entry.get("last_good") or {}, entry.get("held"), entry.get("failure"), entry["last_run"]
@@ -1249,7 +1469,7 @@ def request_cap(mod) -> int:
 
 def load(name: str):
     import importlib
-    if name not in READERS:
+    if name not in READERS and name not in RECORD_READERS:
         raise SystemExit("no such reader")
     return importlib.import_module(f"operations.{name}")
 
@@ -1266,13 +1486,23 @@ def mac_source_ids() -> set[str]:
 MAC_ONLY_LINE = "{sid}: read on the Mac's runner and delivered through R2 (not read here)"
 
 
+def records_dir_beside(state_dir: Path) -> Path:
+    """The record readers' state beside a lists' state: data/build/operation-records beside data/build/operations."""
+    return Path(state_dir).parent / RECORDS_DIR_NAME
+
+
 def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=time.sleep, mac: bool = False,
         minutes: float | None = None, stop_file: Path | None = None, parts_limit: int | None = None,
-        clock=None) -> int:
-    """Every reader (or one, by module or source id), one after the other. Exit 1 when any failed. A reader read on
-    the Mac's runner (READ_ON) is skipped with one line, and refused by name (exit 2), unless mac is set; a Mac run
-    names one such reader and may end its read in pieces (minutes, stop_file, parts_limit: stopping)."""
-    mods = [load(n) for n in READERS]
+        clock=None, records_dir: Path | None = None, deadline: float | None = None, wall=time.time) -> int:
+    """Every reader (or one, by module or source id), one after the other, the record readers last: the lists into
+    state_dir, the record readers into records_dir (records_dir_beside(state_dir) when not given). Exit 1 when any
+    failed or was not started. A reader read on the Mac's runner (READ_ON) is skipped with one line, and refused by
+    name (exit 2), unless mac is set; a Mac run names one such reader and may end its read in pieces (minutes,
+    stop_file, parts_limit: stopping; minutes counted by clock, time.time when not given). deadline: the job's own
+    (seconds since the epoch, by wall): no reader starts after it (its line says NOT_STARTED and its state is
+    untouched), and a reader that starts asks no request after it (its pauses are limited to the time left, counted
+    by clock, time.monotonic when not given, as a record reader's RUN_LIMIT_S limits them)."""
+    mods = [load(n) for n in (*READERS, *RECORD_READERS)]
     if only:
         mods = [m for m in mods if only in (m.SOURCE_ID, m.__name__.rsplit(".", 1)[1])]
         if not mods:
@@ -1288,23 +1518,53 @@ def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=ti
         if only and all(read_on(m) for m in mods):
             return 2
         mods = [m for m in mods if not read_on(m)]
-    deadline = (clock or time.time)() + minutes * 60 if mac and minutes is not None else None
+    piece = (clock or time.time)() + minutes * 60 if mac and minutes is not None else None
+    records_dir = Path(records_dir) if records_dir is not None else records_dir_beside(state_dir)
     bad = 0
     for m in mods:
-        ctx = Context(source_id=m.SOURCE_ID, read_at=now_iso(), meter=Meter(request_cap(m)), get=get, sleep=sleep,
-                      deadline=deadline, stop_file=stop_file if mac else None,
+        left = None if deadline is None else deadline - wall()
+        if left is not None and left <= 0:
+            print(f"{m.SOURCE_ID}: {NOT_STARTED}", flush=True)
+            bad += 1
+            continue
+        ctx = Context(source_id=m.SOURCE_ID, read_at=now_iso(), meter=Meter(request_cap(m)), get=get,
+                      sleep=sleep if left is None else _limited(sleep, left, clock or time.monotonic),
+                      deadline=piece, stop_file=stop_file if mac else None,
                       parts_limit=parts_limit if mac else None, mac=mac)
-        entry = run_source(m, ctx, state_dir)
-        print(log_line(entry), flush=True)
+        if m.SOURCE_ID in RECORD_SOURCES:
+            entry = run_records(m, ctx, records_dir)
+            print(records_log_line(entry), flush=True)
+        else:
+            entry = run_source(m, ctx, state_dir)
+            print(log_line(entry), flush=True)
         bad += entry["failure"] is not None
     return 1 if bad else 0
 
 
 # ------------------------------------------------------------------ the R2 archive
 
-def pack(out: Path, root: Path = ROOT) -> int:
-    """Pack the state when it is a whole, valid generation; else pack nothing (exit 1)."""
-    state = root / "data/build/operations"
+def _folder(records: bool) -> str:
+    """The state's folder under the repository root: the lists' (R2 state/operations.tar.gz) or the record readers'
+    (R2 state/operation-records.tar.gz)."""
+    return f"data/build/{RECORDS_DIR_NAME}" if records else "data/build/operations"
+
+
+def kind_problem(index: dict, records: bool) -> str | None:
+    """Why a generation may not be packed or restored as the lists' state (records False) or the record readers'
+    (records True), or None: the lists' state holds no record reader's source (it keeps the form the code before the
+    record readers reads), and the record readers' state holds only theirs."""
+    if records and any(sid not in RECORD_SOURCES for sid in index):
+        return "a list's source is in the record readers' state"
+    if not records and any(sid in RECORD_SOURCES for sid in index):
+        return "a record reader's source is in the lists' state"
+    return None
+
+
+def pack(out: Path, root: Path = ROOT, records: bool = False) -> int:
+    """Pack the lists' state (or, records True, the record readers') when it is a whole, valid generation of its
+    kind (kind_problem); else pack nothing (exit 1)."""
+    folder = _folder(records)
+    state = root / folder
     try:
         index, docs = load_generation(state)         # a saved read the record check refuses is never packed
     except StateError as e:
@@ -1313,29 +1573,33 @@ def pack(out: Path, root: Path = ROOT) -> int:
     if not index or not docs:
         print("not packed: no source has a read to keep")
         return 1
+    why = kind_problem(index, records)
+    if why:
+        print(f"not packed: {why}")
+        return 1
     with tarfile.open(out, "w:gz") as t:
         for name in ["index.json", *sorted(docs)]:
-            t.add(state / name, arcname=f"data/build/operations/{name}", recursive=False)
-    print(f"packed {len(docs) + 1} operations state files")
+            t.add(state / name, arcname=f"{folder}/{name}", recursive=False)
+    print(f"packed {len(docs) + 1} {'operation records' if records else 'operations'} state files")
     return 0
 
 
-def member_problem(m: tarfile.TarInfo) -> str | None:
+def member_problem(m: tarfile.TarInfo, records: bool = False) -> str | None:
     name = m.name.rstrip("/")
     if m.isdir():
-        return None if name in STATE_DIRS else "a directory outside the operations state"
+        return None if name in (RECORDS_DIRS if records else STATE_DIRS) else "a directory outside the operations state"
     if not m.isfile():
         return "not a regular file"
-    if not STATE_MEMBER.fullmatch(name):
+    if not (RECORDS_MEMBER if records else STATE_MEMBER).fullmatch(name):
         return "a file outside the operations state"
     if m.size > MEMBER_MAX:
         return "a file over the size limit"
     return None
 
 
-def _archive(src: Path) -> tuple[dict, dict] | None:
-    """(index, {file name: document}) of an operations state archive whose every member is an operations state file,
-    read whole; None (the reason printed) for anything else."""
+def _archive(src: Path, records: bool = False) -> tuple[dict, dict] | None:
+    """(index, {file name: document}) of a state archive whose every member is a state file of its kind (the lists',
+    or with records the record readers'), read whole; None (the reason printed) for anything else."""
     try:
         raw = gzip.decompress(src.read_bytes())          # the whole stream: a file cut short is refused here
     except (OSError, EOFError, gzip.BadGzipFile):
@@ -1344,7 +1608,7 @@ def _archive(src: Path) -> tuple[dict, dict] | None:
     try:
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
             ms = t.getmembers()
-            bad = [why for m in ms if (why := member_problem(m))]
+            bad = [why for m in ms if (why := member_problem(m, records))]
             if bad:
                 print(f"not restored: {len(bad)} members refused ({', '.join(sorted(set(bad)))})")
                 return None
@@ -1369,20 +1633,25 @@ def _archive(src: Path) -> tuple[dict, dict] | None:
     return index, files
 
 
-def restore(src: Path, root: Path = ROOT) -> int:
-    """Restore the archive under root only when every member is an operations state file and together they are a
-    whole, valid generation (an index and the files it names); else restore nothing."""
-    got = _archive(src)
+def restore(src: Path, root: Path = ROOT, records: bool = False) -> int:
+    """Restore the archive under root only when every member is a state file of its kind (the lists', or with records
+    the record readers') and together they are a whole, valid generation of that kind (an index and the files it
+    names); else restore nothing."""
+    got = _archive(src, records)
     if got is None:
         return 1
     index, files = got
+    why = kind_problem(index, records)
+    if why:
+        print(f"not restored: {why}")
+        return 1
     try:
         aside = validate_generation(index, files)       # a refused saved read is restored set aside
-        commit_generation(root / "data/build/operations", index, files)
+        commit_generation(root / _folder(records), index, files)
     except StateError as e:
         print(f"not restored: {error_detail(e)}")
         return 1
-    print(f"restored {len(files) + 1} operations state files")
+    print(f"restored {len(files) + 1} {'operation records' if records else 'operations'} state files")
     for sid, n in sorted(aside.items()):
         print(f"saved read set aside (record check): {sid} {n} operations")
     return 0
@@ -1497,8 +1766,13 @@ def main(argv=None) -> int:
     r.add_argument("--minutes", type=float, default=None)
     r.add_argument("--stop-file", type=Path, default=None)
     r.add_argument("--parts-limit", type=int, default=None)
+    # the job's deadline in seconds since the epoch (the weekly workflow's job clock); blank: none
+    r.add_argument("--deadline", default="", type=lambda s: float(s) if s.strip() else None)
     for name in ("pack", "restore"):
-        sub.add_parser(name).add_argument("file", type=Path)
+        s = sub.add_parser(name)
+        s.add_argument("file", type=Path)
+        s.add_argument("--records", action="store_true",
+                       help="the record readers' state (data/build/operation-records)")
     md = sub.add_parser("merge-delivered")
     md.add_argument("--source", required=True)
     md.add_argument("file", type=Path, nargs="?", default=None)
@@ -1510,13 +1784,13 @@ def main(argv=None) -> int:
             print("--minutes is out of range")
             return 2
         return run(a.source.strip() or None, mac=a.mac, minutes=a.minutes, stop_file=a.stop_file,
-                   parts_limit=a.parts_limit)
+                   parts_limit=a.parts_limit, deadline=a.deadline)
     if a.cmd == "merge-delivered":
         return merge_delivered(a.file, a.source.strip())
     if a.cmd == "delivered-status":
         print(json.dumps(delivered_status(a.source.strip())))       # in its own order: the counts first
         return 0
-    return pack(a.file) if a.cmd == "pack" else restore(a.file)
+    return pack(a.file, records=a.records) if a.cmd == "pack" else restore(a.file, records=a.records)
 
 
 if __name__ == "__main__":

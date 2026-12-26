@@ -19,8 +19,10 @@ The declaration. Each farm source that carries such a number says so in its sour
                  words (letter case and runs of blanks aside) never ties (TCEQ's placeholder entity, "GENERIC INCIDENT
                  ZIP CODE 75758", whose regulated entity number stands for a ZIP code)
   The declarations are read from the source files as committed (load_declarations): they are configuration, and a
-  removal request never reaches them. A committed declaration outside this form stops the export, naming the source id
-  (DECLARATION); tests/test_operation_links.py pins every one.
+  removal request never reaches them. A source file of role RECORD_ROLE (inspection and enforcement records, never
+  farm waste records) declares its own tie, read by export/operation_records.py, never here. A committed declaration
+  outside this form stops the export, naming the source id (DECLARATION); tests/test_operation_links.py pins every
+  one.
 
 The rule. A tie is decided on the records and the lists as read, before any removal request: a request never makes
 one. A record ties when, as read, it is a farm waste record (category farm) published as a record of its own (a
@@ -73,6 +75,7 @@ REQUIRED = {"fields", "list_key", "number_name", "never"}
 PATH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 LIST_KEY = re.compile(r"[a-z][a-z0-9_]*")
 OWN_KEY = "source_key"
+RECORD_ROLE = "operation_records"   # a record source's file: its operation_tie is export/operation_records.py's
 UNPERMITTED_KEY = "unpermitted_facility"   # link id of EPA's records of operations without a permit
 # lower-case words, or an abbreviation in capitals ("ID"), single-spaced
 NUMBER_NAME = re.compile(r"(?:[a-z]+|[A-Z]{2,})(?: (?:[a-z]+|[A-Z]{2,}))*")
@@ -133,7 +136,7 @@ def load_declarations(sources_dir: Path) -> dict[str, dict]:
             d = yaml.safe_load(p.read_text(encoding="utf-8"))
         except Exception:                   # a half-written file from another builder must not stop the build
             continue
-        if isinstance(d, dict) and "operation_tie" in d:
+        if isinstance(d, dict) and "operation_tie" in d and d.get("role") != RECORD_ROLE:
             rows[str(d.get("id") or p.stem)] = d
     return declarations(rows)
 

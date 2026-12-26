@@ -254,9 +254,15 @@ UNPERMITTED_WITH_STATUS = "unpermitted facility records with a permit status cod
 
 # ------------------------------------------------------------------ the archive by ranges
 
-def _range_key(start: int, end: int | None) -> str:
+def _url(archive: dict | None, url: str | None = None) -> str:
+    """The archive's address: the one given, else the one its directory was read from, else ZIP_URL (another
+    reader of EPA's downloads reads a second archive, EPA's case download, with the same code)."""
+    return url or (archive or {}).get("url") or ZIP_URL
+
+
+def _range_key(start: int, end: int | None, url: str = ZIP_URL) -> str:
     """The range as first asked, which is asked once more at most in a run (ctx.asked_twice)."""
-    return f"{ZIP_URL} bytes=-{start}" if end is None else f"{ZIP_URL} bytes={start}-{end}"
+    return f"{url} bytes=-{start}" if end is None else f"{url} bytes={start}-{end}"
 
 
 def _may_ask_again(ctx, key: str, failure: ReadError) -> bool:
@@ -276,10 +282,12 @@ def _condition(archive: dict | None) -> dict:
     return {}
 
 
-def _get(ctx, start: int, end: int | None, archive: dict | None = None, again: str | None = None):
+def _get(ctx, start: int, end: int | None, archive: dict | None = None, again: str | None = None,
+         url: str | None = None):
     """One range request through the shared transport, PAUSE_S after the previous one, counted. end None asks for the
     archive's last `start` bytes (a suffix range). again: the range's key (_range_key) when this is the range's second
-    request, which follows RETRY_PAUSE_S (the caller's) instead and is counted in ctx.asked_twice."""
+    request, which follows RETRY_PAUSE_S (the caller's) instead and is counted in ctx.asked_twice. url: the archive's
+    address (_url)."""
     from http_fallback import BotCheck
     if again is None and ctx.meter.requests:
         ctx.sleep(PAUSE_S)
@@ -290,7 +298,7 @@ def _get(ctx, start: int, end: int | None, archive: dict | None = None, again: s
     headers = {**HEADERS, "Accept": "*/*", "Accept-Encoding": "identity",
                "Range": f"bytes=-{start}" if end is None else f"bytes={start}-{end}", **_condition(archive)}
     try:
-        r = http_get(ZIP_URL, get=ctx.get or requests.get, source_id=ctx.source_id, headers=headers,
+        r = http_get(_url(archive, url), get=ctx.get or requests.get, source_id=ctx.source_id, headers=headers,
                      timeout=(20, 300), stream=True, allow_redirects=False, request_budget=ctx.meter)
     except BotCheck as e:
         raise ReadError("bot_check", "the host answered a bot check; not retried") from e
@@ -312,16 +320,16 @@ def _get(ctx, start: int, end: int | None, archive: dict | None = None, again: s
     return r
 
 
-def _ask(ctx, start: int, end: int | None, archive: dict | None = None):
+def _ask(ctx, start: int, end: int | None, archive: dict | None = None, url: str | None = None):
     """_get, and the range asked once more, whole, after a request that failed on the network (_may_ask_again)."""
-    key = _range_key(start, end)
+    key = _range_key(start, end, _url(archive, url))
     try:
-        return _get(ctx, start, end, archive)
+        return _get(ctx, start, end, archive, url=url)
     except ReadError as e:
         if not _may_ask_again(ctx, key, e):
             raise
     ctx.sleep(RETRY_PAUSE_S)
-    return _get(ctx, start, end, archive, again=key)
+    return _get(ctx, start, end, archive, again=key, url=url)
 
 
 def _content_range(r) -> tuple[int, int, int]:
@@ -441,28 +449,29 @@ def directory(size: int, offset: int, data: bytes) -> dict:
         raise ReadError("malformed", "the archive's directory could not be read") from e
 
 
-def archive_info(ctx) -> dict:
-    """{size, etag, last_modified, source_updated, members}: one suffix range (two when the directory is longer)."""
-    r = _ask(ctx, TAIL_BYTES, None)
+def archive_info(ctx, url: str = ZIP_URL) -> dict:
+    """{size, etag, last_modified, source_updated, members, url}: one suffix range (two when the directory is longer).
+    url: the archive's address (ZIP_URL, the ICIS-NPDES download, unless another is given)."""
+    r = _ask(ctx, TAIL_BYTES, None, url=url)
     try:
         a, b, size = _content_range(r)
         if b != size - 1:
             raise ReadError("malformed", "the suffix range does not end at the archive's end")
         info = {"size": size, "etag": (r.headers.get("ETag") or "").strip() or None,
-                "last_modified": (r.headers.get("Last-Modified") or "").strip() or None}
+                "last_modified": (r.headers.get("Last-Modified") or "").strip() or None, "url": url}
         if not (info["etag"] or info["last_modified"]):     # before the body: the rest of a cut tail is asked by it
             raise ReadError("malformed", "the archive gives neither an ETag nor a Last-Modified date")
     except ReadError:
         r.close()
         raise
-    data = _body(ctx, r, a, b, size, info, _range_key(TAIL_BYTES, None))
+    data = _body(ctx, r, a, b, size, info, _range_key(TAIL_BYTES, None, url))
     try:
         members = directory(size, a, data)
     except _Before as before:
         if a - before.pos > CHUNK_BYTES:
             raise ReadError("too_large", "the archive's directory is larger than one range") from None
         r2 = _exactly(_ask(ctx, before.pos, a - 1, info), before.pos, a - 1, size)
-        data = _body(ctx, r2, before.pos, a - 1, size, info, _range_key(before.pos, a - 1)) + data
+        data = _body(ctx, r2, before.pos, a - 1, size, info, _range_key(before.pos, a - 1, url)) + data
         try:
             members = directory(size, before.pos, data)
         except _Before:
@@ -514,7 +523,7 @@ def member_bytes(ctx, archive: dict, name: str):
         r = _exactly(_ask(ctx, pos, end, archive), pos, end, archive["size"])
         # the range's bytes in order, each once, a cut answer followed by the rest of the range (_received): what was
         # passed to the inflater is never passed again
-        pieces = _received(ctx, r, pos, end, archive["size"], archive, _range_key(pos, end), 1 << 20)
+        pieces = _received(ctx, r, pos, end, archive["size"], archive, _range_key(pos, end, _url(archive)), 1 << 20)
         got = 0
         try:
             for piece in pieces:

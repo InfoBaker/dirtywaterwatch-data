@@ -1,0 +1,53 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ca-swrcb-enforcement-animal-history"
+name: "California Water Boards enforcement actions at dairies and animal facilities"
+url: "https://data.ca.gov/api/3/action/datastore_search_sql"
+homepage: "https://data.ca.gov/dataset/surface-water-water-quality-regulatory-information/resource/64f25cad-2e10-4a66-8368-79293f56c2f1"
+kind: "api"
+level: "state"
+description: "The California State Water Resources Control Board publishes the regional water boards' enforcement actions on California's open data portal. The records kept are every action of the dairy and other animal facility programs, from 1972 on as the table holds them: notices of violation, staff enforcement letters, investigative orders, oral communications, administrative civil liability and cleanup orders among them, each with its type, effective date, status, title, description and, for a monetary action, the amount assessed. An action whose description states a release of waste is also a farm waste release record."
+# Read by pipeline/operations/ca_swrcb_enforcement_animal_history.py in the weekly operations run (operations/base.py
+#   RECORD_READERS), exported by pipeline/export/operation_records.py to out/operation-records/ca.json, each record with
+#   the one listing that carries its WDID. Every request is made by the farm waste release reader's own code
+#   (pipeline/ingest/ca_swrcb_enforcement_animal.py get_json and read_table, imported): the resource's description
+#   (resource_show) each run; when its metadata_modified changed, the count of the programs ANIWSTCOWS and ANIWSTOTH and
+#   their rows in pages of 5,000 ordered by the table's row id.
+# Field meanings: the board's "Wastewater Enforcement Actions Data Dictionary" (resource
+#   a3ac4e16-6c57-4863-9a7d-e4d183b181cb, read 2026-12-26). TOTAL ASSESSMENT AMOUNT is "the amount being assessed by
+#   the enforcement actions, including both through liabilities and through projects", which "can change between initial
+#   issuance of an enforcement action and the final agreement between the Water Board and the responsible party due to
+#   negotiations or Board action": the record's amount assessed, with that basis (total_assessment). ENF ACTION STATUS:
+#   "Active" (actions are required by the discharger) and "Historical" (the discharger has fulfilled the requirements),
+#   as the dictionary defines them; "Withdrawn" and "Superceded" (the board's spelling) as written. The date is the
+#   action's effective date ("Date that the enforcement action becomes active").
+# One record per enforcement id (EID); an action with no WDID carries no number a listing can carry and makes no record.
+#   Title and description as written, for the download.
+# AGENCY ISSUING ENF names the agency that issued the action where the row gives one: "US EPA Region IX" on 12 actions
+#   of Dec. 24, 2026, 11 of them with a WDID (11 records, each tied). Such a record is a state_action of this table
+#   with agency_as_written set: a row that shows the record must print that agency (agency_as_written) as the issuer,
+#   never the Water Boards' name.
+# Measured 2026-12-26 (the reader's own read: 3 requests, about 6 seconds; metadata_modified 2026-12-22T20:09:27): 4,836
+#   actions, 4,356 records (480 actions carry no WDID); 63 withdrawn, 5 superceded; 133 amounts assessed (20 of 0
+#   written as none); 11 with no date. Against the California list of Dec. 23, 2026: 4,293 records tie at 1,531 of
+#   3,170 listings (519 with an action since 2020), the most on one listing 25; one WDID is on two listings (its 4
+#   actions tie none) and 59 records name a WDID no listing carries.
+cadence: "weekly: the resource's description (1 request); the count and the rows when the board reloads the table (2 requests)"
+license: "No licence stated in the data set's metadata; data.ca.gov site terms apply"
+attribution: "California State Water Resources Control Board"
+enabled: true
+role: "operation_records"
+event_types: []
+states: ["CA"]
+access: ["api", "csv"]
+access_detail: "The State Water Resources Control Board publishes the regional water boards' enforcement actions on California's open data portal, with no sign-in; the actions of the dairy and other animal facility programs are read whole."
+machine_readable: true
+legal_basis: "California Water Code sections 13267, 13301, 13304, 13323 and 13385 (the regional boards' enforcement orders and civil liability); Title 27 of the California Code of Regulations, sections 22560 to 22565 (confined animal facilities)"
+checked: "2026-12-26"
+# The number a record shares with a listed operation (pipeline/export/operation_records.py): the WDID, against the
+#   California list's measures (ca_wdid), within California, exactly one listing.
+operation_tie:
+  fields: [number]
+  list_key: ca_wdid
+  sources: [ca-ciwqs-cafo]
+  number_name: "WDID"
+  never: []

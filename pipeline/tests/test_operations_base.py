@@ -776,13 +776,138 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
     assert base.restore(bad, third) == 1 and not third.exists()
 
 
+def test_the_two_states_pack_and_restore_apart_each_of_its_own_kind(tmp_path):
+    root = tmp_path / "root"
+    ia_good(root / "data/build/operations")
+    # the record readers' state: a generation of its own beside the lists', in the same form
+    records = root / "data/build/operation-records"
+    syn_records(records)
+    assert base.pack(tmp_path / "ops.tar.gz", root) == 0
+    assert base.pack(tmp_path / "rec.tar.gz", root, records=True) == 0
+    with tarfile.open(tmp_path / "ops.tar.gz") as t:
+        assert sorted(t.getnames()) == ["data/build/operations/ia-dnr-afo.json", "data/build/operations/index.json"]
+    with tarfile.open(tmp_path / "rec.tar.gz") as t:
+        assert sorted(t.getnames()) == ["data/build/operation-records/index.json",
+                                        "data/build/operation-records/us-epa-icis-farm-history.json"]
+    other = tmp_path / "other"
+    assert base.restore(tmp_path / "rec.tar.gz", other, records=True) == 0
+    assert not (other / "data/build/operations").exists()
+    assert base.restore(tmp_path / "ops.tar.gz", other) == 0
+    assert sorted(p.name for p in (other / "data/build/operation-records").iterdir()) == [
+        "index.json", "us-epa-icis-farm-history.json"]
+    # each archive is refused as the other kind: nothing restored
+    third = tmp_path / "third"
+    assert base.restore(tmp_path / "rec.tar.gz", third) == 1 and not third.exists()
+    assert base.restore(tmp_path / "ops.tar.gz", third, records=True) == 1 and not third.exists()
+    # a record reader's read in the lists' state is never packed as the lists' (the form the earlier code reads)
+    mixed = tmp_path / "mixed"
+    ia_good(mixed / "data/build/operations")
+    syn_records(mixed / "data/build/operations")
+    assert base.pack(tmp_path / "mixed.tar.gz", mixed) == 1 and not (tmp_path / "mixed.tar.gz").exists()
+    ia_good(mixed / "data/build/operation-records")
+    assert base.pack(tmp_path / "mixed.tar.gz", mixed, records=True) == 1
+
+
+def syn_records(state: Path) -> dict:
+    """A record reader's accepted read of one invented record, written by run_records into state."""
+    from operations import us_epa_icis_farm_history as H
+
+    class One:
+        SOURCE_ID, STATE, VERSION, MAX_REQUESTS, RUN_LIMIT_S = H.SOURCE_ID, "US", H.VERSION, 5, None
+
+        @staticmethod
+        def probe(ctx):
+            return {}
+
+        @staticmethod
+        def plan(last, probed, whole):
+            return ("example",)
+
+        @staticmethod
+        def read(ctx, probed, last, archives):
+            rec = {"record_id": f"{H.SOURCE_ID}:inspection-KSG990001-1", "source_id": H.SOURCE_ID, "state": "KS",
+                   "number": "KSG990001", "kind": "inspection", "retrieved_at": ctx.read_at}
+            return {"records": [rec], "rows_read": 1, "archives": {"example": {"read_at": ctx.read_at}}}
+    c = base.Context(source_id=H.SOURCE_ID, read_at="2026-12-22T07:41:00Z", meter=base.Meter(5), sleep=lambda s: None)
+    e = base.run_records(One, c, state)
+    assert e["failure"] is None
+    return e
+
+
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
-    rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
+    lists, records = tmp_path / "operations", tmp_path / "operation-records"
+    rc = base.run(None, lists, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    # the Kansas Register is read on the Mac's runner only: skipped here with its line, every other reader asked
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) - 1 == 38
+    # every list reader but the Kansas Register (read on the Mac's runner only: skipped here with its line), then the
+    # record readers
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) - 1 + len(base.RECORD_READERS) == 42
     assert out.count("read on the Mac's runner and delivered through R2 (not read here)") == 1
-    assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
+    assert [line.split(":", 1)[0] for line in out.splitlines()[-4:]] == [
+        "us-epa-icis-farm-history", "ca-swrcb-enforcement-animal-history", "md-mde-afo-inspections",
+        "md-mde-afo-enforcement"]
+    assert all(": failed; " in line for line in out.splitlines()[-4:])
+    # the lists' state and the record readers' own state beside it, each holding its own sources only
+    assert base.records_dir_beside(lists) == records and base.RECORDS_STATE_DIR == base.STATE_DIR.parent / \
+        "operation-records"
+    assert set(json.loads((lists / "index.json").read_text())) == {
+        m.SOURCE_ID for m in (base.load(n) for n in base.READERS) if base.read_on(m) is None}
+    assert set(json.loads((records / "index.json").read_text())) == base.RECORD_SOURCES
+    assert base.run("mt-deq-cafo", lists, get=mt_web(), sleep=lambda s: None) == 0
+
+
+def fake_runs(monkeypatch):
+    """run_source and run_records recording the readers started, the state folder and the context each was given."""
+    started = []
+
+    def fake(mod, c, state_dir):
+        started.append((mod.SOURCE_ID, Path(state_dir), c))
+        return {"source_id": mod.SOURCE_ID, "failure": None, "last_run": {"outcome": "unchanged", "requests": 0,
+                                                                          "bytes": 0}}
+    monkeypatch.setattr(base, "run_source", fake)
+    monkeypatch.setattr(base, "run_records", fake)
+    monkeypatch.setattr(base, "log_line", lambda e: f"{e['source_id']}: unchanged")
+    monkeypatch.setattr(base, "records_log_line", lambda e: f"{e['source_id']}: unchanged")
+    return started
+
+
+def test_no_reader_starts_after_the_jobs_deadline_and_each_is_named_with_fixed_words(tmp_path, monkeypatch, capsys):
+    started = fake_runs(monkeypatch)
+    order = [m.SOURCE_ID for m in (base.load(n) for n in (*base.READERS, *base.RECORD_READERS))
+             if base.read_on(m) is None]          # a reader read on the Mac's runner is skipped with its own line
+    clock = iter(range(0, 10_000, 100))             # each reader starts 100 seconds after the one before
+    rc = base.run(None, tmp_path / "operations", deadline=1_000, wall=lambda: next(clock))
+    lines = [x for x in capsys.readouterr().out.splitlines() if "read on the Mac's runner" not in x]
+    assert [s for s, _d, _c in started] == order[:10]
+    assert lines[10:] == [f"{sid}: {base.NOT_STARTED}" for sid in order[10:]]
+    assert base.NOT_STARTED == "not started: the job's deadline passed"
+    assert rc == 1                                   # a reader not started fails the run, as a failed read does
+    assert not (tmp_path / "operations").exists()    # nothing written for the readers not started
+    # with no deadline every reader starts, and the record readers' state is beside the lists'
+    started.clear()
+    assert base.run(None, tmp_path / "operations") == 0 and [s for s, _d, _c in started] == order
+    assert {d for s, d, _c in started if s in base.RECORD_SOURCES} == {tmp_path / "operation-records"}
+    assert {d for s, d, _c in started if s not in base.RECORD_SOURCES} == {tmp_path / "operations"}
+
+
+def test_a_reader_that_starts_before_the_deadline_asks_no_request_after_it(tmp_path, monkeypatch):
+    started = fake_runs(monkeypatch)
+    slept = []
+    base.run("us-epa-icis-farm-history", tmp_path / "operations", sleep=slept.append, deadline=1_030, wall=lambda: 1_000,
+             clock=lambda: 0.0)
+    (_sid, _d, c), = started
+    c.sleep(1)                                       # a pause that ends before the deadline is taken
+    with pytest.raises(base.ReadError) as err:
+        c.sleep(31)                                  # one that would end after it is refused: no request follows
+    assert err.value.kind == "budget" and slept == [1]
+
+
+def test_the_run_command_takes_the_jobs_deadline(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(base, "run", lambda only=None, **kw: seen.update(only=only, **kw) or 0)
+    assert base.main(["run", "--source", "ia-dnr-afo", "--deadline", "1767000000"]) == 0
+    assert seen["only"] == "ia-dnr-afo" and seen["deadline"] == 1767000000.0 and seen["mac"] is False
+    assert base.main(["run", "--deadline", ""]) == 0 and seen["deadline"] is None and seen["only"] is None
+    assert base.main(["run"]) == 0 and seen["deadline"] is None
 
 
 # ------------------------------------------------------------------ the weekly workflow
@@ -816,7 +941,7 @@ def test_the_workflows_source_input_names_every_registered_reader():
     # every reader GitHub's runner reads; a reader read on the Mac's runner (READ_ON) is named nowhere in it
     import importlib
     text = workflow()["on"]["workflow_dispatch"]["inputs"]["source"]["description"]
-    for name in base.READERS:
+    for name in (*base.READERS, *base.RECORD_READERS):
         mod = importlib.import_module(f"operations.{name}")
         assert (mod.SOURCE_ID in text) is (base.read_on(mod) is None)
     assert "pa_dep_cafo" in base.READERS and base.mac_source_ids() == {"ks-sos-register-kdhe-livestock"}
@@ -825,7 +950,8 @@ def test_the_workflows_source_input_names_every_registered_reader():
 def test_the_workflow_writes_only_its_own_r2_object_and_gives_secrets_to_steps():
     d, text = workflow(), WORKFLOW.read_text()
     import re
-    assert re.findall(r"r2 object put (\S+)", text) == ["dirtywaterwatch-data/state/operations.tar.gz"]
+    assert re.findall(r"r2 object put (\S+)", text) == ["dirtywaterwatch-data/state/operations.tar.gz",
+                                                        "dirtywaterwatch-data/state/operation-records.tar.gz"]
     job = d["jobs"]["operations"]
     runs = "\n".join(st.get("run") or "" for st in job["steps"])
     assert "state/build.tar.gz" not in runs and "current/" not in runs
@@ -834,6 +960,41 @@ def test_the_workflow_writes_only_its_own_r2_object_and_gives_secrets_to_steps()
     assert read["env"]["AWS_ACCESS_KEY_ID"] == "" and "CLOUDFLARE_API_TOKEN" not in read["env"]
     assert "set -o pipefail" in read["run"] and "2>&1" in read["run"] and "| python3 -I scripts/log_redact.py" in read["run"]
     assert "operations.base run" in read["run"] and "proxy_run.py" in read["run"]
+
+
+def test_the_workflow_restores_and_saves_the_lists_and_the_record_readers_state_apart():
+    steps = workflow()["jobs"]["operations"]["steps"]
+    names = [s.get("name", "") for s in steps]
+    rl = names.index("Restore the operations state (R2 state/operations.tar.gz)")
+    rr = names.index("Restore the operation records state (R2 state/operation-records.tar.gz)")
+    read = names.index("Read the lists")
+    sl = names.index("Save the operations state to R2 (state/operations.tar.gz)")
+    sr = names.index("Save the operation records state to R2 (state/operation-records.tar.gz)")
+    assert rl < rr < read < sl < sr
+    restore = steps[rr]["run"]
+    assert "state_paths.py fetch state/operation-records.tar.gz operation-records.tar.gz" in restore
+    assert "-m operations.base restore --records ../operation-records.tar.gz" in restore
+    # absent: the first run, never a failure; there but not fetched or not restorable: nothing read or saved
+    assert 'elif [ "$rc" = 3 ]; then\n  echo "no operation records state yet' in restore.replace("    ", "")
+    assert restore.count("exit 1") == 2
+    save = steps[sr]["run"]
+    assert "-m operations.base pack --records ../operation-records.tar.gz" in save
+    assert "check-size operation-records.tar.gz" in save
+    assert "[ ! -s data/build/operation-records/index.json ]" in save
+    assert steps[sr]["if"] == steps[sl]["if"]
+    # the lists' steps are as they were: the lists' archive alone, without the flag
+    assert "-m operations.base restore ../operations.tar.gz" in steps[rl]["run"]
+    assert "-m operations.base pack ../operations.tar.gz" in steps[sl]["run"]
+
+
+def test_the_workflow_gives_the_run_the_jobs_deadline_fifty_minutes_in():
+    d = workflow()
+    job = d["jobs"]["operations"]
+    first = job["steps"][0]
+    assert first["name"].startswith("Job clock") and "OPS_DEADLINE=$(( $(date +%s) + 50 * 60 ))" in first["run"]
+    assert '>> "$GITHUB_ENV"' in first["run"] and job["timeout-minutes"] == 60
+    read = next(s for s in job["steps"] if s.get("name") == "Read the lists")
+    assert 'operations.base run --source "$OPS_SOURCE" --deadline "$OPS_DEADLINE"' in read["run"]
 
 
 def test_every_run_block_of_the_workflow_parses_as_shell(tmp_path):
@@ -1627,6 +1788,24 @@ def test_an_ids_entry_outside_its_form_fails_the_record_check(ids, why):
     rec["ids_as_written"] = ids
     with pytest.raises(schema.OperationError, match=f"^{re.escape(why)}$"):
         schema.check_operation(rec)
+
+
+@pytest.mark.parametrize("key", ["99971\n2", "99971\r2", "99971\r\n2"])
+def test_a_source_key_holding_a_line_break_fails_the_record_check(key):
+    # the published operation-records files refuse such an identifier (export/operation_records.py OPERATION_ID): the
+    # list's own check refuses it first, so a listing never ties a record the export would then refuse
+    from operations import schema
+    rec = schema.operation("ia-dnr-afo", key, "IA", name_as_written="Example Key Farm", read_at="2026-12-25T07:41:00Z",
+                           point_basis="none", norm={"family": "cattle", "status": "in_force", "class_as_listed": None})
+    with pytest.raises(schema.OperationError, match="^source_key holds a line break$"):
+        schema.check_operation(rec)
+    # blanks inside a key are kept, as the published files take them
+    rec = schema.operation("ia-dnr-afo", "21661 - 31041", "IA", name_as_written="Example Key Farm",
+                           read_at="2026-12-25T07:41:00Z", point_basis="none",
+                           norm={"family": "cattle", "status": "in_force", "class_as_listed": None})
+    schema.check_operation(rec)
+    from export.operation_records import OPERATION_ID
+    assert OPERATION_ID.fullmatch(rec["operation_id"]) and not OPERATION_ID.fullmatch(f"ia-dnr-afo:{key}")
 
 
 def test_an_id_that_reads_as_a_telephone_number_fails_the_check_as_contact_text():

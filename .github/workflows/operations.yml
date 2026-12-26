@@ -8,15 +8,24 @@ name: Feeding operation lists
 # CAFO authorizations, Washington WSDA's licensed dairies, Mississippi MDEQ's animal feeding operation general permit
 # coverages, Kentucky EEC's issued agriculture approvals, Illinois EPA's animal feeding operations inventory, Delaware
 # DNREC's notices of CAFO permit applications, West Virginia DEP's CAFO permits, Maine DEP's CAFO licences, and EPA's
-# national ICIS-NPDES permit file, the permits with a CAFO component). Keyless public services. The
+# national ICIS-NPDES permit file, the permits with a CAFO component), and after them EPA's inspection and enforcement
+# records at the farm permits (pipeline/operations/us_epa_icis_farm_history.py: the ICIS-NPDES and case downloads,
+# each read only when it changed), the California Water Boards' enforcement actions at animal facilities
+# (ca_swrcb_enforcement_animal_history.py) and Maryland MDE's animal feeding operation inspections and enforcement
+# actions (md_mde_afo_inspections.py, md_mde_afo_enforcement.py), each read only when its data set changed. Keyless
+# public services. The
 # result, data/build/operations/<source>.json and index.json (each source's last good read, a held read and the
-# latest failure, with their times; pipeline/operations/base.py), is restored from and saved to R2 state/operations.tar.gz
-# only. Nothing else reads it yet.
+# latest failure, with their times; pipeline/operations/base.py), is restored from and saved to R2
+# state/operations.tar.gz; the record readers' own state, data/build/operation-records/ in the same form, to R2
+# state/operation-records.tar.gz, so the lists' state keeps the form every earlier version of the readers reads. The
+# hourly refresh restores both, read only, for its export.
 # The Kansas Register (ks-sos-register-kdhe-livestock) is read on the Mac's own runner by the private site repository's
 # job, never here: rules.ks.gov answers GitHub's runner with a CAPTCHA. The run skips it with one line and refuses a
 # dispatch that names it (pipeline/operations/base.py, READ_ON); the hourly refresh merges the read the Mac delivers.
+# The job's clock: no reader starts after OPS_DEADLINE, 50 minutes into the job's 60, and a reader that started asks
+# no request after it (operations/base.py run --deadline), so the states are saved within the job's time.
 # A file at R2 state/PAUSE pauses it like the refresh: nothing is fetched or saved.
-# Its own concurrency group: it writes only its own R2 object (never state/build.tar.gz, never current/), so it never
+# Its own concurrency group: it writes only its own R2 objects (never state/build.tar.gz, never current/), so it never
 # waits on, blocks or cancels an hourly refresh or a state batch.
 # The secrets are given to the steps that use them, never to the job: CLOUDFLARE_R2_TOKEN and CLOUDFLARE_ACCOUNT_ID to
 # the steps that reach R2 (scripts/r2-s3-keys.sh), WEBSHARE_API to the read step (a connection failure or a plain 403
@@ -27,7 +36,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo, mt-deq-cafo, mn-mpca-feedlots, sc-des-livestock, ne-dwee-lwc, in-idem-cfo, md-mde-afo, ny-dec-cafo, fl-dep-afo, mi-egle-cafo, mo-dnr-afo, nc-deq-afo, nm-env-dairy, oh-epa-cafo, tx-tceq-cafo, wa-wsda-dairies, ms-mdeq-afo, ky-eec-kndop, il-iepa-afo, de-dnrec-cafo-notices, wv-dep-cafo, me-dep-cafo, wi-dnr-cafo, az-deq-afo, or-oda-cafo, vt-aafm-lfo-mfo, pa-dep-cafo, ga-epd-gag930000, ga-epd-geos-cafo, tn-tdec-cafo, nv-ndep-bwpc-cafo, ct-doag-milk-producers, id-isda-feedlots, id-isda-dairies, ut-ugrc-updes-cafo, us-epa-frs-al-cafo or us-epa-icis-cafo); empty reads every source"
+        description: "One source id to read (ia-dnr-afo, ca-ciwqs-cafo, mt-deq-cafo, mn-mpca-feedlots, sc-des-livestock, ne-dwee-lwc, in-idem-cfo, md-mde-afo, ny-dec-cafo, fl-dep-afo, mi-egle-cafo, mo-dnr-afo, nc-deq-afo, nm-env-dairy, oh-epa-cafo, tx-tceq-cafo, wa-wsda-dairies, ms-mdeq-afo, ky-eec-kndop, il-iepa-afo, de-dnrec-cafo-notices, wv-dep-cafo, me-dep-cafo, wi-dnr-cafo, az-deq-afo, or-oda-cafo, vt-aafm-lfo-mfo, pa-dep-cafo, ga-epd-gag930000, ga-epd-geos-cafo, tn-tdec-cafo, nv-ndep-bwpc-cafo, ct-doag-milk-producers, id-isda-feedlots, id-isda-dairies, ut-ugrc-updes-cafo, us-epa-frs-al-cafo, us-epa-icis-cafo, us-epa-icis-farm-history, ca-swrcb-enforcement-animal-history, md-mde-afo-inspections or md-mde-afo-enforcement); empty reads every source"
         required: false
         default: ''
   schedule:
@@ -44,11 +53,14 @@ jobs:
   operations:
     runs-on: ubuntu-latest
     # a weekly run: twenty-eight sources, about 130 requests and 280 MB, 180 MB of it EPA's file when it changes
-    # (2026-12-22); the Kansas Register's first read (about 3,400 requests) runs on the Mac's runner, not here
+    # (2026-12-22); the Kansas Register's first read (about 3,400 requests) runs on the Mac's runner, not here; the
+    # job clock's deadline is 50 minutes in (OPS_DEADLINE)
     timeout-minutes: 60
     env:
       PYTHONUNBUFFERED: '1'
     steps:
+      - name: Job clock (no reader starts after 50 minutes)
+        run: echo "OPS_DEADLINE=$(( $(date +%s) + 50 * 60 ))" >> "$GITHUB_ENV"
       - name: Secrets present
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
@@ -101,6 +113,25 @@ jobs:
             echo "::error::the operations state could not be fetched; nothing read or saved"; exit 1
           fi
           rm -f operations.tar.gz
+      - name: Restore the operation records state (R2 state/operation-records.tar.gz)
+        if: steps.pause.outputs.paused != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # the record readers' own state, beside the lists' (pipeline/operations/base.py RECORDS_STATE_DIR), by the
+          # same rule: absent, the first run (every record source starts with no last good read); there but not
+          # fetched or not restorable, the run stops
+          rc=0; python3 -I scripts/state_paths.py fetch state/operation-records.tar.gz operation-records.tar.gz || rc=$?
+          if [ "$rc" = 0 ]; then
+            (cd pipeline && .venv/bin/python -m operations.base restore --records ../operation-records.tar.gz) \
+              || { echo "::error::the operation records state could not be restored; nothing read or saved"; exit 1; }
+          elif [ "$rc" = 3 ]; then
+            echo "no operation records state yet: every record source starts afresh"
+          else
+            echo "::error::the operation records state could not be fetched; nothing read or saved"; exit 1
+          fi
+          rm -f operation-records.tar.gz
       - name: Read the lists
         id: read
         if: steps.pause.outputs.paused != '1'
@@ -116,7 +147,7 @@ jobs:
           set -o pipefail
           case "$OPS_SOURCE" in *[!a-z0-9-]*) echo "::error::bad source id"; exit 1 ;; esac
           rc=0
-          pipeline/.venv/bin/python pipeline/proxy_run.py sh -c 'cd pipeline && exec .venv/bin/python -m operations.base run --source "$OPS_SOURCE"' 2>&1 \
+          pipeline/.venv/bin/python pipeline/proxy_run.py sh -c 'cd pipeline && exec .venv/bin/python -m operations.base run --source "$OPS_SOURCE" --deadline "$OPS_DEADLINE"' 2>&1 \
             | python3 -I scripts/log_redact.py || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           [ -s data/build/operations/index.json ] || { echo "::error::no operations index was written"; exit 1; }
@@ -132,11 +163,25 @@ jobs:
           (cd pipeline && .venv/bin/python -m operations.base pack ../operations.tar.gz)
           python3 -I scripts/state_paths.py check-size operations.tar.gz
           wrangler r2 object put dirtywaterwatch-data/state/operations.tar.gz --file operations.tar.gz --remote
+      - name: Save the operation records state to R2 (state/operation-records.tar.gz)
+        # the same rule for the record readers' own state; a run that wrote none (one list read by hand before any
+        # record reader ran) has nothing to save
+        if: steps.pause.outputs.paused != '1' && steps.read.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ ! -s data/build/operation-records/index.json ]; then
+            echo "no operation records state was written: nothing to save"; exit 0
+          fi
+          (cd pipeline && .venv/bin/python -m operations.base pack --records ../operation-records.tar.gz)
+          python3 -I scripts/state_paths.py check-size operation-records.tar.gz
+          wrangler r2 object put dirtywaterwatch-data/state/operation-records.tar.gz --file operation-records.tar.gz --remote
       - name: A source that failed fails the run
         if: steps.pause.outputs.paused != '1' && steps.read.outputs.rc != '0'
         env:
           AWS_ACCESS_KEY_ID: ''       # no storage keys here (scripts/r2-s3-keys.sh put them in the job's environment)
           AWS_SECRET_ACCESS_KEY: ''
         run: |
-          echo "::error::a source failed its read; its last good read was kept (the read step's lines say which)"
+          echo "::error::a source failed its read or was not started before the job's deadline; its last good read was kept (the read step's lines say which)"
           exit 1

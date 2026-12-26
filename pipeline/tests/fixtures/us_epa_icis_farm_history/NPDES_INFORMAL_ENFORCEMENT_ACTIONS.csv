@@ -1,0 +1,6 @@
+"NPDES_ID","REGISTRY_ID","AGENCY","ACTIVITY_ID","ACTIVITY_TYPE_CODE","ACTIVITY_TYPE_DESC","ENF_TYPE_CODE","ENF_TYPE_DESC","ACHIEVED_DATE","ENF_IDENTIFIER","OFFICIAL_FLG"
+"KSG990001","110099999001","State","3700000001","AIF","Administrative - Informal","NOV","Notice of Violation","04/03/2026","KS-L0000000000000001","Y"
+"KSG990001","110099999001","State","3700000001","AIF","Administrative - Informal","NOV","Notice of Violation","04/03/2026","KS-L0000000000000001","Y"
+"NYG990010","110099999014","EPA","3700000002","AIF","Administrative - Informal","WL","Letter of Violation/ Warning Letter","02/11/2024","NY-L0000000000000002","N"
+"KSG990001","110099999001","State","3700000003","AIF","Administrative - Informal","NONC","Notice of Noncompliance Issued","09/09/2025","KS-L0000000000000003","Y"
+"NE0990002","110099999004","State","3700000003","AIF","Administrative - Informal","NONC","Notice of Noncompliance Issued","09/09/2025","KS-L0000000000000003","Y"

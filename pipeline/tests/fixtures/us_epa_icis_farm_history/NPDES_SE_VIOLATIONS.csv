@@ -1,0 +1,5 @@
+"NPDES_ID","NPDES_VIOLATION_ID","VIOLATION_TYPE_CODE","VIOLATION_CODE","VIOLATION_DESC","SINGLE_EVENT_VIOLATION_DATE","SINGLE_EVENT_END_DATE","SINGLE_EVENT_VIOLATION_COMMENT","SINGLE_EVENT_AGENCY_TYPE_CODE","RNC_DETECTION_CODE","RNC_DETECTION_DESC","RNC_DETECTION_DATE","RNC_RESOLUTION_CODE","RNC_RESOLUTION_DESC","RNC_RESOLUTION_DATE"
+"KSG990001","3900000001","S","F001C","Failure to maintain records necessary to show proper management of MLPW","03/10/2026","","Records incomplete at the example yard.  ","ST6","","","","","",""
+"KSG990001","3900000002","S","A0019","WW CAFO - Production Area Runoff","03/10/2026","","Runoff reached an example ditch.","ST6","","","","","",""
+"NE0990002","3900000003","S","D0A11","WW CAFO - Discharge without a permit","08/20/2025","","","ST6","","","","","",""
+"COG990003","3900000004","S","B0028","Violation Specified in Comment","12/01/2023","","Example comment text.","OT6","","","","","",""
