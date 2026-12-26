@@ -27,13 +27,15 @@ level: "state"
 #   three months hold none.
 # Each complaint's public page (page 34251, "Complaint Details") is the record's link. The reader reads it once, and
 #   again when the list shows the complaint's status changed, through the same route as the list (the ISP tier on the
-#   runner; the residential tier is left to TDEC's Events Report): the program area, how the complaint came in, the
-#   dates, the responsible party, where it was referred and the comments (the complaint's description and the
-#   division's write-up), kept in raw.page as TDEC wrote them; nothing is computed from them into a record, and every
-#   record stays a complaint with water "not stated". The division's staff write the comments, in the first person
-#   where they report what they found ("We found ...", "I observed ..."). About 43 KB a page; the history's 768 pages
-#   about 33 MB, read in the first run or two. After a bot check, a sign-in page, three failed pages in a row or a
-#   run whose pages end on a refusal, no page is asked for a day: TDEC's Events Report is read from the same host.
+#   runner; never the residential tier, which is left to TDEC's Events Report): the program area, how the complaint
+#   came in, the dates, the responsible party, where it was referred and the comments (the complaint's description
+#   and the division's write-up), kept in raw.page as TDEC wrote them; nothing is computed from them into a record,
+#   and every record stays a complaint with water "not stated". The division's staff write the comments, in the first
+#   person where they report what they found ("We found ...", "I observed ..."). About 43 KB a page, asked one a
+#   minute and at most ten a run (refresh 51868699424, 2026-12-26: asked a second apart, the fourth page met the
+#   host's challenge); the history's 768 pages, about 33 MB, in about 77 hourly runs. After a bot check, a sign-in
+#   page, a refusal or three failed pages in a row, no page is asked for a day: TDEC's Events Report is read from the
+#   same host.
 cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week; each complaint's page once, and again when its status changes"
 license: "none stated (public records)"
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"

@@ -159,6 +159,102 @@ def test_no_residential_plan_says_so(res, capsys):
                                        'proxy-residential no plan; ended unread')
 
 
+# ------------------------------------------------------------------ a read kept off the tier (get(residential=False))
+
+def test_a_read_kept_off_the_residential_tier_ends_after_the_isp_tier(res, capsys):
+    h, state = res
+    get = getter(*refused(), response(body=b'%PDF-1.7 list', url=PDF_URL))
+    got = common.http_get(PDF_URL, get=get, source_id='tn-test', residential=False)
+    assert got.status_code == 403 and routes(get) == ['direct', '18888', '18889']     # the allowed host's tier unused
+    assert residential_users(get) == [] and not (h.RESIDENTIAL_DIR / 'ledger.json').exists()
+    assert lines(capsys) == ['fallback: www.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp HTTP 403; '
+                             'ended unread']
+    assert all('residential' not in c.kwargs for c in get.call_args_list)   # the switch never reaches a request
+    assert h._residential_ok.get() is True                                  # and holds for that read only
+
+
+def test_a_read_kept_off_the_tier_is_read_through_the_isp_tier_as_before(res):
+    h, state = res
+    get = getter(*refused(2), response(body=b'pdf', url=PDF_URL))
+    assert common.http_get(PDF_URL, get=get, source_id='tn-test', residential=False).content == b'pdf'
+    assert routes(get) == ['direct', '18888', '18889'] and h.take_route('tn-test') == 'proxy-isp'
+
+
+def test_a_residential_session_is_not_used_by_a_read_kept_off_the_tier(res):
+    h, state = res
+    pin = {'tier': h.RESIDENTIAL, 'session': 123456789, 'jar': requests.cookies.RequestsCookieJar()}
+    h._set_pin('tn-test', 'dataviewers.tdec.tn.gov', pin)
+    get = getter(response(url=CSV_URL))
+    with pytest.raises(h.ProxyFetchError, match='residential tier not asked at dataviewers.tdec.tn.gov'):
+        common.http_get(CSV_URL, get=get, source_id='tn-test', residential=False)
+    assert get.call_count == 0 and h._pin_of('tn-test', 'dataviewers.tdec.tn.gov') is pin   # nothing sent; kept
+
+
+TDEC_PAGE = 'https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34251:::NO::P34251_ROW_ID:1'
+TDEC_CAFO = 'https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34001'
+
+
+def read_through_every_tier(url, source_id):
+    """A default read of an allowed host that the runner, the data centre and the ISP refuse: its routes."""
+    get = getter(*[response(403, PLAIN_403, url=url) for _ in range(3)], response(body=b'report', url=url))
+    got = common.http_get(url, get=get, source_id=source_id)
+    return routes(get), got.status_code
+
+
+def test_a_read_kept_off_the_tier_leaves_no_verdict_and_the_hosts_other_readers_keep_every_tier(res, capsys):
+    h, state = res
+    get = getter(*[response(403, PLAIN_403, url=TDEC_PAGE) for _ in range(3)])
+    assert common.http_get(TDEC_PAGE, get=get, source_id='tn-pages', residential=False).status_code == 403
+    assert routes(get) == ['direct', '18888', '18889'] and state.refused('dataviewers.tdec.tn.gov') is None
+    assert lines(capsys) == ['fallback: dataviewers.tdec.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp HTTP '
+                             '403; ended unread']
+    # TDEC's Events Report and the permits report later in the same run: every tier, the residential one included
+    assert read_through_every_tier(TDEC, 'tn-tdec-events-report') == (['direct', '18888', '18889', '80'], 200)
+    assert read_through_every_tier(TDEC_CAFO, 'tn-tdec-cafo') == (['direct', '18888', '18889', '80'], 200)
+
+
+def test_a_default_read_every_tier_refused_still_leaves_its_verdict(res):
+    h, state = res
+    get = getter(*[response(403, PLAIN_403, url=TDEC_PAGE) for _ in range(4)])
+    assert common.http_get(TDEC_PAGE, get=get, source_id='tn-pages').status_code == 403
+    assert routes(get) == ['direct', '18888', '18889', '80'] and state.refused('dataviewers.tdec.tn.gov') == ''
+    assert read_through_every_tier(TDEC, 'tn-tdec-events-report') == (['direct'], 403)    # the run's verdict
+
+
+def test_a_read_kept_off_the_tier_on_a_host_not_allowed_it_still_leaves_its_verdict(res):
+    h, state = res
+    url = 'https://agency.example.gov/r.csv'
+    get = getter(*[response(403, PLAIN_403, url=url) for _ in range(3)])
+    assert common.http_get(url, get=get, source_id='tn-test', residential=False).status_code == 403
+    assert routes(get) == ['direct', '18888', '18889'] and state.refused('agency.example.gov') == ''
+    later = getter(response(403, PLAIN_403, url=url), response(url=url))
+    assert common.http_get(url, get=later, source_id='other').status_code == 403 and routes(later) == ['direct']
+
+
+@pytest.mark.parametrize('value', [False, None, 0, ''])
+def test_a_false_value_keeps_the_read_off_the_tier(res, value):
+    h, state = res
+    get = getter(*refused(), response(body=b'pdf', url=PDF_URL))
+    assert common.http_get(PDF_URL, get=get, source_id='tn-test', residential=value).status_code == 403
+    assert routes(get) == ['direct', '18888', '18889']
+
+
+@pytest.mark.parametrize('value', [True, 'default'])
+def test_true_or_no_value_keeps_the_residential_tier(res, value):
+    h, state = res
+    get = getter(*refused(), response(body=b'pdf', url=PDF_URL))
+    kw = {} if value == 'default' else {'residential': value}
+    assert common.http_get(PDF_URL, get=get, source_id='tn-test', **kw).content == b'pdf'
+    assert routes(get) == ['direct', '18888', '18889', '80']
+
+
+def test_without_the_proxy_service_the_switch_is_not_passed_to_the_request(res, monkeypatch):
+    monkeypatch.delenv('WEBSHARE_API', raising=False)
+    get = getter(response(url=PDF_URL))
+    assert common.http_get(PDF_URL, get=get, source_id='tn-test', residential=False).status_code == 200
+    assert 'residential' not in get.call_args.kwargs
+
+
 def test_a_residential_connection_failure_tries_another_session(res):
     h, state = res
     get = getter(*refused(), requests.ConnectTimeout(), response(body=b'pdf', url=PDF_URL))

@@ -42,9 +42,10 @@ The route (the hourly reader's, tn_tdec_complaints_animal_waste)
   opens its own APEX session; the report page is never asked) and a request budget (MAX_REQUESTS) that counts every
   request the transport sends, its tier tries and redirect hops included. The host lists "session": true in
   data/residential-proxy-hosts.json, so the transport keeps the exit and the cookies of the tier that read the first
-  page for the second. The workflow step turns the residential tier off (a run's residential bytes 0), so the pages
-  are read by the direct, data-centre and ISP route the hourly readers take for this host and by nothing else. The
-  pages are asked one at a time, PAUSE_S (one second) apart, within WALL_S.
+  page for the second. Each page is asked with residential=False, as the reader asks its pages, and the workflow
+  step turns the residential tier off too (a run's residential bytes 0), so the pages are read by the direct,
+  data-centre and ISP route and by nothing else. The pages are asked one at a time, PAUSE_S (one second) apart,
+  within WALL_S.
 
 Stops (fixed words; the page after it is not asked; nothing is retried another way; exit 1)
   - challenge: the transport's bot check (BotCheck: an x-amzn-waf-action or cf-mitigated header, a challenge page),
@@ -52,7 +53,9 @@ Stops (fixed words; the page after it is not asked; nothing is retried another w
   - sign-in: a password field, or a final address on the application's sign-in page;
   - refused: an HTTP status of 400 or more, or any status other than 200;
   - elsewhere: another page of the application answered (its final address is not page 34251 on the host);
-  - deferred, budget, time, too large, failed (a transport failure's fixed kind, common.error_category).
+  - deferred, budget, time, too large, failed (a transport failure's fixed kind, common.error_category, or
+    "incomplete": an answer the transport cut short, a 200 cut mid-body or a redirect then a lost connection, whose
+    words give a status under 400).
 
 Run from pipeline/: python -m ingest.tn_tdec_page_probe (no arguments; in the workflow under proxy_run.py, which keeps
 the proxy key out of this process).
@@ -78,7 +81,7 @@ MAX_REQUESTS = 20                # every request of the probe: its own and the t
 WALL_S = 10 * 60                 # the probe's time limit (the job's is 15 minutes)
 PREFIX = "tn-page-probe:"
 TIERS = ("proxy-datacenter", "proxy-isp", "proxy-residential")
-CATEGORIES = ("timeout", "refused", "tls", "redirects", "reset", "dns", "unreachable", "unreadable")
+CATEGORIES = ("timeout", "refused", "tls", "redirects", "reset", "dns", "unreachable", "unreadable", "incomplete")
 LABEL_MAX_CHARS = 60
 LABEL_MAX_WORDS = 8
 ITEM = re.compile(r"P\d{1,6}_[A-Z][A-Z0-9_]{0,60}")
@@ -404,7 +407,7 @@ def ask(url: str, sess, counter, deadline: float) -> tuple[int, CaseInsensitiveD
     if not counter.take():
         raise _Stop("budget")
     r = http_get(url, get=sess.get, source_id=R.SOURCE_ID, headers=R.HEADERS, timeout=(20, 120), stream=True,
-                 allow_redirects=True, request_budget=counter)
+                 allow_redirects=True, request_budget=counter, residential=False)
     try:
         status = int(r.status_code)
         headers = CaseInsensitiveDict(dict(r.headers or {}))
@@ -462,7 +465,10 @@ def failure(e: BaseException) -> tuple[str, int | None, str]:
     m = re.match(r"HTTP (\d{3}) at ", str(e))       # the transport's fixed words for the status it ended on
     if m:
         code = int(m.group(1))
-        return ("challenge" if code == 202 else "refused"), code, ""
+        if code == 202:
+            return "challenge", code, ""
+        # an answer cut short (a 200 cut mid-body, a redirect then a lost connection) is no refusal of the host
+        return ("refused", code, "") if code >= 400 else ("failed", code, "incomplete")
     kind = error_category(e)
     return "failed", None, kind if kind in CATEGORIES else "failed"
 
