@@ -19,7 +19,7 @@ event_types: ["cso", "sso", "bypass"]
 states: ["MD"]
 registry_ids: ["md-mde-sewer-overflows-2023"]
 access: ["csv", "api"]
-access_detail: "Socrata SODA https://opendata.maryland.gov/resource/stgj-u72u.json (the whole table, $order=:id, pages of 5,000, checked against its count(*)) and metadata https://opendata.maryland.gov/api/views/stgj-u72u.json (column names and rowsUpdatedAt). 3,715 rows on 2026-12-26."
+access_detail: "Maryland's open data portal, https://opendata.maryland.gov/resource/stgj-u72u.json: the whole table, read in pages and checked against the table's row count, with the column names and the time of the last reload from https://opendata.maryland.gov/api/views/stgj-u72u.json. 3,715 rows on Dec. 26, 2026."
 machine_readable: true
 legal_basis: "Md. Code, Environment § 9-331.1; COMAR 26.08.10"
 checked: "2026-12-26"

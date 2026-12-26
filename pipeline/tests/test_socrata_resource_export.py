@@ -329,3 +329,73 @@ def test_the_generic_block_keeps_its_records_when_the_read_is_short(tmp_path, mo
         assert runner.run(HIST, out=str(out), sources_dir=src) == 1
         after = json.loads(out.read_text())
         assert after["ok"] is False and why in after["error"] and after["records"] == first["records"]
+
+
+# ---------------------------------------------------------------- the review's four: times, precision, columns, count
+
+def test_a_date_is_read_only_at_midnight_and_another_time_is_refused():
+    cols = {c["field"]: c for c in Q.export_columns(meta_of("3rgd-zjxx"))}
+    assert Q.export_text(cols["date_discovered"], "2013-04-24T00:00:00.000") == "04/24/2013"
+    assert Q.export_text(cols["date_discovered"], "2013-04-24T00:00:00") == "04/24/2013"
+    for bad in ("2013-04-24T14:00:00.000", "2013-04-24T00:00:01", "2013-04-24T00:00:00.001"):
+        with pytest.raises(Q.QueryError, match="date of a form"):
+            Q.export_text(cols["date_discovered"], bad)
+
+
+def test_a_currency_column_of_precision_zero_has_no_places():
+    col = {"field": "fee", "name": "FEE", "kind": "number", "format": {"precisionStyle": "currency", "precision": "0"}}
+    assert Q.export_text(col, "750") == "750" and Q.export_text(col, "749.6") == "750"
+    col0 = {**col, "format": {"precisionStyle": "currency", "precision": 0}}  # the integer form: 0 places, not 2
+    assert Q.export_text(col0, "750") == "750"
+    col2 = {**col, "format": {"precisionStyle": "currency"}}                    # no precision: two places, as before
+    assert Q.export_text(col2, "750") == "750.00"
+
+
+def test_a_table_without_a_column_the_reader_reads_is_not_read(monkeypatch):
+    serve(monkeypatch, Table("3rgd-zjxx"))
+    with pytest.raises(Q.QueryError, match="no longer has the column spill_volume_gallons"):
+        Q.read_export("https://opendata.maryland.gov", "3rgd-zjxx", Requests(None), HIST, 10_000_000, 10 ** 12,
+                      required=("overflow_type", "spill_volume_gallons"))
+    # both ways: every column today's readers read is in today's tables
+    block = socrata_block_of(HIST)
+    serve(monkeypatch, Table("3rgd-zjxx"))
+    Q.read_export("https://opendata.maryland.gov", "3rgd-zjxx", Requests(None), HIST, 10_000_000, 10 ** 12,
+                  required=tuple(block["safe_fields"]))
+    have = {Q.header_key(c["name"]) for c in Q.export_columns(meta_of("stgj-u72u"))}
+    assert set(M.CSV_FIELDS) <= have
+
+
+def socrata_block_of(source_id: str) -> dict:
+    import yaml
+    doc = yaml.safe_load((Path(__file__).resolve().parents[2] / "data" / "sources" / f"{source_id}.yaml").read_text())
+    blocks = doc["fetch"] if isinstance(doc["fetch"], list) else [doc["fetch"]]
+    return next(b for b in blocks if b.get("dataset") == "3rgd-zjxx")
+
+
+class Recount(Table):
+    """A table whose metadata gives no rowsUpdatedAt and whose count answers each time from a list."""
+
+    def __init__(self, counts: list[int], **kw):
+        super().__init__("3rgd-zjxx", **kw)
+        self.meta = {k: v for k, v in self.meta.items() if k != "rowsUpdatedAt"}
+        self.counts = list(counts)
+
+    def get(self, url, **kw):
+        params = dict(kw.get("params") or {})
+        if url.endswith("/resource/3rgd-zjxx.json") and "$select" in params:
+            self.calls.append((url, params))
+            return Answer(json.dumps([{"n": str(self.counts.pop(0))}]).encode())
+        return super().get(url, **kw)
+
+
+def test_with_no_rowsupdatedat_the_rows_are_counted_again_after_the_last_page(monkeypatch):
+    t = serve(monkeypatch, Recount([14, 14]))
+    read = Q.read_export("https://opendata.maryland.gov", "3rgd-zjxx", Requests(None), HIST, 10_000_000, 10 ** 12)
+    assert read["count"] == 14 and sum(1 for _, p in t.calls if "$select" in p) == 2
+    serve(monkeypatch, Recount([14, 15]))
+    with pytest.raises(Q.QueryError, match="row count moved during the read"):
+        Q.read_export("https://opendata.maryland.gov", "3rgd-zjxx", Requests(None), HIST, 10_000_000, 10 ** 12)
+    # with rowsUpdatedAt, as today, no second count is asked
+    t3 = serve(monkeypatch, Table("3rgd-zjxx"))
+    Q.read_export("https://opendata.maryland.gov", "3rgd-zjxx", Requests(None), HIST, 10_000_000, 10 ** 12)
+    assert sum(1 for _, p in t3.calls if "$select" in p) == 1

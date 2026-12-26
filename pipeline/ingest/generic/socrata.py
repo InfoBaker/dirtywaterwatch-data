@@ -68,8 +68,10 @@ def fetch_export(block: dict, sess) -> Fetched:
     from ingest.echo_pacing import Requests
     cap = int(block.get("max_rows", 200_000))
     budget = 3 + -(-cap // Q.EXPORT_PAGE_ROWS) + 1          # the metadata twice, the count, the pages; one spare
+    snake = ((block.get("csv") or {}).get("headers") or block.get("headers_style") or "snake") == "snake"
     read = Q.read_export(block["domain"], block["dataset"], Requests(budget), None, EXPORT_PAGE_BYTES,
-                         time.monotonic() + EXPORT_WALL_S, get=getattr(sess, "get", None), max_rows=cap)
+                         time.monotonic() + EXPORT_WALL_S, get=getattr(sess, "get", None), max_rows=cap,
+                         required=tuple(block.get("safe_fields") or ()) if snake else ())
     out = Fetched(Q.export_csv(read["header"], read["rows"]).encode("utf-8"), "csv")
     if block.get("metadata"):
         out.meta, out.meta_bytes = read["meta"], json.dumps(read["meta"], ensure_ascii=False).encode("utf-8")

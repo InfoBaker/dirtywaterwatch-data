@@ -792,7 +792,7 @@ def fetch(sess: requests.Session) -> tuple[str, dict, bytes, bytes]:
     """The whole table through the resource address in the retired export's form (module docstring): the rows as CSV
     text under the export's column names, the metadata, and both as the bytes saved in data/raw."""
     read = Q.read_export(DOMAIN, DATASET, Requests(MAX_REQUESTS), SOURCE_ID, MAX_PAGE_BYTES,
-                         time.monotonic() + WALL_S, get=sess.get)
+                         time.monotonic() + WALL_S, get=sess.get, required=tuple(CSV_FIELDS))
     text = Q.export_csv(read["header"], read["rows"])
     return text, read["meta"], text.encode("utf-8"), json.dumps(read["meta"], ensure_ascii=False).encode("utf-8")
 
