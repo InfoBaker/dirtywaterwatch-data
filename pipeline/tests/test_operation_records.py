@@ -315,6 +315,76 @@ def test_the_detail_version_moves_when_a_tied_record_changes(tmp_path):
     assert c["KS"]["detail_version"] != a["KS"]["detail_version"]
 
 
+# ------------------------------------------------------------------ schedule events
+
+def schedule(vid, event, code, kind="report_schedule", **kw):
+    """A schedule violation record of New York's listing NYA00E001 (EPA's file: one per status code of an event)."""
+    kw = {"date": "2022-03-31", **kw}
+    rec = record(f"violation-{vid}", "NYA00E001", "NY", kind=kind, kind_as_written=f"{code} Example schedule text",
+                 kind_code=code, agency=None, date_kind="due", schedule_item_code="PR003",
+                 schedule_item_as_written="CAFO Annual Report", received_date="2022-05-09", **kw)
+    if event:
+        rec["schedule_event_id"] = event
+    return rec
+
+
+SCHEDULES = [schedule(999, "7000001", "C40"), schedule(1000, "7000001", "C10"), schedule(1001, "7000001", "C30"),
+             schedule(1002, "7000002", "C40", date="2021-03-31"),
+             schedule(5, "7000001", "C10", kind="order_schedule"),             # the same id on an order's schedule
+             schedule(6, None, "C40", date="2020-03-31")]                       # no event id: a record of its own
+
+
+def test_a_schedule_event_is_counted_once_and_its_last_entered_record_is_marked(tmp_path):
+    files, ops, *_ = export_path(tmp_path, records=RECORDS + SCHEDULES)
+    ny = {r["record_id"].rsplit(":", 1)[1]: r for r in files["NY"]["records"]}
+    # the file keeps every record
+    assert sorted(ny) == ["inspection-NYA00E001-12", "violation-1000", "violation-1001", "violation-1002",
+                          "violation-5", "violation-6", "violation-999"]
+    assert files["NY"]["count"] == 7
+    # of each event, the record with the highest violation id, compared as a number (1001 above 999)
+    marked = sorted(k for k, r in ny.items() if r.get(R.LAST) is True)
+    assert marked == ["violation-1001", "violation-1002", "violation-5"]
+    assert not any(R.LAST in r for k, r in ny.items() if k not in marked)
+    assert ny["violation-1001"]["schedule_event_id"] == "7000001"
+    assert list(ny["violation-1001"]).index("schedule_event_id") + 1 == list(ny["violation-1001"]).index(R.LAST)
+    # the listing counts acts: the inspection, three events (a report event of two ids, an order's event of the same
+    # id) and the schedule record that names no event
+    o = ops["ny-dec-cafo:NYA00E001"]
+    assert o["records_count"] == 5
+    assert o["records_by_kind"] == {"inspection": 1, "report_schedule": 3, "order_schedule": 1}
+    # with no event ids every record is an act, as before
+    plain = [{k: v for k, v in r.items() if k != "schedule_event_id"} for r in SCHEDULES]
+    files, ops, *_ = export_path(tmp_path / "none", records=RECORDS + plain)
+    assert ops["ny-dec-cafo:NYA00E001"]["records_count"] == 7
+    assert not any(R.LAST in r for r in files["NY"]["records"])
+
+
+def test_a_removed_last_record_hands_the_mark_to_the_events_next_record(tmp_path):
+    gone = [req(0, kind="record", match=f"{SID}:violation-1001")]
+    files, ops, *_ = export_path(tmp_path, gone, records=RECORDS + SCHEDULES)
+    ny = {r["record_id"].rsplit(":", 1)[1]: r for r in files["NY"]["records"]}
+    assert "violation-1001" not in ny and files["NY"]["count"] == 6
+    assert sorted(k for k, r in ny.items() if r.get(R.LAST) is True) == ["violation-1000", "violation-1002",
+                                                                        "violation-5"]
+    assert ops["ny-dec-cafo:NYA00E001"]["records_count"] == 5
+    # a field request on the event id leaves each of its records an act of its own
+    files, ops, *_ = export_path(tmp_path / "field", [req(1, kind="field", match="schedule_event_id",
+                                                          scope={"source_id": SID})], records=RECORDS + SCHEDULES)
+    assert ops["ny-dec-cafo:NYA00E001"]["records_count"] == 7
+    assert not any(R.LAST in r or "schedule_event_id" in r for r in files["NY"]["records"])
+
+
+def test_the_mark_is_the_exports_never_a_readers():
+    from operations.record_schema import RecordError, check_record
+    check_record(schedule(1, "7000001", "C10"))
+    with pytest.raises(RecordError):
+        check_record({**schedule(1, "7000001", "C10"), R.LAST: True})
+    with pytest.raises(RecordError):
+        check_record({**schedule(1, "7000001", "C10"), "schedule_event_id": ""})
+    assert R.last_entered([schedule(9, "1", "C10"), schedule(10, "1", "C40"), schedule(8, None, "C20")]) == \
+        {f"{SID}:violation-10"}
+
+
 def test_every_live_state_has_its_file_with_the_source_line(plain):
     files = plain[0]
     assert sorted(files) == ["KS", "MT", "ND", "NY", "SC", "TX", "WA"]

@@ -246,6 +246,30 @@ def test_the_release_link_by_enforcement_id_and_by_report_id(tmp_path):
     assert linked == [f"{CAS}:900102", f"{MDIS}:7700002"]
 
 
+def test_a_report_of_the_same_visit_links_to_the_visits_farm_waste_record(tmp_path):
+    # MDE's report reader keeps one record per visit under its earliest report id and lists the visit's other reports
+    def visit(event_id, source, reports):
+        return {"event_id": event_id, "source_id": source, "category": "farm",
+                "raw": {"ai_id": "90001", "same_visit": [{"report_id": r, "tie": "same_day"} for r in reports]}}
+    farm = "md-mde-afo-inspections-farm"
+    files = export_path(tmp_path / "a", written=[visit(f"{farm}:7700001", farm, ["7700002"])])[0]
+    by = {r["record_id"]: r for f in files.values() for r in f["records"]}
+    assert by[f"{MDIS}:7700001"]["release_event_id"] == f"{farm}:7700001"          # the record's own key
+    assert by[f"{MDIS}:7700002"]["release_event_id"] == f"{farm}:7700001"          # listed in raw.same_visit
+    assert "release_event_ids" not in by[f"{MDIS}:7700002"]
+    # a report the visit's record does not list links to nothing
+    files = export_path(tmp_path / "b", written=[visit(f"{farm}:7700001", farm, ["7700009"])])[0]
+    by = {r["record_id"]: r for f in files.values() for r in f["records"]}
+    assert "release_event_id" not in by[f"{MDIS}:7700002"] and by[f"{MDIS}:7700001"]["release_event_id"]
+    # another source's record that lists the same report id names no Maryland visit
+    other = visit("ca-swrcb-enforcement-animal:900199", "ca-swrcb-enforcement-animal", ["7700002"])
+    files = export_path(tmp_path / "c", written=[other])[0]
+    assert not any("release_event_id" in r for r in files["MD"]["records"])
+    assert R.farm_events([visit(f"{farm}:7700001", farm, ["7700002", "7700003"])]) == {
+        f"{farm}:7700001": f"{farm}:7700001", f"{farm}:7700002": f"{farm}:7700001",
+        f"{farm}:7700003": f"{farm}:7700001"}
+
+
 def test_no_release_link_where_the_export_wrote_no_farm_waste_record(plain):
     assert not any("release_event_id" in r or "release_event_ids" in r
                    for f in plain[0].values() for r in f["records"])

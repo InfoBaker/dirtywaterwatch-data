@@ -73,8 +73,11 @@ underscore is left out, counted (ID_OUTSIDE).
   report_schedule  NPDES_PS_VIOLATIONS (permit schedules), keyed by NPDES_VIOLATION_ID: kind_as_written and
                    kind_code as a violation's, schedule_item_as_written SCHEDULE_EVENT_DESC, schedule_item_code
                    SCHEDULE_EVENT_CODE (PR003 "CAFO Annual Report"), date SCHEDULE_DATE (due), done_date ACTUAL_DATE,
-                   received_date REPORT_RECEIVED_DATE.
-  order_schedule   NPDES_CS_VIOLATIONS (compliance schedules of orders), as a report_schedule.
+                   received_date REPORT_RECEIVED_DATE, schedule_event_id PERM_SCHEDULE_EVENT_ID (EPA's file enters one
+                   schedule event under a violation record per status code, C10 to C40, as its status changes: the
+                   NPDES_VIOLATION_IDs of one event share it; export/operation_records.py counts the event once).
+  order_schedule   NPDES_CS_VIOLATIONS (compliance schedules of orders), as a report_schedule; schedule_event_id
+                   COMP_SCHEDULE_EVENT_ID.
   record_id        <source_id>:inspection-<permit>-<ACTIVITY_ID>, :informal-<permit>-<ACTIVITY_ID>,
                    :formal-<permit>-<ACTIVITY_ID>, :violation-<NPDES_VIOLATION_ID>.
   number           the permit number (NPDES_ID); other_numbers the act's other farm permits in the same member.
@@ -104,7 +107,7 @@ from operations.schema import as_written
 
 SOURCE_ID = "us-epa-icis-farm-history"
 STATE = "US"                 # national: each record carries its own state
-VERSION = 1
+VERSION = 2                  # 2: schedule_event_id on the schedule records
 ZIP_URL = EPA.ZIP_URL
 CASE_URL = "https://echo.epa.gov/files/echodownloads/case_downloads.zip"
 NPDES, CASES = "npdes_downloads.zip", "case_downloads.zip"     # the archives, by file name (source_times)
@@ -129,13 +132,16 @@ COLUMNS = {
              "SETTLEMENT_ENTERED_DATE", "FED_PENALTY_ASSESSED_AMT", "STATE_LOCAL_PENALTY_AMT"),
     SE: ("NPDES_ID", "NPDES_VIOLATION_ID", "VIOLATION_CODE", "VIOLATION_DESC", "SINGLE_EVENT_VIOLATION_DATE",
          "SINGLE_EVENT_VIOLATION_COMMENT", "SINGLE_EVENT_AGENCY_TYPE_CODE"),
-    PS: ("NPDES_ID", "NPDES_VIOLATION_ID", "VIOLATION_CODE", "VIOLATION_DESC", "SCHEDULE_EVENT_CODE",
-         "SCHEDULE_EVENT_DESC", "SCHEDULE_DATE", "ACTUAL_DATE", "REPORT_RECEIVED_DATE"),
+    PS: ("NPDES_ID", "NPDES_VIOLATION_ID", "PERM_SCHEDULE_EVENT_ID", "VIOLATION_CODE", "VIOLATION_DESC",
+         "SCHEDULE_EVENT_CODE", "SCHEDULE_EVENT_DESC", "SCHEDULE_DATE", "ACTUAL_DATE", "REPORT_RECEIVED_DATE"),
+    CS: ("NPDES_ID", "NPDES_VIOLATION_ID", "COMP_SCHEDULE_EVENT_ID", "VIOLATION_CODE", "VIOLATION_DESC",
+         "SCHEDULE_EVENT_CODE", "SCHEDULE_EVENT_DESC", "SCHEDULE_DATE", "ACTUAL_DATE", "REPORT_RECEIVED_DATE"),
     LINKS: ("NPDES_VIOLATION_ID", "ACTIVITY_ID"),
     CASE_MEMBER: ("CASE_NUMBER", "CASE_NAME", "ACTIVITY_STATUS_DESC", "ENF_OUTCOME_DESC", "ENF_SUMMARY_TEXT"),
     CONCLUSIONS: ("CASE_NUMBER", "FED_PENALTY_ASSESSED_AMT", "STATE_LOCAL_PENALTY_AMT"),
 }
-COLUMNS[CS] = COLUMNS[PS]
+# each schedule member's column for the schedule event a violation is about
+EVENT_COLUMN = {PS: "PERM_SCHEDULE_EVENT_ID", CS: "COMP_SCHEDULE_EVENT_ID"}
 FACILITY_COLUMNS = ("NPDES_ID", "STATE_CODE")
 NPDES_MEMBERS = (FP.SICS, FP.NAICS, EPA.COMPONENTS, EPA.PERMITS, EPA.FACILITIES, INSPECTIONS, INFORMAL, FORMAL, SE,
                  PS, CS, LINKS)
@@ -402,6 +408,7 @@ def violation_records(member: str, rows: list[dict], states: dict, latest, sourc
         else:
             _put(rec, "schedule_item_as_written", as_written(row["SCHEDULE_EVENT_DESC"]))
             _put(rec, "schedule_item_code", as_written((row["SCHEDULE_EVENT_CODE"] or "").strip()))
+            _put(rec, "schedule_event_id", as_written((row[EVENT_COLUMN[member]] or "").strip()))
             _dated(rec, "due", row["SCHEDULE_DATE"], latest, notes)
             _other_day(rec, "done_date", row["ACTUAL_DATE"], latest)
             _other_day(rec, "received_date", row["REPORT_RECEIVED_DATE"], latest)

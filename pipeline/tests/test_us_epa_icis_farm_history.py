@@ -202,12 +202,46 @@ def test_a_c40_row_with_and_without_a_received_date(first):
     assert got == {**base_fields("NYG990010", "NY", "report_schedule", "violation-4000000001"),
                    "kind_as_written": "C40 Schedule Event unachieved and not reported", "kind_code": "C40",
                    "schedule_item_as_written": "CAFO Annual Report", "schedule_item_code": "PR003",
-                   "date": "2020-03-31", "date_kind": "due", "received_date": "2020-08-10"}
+                   "schedule_event_id": "5000001", "date": "2020-03-31", "date_kind": "due",
+                   "received_date": "2020-08-10"}
     without = first["recs"]["violation-4000000002"]
     assert without["kind_code"] == "C40" and "received_date" not in without and "received_date_as_written" not in without
     assert first["recs"]["violation-4100000001"]["kind"] == "order_schedule"
     assert (first["recs"]["violation-4100000001"]["done_date"], first["recs"]["violation-4100000001"]["received_date"]) \
         == ("2024-05-20", "2024-05-20")
+
+
+def test_each_schedule_record_carries_its_schedule_events_own_id_and_no_other_record_does(first):
+    # PERM_SCHEDULE_EVENT_ID on a permit schedule record, COMP_SCHEDULE_EVENT_ID on an order schedule record
+    got = {k: r.get("schedule_event_id") for k, r in first["recs"].items() if r["kind"].endswith("_schedule")}
+    assert got == {"violation-4000000001": "5000001", "violation-4000000002": "5000002",
+                   "violation-4000000003": "5000003", "violation-4100000001": "6000001"}
+    assert not any("schedule_event_id" in r for r in first["recs"].values() if not r["kind"].endswith("_schedule"))
+    assert M.VERSION == 2
+
+
+def test_the_violation_records_of_one_schedule_event_are_each_a_record_sharing_the_events_id(tmp_path):
+    # EPA's file enters one schedule event under a violation record per status code as the event's status changes
+    ps = (FX / M.PS).read_text() + \
+        '"NYG990010","4000000009","5000001","P","C10","Schedule Event reported late","PR003","CAFO Annual Report",' \
+        '"03/31/2020","","","","","","","08/10/2020","08/10/2020"\n'
+    cs = (FX / M.CS).read_text() + \
+        '"COG990003","4100000002","C","6000001","1","C20","Schedule Event achieved late but reported","CS010",' \
+        '"Status/Progress Report","05/01/2024","05/20/2024","","","","","","","05/20/2024"\n' + \
+        '"COG990003","4100000003","C","6000002","1","C10","Schedule Event reported late","CS010",' \
+        '"Status/Progress Report","06/01/2024","06/20/2024","","","","","","","06/20/2024"\n'
+    state = tmp_path / "ops"
+    e = run(state, host(icis=npdes({M.PS: ps.encode(), M.CS: cs.encode()})))
+    assert e["failure"] is None and saved(state)["count"] == 32
+    got = recs(state)
+    assert (got["violation-4000000009"]["schedule_event_id"], got["violation-4000000009"]["kind_code"]) == \
+        ("5000001", "C10")
+    assert got["violation-4000000001"]["schedule_event_id"] == "5000001"
+    # an order schedule's event id is its own column's, never the permit schedule's
+    assert [got[f"violation-41000000{i:02d}"]["schedule_event_id"] for i in (1, 2, 3)] == \
+        ["6000001", "6000001", "6000002"]
+    for r in got.values():
+        RS.check_record(r)
 
 
 def test_a_blank_date_gives_no_date_and_a_malformed_one_is_kept_as_written_apart(first):
@@ -503,6 +537,9 @@ def test_the_record_check_refuses_a_record_out_of_its_shape(first, change):
 def test_the_source_file_names_the_two_archives_and_the_records_role():
     reg = yaml.safe_load((ROOT / "data" / "sources" / f"{M.SOURCE_ID}.yaml").read_text())
     assert reg["id"] == M.SOURCE_ID and reg["role"] == "operation_records" and reg["event_types"] == []
+    # the name prints in every EPA block's source line: a listing is a feeding operation
+    assert reg["name"] == "EPA ICIS-NPDES inspection and enforcement records at animal feeding operation permits"
+    assert "farm" not in reg["name"].lower() and "missed" not in reg["description"]
     assert reg["url"] == M.ZIP_URL == "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
     assert M.CASE_URL == "https://echo.epa.gov/files/echodownloads/case_downloads.zip"
     assert M.CASE_URL in json.dumps(reg) or "case_downloads.zip" in (ROOT / "data" / "sources" /
