@@ -234,7 +234,7 @@ LEFT_OUT = LeftOutLabels({
     "other": "other violations at the permits of animal feeding operations (records, plans, reports and practices)",
     "before": "violations dated before 2000",
     "outside": "violations at permits outside the fifty states, the District of Columbia and Puerto Rico",
-    "left_set": "a permit no longer in the farm permit set",
+    "left_set": "a permit no longer among the permits of animal feeding operations",
 })
 EPA_DB = "EPA's ICIS-NPDES database"
 TIME_NOTE = ("EPA's file gives the day of each violation, with no time of day. The day is read in the facility's local "
@@ -1002,7 +1002,7 @@ def main(argv=None, get=None, sleep=time.sleep, clock=time.monotonic) -> int:
                 rd.update(archive=ident, read_at=at, source_updated=archive.get("source_updated"), stats=stats)
                 for k in ("last_failure", "failed_archive", "malformed_archive"):
                     rd.pop(k, None)
-                note = f"read: {stats['findings']} findings at {stats['farm_permits']} farm permits"
+                note = f"read: {stats['findings']} findings at {stats['farm_permits']} permits of animal feeding operations"
         except (B.ReadError, ReadFailed, FP.UnknownType, requests.RequestException, ValueError, OSError) as e:
             note = "failed"
             rd["last_failure"] = {"at": at, "reason": failure_words(e)}

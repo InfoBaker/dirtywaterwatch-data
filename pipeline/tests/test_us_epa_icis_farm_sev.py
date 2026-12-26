@@ -29,7 +29,7 @@ SE = Path(__file__).parent / "fixtures" / "us_epa_icis_farm_sev" / "epa-se-viola
 AT = "2026-12-25T20:00:00Z"
 LATER = "2026-12-26T03:00:00Z"
 EID = "us-epa-icis-farm-sev:"
-LEFT_SET = "a permit no longer in the farm permit set"
+LEFT_SET = "a permit no longer among the permits of animal feeding operations"
 OTHER = "other violations at the permits of animal feeding operations (records, plans, reports and practices)"
 
 
@@ -744,7 +744,7 @@ def test_the_link_step_runs_after_the_feeds_and_keeps_the_file_s_health(tmp_path
 
 def test_the_source_file_and_the_step_list_name_the_reader():
     y = yaml.safe_load((ROOT / "data" / "sources" / f"{M.SOURCE_ID}.yaml").read_text())
-    assert y["id"] == M.SOURCE_ID and y["name"] == "Discharge findings at farm permits" and y["level"] == "federal"
+    assert y["id"] == M.SOURCE_ID and y["name"] == "Discharge findings at permitted animal feeding operations" and y["level"] == "federal"
     assert y["event_types"] == ["farm_release"] and y["role"] == "events" and y["enabled"] is True
     assert y["operation_tie"] == {"fields": ["raw.npdes_id"], "list_key": "npdes_permit",
                                   "number_name": "permit number", "never": []}
