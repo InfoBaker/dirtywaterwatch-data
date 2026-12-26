@@ -2020,6 +2020,58 @@
    "operator_id": null,
    "agency": "Maryland Department of the Environment",
    "permit": null,
+   "checked": "2026-12-26",
+   "id": "md-mde-afo-complaints",
+   "name": "Maryland Department of the Environment (Animal Feeding Operations Division complaints)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://opendata.maryland.gov/d/8shx-3frb"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "md-mde-afo-complaints-farm",
+   "publishes": "documents",
+   "noun": "Complaints",
+   "sources": [
+    "md-mde-afo-complaints-farm"
+   ],
+   "note": "MDE lists the complaints its animal feeding operation division receives on the state's open data site, with each complaint's number, type, county, ZIP code, dates and status. The list gives no description. We read the list each day and publish each complaint as a complaint, with MDE's type and status. We count odor complaints separately.",
+   "barrier": null
+  },
+  {
+   "state": "MD",
+   "operator_id": null,
+   "agency": "Maryland Department of the Environment",
+   "permit": null,
+   "checked": "2026-12-26",
+   "id": "md-mde-afo-inspection-reports",
+   "name": "Maryland Department of the Environment (Animal Feeding Operations Division inspection reports)",
+   "channel_kind": "state_alert_page",
+   "urls": [
+    "https://opendata.maryland.gov/d/jtnq-pm89"
+   ],
+   "method": "json",
+   "legal_basis": null,
+   "basis_kind": "voluntary",
+   "monitored": false,
+   "unmonitored_reason": "feed_ingested",
+   "feed_source_id": "md-mde-afo-inspections-farm",
+   "publishes": "documents",
+   "noun": "Inspection reports",
+   "sources": [
+    "md-mde-afo-inspections-farm"
+   ],
+   "note": "MDE lists its animal feeding operation inspections on the state's open data site and reloads the list each day, with the operation, the address, the county, the date, the reason, the site's condition as MDE recorded it and a link to the inspection's report. We read the list each day and each new report, and publish each inspection visit whose reports describe manure, litter, leachate or wastewater leaving where it is kept.",
+   "barrier": null
+  },
+  {
+   "state": "MD",
+   "operator_id": null,
+   "agency": "Maryland Department of the Environment",
+   "permit": null,
    "checked": "2026-12-23",
    "id": "md-mde-afo-violations",
    "name": "Maryland Department of the Environment (Animal Feeding Operations Division violations)",

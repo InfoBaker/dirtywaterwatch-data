@@ -1,0 +1,64 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: [release_words, account_words, started_words]}
+id: "md-mde-afo-inspections-farm"
+name: "Maryland MDE animal feeding operation inspection reports: livestock waste leaving its storage"
+url: "https://opendata.maryland.gov/resource/jtnq-pm89.json"
+homepage: "https://opendata.maryland.gov/d/jtnq-pm89"
+kind: "api"
+level: "state"
+# Read by ingest/md_mde_afo_inspections.py: the data set jtnq-pm89's description (api/views/jtnq-pm89.json) once a
+#   day; its count(*) and every row in one answer ($limit 10000, ordered by :id) when its rowsUpdatedAt changed or an
+#   inspection's documents are due; then each new inspection's document list (the row's own link,
+#   mdedataviewer.mde.state.md.us/OpenDataDocuments?ID=<report id>, with the data set's address as Referer) and each
+#   file on it that is not a photograph (DownloadFileHandler.ashx?ID=<file id>, the list's own link, with the list's
+#   address as Referer), one request a second, direct only. A challenge, a sign-in page or MDE's refusal stops the
+#   run's document reads for 24 hours. One record per visit: the reports of one visit (one report file filed under two
+#   rows, MDE's notice of violation that repeats a report, two reports of a site's day that share MDE's words on the
+#   waste) are one record under the earliest day, every report's id and address in its raw.same_visit.
+# Measured 2026-12-26: 1,095 rows (July 6, 2021, to Dec. 8, 2026; 158 from Dec. 26, 2025), 1,034 with a link, each
+#   link's id distinct. The links answer MDE's document list only with the data set's address as Referer ("INVALID
+#   REQUEST ... click the link provided in Open Data" without it); a file downloads by its list's own link
+#   (DownloadFileHandler.ashx?ID=<file id>) with the list's address as Referer, no cookie needed. 1,034 lists (5 hold
+#   two files) and 1,039 files, every one a PDF by its bytes (884 named .docx), 4,253 pages, 370 MB; 2 scans.
+# Kept by the violations reader's fixed rules on MDE's own sentences (md_mde_afo_violations.release_words and
+#   STORMWATER_TO, with rules added for the reports' words: a likelihood or a condition before the movement, between
+#   it and its place or after a waste named past it, a denial after it, a checklist's question, a road, out through or
+#   from a side of a structure), the checklist's two items on waste leaving the farm marked "Out of Compliance", and
+#   one report read by hand (3416611, MDE's summary of a continual discharge into Basin Run): 45 records (2022 3,
+#   2023 2, 2024 4, 2025 15, 2026 21; 21 from Dec. 26, 2025), all read by hand against the reports. One operation (site
+#   23560, Cecil County) holds 25 of them: leachate and wastewater entering the wetlands and Basin Run, manure on the
+#   roadway. Water reached yes 19 (each quoting MDE: entering the wetlands, Basin Run or waters of the State), not
+#   stated 26. Left out: 3 the violations reader keeps (the same inspection: its row's report link, its day, or its
+#   words within 21 days; site 23560's violation of 2024-02-15 repeats the reports of 2023-05-10 and 2023-06-28, which
+#   keep their own records, MDE's days and the water the first states, beside it), 4 rows filed with a report
+#   another record holds, 3 reports or notices of a visit another record holds, 5 held after a reading by hand (dirt
+#   and sand in a stormwater pond; leachate a managed compost pile sends to its crop field; a stain of past seepage;
+#   findings listed as to have been corrected and then found corrected; a ten-month summary with no visit of its own),
+#   5 that tell another's account only (permit conditions quoted), 1 scan, 968 that state no waste leaving its
+#   storage, 61 with no report linked.
+# Cost: the first read from nothing is 2,077 requests (1,034 lists, 1,039 files and the data set's count and rows at
+#   each of two runs), at the measured 58 requests a minute: run 1 stops at its 24 minutes, run 2 reads the other 650
+#   or so in about 12 minutes. Measured 2026-12-26: run 1 made 1,420 requests in 24.2 minutes and run 2 507 in 8.8
+#   minutes, 1,927 in all, 150 lists having been read in two aborted starts before them. Then the description once a
+#   day (1 request), the count and rows when MDE reloads (2 requests) and 2 requests for each new inspection (158 in
+#   the twelve months to Dec. 8, 2026); the hourly runs between make none and read the saved reports again in about
+#   15 s.
+cadence: "the data set's description once a day (1 request); its count and rows when MDE reloads it or documents are due (2 requests); each new inspection's document list and report once, one request a second"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MD"]
+access: ["api", "json", "pdf"]
+access_detail: "The Maryland Department of the Environment lists its animal feeding operation inspections, with no sign-in, and reloads the list each day. Each entry gives the operation, the address, the county, the date and the reason of the inspection, the site's condition as the department recorded it and a link to the inspection's report. We read each report and list each inspection visit whose reports describe manure, poultry litter, leachate or wastewater leaving where it is kept. The date is the day of the visit."
+machine_readable: false
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-26"
+# The number a record shares with a listed operation (pipeline/export/operation_links.py): MDE's site number (the data
+#   set's site_id, named "SITE NO"; raw.ai_id), the key of Maryland's animal feeding operation list (its operation ids
+#   read md-mde-afo:<site number>), as for the violations source.
+operation_tie:
+  fields: [raw.ai_id]
+  list_key: source_key
+  number_name: "site number"
+  never: []

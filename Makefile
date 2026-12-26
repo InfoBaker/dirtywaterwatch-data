@@ -31,7 +31,13 @@
 #                  reports, the kills it attributes to manure or other livestock waste: farm waste releases, one
 #                  record per kill number; the fish kill page once a day and each report it links by a conditional
 #                  GET, a report read again when its size or date changes; event md-mde-fish-kills-farm; state
-#                  data/build/md-mde-fish-kills-farm-state.json);
+#                  data/build/md-mde-fish-kills-farm-state.json), md_mde_afo_inspections (MDE's animal feeding
+#                  operation inspections, each new inspection's document list and report read once, one request a
+#                  second, the inspections whose report states livestock waste leaving where it is kept: farm waste
+#                  releases, one record per visit; event md-mde-afo-inspections-farm; state
+#                  data/build/md-mde-afo-inspections-farm-state.json), md_mde_afo_complaints (MDE's animal feeding
+#                  operation complaints as complaints; the data set's description once a day, its count and rows when
+#                  MDE reloads it; event md-mde-afo-complaints-farm; state data/build/md-mde-afo-complaints-farm-state.json);
 #                  md_waters is a helper (`python -m ingest.md_waters --extract` re-extracts waters-md.json).
 #                  Connecticut: ct_deep_spills_farm (DEEP's spill log, its two tables of 1996 to June 2022 and of July
 #                  2022 on, the reports since 2000 that name manure or other livestock waste: farm waste complaints;
@@ -461,6 +467,11 @@ export FEED_CAP_ingest_tn_tdec_complaints_animal_waste ?= 1560
 # on 2026-12-25) and starts no range after 25 minutes (us_epa_icis_farm_sev.RUN_LIMIT_S); its cap is that
 # limit with room for the last range, so a slow host ends the reader on its own limit and it writes its file
 export FEED_CAP_ingest_us_epa_icis_farm_sev ?= 1680
+# MDE's inspection report reader opens each new inspection's document list and report, one request a second, and
+# starts no request after 24 minutes (md_mde_afo_inspections.DOCS_WALL_S; an answer still arriving two minutes later is
+# dropped), saving its state each minute, while it reads the history's lists and reports in its first two runs; its
+# cap leaves room for the last answer and the reading of the saved reports, so it ends on its own and writes its file
+export FEED_CAP_ingest_md_mde_afo_inspections ?= 1680
 TIMED_FEED = $(TIMED) --cap $(FEED_CAP_S)
 
 FIXTURES ?= 0
