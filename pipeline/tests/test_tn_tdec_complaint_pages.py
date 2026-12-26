@@ -21,9 +21,14 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import common  # noqa: E402
 import http_fallback as HF  # noqa: E402
 from ingest import tn_tdec_complaints_animal_waste as T  # noqa: E402
 from ingest import tn_tdec_page_probe as P  # noqa: E402
+from test_http_fallback import PLAIN_403, http  # noqa: E402,F401 (fixture)
+from test_http_fallback_residential import streamed  # noqa: E402
+
+PER_RUN = T.PAGES_PER_RUN              # the module's own, before a test's fixture sets another
 
 ROOT = Path(__file__).resolve().parents[2]
 FIX = Path(__file__).resolve().parent / "fixtures" / "tn_tdec_complaint_pages"
@@ -91,6 +96,8 @@ class Host:
             self.seen.append(url)
             if self.route:                           # the transport's memory of the tier that read the request
                 HF._remember_route(T.SOURCE_ID, self.route(url) if callable(self.route) else self.route)
+            if ":34251:" not in url:
+                assert "residential" not in kw           # the list's reads keep the transport's tiers
             if ":34251:" in url:
                 self.kw.append(kw)
                 cid = url.rsplit(":", 1)[1]
@@ -322,7 +329,7 @@ def test_another_complaints_page_is_elsewhere():
 
 # ---------------------------------------------------------------- the runs
 
-def test_a_first_run_reads_the_list_then_the_newest_pages_a_second_apart_through_the_readers_route(
+def test_a_first_run_reads_the_list_then_the_newest_pages_a_minute_apart_through_the_readers_route(
         tmp_path, monkeypatch, _isolated):
     h = Host(monkeypatch)
     rc, d = run(tmp_path)
@@ -331,7 +338,9 @@ def test_a_first_run_reads_the_list_then_the_newest_pages_a_second_apart_through
     received = [T.day_of(by_id(d)[c]["raw"]["received_as_written"]) for c in h.pages()]
     assert received == sorted(received, reverse=True)
     assert all(kw["allow_redirects"] is True and kw["timeout"] == T.PAGE_TIMEOUT for kw in h.kw)
-    assert _isolated == [T.PAUSE_S] * 5                    # the CSV and each page a second after the request before
+    assert all(kw["residential"] is False for kw in h.kw)  # a page never goes through the residential tier
+    # the CSV a second after the list's page; each page a minute after the request before it
+    assert _isolated == [T.PAUSE_S] + [T.PAGE_EVERY_S] * 4 == [1.0, 60, 60, 60, 60]
     m = d["meta"]["pages"]
     assert m["read"] == 4 and m["asked"] == 4 and m["due"] == 768 and m["left"] == 764 and m["stopped"] == "count"
     assert m["saved"] == 4 and d["meta"]["requests"] == 6 and d["meta"]["list_read"] is True
@@ -365,7 +374,7 @@ def test_a_page_is_read_once_and_again_when_the_lists_status_changes(tmp_path, m
     assert state(tmp_path)["complaints"]["144777"]["page"]["status_at_read"] == "Closed"
 
 
-def test_the_whole_history_is_read_in_one_run_within_the_limits(tmp_path, monkeypatch):
+def test_without_a_count_limit_a_run_reads_every_page_due_within_its_byte_budget(tmp_path, monkeypatch):
     Host(monkeypatch)
     monkeypatch.setattr(T, "PAGES_PER_RUN", 1000)
     rc, d = run(tmp_path)
@@ -435,13 +444,13 @@ def test_each_request_of_a_page_waits_a_fixed_time_whatever_is_left_of_the_run(m
 def test_a_page_that_stalls_on_every_tier_ends_before_the_feeds_cap():
     connect, read = T.PAGE_TIMEOUT
     assert connect <= HF.PROXY_CONNECT_S                 # the transport keeps a connect wait within its own limit
-    tier = lambda tries: tries * connect + (tries - 1) * 2 + read  # noqa: E731 - tries 2 s apart, then a read
-    stalls = 4 * (connect + read)                        # direct, data centre, ISP and residential, one try each
-    worst = (connect + read) + 2 * tier(HF.TRIES) + tier(HF.RES_TRIES)
-    assert stalls == 100 and worst == 196
+    tier = lambda tries: tries * (2 + connect) + read  # noqa: E731 - each proxy try 2 s after the one before, a read
+    stalls = 3 * (connect + read)                        # direct, data centre and ISP, one try each (no residential)
+    worst = (connect + read) + 2 * tier(HF.TRIES)
+    assert stalls == 75 and worst == 127
     cap = int(re.search(r"^export FEED_CAP_ingest_tn_tdec_complaints_animal_waste \?= (\d+)$",
                         (ROOT / "Makefile").read_text(), re.M).group(1))
-    assert T.PAGES_WALL_S + stalls < T.RUN_WALL_S and T.PAGES_WALL_S + worst < cap
+    assert T.PAGES_WALL_S + worst < T.RUN_WALL_S < cap == 1560
 
 
 def test_the_state_is_saved_while_pages_are_read(tmp_path, monkeypatch):
@@ -456,6 +465,108 @@ def test_the_state_is_saved_while_pages_are_read(tmp_path, monkeypatch):
         run(tmp_path)
     saved = state(tmp_path)["complaints"]
     assert sum(1 for c in saved.values() if c.get("page")) == 2 and len(saved) == 768
+
+
+# ---------------------------------------------------------------- the pace: one page a minute, ten a run
+
+class Tick(Clock):
+    """The run's clock: time.monotonic reads it and time.sleep moves it on; nothing really waits."""
+
+    def sleep(self, s):
+        self.now[0] += s
+
+
+@pytest.fixture
+def tick(monkeypatch):
+    t = Tick()
+    monkeypatch.setattr(T.time, "monotonic", t)
+    monkeypatch.setattr(T.time, "sleep", t.sleep)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", PER_RUN)
+    return t
+
+
+def run_line(capsys) -> str:
+    return [x for x in capsys.readouterr().out.splitlines() if x.startswith(T.SOURCE_ID + ":")][-1]
+
+
+def test_the_pace_is_one_page_a_minute_and_ten_a_run():
+    assert PER_RUN == 10 and T.PAGE_EVERY_S == 60 and T.PAUSE_S == 1.0
+
+
+def test_ten_pages_a_minute_apart_in_one_run(tmp_path, monkeypatch, tick, capsys):
+    asked = []
+
+    def answer(cid):                                     # each page takes 2 s to come in
+        asked.append(tick.now[0])
+        return Resp(page(cid).encode(), url=FINAL_PAGE.format(cid=cid), clock=tick.now, step=2.0)
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and len(h.pages()) == 10 and m["asked"] == m["read"] == 10 and m["left"] == 758
+    assert m["stopped"] == "count" and m["wait"] is None and m["every_s"] == 60 and m["per_run"] == 10
+    assert asked[0] == T.PAUSE_S + 60                    # the list's page at 0, its CSV a second on, a minute after it
+    assert [b - a for a, b in zip(asked, asked[1:])] == [62.0] * 9     # a minute after the page before ended
+    assert tick.now[0] == asked[-1] + 2 == T.PAUSE_S + 60 + 9 * 62 + 2 == 621    # about ten minutes
+    assert tick.now[0] < T.PAGES_WALL_S
+    line = run_line(capsys)
+    assert line.endswith("pages, one every 60 s and at most 10 a run: 10 read, 0 failed, 758 due (stopped: count); "
+                         "12 requests")
+    values = [v for v in T.read_detail(page("144777"), "144777").values() if len(v.strip()) > 4]
+    assert values and not any(v in line for v in values)          # the line never carries a page's value
+    h.seen.clear()
+    asked.clear()
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run: ten more, the first at once
+    assert len(h.pages()) == 10 and d["meta"]["pages"]["left"] == 748 and asked[0] == tick.now[0] - 9 * 62 - 2
+    assert [b - a for a, b in zip(asked, asked[1:])] == [62.0] * 9
+
+
+def test_no_page_is_asked_whose_minute_would_end_past_the_pages_time(tmp_path, monkeypatch, tick):
+    monkeypatch.setattr(T, "PAGES_WALL_S", 3 * 60 + T.PAUSE_S)   # room for three minutes after the list's CSV
+    h = Host(monkeypatch)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert rc == 0 and len(h.pages()) == 3 and m["read"] == 3 and m["stopped"] == "time"
+    assert tick.now[0] == T.PAUSE_S + 3 * 60                     # no fourth minute was waited
+
+
+def test_a_challenge_on_the_fourth_page_stops_the_run_waits_a_day_and_the_next_run_reads_at_the_same_pace(
+        tmp_path, monkeypatch, tick, capsys):
+    asked, challenge = [], [4]
+
+    def answer(cid):
+        asked.append(tick.now[0])
+        if challenge and len(asked) == challenge[0]:   # AWS WAF's answer, as the runner met it on 2026-12-26
+            return Resp(b"", 202, {"x-amzn-waf-action": "challenge"}, url=FINAL_PAGE.format(cid=cid))
+        return None
+    h = Host(monkeypatch, answer=answer)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    fourth = h.pages()[3]
+    assert rc == 0 and len(h.pages()) == 4 and m["read"] == 3 and m["failed"] == {"challenge": 1}
+    assert m["stopped"] == m["wait"] == m["wait_reason"] == "challenge" and m["wait_until"] == "2026-12-27T16:00:00Z"
+    assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 3
+    assert run_line(capsys).endswith("3 read, 1 failed, 764 due (stopped: challenge; none asked until "
+                                     "2026-12-27T16:00:00Z); 6 requests")
+    c = state(tmp_path)["complaints"][fourth]
+    assert "page" not in c and c["page_failure"] == {"kind": "challenge", "at": AT, "count": 1}
+    for at in ("2026-12-26T17:00:00Z", "2026-12-27T15:00:00Z"):  # within the day: no page (the list read at 15:00)
+        h.seen.clear()
+        rc, d = run(tmp_path, at)
+        assert rc == 0 and h.pages() == []
+    assert run_line(capsys).endswith("(stopped: challenge; none asked until 2026-12-27T16:00:00Z); 2 requests")
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-27T15:30:00Z")        # the list not due, the pages waiting: nothing asked
+    assert rc == 0 and h.seen == [] and run_line(capsys).endswith(
+        "the next read after 20 hours; pages: none asked until 2026-12-27T16:00:00Z (challenge)")
+    challenge.clear()
+    asked.clear()
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")        # a day on: ten pages, a minute apart, the fourth first
+    m = d["meta"]["pages"]
+    assert rc == 0 and h.pages()[0] == fourth and len(h.pages()) == 10 and m["read"] == 10
+    assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 9 and m["stopped"] == "count" and m["wait"] is None
+    assert "page_failure" not in state(tmp_path)["complaints"][fourth]
+    assert run_line(capsys).endswith("10 read, 0 failed, 755 due (stopped: count); 10 requests")
 
 
 # ---------------------------------------------------------------- failed pages
@@ -494,12 +605,12 @@ def _refused_after_a_bot_check(cid):
     (_refused_after_a_bot_check, "challenge", 1),
     (lambda cid: Resp(SIGN_IN, url=FINAL_PAGE.format(cid=cid)), "sign-in", 1),
     (lambda cid: Resp(page(cid).encode(), url=BASE + "f?p=2005:LOGIN_DESKTOP:5000000000002"), "sign-in", 1),
-    (lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid)), "failures", 3),
+    (lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid)), "refused", 1),
     (lambda cid: requests.ConnectionError("no connection"), "failures", 3),
     (lambda cid: Resp(page(cid)[:3000].encode(), url=FINAL_PAGE.format(cid=cid)), "failures", 3),
 ])
-def test_after_a_challenge_a_sign_in_or_three_failures_no_page_is_asked_for_a_day(tmp_path, monkeypatch, answer,
-                                                                                   reason, asked):
+def test_after_a_challenge_a_sign_in_a_refusal_or_three_failures_no_page_is_asked_for_a_day(tmp_path, monkeypatch,
+                                                                                             answer, reason, asked):
     h = Host(monkeypatch, answer=answer)
     rc, d = run(tmp_path)
     m = d["meta"]["pages"]
@@ -521,9 +632,15 @@ def test_after_a_challenge_a_sign_in_or_three_failures_no_page_is_asked_for_a_da
     assert len(h.pages()) == 4 and m["read"] == 4 and m["wait"] is None and m["wait_reason"] == reason
 
 
+def _host_error_after_a_bot_check(cid):
+    HF._note_barrier(T.SOURCE_ID, "bot check at dataviewers.tdec.tn.gov")
+    return Resp(b"", 503, url=FINAL_PAGE.format(cid=cid))
+
+
 @pytest.mark.parametrize("answer, kind", [
     (lambda cid: Resp(SIGN_IN, url=FINAL_PAGE.format(cid=cid)), "sign-in"),
     (_refused_after_a_bot_check, "challenge"),
+    (_host_error_after_a_bot_check, "challenge"),
 ])
 def test_a_sign_in_page_or_a_bot_check_noted_before_a_refusal_ends_the_pages_at_once(tmp_path, monkeypatch, answer,
                                                                                      kind):
@@ -533,26 +650,75 @@ def test_a_sign_in_page_or_a_bot_check_noted_before_a_refusal_ends_the_pages_at_
     assert state(tmp_path)["complaints"][NEWEST[0]]["page_failure"] == {"kind": kind, "at": AT, "count": 1}
 
 
-def test_a_refusal_with_no_bot_check_noted_is_a_refusal(tmp_path, monkeypatch):
+def test_a_refusal_with_no_bot_check_noted_is_a_refusal_and_ends_the_runs_pages_at_once(tmp_path, monkeypatch):
     h = Host(monkeypatch, answer=lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid))
              if len(h.pages()) == 1 else None)
     rc, d = run(tmp_path)
     m = d["meta"]["pages"]
-    assert m["failed"] == {"refused": 1} and m["read"] == 3 and m["stopped"] == "count" and m["wait"] is None
-    assert "pages_wait_until" not in state(tmp_path)
+    assert m["failed"] == {"refused": 1} and m["read"] == 0 and m["stopped"] == "refused" and m["wait"] == "refused"
+    assert len(h.pages()) == 1 and state(tmp_path)["pages_wait_reason"] == "refused"
 
 
-def test_a_run_whose_pages_end_on_a_refusal_waits_a_day(tmp_path, monkeypatch):
-    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 404, url=FINAL_PAGE.format(cid=cid))
-             if len(h.pages()) == T.PAGES_PER_RUN else None)
+@pytest.mark.parametrize("status", [401, 403, 429, "HTTP 403 at", "HTTP 429 at"])
+def test_a_refusal_after_pages_were_read_ends_the_runs_pages_and_waits_a_day(tmp_path, monkeypatch, status):
+    def answer(cid):
+        if len(h.pages()) != 3:
+            return None
+        if isinstance(status, str):                     # the transport's fixed words for the status it ended on
+            return HF.ProxyFetchError(f"{status} dataviewers.tdec.tn.gov")
+        return Resp(b"", status, url=FINAL_PAGE.format(cid=cid))
+    h = Host(monkeypatch, answer=answer)
     rc, d = run(tmp_path)
     m = d["meta"]["pages"]
-    assert m["read"] == 3 and m["failed"] == {"refused": 1} and m["stopped"] == "count"
+    assert len(h.pages()) == 3 and m["read"] == 2 and m["failed"] == {"refused": 1} and m["stopped"] == "refused"
     assert m["wait"] == "refused" and state(tmp_path)["pages_wait_until"] == "2026-12-27T16:00:00Z"
     for at in ("2026-12-26T17:00:00Z", "2026-12-26T18:00:00Z"):
         h.seen.clear()
         run(tmp_path, at)
         assert h.seen == []
+
+
+@pytest.mark.parametrize("answer, kind", [
+    (lambda cid: Resp(b"", 500, url=FINAL_PAGE.format(cid=cid)), "host error"),
+    (lambda cid: Resp(b"", 502, url=FINAL_PAGE.format(cid=cid)), "host error"),
+    (lambda cid: Resp(b"", 503, url=FINAL_PAGE.format(cid=cid)), "host error"),
+    (lambda cid: Resp(b"", 504, url=FINAL_PAGE.format(cid=cid)), "host error"),
+    (lambda cid: HF.ProxyFetchError("HTTP 503 at dataviewers.tdec.tn.gov"), "host error"),
+    # an answer the transport cut short: a 200 cut mid-body, and a pinned session's redirect then a lost connection
+    (lambda cid: HF.ProxyFetchError("HTTP 200 at dataviewers.tdec.tn.gov; incomplete response"), "incomplete"),
+    (lambda cid: HF.ProxyFetchError("HTTP 302 at dataviewers.tdec.tn.gov"), "incomplete"),
+])
+def test_a_host_error_or_an_answer_cut_short_ends_the_runs_pages_with_no_days_wait(tmp_path, monkeypatch, answer,
+                                                                                  kind):
+    once = [True]                                        # the third page asked in the first run only
+
+    def first_run_third(cid):
+        if once and len(h.pages()) == 3:
+            once.clear()
+            return answer(cid)
+        return None
+    h = Host(monkeypatch, answer=first_run_third)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    third = h.pages()[2]
+    assert rc == 0 and len(h.pages()) == 3 and m["read"] == 2 and m["failed"] == {kind: 1} and m["stopped"] == kind
+    assert m["wait"] is None and m["wait_until"] is None and "pages_wait_until" not in state(tmp_path)
+    assert state(tmp_path)["complaints"][third]["page_failure"] == {"kind": kind, "at": AT, "count": 1}
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run asks pages again; that page after a day
+    assert rc == 0 and len(h.pages()) == 4 and third not in h.pages() and d["meta"]["pages"]["read"] == 4
+
+
+@pytest.mark.parametrize("status, kind", [(404, "not found"), (410, "not found"), (400, "other status"),
+                                          (204, "other status")])
+def test_a_page_not_found_or_another_status_counts_toward_three_in_a_row_with_no_stop_of_its_own(
+        tmp_path, monkeypatch, status, kind):
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", status, url=FINAL_PAGE.format(cid=cid))
+             if len(h.pages()) == 2 else None)
+    rc, d = run(tmp_path)
+    m = d["meta"]["pages"]
+    assert len(h.pages()) == 4 and m["read"] == 3 and m["failed"] == {kind: 1} and m["stopped"] == "count"
+    assert m["wait"] is None and "pages_wait_until" not in state(tmp_path)
 
 
 @pytest.mark.parametrize("bot", ["raised", "noted before a refusal"])
@@ -578,9 +744,8 @@ def test_a_list_read_that_meets_a_bot_check_asks_no_page_for_a_day(tmp_path, mon
 
 
 @pytest.mark.parametrize("answer, kind", [
-    (lambda cid: Resp(b"", 403, url=FINAL_PAGE.format(cid=cid)), "refused"),
-    (lambda cid: Resp(b"", 404, url=FINAL_PAGE.format(cid=cid)), "refused"),
-    (lambda cid: Resp(b"", 500, url=FINAL_PAGE.format(cid=cid)), "refused"),
+    (lambda cid: Resp(b"", 404, url=FINAL_PAGE.format(cid=cid)), "not found"),
+    (lambda cid: Resp(b"", 405, url=FINAL_PAGE.format(cid=cid)), "other status"),
     (lambda cid: requests.ConnectionError("no connection"), "failed"),
     (lambda cid: Resp(page(cid).encode(), url=BASE + "f?p=2005:1:5000000000002"), "elsewhere"),
     (lambda cid: Resp(page("990009").encode(), url=FINAL_PAGE.format(cid=cid)), "elsewhere"),
@@ -636,39 +801,70 @@ def test_a_re_read_that_fails_keeps_the_saved_page(tmp_path, monkeypatch):
     h.window_csv = h.window_csv.replace(b",Referred to other Agency,21-DEC-2026", b",Closed,21-DEC-2026", 1)
     rc, d = run(tmp_path, "2026-12-27T17:00:00Z")
     c = state(tmp_path)["complaints"]["144777"]
-    assert c["page"] == before and c["page_failure"]["kind"] == "refused"
+    assert c["page"] == before and c["page_failure"]["kind"] == "host error"
     assert by_id(d)["144777"]["raw"]["page"]["read_at"] == AT
 
 
 # ---------------------------------------------------------------- the residential tier
 
-def test_a_page_the_residential_tier_carried_ends_the_pages_for_a_day(tmp_path, monkeypatch):
+def test_a_page_the_residential_tier_carried_ends_the_runs_pages_with_no_days_wait(tmp_path, monkeypatch):
     h = Host(monkeypatch, route=lambda url: "proxy-residential" if ":34251:" in url else "proxy-isp")
     rc, d = run(tmp_path)
     m = d["meta"]["pages"]
     assert h.pages() == [NEWEST[0]] and m["read"] == 1 and m["stopped"] == "residential"
-    assert m["route"] == "proxy-residential" and m["wait_until"] == "2026-12-27T16:00:00Z"
-    assert d["meta"]["fetch_route"] == "proxy-residential"
+    assert m["route"] == "proxy-residential" and m["wait_until"] is None and m["wait"] is None
+    assert d["meta"]["fetch_route"] == "proxy-residential" and "pages_wait_until" not in state(tmp_path)
     h.seen.clear()
-    rc, d = run(tmp_path, "2026-12-27T10:00:00Z")        # within the day: no page, and no list (read within 20 h)
-    assert h.seen == [] and rc == 0
     h.route = "proxy-isp"
-    run(tmp_path, "2026-12-27T17:00:00Z")
-    assert len(h.pages()) == 4
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run asks pages again
+    assert rc == 0 and len(h.pages()) == 4
 
 
-def test_a_list_read_through_the_residential_tier_asks_no_page_that_day(tmp_path, monkeypatch):
+def test_a_list_read_through_the_residential_tier_asks_no_page_that_run_only(tmp_path, monkeypatch):
     h = Host(monkeypatch, route="proxy-residential")
     rc, d = run(tmp_path)
-    assert rc == 0 and h.pages() == [] and d["meta"]["pages"]["stopped"] == "residential"
-    assert state(tmp_path)["pages_wait_until"] == "2026-12-27T16:00:00Z"
+    m = d["meta"]["pages"]
+    assert rc == 0 and h.pages() == [] and m["stopped"] == "residential" and m["asked"] == 0 and m["left"] == 768
+    assert m["wait"] is None and "pages_wait_until" not in state(tmp_path)
+    h.seen.clear()
+    h.route = "proxy-isp"
+    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run: the pages are free
+    assert rc == 0 and len(h.pages()) == 4 and d["meta"]["pages"]["read"] == 4
 
 
-def test_a_page_deferred_by_the_residential_tier_waits_a_day_and_marks_no_failure(tmp_path, monkeypatch):
+def test_a_list_read_through_the_isp_tier_holds_no_page(tmp_path, monkeypatch):
+    h = Host(monkeypatch, route="proxy-isp")
+    rc, d = run(tmp_path)
+    assert rc == 0 and len(h.pages()) == 4 and d["meta"]["pages"]["stopped"] == "count"
+
+
+def test_a_page_deferred_by_the_residential_tier_ends_the_runs_pages_with_no_wait_or_failure(tmp_path, monkeypatch):
     h = Host(monkeypatch, answer=lambda cid: HF.Deferred("not read this run at dataviewers.tdec.tn.gov"))
     rc, d = run(tmp_path)
     assert h.pages() == [NEWEST[0]] and d["meta"]["pages"]["stopped"] == "residential"
-    assert "page_failure" not in state(tmp_path)["complaints"][NEWEST[0]]
+    assert "page_failure" not in state(tmp_path)["complaints"][NEWEST[0]] and "pages_wait_until" not in state(tmp_path)
+
+
+# ---------------------------------------------------------------- the wait and the saved state
+
+def test_the_wait_is_kept_in_the_saved_state_and_a_run_without_it_stops_at_the_first_challenge(tmp_path, monkeypatch):
+    challenge = lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"},  # noqa: E731
+                                 url=FINAL_PAGE.format(cid=cid))
+    h = Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 0)
+    run(tmp_path)                                        # the list, read in its own run
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 4)
+    before = (tmp_path / "s.json").read_text()
+    h.answer = challenge
+    run(tmp_path, "2026-12-26T17:00:00Z")
+    assert state(tmp_path)["pages_wait_until"] == "2026-12-27T17:00:00Z"
+    h.seen.clear()
+    run(tmp_path, "2026-12-26T18:00:00Z")                # the saved state keeps the wait: nothing asked
+    assert h.seen == []
+    (tmp_path / "s.json").write_text(before)             # a refresh that failed saved no state
+    h.seen.clear()
+    rc, d = run(tmp_path, "2026-12-26T18:00:00Z")        # one page again, and the first challenge stops it
+    assert len(h.pages()) == 1 and d["meta"]["pages"]["stopped"] == "challenge"
 
 
 def test_the_isp_route_is_the_feeds_route(tmp_path, monkeypatch):
@@ -676,6 +872,121 @@ def test_the_isp_route_is_the_feeds_route(tmp_path, monkeypatch):
     rc, d = run(tmp_path)
     assert d["meta"]["fetch_route"] == "proxy-isp" and d["meta"]["pages"]["route"] == "proxy-isp"
     assert d["meta"]["pages"]["read"] == 4
+
+
+# ---------------------------------------------------------------- the one route, through the shared transport
+
+TDEC_COOKIE = "ORA_WWV_APP_2005=ORA_WWV-synthetic"
+
+
+class TdecPages(requests.adapters.BaseAdapter):
+    """dataviewers.tdec.tn.gov behind the shared transport as the runner met it: the runner's own address and the data
+    centre refused with a plain 403; through the ISP tier a complaint's page opens its session (a redirect setting its
+    cookie) and answers. The page asked challenge_at-th answers AWS WAF's challenge (an empty 202); with isp_refuses
+    the ISP tier refuses too. Every request is kept: (route, address, cookie, the run's clock)."""
+
+    def __init__(self, clock, challenge_at=None, isp_refuses=False):
+        self.calls, self.clock, self.asked = [], clock, 0
+        self.challenge_at, self.isp_refuses = challenge_at, isp_refuses
+
+    def send(self, request, **kwargs):
+        proxy = str((kwargs.get("proxies") or {}).get("https"))
+        through = "isp" if proxy.endswith(":18889") else "data centre" if proxy.endswith(":18888") else \
+            "residential" if "p.webshare.io" in proxy else "direct"
+        self.calls.append((through, request.url, request.headers.get("Cookie"), self.clock.now[0]))
+        if through != "isp" or self.isp_refuses:
+            return streamed(request, 403, PLAIN_403)
+        cid = request.url.rsplit(":", 1)[1]
+        if ":34251:::NO:" in request.url:                # the page's own address: the host opens its session
+            self.asked += 1
+            if self.asked == self.challenge_at:
+                return streamed(request, 202, b"", {"x-amzn-waf-action": "challenge"})
+            return streamed(request, 302, b"", {"Location": FINAL_PAGE.format(cid=cid),
+                                                "Set-Cookie": TDEC_COOKIE + "; Path=/; Secure"})
+        return streamed(request, 200, page(cid).encode(), {"Content-Type": "text/html; charset=utf-8"})
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def transport(http, monkeypatch, tmp_path, tick):
+    """The shared transport with its data-centre and ISP proxies, and a residential plan that allows the host (as
+    data/residential-proxy-hosts.json does): the pages must not use it. The list is read first, by the fake Host."""
+    h, proxies = http
+    proxies.residential_login = ("synthbase", "synth-res-pass")
+    hosts = tmp_path / "hosts.json"
+    hosts.write_text(json.dumps({"hosts": {T.HOST: {"reason": "an APEX report refused by both tiers (synthetic)",
+                                                    "session": True, "min_interval_hours": 24}}}))
+    monkeypatch.setattr(h, "RESIDENTIAL_HOSTS", hosts)
+    monkeypatch.setattr(h.ProxyState, "_webshare_today", lambda self: 0)
+    monkeypatch.setattr(h, "_announced_here", set())
+    h._hosts_cache.clear()
+    monkeypatch.setattr(T.time, "sleep", tick.sleep)    # the transport's fixture set its own
+    Host(monkeypatch)
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 0)
+    run(tmp_path)                                        # the list, read in its own run
+    monkeypatch.setattr(T, "PAGES_PER_RUN", PER_RUN)
+    monkeypatch.setattr(T, "http_get", common.http_get)
+    return h
+
+
+def run_through(tmp_path, monkeypatch, adapter, at):
+    monkeypatch.setattr(requests.Session, "get_adapter", lambda self, url: adapter)
+
+    def session():
+        s = requests.Session()
+        s.trust_env = False
+        return s
+    out = tmp_path / "out.json"
+    rc = T.main(["--at", at, "--state", str(tmp_path / "s.json"), "--out", str(out), "--raw-dir",
+                 str(tmp_path / "raw")], get_session=session)
+    return rc, json.loads(out.read_text())
+
+
+def test_the_pages_keep_to_the_isp_session_and_after_a_challenge_no_other_tier_or_route_is_tried(
+        tmp_path, monkeypatch, transport, tick, capsys):
+    h = transport
+    adapter = TdecPages(tick, challenge_at=4)
+    rc, d = run_through(tmp_path, monkeypatch, adapter, "2026-12-26T17:00:00Z")
+    m = d["meta"]["pages"]
+    assert rc == 0 and m["read"] == 3 and m["failed"] == {"challenge": 1} and m["stopped"] == "challenge"
+    assert m["wait_until"] == "2026-12-27T17:00:00Z" and m["route"] == d["meta"]["fetch_route"] == "proxy-isp"
+    first, second = (T.DETAIL_URL.format(cid=c) for c in NEWEST)
+    calls = [(through, url) for through, url, cookie, t in adapter.calls]
+    # the first page: the runner's address and the data centre refused, the ISP opened the session
+    assert calls[:4] == [("direct", first), ("data centre", first), ("isp", first),
+                         ("isp", FINAL_PAGE.format(cid=NEWEST[0]))]
+    # every later page straight to that ISP exit with its cookie; the fourth met the challenge, and nothing followed
+    assert [through for through, url in calls[4:]] == ["isp"] * 5 and len(calls) == 9
+    assert all(cookie == TDEC_COOKIE for through, url, cookie, t in adapter.calls[4:])
+    assert calls[4] == ("isp", second) and calls[-1][1].startswith(T.BASE + "f?p=2005:34251:::NO:")
+    asked = [t for through, url, cookie, t in adapter.calls if ":34251:::NO:" in url and through != "direct"
+             and through != "data centre"]
+    assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 3       # a minute apart through the transport
+    assert not any(through == "residential" for through, *rest in adapter.calls)
+    assert not (h.RESIDENTIAL_DIR / "ledger.json").exists()
+    out = capsys.readouterr().out
+    assert "fallback: dataviewers.tdec.tn.gov session; proxy-isp bot check; ended unread" in out
+    adapter.calls.clear()
+    rc, d = run_through(tmp_path, monkeypatch, adapter, "2026-12-27T10:00:00Z")   # within the day: nothing asked
+    assert rc == 0 and adapter.calls == []
+
+
+def test_a_page_both_proxy_tiers_refuse_is_never_read_through_the_residential_tier(tmp_path, monkeypatch, transport,
+                                                                                  tick, capsys):
+    h = transport
+    adapter = TdecPages(tick, isp_refuses=True)
+    rc, d = run_through(tmp_path, monkeypatch, adapter, "2026-12-26T17:00:00Z")
+    m = d["meta"]["pages"]
+    first = T.DETAIL_URL.format(cid=NEWEST[0])
+    assert [(through, url) for through, url, *rest in adapter.calls] == [("direct", first), ("data centre", first),
+                                                                         ("isp", first)]
+    assert rc == 0 and m["failed"] == {"refused": 1} and m["stopped"] == m["wait"] == "refused" and m["read"] == 0
+    assert not (h.RESIDENTIAL_DIR / "ledger.json").exists()
+    assert h._state.refused(T.HOST) is None             # no verdict on the host: its other readers keep every tier
+    assert ("fallback: dataviewers.tdec.tn.gov plain 403; proxy-datacenter HTTP 403; proxy-isp HTTP 403; ended unread"
+            in capsys.readouterr().out)
 
 
 # ---------------------------------------------------------------- step 1 changes no record

@@ -45,7 +45,9 @@ keeps its previous records. A file's memory is kept per source and stable addres
 session's CSV is the same file). Each read uses Webshare's sticky session form ({base}-us-{n}: one exit address for all
 its requests and redirects; apidocs.webshare.io/proxy-connection), five sessions at most when a handshake fails. A bot
 check through the tier is a barrier as on any tier. Every residential engagement prints its own line, with the bytes it
-counted and the day's total.
+counted and the day's total. A caller's get(residential=False) (any false value) keeps a request off the tier: after
+the data-centre and ISP tiers it ends as they ended, with no verdict on an allowed host for the run (its other readers
+keep every tier), and a residential session's later request is not sent (ProxyFetchError).
 
 A caller's request budget (get(request_budget=...): an object with take() and spent; the ECHO readers'
 echo_pacing.Requests, 2026-12-09): the caller takes a request for the read it asks for, and the transport takes one
@@ -141,6 +143,7 @@ _barriers = ContextVar('fetch_barriers', default=None)
 _withheld = ContextVar('session_withheld', default=None)
 _pins = ContextVar('residential_sessions', default=None)   # source_id -> {host: {'session': n, 'jar': cookies}}
 _request_budget = ContextVar('request_budget', default=None)   # the caller's request budget for this read (get)
+_residential_ok = ContextVar('residential_ok', default=True)    # get(residential=False): this read keeps off the tier
 _files_lock = threading.Lock()
 _hosts_cache = {}
 _state = None
@@ -2024,6 +2027,8 @@ def _get(url, *, get=None, source_id=None, **kwargs):
         raise BotCheck(f'bot check at {host}')
     pin = _pin_of(source_id, host)
     if pin is not None and _is_get(getter) and urlsplit(url).scheme == 'https':
+        if pin['tier'] == RESIDENTIAL and not _residential_ok.get():
+            raise ProxyFetchError(f'residential tier not asked at {_safe_host(host)}')   # nothing sent
         return _pinned_get(getter, url, kwargs, shared, host, source_id, pin)
     direct_error, r = None, None
     try:
@@ -2224,8 +2229,10 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                 _remember_withheld(source_id, host)
             trace.finish('read')
             return got
-    # Every tier ended with a plain 403, no connection or no proxy: the residential tier, for an allow-listed host.
-    entry = None if capped or spent else _allowed(host)
+    # Every tier ended with a plain 403, no connection or no proxy: the residential tier, for an allow-listed host,
+    # unless the caller keeps this read off it (get(residential=False))
+    kept_off = not _residential_ok.get() and not capped and _allowed(host) is not None
+    entry = None if capped or spent or not _residential_ok.get() else _allowed(host)
     if entry is not None and _budget_spent():
         entry, spent = None, True         # the caller's budget pays for no residential request: not engaged
     if entry is not None:
@@ -2254,6 +2261,11 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
                      'not retried (no proxy connected to this host earlier in the run)' if skipped else
                      'not retried (no proxy tier available)')
     if refusal is not None:
+        if kept_off:
+            # the read was kept off the tier the host is allowed: no verdict on the host for the run (outcome left
+            # unset), as when the request budget ends the tries, so the host's other readers keep every tier
+            trace.finish('ended unread')
+            return refusal
         return unread()
     trace.finish('byte cap reached, ended unread' if capped else 'ended unread')
     if last_kind:
@@ -2263,15 +2275,18 @@ def _fallback(getter, url, kwargs, shared, host, source_id, refusal, direct_erro
     return refusal
 
 
-def get(url, *, get=None, source_id=None, request_budget=None, **kwargs):
+def get(url, *, get=None, source_id=None, request_budget=None, residential=True, **kwargs):
     """The shared transport, retaining barriers even when a legacy reader discards exception detail. request_budget:
     the caller's request budget (module docstring), charged for every request the transport sends beyond the
-    caller's own."""
+    caller's own. residential: False (or any false value) keeps this read off the residential tier (module
+    docstring)."""
     token = _request_budget.set(request_budget)
+    allowed = _residential_ok.set(bool(residential))       # a falsy value keeps the read off the tier
     try:
         return _get(url, get=get, source_id=source_id, **kwargs)
     except BotCheck as error:
         _note_barrier(source_id, _barrier_note(error))
         raise
     finally:
+        _residential_ok.reset(allowed)
         _request_budget.reset(token)

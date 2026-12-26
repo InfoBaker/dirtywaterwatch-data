@@ -81,38 +81,59 @@ Complaint pages (page 34251, DETAIL_URL: it opens with no session; refresh.yml p
   select list with no option marked selected, gives none.
   - Which pages: each saved complaint's page once, newest received first; again only when the list's Status differs
     from the Status the list gave when the page was read (page.status_at_read). A run reads them after the list read,
-    or alone in the runs between daily list reads, until none is due, so the whole history is read in the first run
-    or two: one request a second (PAUSE_S), each answer held to MAX_DETAIL_BYTES while it is received, at most
-    PAGES_PER_RUN pages, PAGE_BYTES_RUN bytes of pages and PAGES_WALL_S seconds of the run (22 minutes; an answer
-    that ends after it is not kept). Each request waits at most PAGE_TIMEOUT (10 s to connect, 15 s between two parts
-    of the answer) whatever is left of the run: through the transport's four tiers a page that stalls everywhere takes
-    about 100 s, and about 200 s when every proxy also fails to connect, inside the PAGES_MARGIN_S (3 minutes) before
-    the run limit and the cap's minute after it. The state is saved every SAVE_EVERY_S while pages are read, so a run
-    stopped at the feed's cap keeps every page it read.
-  - The route: the transport's, as for the list (the host's exit and cookies kept for the feed's later requests). The
-    pages are for the data-centre and ISP tiers (or a direct read): their bytes come from the run's proxy budget
-    (WEBSHARE_MAX_BYTES), of which a run's pages take at most PAGE_BYTES_RUN. The residential tier's caps (6 MB a
-    run, 20 MB a day) are left to TDEC's Events Report, read through that tier once a day (about 2.2 MB): when the
-    list read or a page went through the residential tier (take_route), no further page is asked for PAGES_WAIT_H
-    hours (state.pages_wait_until, state.pages_wait_reason "residential"), so that tier carries at most one page a
-    day (about 55 KB as the transport counts it). Cost (pages of about 43 KB on the runner, 2026-12-25): the
-    history's 768 pages about 33 MB through the ISP tier, in about 26 to 38 minutes at a page every 2 to 3 seconds
-    (two runs); then the pages of new complaints and of status changes, a few a week.
+    or alone in the hourly runs between daily list reads, until none is due.
+  - The pace, the host's own limit kept to (refresh 51868699424, 2026-12-26: asked a second apart, the fourth page
+    met AWS WAF's challenge): one page a minute, asked PAGE_EVERY_S after the request before it ended (the list's,
+    when the list is read in the run, or the page before), and at most PAGES_PER_RUN (10) pages a run. A page is
+    the transport's requests for it (up to about three: the tiers tried before the ISP opens the session, or a
+    redirect hop); the minute is between pages. The history's 768 pages take about 77 hourly runs (three to four
+    days); then the pages of new complaints and of status changes, a few a week. Each answer is held to
+    MAX_DETAIL_BYTES while it is received and a run's pages to PAGE_BYTES_RUN bytes.
+  - The time: ten pages a minute apart take about ten minutes (nine minutes of waits, ten with the list read before
+    them, and a few seconds a page), inside PAGES_WALL_S (22 minutes of the run): no page is asked whose minute would
+    end after it, and an answer that ends after it is not kept. Each request waits at most PAGE_TIMEOUT (10 s to
+    connect, 15 s between two parts of the answer) whatever is left of the run: through the pages' three tiers
+    (direct, data centre, ISP) a page that stalls everywhere takes about 75 s, and about 130 s when every proxy also
+    fails to connect (three tries a tier, 2 s apart), so a page asked at 22 minutes ends by about 24, before
+    RUN_WALL_S (25 minutes) and the feed's cap a minute after it (the Makefile's 1560 s). The state is saved every
+    SAVE_EVERY_S while pages are read, so a run stopped at the feed's cap keeps every page it read.
+  - The route: the transport's, as for the list (the host's exit and cookies kept for the feed's later requests),
+    without its residential tier: every page is asked with residential=False, so a page the data-centre and ISP
+    tiers refuse is a refusal, and no request is tried again on another address or proxy plan. On the runner the
+    route is the ISP tier: the run's first request to the host goes direct, then to the data centre, then to the
+    ISP, which opens the session, and every later request of the feed in the run, each page's included, goes
+    straight to that ISP exit with its cookies (the transport tries no other route there). The pages' bytes come from
+    the run's proxy budget (WEBSHARE_MAX_BYTES). The residential tier's caps (6 MB a run, 20 MB a day) are left to
+    TDEC's Events Report, read through that tier once a day (about 2.2 MB). A run whose list read went through the
+    residential tier (take_route) asks no page ("residential": that run's pages only, with no day's wait): the data
+    centre and the ISP refused the host, and the session is the residential one. A page the transport says the tier
+    carried, or held back by its interval (Deferred), ends the run's pages the same way (a guard: neither can happen
+    with residential=False). Cost (pages of about 43 KB on the runner, 2026-12-25): ten pages about 0.4 MB a run; the
+    history's 768 about 33 MB in all.
   - A page that fails keeps the saved complaint and its saved page as they were, is counted by kind in meta.pages
-    and is tried again after RETRY_H hours (after MAX_PAGE_FAILURES failures, SLOW_RETRY_H): an answer the
-    transport or the probe's verdict calls a challenge (a bot check, an empty 202, or a refusal after the transport
-    noted a bot check on any tier in the run), or a sign-in page (a password field, the application's sign-in
-    address), each of which ends the run's pages at once with no other route tried; a refusal (any status but 200)
-    or a failed request; another page of the application or another complaint's page ("elsewhere"); a page cut short
-    before </html> ("short"); a page that does not name itself Complaint Details or gives no value for one of the
-    REQUIRED items ("re-laid out", the missing items counted by name in meta.pages.items_missing); an answer over its
-    bound ("too large") or not text. STOP_AFTER failed pages in a row end the run's pages.
-  - The wait (WAIT_REASONS): after a challenge, a sign-in page, STOP_AFTER failed pages in a row or a run whose pages
-    end on a refusal (a list read that meets a bot check too), no page is asked for PAGES_WAIT_H hours
-    (state.pages_wait_until and pages_wait_reason; meta.pages.wait_until, wait_reason, and wait for the run's own).
-    The host is the one TDEC's sewage Events Report is read from, and the transport bars a host that answered a bot
-    check, and remembers one every tier refused, for the rest of the run: a page asked every hour against a challenge
-    or a refusal would leave the Events Report unread every hour.
+    and is tried again after RETRY_H hours (after MAX_PAGE_FAILURES failures, SLOW_RETRY_H). By its kind:
+    - ends the run's pages at once, with no other route tried, and sets the day's wait (below): a challenge (the
+      transport's bot check, a 202, or any answer but the page after the transport noted a bot check on any tier in
+      the run), a sign-in page (a password field, the application's sign-in address) or the host's refusal, a 401,
+      403 or 429 ("refused", REFUSED_STATUS);
+    - ends the run's pages at once with no day's wait (END_KINDS; the next hourly run asks again at the same pace):
+      the host's error, 500 and over ("host error"), and an answer the transport cut short, a 200 cut mid-body or a
+      redirect then a lost connection ("incomplete");
+    - counts toward STOP_AFTER failed pages in a row, which end the run's pages and set the day's wait: a page not
+      found, 404 or 410 ("not found"); another status ("other status"); a failed request; another page of the
+      application or another complaint's page ("elsewhere"); a page cut short before </html> ("short"); a page that
+      does not name itself Complaint Details or gives no value for one of the REQUIRED items ("re-laid out", the
+      missing items counted by name in meta.pages.items_missing); an answer over its bound ("too large") or not text.
+  - The wait (WAIT_REASONS): after a challenge, a sign-in page, the host's refusal or STOP_AFTER failed pages in a
+    row (a list read that meets a bot check too), no page is asked for PAGES_WAIT_H hours (state.pages_wait_until and
+    pages_wait_reason; meta.pages.wait_until, wait_reason, and wait for the run's own); the first run after it reads
+    again at the same pace. The wait is kept in the state a refresh saves; a refresh that fails saves none, so the
+    next run asks one page again and stops at the first challenge. The host is the one TDEC's sewage Events Report is
+    read from, and the transport bars a host that answered a bot check, and remembers one every tier refused, for the
+    rest of a run: a page asked every hour against a challenge or a refusal would leave the Events Report unread
+    every hour.
+  - The run's line gives the pages' status and counts only: read, failed, due, the pace, the stop and the wait;
+    never a page's value.
   - Saved (state complaints.<ID>.page): the day and time read, the list's status then, and every item's value as the
     page shows it. In each record's raw.page, with the page's address and the day it was read, as TDEC wrote them.
   - The kind and the water (page_reading): no run computes them, and no record, meta or state field holds them; every
@@ -211,7 +232,7 @@ MAX_ROWS = 10_000            # the report's own cap (maxRowCount): a count at or
 MAX_PAGE_BYTES = 2_000_000   # the page, held to this while it is received (about 82 KB)
 MAX_CSV_BYTES = 5_000_000    # the CSV (94 KB for 768 rows; 10,000 rows would be about 1.2 MB)
 SHORT_SHARE = 0.9
-PAUSE_S = 1.0                # between two requests to the host
+PAUSE_S = 1.0                # between the list's page and its CSV (the pages: PAGE_EVERY_S)
 RUN_WALL_S = 25 * 60         # the run's time limit: past it nothing of the read is folded; read at the next run
 EVERY_HOURS = 20             # after a good read, the next read is this many hours later (a daily read)
 WHOLE_EVERY_DAYS = 7         # a whole read again after this many days; the window's read on the days between
@@ -257,21 +278,28 @@ ITEMS = (
 )
 REQUIRED = tuple(item for item, _, _, need in ITEMS if need)
 MAX_DETAIL_BYTES = 1_000_000     # a complaint's page, held to this while it is received (about 43 KB)
-PAGES_PER_RUN = 1_000            # complaint pages a run asks at most (the history is 768)
-PAGE_BYTES_RUN = 40_000_000      # bytes of complaint pages a run reads at most (the history is about 33 MB)
+PAGES_PER_RUN = 10               # complaint pages a run asks at most (the history is 768: about 77 hourly runs)
+PAGE_EVERY_S = 60                # a page is asked this long after the request before it ended (one a minute)
+PAGE_BYTES_RUN = 40_000_000      # bytes of complaint pages a run reads at most (ten pages are about 0.4 MB)
 # each request of a page waits at most 10 s to connect and 15 s between two parts of the answer, whatever is left of
-# the run; through the transport's four tiers (direct, data centre, ISP, residential) a page that stalls everywhere
-# takes about 100 s, and about 200 s when every proxy also fails to connect (three tries a tier, five through the
-# residential tier, 2 s apart): the pages stop PAGES_MARGIN_S before the run limit, and the feed's cap is a minute
-# after it, so a page that stalls ends before the cap (module docstring, Complaint pages)
+# the run; through the pages' three tiers (direct, data centre, ISP; never the residential tier) a page that stalls
+# everywhere takes about 75 s, and about 130 s when every proxy also fails to connect (three tries a tier, 2 s
+# apart): no page is asked whose minute would end past PAGES_WALL_S, PAGES_MARGIN_S before the run limit, and the
+# feed's cap is a minute after it, so a page that stalls ends before the cap (module docstring, Complaint pages)
 PAGE_TIMEOUT = (10, 15)
 PAGES_MARGIN_S = 180
 PAGES_WALL_S = RUN_WALL_S - PAGES_MARGIN_S   # a run asks no page after this many seconds (22 minutes)
 PAGES_WAIT_H = 24                # no page for this many hours after one of WAIT_REASONS
-# why no page is asked for PAGES_WAIT_H hours (state.pages_wait_reason): a challenge, a sign-in page, STOP_AFTER
-# failed pages in a row, a run's pages that end on a refusal, or the residential tier. TDEC's sewage Events Report is
-# read from the same host, and a bot check or a refusal there marks the host barred or refused for the rest of a run
-WAIT_REASONS = ("challenge", "sign-in", "failures", "refused", "residential")
+# why no page is asked for PAGES_WAIT_H hours (state.pages_wait_reason): a challenge, a sign-in page, the host's
+# refusal (REFUSED_STATUS) or STOP_AFTER failed pages in a row. TDEC's sewage Events Report is read from the same
+# host, and a bot check or a refusal there marks the host barred or refused for the rest of a run
+WAIT_REASONS = ("challenge", "sign-in", "refused", "failures")
+REFUSED_STATUS = (401, 403, 429)  # the host's refusal of a page: the run's pages end and none is asked for a day
+# a page's answer of these kinds ends the run's pages with no day's wait (the host's error, an answer cut short)
+END_KINDS = ("host error", "incomplete")
+# the kinds of an answer that is not the page, by its HTTP status (status_kind); after a bot check the transport noted
+# in the run, each is a challenge
+STATUS_KINDS = ("refused", "not found", "host error", "other status", "incomplete")
 RETRY_H = 24                     # a page that failed is tried again after this many hours
 MAX_PAGE_FAILURES = 3            # and after this many failures in a row, once in SLOW_RETRY_H hours
 SLOW_RETRY_H = 7 * 24
@@ -735,13 +763,14 @@ def _later(at: str, hours: float) -> str:
 
 def get_detail(url: str, sess, counter, deadline: float, meter: list) -> tuple[int, CaseInsensitiveDict, str, bytes]:
     """(status, headers, final address, body) of one complaint page by the shared transport in the run's session,
-    redirects followed (the page opens its own session), counted; the body of an answer under 400 held to
-    MAX_DETAIL_BYTES while it is received (meter[0] the bytes received); each request's wait fixed (PAGE_TIMEOUT),
-    and RunLimit when the deadline passes before the request, while the answer is received or by its close."""
+    redirects followed (the page opens its own session), never through the residential tier, counted; the body of an
+    answer under 400 held to MAX_DETAIL_BYTES while it is received (meter[0] the bytes received); each request's wait
+    fixed (PAGE_TIMEOUT), and RunLimit when the deadline passes before the request, while the answer is received or
+    by its close."""
     _past(deadline)
     _take(counter)
     r = http_get(url, get=sess.get, source_id=SOURCE_ID, headers=HEADERS, timeout=PAGE_TIMEOUT, stream=True,
-                 allow_redirects=True, request_budget=counter)
+                 allow_redirects=True, request_budget=counter, residential=False)
     try:
         status = int(r.status_code)
         headers = CaseInsensitiveDict(dict(r.headers or {}))
@@ -787,13 +816,38 @@ def _bot_check_noted() -> bool:
 
 def _wait(state: dict, at: str, reason: str) -> None:
     """No page is asked for PAGES_WAIT_H hours, for the reason (WAIT_REASONS)."""
+    # a failed refresh saves no state, so the next run asks one page again and stops at the first challenge
     state.update(pages_wait_until=_later(at, PAGES_WAIT_H), pages_wait_reason=reason)
 
 
+def status_kind(code: int) -> str:
+    """The kind of a page's answer that is not the page, by its HTTP status (module docstring, Complaint pages): a 202
+    is AWS WAF's challenge; 401, 403 and 429 the host's refusal (REFUSED_STATUS); 404 and 410 a page not found;
+    another 4xx or a status under 400 but 200 another status; 500 and over the host's error."""
+    if code == 202:
+        return "challenge"
+    if code in REFUSED_STATUS:
+        return "refused"
+    if code in (404, 410):
+        return "not found"
+    return "host error" if code >= 500 else "other status"
+
+
+def failure_kind(e: BaseException) -> str:
+    """The kind of a transport failure (the probe's failure, its fixed words only): a status the transport ended on by
+    status_kind, an answer it cut short "incomplete", any other failure "failed"."""
+    from ingest import tn_tdec_page_probe as P
+    kind, code, sub = P.failure(e)
+    if kind == "failed":
+        return "incomplete" if sub == "incomplete" else "failed"
+    return status_kind(code) if kind == "refused" and code is not None else kind
+
+
 def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool, save=None,
-               files: dict | None = None) -> dict:
+               files: dict | None = None, hold: str | None = None) -> dict:
     """Read the due complaint pages into state (module docstring, Complaint pages), or with files ({ID: saved page})
-    those pages instead of the network; returns the run's tally for meta.pages."""
+    those pages instead of the network; returns the run's tally for meta.pages. hold: the reason this run asks no
+    page (a list read through the residential tier), with no day's wait."""
     from http_fallback import BotCheck, Deferred, RequestBudgetSpent, take_route
     from ingest import tn_tdec_page_probe as P
     comps = state.get("complaints") or {}
@@ -804,16 +858,22 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
         reason = state.get("pages_wait_reason") or "waiting"
         tally.update(stopped=reason, wait=reason, left=len(due))
         return tally
-    in_row, saved_at, last = 0, time.monotonic(), None
+    if files is None and hold:
+        tally.update(stopped=hold, left=len(due))
+        return tally
+    in_row, saved_at = 0, time.monotonic()
     for cid in due:
         if files is None:
+            # one page a minute: PAGE_EVERY_S after the request before it (the list's or the page's) ended; no page
+            # whose minute would end past the pages' time
+            pause = PAGE_EVERY_S if asked else 0
             stop = "count" if tally["asked"] >= PAGES_PER_RUN else "bytes" if tally["bytes"] >= PAGE_BYTES_RUN \
-                else "time" if time.monotonic() > deadline else None
+                else "time" if time.monotonic() + pause > deadline else None
             if stop:
                 tally["stopped"] = stop
                 break
-            if asked:
-                time.sleep(PAUSE_S)
+            if pause:
+                time.sleep(pause)
             asked = True
         tally["asked"] += 1
         kind, fields, missing, meter, late = None, None, [], [0], False
@@ -823,6 +883,7 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
             else:
                 status, headers, final, body = get_detail(DETAIL_URL.format(cid=cid), sess, counter, deadline, meter)
                 kind = P.verdict(status, headers, final, body)
+                kind = status_kind(status) if kind == "refused" else kind      # any status but 200, by its kind
                 text = None if kind else _text_of(body)
             if kind is None:
                 fields = read_detail(text, cid)
@@ -837,19 +898,18 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
         except PageError as e:
             kind, missing = e.kind, e.missing
         except (requests.RequestException, OSError, ValueError) as e:
-            kind = P.failure(e)[0]
-        if kind == "refused" and files is None and _bot_check_noted():
-            kind = "challenge"                        # a tier met a bot check before the refusal came back
+            kind = failure_kind(e)
+        if kind in STATUS_KINDS and files is None and _bot_check_noted():
+            kind = "challenge"                        # a tier met a bot check before the answer came back
         route = (take_route(SOURCE_ID) or "direct") if files is None else None
         tally["route"] = _higher(tally["route"], route)
         tally["bytes"] += meter[0]
+        # a guard: a page is asked with residential=False, so neither should happen; if one does, the run's pages end
+        # (no day's wait)
         residential = route == RESIDENTIAL or kind == "deferred"
-        if residential:
-            _wait(state, at, "residential")
         if late:                                      # the answer came after the run's time: not kept
             tally["stopped"] = "time"
             break
-        last = kind
         c = comps[cid]
         if kind is None:
             c["page"] = {"read_at": at, "status_at_read": ((c.get("row") or {}).get("Status") or "").strip(),
@@ -865,8 +925,10 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
                 count = int((c.get("page_failure") or {}).get("count") or 0) + 1
                 c["page_failure"] = {"kind": kind, "at": at, "count": count}
             in_row += 1
-        stop = kind if kind in ("challenge", "sign-in") else "residential" if residential else \
-            kind if kind == "budget" else "failures" if in_row >= STOP_AFTER else None
+        # a challenge, a sign-in page, the host's refusal, its error or an answer cut short ends the run's pages at
+        # once, and no other route is tried; a page not found, another status and the page failures count in a row
+        stop = kind if kind in ("challenge", "sign-in", "refused") + END_KINDS else "residential" if residential \
+            else kind if kind == "budget" else "failures" if in_row >= STOP_AFTER else None
         if stop:
             tally["stopped"] = stop
             break
@@ -874,9 +936,8 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
             save()
             saved_at = time.monotonic()
     if files is None:
-        # a challenge, a sign-in page, STOP_AFTER failures in a row, or pages that end on a refusal: no page for a day
-        reason = tally["stopped"] if tally["stopped"] in ("challenge", "sign-in", "failures") else \
-            "refused" if last == "refused" else None
+        # a challenge, a sign-in page, the host's refusal or STOP_AFTER failures in a row: no page for a day
+        reason = tally["stopped"] if tally["stopped"] in WAIT_REASONS else None
         if reason:
             _wait(state, at, reason)
         if (state.get("pages_wait_until") or "") > at:
@@ -991,11 +1052,13 @@ def main(argv=None, get_session=None) -> int:
     pages_on = not offline and PAGES_PER_RUN > 0 and (state.get("pages_wait_until") or "") <= at \
         and bool(pages_due(state, at))
     if not offline and not list_due and not pages_on:
-        print(f"{SOURCE_ID}: read at {state['last_read_at']}; the next read after {EVERY_HOURS} hours")
+        until = state.get("pages_wait_until") if (state.get("pages_wait_until") or "") > at else None
+        print(f"{SOURCE_ID}: read at {state['last_read_at']}; the next read after {EVERY_HOURS} hours"
+              + (f"; pages: none asked until {until} ({state.get('pages_wait_reason') or 'waiting'})" if until else ""))
         return 0
     from http_fallback import BotCheck, Deferred, take_barriers, take_route
     from ingest.echo_pacing import Requests
-    counter, errors, t0 = Requests(None), [], time.monotonic()
+    counter, errors, t0, hold = Requests(None), [], time.monotonic(), None
     added, total, left_out, body, mode, routes, challenged, pages = 0, None, {}, None, None, [], False, None
     sess = None
     if not offline:
@@ -1044,13 +1107,13 @@ def main(argv=None, get_session=None) -> int:
             routes.append(take_route(SOURCE_ID) or "direct")
             if challenged:                            # no page for a day after a bot check (WAIT_REASONS)
                 _wait(state, at, "challenge")
-            elif routes[-1] == RESIDENTIAL:           # the pages leave the residential tier to the Events Report
-                _wait(state, at, "residential")
+            elif routes[-1] == RESIDENTIAL:           # this run's pages only: they never use the residential tier
+                hold = "residential"
     if detail_files:
         pages = read_pages(state, at, counter, float("inf"), None, False, files=detail_files)
     elif not offline and PAGES_PER_RUN > 0 and not challenged:
         pages = read_pages(state, at, counter, t0 + PAGES_WALL_S, sess, counter.made > 0,
-                           save=lambda: write_json(state_path, state))
+                           save=lambda: write_json(state_path, state), hold=hold)
         routes.append(pages["route"])
     if not errors and list_due and not list_offline and body:
         digest = hashlib.sha256(body).hexdigest()
@@ -1081,8 +1144,8 @@ def main(argv=None, get_session=None) -> int:
             "pages": {**(pages or {"asked": 0, "read": 0}), "saved": sum(1 for c in comps.values() if c.get("page")),
                       "failing": sum(1 for c in comps.values() if c.get("page_failure")),
                       "wait_until": state.get("pages_wait_until"), "wait_reason": state.get("pages_wait_reason"),
-                      "per_run": PAGES_PER_RUN, "bytes_per_run": PAGE_BYTES_RUN, "wall_s": PAGES_WALL_S,
-                      "timeout_s": list(PAGE_TIMEOUT)},
+                      "per_run": PAGES_PER_RUN, "every_s": PAGE_EVERY_S, "bytes_per_run": PAGE_BYTES_RUN,
+                      "wall_s": PAGES_WALL_S, "timeout_s": list(PAGE_TIMEOUT)},
             "cadence": ("once a day: the report page and its CSV, the concern's complaints of the last three months, "
                         "and every complaint under the concern in the first run and once a week; each complaint's "
                         "page once, and again when its status changes")}
@@ -1101,10 +1164,15 @@ def main(argv=None, get_session=None) -> int:
     p = pages or {}
     said = (f"{mode} read, {total if total is not None else 'no'} rows counted" if list_due else
             f"list read at {state.get('last_read_at')}")
+    # the pages' status and counts only (module docstring, Complaint pages): never a page's value
+    until = state.get("pages_wait_until") if (state.get("pages_wait_until") or "") > at else None
+    stop = [f"stopped: {p['stopped']}"] if p.get("stopped") else []
+    stop += [f"none asked until {until}"] if until else []
     print(f"{SOURCE_ID}: {said}, {len(recs)} complaints ({added} new, {len(meta['no_longer_listed'])} no longer "
-          f"listed); pages: {p.get('read', 0)} read, {sum((p.get('failed') or {}).values())} failed, "
-          f"{p.get('left', 0)} due" + (f" (stopped: {p['stopped']})" if p.get("stopped") else "")
-          + f"; {counter.made} requests" + (f"; failed: {errors[0]}" if errors else ""))
+          f"listed); pages, one every {PAGE_EVERY_S:g} s and at most {PAGES_PER_RUN} a run: {p.get('read', 0)} read, "
+          f"{sum((p.get('failed') or {}).values())} failed, {p.get('left', len(pages_due(state, at)))} due"
+          + (f" ({'; '.join(stop)})" if stop else "") + f"; {counter.made} requests"
+          + (f"; failed: {errors[0]}" if errors else ""))
     return 0 if not errors else 1
 
 

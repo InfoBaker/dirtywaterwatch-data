@@ -356,7 +356,9 @@ def test_the_probe_asks_the_two_pages_by_the_readers_route_and_nothing_else(monk
         assert c["timeout"] == (20, 120) and c["stream"] is True and c["allow_redirects"] is True
         assert c["budget"] is h.calls[0]["budget"] and c["budget"].limit == P.MAX_REQUESTS
         assert c["get"].__self__.headers["User-Agent"] == R.HEADERS["User-Agent"]
-        assert set(c) == {"url", "get", "source_id", "budget", "headers", "timeout", "stream", "allow_redirects"}
+        assert c["residential"] is False          # never the residential tier, as the reader's pages
+        assert set(c) == {"url", "get", "source_id", "budget", "headers", "timeout", "stream", "allow_redirects",
+                          "residential"}
     assert len(sessions) == 1                # one session: the transport keeps the first page's exit and cookies
     assert _isolated == [R.PAUSE_S]          # a second between the two pages; the report page never asked
 
@@ -383,6 +385,11 @@ SIGN_IN = (b"<html><head><title>Sign In</title></head><body><main><label for='P9
     (Resp(b"", 500), "refused", 500, ""),
     (Resp(page().encode(), 203, url=FINAL.format(cid="28282")), "refused", 203, ""),
     (HF.ProxyFetchError("HTTP 403 at dataviewers.tdec.tn.gov"), "refused", 403, ""),
+    (HF.ProxyFetchError("HTTP 429 at dataviewers.tdec.tn.gov"), "refused", 429, ""),
+    (HF.ProxyFetchError("HTTP 503 at dataviewers.tdec.tn.gov"), "refused", 503, ""),
+    # an answer the transport cut short is no refusal: a 200 cut mid-body, a redirect then a lost connection
+    (HF.ProxyFetchError("HTTP 200 at dataviewers.tdec.tn.gov; incomplete response"), "failed", 200, "incomplete"),
+    (HF.ProxyFetchError("HTTP 302 at dataviewers.tdec.tn.gov"), "failed", 302, "incomplete"),
     (Resp(SIGN_IN, 200, url=FINAL.format(cid="28282")), "sign-in", 200, ""),
     (Resp(page().encode(), 200, url=HOST + "f?p=2005:LOGIN_DESKTOP:5000000000002:::::"), "sign-in", 200, ""),
     (Resp(page().encode(), 200, url=HOST + "f?p=2005:101:5000000000002"), "sign-in", 200, ""),

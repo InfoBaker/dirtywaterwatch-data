@@ -451,10 +451,11 @@ export FEED_CAP_ingest_mi_egle_nsite_cafo_compliance ?= 1560
 # (fed_nrc_farm_waste.RUN_LIMIT_S, less two minutes kept for the last workbook) while it reads the years from 2000 in
 # its first run; its cap is that limit with room for the last workbook's read, so it ends on its own and writes its file
 export FEED_CAP_ingest_fed_nrc_farm_waste ?= 1680
-# TDEC's farm complaint reader reads each complaint's page once, one a second, the history's 768 pages in its first
-# run or two; it asks no page after 22 minutes, each page's requests waiting at most 10 s to connect and 15 s to read,
-# and folds nothing after 25 (tn_tdec_complaints_animal_waste.PAGES_WALL_S, PAGE_TIMEOUT, RUN_WALL_S), saving its state
-# each minute, so its cap is that limit and a minute
+# TDEC's farm complaint reader reads each complaint's page once, one a minute and at most ten a run (about ten
+# minutes), the history's 768 pages in about 77 hourly runs; it asks no page whose minute would end after 22 minutes,
+# each page's requests waiting at most 10 s to connect and 15 s to read, and folds nothing after 25
+# (tn_tdec_complaints_animal_waste.PAGE_EVERY_S, PAGES_PER_RUN, PAGES_WALL_S, PAGE_TIMEOUT, RUN_WALL_S), saving its
+# state each minute, so its cap is that limit and a minute
 export FEED_CAP_ingest_tn_tdec_complaints_animal_waste ?= 1560
 # EPA's farm violation reader reads about 200 MB of EPA's archive in about 12 ranges when the archive changes (37 s
 # on 2026-12-25) and starts no range after 25 minutes (us_epa_icis_farm_sev.RUN_LIMIT_S); its cap is that
