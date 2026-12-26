@@ -1158,6 +1158,21 @@ def live_registry_rows(rows: list[dict], live: set[str]) -> list[dict]:
     return out
 
 
+FAILING_READS = 3     # a feed is failing when its last this many due reads failed (common.write_events failed_reads)
+
+
+def failing_sources(health: dict) -> list[dict]:
+    """The feeds whose last FAILING_READS due reads failed (the status build's source health, from each events file's
+    failed_reads): each with its source id, the time of its last good read, the failed reads since and the first of
+    them, by the count of failed reads, most first. A feed that was not due, or that its time cap stopped, wrote no
+    file and so counts nothing; a sample-data feed is left out."""
+    out = [{"source_id": h["source_id"], "last_ok_at": h.get("last_ok_at"), "failed_reads": int(h.get("failed_reads") or 0),
+            "failing_since": h.get("failing_since")}
+           for h in health.values()
+           if not h.get("fixture") and int(h.get("failed_reads") or 0) >= FAILING_READS]
+    return sorted(out, key=lambda x: (-x["failed_reads"], x["source_id"]))
+
+
 def feed_raw_fields(sid, health, registry):
     """Exact raw keys, including feeds backed by multiple source registry rows."""
     rows = [registry.get(rid, {}) for rid in {sid, *(health.get("registry_ids") or [])}]
@@ -2329,6 +2344,7 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
             "dischargers": len(dis), "feeds": len(feeds), "registry_sources": len(reg_rows),
         },
         "stale_sources": [h["source_id"] for h in health.values() if h.get("stale")],
+        "failing_sources": failing_sources(health),
         "rules": st.get("rules"), "advisory_windows": {"file": "rules.json",
                                                        "version": (st.get("advisory_windows") or {}).get("version")},
         "constants": public_constants(st.get("constants") or {}),

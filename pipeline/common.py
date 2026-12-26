@@ -1163,6 +1163,19 @@ def write_events(source_id: str, records: list[dict], ok: bool = True, error: st
     # partial_at: the latest partial read since the last successful one; partial_before_ok_at: that of the reads
     # between prev_ok_at and last_ok_at, so a listing by a partial read is not taken for the successful read's (Astra
     # review 2026-11-16 P1-1)
+    # failed_reads: the failed reads since the last good one, and failing_since the first of them (export
+    # failing_sources). A good read resets the count; a failed read adds one; a partial read leaves both as they were
+    # (it read some of what it asks). A feed that is not due writes no file, and a feed stopped by its time cap writes
+    # none, so neither counts. A file from before this field counts from its next failed read.
+    if ok:
+        out["failed_reads"] = 0
+    elif partial:
+        for k in ("failed_reads", "failing_since"):
+            if k in prev:
+                out[k] = prev[k]
+    else:
+        out["failed_reads"] = int(prev.get("failed_reads") or 0) + 1
+        out["failing_since"] = prev.get("failing_since") if prev.get("failed_reads") else at
     if ok:
         out["prev_ok_at"] = prev.get("last_ok_at")
         if prev.get("partial_at"):

@@ -925,7 +925,8 @@ def load_events(events_dir: Path = EVENTS_DIR, include_fixtures: bool = False, i
             WITHHELD.append(d.get("source_id") or p.stem)
             continue
         sid = d.get("source_id") or p.stem
-        files[sid] = {k: d.get(k) for k in ("source_id", "fetched_at", "ok", "error", "last_ok_at", "meta", "count")}
+        files[sid] = {k: d.get(k) for k in ("source_id", "fetched_at", "ok", "error", "last_ok_at", "meta", "count",
+                                            "failed_reads", "failing_since")}
         files[sid].update(source_id=sid, fixture=fixture, file=p.name, records=len(d.get("records") or []))
         for r in d.get("records") or []:
             if not isinstance(r, dict) or not r.get("event_id"):
@@ -6582,6 +6583,7 @@ def source_health(sid: str, f: dict, reg: dict, now: datetime) -> dict:
             reasons.append(f"list quiet: {quiet['reason']}")
     return {"source_id": sid, "ok": f.get("ok"), "error": public_error(f.get("error")), "fetched_at": f.get("fetched_at"),
             "last_ok_at": f.get("last_ok_at"), "count": f.get("records"), "fixture": f.get("fixture"),
+            "failed_reads": f.get("failed_reads"), "failing_since": f.get("failing_since"),
             "expected_cadence_hours": cad,
             "published_in_batches": bool((f.get("meta") or {}).get("published_in_batches")),
             "cadence_from": "frozen" if frozen else "registry" if reg_cad is not None else "default",
