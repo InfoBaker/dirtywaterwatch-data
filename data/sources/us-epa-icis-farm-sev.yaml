@@ -3,7 +3,7 @@ id: "us-epa-icis-farm-sev"
 # The site cites a record "<authority> via <name>" (site src/lib/citation-who.ts): the authority is the agency that
 #   recorded the violation (a state agency named by its state, or the U.S. Environmental Protection Agency), so the
 #   name says neither.
-name: "Discharge findings at farm permits"
+name: "Discharge findings at permitted animal feeding operations"
 url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 kind: "csv"

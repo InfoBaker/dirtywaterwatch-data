@@ -1917,7 +1917,11 @@ FARM_NAME_OTHER_COUNTY = "our record of {names} lies outside {county}, the count
 FARM_NAME_UNTIED = "the report gives no point or town to place it on our record of {names}"
 FARM_NAME_OTHER_TOWNS = "the report gives a town and no point, and our record of {names} lists other towns"
 # a water record only partly on our map (South Fork Bad River's record starts 9.5 km outside Gratiot County, where the
-# river rises): the county test reaches this far past the record's box
+# river rises): the county test reaches this far past the record's box. A first value, measured on the export of
+# 2026-12-26: of the 33 farm name ties a county outside the water record's box takes away, a 2 or 5 km reach keeps
+# none; 10 km keeps 3, each the water its record names (South Fork Bad River, Saginaw Bay, the Cass River); 15 km
+# adds a Lake Creek whose record's towns lie in another county, 20 km a South River through another county's towns,
+# 30 km the Saginaw River for a Shiawassee County record: each doubtful. Read it again as farm sources grow.
 FARM_COUNTY_PAD_M = 10_000
 _FARM_COUNTIES: dict[str, list | None] = {}
 _FILE_RECORD_COUNTIES: dict[tuple, tuple] = {}
@@ -5714,7 +5718,13 @@ def tie_water_basis(tie: dict, slug: str, waters: dict) -> str | None:
     return None
 
 
-FARM_COUNTY_POINT_M = 2000      # a farm record's point lies inside the county it gives, or within this of its outline
+# A farm record's point lies inside the county it gives, or within this of its outline. A first value, measured on the
+# export of 2026-12-26: of 662 agency records with water reached, a point and a county read in the outlines, 653
+# points lie inside their county, 6 within 1 km of its line (a point on or near the line), none 1 to 10 km out, and 2
+# beyond: 14.3 km (wi-dnr-brrts-manure-spills:533291, perhaps a field across the county line; no trace waters either
+# way) and 280 km (il-iema-hazmat-farm:H-2016-1059). Any value from 1 to 14 km sets aside the same two; 20 km would keep
+# the first. Read it again as farm sources grow.
+FARM_COUNTY_POINT_M = 2000
 
 
 def point_off_own_county(ev: dict) -> bool:
