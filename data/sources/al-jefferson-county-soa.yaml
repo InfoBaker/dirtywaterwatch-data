@@ -3,7 +3,7 @@ id: "al-jefferson-county-soa"
 name: "Jefferson County Environmental Services Department, Sanitary Sewer Overflow Advisories"
 url: "https://soa.jccal.org/"
 homepage: "https://soa.jccal.org/"
-kind: "html"
+kind: "api"
 level: "municipal"
 # Feed row: written by pipeline/ingest/al_jefferson_county_soa.py (data/build/events/al-jefferson-county-soa.json).
 # Built 2026-11-17: hourly; the page (ASP.NET) shows ten rows per page, "3057 records available" on 2026-11-17
@@ -12,6 +12,13 @@ level: "municipal"
 #   Affected Waterway, Downstream Of, Reason, Status, Date Resolved, MapLink (latitude, longitude). The hourly run posts
 #   the export for the current year (and the year before in January); --backfill posts each year from 2012, one every
 #   three seconds. The CSV is not quoted though fields hold commas: the reader anchors each row on both ends.
+# December 2026: the page became a JavaScript application that draws the same table, its count and a "Download CSV"
+#   button in the browser from the county's public list, GET https://soa.jccal.org/api/overflowadvisory (no filter on
+#   load; ?year=&month= when a reader filters) and /api/overflowadvisory/years. The reader asks each month as the page
+#   does, one request a second, with our user agent and no token or cookie; the first run reads 2012 to date (182
+#   requests, about three minutes on 2026-12-26: 3,063 rows, the page's unfiltered list the same 3,063, every record
+#   id unchanged), then each month of the current year hourly. A bot check, sign-in or refusal stops the run as a
+#   barrier, never tried through another address.
 # The page's own words on its columns are the headings alone: "Sanitary Sewer Overflow Advisories", "Status" (every
 #   row "Resolved") and "Date Resolved". It does not say what resolved means, so "Date Resolved" is kept as the date the
 #   county marked the advisory resolved (raw.date_resolved), never as the end of the overflow: each record has no end
@@ -32,8 +39,8 @@ enabled: true
 role: "events"
 event_types: ["sso"]
 states: ["AL"]
-access: ["html", "csv"]
-access_detail: "https://soa.jccal.org/: a GET for the form's hidden fields (__VIEWSTATE, __EVENTVALIDATION), then a POST of ddlYear=<year>, ddlMonth, ddlCity, ddlWaterway and btnExport=Download as CSV file returns text/csv (OverflowAdvisories.csv). No key, no sign-in. 200 to this build's client and to GitHub's runner (probe run 43885170112)."
+access: ["api"]
+access_detail: "https://soa.jccal.org/api/overflowadvisory?year=<year>&month=<month> returns the advisories as JSON (the list the page's table, map and CSV button are drawn from); /api/overflowadvisory/years lists the years. No key, no sign-in."
 machine_readable: true
 legal_basis: "None named on the page. Ala. Admin. Code r. 335-6-6-.12(l)6.(v): the permittee reports a notifiable sanitary sewer overflow to ADEM and the public as soon as possible."
-checked: "2026-11-17"
+checked: "2026-12-26"

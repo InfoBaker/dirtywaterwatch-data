@@ -1,7 +1,7 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ne-dwee-beachwatch"
 name: "Nebraska Department of Water, Energy, and Environment Beach Watch: beach alerts"
-url: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0"
+url: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertDWEE/FeatureServer/0"
 homepage: "https://dwee.nebraska.gov/node/4996"
 kind: "api"
 level: "state"
@@ -16,6 +16,8 @@ level: "state"
 #   (05:00 UTC in summer); read as dates.
 # Not in the layer: the time a sample was posted (Fridays, by the agency's release), the time an alert was lifted
 #   (observations bound changes, never establish their official dates), earlier seasons.
+# December 2026: the service was renamed MonitoredBeachAlertDWEE (the NDEE name answers 404); its layer 0 holds every
+#   field read here (layer description, 2026-12-26).
 cadence: "weekly in season: samples taken Mondays, posted Fridays, mid-May to mid-September"
 license: "No licence statement on the service"
 attribution: "Nebraska Department of Water, Energy, and Environment, Beach Watch"
@@ -24,14 +26,14 @@ role: "advisories"
 event_types: ["hab_advisory", "beach_advisory"]
 states: ["NE"]
 access: ["arcgis"]
-access_detail: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0/query?where=1%3D1&outFields=*&f=json (no auth). Backs the Beach Watch Experience; fields StationID, StationName, Latitude, Longitude, SampleWeek, ActivityStartDate, EColi, Microcystin, HealthAlert, EColiRisk, HealthDescription."
+access_detail: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertDWEE/FeatureServer/0/query?where=1%3D1&outFields=*&f=json (no auth). Backs the Beach Watch Experience; fields StationID, StationName, Latitude, Longitude, SampleWeek, ActivityStartDate, EColi, Microcystin, HealthAlert, EColiRisk, HealthDescription."
 machine_readable: true
 legal_basis: null
-checked: "2026-11-07"
+checked: "2026-12-26"
 fetch:
   platform: "arcgis"
   live: true
-  url: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0"
+  url: "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertDWEE/FeatureServer/0"
   metadata: true
   time_zone: "America/Chicago"
   bounds: [-104.1, 39.9, -95.3, 43.1]

@@ -488,6 +488,9 @@ RULES = {
                                "caution, not an advisory"),
     "end_never_reported": ("grey", "Unresolved: no end reported (off the map after 30 days)"),
     "not_reconfirmed": ("grey", "Advisory not re-confirmed by the source for 14 days (sets no colour)"),
+    # a county map station shown with no recent samples while its advisory is open (ingest/ca_local_beaches.snapshot)
+    "no_recent_samples": ("unresolved", "Advisory in place, end not confirmed: the county's map shows no recent "
+                                        "sample at the station"),
     # data/rules.json unresolved.source_outage: a listed advisory whose source could not be read since (outage_hold)
     "outage_unconfirmed": ("unresolved", "Advisory listed by the authority; the source has not been readable since: "
                                          "end not confirmed"),
@@ -4136,6 +4139,30 @@ def _read_time(dt: datetime, ev: dict, state) -> str:
     return f"{loc.strftime('%b %-d, %Y, %H:%M')} {loc.tzname()}"
 
 
+def no_recent_samples_hold(ev: dict, cap: datetime, confirmed: datetime, red, yellow) -> dict | None:
+    """A county map station shown with no recent samples while its advisory is open (raw._no_recent_samples_since,
+    ingest/ca_local_beaches.snapshot): the county has not lifted the advisory and no read confirms it, so from the cap
+    it is shown with its end not confirmed (hatched, no end), never grey, until the county shows the station open,
+    which ends the record. The reader keeps the flag only while each read shows the station so; a station gone from
+    the map ends the record as no longer listed (raw._unlisted_since), and that end keeps its own words. Keyed on the
+    record's flag, so every other source keeps its not_reconfirmed note."""
+    raw = ev.get("raw") or {}
+    if not raw.get("_no_recent_samples_since") or ev.get("status") != "advisory_active" or ev.get("ended_at") \
+            or raw.get("_unlisted_since"):
+        return None
+    note = raw.get("no_recent_samples_note") or "The county's map shows no recent sample at this station."
+    iv = _iv(ev, cap, None, "no_recent_samples", red, yellow)
+    iv["label"] = f"Advisory in place, end not confirmed: {note[0].lower()}{note[1:]}"
+    iv["confirmed"] = iso(confirmed)
+    iv["rule_applied"] = {"rule": "no_recent_samples", "days": CONFIRM_DAYS, "last_confirmed_at": iso(confirmed),
+                          "no_recent_samples_since": raw.get("_no_recent_samples_since"),
+                          "no_recent_samples_last_read": raw.get("_no_recent_samples_last_seen"),
+                          "rationale": "the county has not shown the station open, and its map shows no recent sample "
+                                       "there: the advisory stays in place with its end not confirmed",
+                          "source": ev.get("source_url")}
+    return iv
+
+
 def outage_hold(ev: dict, listed: datetime | None, cap: datetime, now: datetime, state, red, yellow,
                 rules) -> dict | None:
     """data/rules.json unresolved.source_outage (owner, 2026-11-16): a standing advisory past CONFIRM_DAYS after the
@@ -4713,6 +4740,10 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
                 if hold is not None:     # the source unread since the read that listed it: end not confirmed
                     out[0]["confirmed"] = iso(confirmed)
                     return out + [hold]
+                silent = no_recent_samples_hold(ev, until, confirmed, red, yellow)
+                if silent is not None:
+                    out[0]["confirmed"] = iso(confirmed)
+                    return out + [silent]
                 note = _iv(ev, until, max(until, start + timedelta(days=NOTE_DAYS)), "not_reconfirmed", red, yellow)
                 note["confirmed"] = iso(confirmed)
                 out[0]["confirmed"] = iso(confirmed)

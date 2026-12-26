@@ -64,7 +64,8 @@ check even where no plan is configured (a read with no plan otherwise returns th
 there raises BotCheck with the barrier note "bot check at <host>"; a plain 403, any other answer and a connection
 failure reach the caller as the direct read gave them. rules.ks.gov (the Kansas Register): read from the Mac's own
 runner, which the Register answers, on the rule that a bot check is never solved and never gone round by changing
-addresses (2026-12-26); GitHub's runner meets its CAPTCHA (HTTP 405, "Human Verification").
+addresses (2026-12-26); GitHub's runner meets its CAPTCHA (HTTP 405, "Human Verification"). soa.jccal.org (Jefferson County,
+Alabama's sewer overflow advisory list, ingest/al_jefferson_county_soa.py): the same rule (2026-12-26).
 
 A host listed there with "session": true (an Oracle APEX report, whose CSV is given only in the session its page opens,
 to the same address with the session's cookie) keeps the exit of whichever proxy tier read the session's first page (a
@@ -108,6 +109,9 @@ TIERS = ('proxy-datacenter', 'proxy-isp')
 DIRECT_ONLY_HOSTS = {
     'rules.ks.gov': 'the Kansas Register is read from the Mac\'s own runner only; a bot check there is never solved or '
                     'gone round by another address',
+    'soa.jccal.org': 'Jefferson County\'s advisory list is read with our user agent, no token and no cookie; its page '
+                     'carries a bot-protection script, and a bot check, sign-in or refusal there stops the run as a '
+                     'barrier, never tried through another address or proxy plan',
 }
 STATS_DEADLINE_S = 30     # Webshare's day total: the whole answer within this many seconds (plus one idle read), else None
 STATS_MAX_BYTES = 65536   # and no larger than this (the answer is a few hundred bytes)

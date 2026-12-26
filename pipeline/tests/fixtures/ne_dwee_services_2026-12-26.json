@@ -1,0 +1,87 @@
+{
+ "_note": "Trimmed from two answers of 2026-12-26: the service list https://dweegis.nebraska.gov/weesr/rest/services?f=json (its Beach Watch entries and its count) and the layer description .../MonitoredBeachAlertDWEE/FeatureServer/0?f=json (name, type and fields).",
+ "services_count": 26,
+ "services": [
+  {
+   "name": "MonitoredBeachAlertDWEE",
+   "type": "FeatureServer"
+  },
+  {
+   "name": "MonitoredBeachAlertDWEE",
+   "type": "MapServer"
+  }
+ ],
+ "layer": {
+  "name": "MonitoredBeachAlert",
+  "type": "Feature Layer",
+  "geometryType": "esriGeometryPoint",
+  "objectIdField": "OBJECTID",
+  "maxRecordCount": 2000,
+  "fields": [
+   {
+    "name": "OBJECTID",
+    "type": "esriFieldTypeOID"
+   },
+   {
+    "name": "StationID",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "StationName",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "Latitude",
+    "type": "esriFieldTypeDouble"
+   },
+   {
+    "name": "Longitude",
+    "type": "esriFieldTypeDouble"
+   },
+   {
+    "name": "SampleYear",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "SampleMonth",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "WeekNumber",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "SampleWeek",
+    "type": "esriFieldTypeDate"
+   },
+   {
+    "name": "ActivityStartDate",
+    "type": "esriFieldTypeDate"
+   },
+   {
+    "name": "EColi",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "Microcystin",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "HealthAlert",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "EColiRisk",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "StationOnAlert",
+    "type": "esriFieldTypeString"
+   },
+   {
+    "name": "HealthDescription",
+    "type": "esriFieldTypeString"
+   }
+  ]
+ }
+}

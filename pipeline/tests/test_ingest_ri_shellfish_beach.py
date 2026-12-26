@@ -604,3 +604,57 @@ def test_an_unread_row_fails_three_runs_then_stands_and_health_stays_false(run_d
     # read again: the gap leaves the ledger and the run is healthy
     code, doc = run_dem(PAGE, "2026-11-16T18:00:00Z")
     assert code == 0 and doc["ok"] and doc["meta"]["barriers"] == [] and doc["meta"]["gap_ledger"] == {}
+
+
+# ================================================================ DEM's page of December 2026
+# ri_dem_shellfish_2026-12-26.html: the page read on 2026-12-26, trimmed to the closures card up to the end of its
+# table. The heading now reads "... Emergency Shellfish Closure"; an excess-rain notice (its own heading, two
+# paragraphs and lists) stands between the "Updated" line and the table; the first row names a place inside Area 1A.
+# The reader refused it on every run since December 24 ("the 'Updated' line does not follow the closures heading",
+# then "the closures heading is not on the page once").
+DEC = (FIX / "ri_dem_shellfish_2026-12-26.html").read_text()
+DEC_UPDATED = '<h4 class="text-align-center">Updated 12/25/2026</h4>\n'
+DEC_NOTICE_END = '<li>Salt Pond areas GA10PJ'
+
+
+def test_the_december_page_with_a_notice_before_the_table_is_read_whole():
+    parsed = D.parse(DEC, "2026-12-26T11:40:00Z")
+    assert parsed["updated"] == "2026-12-25" and parsed["unread"] == []
+    assert parsed["rain_totals_text"].startswith("Closure rain totals: TF Green Airport = 4.52")
+    assert [(r["codes"], r["kind"], r["scheduled_reopen"]["text"]) for r in parsed["rows"]] == [
+        (["1A"], "closed", "SUNRISE 1/4"), (["16E"], "closed", "SUNRISE 1/4"), (["8A", "8C"], "closed", "SUNRISE 1/1"),
+        (["17"], "closed", "SUNRISE 1/1"), (["5"], "closed", "SUNRISE 1/1"), (["10PJ-N", "10PJ-E"], "closed", "SUNRISE 1/1")]
+    # the place DEM names inside Area 1A stays in the location; the code alone keys the area
+    assert parsed["rows"][0]["location"] == "Upper Bay Conditional Area (Area 1A including Mill Gut in Colt State Park)"
+    assert D.area_codes("Upper Bay Conditional Area (Area 1A including Mill Gut in Colt State Park)") == ["1A"]
+
+
+def test_the_december_page_continues_the_earlier_closures_under_their_ids():
+    prev, _ = D.build(PAGE, T1, [])
+    recs, meta = D.build(DEC, "2026-12-26T11:40:00Z", prev)
+    assert {r["event_id"] for r in prev} == {r["event_id"] for r in recs}
+    assert meta["closed"] == 6 and meta["unread"] == [] and meta["lifted_this_read"] == 0
+    a = by_codes(recs)[("1A",)]
+    assert a["status"] == "advisory_active" and a["started_at"] == T1 and a["published_at"] == "2026-12-25"
+    assert a["water_slugs"] == ["narragansett-bay-ri"]
+
+
+def test_the_updated_line_is_read_wherever_dem_puts_it_before_the_table():
+    # DEM's form of December 24 (edited copy): the notice first, then the "Updated" line
+    moved = edit(edit(DEC, DEC_UPDATED, ""), DEC_NOTICE_END, DEC_UPDATED + DEC_NOTICE_END)
+    assert D.parse(moved, "2026-12-26T11:40:00Z")["updated"] == "2026-12-25"
+    para = edit(DEC, DEC_UPDATED, '<p class="text-align-center"><strong>Updated 12/25/2026</strong></p>\n')
+    assert D.parse(para, "2026-12-26T11:40:00Z")["updated"] == "2026-12-25"
+
+
+@pytest.mark.parametrize("bad", [
+    edit(DEC, "Emergency Shellfish Closure</h3>", "Emergency Notices</h3>"),               # no closures section
+    edit(DEC, DEC_UPDATED, ""),                                                            # no Updated line
+    edit(DEC, DEC_UPDATED, DEC_UPDATED + DEC_UPDATED),                                     # two Updated lines
+    edit(edit(DEC, DEC_UPDATED, ""), "</table>", "</table>\n" + DEC_UPDATED),              # Updated only after the table
+    edit(DEC, "Updated 12/25/2026", "Updated 12/28/2026"),                                 # after the read
+    edit(DEC, "<thead>", "</table><table><thead>"),                                        # the table cut short
+])
+def test_the_december_page_still_refuses_a_page_not_read_whole(bad):
+    with pytest.raises(ValueError):
+        D.parse(bad, "2026-12-26T11:40:00Z")

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>LAC Ocean Monitoring Locations</name>
+    <description/>
+    <Style id="icon-503-FFFFFF-labelson">
+      <IconStyle>
+        <color>ffffffff</color>
+        <scale>1.1</scale>
+        <Icon>
+          <href>https://www.gstatic.com/mapspro/images/stock/503-wht-blank_maps.png</href>
+        </Icon>
+        <hotSpot x="16" xunits="pixels" y="32" yunits="insetPixels"/>
+      </IconStyle>
+    </Style>
+    <Folder>
+      <name>Thursday December 24, 2026 08:00am</name>
+      <Placemark>
+        <name>DPH10 Leo Carillo State Beach</name>
+        <description><![CDATA[Location: Arroyo Sequit Creek outlet<br>Station No.: DPH010<br>Inspection Frequency: Tuesday, all year<br>Latitude: 34.0445211<br>Longitude: -118.9338129]]></description>
+        <styleUrl>#icon-503-FFFFFF-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Arroyo Sequit Creek outlet</value>
+          </Data>
+          <Data name="Station No.">
+            <value>DPH010</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tuesday, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0445211</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.9338129</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.9338129,34.0445211,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>DPH10B Leo Carillo State Beach</name>
+        <description><![CDATA[Location: 50 yds East of Arroyo Sequit Creek<br>Station No.: DPH010B<br>Inspection Frequency: Tuesday, all year<br>Latitude: 34.04475<br>Longitude: -118.9334332]]></description>
+        <styleUrl>#icon-503-FFFFFF-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>50 yds East of Arroyo Sequit Creek</value>
+          </Data>
+          <Data name="Station No.">
+            <value>DPH010B</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tuesday, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.04475</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.9334332</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.9334332,34.04475,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>DPH9 Nicholas Canyon County Beach</name>
+        <description><![CDATA[Location: Nicholas Creek<br>Station No.: DPH009<br>Inspection Frequency: Tuesday, all year                                             <br>Latitude: 34.0424345<br>Longitude: -118.9161935]]></description>
+        <styleUrl>#icon-503-FFFFFF-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Nicholas Creek</value>
+          </Data>
+          <Data name="Station No.">
+            <value>DPH009</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tuesday, all year                                             </value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0424345</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.9161935</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.9161935,34.0424345,0
+          </coordinates>
+        </Point>
+      </Placemark>
+      <Placemark>
+        <name>SMB-2-4 Will Rogers State Beach</name>
+        <description><![CDATA[Location: Pulga storm drain<br>Station No.: SMB-2-4<br>Inspection Frequency: Tuesday, all year<br>Latitude: 34.0377078<br>Longitude: -118.5425901]]></description>
+        <styleUrl>#icon-503-FFFFFF-labelson</styleUrl>
+        <ExtendedData>
+          <Data name="Location">
+            <value>Pulga storm drain</value>
+          </Data>
+          <Data name="Station No.">
+            <value>SMB-2-4</value>
+          </Data>
+          <Data name="Inspection Frequency">
+            <value>Tuesday, all year</value>
+          </Data>
+          <Data name="Latitude">
+            <value>34.0377078</value>
+          </Data>
+          <Data name="Longitude">
+            <value>-118.5425901</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -118.5425901,34.0377078,0
+          </coordinates>
+        </Point>
+      </Placemark>
+    </Folder>
+    <Folder>
+      <name>Untitled layer</name>
+    </Folder>
+  </Document>
+</kml>

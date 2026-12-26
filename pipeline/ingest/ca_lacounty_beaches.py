@@ -105,24 +105,60 @@ def map_lines(body):
     return lines
 
 
-def parse_map(body):
+WEEKDAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+          'November', 'December')
+# The station layer's name is the map's publication date, in the forms the county writes:
+# 'Thursday, December 3rd, 2026 01:00 PM', 'Tuesday, December 8, 2026 03:03PM',
+# 'Thursday December 24, 2026 08:00am' (a weekday with or without its comma; the day with
+# or without an ordinal suffix; AM or PM in either case, with or without a space).
+MAP_DATE = re.compile(
+    r'(?P<weekday>' + '|'.join(WEEKDAYS) + r'),?\s+(?P<month>' + '|'.join(MONTHS) + r')\s+'
+    r'(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<year>\d{4}),?\s+(?:at\s+)?'
+    r'(?P<hour>\d{1,2}):(?P<minute>\d{2})\s*(?P<half>[AP])\.?\s*M\.?', re.I)
+UNDATED_BASIS = "The time is when we read the county's map, which gave no readable publication date."
+
+
+def map_date(label, fetched=None):
+    """The publication date a station layer's name gives, or None when the name is not one.
+
+    A broken day is never read as a nearby one ('December 167h' on December 21, 2026 is no
+    day), a weekday that does not fall on the date makes the whole date unreadable, and so
+    does a time more than a day after our read (fetched)."""
+    m = MAP_DATE.fullmatch(' '.join((label or '').split()))
+    if not m:
+        return None
+    hour = int(m['hour'])
+    if not 1 <= hour <= 12:
+        return None
+    month = [x.lower() for x in MONTHS].index(m['month'].lower()) + 1
+    try:
+        when = datetime(int(m['year']), month, int(m['day']), hour % 12 + (12 if m['half'].upper() == 'P' else 0),
+                        int(m['minute']), tzinfo=ZoneInfo(C.TZ))
+    except ValueError:
+        return None
+    if WEEKDAYS[when.weekday()].lower() != m['weekday'].lower():
+        return None
+    if fetched and when > datetime.fromisoformat(fetched.replace('Z', '+00:00')) + timedelta(days=1):
+        return None
+    return when.isoformat()
+
+
+def parse_map(body, fetched=None):
+    """The map's stations and its publication date: (rows, updated).
+
+    updated is None when the station layer's name is not a readable date; the stations are
+    kept, dated by our read (update_precision 'poll'), with the county's words in map_date_text."""
     root = ET.fromstring(body)
     rows = []
-    updated = None
+    updated, labels = None, []
     for folder in root.findall('.//k:Folder', NS):
         label = folder.findtext('k:name', default='', namespaces=NS)
         # Station markers are points. A layer of drawn lines (the county's closure
         # extents, added December 2026) has an undated default name and no stations.
         points = [pm for pm in folder.findall('k:Placemark', NS) if pm.find('k:Point', NS) is not None]
         if points:
-            label = re.sub(r'(\d+)(?:st|nd|rd|th)', r'\1', label)
-            # The county writes the time with or without a space before AM or PM
-            # ('03:03PM' on 2026-12-08, '01:00 PM' before).
-            label = re.sub(r'(\d:\d\d)\s*([AaPp][Mm])\s*$', r'\1 \2', label)
-            try:
-                updated = datetime.strptime(label, '%A, %B %d, %Y %I:%M %p').replace(tzinfo=ZoneInfo(C.TZ)).isoformat()
-            except ValueError:
-                raise ValueError(f'Unrecognized LA map publication date on a station layer named {label!r}') from None
+            labels.append(label)
         for pm in points:
             fields = {d.attrib['name']: d.findtext('k:value', namespaces=NS) for d in pm.findall('k:ExtendedData/k:Data', NS)}
             sid = C.station_id(fields.get('Station No.') or '')
@@ -142,9 +178,27 @@ def parse_map(body):
             rows.append({'station_id': sid, 'name': name, 'area_key': key, 'status': status,
                          'lat': lat, 'lon': lon, 'style': style, 'fields': fields,
                          'cause': cause, 'legend_url': LEGEND, 'update_precision': 'minute'})
-    if not rows or not updated or len({r['station_id'] for r in rows}) != len(rows):
+    if not rows or len({r['station_id'] for r in rows}) != len(rows):
         raise ValueError('Empty or duplicate LA map stations')
+    dates = [map_date(label, fetched) for label in labels]
+    if all(dates):
+        updated = dates[-1]
+    else:
+        unread = next(label for label, when in zip(labels, dates) if not when)
+        for row in rows:
+            row.update(update_precision='poll', map_date_text=unread)
     return rows, updated
+
+
+def mark_undated(maps, fetched):
+    """Map records first read from an undated map: our read is their time, said in the record.
+    (A station already on the map keeps the publication date an earlier map gave it: C.snapshot.)"""
+    for r in maps:
+        raw = r['raw']
+        if raw.get('_last_seen_in_source') == fetched and r.get('published_at') is None:
+            raw['_county_snapshot_undated'] = True
+            raw['publication_basis'] = UNDATED_BASIS
+    return maps
 
 
 def parse_index(body):
@@ -499,6 +553,8 @@ def combine(notices, stations, updated, previous, fetched, page=''):
                 raw['coordinate_basis'] = 'The State Water Board station description links the named location to this county map station.'
     maps = C.snapshot(SOURCE_ID, stations, updated,
                       [r for r in previous if r['raw'].get('station_id')], fetched, MAP, AUTHORITY)
+    if updated is None:
+        mark_undated(maps, fetched)
     # Prefer the named notice for the same current action; keep the map as linked evidence.
     candidates = {}
     for r in press:
@@ -517,12 +573,17 @@ def combine(notices, stations, updated, previous, fetched, page=''):
         if len(targets) == 1 and not r['raw'].get('_unlisted_since') and r['event_type'] == 'beach_advisory':
             target = targets[0]
             # A current map does not corroborate an old unmatched notice from months ago.
-            age = datetime.fromisoformat(updated) - datetime.fromisoformat(target['source_updated_at'])
+            # An undated map is the county's current map as we read it.
+            seen = updated or fetched.replace('Z', '+00:00')
+            age = datetime.fromisoformat(seen) - datetime.fromisoformat(target['source_updated_at'])
             if abs(age.total_seconds()) <= 7 * 86400:
                 r['duplicate_of'] = target['event_id']
                 r['raw']['_duplicate_basis'] = 'The county map and current notice name the same advisory location.'
-                target['raw']['_last_seen_in_source'] = fetched
-                target['raw']['map_updated_at'] = updated
+                if r['raw'].get('_last_seen_in_source') == fetched:
+                    # the map shows the advisory at this read (a station with no recent samples confirms nothing)
+                    target['raw']['_last_seen_in_source'] = fetched
+                    if updated:
+                        target['raw']['map_updated_at'] = updated
     return press + maps
 
 
@@ -559,7 +620,7 @@ def main(argv=None):
         return body
     try:
         kml = get(MAP)
-        stations, updated = parse_map(kml)
+        stations, updated = parse_map(kml, fetched)
         lines = map_lines(kml)
         page = get(PAGE)
         if 'Beach Water Quality' not in page:
@@ -595,8 +656,11 @@ def main(argv=None):
             'map_drawn_lines': lines,
             'by_publication_year': dict(Counter((r.get('published_at') or 'unknown')[:4] for r in records)),
             'time_note': 'Notice dates and map update dates are publication dates. Missing starts and lifting times remain unknown.'}
+    if updated is None:
+        meta.update(map_date_text=stations[0]['map_date_text'], map_date_basis=UNDATED_BASIS)
     write_events(SOURCE_ID, records, path=out, meta=meta)
-    print(f'{SOURCE_ID}: {len(stations)} stations, {len(cache)} notices, {len(records)} retained records')
+    print(f'{SOURCE_ID}: {len(stations)} stations, {len(cache)} notices, {len(records)} retained records'
+          + (f"; map date {meta['map_date_text']!r} unreadable, stations dated by our read" if updated is None else ''))
     return 0
 
 

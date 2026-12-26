@@ -2574,7 +2574,7 @@
    "name": "Nebraska Department of Water, Energy, and Environment (Beach Watch)",
    "channel_kind": "state_alert_page",
    "urls": [
-    "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0"
+    "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertDWEE/FeatureServer/0"
    ],
    "method": "json",
    "legal_basis": null,

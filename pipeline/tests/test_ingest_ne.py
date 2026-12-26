@@ -608,3 +608,24 @@ def test_astra_p2_4_promoting_an_e_coli_sample_to_a_health_alert_keeps_its_cauti
         assert not any(r["raw"].get("_missing_from_source_since") for r in again)
         assert next(r for r in again if r["event_type"] == "beach_advisory")["started_at"] == "2026-06-08"
         second = again
+
+
+# December 22, 2026: DWEE renamed the service MonitoredBeachAlertNDEE to MonitoredBeachAlertDWEE; the old address
+# answered ArcGIS code 500, then 404, on every run. ne_dwee_services_2026-12-26.json: the service list's Beach Watch
+# entries and the new layer's description (its fields), as answered on 2026-12-26.
+def test_beachwatch_reads_the_service_dwee_lists_and_the_layer_holds_every_field_it_keeps():
+    from ingest.generic import runner
+    row, block = runner.load_source("ne-dwee-beachwatch")
+    fix = json.loads((FIX / "ne_dwee_services_2026-12-26.json").read_text())
+    service = re.fullmatch(r"https://dweegis\.nebraska\.gov/weesr/rest/services/([^/]+)/FeatureServer/0", block["url"])
+    assert service and {"name": service[1], "type": "FeatureServer"} in fix["services"]
+    fields = {f["name"] for f in fix["layer"]["fields"]}
+    assert set(block["safe_fields"]) <= fields
+    assert {"StationID", "StationName", "Latitude", "Longitude", "SampleYear", "WeekNumber", "ActivityStartDate",
+            "EColi", "Microcystin", "HealthAlert", "EColiRisk", "HealthDescription"} <= fields
+    # the register row, its query address and the notice channel name the same service
+    assert row["url"] == block["url"] and row["access_detail"].startswith(block["url"] + "/query?")
+    channels = json.loads((ROOT / "data" / "notice-channels" / "ne.json").read_text())
+    channel = next(c for c in (channels["channels"] if isinstance(channels, dict) else channels)
+                   if c.get("id") == "ne-dwee-beachwatch")
+    assert channel["urls"] == [block["url"]]

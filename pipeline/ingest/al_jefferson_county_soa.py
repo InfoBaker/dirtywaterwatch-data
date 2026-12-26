@@ -1,35 +1,37 @@
 """Jefferson County (Alabama) Environmental Services' sewer overflow advisories -> data/build/events/al-jefferson-county-soa.json
 
 Source (register row AL:al-jefferson-county-public-notice)
-  "Jefferson County, AL Environmental Services Department, Sanitary Sewer Overflow Advisories", https://soa.jccal.org/
-  (an ASP.NET page; 200 to this build's client and to GitHub's runner, probe run 43885170112). The page shows a table
-  of ten rows per page ("3057 records available" on 2026-11-17), paged and filtered by form posts (Year, Month, City,
-  Waterway), with columns Date, Location, City, Zip, Affected Waterway, Downstream Of, Reason, Status, Date Resolved;
-  each Location links to a Google map at a latitude and longitude. Its button "Download as CSV file" posts the same
-  form and returns the filtered rows as OverflowAdvisories.csv, which adds a Time column and the map point
-  (MapLink). The page says nothing more about its columns: it does not define "Status" (every row reads "Resolved")
-  or "Date Resolved". Both are kept as the source's words (raw.status_as_written, raw.date_resolved) and never read as
-  the end of the overflow.
+  "Jefferson County, AL Environmental Services Department, Sanitary Sewer Overflow Advisories", https://soa.jccal.org/.
+  Since December 2026 the page is a JavaScript application: it draws its table (Date, Time, Location, City, Zip,
+  Affected Waterway, Downstream Of, Reason, Status, Date Resolved), its map, its count ("N records available") and its
+  "Download CSV" button in the browser from the county's public list, GET /api/overflowadvisory, asked with no filter
+  on load and with ?year=&month= (city, waterway) when a reader filters; /api/overflowadvisory/years gives the Year
+  list (2012 to the current year). Each item: advisoryDate ("2026-12-09T00:00:00"), advisoryTime ("09:37", 24-hour),
+  location, city, zip, affectedWaterway, downstreamOf, reason, status, resolvedDate, latLong, and the county's own
+  fields (id, manholeNumber, the staff entry and edit times and user names, deleteReason), which are not kept. Until
+  December 2026 the page was an ASP.NET form whose "Download as CSV file" button gave OverflowAdvisories.csv
+  (parse_csv, kept for saved exports). The page does not define "Status" (every row reads "Resolved") or "Date
+  Resolved": both are kept as the source's words (raw.status_as_written, raw.date_resolved) and never read as the end
+  of the overflow.
   Law: none named on the page. Ala. Admin. Code r. 335-6-6-.12(l)6.(v) requires the permittee to report a notifiable
   overflow to "the public" as soon as possible; the county's other public channels are subscriber alerts.
 
-Reading (one GET of the page for its hidden form fields, then form posts of the export; the requests share one
-  session for the read only, nothing is kept between runs)
-  - Hourly: the export filtered to the current year (Central time), and to the year before during January, so a
-    record posted late for December is read.
-  - --backfill: the export for each year the page's Year list offers from BACKFILL_FROM's year, one post every
-    PAUSE_S seconds.
-  - The CSV is written without quoting although fields hold commas ("Roots, Grease or Debris", "33.47, -86.85",
-    a location now and then): parse_line anchors each row on its date and time at the start and on the last
-    "YYYY/MM/DD" (Date Resolved) with the status before it; the map point is what follows. Before the status, read
-    from the right: the reason (one field, or the two or three "Roots, Grease or Debris" is split into), Downstream
-    Of, Affected Waterway, Zip (digits as typed, often cut short: "3502") and City; the location is what remains.
-    A row whose ZIP is not digits or whose city holds a digit does not line up and is not read.
-    A row that does not fit is not read: the others are kept, the read is partial (health false) and the row is
-    named by its date only (meta.rows_not_read; review 2026-11-17 P2-8). A header that is not the one known, or rows
-    none of which fits, is a failed read (ok false, the records kept). A row with no time is read as a date.
-  - Health: a page with no form fields, an export that is not this CSV, or a failed request is a failed read; an
-    export with no row for the year (the first days of January) is a read with nothing new.
+Reading (our user agent, no token and no cookie kept between runs; one request a second, PAUSE_S)
+  - The years list, then the list for each month, as the page asks (?year=&month=).
+  - First run of this reader (state without api_history_read_at) or --backfill: every month from BACKFILL_FROM's
+    year (2012) to the current month, oldest first, then the page's own unfiltered list once, whose length and rows
+    must equal the months' (the service states no count of its own; the page counts the list it loads). No request
+    is started after RUN_WALL_S (8 minutes; the feed cap is 10): the months left are read first in the next run.
+    About 180 requests and 4 minutes for 2012 to 2026.
+  - Then hourly: each month of the current year to date, and of the year before during January (a record posted late
+    for December, or a row the county edits, is read again).
+  - A bot check (http_fallback: the host is read directly only, DIRECT_ONLY_HOSTS), a sign-in, a refusal (HTTP 401,
+    403, 405, 407 or 429) or an answer that is not the JSON list stops the run as a barrier: no further request, and
+    no other address or proxy plan is tried. Any other failed request stops the run too. The months read before it
+    are kept; the run's health is false.
+  - Rows are mapped to the export's fields (the time as "9:37AM", the dates as "YYYY-MM-DD"), so a row read from the
+    list keeps the id and the stored form it had from the export. A row with no readable date is not read: the others
+    are kept, the read is partial (health false) and the row is named by its date text only (meta.rows_not_read).
 
 Records (one sso record per row; the table has no id)
   - Rows are kept as safe_row gives them: the street and Downstream Of as written (decision 57), the point as the
@@ -69,8 +71,8 @@ Records (one sso record per row; the table has no id)
     two name different waters (build/status.py waters_differ), nor when ADEM's report names no water reached (its flag,
     its words or a placeholder: status.no_water_flag, reached_no_water, no_receiving_water) and the county names one
     (a dry-land record never absorbs a report of a water); raw._duplicate_basis says why a link was made.
-Failures: exit 1 for a failed read (the previous records kept); --backfill exits 0 when at least one year was read and
-  names the years not read in meta.years_not_read (health false), 1 when none was.
+Failures: exit 1 for a failed read or a barrier (the previous records and the months read before it kept); a first run
+  stopped by RUN_WALL_S is a healthy read with meta.months_left (read first by the next run).
 Run from pipeline/: python -m ingest.al_jefferson_county_soa [--backfill [--from 2012-01-01]] [--csv saved.csv --out events.json]
 Cadence: hourly with the refresh (Alabama is live).
 """
@@ -78,25 +80,29 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import math
 import re
 import sys
 import time
 from collections import Counter
 from datetime import UTC, date, datetime
-from html import unescape
 from pathlib import Path
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import requests
 
-from common import (BUILD_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, event, now_iso, read_json, write_events,
-                    write_json)
+from common import (BUILD_DIR, EVENTS_DIR, HEADERS, HOUSE_NUMBER_REMOVED, event, http_get, now_iso, read_json,
+                    write_events, write_json)
 from common import error_detail, error_text
 from ingest.al_adem_sso import clean_text
 
 SOURCE_ID = "al-jefferson-county-soa"
 URL = "https://soa.jccal.org/"
+HOST = "soa.jccal.org"
+API = URL + "api/overflowadvisory"           # the list the page draws its table from
+API_YEARS = API + "/years"
 TZ_NAME = "America/Chicago"
 TZ = ZoneInfo(TZ_NAME)
 STATE_PATH = BUILD_DIR / "al-jefferson-county-soa-state.json"
@@ -109,7 +115,12 @@ AUTHORITY = "Jefferson County Environmental Services Department, Sanitary Sewer 
 HEADER = ["Date", "Time", "Location", "City", "Zip", "Affected Waterway", "Downstream Of", "Reason", "Status",
           "Date Resolved", "MapLink", ""]
 BACKFILL_FROM = "2012-01-01"
-PAUSE_S = 3
+PAUSE_S = 1.0               # one request a second
+RUN_WALL_S = 480            # no request started after 8 minutes (the feed cap, FEED_CAP_S, is 600)
+API_DAY = re.compile(r"(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?)?")
+API_TIME = re.compile(r"(\d{1,2}):(\d{2})(?::\d{2})?")
+SIGN_IN = re.compile(r"(?i)/(?:login|identity/account|sign-?in)\b")
+REFUSED = {401, 403, 405, 407, 429}
 LINK_M = 1000
 AL_BOX = (-88.6, -84.8, 30.1, 35.1)          # lon min, lon max, lat min, lat max
 POINT_DECIMALS = 3
@@ -134,6 +145,10 @@ ROUTE_BEFORE = re.compile(r"(?i)\b(?:highway|hwy|interstate|i|us|u\.s\.|sr|cr|ro
 
 class ReadError(ValueError):
     """The page or the export is not the one this reader knows: a failed read, never "no overflows"."""
+
+
+class Barrier(ReadError):
+    """A bot check, a sign-in, a refusal or an answer that is not the list: the run stops and asks nothing more."""
 
 
 # ---------------------------------------------------------------- text
@@ -239,23 +254,95 @@ def parse_line(line: str) -> dict | None:
             "status": status, "date_resolved": f"{y}-{mo}-{d}", "maplink": maplink.strip()}
 
 
-def form_fields(page: str) -> dict:
-    """The page's hidden fields (the form post's state); ReadError when the page is not the advisories table."""
-    f = {m.group(1): unescape(m.group(2)) for m in
-         re.finditer(r'<input type="hidden" name="([^"]+)" id="[^"]*" value="([^"]*)"', page)}
-    if "__VIEWSTATE" not in f or 'id="btnExport"' not in page or 'id="GridView1"' not in page:
-        raise ReadError("the page has no advisories table, export button or form state")
-    return f
+def api_row(item) -> dict | None:
+    """One item of the county's list in the export's fields (the time as "9:37AM", the dates as "YYYY-MM-DD"), or None
+    when its date cannot be read. The county's own id, manhole number and staff fields are not kept."""
+    if not isinstance(item, dict):
+        return None
+    d = API_DAY.fullmatch(str(item.get("advisoryDate") or "").strip())
+    try:
+        day = date.fromisoformat(d.group(1)).isoformat() if d else None
+    except ValueError:
+        day = None
+    if not day:
+        return None
+    t = str(item.get("advisoryTime") or "").strip()
+    hm = None
+    if t:
+        m = API_TIME.fullmatch(t)
+        if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
+            hm = int(m.group(1)), int(m.group(2))
+        else:
+            hm = clock(t)                          # "9:37 AM", as the export wrote it
+        if hm is None:
+            return None
+    res = API_DAY.fullmatch(str(item.get("resolvedDate") or "").strip())
+
+    def text_of(k):                                # as the export gave a field: its own words, trimmed
+        v = item.get(k)
+        return "" if v is None else str(v).strip()
+    return {"date": day, "time": f"{hm[0] % 12 or 12}:{hm[1]:02d}{'PM' if hm[0] >= 12 else 'AM'}" if hm else "",
+            "location": text_of("location"), "city": text_of("city"), "zip": text_of("zip"),
+            "waterway": text_of("affectedWaterway"), "downstream_of": text_of("downstreamOf"),
+            "reason": text_of("reason"), "status": text_of("status"),
+            "date_resolved": res.group(1) if res else "", "maplink": text_of("latLong")}
 
 
-def record_count(page: str) -> int | None:
-    m = re.search(r'id="lblCount">\s*([\d,]+)\s+records available', page)
-    return int(m.group(1).replace(",", "")) if m else None
+def api_rows(items) -> tuple[list[dict], list[str]]:
+    """(rows, the date texts of the items not read) from one answer of the list; ReadError when it is not a list."""
+    if not isinstance(items, list):
+        raise ReadError("the advisory list is not a list")
+    rows, bad = [], []
+    for item in items:
+        r = api_row(item)
+        if r is None:
+            d = str((item or {}).get("advisoryDate") if isinstance(item, dict) else "")[:10]
+            bad.append(d if DATE.fullmatch(d) else "(no date)")
+        else:
+            rows.append(r)
+    return rows, bad
 
 
-def year_options(page: str) -> list[int]:
-    sel = re.search(r'<select name="ddlYear".*?</select>', page, re.S)
-    return sorted(int(y) for y in re.findall(r'<option[^>]*value="(\d{4})"', sel.group(0))) if sel else []
+class Pace:
+    """One request a second, and none started after RUN_WALL_S."""
+
+    def __init__(self, sleep=time.sleep, clock=time.monotonic):
+        self.sleep, self.clock, self.began, self.last, self.requests = sleep, clock, clock(), None, 0
+
+    def over(self) -> bool:
+        return self.clock() - self.began > RUN_WALL_S
+
+    def __call__(self):
+        if self.last is not None:
+            wait = PAUSE_S - (self.clock() - self.last)
+            if wait > 0:
+                self.sleep(wait)
+        self.last = self.clock()
+        self.requests += 1
+
+
+def ask(sess, url: str, params: dict | None, pace: Pace):
+    """One request of the list (or the years list), as JSON. Barrier for a bot check, a sign-in, a refusal or an
+    answer that is not JSON; requests.RequestException or ReadError for any other failure."""
+    from http_fallback import BotCheck
+    pace()
+    try:
+        r = http_get(url, get=sess.get, source_id=SOURCE_ID, params=params or None, timeout=(20, 60))
+    except BotCheck:
+        raise Barrier(f"bot check at {HOST}") from None
+    for hop in [*getattr(r, "history", ()), r]:
+        if SIGN_IN.search(urlparse(getattr(hop, "url", "") or "").path):
+            raise Barrier(f"sign-in asked at {HOST}")
+    if r.status_code in REFUSED:
+        raise Barrier(f"refused at {HOST} (HTTP {r.status_code})")
+    r.raise_for_status()
+    ctype = (r.headers.get("content-type") or "").lower()
+    if "json" not in ctype:
+        raise Barrier(f"an answer that is not the advisory list at {HOST} ({ctype.split(';')[0] or 'no type'})")
+    try:
+        return r.json()
+    except ValueError:
+        raise ReadError("the advisory list is not readable JSON") from None
 
 
 # ---------------------------------------------------------------- state and records
@@ -331,8 +418,10 @@ def keyed(rows: list[dict], held: dict | None = None) -> list[tuple[str, dict]]:
     return assign_ids([safe_row(r) for r in rows], held or {})
 
 
-def take(state: dict, years: list[int], rows: list[dict], now: str) -> dict:
-    """Merge one read of the given years into the state (rows kept only as safe_row gives them); returns counts."""
+def take(state: dict, years: list, rows: list[dict], now: str) -> dict:
+    """Merge one read of the given years (2026) or months ("2026-12") into the state (rows kept only as safe_row gives
+    them); returns counts."""
+    periods = [str(p) for p in years]
     held = state.setdefault("rows", {})
     got = dict(keyed(rows, held))
     counts = Counter()
@@ -351,11 +440,11 @@ def take(state: dict, years: list[int], rows: list[dict], now: str) -> dict:
             prev["last_seen_at"] = now
             prev.pop("missing_since", None)
     for rid, h in held.items():
-        if int(rid[:4]) in years and rid not in got and not h.get("missing_since"):
+        if any(rid.startswith(p) for p in periods) and rid not in got and not h.get("missing_since"):
             h["missing_since"] = now
             counts["missing"] += 1
-    for y in years:
-        state.setdefault("years_read", {})[str(y)] = now
+    for p in periods:
+        state.setdefault("years_read" if len(p) == 4 else "months_read", {})[p] = now
     return counts
 
 
@@ -471,84 +560,129 @@ def build(state: dict, adem: list[dict] | None = None) -> tuple[list[dict], Coun
 # ---------------------------------------------------------------- fetching
 
 def _session():
+    """Our user agent; no cookie is kept or sent back (the host sets them), and no token."""
+    from http.cookiejar import DefaultCookiePolicy
     s = requests.Session()
     s.headers.update(HEADERS)
+    s.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
     return s
 
 
+def months_to_read(state: dict, offered: list[int], today: date, backfill: bool, since: str) -> tuple[list[str], bool]:
+    """(the months to ask, oldest first, and whether this is the history read). Every run asks the current year's
+    months (and the year before's during January); the history read (the first runs of this reader, or --backfill)
+    adds every month from since's year that no earlier run of it has read."""
+    hourly = [today.year - 1, today.year] if today.month == 1 else [today.year]
+    months = {f"{y}-{m:02d}" for y in hourly for m in range(1, 13) if (y, m) <= (today.year, today.month)}
+    history = backfill or not state.get("api_history_read_at")
+    if history:
+        done = set() if backfill else set(state.get("api_history_months") or [])
+        years = [y for y in offered if int(since[:4]) <= y <= today.year]
+        months |= {f"{y}-{m:02d}" for y in years for m in range(1, 13)
+                   if (y, m) <= (today.year, today.month) and f"{y}-{m:02d}" not in done}
+    return sorted(months), history
+
+
+def count_check(state: dict, whole: list[dict], whole_bad: list[str]) -> dict:
+    """The page's own list (its first request, no filter) against the rows the months gave: its length, and the ids
+    on each side (the service states no count of its own; the page counts the list it loads)."""
+    held = state.get("rows") or {}
+    listed = {rid for rid, _ in keyed(whole, held)}
+    kept = {rid for rid, h in held.items() if not h.get("missing_since")}
+    out = {"page_list": len(whole) + len(whole_bad), "rows_held": len(kept),
+           "page_rows_not_read": len(whole_bad), "on_the_list_not_held": sorted(listed - kept)[:20],
+           "held_not_on_the_list": sorted(kept - listed)[:20]}
+    out["equal"] = len(whole) == len(kept) and listed == kept
+    return out
+
+
 def run(now: str, state_path: Path = STATE_PATH, out: Path | None = None, sess=None, backfill: bool = False,
-        since: str = BACKFILL_FROM, today: date | None = None, sleep=time.sleep, adem: list[dict] | None = None,
-        save: bool = True) -> int:
-    """One run (module docstring); returns the exit code. sess has get(url) and post(url, data=...)."""
+        since: str = BACKFILL_FROM, today: date | None = None, sleep=time.sleep, clock=time.monotonic,
+        adem: list[dict] | None = None, save: bool = True) -> int:
+    """One run (module docstring); returns the exit code. sess has get(url, params=..., timeout=...)."""
     sess = sess or _session()
     today = today or datetime.now(TZ).date()
+    pace = Pace(sleep, clock)
+    state = read_json(state_path, {}) or {}
     try:
-        r = sess.get(URL, timeout=(20, 90))
-        r.raise_for_status()
-        page = r.text
-        fields = form_fields(page)
+        offered = ask(sess, API_YEARS, None, pace)
+        if not isinstance(offered, list) or not offered or not all(isinstance(y, int) for y in offered):
+            raise ReadError("the years list is not a list of years")
     except (requests.RequestException, ReadError) as e:
-        write_events(SOURCE_ID, [], ok=False, error=f"page: {error_text(e)}"[:300], path=out)
+        kind = "barrier" if isinstance(e, Barrier) else "years"
+        write_events(SOURCE_ID, [], ok=False, error=f"{kind}: {error_text(e)}"[:300],
+                     meta={"barrier": error_text(e)} if isinstance(e, Barrier) else None, path=out)
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
-    offered = year_options(page)
-    if backfill:
-        years = [y for y in offered if y >= int(since[:4])] or [today.year]
-    else:
-        years = [today.year] + ([today.year - 1] if today.month == 1 else [])
-    state = read_json(state_path, {}) or {}
-    counts, not_read, bad_all, read_any = Counter(), {}, [], False
-    for i, y in enumerate(years):
-        if i:
-            sleep(PAUSE_S)
-        data = {**fields, "ddlYear": str(y), "ddlMonth": "", "ddlCity": " ", "ddlWaterway": "",
-                "btnExport": "Download as CSV file"}
+    months, history = months_to_read(state, offered, today, backfill, since)
+    counts, bad_all, stop, read, left = Counter(), [], None, [], []
+    for i, mo in enumerate(months):
+        if pace.over():
+            left = months[i:]
+            break
         try:
-            resp = sess.post(URL, data=data, timeout=(20, 120))
-            resp.raise_for_status()
-            if "csv" not in (resp.headers.get("content-type") or "").lower():
-                raise ReadError(f"the export answered {resp.headers.get('content-type')!r}, not CSV")
-            rows, bad = parse_csv(resp.content.decode("utf-8-sig", "replace"))
-            if bad and not rows:
-                raise ReadError(f"all {len(bad)} rows do not fit the known columns")
-            wrong = [x for x in rows if not x["date"].startswith(str(y))]
+            rows, bad = api_rows(ask(sess, API, {"year": int(mo[:4]), "month": int(mo[5:])}, pace))
+            wrong = [x for x in rows if not x["date"].startswith(mo)]
             if wrong:
-                raise ReadError(f"the export for {y} holds {len(wrong)} rows of other years")
+                raise ReadError(f"the list for {mo} holds {len(wrong)} rows of other months")
         except (requests.RequestException, ReadError) as e:
-            not_read[str(y)] = f"{error_text(e)}"[:200]
-            continue
-        read_any = True
+            stop, left = e, months[i:]
+            break
         bad_all += bad
-        counts.update(take(state, [y], rows, now))
-    state["last_read"] = {"at": now, "years": years, "listed_on_page": record_count(page), **counts}
-    if read_any:
+        counts.update(take(state, [mo], rows, now))
+        read.append(mo)
+        if history and mo not in state.setdefault("api_history_months", []):
+            state["api_history_months"].append(mo)
+    check = None
+    if history and stop is None and not left and not pace.over():
+        try:
+            check = count_check(state, *api_rows(ask(sess, API, None, pace)))
+        except (requests.RequestException, ReadError) as e:
+            stop = e
+        else:
+            if check["equal"]:
+                state["api_history_read_at"] = now
+    state["last_read"] = {"at": now, "months": read, "requests": pace.requests, **counts}
+    if read or check:
         write_json(state_path, state)
     recs, links = build(state, adem)
-    meta = {"registry_ids": [SOURCE_ID], "url": URL, "credit": AUTHORITY, "time_zone": TZ_NAME,
-            "records_on_page": record_count(page), "years_read": years, "rows_not_read": bad_all,
-            "adem_links": dict(links), "covers_operator": DISCHARGER_ID}
+    meta = {"registry_ids": [SOURCE_ID], "url": URL, "list_url": API, "credit": AUTHORITY, "time_zone": TZ_NAME,
+            "months_read": len(read), "requests": pace.requests, "seconds": round(pace.clock() - pace.began, 1),
+            "history_read": history, "rows_not_read": bad_all, "adem_links": dict(links),
+            "covers_operator": DISCHARGER_ID}
+    if check is not None:
+        meta["count_check"] = check
+    if left:
+        meta["months_left"] = len(left)            # read first by the next run
+    problems = []
+    if stop is not None:
+        if isinstance(stop, Barrier):
+            meta["barrier"] = str(stop)
+        problems.append(f"{'barrier' if isinstance(stop, Barrier) else 'stopped'}: {error_text(stop)}"[:200])
     if bad_all:
-        # rows that do not line up: the others are kept, the read is partial (health false) and the rows are named
-        # by date only (review 2026-11-17 P2-8)
-        not_read["rows"] = f"{len(bad_all)} rows do not fit the known columns: " + ", ".join(bad_all[:10])
-    if not_read:
-        meta["years_not_read"] = {k: v for k, v in not_read.items() if k != "rows"}
-        err = "export not read: " + "; ".join(f"{y}: {w}" for y, w in not_read.items())
-        if not read_any:
+        problems.append(f"{len(bad_all)} rows with no readable date: " + ", ".join(bad_all[:10]))
+    if check is not None and not check["equal"]:
+        problems.append(f"the page's list ({check['page_list']} rows) does not match the {check['rows_held']} rows "
+                        f"the months gave")
+    if problems:
+        err = "; ".join(problems)
+        if not read:
             write_events(SOURCE_ID, [], ok=False, error=err, meta=meta, path=out)
             print(f"{SOURCE_ID}: FAILED {err}", file=sys.stderr)
             return 1
         write_events(SOURCE_ID, recs, ok=False, partial=True, error=err, meta=meta, path=out)
         print(f"{SOURCE_ID}: PARTIAL {len(recs)} records; {err}", file=sys.stderr)
-        return 0 if backfill else 1
+        return 1
     path = write_events(SOURCE_ID, recs, meta=meta, path=out)
-    print(f"{SOURCE_ID}: {len(recs)} records ({dict(counts)}; ADEM links {dict(links)}) -> {path}")
+    print(f"{SOURCE_ID}: {len(recs)} records ({dict(counts)}; {len(read)} months, {pace.requests} requests, "
+          f"{meta['seconds']} s{f'; {len(left)} months left for the next run' if left else ''}; "
+          f"count check {check}; ADEM links {dict(links)}) -> {path}")
     return 0
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backfill", action="store_true", help="read every year the page offers from --from")
+    ap.add_argument("--backfill", action="store_true", help="read every month the list offers from --from's year")
     ap.add_argument("--from", dest="since", default=BACKFILL_FROM)
     ap.add_argument("--csv", help="a saved export, read in place of the live one (needs --out)")
     ap.add_argument("--out")
