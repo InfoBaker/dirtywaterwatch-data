@@ -501,12 +501,12 @@ def test_a_records_file_out_of_its_shape_is_state_that_cannot_be_read(first, cha
         B._check_records_doc(doc, M.SOURCE_ID)
 
 
-def test_the_weekly_run_reads_the_record_readers_after_the_lists():
+def test_the_weekly_run_reads_the_record_readers_before_the_lists():
     assert B.RECORD_READERS[0] == "us_epa_icis_farm_history"
     assert B.RECORD_SOURCES == {B.load(n).SOURCE_ID for n in B.RECORD_READERS} and M.SOURCE_ID in B.RECORD_SOURCES
     assert M.SOURCE_ID not in {B.load(n).SOURCE_ID for n in B.READERS}
     text = (ROOT / "pipeline" / "operations" / "base.py").read_text()
-    assert "(*READERS, *RECORD_READERS)" in text
+    assert "(*RECORD_READERS, *READERS)" in text      # minutes at most, so the lists' time never keeps them from starting
     wf = (ROOT / ".github" / "workflows" / "operations.yml").read_text()
     assert M.SOURCE_ID in wf
 
