@@ -1,0 +1,11 @@
+OVERFLOW_TYPE,FACILITY/COLLECTION_SYSTEM,NPDES_NO,START_DATE,START_TIME,DURATION_DAY,DURATION_HOUR,DURATION_MINUTE,OVERFLOW_ADDRESS,ZIP,OWNER_NAME,DISCHARGE_VOLUME,OVERFLOW_CAUSE,RECEIVING_WATER,COUNTY,PENALTY_ID,OVERFLOW_LATITUDE,OVERFLOW_LONGITUDE,ID
+SSO,LITTLE PATUXENT WRP COLLECTION SYSTEM,MDC055174,12/02/2025,17:10:00,0,2,0,6310 Hillside Court,21406,Howard County DPW,100,Grease and roots.,Absorbed into ground before reaching Little Patuxent River,Howard,PS264243,39.1967,-76.8558,1038
+SSO,Balenger-McKinney Collection System - Frederick County,MDC021822,11/17/2025,18:48:00,0,1,27,7 Bye Alley,21774,Frederick County Division of Utilities,3620,Grease and rags.,Davis Branch (designated use I-P waters),Frederick,PS-26-4208,39.3828,-77.2629,1081
+SSO,HOLIDAY MOBILE ESTATES WWTP & COLLECTION SYSTEM,MD0053082,12/03/2026,22:30:00,0,10,0,7810 Clark Rd,,"Holiday Mobile Estates, Inc.",30000,line choked with rags and debris,unnamed Tributary into Piny Run,Anne Arundel,,,,67
+Unauthorized Discharge,DaleCarlia Plant,,10/17/2026,14:00:00,0,1,0,NOT SEWAGE,20016,WSSC,0,Unknown,Potomac River,,,,,192
+Unauthorized Discharge,Back River WWTP,MD0021555,04/20/2026,11:45:00,0,0,-40,8201 Eastern Blvd,21224,Baltimore City DPW,10000,corroded PVC  line broke,none,Baltimore,,,,643
+Unauthorized Discharge,LA PLATA WWTP,MD0020524,12/07/2026,01:00:00,0,5,0,6505 Curley Rd,20646,Town of La Plata,5000,Heavy rain causing high inflow to the plant,Port Tobacco Tributary,Charles,,,,51
+Bypass,MT CARMEL WWTP,MD0053228,12/08/2026,08:00:00,0,6,0,9235 Mitchell Rd,20646,Charles County DPW,10500,to do maintenance and clean the tanks,None,Charles,,,,46
+CSO,Frostburg Collection System,MD0067423,12/06/2026,07:00:00,1,0,0,Intersection of Water Street & Depot Street,21532,City of Frostburg,6000,Rainfall,Jennings Run,Allegany,,39.3932,-78.5555,56
+SSO,Cox Creek WRF Collection System,MDC021661,12/10/2024,14:00:00,0,1,12,398 West Court,21061,Anne Arundel County DPW,25,Sewer blockage.,None.,Anne Arundel,,39.1414,-76.6478,2035
+SSO,Cox Creek WRF Collection System,MDC021661,12/10/2024,14:00:00,0,1,45,398 West Court,21061,Anne Arundel County DPW,150,heavy roots and rags,None,Anne Arundel,,,,2036

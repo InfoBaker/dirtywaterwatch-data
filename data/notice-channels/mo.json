@@ -13140,7 +13140,7 @@
    "channel_kind": "state_alert_page",
    "urls": [
     "https://dnr.mo.gov/water/alerts-hazards/beaches",
-    "https://data.mo.gov/api/views/945m-hi5h/rows.json"
+    "https://data.mo.gov/resource/945m-hi5h.json"
    ],
    "method": "html",
    "legal_basis": "RSMo 640.080: the Department posts a state park swim beach \"Swimming is Not Recommended\" when the weekly samples' geometric mean exceeds 190 E. coli per 100 mL",

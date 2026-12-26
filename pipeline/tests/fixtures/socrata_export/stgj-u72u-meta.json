@@ -1,0 +1,166 @@
+{
+ "id": "stgj-u72u",
+ "name": "Reported Sewer Overflows (New for 2023)",
+ "rowsUpdatedAt": 1798279972,
+ "columns": [
+  {
+   "name": "OVERFLOW_TYPE",
+   "fieldName": "overflow_type",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 1
+  },
+  {
+   "name": "FACILITY/COLLECTION_SYSTEM",
+   "fieldName": "facility_collection_system",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 2
+  },
+  {
+   "name": "NPDES_NO",
+   "fieldName": "npdes_no",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 3
+  },
+  {
+   "name": "START_DATE",
+   "fieldName": "start_date",
+   "dataTypeName": "calendar_date",
+   "format": {
+    "view": "date"
+   },
+   "position": 4
+  },
+  {
+   "name": "START_TIME",
+   "fieldName": "start_time",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 5
+  },
+  {
+   "name": "DURATION_DAY",
+   "fieldName": "duration_day",
+   "dataTypeName": "number",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 6
+  },
+  {
+   "name": "DURATION_HOUR",
+   "fieldName": "duration_hour",
+   "dataTypeName": "number",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 7
+  },
+  {
+   "name": "DURATION_MINUTE",
+   "fieldName": "duration_minute",
+   "dataTypeName": "number",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 8
+  },
+  {
+   "name": "OVERFLOW_ADDRESS",
+   "fieldName": "overflow_address",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 9
+  },
+  {
+   "name": "ZIP",
+   "fieldName": "zip",
+   "dataTypeName": "text",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 10
+  },
+  {
+   "name": "OWNER_NAME",
+   "fieldName": "owner_name",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 11
+  },
+  {
+   "name": "DISCHARGE_VOLUME",
+   "fieldName": "discharge_volume",
+   "dataTypeName": "number",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 12
+  },
+  {
+   "name": "OVERFLOW_CAUSE",
+   "fieldName": "overflow_cause",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 13
+  },
+  {
+   "name": "RECEIVING_WATER",
+   "fieldName": "receiving_water",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 14
+  },
+  {
+   "name": "COUNTY",
+   "fieldName": "county",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 15
+  },
+  {
+   "name": "PENALTY_ID",
+   "fieldName": "penalty_id",
+   "dataTypeName": "text",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 16
+  },
+  {
+   "name": "OVERFLOW_LATITUDE",
+   "fieldName": "overflow_latitude",
+   "dataTypeName": "number",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 17
+  },
+  {
+   "name": "OVERFLOW_LONGITUDE",
+   "fieldName": "overflow_longitude",
+   "dataTypeName": "text",
+   "format": {
+    "decimalSeparator": ".",
+    "groupSeparator": ","
+   },
+   "position": 18
+  },
+  {
+   "name": "ID",
+   "fieldName": "id",
+   "dataTypeName": "number",
+   "format": {},
+   "position": 19
+  }
+ ]
+}

@@ -39,13 +39,15 @@ machine_readable: true
 legal_basis: "COMAR 26.08.10"
 checked: "2026-11-21"
 # Generic Socrata block (docs/generic-ingesters.md), live: the table is frozen, so it is read once and then asked
-# only for its version. Field names are the CSV headers in snake case.
+# only for its version. Field names are the table's column names (its metadata) in snake case: "Duration - Days" is
+# duration_days, where the resource address names it days.
 fetch:
   platform: "socrata"
   live: true
   domain: "https://opendata.maryland.gov"
   dataset: "3rgd-zjxx"
-  format: "csv"            # the 2023 table's SODA endpoint sits behind a firewall that blocked a compound query
+  format: "csv"            # every row under the column names and in the value forms the records were built from
+                           # (socrata.py), read through the resource address in pages with its count
   metadata: true           # rowsUpdatedAt -> source_updated_at (MDE publishes no per-row times)
   if_changed: true         # frozen since 2023-02-23: each run asks the metadata and keeps the records
   min_rows: 27000          # 27,479 rows on 2026-11-21: a cut-off download is never accepted as the table

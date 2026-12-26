@@ -4,8 +4,11 @@ fetch block keys
   platform: socrata
   domain: https://opendata.<state>.gov;  dataset: the four-by-four id (stgj-u72u)
   format: json (the default: SODA /resource/<id>.json, $select of the safe fields only, paged by $limit and
-          $offset in $order) or csv (one GET of /api/views/<id>/rows.csv?accessType=DOWNLOAD, the whole table;
-          for hosts whose SODA endpoint refuses queries)
+          $offset in $order) or csv (the whole table in the form of Socrata's export /api/views/<id>/rows.csv,
+          which Socrata retired on 2026-12-22: the resource address is read through socrata_query.read_export, the
+          count, every page in :id order and the metadata before and after, and each row is written under the
+          export's column names, from the metadata, with the export's value forms, as CSV; a block whose records
+          were built from the export keeps their ids, fields and values; a short read is refused)
   where, order (":id" by default), page_size (1000), max_rows (200000)
   metadata: true asks /api/views/<id>.json; its rowsUpdatedAt becomes every record's source_updated_at
   if_changed: true (with metadata: true) asks the metadata first and reads the table only when its rowsUpdatedAt differs
@@ -18,44 +21,58 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import UTC, datetime
 
 from ingest.generic.base import Fetched, get, get_json, load_pages, pages_doc
 from ingest.generic.csv_json import read_csv
 
+EXPORT_PAGE_BYTES = 20_000_000      # a page of 5,000 rows is about 2.6 MB
+EXPORT_WALL_S = 900
+
 
 def urls(block: dict) -> dict:
     d, ds = block["domain"].rstrip("/"), block["dataset"]
-    return {"json": f"{d}/resource/{ds}.json", "csv": f"{d}/api/views/{ds}/rows.csv?accessType=DOWNLOAD",
-            "meta": f"{d}/api/views/{ds}.json"}
+    return {"json": f"{d}/resource/{ds}.json", "meta": f"{d}/api/views/{ds}.json"}
 
 
 def fetch(block: dict, sess) -> Fetched:
-    u = urls(block)
     if block.get("format") == "csv":
-        r = get(sess, u["csv"], timeout=(15, 300))
-        if "csv" not in (r.headers.get("content-type") or "") and "<html" in r.text[:500].lower():
-            raise ValueError(f"not a CSV ({r.headers.get('content-type')}, {len(r.content)} bytes)")
-        out = Fetched(r.content, "csv")
+        return fetch_export(block, sess)
+    u = urls(block)
+    guard = bool(block.get("if_changed"))
+    for attempt in range(3 if guard else 1):
+        before = current_version(block, sess) if guard else None
+        pages, n = read_pages(block, sess, u)
+        if not guard:
+            break
+        after = current_version(block, sess)
+        if before == after:
+            expected = row_count(block, sess, u)
+            if expected is not None and expected != n:
+                raise RuntimeError(f"read {n} rows but the table counts {expected}: the read is not used")
+            break
     else:
-        guard = bool(block.get("if_changed"))
-        for attempt in range(3 if guard else 1):
-            before = current_version(block, sess) if guard else None
-            pages, n = read_pages(block, sess, u)
-            if not guard:
-                break
-            after = current_version(block, sess)
-            if before == after:
-                expected = row_count(block, sess, u)
-                if expected is not None and expected != n:
-                    raise RuntimeError(f"read {n} rows but the table counts {expected}: the read is not used")
-                break
-        else:
-            raise RuntimeError("the table changed during each of 3 reads (rowsUpdatedAt moved): the read is not used")
-        out = Fetched(pages_doc(pages, dataset=block["dataset"]), "json")
+        raise RuntimeError("the table changed during each of 3 reads (rowsUpdatedAt moved): the read is not used")
+    out = Fetched(pages_doc(pages, dataset=block["dataset"]), "json")
     if block.get("metadata"):
         r = get(sess, u["meta"], timeout=(15, 60))
         out.meta, out.meta_bytes = r.json(), r.content
+    return out
+
+
+def fetch_export(block: dict, sess) -> Fetched:
+    """format csv (module docstring): the table through the resource address, as the retired export wrote it. The
+    metadata read for the column names is the block's metadata (no further request)."""
+    from ingest import socrata_query as Q
+    from ingest.echo_pacing import Requests
+    cap = int(block.get("max_rows", 200_000))
+    budget = 3 + -(-cap // Q.EXPORT_PAGE_ROWS) + 1          # the metadata twice, the count, the pages; one spare
+    read = Q.read_export(block["domain"], block["dataset"], Requests(budget), None, EXPORT_PAGE_BYTES,
+                         time.monotonic() + EXPORT_WALL_S, get=getattr(sess, "get", None), max_rows=cap)
+    out = Fetched(Q.export_csv(read["header"], read["rows"]).encode("utf-8"), "csv")
+    if block.get("metadata"):
+        out.meta, out.meta_bytes = read["meta"], json.dumps(read["meta"], ensure_ascii=False).encode("utf-8")
     return out
 
 

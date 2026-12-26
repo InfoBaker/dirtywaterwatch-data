@@ -1,5 +1,6 @@
 """One query of a Socrata open-data table (SODA 2.0, /resource/<id>.json, or the table's metadata, /api/views/<id>.json),
-for the farm waste readers of Texas's and Connecticut's open-data portals (not a feed; no __main__).
+for the farm waste readers of Texas's and Connecticut's open-data portals and the Maryland sewer overflow readers (not a
+feed; no __main__).
 
   get_json(url, params, counter, source_id): one GET by the shared transport (common.http_get), counted against the
   run's request budget (ingest/echo_pacing.Requests), after a pause of PAUSE_S seconds; a redirect, an HTTP error, a
@@ -15,13 +16,38 @@ for the farm waste readers of Texas's and Connecticut's open-data portals (not a
   that share (a renamed or emptied column: the saved records stay).
   count_of(answer): the whole number of a one-row count answer ([{"n": "114"}]).
   rows_updated_at(meta): the table's rowsUpdatedAt (epoch seconds) as UTC ISO, or None.
+
+The retired export. Socrata answered the whole-table export /api/views/<id>/rows.csv?accessType=DOWNLOAD until it
+retired that address on 2026-12-22 (HTTP 410 "feature_deprecated"; deprecated 2026-10-07). Readers whose record ids
+and saved rows were built from that export read the same table through the resource address instead and write each
+row in the export's own form, so a record keeps its id, its fields and its values:
+  export_columns(meta): the table's columns from its metadata (columns: fieldName, the resource address's key; name,
+  the export's header; dataTypeName and format, the export's value form), in their position order; the platform's own
+  columns (a fieldName beginning ":") are left out. The name map is read from the metadata on every read, never kept
+  in the code.
+  export_text(column, value): a resource value in the export's form, as measured on 2026-12-26 against the last
+  export reads of Maryland's two sewer overflow tables (all 27,479 rows of the frozen table equal): no value (the
+  resource address leaves an empty cell out of its row) is ""; a calendar_date shown as a date ("view": "date") is
+  MM/DD/YYYY ("2023-02-23T00:00:00.000" -> "02/23/2023"); a number drops the zeros after its decimal point
+  ("84658.20" -> "84658.2", "771" unchanged); a currency number keeps its format's decimals ("750" -> "750.00"); text
+  is as given. A column of another kind or display form, or a value of another shape, is a QueryError: its export
+  form was never measured.
+  read_export(domain, dataset, ...): the metadata, then read_all of /resource/<id>.json in :id order (the count, every
+  page, rows equal to the count), then the metadata again; a read during which rowsUpdatedAt moved, a row with a
+  field the metadata does not list, or a value that has no export form is a QueryError: the read is not used and the
+  reader keeps its saved records. Returns {meta, count, header, rows}: header the export's column names, rows dicts
+  keyed by them.
+  export_csv(header, rows): the rows as CSV text under the export's header (the saved raw copy, replayable as a file).
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import re
 import time
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import requests
 
@@ -105,17 +131,21 @@ def count_of(answer, key: str = "n") -> int:
     return int(v)
 
 
-def read_all(url: str, where: str, order: str, counter: Requests, source_id: str, max_bytes: int, deadline: float,
-             get=None, page_rows: int | None = None) -> dict:
-    """{count, rows} of a whole query, paged (module docstring)."""
+def read_all(url: str, where: str | None, order: str, counter: Requests, source_id: str, max_bytes: int,
+             deadline: float, get=None, page_rows: int | None = None, max_rows: int | None = None) -> dict:
+    """{count, rows} of a whole query, paged (module docstring); where None reads the whole table; a count over
+    max_rows is a QueryError before any page is asked."""
     size = page_rows or PAGE_ROWS
-    count = count_of(get_json(url, {"$select": "count(*) AS n", "$where": where}, counter, source_id, 100_000, get,
+    filt = {"$where": where} if where else {}
+    count = count_of(get_json(url, {"$select": "count(*) AS n", **filt}, counter, source_id, 100_000, get,
                               deadline))
+    if max_rows is not None and count > max_rows:
+        raise QueryError(f"the table counts {count} rows, more than the {max_rows} the reader takes: not read")
     rows: list = []
     while len(rows) < count:
         if time.monotonic() > deadline:
             raise QueryError(f"the run's time limit passed after {len(rows)} of {count} rows: the read is not used")
-        page = get_json(url, {"$where": where, "$order": order, "$limit": str(size), "$offset": str(len(rows))},
+        page = get_json(url, {**filt, "$order": order, "$limit": str(size), "$offset": str(len(rows))},
                         counter, source_id, max_bytes, get, deadline)
         if not isinstance(page, list):
             raise QueryError("a page of the rows answer is not a list of rows")
@@ -163,3 +193,93 @@ def check_rows(answer, needed: tuple[str, ...], key: str, what: str) -> list[dic
             raise QueryError(f"{what} has a row whose {', '.join(bad)} the reader cannot read: a changed table, not "
                              "read")
     return answer
+
+
+# ---------------------------------------------------------------- the retired export's form (module docstring)
+
+EXPORT_KINDS = {"text", "number", "calendar_date"}
+NUMBER_TEXT = re.compile(r"-?\d+(?:\.\d+)?")
+FLOATING_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?")
+EXPORT_PAGE_ROWS = 5000
+
+
+def export_columns(meta) -> list[dict]:
+    """[{field, name, kind, format}] of the table's own columns in position order (module docstring)."""
+    cols = meta.get("columns") if isinstance(meta, dict) else None
+    if not isinstance(cols, list) or not cols:
+        raise QueryError("the table's metadata lists no columns")
+    out = []
+    for c in sorted((c for c in cols if isinstance(c, dict)), key=lambda c: c.get("position") or 0):
+        field, name = c.get("fieldName"), c.get("name")
+        if not (isinstance(field, str) and field and isinstance(name, str) and name.strip()):
+            raise QueryError("the table's metadata has a column without its field name or name")
+        if field.startswith(":"):
+            continue
+        fmt = c.get("format") if isinstance(c.get("format"), dict) else {}
+        kind = c.get("dataTypeName")
+        if kind not in EXPORT_KINDS:
+            raise QueryError(f"the table has a column of kind {kind!r}, whose export form the reader does not know")
+        if kind == "calendar_date" and fmt.get("view") != "date":
+            raise QueryError("the table has a date column shown in a form the reader does not know")
+        if kind == "number" and (fmt.get("precisionStyle") not in (None, "standard", "currency")
+                                 or (fmt.get("precisionStyle") != "currency" and "precision" in fmt)):
+            raise QueryError("the table has a number column shown in a form the reader does not know")
+        out.append({"field": field, "name": name, "kind": kind, "format": fmt})
+    if len({c["name"] for c in out}) != len(out) or len({c["field"] for c in out}) != len(out):
+        raise QueryError("the table's metadata names two columns alike")
+    return out
+
+
+def export_text(col: dict, value) -> str:
+    """A resource value in the retired export's form (module docstring)."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise QueryError(f"the table's {col['field']} holds a value the reader cannot read: a changed table, not read")
+    if col["kind"] == "calendar_date":
+        m = FLOATING_DATE.fullmatch(value)
+        if not m:
+            raise QueryError(f"the table's {col['field']} holds a date of a form the reader does not know")
+        return f"{m[2]}/{m[3]}/{m[1]}"
+    if col["kind"] == "number":
+        if not NUMBER_TEXT.fullmatch(value):
+            raise QueryError(f"the table's {col['field']} holds a number of a form the reader does not know")
+        if col["format"].get("precisionStyle") == "currency":
+            places = int(col["format"].get("precision") or 2)
+            return str(Decimal(value).quantize(Decimal(1).scaleb(-places)))
+        return value.rstrip("0").rstrip(".") if "." in value else value
+    return value
+
+
+def read_export(domain: str, dataset: str, counter: Requests, source_id: str, max_bytes: int, deadline: float,
+                get=None, page_rows: int | None = None, max_rows: int | None = None) -> dict:
+    """{meta, count, header, rows} of a whole table in the retired export's form (module docstring)."""
+    base = domain.rstrip("/")
+    meta_url, url = f"{base}/api/views/{dataset}.json", f"{base}/resource/{dataset}.json"
+    meta = get_json(meta_url, None, counter, source_id, 5_000_000, get, deadline)
+    cols = export_columns(meta)
+    read = read_all(url, None, ":id", counter, source_id, max_bytes, deadline, get, page_rows or EXPORT_PAGE_ROWS,
+                    max_rows)
+    after = get_json(meta_url, None, counter, source_id, 5_000_000, get, deadline)
+    if rows_updated_at(after) != rows_updated_at(meta):
+        raise QueryError("the table was reloaded during the read (rowsUpdatedAt moved): the read is not used")
+    by_field = {c["field"]: c for c in cols}
+    rows = []
+    for r in read["rows"]:
+        if not isinstance(r, dict):
+            raise QueryError("a page of the rows answer holds a row that is not an object")
+        extra = sorted(k for k in r if k not in by_field and not k.startswith(":"))
+        if extra:
+            raise QueryError(f"a row has a field the table's metadata does not list ({', '.join(extra[:3])}): the "
+                             "name map is not complete, not read")
+        rows.append({c["name"]: export_text(c, r.get(c["field"])) for c in cols})
+    return {"meta": after, "count": read["count"], "header": [c["name"] for c in cols], "rows": rows}
+
+
+def export_csv(header: list[str], rows: list[dict]) -> str:
+    """The rows as CSV text under the export's header (module docstring)."""
+    out = io.StringIO()
+    w = csv.DictWriter(out, fieldnames=header)          # "\r\n" ends a line, so a value holding \r or \n is quoted
+    w.writeheader()
+    w.writerows(rows)
+    return out.getvalue()

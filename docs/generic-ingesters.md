@@ -161,7 +161,9 @@ fetch:
   live: false              # true when it replaces the feed's module
   domain: "https://opendata.maryland.gov"
   dataset: "stgj-u72u"
-  format: "csv"            # csv: one GET of the whole table; json (the default): SODA pages of $select'ed fields
+  format: "csv"            # csv: the whole table in pages with its count, each row under the column names and in
+                           # the value forms of Socrata's export, retired 2026-12-22 (socrata.py); json (the
+                           # default): SODA pages of $select'ed fields
   metadata: true           # the table's rowsUpdatedAt becomes every record's source_updated_at
   time_zone: "America/New_York"
   safe_fields: [overflow_type, facility_collection_system, npdes_no, start_date, start_time, duration_day,
