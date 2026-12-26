@@ -421,11 +421,12 @@ def test_map_closure_line_layer_is_not_a_station_layer_and_red_is_closed():
     assert {r['raw']['station_id']: r['event_type'] for r in recs}['DPH10'] == 'beach_closure'
 
 
-def test_map_station_layer_without_a_date_still_fails():
+def test_map_station_layer_without_a_date_keeps_its_stations_dated_by_our_read():
     body = (FIX / 'la-closure-layer.kml').read_text().replace(
         'Thursday, December 3rd, 2026 01:00 PM', 'Untitled layer')
-    with pytest.raises(ValueError, match='publication date'):
-        LA.parse_map(body)
+    rows, updated = LA.parse_map(body)
+    assert updated is None and len(rows) == 3
+    assert {r['update_precision'] for r in rows} == {'poll'} and {r['map_date_text'] for r in rows} == {'Untitled layer'}
 
 
 # December 8, 2026: the station layer was named 'Tuesday, December 8, 2026 03:03PM',
@@ -441,11 +442,67 @@ def test_map_publication_time_with_or_without_a_space_before_am_pm(name, when):
     assert updated == when and len(rows) == 3
 
 
-def test_map_publication_time_without_am_pm_still_fails():
+def test_map_publication_time_without_am_pm_is_not_read():
     body = (FIX / 'la-closure-layer.kml').read_text().replace(
         'Thursday, December 3rd, 2026 01:00 PM', 'Tuesday, December 8, 2026 03:03')
-    with pytest.raises(ValueError, match='publication date'):
-        LA.parse_map(body)
+    rows, updated = LA.parse_map(body)
+    assert updated is None and len(rows) == 3
+
+
+# December 21 and 24, 2026: the county named the station layer 'Thursday, December 167h,
+# 2026 03:05 PM' (a broken day) and then 'Thursday December 24, 2026 08:00am' (no comma
+# after the weekday); the reader refused the whole map on every run. la-2026-12-24.kml is
+# the live map read December 26, 2026, trimmed to four of its 97 stations.
+def test_map_dated_without_a_comma_after_the_weekday():
+    rows, updated = LA.parse_map((FIX / 'la-2026-12-24.kml').read_text())
+    assert updated == '2026-12-24T08:00:00-08:00'
+    assert [r['station_id'] for r in rows] == ['DPH10', 'DPH10B', 'DPH9', 'SMB-2-4']
+    assert {r['status'] for r in rows} == {'NO RECENT SAMPLES'} and {r['update_precision'] for r in rows} == {'minute'}
+
+
+@pytest.mark.parametrize('name, when', [
+    ('Thursday December 24, 2026 08:00 am', '2026-12-24T08:00:00-08:00'),
+    ('Thursday December 24, 2026 08:00 AM', '2026-12-24T08:00:00-08:00'),
+    ('thursday, december 24th, 2026 at 8:00 p.m.', '2026-12-24T20:00:00-08:00'),
+    ('Thursday, December 3rd, 2026 12:30 AM', '2026-12-03T00:30:00-08:00'),
+    ('Thursday, December 3rd, 2026 12:30 PM', '2026-12-03T12:30:00-08:00'),
+    # A broken day is no day: '167h' is read as neither the 16th nor the 17th.
+    ('Thursday, December 167h, 2026 03:05 PM', None),
+    ('Thursday, December 16, 2026 03:05 PM', None),          # December 16, 2026 is a Wednesday
+    ('Thursday, December 32, 2026 03:05 PM', None),
+    ('Thursday, December 17, 2026 13:05 PM', None),
+    ('Thursday, December 17, 2026 15:05', None),
+    ('Thursday, Decembre 17, 2026 03:05 PM', None),
+    ('Thursday, December 31, 2026 03:05 PM', None),          # more than a day after the read
+])
+def test_map_date_forms_and_what_is_not_a_date(name, when):
+    assert LA.map_date(name, '2026-12-26T11:30:00Z') == when
+
+
+def test_undated_map_keeps_stations_with_our_read_time_and_says_so():
+    from datetime import datetime
+    body = (FIX / 'la-closure-layer.kml').read_text()
+    dated, updated = LA.parse_map(body)
+    first = LA.combine([], dated, updated, [], '2026-12-21T14:13:00Z')
+    broken = body.replace('Thursday, December 3rd, 2026 01:00 PM', 'Thursday, December 167h, 2026 03:05 PM')
+    rows, none = LA.parse_map(broken)
+    assert none is None
+    # One station joins on the undated map; the two already listed stay as they were.
+    rows.append({**rows[-1], 'station_id': 'DPH5', 'name': 'DPH5 Example Beach', 'area_key': 'DPH5'})
+    after = LA.combine([], rows, none, first, POLL)
+    by = {r['raw']['station_id']: r for r in after}
+    assert set(by) == {'DPH10', 'SMB-1-18', 'DPH106', 'DPH5'}
+    assert {r['event_id'] for r in first} <= {r['event_id'] for r in after}
+    new = by['DPH5']
+    assert new['published_at'] is None and new['source_updated_at'] is None and new['time_precision'] == 'poll'
+    assert new['raw']['_county_snapshot_undated'] is True and new['raw']['observed_since'] == POLL
+    assert new['raw']['publication_basis'] == "The time is when we read the county's map, which gave no readable publication date."
+    assert new['raw']['row']['map_date_text'] == 'Thursday, December 167h, 2026 03:05 PM'
+    old = by['DPH10']
+    assert old['published_at'] == old['source_updated_at'] == '2026-12-03T13:00:00-08:00'
+    assert old['raw']['_last_seen_in_source'] == POLL and '_county_snapshot_undated' not in old['raw']
+    shown = intervals(new)
+    assert shown and shown[0]['start'] == datetime.fromisoformat(POLL.replace('Z', '+00:00'))
 
 
 def test_bulleted_beaches_under_an_extent_bullet_are_a_sewage_closure_with_a_daily_rate():
@@ -569,3 +626,240 @@ def test_a_later_notice_without_a_release_clause_keeps_the_earlier_notices_own_w
     [r] = [x for x in LA.release_records([notice(k) for k in ('5285', '5286', '5287')], [], POLL)
            if x['event_type'] == 'sso']
     assert r['raw']['cause'] == 'The release of approximately 300 gallons of sewage discharge on Avalon Beach'
+
+
+# ---------------------------------------------------------------- what ends a station's record (December 2026)
+# Only the county's own lifting ends an open map record: the station shown open (green). "No recent samples" (white)
+# keeps it open and unconfirmed; a change from one advisory colour to another keeps it open with its history. Until
+# this change, white, green and any change of colour all ended the record at our read (ca_local_beaches.snapshot).
+LATER = '2026-12-26T12:00:00Z'
+
+
+def _closure_layer_first():
+    rows, updated = LA.parse_map((FIX / 'la-closure-layer.kml').read_text())
+    return rows, updated, LA.combine([], rows, updated, [], '2026-12-20T10:00:00Z')
+
+
+def _restyled(rows, styles):
+    """The same stations with the map's marker colour changed (green 009D57, yellow F4EB37, red DB4436, white FFFFFF)."""
+    out = []
+    for r in rows:
+        if r['station_id'] in styles:
+            code = styles[r['station_id']]
+            style = f'#icon-503-{code}-labelson'
+            r = {**r, 'style': style, 'status': LA.MAP_STATUS[code], 'cause': LA.MAP_CAUSE.get(LA.MAP_STATUS[code])}
+        out.append(r)
+    return out
+
+
+def test_a_station_with_no_recent_samples_keeps_its_closure_open_and_unconfirmed():
+    rows, updated, first = _closure_layer_first()
+    white = _restyled(rows, {'DPH10': 'FFFFFF', 'SMB-1-18': 'FFFFFF', 'DPH106': 'FFFFFF'})
+    after = {r['raw']['station_id']: r for r in LA.combine([], white, updated, first, LATER)}
+    for sid in ('DPH10', 'SMB-1-18', 'DPH106'):
+        r = after[sid]
+        assert r['status'] == 'advisory_active' and r['ended_at'] is None and '_unlisted_since' not in r['raw']
+        assert r['raw']['_no_recent_samples_since'] == LATER
+        assert r['raw']['no_recent_samples_note'].startswith("The county's map shows no recent sample at this station since ")
+        assert r['raw']['_last_seen_in_source'] == '2026-12-20T10:00:00Z'      # white confirms nothing
+        assert [h['status'] for h in r['raw']['status_history']][-1] == 'NO RECENT SAMPLES'
+    assert after['DPH10']['event_type'] == 'beach_closure'
+    assert len(after) == 3                                                       # no record opened or closed
+
+
+def test_a_station_shown_open_ends_its_record_as_the_countys_lifting():
+    rows, updated, first = _closure_layer_first()
+    after = {r['raw']['station_id']: r for r in LA.combine([], _restyled(rows, {'DPH10': '009D57'}), updated, first, LATER)}
+    r = after['DPH10']
+    assert r['raw']['_unlisted_since'] == LATER and r['raw']['observation_end_basis'] == C.OPEN_END_BASIS
+    assert r['raw']['_window_end_words'] == 'shown open by the authority at this fetch'
+    shown = intervals(r)
+    assert shown and shown[0]['ended_by'] == 'shown open by the authority at this fetch'
+    assert after['SMB-1-18']['raw'].get('_unlisted_since') is None
+
+
+def test_a_change_of_colour_keeps_the_record_open_with_its_history():
+    rows, updated, first = _closure_layer_first()
+    ids = {r['raw']['station_id']: r['event_id'] for r in first}
+    after = LA.combine([], _restyled(rows, {'DPH10': 'F4EB37', 'SMB-1-18': 'DB4436'}), updated, first, LATER)
+    by = {r['raw']['station_id']: r for r in after}
+    assert len(after) == 3 and {sid: r['event_id'] for sid, r in by.items()} == ids
+    red_to_yellow, yellow_to_red = by['DPH10'], by['SMB-1-18']
+    assert red_to_yellow['status'] == 'advisory_active' and '_unlisted_since' not in red_to_yellow['raw']
+    assert red_to_yellow['event_type'] == 'beach_closure'                      # the strongest action shown stays
+    assert red_to_yellow['raw']['source_status'] == 'ADVISORY' and red_to_yellow['raw']['_last_seen_in_source'] == LATER
+    assert [h['status'] for h in red_to_yellow['raw']['status_history']] == ['CLOSED', 'ADVISORY']
+    assert yellow_to_red['event_type'] == 'beach_closure' and 'closed to water contact' in yellow_to_red['advice_text']
+    # white, then a colour again: the same record, confirmed again
+    white = LA.combine([], _restyled(rows, {'DPH106': 'FFFFFF'}), updated, after, '2026-12-27T12:00:00Z')
+    back = LA.combine([], rows, updated, white, '2026-12-28T12:00:00Z')
+    r = next(x for x in back if x['raw']['station_id'] == 'DPH106')
+    assert r['event_id'] == ids['DPH106'] and '_no_recent_samples_since' not in r['raw']
+    assert [h['status'] for h in r['raw']['status_history']] == ['ADVISORY', 'NO RECENT SAMPLES', 'ADVISORY']
+    assert r['raw']['_last_seen_in_source'] == '2026-12-28T12:00:00Z'
+
+
+def test_a_white_map_station_does_not_confirm_the_notice_it_duplicates():
+    rows, updated = LA.parse_map((FIX / 'la.kml').read_text())
+    first = LA.combine([notice('5501')], rows, updated, [], POLL)
+    press = {r['event_id']: r for r in first if not r['raw'].get('station_id')}
+    linked = [r for r in first if r['raw'].get('station_id') and r['duplicate_of']]
+    assert linked
+    white = _restyled(rows, {r['raw']['station_id']: 'FFFFFF' for r in linked})
+    after = {r['event_id']: r for r in LA.combine([notice('5501')], white, updated, first, '2026-11-29T15:00:00Z')}
+    for m in linked:
+        target = after[m['duplicate_of']]
+        assert target['raw'].get('_last_seen_in_source') == press[m['duplicate_of']]['raw'].get('_last_seen_in_source')
+
+
+def test_long_beach_a_change_of_status_keeps_the_record_and_open_ends_it():
+    rows, updated = LB.parse((FIX / 'lb.html').read_text())
+    rows[0].update(status='ADVISORY', cause='Bacterial levels')
+    a = C.snapshot(LB.SOURCE_ID, rows, updated, [], POLL, LB.URL, LB.AUTHORITY)
+    rows[0].update(status='RAIN ADVISORY', cause='Rain')
+    b = C.snapshot(LB.SOURCE_ID, rows, updated, a, '2026-11-29T15:00:00Z', LB.URL, LB.AUTHORITY)
+    assert len(b) == 1 and b[0]['event_id'] == a[0]['event_id'] and '_unlisted_since' not in b[0]['raw']
+    assert b[0]['event_type'] == 'beach_advisory' and b[0]['raw']['source_status'] == 'RAIN ADVISORY'
+    rows[0].update(status='OPEN', cause=None)
+    c = C.snapshot(LB.SOURCE_ID, rows, updated, b, '2026-11-30T15:00:00Z', LB.URL, LB.AUTHORITY)
+    assert c[0]['raw']['_unlisted_since'] == '2026-11-30T15:00:00Z'
+    assert c[0]['raw']['_window_end_words'] == 'shown open by the authority at this fetch'
+
+
+def _county_rows(status, **kw):
+    return [dict(station_id='S-1', name='Example Beach', status=status, cause=kw.get('cause', 'Bacteria'),
+                 lat=34.4, lon=-119.7, updated_at=kw.get('updated_at'), update_precision=kw.get('precision', 'day'))]
+
+
+@pytest.mark.parametrize('reader', ['ca_santa_barbara_beaches', 'ca_slo_beaches'])
+def test_county_layers_a_change_of_status_keeps_the_record_and_open_ends_it(reader):
+    import importlib
+    M = importlib.import_module(f'ingest.{reader}')
+    first = M.build(_county_rows('CLOSED', updated_at='2026-11-27T00:00:00-08:00'), POLL, [])
+    later = M.build(_county_rows('ADVISORY', updated_at='2026-11-28T00:00:00-08:00'), '2026-11-29T15:00:00Z', first)
+    assert len(later) == 1 and later[0]['event_id'] == first[0]['event_id'] and '_unlisted_since' not in later[0]['raw']
+    assert later[0]['event_type'] == 'beach_closure' and later[0]['raw']['source_status'] == 'ADVISORY'
+    opened = M.build(_county_rows('OPEN'), '2026-11-30T15:00:00Z', later)
+    assert opened[0]['raw']['_unlisted_since'] == '2026-11-30T15:00:00Z'
+    assert opened[0]['raw']['observation_end_basis'] == C.OPEN_END_BASIS
+    # a station gone from the layer: no longer listed at our read, in those words, never a lifting
+    gone = M.build([dict(_county_rows('OPEN')[0], station_id='S-2')], '2026-12-01T15:00:00Z',
+                   M.build(_county_rows('ADVISORY'), '2026-11-30T15:00:00Z', []))
+    g = next(r for r in gone if r['raw']['station_id'] == 'S-1')
+    assert g['raw']['observation_end_basis'] == 'Our first read that no longer listed this station; the source gives no lifting time.'
+    assert '_window_end_words' not in g['raw'] and g['status'] == 'advisory_active'
+    assert intervals(g)[0]['ended_by'] == "no longer on the authority's map at this fetch"
+
+
+def test_san_mateo_a_beach_gone_from_the_posting_list_is_no_longer_listed_never_lifted():
+    from ingest import ca_san_mateo_beaches as SM
+    row = dict(station_id='example-beach', name='Example Beach', status='ADVISORY', cause=SM.CAUSE, section='Posted',
+               update_precision='day')
+    first = SM.build([row], '2026-11-27T00:00:00-08:00', None, {}, POLL, [])
+    gone = SM.build([], '2026-11-28T00:00:00-08:00', None, {}, '2026-11-29T15:00:00Z', first)
+    g = gone[0]
+    assert g['raw']['_unlisted_since'] == '2026-11-29T15:00:00Z' and g['status'] == 'advisory_active'
+    assert g['raw']['observation_end_basis'] == 'Our first read that no longer listed this station; the source gives no lifting time.'
+
+
+# The county's map of December 24, 2026 (all 97 stations white) over the map advisories open on the site that day:
+# SMB-2-4 and DPH10B (la-map-open-2026-12-26.json, the two records as the export of December 26 held them), and the
+# red sewage closure DPH10 of la-closure-layer.kml. All three stay open; none ends at our read.
+def test_the_white_map_of_december_24_keeps_the_open_advisories_open():
+    from datetime import datetime, timedelta
+    from build import status
+    held = json.loads((FIX / 'la-map-open-2026-12-26.json').read_text())['records']
+    rows, updated, closure = _closure_layer_first()
+    dph10 = [r for r in closure if r['raw']['station_id'] == 'DPH10']
+    white, dated = LA.parse_map((FIX / 'la-2026-12-24.kml').read_text())
+    after = {r['raw']['station_id']: r for r in LA.combine([], white, dated, held + dph10, LATER)}
+    now = datetime.fromisoformat(LATER.replace('Z', '+00:00'))
+    for sid in ('SMB-2-4', 'DPH10B', 'DPH10'):
+        r = after[sid]
+        before = next(x for x in held + dph10 if x['raw']['station_id'] == sid)
+        assert r['event_id'] == before['event_id'] and r['status'] == 'advisory_active' and r['ended_at'] is None
+        assert '_unlisted_since' not in r['raw'] and r['raw']['_no_recent_samples_since'] == LATER
+        assert r['raw']['_last_seen_in_source'] == before['raw']['_last_seen_in_source']
+        ivs = status.event_intervals(r, 'CA', now, None, status.load_rules())
+        confirmed = max(datetime.fromisoformat(t.replace('Z', '+00:00')) for t in
+                        (r['raw']['_last_seen_in_source'], r['source_updated_at'] or r['raw']['_last_seen_in_source']))
+        assert ivs and ivs[0]['end'] >= confirmed + timedelta(days=14) > now
+        assert not any(iv.get('ended_by') for iv in ivs)
+    assert after['DPH10']['event_type'] == 'beach_closure'
+
+
+def _held_under_the_white_map():
+    held = json.loads((FIX / 'la-map-open-2026-12-26.json').read_text())['records']
+    rows, updated, closure = _closure_layer_first()
+    dph10 = [r for r in closure if r['raw']['station_id'] == 'DPH10']
+    white, dated = LA.parse_map((FIX / 'la-2026-12-24.kml').read_text())
+    return held + dph10, {r['raw']['station_id']: r for r in LA.combine([], white, dated, held + dph10, LATER)}
+
+
+@pytest.mark.parametrize('days', [20, 60])
+def test_a_white_held_advisory_shows_its_end_not_confirmed_never_grey(days):
+    from datetime import datetime, timedelta
+    from build import status
+    before, after = _held_under_the_white_map()
+    for sid in ('SMB-2-4', 'DPH10B', 'DPH10'):
+        r = after[sid]
+        last = datetime.fromisoformat(r['raw']['_last_seen_in_source'].replace('Z', '+00:00'))
+        ivs = status.event_intervals(r, 'CA', last + timedelta(days=days), None, status.load_rules())
+        assert [iv['rule'] for iv in ivs][-1] == 'no_recent_samples'
+        assert all(iv['rule'] != 'not_reconfirmed' and iv['color'] != 'grey' and not iv.get('ended_by') for iv in ivs)
+        hold = ivs[-1]
+        assert hold['color'] == 'unresolved' and hold['end'] is None and hold['start'] == ivs[0]['end']
+        assert hold['label'] == ("Advisory in place, end not confirmed: the county's map shows no recent sample at "
+                                 "this station since Dec. 24, 2026.")
+        assert hold['rule_applied']['no_recent_samples_since'] == LATER
+    # every other open advisory keeps its not_reconfirmed note: the same record before the white map
+    r = next(x for x in before if x['raw']['station_id'] == 'DPH10B')
+    last = datetime.fromisoformat(r['raw']['_last_seen_in_source'].replace('Z', '+00:00'))
+    ivs = status.event_intervals(r, 'CA', last + timedelta(days=days), None, status.load_rules())
+    assert [iv['rule'] for iv in ivs] == ['advisory_active', 'not_reconfirmed'] and ivs[1]['color'] == 'grey'
+
+
+def test_a_white_held_advisory_says_so_in_its_detail():
+    from export import detail as D
+    before, after = _held_under_the_white_map()
+    d = D.detail_of(after['SMB-2-4'])
+    assert d['notes'] == "The county's map shows no recent sample at this station since Dec. 24, 2026."
+    assert d['source_status'] == 'ADVISORY'
+    assert 'notes' not in D.detail_of(next(x for x in before if x['raw']['station_id'] == 'SMB-2-4'))
+    # Long Beach keeps its status definition as the note
+    rows, updated = LB.parse((FIX / 'lb.html').read_text())
+    rows[0].update(status='ADVISORY', cause='Bacterial levels', status_definition='Bacterial levels exceed standards')
+    rec = C.snapshot(LB.SOURCE_ID, rows, updated, [], POLL, LB.URL, LB.AUTHORITY)[0]
+    assert D.detail_of(rec)['notes'] == 'Bacterial levels exceed standards'
+
+
+def test_the_hold_lasts_while_each_read_shows_no_recent_sample_and_a_station_gone_ends_as_no_longer_listed():
+    from datetime import datetime, timedelta
+    from build import status
+    before, after = _held_under_the_white_map()
+    white, dated = LA.parse_map((FIX / 'la-2026-12-24.kml').read_text())
+    # still white at two later reads: held, the first read's date kept, the latest read noted
+    later = LA.combine([], white, dated, list(after.values()), '2026-12-27T12:00:00Z')
+    later = LA.combine([], white, dated, later, '2026-12-28T12:00:00Z')
+    r = next(x for x in later if x['raw']['station_id'] == 'SMB-2-4')
+    assert '_unlisted_since' not in r['raw'] and r['raw']['_no_recent_samples_since'] == LATER
+    assert r['raw']['_no_recent_samples_last_seen'] == '2026-12-28T12:00:00Z'
+    last = datetime.fromisoformat(r['raw']['_last_seen_in_source'].replace('Z', '+00:00'))
+    ivs = status.event_intervals(r, 'CA', last + timedelta(days=20), None, status.load_rules())
+    assert ivs[-1]['rule'] == 'no_recent_samples' and ivs[-1]['end'] is None
+    assert ivs[-1]['rule_applied']['no_recent_samples_last_read'] == '2026-12-28T12:00:00Z'
+    # gone from the map at the next read (here a map without SMB-2-4): no longer listed, in those words, no hold
+    gone = LA.combine([], [x for x in white if x['station_id'] != 'SMB-2-4'], dated, later, '2026-12-29T12:00:00Z')
+    g = next(x for x in gone if x['raw']['station_id'] == 'SMB-2-4')
+    assert g['raw']['_unlisted_since'] == '2026-12-29T12:00:00Z' and g['status'] == 'advisory_active'
+    assert g['raw']['observation_end_basis'] == 'Our first read that no longer listed this station; the source gives no lifting time.'
+    ivs = status.event_intervals(g, 'CA', last + timedelta(days=20), None, status.load_rules())
+    assert [iv['rule'] for iv in ivs] == ['advisory_active'] and ivs[0]['ended_by'] == "no longer on the authority's map at this fetch"
+    # a complete map (snapshot with complete=True) ends it the same way
+    rows = [x for x in white if x['station_id'] != 'SMB-2-4']
+    full = C.snapshot(LA.SOURCE_ID, rows, dated, [x for x in later if x['raw'].get('station_id')], '2026-12-29T12:00:00Z',
+                      LA.MAP, LA.AUTHORITY, complete=True)
+    f = next(x for x in full if x['raw']['station_id'] == 'SMB-2-4')
+    assert f['raw']['_unlisted_since'] == '2026-12-29T12:00:00Z'
+    assert f['raw']['observation_end_basis'] == 'Our first read that no longer listed this station; the source gives no lifting time.'
+    assert '_window_end_words' not in f['raw']

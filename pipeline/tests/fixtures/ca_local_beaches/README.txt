@@ -3,3 +3,7 @@ Trimmed live public agency responses fetched November 28, 2026. LA source: https
 Review regressions add release 5488 (November 9, 2026, Topanga lifting), trimmed to its action narrative, and la-rain-lift.html, the saved status-page sentence stating the November 23 noon lifting. Both come from the same November 28 saved responses; no new network fetch.
 
 December 6, 2026 (readers fix): la-closure-layer.kml is the live map of December 6, 2026 01:25Z (map dated Thursday, December 3, 2026 1:00 PM) trimmed to three stations (one red, closed; two yellow) and its new undated layer of three red closure lines, each cut to four vertices. pr-5506.html (December 3 Calleguas Creek closure, beaches bulleted under an extent bullet), pr-5507.html (December 4 Tapia closure, stretch named in prose) and pr-5508.html (December 4 rain advisory extension, deadline written '8:00 a.m.') are the same day's notice bodies, cut at the end of the narrative.
+
+December 26, 2026 (map date forms): la-2026-12-24.kml is the live map read December 26, 2026, its station layer named 'Thursday December 24, 2026 08:00am' (97 stations, all white), trimmed to its first three stations, station SMB-2-4 and one empty 'Untitled layer'.
+
+la-map-open-2026-12-26.json: the two map records (SMB-2-4, DPH10B) open on the site on December 26, 2026, as the export of that day held them, with the fields the reader writes.

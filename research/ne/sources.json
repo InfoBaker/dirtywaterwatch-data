@@ -92,14 +92,14 @@
   ],
   "waters_covered": null,
   "water_slugs": [],
-  "url": "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertNDEE/FeatureServer/0",
+  "url": "https://dweegis.nebraska.gov/weesr/rest/services/MonitoredBeachAlertDWEE/FeatureServer/0",
   "access": [
    "arcgis",
    "html",
    "email",
    "social"
   ],
-  "access_detail": "Query .../MonitoredBeachAlertNDEE/FeatureServer/0/query?where=1%3D1&outFields=*&f=json (public). Backs the BeachWatch Experience f32c1c97d3f242d09ec6c9ddfb0f1547 (web map 035e8af5d80d4fbdaf045656f75202aa). The Beach Watch page deq-iis.ne.gov/zs/bw/ returned 503/reset when checked. Sample in raw/beachwatch-alert-sample.json.",
+  "access_detail": "Query .../MonitoredBeachAlertDWEE/FeatureServer/0/query?where=1%3D1&outFields=*&f=json (public). Backs the BeachWatch Experience f32c1c97d3f242d09ec6c9ddfb0f1547 (web map 035e8af5d80d4fbdaf045656f75202aa). The Beach Watch page deq-iis.ne.gov/zs/bw/ returned 503/reset when checked. Sample in raw/beachwatch-alert-sample.json.",
   "machine_readable": true,
   "sample_record": {
    "StationID": "LBB1ROCKFD04",

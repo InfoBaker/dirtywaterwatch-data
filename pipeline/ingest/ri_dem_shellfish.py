@@ -8,6 +8,9 @@ Source
   the 24-hour shellfish hotline the primary notice of harvest restrictions; this table is DEM's published copy. In
   Rhode Island a shellfish closure after rain or a sewage release is the one legal public channel that reaches sewage
   releases into the bay. The page answers the pipeline's runner (runner probe 43877571236, 2026-11-16).
+  December 2026: the heading reads "... Shellfish Closure", and an excess-rain notice (a heading, paragraphs and lists)
+  stands beside the "Updated" line before the table. The notice can name areas the table does not list (2026-12-25:
+  Areas 1B, GA3, GA9 and five salt ponds); this reader reads the table.
 
 Record rules
   - One shellfish_closure record per row DEM lists CLOSED, DEM's own closure (status advisory_active, red: the
@@ -72,9 +75,13 @@ AUTHORITY = "Rhode Island Department of Environmental Management (DEM), Office o
 ZONE = ZoneInfo("America/New_York")
 LAYER = "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0"
 
+# The heading has been "... Shellfish Closures" and, since December 2026, "... Shellfish Closure".
 HEADING = re.compile(r"<h[1-6]\b[^>]*>\s*Pollution-Related\s+Conditional\s+Area\s+and\s+Emergency\s+Shellfish\s+"
-                     r"Closures\s*</h[1-6]>", re.I)
-UPDATED = re.compile(r"^\s*(?:<[^>]+>\s*)*<h[1-6]\b[^>]*>\s*Updated\s+(?P<date>\d{1,2}/\d{1,2}/\d{4})\s*</h[1-6]>", re.I)
+                     r"Closures?\s*</h[1-6]>", re.I)
+# The "Updated" line: a heading or paragraph anywhere between the closures heading and the table (right after the
+# heading until December 2026; DEM has since put an emergency-closure notice beside it).
+UPDATED = re.compile(r"<(?P<tag>h[1-6]|p)\b[^>]*>\s*(?:<(?:strong|b|em|span)\b[^>]*>\s*)*Updated:?\s+"
+                     r"(?P<date>\d{1,2}/\d{1,2}/\d{4})\s*(?:</(?:strong|b|em|span)>\s*)*</(?P=tag)>", re.I)
 RAIN = re.compile(r"<p\b[^>]*>\s*(?P<text>Closure\s+rain\s+totals:[^<]*)</p>", re.I)
 TABLE = re.compile(r"<table\b[^>]*>(?P<body>.*?)</table>", re.S | re.I)
 EXPECTED_HEAD = ["Location", "Status", "Scheduled to Reopen"]
@@ -142,7 +149,9 @@ def area_codes(location: str) -> list[str]:
     m = CODES.search(location or "")
     if not m:
         return []
-    return [c.strip().upper() for c in re.split(r"\s*,\s*|\s+and\s+|\s*&\s*", m.group("codes")) if c.strip()]
+    # 'Area 1A including Mill Gut in Colt State Park' (December 2026): a place inside the area, named after its code
+    codes = re.split(r"\s+including\s+", m.group("codes"), maxsplit=1, flags=re.I)[0]
+    return [c.strip().upper() for c in re.split(r"\s*,\s*|\s+and\s+|\s*&\s*", codes) if c.strip()]
 
 
 def us_date(s: str) -> date:
@@ -199,9 +208,14 @@ def parse(page: str, fetched: str | None = None) -> dict:
     if len(hs) != 1:
         raise ValueError("the closures heading is not on the page once")
     after = page[hs[0].end():]
-    up = UPDATED.match(after)
-    if not up:
-        raise ValueError("the 'Updated' line does not follow the closures heading")
+    t = TABLE.search(after)
+    if not t:
+        raise ValueError("the closures table is not complete")
+    section = after[:t.start()]
+    ups = list(UPDATED.finditer(section))
+    if len(ups) != 1:
+        raise ValueError("the 'Updated' line is not between the closures heading and the table once")
+    up = ups[0]
     try:
         updated = us_date(up.group("date"))
     except ValueError:
@@ -210,13 +224,7 @@ def parse(page: str, fetched: str | None = None) -> dict:
                    if fetched else date.today())
     if updated > fetched_day + timedelta(days=1):
         raise ValueError("the 'Updated' date is after the read")
-    t = TABLE.search(after)
-    if not t:
-        raise ValueError("the closures table is not complete")
-    between = after[up.end(): t.start()]
-    if re.search(r"<table\b|<h[1-6]\b", between, re.I):
-        raise ValueError("another table or heading stands between the 'Updated' line and the closures table")
-    rain = RAIN.search(between)
+    rain = RAIN.search(section)
     body = t.group("body")
     if len(re.findall(r"<table\b", body, re.I)):
         raise ValueError("a table inside the closures table")
