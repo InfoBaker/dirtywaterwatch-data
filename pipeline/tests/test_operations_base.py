@@ -838,14 +838,15 @@ def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path,
     lists, records = tmp_path / "operations", tmp_path / "operation-records"
     rc = base.run(None, lists, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    # every list reader but the Kansas Register (read on the Mac's runner only: skipped here with its line), then the
-    # record readers
+    # the record readers first, then every list reader but the Kansas Register (read on the Mac's runner only:
+    # skipped here with its line)
     assert rc == 1 and out.count("failure refused") == len(base.READERS) - 1 + len(base.RECORD_READERS) == 42
     assert out.count("read on the Mac's runner and delivered through R2 (not read here)") == 1
-    assert [line.split(":", 1)[0] for line in out.splitlines()[-4:]] == [
+    read = [line for line in out.splitlines() if "read on the Mac's runner" not in line]
+    assert [line.split(":", 1)[0] for line in read[:4]] == [
         "us-epa-icis-farm-history", "ca-swrcb-enforcement-animal-history", "md-mde-afo-inspections",
         "md-mde-afo-enforcement"]
-    assert all(": failed; " in line for line in out.splitlines()[-4:])
+    assert all(": failed; " in line for line in read[:4])
     # the lists' state and the record readers' own state beside it, each holding its own sources only
     assert base.records_dir_beside(lists) == records and base.RECORDS_STATE_DIR == base.STATE_DIR.parent / \
         "operation-records"
@@ -872,7 +873,7 @@ def fake_runs(monkeypatch):
 
 def test_no_reader_starts_after_the_jobs_deadline_and_each_is_named_with_fixed_words(tmp_path, monkeypatch, capsys):
     started = fake_runs(monkeypatch)
-    order = [m.SOURCE_ID for m in (base.load(n) for n in (*base.READERS, *base.RECORD_READERS))
+    order = [m.SOURCE_ID for m in (base.load(n) for n in (*base.RECORD_READERS, *base.READERS))
              if base.read_on(m) is None]          # a reader read on the Mac's runner is skipped with its own line
     clock = iter(range(0, 10_000, 100))             # each reader starts 100 seconds after the one before
     rc = base.run(None, tmp_path / "operations", deadline=1_000, wall=lambda: next(clock))

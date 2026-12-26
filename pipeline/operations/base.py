@@ -127,7 +127,8 @@ Record readers (RECORD_READERS)
   archive is a file or a data set the reader reads whole: EPA's two downloads, the Water Boards' table, each of MDE's
   data sets). EPA's ICIS-NPDES and case downloads, the California Water Boards' enforcement actions at animal
   facilities and MDE's animal feeding operation inspections and enforcement actions are read so. It runs in
-  the same weekly run, after the lists, and its state is a generation of its own beside the lists'
+  the same weekly run, before the lists (minutes when an archive changed, seconds otherwise, so the lists' own time
+  never keeps it from starting before the job's deadline), and its state is a generation of its own beside the lists'
   (data/build/operation-records/, RECORDS_STATE_DIR; R2 state/operation-records.tar.gz), written, read back, swapped
   in, packed and restored by the same code as the lists' state, so the lists' state keeps the form the code before
   the record readers reads (kind_problem: pack and restore refuse a record reader's source in the lists' state and a
@@ -207,7 +208,7 @@ READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc
            "nv_ndep_bwpc_cafo", "ct_doag_milk_producers", "id_isda_feedlots", "id_isda_dairies",
            "ut_ugrc_updes_cafo", "us_epa_frs_al_cafo", "ks_sos_register_kdhe_livestock",
            "us_epa_icis_cafo")
-# the record readers (module docstring, Record readers), run after the lists; RECORD_SOURCES are their source ids
+# the record readers (module docstring, Record readers), run before the lists; RECORD_SOURCES are their source ids
 RECORD_READERS = ("us_epa_icis_farm_history", "ca_swrcb_enforcement_animal_history", "md_mde_afo_inspections",
                   "md_mde_afo_enforcement")
 RECORD_SOURCES = frozenset({"us-epa-icis-farm-history", "ca-swrcb-enforcement-animal-history",
@@ -1494,7 +1495,7 @@ def records_dir_beside(state_dir: Path) -> Path:
 def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=time.sleep, mac: bool = False,
         minutes: float | None = None, stop_file: Path | None = None, parts_limit: int | None = None,
         clock=None, records_dir: Path | None = None, deadline: float | None = None, wall=time.time) -> int:
-    """Every reader (or one, by module or source id), one after the other, the record readers last: the lists into
+    """Every reader (or one, by module or source id), one after the other, the record readers first: the lists into
     state_dir, the record readers into records_dir (records_dir_beside(state_dir) when not given). Exit 1 when any
     failed or was not started. A reader read on the Mac's runner (READ_ON) is skipped with one line, and refused by
     name (exit 2), unless mac is set; a Mac run names one such reader and may end its read in pieces (minutes,
@@ -1502,7 +1503,7 @@ def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=ti
     (seconds since the epoch, by wall): no reader starts after it (its line says NOT_STARTED and its state is
     untouched), and a reader that starts asks no request after it (its pauses are limited to the time left, counted
     by clock, time.monotonic when not given, as a record reader's RUN_LIMIT_S limits them)."""
-    mods = [load(n) for n in (*READERS, *RECORD_READERS)]
+    mods = [load(n) for n in (*RECORD_READERS, *READERS)]
     if only:
         mods = [m for m in mods if only in (m.SOURCE_ID, m.__name__.rsplit(".", 1)[1])]
         if not mods:
