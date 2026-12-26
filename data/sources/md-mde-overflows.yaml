@@ -19,10 +19,10 @@ event_types: ["cso", "sso", "bypass"]
 states: ["MD"]
 registry_ids: ["md-mde-sewer-overflows-2023"]
 access: ["csv", "api"]
-access_detail: "CSV https://opendata.maryland.gov/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD (full table, about 3,500 rows) and metadata https://opendata.maryland.gov/api/views/stgj-u72u.json (rowsUpdatedAt). The SODA endpoint is behind Cloudflare, which blocked a compound query."
+access_detail: "Socrata SODA https://opendata.maryland.gov/resource/stgj-u72u.json (the whole table, $order=:id, pages of 5,000, checked against its count(*)) and metadata https://opendata.maryland.gov/api/views/stgj-u72u.json (column names and rowsUpdatedAt). 3,715 rows on 2026-12-26."
 machine_readable: true
 legal_basis: "Md. Code, Environment § 9-331.1; COMAR 26.08.10"
-checked: "2026-11-02"
+checked: "2026-12-26"
 # Generic ingester port (docs/generic-ingesters.md): the same feed as a fetch block. live: false, so make ingest
 #   still runs the module; tests/test_generic_parity.py compares the two record by record, over two runs.
 fetch:
@@ -30,7 +30,8 @@ fetch:
   live: false
   domain: "https://opendata.maryland.gov"
   dataset: "stgj-u72u"
-  format: "csv"            # the SODA endpoint here sits behind a firewall that blocked a compound query
+  format: "csv"            # every row under the column names and in the value forms the records were built from
+                           # (socrata.py), read through the resource address in pages with its count
   metadata: true           # rowsUpdatedAt -> source_updated_at (MDE publishes no per-row times)
   time_zone: "America/New_York"
   # Historical identity projection; all returned source fields are retained.

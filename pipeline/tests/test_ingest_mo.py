@@ -881,7 +881,8 @@ def test_beach_dataset_and_bloom_years_are_stated_as_they_are():
     availability, not yet read, with no beach advisory standing while the beaches are closed for the season."""
     reg = {c["id"]: c for c in json.loads((ROOT / "data" / "notice-channels" / "mo.json").read_text())["channels"]}
     row = reg["mo-dnr-beach-status"]
-    assert "https://data.mo.gov/api/views/945m-hi5h/rows.json" in row["urls"] and row["availability_only"] is True
+    assert "https://data.mo.gov/resource/945m-hi5h.json" in row["urls"] and row["availability_only"] is True
+    assert not any("/rows." in u for u in row["urls"])          # the export Socrata retired on 2026-12-22 (HTTP 410)
     assert "945m-hi5h" in row["note"] and "not yet collected" in row["note"] and "script" not in row["note"]
     text = (ROOT / "research" / "mo" / "state-text.md").read_text()
     assert "from 2023 on" not in text and "from 2017 on" in text and "drawn by a script" not in text

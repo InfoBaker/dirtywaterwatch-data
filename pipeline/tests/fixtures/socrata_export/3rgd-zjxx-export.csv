@@ -1,0 +1,15 @@
+Overflow Type,Municipality/Facility,NPDES #,Date Discovered,Time Discovered,Duration - Days,Duration - Hours,Duration - Minutes,Location,Zip Code,Collection-System,Quantity in Gallons (Estimated),Net in Gallons (Estimated),Cause,Watershed,Receiving waters,County,Notes,Penalty Collected,Penalty Comments,Latitude,Longitude
+CSO,LaVale,MD0067547,04/24/2013,6:30:00 PM,0,2,0,001 LaVale PS,21504,Cumberland WWTP,84658.2,84658.2,Excess Flow with Inflow & Infiltration,,Braddock Run,Allegany,Blank fields = No Information Submitted,,,37.57914957,81.52828562
+BYPASS,POCOMOKE CITY COLLECTION SYSTEM,N/A,09/16/2016,2:00:00 PM,0,6,30,"5TH & WALNUT, 4TH ST, MARKET & 10 TH ST, HOMEWOOD & ADKINS PLACE, HOMEWOOD & HAMPSHIRE TERRACE, CEDAR ST & OLD VA RD",21851,POCOMOKE CITY COLLECTION SYSTEM,1282.5,1282.5,HEAVY RAIN WITH FLOODING,,UNKNOWN,Worcester,BLANK=DATA NOT SUBMITTED,,,,
+SSO,CITY OF BALTIMORE,N/A,10/11/2016,11:59:00 AM,37,23,16,2228 MOUNT OLIVET LN,21223,CITY OF BALTIMORE DEPARTMENT OF PUBLIC WORKS,54676.6,54676.6,"RAGS, PIPE BREAK",GWYNNS FALLS,UNKNOWN,Baltimore City,BLANK=DATA NOT SUBMITTED,,,,
+SSO,"Perryville, Town of",N/A,05/26/2011,6:30:00 AM,0,0,30,Lift Station S--Turn Pumping Station,,,150,150,Breaker tripped,,Unknown,Baltimore City,"Address & zip code not provided, therefore no lat/long could be obtained",400.00,,,
+SSO,"Elkton, Town of",N/A,06/03/2011,1:30:00 PM,0,2,0,Wooded area adjacent to the Patriots Glen Golf Course,,,1000,1000,Obstruction,,Unknown,Cecil,Zip code & collection not provided,400.00,,,
+SSO,Anne Arundel County DPW,N/A,03/11/2012,10:25:00 AM,0,8,0,8165 Solley Road,21122,Fort Meade WWTP,70000,55000,Mechanical Failure,,Cox Creek,Anne Arundel,None,2000.00,,39.133817,76.563569
+CSO,"Frostburg, City of",MD0067423,09/04/2011,5:30:00 PM,0,88,30,010/Q,21532,Cumberland WWTP,60000,60000,Precipitation,,Georges Creek,Allegany,TS Lee,,,37.5791275,81.52841273
+CSO,"Frostburg, City of",MD0067423,09/04/2011,5:30:00 PM,0,88,30,010/Q,21532,Cumberland WWTP,60000,60000,Precipitation,,Georges Creek,Allegany,None,,,37.5791275,81.52841273
+CSO,"Frostburg, City of",MD0067423,09/04/2011,5:30:00 PM,0,88,30,011/R,21532,Cumberland WWTP,60000,60000,Precipitation,,Georges Creek,Allegany,TS Lee,,,37.5791267,81.52841199
+CSO,"Frostburg, City of",MD0067423,09/04/2011,5:30:00 PM,0,88,30,011/R,21532,Cumberland WWTP,60000,60000,Precipitation,,Georges Creek,Allegany,None,,,37.5791267,81.52841199
+CSO,City of Frostburg,MD0067423,01/01/2022,1899-12-31T07:00:00.000,1,0,0,Manhole at State St.  001C,21502,Frostburg Combined Sewer Overflows,6000,6000,Rainwater.,,Sand Spring Run,Allegany,,,,39.3911,-78.561
+SSO,Charles County DPW,N/A,01/16/2005,,,,,"Sunton Point Facility, Potomac view Dr",20645,,0,0,Unknown,,Potomac River,Charles,Duration & collection system not provided,,,,
+SSO,"Navy, Department of",N/A,01/22/2005,,,,,"Patuxent River Naval Air Station, Glen Forest housing community",20670,NAS WWTP,50,50,Grease,,Unknown,St. Mary's,None,,,,
+SSO,WSSC,N/A,06/10/2006,1:13:00 PM,0,0.02,0,"8520 Howell Rd, Clean out SS07047073, Bethesda",20817,,10,10,Unknown,,Unknown,Montgomery,Collection system not provided,,,,

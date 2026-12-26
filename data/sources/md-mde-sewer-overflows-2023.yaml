@@ -9,8 +9,8 @@ level: "state"
 #   machine-readable event table; covers CSO, SSO, plant bypass and unauthorized discharges with
 #   NPDES number and volume. Build against it first.
 # Access detail (research, quoted): SODA API, no key needed for light use:
-#   https://opendata.maryland.gov/resource/stgj-u72u.json?$order=start_date DESC&$limit=50 ; CSV
-#   export https://opendata.maryland.gov/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD ; metadata
+#   https://opendata.maryland.gov/resource/stgj-u72u.json?$order=start_date DESC&$limit=50 ; the whole
+#   table is read there in pages of 5,000 ($order=:id, checked against its count(*)) ; metadata
 #   https://opendata.maryland.gov/api/views/stgj-u72u.json. Fetched 2026-11-02: 3,539 rows,
 #   start_date 2023-01-04 to 2026-11-01. SSO 2,743, CSO 535, Bypass 145, Unauthorized Discharge 116.
 #   Rows per year 2023 723, 2024 1,003, 2025 1,026, 2026 (to 1 Nov) 787. Raw: raw/soda-new-*.json,
@@ -52,7 +52,7 @@ role: "events"
 event_types: ["cso", "sso", "bypass"]
 states: ["MD"]
 access: ["api", "csv", "json"]
-access_detail: "SODA API, no key needed for light use: https://opendata.maryland.gov/resource/stgj-u72u.json?$order=start_date DESC&$limit=50 ; CSV export https://opendata.maryland.gov/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD ; metadata https://opendata.maryland.gov/api/views/stgj-u72u.json. Fetched 2026-11-02: 3,539 rows, start_date 2023-01-04 to 2026-11-01. SSO 2,743, CSO 535, Bypass 145, Unauthorized Discharge 116. Rows per year 2023 723, 2024 1,003, 2025 1,026, 2026 (to 1 Nov) 787. Raw: raw/soda-new-*.json, raw/socrata-stgj-u72u-meta.json."
+access_detail: "SODA API, no key needed for light use: https://opendata.maryland.gov/resource/stgj-u72u.json?$order=start_date DESC&$limit=50 ; the whole table is read there in pages of 5,000 ($order=:id, checked against its count(*)) ; metadata https://opendata.maryland.gov/api/views/stgj-u72u.json. Fetched 2026-11-02: 3,539 rows, start_date 2023-01-04 to 2026-11-01. SSO 2,743, CSO 535, Bypass 145, Unauthorized Discharge 116. Rows per year 2023 723, 2024 1,003, 2025 1,026, 2026 (to 1 Nov) 787. Raw: raw/soda-new-*.json, raw/socrata-stgj-u72u-meta.json."
 machine_readable: true
 legal_basis: "Environment Article § 9-331.1; COMAR 26.08.10.03-.05"
 checked: "2026-11-02"

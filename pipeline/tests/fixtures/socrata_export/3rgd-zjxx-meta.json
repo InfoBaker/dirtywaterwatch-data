@@ -1,0 +1,202 @@
+{
+ "id": "3rgd-zjxx",
+ "name": "Reported Sewer Overflows",
+ "rowsUpdatedAt": 1677163934,
+ "columns": [
+  {
+   "name": "Overflow Type",
+   "fieldName": "overflow_type",
+   "dataTypeName": "text",
+   "format": {
+    "align": "left"
+   },
+   "position": 1
+  },
+  {
+   "name": "Municipality/Facility",
+   "fieldName": "municipality_facility",
+   "dataTypeName": "text",
+   "format": {
+    "align": "left"
+   },
+   "position": 2
+  },
+  {
+   "name": "NPDES #",
+   "fieldName": "npdes",
+   "dataTypeName": "text",
+   "format": {
+    "align": "left"
+   },
+   "position": 3
+  },
+  {
+   "name": "Date Discovered",
+   "fieldName": "date_discovered",
+   "dataTypeName": "calendar_date",
+   "format": {
+    "view": "date",
+    "align": "left"
+   },
+   "position": 4
+  },
+  {
+   "name": "Time Discovered",
+   "fieldName": "time_discovered",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 5
+  },
+  {
+   "name": "Duration - Days",
+   "fieldName": "days",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "false",
+    "align": "right"
+   },
+   "position": 6
+  },
+  {
+   "name": "Duration - Hours",
+   "fieldName": "hours",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "false",
+    "align": "right"
+   },
+   "position": 7
+  },
+  {
+   "name": "Duration - Minutes",
+   "fieldName": "minutes",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "false",
+    "align": "right"
+   },
+   "position": 8
+  },
+  {
+   "name": "Location",
+   "fieldName": "location",
+   "dataTypeName": "text",
+   "format": {
+    "align": "left"
+   },
+   "position": 9
+  },
+  {
+   "name": "Zip Code",
+   "fieldName": "zip_code",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "true",
+    "align": "right"
+   },
+   "position": 10
+  },
+  {
+   "name": "Collection-System",
+   "fieldName": "collection_system",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 11
+  },
+  {
+   "name": "Quantity in Gallons (Estimated)",
+   "fieldName": "quantity_in_gallons_estimated",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "false",
+    "align": "right"
+   },
+   "position": 12
+  },
+  {
+   "name": "Net in Gallons (Estimated)",
+   "fieldName": "net_in_gallons_estimated",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "standard",
+    "noCommas": "false",
+    "align": "right"
+   },
+   "position": 13
+  },
+  {
+   "name": "Cause",
+   "fieldName": "cause",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 14
+  },
+  {
+   "name": "Watershed",
+   "fieldName": "watershed",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 15
+  },
+  {
+   "name": "Receiving waters",
+   "fieldName": "receiving_waters",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 16
+  },
+  {
+   "name": "County",
+   "fieldName": "county",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 17
+  },
+  {
+   "name": "Notes",
+   "fieldName": "notes",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 18
+  },
+  {
+   "name": "Penalty Collected",
+   "fieldName": "penalty_collected",
+   "dataTypeName": "number",
+   "format": {
+    "precisionStyle": "currency",
+    "currencyStyle": "USD",
+    "precision": "2"
+   },
+   "position": 19
+  },
+  {
+   "name": "Penalty Comments",
+   "fieldName": "penalty_comments",
+   "dataTypeName": "text",
+   "format": {},
+   "position": 20
+  },
+  {
+   "name": "Latitude",
+   "fieldName": "latitude",
+   "dataTypeName": "number",
+   "format": {},
+   "position": 21
+  },
+  {
+   "name": "Longitude",
+   "fieldName": "longitude",
+   "dataTypeName": "number",
+   "format": {
+    "align": "right"
+   },
+   "position": 22
+  }
+ ]
+}

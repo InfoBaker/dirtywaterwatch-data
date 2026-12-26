@@ -2181,7 +2181,7 @@
    "channel_kind": "feed",
    "urls": [
     "https://mde.maryland.gov/programs/water/Compliance/Pages/ReportedSewerOverflow.aspx",
-    "https://opendata.maryland.gov/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD"
+    "https://opendata.maryland.gov/resource/stgj-u72u.json"
    ],
    "method": "html",
    "legal_basis": "Md. Code, Environment § 9-331.1(b)(2)(i)2: notification posted on the Department's website",

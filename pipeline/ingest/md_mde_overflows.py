@@ -4,10 +4,15 @@ Source
   Maryland Department of the Environment, "Reported Sewer Overflows (New for 2023)" on the Maryland
   Open Data Portal (Socrata stgj-u72u): every CSO, SSO, plant bypass and "unauthorized discharge"
   reported to MDE under Env. Sec. 9-331.1 / COMAR 26.08.10 since February 2023 (about 3,500 rows).
-  CSV download https://opendata.maryland.gov/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD (the
-  SODA endpoint sits behind Cloudflare, which blocked a compound query; the CSV is one simple GET),
-  metadata https://opendata.maryland.gov/api/views/stgj-u72u.json. Licence: Public Domain;
-  attribution "Maryland Department of the Environment".
+  Read through the resource address https://opendata.maryland.gov/resource/stgj-u72u.json: the count
+  ($select=count(*)), then every row in pages of 5,000 in :id order until the rows equal the count, between two reads
+  of the metadata https://opendata.maryland.gov/api/views/stgj-u72u.json (column names, rowsUpdatedAt); a short
+  read, a read during which the table was reloaded, or a column the metadata does not list is refused and the saved
+  records stay (ingest/socrata_query.read_export). Each row is written in the form of the export this module read
+  until Socrata retired it on 2026-12-22 (/api/views/stgj-u72u/rows.csv?accessType=DOWNLOAD, HTTP 410 since): the
+  column names from the metadata, dates as MM/DD/YYYY, numbers without trailing zeros, empty cells "", so every
+  record keeps its id, fields and values. Licence: Public Domain; attribution "Maryland Department of the
+  Environment".
 
 Quirks (research/md/report.md 2.2, and what this module found)
   - The whole table is replaced on every reload and its `id` is a row number (id 1 = newest), so the
@@ -59,8 +64,8 @@ Quirks (research/md/report.md 2.2, and what this module found)
   - source_updated_at is the dataset's rowsUpdatedAt (metadata), the same for every row; MDE
     publishes no per-row report or publication time (reported_at, published_at null). Each record's
     raw._first_seen_at is the first run of this module that saw it (our clock).
-  - Every distinct CSV download is kept in data/raw/md-mde-overflows/ (with the metadata of that
-    load); records that leave the table are kept (raw._missing_from_source_since), and when a row
+  - Every distinct read is kept in data/raw/md-mde-overflows/ as CSV in the export's form (with the metadata of
+    that load); records that leave the table are kept (raw._missing_from_source_since), and when a row
     with the same npdes_no, date and time (or date and address) replaced them they become
     duplicate_of it.
 
@@ -77,6 +82,7 @@ import json
 import math
 import re
 import sys
+import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -86,16 +92,21 @@ from zoneinfo import ZoneInfo
 import requests
 
 from build import redact
-from common import http_get
 from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, ROOT, end_after, event, now_iso, parse_volume_gal,
                     path_notes_to_meta, read_json, save_raw, write_events, write_json)
 from common import error_detail, error_text
 from ingest import md_waters
+from ingest import socrata_query as Q
+from ingest.echo_pacing import Requests
 
 SOURCE_ID = "md-mde-overflows"
 DATASET = "stgj-u72u"
-CSV_URL = f"https://opendata.maryland.gov/api/views/{DATASET}/rows.csv?accessType=DOWNLOAD"
-META_URL = f"https://opendata.maryland.gov/api/views/{DATASET}.json"
+DOMAIN = "https://opendata.maryland.gov"
+RESOURCE_URL = f"{DOMAIN}/resource/{DATASET}.json"
+META_URL = f"{DOMAIN}/api/views/{DATASET}.json"
+MAX_REQUESTS = 20            # the metadata twice, the count and the pages (one page of 5,000 holds about 3,700 rows)
+MAX_PAGE_BYTES = 20_000_000  # a page of 5,000 rows is about 2.6 MB
+WALL_S = 600
 PAGE_URL = f"https://opendata.maryland.gov/dataset/Reported-Sewer-Overflows-New-for-2023-/{DATASET}"
 STATE_FILE = BUILD_DIR / "md-mde-overflows-state.json"
 RESEARCH_DISCHARGERS = ROOT / "research" / "md" / "dischargers.json"
@@ -778,18 +789,17 @@ def build(rows: list[dict], meta_info: dict, fetched_at: str, prev_records: list
 # ---------------------------------------------------------------- fetch and main
 
 def fetch(sess: requests.Session) -> tuple[str, dict, bytes, bytes]:
-    r = http_get(CSV_URL, get=sess.get, timeout=(15, 180))
-    r.raise_for_status()
-    if "csv" not in (r.headers.get("content-type") or "") and not r.text.lstrip("﻿").upper().startswith("OVERFLOW_TYPE"):
-        raise ValueError(f"not a CSV ({r.headers.get('content-type')}, {len(r.content)} bytes)")
-    m = http_get(META_URL, get=sess.get, timeout=(15, 60))
-    m.raise_for_status()
-    return r.content.decode("utf-8-sig"), m.json(), r.content, m.content
+    """The whole table through the resource address in the retired export's form (module docstring): the rows as CSV
+    text under the export's column names, the metadata, and both as the bytes saved in data/raw."""
+    read = Q.read_export(DOMAIN, DATASET, Requests(MAX_REQUESTS), SOURCE_ID, MAX_PAGE_BYTES,
+                         time.monotonic() + WALL_S, get=sess.get)
+    text = Q.export_csv(read["header"], read["rows"])
+    return text, read["meta"], text.encode("utf-8"), json.dumps(read["meta"], ensure_ascii=False).encode("utf-8")
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--file", help="read this CSV instead of downloading")
+    ap.add_argument("--file", help="read this CSV (the export's form, as data/raw keeps it) instead of the table")
     ap.add_argument("--meta", help="the dataset metadata JSON for --file")
     args = ap.parse_args(argv)
     fetched_at = now_iso()
@@ -828,7 +838,7 @@ def main(argv=None) -> int:
     dpw = (read_json(BALTIMORE_EVENTS, {}) or {}).get("records", [])
     permits, _ = load_dischargers()
     records, stats = build(rows, meta_info, fetched_at, prev, dpw, permits)
-    meta = {**stats, "csv_url": CSV_URL, "raw_path": raw_path, "dataset": DATASET,
+    meta = {**stats, "resource_url": RESOURCE_URL, "raw_path": raw_path, "dataset": DATASET,
             "rows_updated_at_epoch": meta_info.get("rowsUpdatedAt"),
             "credit": "Maryland Department of the Environment, Reported Sewer Overflows (New for 2023), opendata.maryland.gov",
             "license": "Public Domain (Socrata metadata)",
