@@ -199,7 +199,7 @@ def check_rows(answer, needed: tuple[str, ...], key: str, what: str) -> list[dic
 
 EXPORT_KINDS = {"text", "number", "calendar_date"}
 NUMBER_TEXT = re.compile(r"-?\d+(?:\.\d+)?")
-FLOATING_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?")
+FLOATING_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.0{1,3})?")   # a date column's value: midnight only
 EXPORT_PAGE_ROWS = 5000
 
 
@@ -245,24 +245,43 @@ def export_text(col: dict, value) -> str:
         if not NUMBER_TEXT.fullmatch(value):
             raise QueryError(f"the table's {col['field']} holds a number of a form the reader does not know")
         if col["format"].get("precisionStyle") == "currency":
-            places = int(col["format"].get("precision") or 2)
+            places = int(col["format"].get("precision", 2))
             return str(Decimal(value).quantize(Decimal(1).scaleb(-places)))
         return value.rstrip("0").rstrip(".") if "." in value else value
     return value
 
 
+def header_key(name: str) -> str:
+    """A column's name as the readers key it (snake case: "NPDES_NO" and "NPDES No." both read npdes_no)."""
+    return re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
+
+
 def read_export(domain: str, dataset: str, counter: Requests, source_id: str, max_bytes: int, deadline: float,
-                get=None, page_rows: int | None = None, max_rows: int | None = None) -> dict:
-    """{meta, count, header, rows} of a whole table in the retired export's form (module docstring)."""
+                get=None, page_rows: int | None = None, max_rows: int | None = None,
+                required: tuple[str, ...] = ()) -> dict:
+    """{meta, count, header, rows} of a whole table in the retired export's form (module docstring). required: the
+    columns the reader reads, as it keys them (header_key): a table that no longer has one is not read, so a column
+    renamed in the metadata never drops out of the records unnoticed. When the metadata gives no rowsUpdatedAt, the
+    table's rows are counted again after the last page, and a count that moved refuses the read."""
     base = domain.rstrip("/")
     meta_url, url = f"{base}/api/views/{dataset}.json", f"{base}/resource/{dataset}.json"
     meta = get_json(meta_url, None, counter, source_id, 5_000_000, get, deadline)
     cols = export_columns(meta)
+    have = {header_key(c["name"]) for c in cols}
+    missing = [f for f in required if f not in have]
+    if missing:
+        raise QueryError(f"the table no longer has the column{'s' if len(missing) > 1 else ''} "
+                         f"{', '.join(missing[:5])} the reader reads: not read")
     read = read_all(url, None, ":id", counter, source_id, max_bytes, deadline, get, page_rows or EXPORT_PAGE_ROWS,
                     max_rows)
     after = get_json(meta_url, None, counter, source_id, 5_000_000, get, deadline)
     if rows_updated_at(after) != rows_updated_at(meta):
         raise QueryError("the table was reloaded during the read (rowsUpdatedAt moved): the read is not used")
+    if rows_updated_at(meta) is None:
+        again = count_of(get_json(url, {"$select": "count(*) AS n"}, counter, source_id, 100_000, get, deadline))
+        if again != read["count"]:
+            raise QueryError(f"the table's row count moved during the read ({read['count']} to {again}), and its "
+                             "metadata gives no rowsUpdatedAt: the read is not used")
     by_field = {c["field"]: c for c in cols}
     rows = []
     for r in read["rows"]:
