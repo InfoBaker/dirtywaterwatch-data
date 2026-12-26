@@ -1,12 +1,14 @@
 """County outlines for the eleven states whose generalised TIGERweb answer holds self-crossing outlines: Colorado,
-Idaho, Louisiana, Minnesota, Montana, New York, North Dakota, Oklahoma, South Carolina, Tennessee and Texas.
+Idaho, Louisiana, Minnesota, Montana, New York, North Dakota, Oklahoma, South Carolina, Tennessee and Texas; and for
+the twelve states whose county files only the farm name test reads (FARM_STATES, scripts/farm_counties.py).
 
 The source is the U.S. Census Bureau's TIGERweb, State_County MapServer layer 1 (counties), read at full resolution
 (no maxAllowableOffset), one request a state. The checks: the Census county count; every GEOID five digits, unique and
 beginning with the state's FIPS; every outline as received valid and not empty; the state's outlines a valid coverage
 (no overlap, every shared line matched) whose union is one polygon with no hole (an enclosed gap of any size, or a
 county apart from the rest, stops the script), save the parts APART names for a state (New York County's Liberty
-Island and its part of Ellis Island, in New Jersey's waters). The union check cannot see a notch open to the outside
+Island and its part of Ellis Island, in New Jersey's waters; California's Channel and Farallon Islands) and the holes
+GAPS names (those two islands in New Jersey's union). The union check cannot see a notch open to the outside
 along the state line; only the state's own outline could show one. A failed check stops the script. The one exception
 is an outline whose only fault is one ring touching itself at one point (Tennessee's Roane County): it is written as
 the same area in valid form, a shell and a hole touching it at that point, when the two differ by less than 1 square
@@ -40,14 +42,23 @@ from al_counties import HEADERS  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 STATES = {"CO": ("08", 64), "ID": ("16", 44), "LA": ("22", 64), "MN": ("27", 87), "MT": ("30", 56),
           "ND": ("38", 53), "NY": ("36", 62), "OK": ("40", 77), "SC": ("45", 46), "TN": ("47", 95), "TX": ("48", 254)}
+# the twelve states whose county files the farm name test alone reads (scripts/farm_counties.py): FIPS and the Census
+# county count (Virginia's 133 are its 95 counties and 38 independent cities)
+FARM_STATES = {"CA": ("06", 58), "GA": ("13", 159), "IL": ("17", 102), "MA": ("25", 14), "MD": ("24", 24),
+               "MI": ("26", 83), "NC": ("37", 100), "NE": ("31", 93), "NJ": ("34", 21), "VA": ("51", 133),
+               "VT": ("50", 14), "WA": ("53", 39)}
+STATES.update(FARM_STATES)
 # parts of a state's counties apart from the rest, by the Census outlines: New York County's Liberty Island and its part
 # of Ellis Island lie in New Jersey's waters
-APART = {"NY": 2}
+APART = {"NY": 2, "CA": 6}         # California: the Channel Islands of four counties and San Francisco's Farallon Islands
+# enclosed gaps in a state's union, by the Census outlines: New Jersey's waters hold New York County's Liberty Island and
+# its part of Ellis Island (the two parts APART names for New York)
+GAPS = {"NJ": 2}
 # the script that writes each state's file, and the arguments that name the state to it
 SCRIPTS = {"CO": ("mountain_counties", ["CO"]), "MT": ("mountain_counties", ["MT"]), "ID": ("id_counties", []),
            "LA": ("la_counties", []), "MN": ("mn_counties", []), "ND": ("nd_counties", []), "NY": ("ny_counties", []),
            "OK": ("nv_ok_counties", ["ok"]), "SC": ("sc_counties", []), "TN": ("tn_eastern_time_counties", []),
-           "TX": ("tx_counties", [])}
+           "TX": ("tx_counties", []), **{st: ("farm_counties", [st]) for st in FARM_STATES}}
 TOLERANCE = 0.0002
 DECIMALS = 5
 PINCH_M2 = 1.0
@@ -218,13 +229,13 @@ def _pinch(label: str, g):
 
 def _one_area(st: str, geoms, when: str) -> float:
     """The area of the union of the state's outlines (a valid coverage), when that union is one polygon with no hole,
-    or one polygon and the parts APART names for the state; SystemExit otherwise: an enclosed gap of any size leaves a
-    hole, and counties that do not meet leave two parts."""
+    or one polygon and the parts APART names for the state, with the holes GAPS names for it; SystemExit otherwise: an
+    enclosed gap of any size leaves a hole, and counties that do not meet leave two parts."""
     import shapely
     u = shapely.coverage_union_all(geoms)
     parts = list(getattr(u, "geoms", [u]))
-    if len(parts) != 1 + APART.get(st, 0) or any(p.geom_type != "Polygon" or p.interiors for p in parts):
-        holes = sum(len(p.interiors) for p in parts)
+    holes = sum(len(p.interiors) for p in parts if p.geom_type == "Polygon")
+    if len(parts) != 1 + APART.get(st, 0) or any(p.geom_type != "Polygon" for p in parts) or holes != GAPS.get(st, 0):
         raise SystemExit(f"{st}'s outlines {when} do not make one area: their union has {len(parts)} part(s) and "
                          f"{holes} enclosed gap(s)")
     return u.area

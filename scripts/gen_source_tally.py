@@ -764,7 +764,14 @@ def water_blocks(inp: Inputs, scrub: Scrubber) -> dict[str, dict]:
             b["unplaced_raw"].setdefault(key, raw or "(no water named)")
         if slugs and st in dup_slugs and any(s in dup_slugs[st] for s in slugs):
             b["dup_reports"] += 1
+    # farm records that say the waste reached water: on a water or on none, by source and reason (status.json
+    # counts.farm_water, written by build/status.py with the words of each reason)
+    fw = ((status or {}).get("counts") or {}).get("farm_water") or {}
+    for st, by_source in (fw.get("states") or {}).items():
+        if st in blocks and isinstance(by_source, dict):
+            blocks[st]["farm_water"] = by_source
     blocks["_meta"] = {"waters": len(waters), "events": ev_doc is not None, "status": status is not None,
+                       "farm_reasons": fw.get("reasons") or {},
                        "unplaced_listed": len(unplaced_listed),
                        "on_site_total": len(on_site) if on_site is not None else None}
     return blocks
@@ -1142,6 +1149,7 @@ def water_lines(b: dict, meta: dict) -> list[str]:
         out.append(f"- Reports classed no receiving water: {n(b['no_water'])} ({pct(b['no_water'], b['reports'])}).")
     else:
         out.append("- Reports: none in out/events.json for this state" + ("" if meta.get("events") else " (file missing)") + ".")
+    out.extend(farm_water_lines(b.get("farm_water"), meta.get("farm_reasons") or {}))
     if b["dup_names"]:
         un = ", ".join(clip(x, 28) for x in b["dup_unresolved"][:3])
         out.append(f"- Duplicate-name waters resolved by town: {b['dup_names']} name{'s' if b['dup_names'] != 1 else ''} on {b['dup_records']} records; "
@@ -1150,6 +1158,34 @@ def water_lines(b: dict, meta: dict) -> list[str]:
                    + f"; {n(b['dup_reports'])} reports placed on them.")
     else:
         out.append("- Duplicate-name waters: none (no two records share a name in this state).")
+    return out
+
+
+def farm_water_lines(by_source: dict | None, reasons: dict) -> list[str]:
+    """The farm waste line of a state's water records: the agency records that say the waste reached water, how many
+    are on a water (and how many of those by the stream traced from the record's location), on a drawn stretch only,
+    and, per source, those on no water by reason (status.json counts.farm_water; the reasons' words are the status
+    build's). Nothing when the state has none."""
+    if not by_source:
+        return []
+    tot = Counter()
+    for c in by_source.values():
+        for k in ("records", "on_water", "tied_by_trace", "stretch_only"):
+            tot[k] += int(c.get(k) or 0)
+        tot["untied"] += sum(int(v or 0) for v in (c.get("untied") or {}).values())
+    if not tot["records"]:
+        return []
+    line = (f"- Farm waste records from agencies that say the waste reached water: {n(tot['records'])}; on a water "
+            f"{n(tot['on_water'])}" + (f" ({n(tot['tied_by_trace'])} by the stream traced from the record's location)"
+                                       if tot["tied_by_trace"] else "")
+            + (f"; on a drawn stretch only {n(tot['stretch_only'])}" if tot["stretch_only"] else "")
+            + f"; on no water {n(tot['untied'])}.")
+    out = [line]
+    for sid, c in sorted(by_source.items(), key=lambda kv: (-sum((kv[1].get("untied") or {}).values()), kv[0])):
+        un = {k: int(v) for k, v in (c.get("untied") or {}).items() if v}
+        if un:
+            why = "; ".join(f"{reasons.get(k, k)} {n(v)}" for k, v in sorted(un.items(), key=lambda kv: (-kv[1], kv[0])))
+            out.append(f"  - {sid}: on no water {n(sum(un.values()))} of {n(c.get('records') or 0)} ({why}).")
     return out
 
 

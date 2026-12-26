@@ -20,6 +20,15 @@ from pathlib import Path
 from common import DATA_DIR
 
 COUNTY_DIR = DATA_DIR / "reference"
+REFERENCE_DIR = DATA_DIR / "reference"     # the repository's own folder, whatever COUNTY_DIR is set to
+# The states whose county files this rule reads in the repository's folder (REFERENCE_DIR): the files there written for
+# these lists and the status build's county states. The folder also holds county files that only the status build's
+# farm name test reads (scripts/farm_counties.py: CA GA IL MA MD MI NC NE NJ VA VT WA); for those states, as for any
+# state not listed, the rule gives NO_COUNTY_FILE, as it did before those files were written. Another folder (a test's
+# invented outlines) is read as it is.
+OPERATION_COUNTY_STATES = frozenset({"AL", "AR", "CO", "DE", "IA", "ID", "IN", "KS", "KY", "LA", "MN", "MO", "MS",
+                                     "MT", "ND", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "TN", "TX", "UT", "WI",
+                                     "WY"})
 COUNTY_PAD_M = 500
 OUTSIDE_COUNTY = "point outside the county the list names"
 COUNTY_NOT_FOUND = "county name not found"
@@ -41,7 +50,8 @@ def county_miss(state, county_name, lat, lon, cache: dict, county_dir: Path | No
     key = (st, str(folder))
     if key not in cache:
         path = folder / f"{st.lower()}-counties.json"
-        cache[key] = county_outlines(path) if st and path.is_file() else []
+        listed = st.upper() in OPERATION_COUNTY_STATES or folder.resolve() != REFERENCE_DIR.resolve()
+        cache[key] = county_outlines(path) if st and listed and path.is_file() else []
     if not cache[key]:
         return NO_COUNTY_FILE
     if not (isinstance(county_name, str) and county_name.strip()):

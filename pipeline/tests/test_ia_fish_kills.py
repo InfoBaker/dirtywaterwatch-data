@@ -335,19 +335,27 @@ def test_a_tied_record_colours_nothing_and_an_untied_one_is_placed_on_its_named_
 
     def as_ma(rid, dup=None):
         r = rec("1056")
+        # no point: a farm record's name is matched where its town is among the water's towns (status.py
+        # Resolver.farm_name_place; this test world holds no county outlines for Massachusetts)
         return ev(rid, event_type="farm_release", status="unknown", water_slugs=[], waterbody_text="Test River",
                   started_at=iso(NOW - timedelta(days=2)), time_precision="day", farm=r["farm"],
-                  raw={"reached_water": True, "started_basis": "fish kill"}, duplicate_of=dup)
+                  raw={"reached_water": True, "started_basis": "fish kill", "municipality": "Testville"},
+                  duplicate_of=dup)
+
+    def world_t(d):
+        w = world(d)
+        w["waters"]["test-river-ma"]["towns"] = ["Testville"]
+        return w
     spill_rec = ev("s", event_type="farm_release", status="unknown", water_slugs=["other-pond-ma"],
                    started_at=iso(NOW - timedelta(days=3)), time_precision="day",
                    farm={"record_kind": "agency_record", "water_reached": "yes"})
     untied = as_ma("k")
-    st, hist = S.build(now=NOW, write=False, **world(tmp_events([untied])))
+    st, hist = S.build(now=NOW, write=False, **world_t(tmp_events([untied])))
     pl = st["placements"]["ma-test:k"]
     assert "test-river-ma" in pl["water_slugs"] and not pl.get("duplicate_of")
     assert st["waters"]["test-river-ma"]["status_by_category"]["farm"] == "yellow"
     tied = as_ma("k", dup="ma-test:s")
-    st2, _ = S.build(now=NOW, write=False, **world(tmp_events([tied, spill_rec])))
+    st2, _ = S.build(now=NOW, write=False, **world_t(tmp_events([tied, spill_rec])))
     assert st2["placements"]["ma-test:k"]["duplicate_of"] == "ma-test:s"
     assert st2["waters"].get("test-river-ma", {}).get("status", "grey") == "grey"
     assert st2["waters"]["other-pond-ma"]["status_by_category"]["farm"] == "yellow"
