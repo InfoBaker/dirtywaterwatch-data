@@ -94,7 +94,11 @@ Files:
                      operator and the monthly marks; the map's points and the Worker's live layer
   operations/        <st>.json and index.json: the feeding operations the state agencies list, for the states in
                      rules.json operations.live_states only (export/operations.py; none while that list is empty);
-                     each listing's releases names the farm waste records tied to it (export/operation_links.py)
+                     each listing's releases names the farm waste records tied to it (export/operation_links.py),
+                     and its records_count and records_by_kind its inspection and enforcement records
+  operation-records/ <st>.json for each state of operations.live_states: the agencies' inspection and enforcement
+                     records of the listed operations, each tied to the one listing that carries the same number
+                     (export/operation_records.py)
   history.json      hourly strips for the last 90 days (build/status.py) plus the intervals
   dischargers.json   data/dischargers.json when it exists, else research/*/dischargers.json merged
                      by npdes_permit; with the outfalls of all its permits from the registry (every
@@ -149,6 +153,7 @@ from export import detail as detail_mod
 from export import outfalls as outfalls_mod
 from export import operations as operations_mod
 from export import operation_links as links_mod
+from export import operation_records as records_mod
 
 SIMPLIFY_DEG = 20 / 111_320          # ~20 m
 COORD_DIGITS = 5                     # ~1 m
@@ -2194,9 +2199,16 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     phase_done("outfalls")
     # the feeding operations prepared above, each listing with the farm waste records tied to it (releases), written once
     linker.apply(operations_ready)
+    # each listing's inspection and enforcement records (export/operation_records.py): tied by the number both carry,
+    # on the lists and records as read, counted on each listing, and written before the operations files
+    _records, record_lines, record_warnings = records_mod.export(
+        operations_ready, OUT_DIR, removals, csv_events,
+        {eid: d for rows in linker.tied.values() for _t, eid, d in rows}, registry=registry)
     print(f"export: {operations_mod.summary(operations_mod.finish(operations_ready, OUT_DIR, farm_ids=linker.farm_ids))}")
-    for line in linker.summary():
+    for line in linker.summary() + record_lines:
         print(f"export: {line}")
+    for line in record_warnings:
+        print(f"::warning::{line}")
     phase_done("operations")
 
     # sources

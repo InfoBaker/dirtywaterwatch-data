@@ -376,14 +376,17 @@ def failure_word(v) -> str | None:
 
 def known_sources(index: dict | None, registry_ids=None) -> dict[str, str]:
     """{source_id: state} of every reader (operations.base.READERS), and of a source the state index names when its id
-    has the form of a source id, its registry file exists and its state is a postal code."""
+    has the form of a source id, its registry file exists and its state is a postal code. A record reader's source
+    (operations.base.RECORD_SOURCES: inspection and enforcement records, export/operation_records.py) is never a list,
+    whatever its state."""
     from operations import base
     out = {}
     for name in base.READERS:
         mod = importlib.import_module(f"operations.{name}")
         out[mod.SOURCE_ID] = mod.STATE
     for sid, e in (index or {}).items():
-        if sid in out or not isinstance(sid, str) or not SOURCE_ID.fullmatch(sid) or not isinstance(e, dict):
+        if sid in out or sid in base.RECORD_SOURCES or not isinstance(sid, str) or not SOURCE_ID.fullmatch(sid) \
+                or not isinstance(e, dict):
             continue
         st = e.get("state")
         known = sid in registry_ids if registry_ids is not None else (DATA_DIR / "sources" / f"{sid}.yaml").is_file()
@@ -736,13 +739,18 @@ def source_entry(sid: str, entry, failure: str | None, has_records: bool, reg: d
 
 # ------------------------------------------------------------------ payloads
 
-def detail_version(operations: list, sources: list | None = None, releases: dict | None = None) -> str:
-    """A short hash of everything a popup prints: the operations (their releases included) and their source lines
-    (agency, title, dates); and, where records tie to a listing, each tied record's times and kind (releases:
-    {event id: {...}}, export/operation_links.py), which the popup prints beside the record's id."""
+def detail_version(operations: list, sources: list | None = None, releases: dict | None = None,
+                   records: dict | None = None) -> str:
+    """A short hash of everything a popup prints: the operations (their releases and record counts included) and their
+    source lines (agency, title, dates); where farm waste records tie to a listing, each tied record's times and kind
+    (releases: {event id: {...}}, export/operation_links.py), which the popup prints beside the record's id; and where
+    inspection and enforcement records tie, each of them as written (records: {record_id: record},
+    export/operation_records.py)."""
     doc = {"operations": operations, "sources": sources or []}
     if releases:
         doc["releases"] = releases
+    if records:
+        doc["records"] = records
     text = json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:VERSION_LENGTH]
 

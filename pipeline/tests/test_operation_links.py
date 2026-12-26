@@ -674,7 +674,8 @@ def test_the_repository_declares_the_proven_ties():
     found = {}
     for p in sorted((ROOT / "data" / "sources").glob("*.yaml")):
         d = yaml.safe_load(p.read_text(encoding="utf-8"))
-        if isinstance(d, dict) and "operation_tie" in d:
+        # a record source's declaration is export/operation_records.py's (tests/test_operation_records.py pins it)
+        if isinstance(d, dict) and "operation_tie" in d and d.get("role") != L.RECORD_ROLE:
             tie = L.declaration(d, d["id"])
             assert "farm_release" in d["event_types"]
             found[d["id"]] = (tie["fields"], tie["list_key"], tie["number_name"], sorted(tie["never"]),

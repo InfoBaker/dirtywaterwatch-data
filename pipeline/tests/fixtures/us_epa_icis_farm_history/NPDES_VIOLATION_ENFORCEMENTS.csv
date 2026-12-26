@@ -1,0 +1,5 @@
+"NPDES_VIOLATION_ID","VIOLATION_CODE","VIOLATION_DESC","ACTIVITY_ID","ACTIVITY_TYPE_CODE","ACTIVITY_TYPE_DESC","ENF_IDENTIFIER"
+"3900000003","D0A11","WW CAFO - Discharge without a permit","3700000003","AIF","Administrative - Informal","KS-L0000000000000003"
+"3900000002","A0019","WW CAFO - Production Area Runoff","3800000001","AFR","Administrative - Formal","07-2025-0099"
+"3900000001","F001C","Failure to maintain records necessary to show proper management of MLPW","3700000001","AIF","Administrative - Informal","KS-L0000000000000001"
+"3999999999","A0019","WW CAFO - Production Area Runoff","3700000002","AIF","Administrative - Informal","NY-L0000000000000002"
