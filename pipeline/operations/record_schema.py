@@ -26,6 +26,11 @@ A record (fields written only when present; text as the source wrote it, trailin
                    received_date_as_written for one that is no date
   schedule_item_as_written, schedule_item_code
                    the schedule item a schedule violation is about, as written
+  schedule_event_id
+                   the source's own id of the schedule event a schedule violation is about, as written (EPA's
+                   PERM_SCHEDULE_EVENT_ID on a permit schedule, COMP_SCHEDULE_EVENT_ID on an order's schedule): EPA's
+                   file enters one schedule event under a violation record per status code as the event's status
+                   changes, so records sharing it are one event (export/operation_records.py counts it once)
   amount_assessed  a penalty assessed, as the source gives it (a number), written only where the source itself calls
                    the amount assessed; amount_basis (AMOUNT_BASES) says whose amount it is and what: action (the
                    action's own penalty column; EPA's dictionary defines FED_PENALTY_ASSESSED_AMT and
@@ -85,7 +90,7 @@ WEB = re.compile(r"https?://[^\s]+")
 TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 TEXT_FIELDS = ("number", "kind_as_written", "kind_code", "reason_as_written", "agency_as_written", "date_as_written",
                "done_date_as_written", "received_date_as_written", "closed_date_as_written",
-               "schedule_item_as_written", "schedule_item_code", "penalty_amount_as_written",
+               "schedule_item_as_written", "schedule_item_code", "schedule_event_id", "penalty_amount_as_written",
                "penalty_type_as_written", "status_as_written", "outcome_as_written", "site_status_as_written",
                "case_number", "title_as_written", "comment_as_written", "description_as_written",
                "recommended_actions_as_written", "compliance_assistance_as_written", "report_url_as_written")
@@ -95,7 +100,8 @@ LIST_FIELDS = ("other_numbers", "discharge_finding_ids", "same_act_event_ids")
 FIELDS = ("record_id", "source_id", "state", "number", "other_numbers", "kind", "kind_as_written", "kind_code",
           "reason_as_written", "agency", "agency_as_written", "date", "date_kind", "date_as_written", "done_date",
           "done_date_as_written", "received_date", "received_date_as_written", "closed_date",
-          "closed_date_as_written", "schedule_item_as_written", "schedule_item_code", "amount_assessed",
+          "closed_date_as_written", "schedule_item_as_written", "schedule_item_code", "schedule_event_id",
+          "amount_assessed",
           "amount_basis", "federal_amount_assessed", "state_local_amount_assessed", "penalty_amount_as_written",
           "penalty_type_as_written", "status_as_written", "outcome_as_written", "site_status_as_written",
           "case_number", "discharge_finding_ids", "same_act_event_ids", "title_as_written", "comment_as_written",

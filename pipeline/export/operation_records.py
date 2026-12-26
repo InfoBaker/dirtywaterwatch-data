@@ -57,16 +57,26 @@ Outputs.
                    discharge_finding_ids and same_act_event_ids, with operation_id, number_name and number, the value
                    that tied, after record_id), sorted by operation_id, then newest first (a record with no date last),
                    then record_id;
+                   schedule_event_last (true), on the one record of each schedule event that the source's file
+                   entered last: the records of a listing that share a source, a kind and a schedule_event_id are one
+                   schedule event (EPA's file enters an event under a violation record per status code, C10 to C40, as
+                   its status changes), and the last is the one whose record id ends in the highest number (EPA's
+                   NPDES_VIOLATION_ID): a popup prints that record for the event; the file and the download keep
+                   every record;
                    release_event_id, on a record whose act is in the export as a farm waste record: an action EPA's
                    file links to a discharge finding (the finding's record), or a record whose same_act_event_ids
                    names an event id the export wrote as a farm waste record (California's release reader's record of
-                   the same enforcement id; MDE's inspection report reader's record of the same report); its event id,
-                   or release_event_ids where the act is in two or more such records;
+                   the same enforcement id; MDE's inspection report reader's record of the same report, or of the
+                   visit that report belongs to: that reader keeps one record per visit under its earliest report id
+                   and lists the visit's other reports in raw.same_visit, so an inspection record whose report id is
+                   listed there links to that record); its event id, or release_event_ids where the act is in two or
+                   more such records;
                    sources one line per record source whose file names the state among its states: source_id,
                    agency, title, source_updated, source_times (each archive's or data set's own date), read_at (the
                    last good read), read_times (each archive's last read where the saved read keeps it), probed_at,
                    held {read_at} or null, failure {at, kind} or null.
-  on each listing  records_count (its tied records) and records_by_kind ({kind: count}, kinds with none left out).
+  on each listing  records_count and records_by_kind ({kind: count}, kinds with none left out): its tied records, a
+                   schedule event counted once (acts: one act per record, but one per schedule event).
   detail_version   (out/operations/index.json) also follows every tied record (operations.detail_version).
   The log: one line per record source under fixed words (PRINTED, with the records read by kind); a tie a request cut
   is counted under no printed word.
@@ -91,13 +101,15 @@ CUT = "cut"                         # counted for the tests, never printed
 FORM_WORDS = "lists whose numbers have the form of EPA's permit numbers, neither declared nor excluded"
 EPA_FORM = re.compile(r"[A-Z]{2}[A-Z0-9]{7}")       # operations/farm_permits.KEY
 PUBLIC_DROP = ("source_id", "state", "discharge_finding_ids", "same_act_event_ids")
+LAST = "schedule_event_last"        # the export's mark on the record of a schedule event the source entered last
+TRAILING_NUMBER = re.compile(r"(\d+)$")
 # the record's own values that make its tie: a request that changes one cuts the tie (module docstring)
 TIE_FIELDS = ("record_id", "operation_id", "number", "number_name", "other_numbers")
 RELEASE_FIELDS = ("release_event_id", "release_event_ids")
 ORDER = ("record_id", "operation_id", "number_name", "number", "other_numbers", "kind", "kind_as_written", "kind_code",
          "reason_as_written", "agency", "agency_as_written", "date", "date_kind", "date_as_written", "done_date",
          "done_date_as_written", "received_date", "received_date_as_written", "closed_date", "closed_date_as_written",
-         "schedule_item_as_written", "schedule_item_code", "amount_assessed", "amount_basis",
+         "schedule_item_as_written", "schedule_item_code", "schedule_event_id", LAST, "amount_assessed", "amount_basis",
          "federal_amount_assessed", "state_local_amount_assessed", "penalty_amount_as_written",
          "penalty_type_as_written", "status_as_written", "outcome_as_written", "site_status_as_written",
          "case_number", "release_event_id", "release_event_ids", "title_as_written", "comment_as_written",
@@ -249,11 +261,22 @@ def release_events(records) -> dict[str, str]:
     return out
 
 
-def farm_events(records) -> set[str]:
-    """The event ids of the farm waste records the export wrote (category farm): a record's same_act_event_ids names
-    its act's farm waste record only where it is one of these."""
-    return {r["event_id"] for r in records or [] if isinstance(r, dict) and r.get("category") == "farm"
-            and isinstance(r.get("event_id"), str)}
+def farm_events(records) -> dict[str, str]:
+    """{event id: the farm waste record's event id} of the farm waste records the export wrote (category farm): each
+    record's own event id, and the event id each other report of its visit would have (raw.same_visit's report ids,
+    under the record's source: MDE's report reader keeps one record per visit under its earliest report id). A record's
+    same_act_event_ids names its act's farm waste record only where it is one of these keys."""
+    out = {}
+    for r in records or []:
+        if not (isinstance(r, dict) and r.get("category") == "farm" and isinstance(r.get("event_id"), str)):
+            continue
+        out[r["event_id"]] = r["event_id"]
+        sid = r.get("source_id") if isinstance(r.get("source_id"), str) else r["event_id"].split(":", 1)[0]
+        for o in ((r.get("raw") or {}).get("same_visit") or []) if isinstance(r.get("raw"), dict) else []:
+            rid = o.get("report_id") if isinstance(o, dict) else None
+            if isinstance(rid, (str, int)) and str(rid).strip():
+                out.setdefault(f"{sid}:{str(rid).strip()}", r["event_id"])
+    return out
 
 
 def amount_total(records) -> int | float:
@@ -272,6 +295,47 @@ def act_of(rec: dict) -> str:
     each)."""
     rid, number = rec.get("record_id") or "", rec.get("number") or ""
     return rid.replace(f"-{number}-", "--", 1) if number and f"-{number}-" in rid else rid
+
+
+def _entered(rec: dict) -> tuple:
+    """The order the source's file entered a record in: the number its record id ends in (EPA's NPDES_VIOLATION_ID),
+    then the record id."""
+    rid = rec.get("record_id") if isinstance(rec.get("record_id"), str) else ""
+    m = TRAILING_NUMBER.search(rid)
+    return (int(m.group(1)) if m else -1, rid)
+
+
+def _event(rec: dict) -> tuple | None:
+    """The schedule event a record is of (its source, kind and schedule_event_id), or None."""
+    ev = rec.get("schedule_event_id")
+    if not (isinstance(ev, str) and ev and isinstance(rec.get("record_id"), str)):
+        return None
+    return (rec["record_id"].split(":", 1)[0], rec.get("kind"), ev)
+
+
+def last_entered(records) -> set[str]:
+    """The record ids of one listing's records that carry the mark: of each schedule event's records (_event), the one
+    the source's file entered last (_entered)."""
+    last = {}
+    for r in records or []:
+        ev = _event(r) if isinstance(r, dict) else None
+        if ev is not None and (ev not in last or _entered(r) > _entered(last[ev])):
+            last[ev] = r
+    return {r["record_id"] for r in last.values()}
+
+
+def acts(records) -> list[dict]:
+    """The records that stand for an act each: every record of no schedule event, and of each schedule event the one
+    marked (LAST). What records_count and records_by_kind count."""
+    return [r for r in records or [] if isinstance(r, dict) and (_event(r) is None or r.get(LAST) is True)]
+
+
+def _marked(rec: dict, last: bool) -> dict:
+    """The record with the mark set (last) or taken away, in the published order."""
+    out = {k: v for k, v in rec.items() if k != LAST}
+    if last:
+        out[LAST] = True
+    return {**{k: out[k] for k in ORDER if k in out}, **{k: v for k, v in out.items() if k not in ORDER}}
 
 
 # ------------------------------------------------------------------ the join
@@ -307,7 +371,7 @@ class RecordLinker:
     state files."""
 
     def __init__(self, prepared: dict, ties: dict | None, policy=None, release_of: dict | None = None,
-                 farm_ids: set | None = None):
+                 farm_ids: dict | set | None = None):
         self.ties = dict(ties or {})
         self.live = set(prepared.get("states") or [])
         self.payloads = prepared.get("payloads") or {}
@@ -315,7 +379,8 @@ class RecordLinker:
         self.changed = set(prepared.get("changed") or ())
         self.policy = policy if policy is not None and getattr(policy, "entries", None) else None
         self.release_of = dict(release_of or {})
-        self.farm_ids = set(farm_ids or ())
+        # {event id a record may name: the farm waste record's event id} (farm_events); a set names records alike
+        self.farm_ids = dict(farm_ids) if isinstance(farm_ids, dict) else {v: v for v in farm_ids or ()}
         self.index: dict[tuple, dict] = {}
         self.by_id: dict[str, dict] = {}
         for st, payload in self.payloads.items():
@@ -362,7 +427,7 @@ class RecordLinker:
         out = {k: v for k, v in rec.items() if k not in PUBLIC_DROP}
         out.update(operation_id=oid, number_name=tie["number_name"], number=number)
         events = sorted({self.release_of[v] for v in rec.get("discharge_finding_ids") or [] if v in self.release_of}
-                        | {v for v in rec.get("same_act_event_ids") or [] if v in self.farm_ids})
+                        | {self.farm_ids[v] for v in rec.get("same_act_event_ids") or [] if v in self.farm_ids})
         if len(events) == 1:
             out["release_event_id"] = events[0]
         elif events:
@@ -471,12 +536,19 @@ class RecordLinker:
             ops = (payload or {}).get("operations") or []
             records, releases = {}, {}
             for o in ops:
-                rows = self.order(self.tied.get(o.get("operation_id"), []))
-                self.tied[o.get("operation_id")] = rows
+                oid = o.get("operation_id")
+                rows = self.order(self.tied.get(oid, []))
                 # counted as the last pass leaves them: a field or text request changes what a popup prints
-                seen = self.counted(o.get("operation_id"), rows)
-                o["records_count"] = len(seen)
-                o["records_by_kind"] = counts_by_kind(seen)
+                seen = self.counted(oid, rows)
+                # each schedule event's record the source entered last, marked on the records as they are left
+                last = last_entered(seen)
+                rows = [_marked(r, r["record_id"] in last) for r in rows]
+                seen = [_marked(r, r["record_id"] in last) for r in seen]
+                self.tied[oid] = rows
+                for r in seen:
+                    self.seen[(oid, r["record_id"])] = r
+                o["records_count"] = len(acts(seen))
+                o["records_by_kind"] = counts_by_kind(acts(seen))
                 records.update({r["record_id"]: r for r in seen})
                 for eid in o.get("releases") or []:
                     if eid in (release_details or {}):

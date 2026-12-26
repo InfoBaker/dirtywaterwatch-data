@@ -1,11 +1,11 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "us-epa-icis-farm-history"
-name: "EPA ICIS-NPDES inspection and enforcement records at farm permits"
+name: "EPA ICIS-NPDES inspection and enforcement records at animal feeding operation permits"
 url: "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip"
 homepage: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary"
 kind: "csv"
 level: "federal"
-description: "The U.S. Environmental Protection Agency's national file of Clean Water Act permits holds the inspections, informal and formal enforcement actions, violations and missed report and order schedule items that state agencies and EPA enter at each permit. The records kept are those at the permits of animal feeding operations, from 2000 on as the file holds them; EPA's case file adds the status, outcome and penalty of the EPA cases its orders name. A discharge finding is a farm waste release record, not one of these."
+description: "The U.S. Environmental Protection Agency's national file of Clean Water Act permits holds the inspections, informal and formal enforcement actions, violations, and report and order schedule items EPA's file marks late or unachieved, that state agencies and EPA enter at each permit. The records kept are those at the permits of animal feeding operations, from 2000 on as the file holds them; EPA's case file adds the status, outcome and penalty of the EPA cases its orders name. A discharge finding is a farm waste record, not one of these."
 # Read by pipeline/operations/us_epa_icis_farm_history.py in the weekly operations run (operations/base.py
 #   RECORD_READERS), exported by pipeline/export/operation_records.py to out/operation-records/<st>.json, each record
 #   with the one listing that carries its permit number. Two archives, read by HTTP range requests with
@@ -21,7 +21,9 @@ description: "The U.S. Environmental Protection Agency's national file of Clean 
 # The permits: the farm permit set's classes npdes, state and unpermitted (11,462 permits on the archive of Dec. 20,
 #   2026, of 12,994 decided). One record per act: an inspection or an enforcement action by permit and ACTIVITY_ID
 #   (rows that differ only in their type joined: 91 inspections, 2 informal and 1 formal action), a violation or a
-#   schedule item by NPDES_VIOLATION_ID; rows that repeat another in every column read once (3,463 in the informal member). The 539
+#   schedule item's violation by NPDES_VIOLATION_ID, with its schedule event's id (EPA's file enters one schedule event
+#   under a violation per status code as its status changes; the export counts the event once and marks the record
+#   entered last); rows that repeat another in every column read once (3,463 in the informal member). The 539
 #   discharge findings at these permits are farm waste records (us-epa-icis-farm-sev), never records here.
 # Measured 2026-12-25 on the archives above (the reader's own read): 45,854 records: inspections 27,179, informal
 #   actions 3,796, formal actions 1,859, violations 5,999, permit schedule items 6,096, order schedule items 925; 431
