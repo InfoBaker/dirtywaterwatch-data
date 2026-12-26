@@ -1905,6 +1905,51 @@ def record_counties(state: str, w: dict) -> frozenset:
     return _RECORD_COUNTIES[key]
 
 
+# A farm record's name match (Resolver.farm_name_place): a farm record that names its water and gives no point is placed
+# on a water of that name only inside the county the record gives (its raw.county, matched in the state's Census
+# county outlines under data/reference, <st>-counties.json, where the repository holds them), or, with no county to
+# read, only where the water lies in one county or the record's town is among the water's towns (Resolver.place_ties).
+# A record with a point keeps the guard's distance; a county state's record whose county is known keeps county_slugs;
+# a water the record's reader matched itself (water_slugs, Hawaii's island-scoped names) is the reader's placement.
+# Never a bare statewide match on a common name (Kalamazoo County's "Portage River" is not the Portage River of the
+# Upper Peninsula). Farm records only: every other record's name matching is unchanged.
+FARM_NAME_OTHER_COUNTY = "our record of {names} lies outside {county}, the county the report gives"
+FARM_NAME_UNTIED = "the report gives no point or town to place it on our record of {names}"
+FARM_NAME_OTHER_TOWNS = "the report gives a town and no point, and our record of {names} lists other towns"
+# a water record only partly on our map (South Fork Bad River's record starts 9.5 km outside Gratiot County, where the
+# river rises): the county test reaches this far past the record's box
+FARM_COUNTY_PAD_M = 10_000
+_FARM_COUNTIES: dict[str, list | None] = {}
+_FILE_RECORD_COUNTIES: dict[tuple, tuple] = {}
+
+
+def farm_county_outlines(state: str | None) -> list | None:
+    """[(geoid, name, geometry or None)] of the state's Census county outlines (data/reference/<st>-counties.json,
+    county_outlines), or None when the repository holds none for the state."""
+    st = str(state or "").upper()
+    if len(st) != 2:
+        return None
+    if st not in _FARM_COUNTIES:
+        p = DATA_DIR / "reference" / f"{st.lower()}-counties.json"
+        _FARM_COUNTIES[st] = county_outlines(p) if p.is_file() else None
+    return _FARM_COUNTIES[st]
+
+
+def file_record_counties(state: str, counties: list | None, w: dict, pad_m: float) -> tuple:
+    """The geoids of the counties of `counties` that a water record's box, padded by pad_m, reaches (() without a box
+    or outlines). With pad_m NAME_MATCH_M, record_counties' test; with 0, the counties the box lies in."""
+    b = w.get("bbox")
+    if not counties or not (isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(x, (int, float)) for x in b)):
+        return ()
+    key = (state, tuple(b), pad_m)
+    if key not in _FILE_RECORD_COUNTIES:
+        from shapely.geometry import box
+        pad = pad_m / 111_000
+        bx = box(b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad)
+        _FILE_RECORD_COUNTIES[key] = tuple(g for g, _, geom in counties if geom is not None and geom.intersects(bx))
+    return _FILE_RECORD_COUNTIES[key]
+
+
 def report_county(state: str, ev: dict) -> tuple[tuple | None, bool]:
     """((geoid or frozenset of geoids, name), from_field) of the report's county in a COUNTY_STATES state: its point's
     county, else (COUNTY_FIELD_STATES) the county its raw.county names, or the several its raw.counties names
@@ -3615,6 +3660,8 @@ class Resolver:
             said = (f"the notice's description says \"{words}\"; " + basis.split("; ", 1)[1]
                     if words and "; " in basis else basis)
             out["note"] = "; ".join(x for x in (said, out.get("note")) if x)
+        if ev.get("event_type") in FARM_TYPES:
+            out = self.farm_name_place(ev, out)
         if farm_water(ev) == "no":
             # a farm release whose answer is no is final: no enrichment above puts it back on a water
             for k in ("also_named_waters", "extent_parts", "outfalls"):
@@ -3622,6 +3669,49 @@ class Resolver:
             out.pop("unplaced_reason", None)
             out.update(water_slugs=[], water_match="none", no_receiving_water=out.get("no_receiving_water")
                        or no_water_flag(ev))
+        return out
+
+    def farm_name_place(self, ev: dict, out: dict) -> dict:
+        """A farm record placed by the name it gives and no point (FARM_NAME_RULE): each named water kept only inside the
+        record's county, else only where the water lies in one county or the record's town is among its towns. A
+        record with a point keeps the guard's distance (near its point); a county state's record whose county is known
+        keeps county_slugs' answer; a water the record's reader gives (water_slugs: Hawaii's island-scoped names) is
+        its reader's placement; every other record is returned as it came."""
+        if out.get("water_match") != "name" or not out.get("water_slugs") or ev.get("water_slugs") \
+                or (ev.get("lat") is not None and ev.get("lon") is not None):
+            return out
+        state = event_state(ev)
+        if state in COUNTY_STATES and report_county(state, ev)[0] is not None:
+            return out                      # county_slugs has read the county already (by_name)
+        cs = farm_county_outlines(state)
+        here = None
+        if state not in COUNTY_STATES and cs:
+            name = (ev.get("raw") or {}).get("county")
+            here = county_named_in(cs, name) if isinstance(name, str) and name.strip() else None
+        keep, off = [], []
+        for slug in out["water_slugs"]:
+            w = self.waters.get(slug) or {}
+            if here is not None:
+                ok = here[0] in file_record_counties(state, cs, w, FARM_COUNTY_PAD_M)
+            else:
+                ok = (bool(cs) and len(file_record_counties(state, cs, w, 0.0)) == 1) or self.place_ties(slug, ev, state)
+            (keep if ok else off).append(slug)
+        if not off:
+            return out
+        names = " and ".join(dict.fromkeys(str(self.waters[x].get("name") or x) for x in off))
+        if here is not None:
+            why = FARM_NAME_OTHER_COUNTY.format(names=names, county=here[1])
+        elif self.event_towns(ev):
+            why = FARM_NAME_OTHER_TOWNS.format(names=names)
+        else:
+            why = FARM_NAME_UNTIED.format(names=names)
+        out = {**out, "water_slugs": keep, "farm_name_off": off}
+        if keep:
+            out["note"] = "; ".join(x for x in (out.get("note"), f"not placed on {', '.join(off)}: {why}") if x)
+            return out
+        out.update(water_match="none", unplaced_reason=why,
+                   farm_name_aside="name_other_county" if here is not None else "name_untied")
+        out["note"] = "; ".join(x for x in (out.get("note"), why) if x)
         return out
 
     @staticmethod
@@ -5247,6 +5337,12 @@ RECOVERED_KEYS = ("volume_recovered_gal", "ESTGALRECOVER", "volume_recovered")
 # matched to a report's point); beyond it the point is not on the stream the model found, and nothing is drawn
 POINT_TRACE_FAR_M = NAME_MATCH_M
 POINT_TRACE_NOT_REACHED = "its stretch runs along a water the report says was not reached"
+# the point-trace rule's other reasons to set a report aside (placements[].point_trace_aside), by constant
+POINT_TRACE_NO_PATH = "the trace found no river path (tidal water or a lake at the start)"
+POINT_TRACE_START_FAR = f"its stretch starts over {POINT_TRACE_FAR_M:,} m from its location"
+POINT_TRACE_UNUSABLE = "its location cannot be used ({bad})"
+POINT_TRACE_SEWAGE_DENIED = "the source says no water was reached, or the spill was contained or recovered"
+POINT_TRACE_NEAR_OFF = f"no stated basis, and its location is over {POINT_TRACE_NEAR_M} m from a mapped stream"
 # the words that say all of a spill was recovered, or that it was cleaned up before reaching water (a written
 # recovery; "partially recovered", "some was recovered", "not all recovered" are not); the rest of a written denial
 # ("did not reach", "completely contained", "no discharge to waters") is STATED_NO_WATER's (stated_no_water)
@@ -5508,6 +5604,220 @@ def point_trace_summary(counts: dict) -> str:
             f"{dict(sorted((c.get('aside') or {}).items()))}"
             + (f", withheld at any age for want of a state outline {dict(sorted(c['outline_missing'].items()))}"
                if c.get("outline_missing") else ""))
+
+
+# Water ties for older farm records (data/rules.json farm.placement). A farm agency record whose answer is that the
+# waste reached water ("yes"), that gives its own point and is placed on no water, and that the point-trace rule above
+# never judged (it was not traced while it was recent, POINT_TRACE_DAYS, and no trace of its point is cached), takes
+# the waters of the stretch traced from its point as water ties, whatever its age: it is listed on each of those
+# waters' pages with the note a stretch traced from a report's point carries (point_trace_note, unchanged). A tie is a
+# listing: it adds no interval, no colour, no reach and no drawn stretch, so colours, the 30-day farm caution and the
+# stretches on the map stay as they are. The tie's trace is judged by the point-trace rule's own tests (a point that
+# is not a place in its state, a recovery of the whole release, no river path, a start over POINT_TRACE_FAR_M from the
+# point) and is kept apart from the drawn traces (build/reaches.py TIE_DIR, keyed by the point: tie_key, one trace for
+# the records at one point), so the map's paths and the reach index never read it. A point with no trace yet is put in
+# status.json needs_tie, which build/reaches.py traces under the run's own budget. Complaints and records whose answer
+# is "no" or "not stated" get no tie. Counted in status.json counts.farm_ties and, per state and source,
+# counts.farm_water (the source tally's lines on farm records that say the waste reached water).
+FARM_TIE_SOURCE = "farm-tie"
+FARM_TIE_DENIED = FARM_TRACE_DENIED
+# why a farm agency record that says the waste reached water lists on no water's page, by code (counts.farm_water;
+# scripts/gen_source_tally.py prints these words)
+FARM_UNTIED_WORDS = {
+    "no_place": "gives no location and names no water",
+    "name_unmapped": "names a water with no record on our map",
+    "name_other_county": "names a water whose record on our map lies in another county",
+    "name_shared": "names a water that several records on our map share",
+    "location_unusable": "its location lies outside its state or cannot be checked against the state's outline",
+    "location_off_county": "its location lies outside the county it gives",
+    "recovered": "its recovered volume covers the whole release",
+    "name_untied": "names a water that its county or town does not tie to our record of that name",
+    "no_path": "no mapped stream runs from its location (tidal water or a lake there)",
+    "start_far": f"the stream traced from its location starts over {POINT_TRACE_FAR_M:,} m from it",
+    "along_no_water": "the stream from its location runs along no water on our map",
+    "near_off": f"its location is over {POINT_TRACE_NEAR_M} m from a mapped stream",
+    "names_unreached": "its stretch runs along a water the report says was not reached",
+    "waiting": "waiting for the route from its location to be traced",
+    "coarse": "the record dates the release to the month or year only",
+    "other": "set aside for another reason",
+}
+# the point-trace rule's reasons (placements[].point_trace_aside) by the tally's codes (farm_untied)
+ASIDE_CODES = {FARM_TRACE_DENIED: "recovered", POINT_TRACE_SEWAGE_DENIED: "recovered", POINT_TRACE_NO_PATH: "no_path",
+               POINT_TRACE_START_FAR: "start_far", POINT_TRACE_NEAR_OFF: "near_off",
+               POINT_TRACE_NOT_REACHED: "names_unreached"}
+# A tie lists a record on a water, so a water the trace only touches is not one: a nameless NHDPlus flowline at a
+# confluence lies within REACH_WATER_M of the tributary that joins there, and reach_waters takes any river record that
+# close to an unnamed segment's midpoint (Holsum Dairies' trace down unnamed flowlines to the Manitowoc River touched the
+# South Branch at a 70 m junction flowline). A tie keeps a water that reach_waters gives only when (a) a named segment
+# of the trace carries the water's name, (b) the water's record holds a segment's NHDPlus COMID, (c) at least
+# TIE_ALONG_KM of the trace lies within REACH_WATER_M of the water (by segment: tie_water_basis), or (d) the trace's
+# last segment lies within REACH_WATER_M of it (the stretch ends where it meets that water). The drawn stretches keep
+# reach_waters as it is.
+TIE_ALONG_KM = 1.0
+_TIE_BUFFERS: dict[str, object] = {}
+# the tie's note: the lead and the reason of a stretch traced from a report's point (point_trace_note), then what we do
+# with an older report, with the distance of reach.cap_km
+FARM_TIE_TAIL = ("We list the report on the mapped waters within {miles} ({km:g} km) downstream of its own location "
+                 "(our estimate, not the report's).")
+TIE_MATCH = "trace_listing"         # water_match of a record tied to waters by its point's trace (a listing)
+
+
+def miles_text(km: float) -> str:
+    """'25 miles' for 40 km: whole miles from 10 up, one decimal below (the site's lib/units.ts length rounding)."""
+    mi = float(km) * 0.621371
+    return f"{round(mi):,} miles" if mi >= 10 else f"{round(mi, 1):g} mile{'' if round(mi, 1) == 1 else 's'}"
+
+
+def tie_note(why: str | None, km: float) -> str:
+    """The note of a record listed on the waters downstream of its point: POINT_TRACE_LEAD, the reason, FARM_TIE_TAIL."""
+    return " ".join(x for x in (POINT_TRACE_LEAD, why, FARM_TIE_TAIL.format(miles=miles_text(km), km=float(km))) if x)
+
+
+def tie_water_basis(tie: dict, slug: str, waters: dict) -> str | None:
+    """Why a tie keeps a water reach_waters gave (TIE_ALONG_KM's rule): "name", "comid", "along" or "end"; None for a
+    water the trace only touches."""
+    from shapely.geometry import Point
+    w = waters.get(slug) or {}
+    st = w.get("state")
+    segs = [sg for sg in tie.get("segments") or [] if sg.get("coords")]
+    own = norm_name_in(w.get("name") or "", st)
+    if own and any(sg.get("gnis_name") and norm_name_in(sg["gnis_name"], st) == own for sg in segs):
+        return "name"
+    if any(sg.get("comid") is not None and _comid_in(sg["comid"], w) for sg in segs):
+        return "comid"
+    g = water_geometry(slug, waters)
+    if g is None or not segs:
+        return None
+    from shapely.prepared import prep
+    if slug not in _TIE_BUFFERS:
+        _TIE_BUFFERS[slug] = prep(g.buffer(REACH_WATER_M / 111_320))
+    near = _TIE_BUFFERS[slug]
+    # the trace's length along the water: each segment that has at least half its vertices within REACH_WATER_M of the
+    # water counts that share of its length (a segment that only passes the mouth of a tributary, with a few of its
+    # vertices near it, counts nothing: a 500 m circle at a confluence holds up to a kilometre of any trace through it)
+    km = 0.0
+    for sg in segs:
+        cs = [c[:2] for c in sg["coords"]]
+        share = sum(1 for c in cs if near.contains(Point(c[0], c[1]))) / len(cs)
+        if share >= 0.5:
+            km += max(0.0, float(sg.get("km_end") or 0.0) - float(sg.get("km_start") or 0.0)) * share
+        if km >= TIE_ALONG_KM:
+            return "along"
+    # the trace's last segment, matched as reach_waters matches it (a nameless one by its midpoint alone); a trace cut at
+    # the cap (cut_reason "cap_km") ends where the distance ran out, so a water at that end is only a water whose mouth
+    # the cap fell beside (Moyer Creek at the end of a 40 km Sauquoit Creek trace): no end match there
+    last = segs[-1]
+    mid = last["coords"][len(last["coords"]) // 2]
+    if tie.get("cut_reason") != "cap_km" and not last.get("gnis_name") \
+            and g.distance(Point(mid[0], mid[1])) * 111_320 <= REACH_WATER_M:
+        return "end"
+    return None
+
+
+FARM_COUNTY_POINT_M = 2000      # a farm record's point lies inside the county it gives, or within this of its outline
+
+
+def point_off_own_county(ev: dict) -> bool:
+    """Whether a farm record's point lies more than FARM_COUNTY_POINT_M outside the county its raw.county names, read in
+    the state's Census county outlines (farm_county_outlines): the point and the county disagree, so the point is not
+    traced (Illinois's H-2016-1059 gives Brown County and a point at Lemont, about 300 km away). False without a
+    county, a point, the state's outlines, or exactly one county of that name."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    name = raw.get("county")
+    if not (isinstance(name, str) and name.strip()) or ev.get("lat") is None or ev.get("lon") is None:
+        return False
+    cs = farm_county_outlines(event_state(ev) or ev.get("state"))
+    here = county_named_in(cs, name) if cs else None
+    if here is None or here[2] is None:
+        return False
+    return not near_outline(here[2], ev["lat"], ev["lon"], FARM_COUNTY_POINT_M)
+
+
+def tie_key(lat, lon) -> str:
+    """The key of a farm record's tie trace: its point to six decimals (build/reaches.py TIE_DIR/<key>.json)."""
+    import hashlib
+    return "tie-" + hashlib.sha1(f"{float(lat):.6f},{float(lon):.6f}".encode()).hexdigest()[:12]
+
+
+def farm_tie_wanted(ev: dict) -> bool:
+    """Whether a record may take water ties from its point's trace: a farm agency record (not a complaint) whose
+    answer is "yes", with its own point."""
+    return (ev.get("event_type") in FARM_TYPES and not farm_complaint(ev) and farm_water(ev) == "yes"
+            and ev.get("lat") is not None and ev.get("lon") is not None)
+
+
+def farm_tie(ev: dict, pl: dict, tie: dict | None, waters: dict, outlines: dict, shared=None,
+             km: float = 40.0) -> dict:
+    """A farm record's water ties from the trace of its point (FARM_TIE_SOURCE): {"waters", "note", "basis", "key",
+    "kept", "dropped"} when kept (kept: each water's tie_water_basis; dropped: the waters the trace only touches); {"untied": code} (FARM_UNTIED_WORDS) when set aside; {"queue": key} when its point has no usable trace
+    yet (none, or a failed one, which build/reaches.py retries after 1, 2, 4 ... days; a failure the network answers
+    the same way each time, no catchment or no flowline at the point, is counted as no_path meanwhile). The tests are
+    the point-trace rule's, in its order; a stretch along a water the report says was not reached (trace_along_denied)
+    never applies to a farm record, whose own answer decides. The waters are those a drawn stretch from the point
+    would list the record on (reach_waters with the build's SharedRivers) that the trace runs along
+    (tie_water_basis); km is reach.cap_km, said in the note (tie_note)."""
+    key = tie_key(ev["lat"], ev["lon"])
+    kind, why = point_trace_basis(ev, pl)
+    if kind == "denied":
+        return {"untied": "recovered", "key": key}
+    if point_coord_problem(ev, outlines):
+        return {"untied": "location_unusable", "key": key}
+    if point_off_own_county(ev):
+        return {"untied": "location_off_county", "key": key}
+    if not tie:
+        return {"queue": key, "key": key}
+    if tie.get("cut_reason") == "no_trace" and not tie.get("segments"):
+        err = str(tie.get("error") or "")
+        return {"queue": key, "key": key,
+                **({"untied": "no_path"} if err.startswith(("no NHDPlus catchment", "no flowlines")) else {})}
+    if not tie.get("segments"):
+        return {"untied": "no_path", "key": key}
+    off = point_offset_m(ev, tie)
+    if off is None or off > POINT_TRACE_FAR_M:
+        return {"untied": "start_far", "key": key}
+    along = list(dict.fromkeys(reach_waters(tie, waters, shared)))
+    kept = {s: b for s, b in ((s, tie_water_basis(tie, s, waters)) for s in along) if b}
+    dropped = [s for s in along if s not in kept]
+    if not kept:
+        return {"untied": "along_no_water", "key": key, "dropped": dropped}
+    return {"waters": list(kept), "note": tie_note(why, km), "basis": kind, "key": key, "kept": kept,
+            "dropped": dropped}
+
+
+def farm_untied(ev: dict, placement: dict, queued: set) -> str | None:
+    """Why a farm agency record whose answer is "yes" lists on no water (FARM_UNTIED_WORDS), or None when it is
+    placed on a water or drawn on a stretch. queued: the ids waiting for a trace (needs_reach, needs_tie)."""
+    if placement.get("water_slugs") or placement.get("reach"):
+        return None
+    if placement.get("farm_tie_untied"):
+        return placement["farm_tie_untied"]
+    if ev["event_id"] in queued:
+        return "waiting"
+    aside = str(placement.get("point_trace_aside") or "")
+    if aside:
+        if aside in ASIDE_CODES:
+            return ASIDE_CODES[aside]
+        head, _, _ = POINT_TRACE_UNUSABLE.partition("{")
+        return "location_unusable" if aside.startswith(head) and aside.endswith(")") else "other"
+    if ev.get("lat") is not None and ev.get("lon") is not None:
+        return "coarse" if ev.get("time_precision") in COARSE_PRECISION else "waiting"
+    if placement.get("farm_name_aside") in FARM_UNTIED_WORDS:
+        return placement["farm_name_aside"]
+    if not str(ev.get("waterbody_text") or "").strip() or placement.get("unplaced_reason") == FARM_NO_WATER_NAMED:
+        return "no_place"
+    if placement.get("unplaced_reason") == "ambiguous name":
+        return "name_shared"
+    if "do not reach" in str(placement.get("note") or ""):
+        return "name_other_county"
+    return "name_unmapped"
+
+
+def farm_ties_summary(counts: dict) -> str:
+    """The status step's one line on farm records' water ties from their points' traces (counts.farm_ties)."""
+    c = counts or {}
+    return (f"status: farm records tied to waters by their point's trace: {sum((c.get('tied') or {}).values())} "
+            f"{dict(sorted((c.get('tied') or {}).items()))}; waiting for a trace "
+            f"{sum((c.get('queued') or {}).values())}; set aside {dict(sorted((c.get('untied') or {}).items()))}")
 
 
 def outlet_basis_summary(placements: dict) -> str:
@@ -6343,6 +6653,13 @@ def placement_stamp(waters, outfalls, discharger_towns, discharger_waters, rules
     for state, filename in COUNTY_STATES.items():
         doc = read_json(DATA_DIR / "reference" / filename) or {}
         counties[state] = [{k: c.get(k) for k in ("geoid", "county", "geometry")} for c in doc.get("counties") or []]
+    # the county outlines a farm record's name match reads in the other states (farm_county_outlines)
+    for path in sorted((DATA_DIR / "reference").glob("??-counties.json")):
+        state = path.name[:2].upper()
+        if state not in COUNTY_STATES:
+            doc = read_json(path) or {}
+            counties[f"farm:{state}"] = [{k: c.get(k) for k in ("geoid", "county", "geometry")}
+                                         for c in doc.get("counties") or []]
     inputs = {"waters": water_inputs, "outlines": outlines, "outfalls": by_permit,
               "operator_towns": towns, "operator_waters": operator_waters,
               "placement_rules": bool((rules.get("placement") or {}).get("no_outfall_all_waters")),
@@ -6372,7 +6689,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
           registry: dict | None = None, include_restricted: bool = False, rules: dict | None = None,
           reaches: dict | None = None, flows: tuple | None = None, discharger_towns: dict | None = None,
           rain: dict | None = None, discharger_waters: dict | None = None, discharger_aliases_map: dict | None = None,
-          placement_cache: Path | None | bool = True, live_only: bool = False, state_outlines: dict | None = None):
+          placement_cache: Path | None | bool = True, live_only: bool = False, state_outlines: dict | None = None,
+          ties: dict | None = None):
     """rain: {"rainfall", "history", "thresholds"} (build/rain_likely.py); read from data/build/ when
     None and rules.rain_likely.enabled is true. Placement reads every outfall registry file
     (load_registry_outfalls) when outfalls is None, else the outfalls given.
@@ -6384,7 +6702,8 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     file; None or False: no cache. The same file also holds the resolver's pure text matches, shared by
     reports of any age; changing a report's point or other placement inputs still runs its guards afresh.
     state_outlines: {state: shapely geometry} that a report's own point is checked against before it is traced
-    (point_coord_problem); read once, when first needed, from provisional_outfalls.state_outlines when None."""
+    (point_coord_problem); read once, when first needed, from provisional_outfalls.state_outlines when None.
+    ties: the farm records' tie traces by key (build/reaches.py load_ties; FARM_TIE_SOURCE), read when None."""
     now = now or datetime.now(UTC)
     loaded = waters is None
     waters = load_waters() if loaded else waters
@@ -6395,12 +6714,15 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     files, events, problems = load_events(events_dir, include_fixtures, include_restricted,
                                           live=rules_live_states(rules if rules is not None else load_rules()) if live_only else None)
     policy = ACTIVE.get()
+    if ties is None:
+        from build import reaches as reaches_mod
+        ties = reaches_mod.load_ties()
     inputs = [files, events, waters, placement_outfalls, outfalls, registry,
-              discharger_towns, discharger_waters, discharger_aliases_map, reaches, rain]
+              discharger_towns, discharger_waters, discharger_aliases_map, reaches, rain, ties]
     for value in inputs:
         policy.register(value)
     (files, events, waters, placement_outfalls, outfalls, registry,
-     discharger_towns, discharger_waters, discharger_aliases_map, reaches, rain) = [filtered(v) for v in inputs]
+     discharger_towns, discharger_waters, discharger_aliases_map, reaches, rain, ties) = [filtered(v) for v in inputs]
     if live_only and NOT_LIVE:
         by_state = defaultdict(int)
         for _, st in NOT_LIVE:
@@ -6444,6 +6766,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         from build import reaches as reaches_mod
         flows = (read_json(reaches_mod.GAUGES_BY_RIVER) or {}, read_json(reaches_mod.GAUGES_LATEST) or {})
     reach_index = index_reaches(reaches)
+    tie_index = {r.get("key") or k: r for k, r in (ties or {}).items() if isinstance(r, dict)}    # farm_tie, by point
     outlet_index = permit_outlet_index(reaches, placement_outfalls)     # a report naming no outlet (PERMIT_OUTLET_TYPES)
     outlet_memo: dict = {}                                              # one selection per permit, preference, river
     permit_ids = permit_registry_ids(placement_outfalls)                # the outlets each permit's registry knows
@@ -6512,6 +6835,11 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     needs_reach = []        # recent river discharges with a point but no traced reach: build.reaches traces them
     # recent reports with a point and no water (POINT_TRACE_BASES): traced, waiting for a trace, left aside and why
     point_counts = {"traced": Counter(), "queued": Counter(), "aside": Counter()}
+    # older farm records whose point's trace gives their water ties (farm_tie): tied, waiting, set aside (by source)
+    tie_counts = {"tied": Counter(), "queued": Counter(), "untied": Counter()}
+    needs_tie: dict[str, dict] = {}             # tie key -> the point to trace and the records waiting for it
+    tie_used: set[str] = set()                  # the tie keys asked for this run (build/reaches.py prune_ties)
+    tie_km = float(((rules.get("reach") or {}).get("cap_km")) or 40)     # the tie note's distance (reach.cap_km)
     outline_missing = Counter()     # state -> reports whose point could not be checked: no outline was read (any age)
     aside_events = defaultdict(lambda: defaultdict(int))
     duplicates = find_duplicates(events)
@@ -6668,24 +6996,23 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                     if bad and event_state(ev) and event_state(ev) not in state_outlines:
                         outline_missing[event_state(ev)] += 1      # counted at any age: a cached trace is withheld
                 if kind == "denied":
-                    aside = (FARM_TRACE_DENIED if ev.get("event_type") in FARM_TYPES else
-                             "the source says no water was reached, or the spill was contained or recovered")
+                    aside = FARM_TRACE_DENIED if ev.get("event_type") in FARM_TYPES else POINT_TRACE_SEWAGE_DENIED
                 elif bad:
-                    aside = f"its location cannot be used ({bad})"
+                    aside = POINT_TRACE_UNUSABLE.format(bad=bad)
                 elif not own:
                     needs_reach.append({"event_id": eid, "lat": ev["lat"], "lon": ev["lon"], "water_slug": None,
                                         "permit": ev.get("npdes_permit"), "basis": kind})
                     if recent:
                         point_counts["queued"][kind] += 1
                 elif not any(r.get("segments") for r, _ in own):
-                    aside = "the trace found no river path (tidal water or a lake at the start)"
+                    aside = POINT_TRACE_NO_PATH
                 else:
                     own = [x for x in own if x[0].get("segments")]
                     off = point_offset_m(ev, own[0][0]) if has_point else None
                     if kind == POINT_TRACE_NEAR and (off is None or off > POINT_TRACE_NEAR_M):
-                        aside = f"no stated basis, and its location is over {POINT_TRACE_NEAR_M} m from a mapped stream"
+                        aside = POINT_TRACE_NEAR_OFF
                     elif from_point and (off is None or off > POINT_TRACE_FAR_M):
-                        aside = f"its stretch starts over {POINT_TRACE_FAR_M:,} m from its location"
+                        aside = POINT_TRACE_START_FAR
                     elif trace_along_denied(ev, own, waters, resolver):
                         # a water the report says was not reached ("Did not impact Test River; sewage entered Bear
                         # Creek"), a record or a name: a stretch along it is never drawn for it
@@ -6709,6 +7036,34 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                         found = []          # nor listed with that water by a named outlet's stretch
                     if recent:
                         point_counts["aside"][aside] += 1
+            elif has_point and farm_tie_wanted(ev):
+                # an older farm record that says the waste reached water and was never traced while recent: its
+                # water ties from the trace of its point (farm_tie), a listing on each water, never a stretch or colour
+                if state_outlines is None:
+                    from build import provisional_outfalls as PO
+                    state_outlines = PO.state_outlines()
+                k = tie_key(ev["lat"], ev["lon"])
+                tie_used.add(k)
+                t = farm_tie(ev, pl, tie_index.get(k), waters, state_outlines, shared, km=tie_km)
+                sid = ev.get("source_id")
+                if t.get("waters"):
+                    placements[eid].update(water_slugs=t["waters"], water_match=TIE_MATCH,
+                                           farm_tie={"key": t["key"], "basis": t["basis"]})
+                    placements[eid].pop("unplaced_reason", None)
+                    placements[eid]["note"] = "; ".join(x for x in (placements[eid].get("note"), t["note"]) if x)
+                    for slug in t["waters"]:
+                        if eid not in per_water_events[slug]:
+                            per_water_events[slug].append(eid)
+                    tie_counts["tied"][sid] += 1
+                else:
+                    if t.get("queue"):
+                        q = needs_tie.setdefault(t["queue"], {"key": t["queue"], "lat": ev["lat"], "lon": ev["lon"],
+                                                             "event_ids": []})
+                        q["event_ids"].append(eid)
+                        tie_counts["queued"][sid] += 1
+                    if t.get("untied"):
+                        placements[eid]["farm_tie_untied"] = t["untied"]
+                        tie_counts["untied"][t["untied"]] += 1
         # a modeled stretch along a water the report says was not reached is never drawn for it, whatever water it is
         # also placed on ("Did not impact Test River; sewage entered Other Brook": Other Brook keeps its colour as a
         # water with no stretch); its point's stretch is withheld from the rain caution too (point_trace_withheld)
@@ -6953,8 +7308,12 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     for ev in events:
         recs_by_source[ev.get("source_id")].append(ev)
     covered = defaultdict(set)
+    tie_listed = set()          # waters a record is listed on by its point's trace alone (farm_tie): never covered_by
     for slug, ids in per_water_events.items():
         for i in ids:
+            if placements[i].get("farm_tie"):
+                tie_listed.add(slug)
+                continue
             covered[slug].add(by_id[i]["source_id"])
     regs = {sid: merged_registry(sid, f.get("meta") or {}, registry) for sid, f in files.items()}
     no_row = registry_ids_without_rows(files, registry)
@@ -7062,7 +7421,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     out_waters, strips, hist_ivs = {}, {}, {}
     counts = defaultdict(lambda: defaultdict(int))
     cat_counts = defaultdict(lambda: defaultdict(int))      # category -> status -> waters
-    for slug in sorted(covered):
+    for slug in sorted(set(covered) | tie_listed):     # a water with a tie listing alone is listed too (grey)
         w = waters[slug]
         ivs = intervals.get(slug, [])
         color, active = status_at(ivs, now)
@@ -7185,7 +7544,9 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             **({"rain": rain_mod.water_context(rain_block, slug)} if rain_block.get("waters", {}).get(slug) else {}),
             **water_rules(reasons, w, slug, rules),
             "stale": bool(stale), "stale_sources": stale,
-            "fixture_only": all(health.get(s, {}).get("fixture") for s in covered[slug]),
+            # a water listed by a tie alone has no source of its own: never "fixture only"
+            "fixture_only": (bool(covered[slug]) or slug not in tie_listed)
+            and all(health.get(s, {}).get("fixture") for s in covered[slug]),
         }
         counts[w.get("state")][color] += 1
         for c, col in by_cat.items():
@@ -7314,6 +7675,28 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         problems.append("point_trace: no state outline to check report points against for "
                         + ", ".join(f"{st} ({n} report(s))" for st, n in sorted(outline_missing.items()))
                         + "; their traces from their own points are withheld at any age")
+    # farm agency records whose answer is that the waste reached water, per state and source: on a water (placed, or
+    # tied by their point's trace), drawn on a stretch along no water record, or on no water by reason
+    # (FARM_UNTIED_WORDS); live records only, as the export lists them (scripts/gen_source_tally.py prints these)
+    waiting = {n["event_id"] for n in needs_reach} | {i for q in needs_tie.values() for i in q["event_ids"]}
+    farm_water_counts: dict = {}
+    for ev in events:
+        eid = ev["event_id"]
+        if (ev.get("event_type") not in FARM_TYPES or farm_complaint(ev) or farm_water(ev) != "yes"
+                or eid in superseded or (eid in duplicates and eid not in water_contributions)):
+            continue
+        p = placements[eid]
+        c = farm_water_counts.setdefault(event_state(ev) or "", {}).setdefault(
+            ev.get("source_id"), {"records": 0, "on_water": 0, "tied_by_trace": 0, "stretch_only": 0, "untied": {}})
+        c["records"] += 1
+        why = farm_untied(ev, p, waiting)
+        if p.get("water_slugs"):
+            c["on_water"] += 1
+            c["tied_by_trace"] += bool(p.get("farm_tie"))
+        elif p.get("reach"):
+            c["stretch_only"] += 1
+        elif why:
+            c["untied"][why] = c["untied"].get(why, 0) + 1
     # reports that name no receiving water (no_receiving_water: decision 3 and its like) colour nothing and
     # are counted apart from the unplaced ones (a water named but not placed)
     no_water = sorted(i for i, p in placements.items() if not p["water_slugs"] and p.get("no_receiving_water"))
@@ -7367,7 +7750,13 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
                    # farm waste complaints: listed, not coloured (data/rules.json farm.complaints)
                    "unconfirmed_complaint": sum(1 for p in placements.values() if p.get("unconfirmed_complaint")),
                    # recent reports with a point and no water (POINT_TRACE_BASES): the gap stays measurable
-                   "point_trace": {k: dict(sorted(c.items())) for k, c in point_counts.items()}},
+                   "point_trace": {k: dict(sorted(c.items())) for k, c in point_counts.items()},
+                   # older farm records tied to waters by their point's trace (farm_tie): tied and waiting by source,
+                   # set aside by reason
+                   "farm_ties": {k: dict(sorted(c.items())) for k, c in tie_counts.items()},
+                   "farm_water": {"reasons": FARM_UNTIED_WORDS,
+                                  "states": {st: {sid: farm_water_counts[st][sid] for sid in sorted(farm_water_counts[st])}
+                                             for st in sorted(farm_water_counts)}}},
         "beach_reason": {**beach_reason, "listed_without_colour": dict(sorted(Counter(
             by_id[i]["source_id"] for i, p in placements.items() if p.get("no_stated_reason")).items()))},
         "waters": out_waters,
@@ -7382,6 +7771,11 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
         "reach_events_active": active_reach_events,
         "rain_likely": rain_block,
         "needs_reach": needs_reach,
+        # older farm records' points with no tie trace yet, one entry per point (build/reaches.py tie_points)
+        "needs_tie": [needs_tie[k] for k in sorted(needs_tie)],
+        # the tie traces this run asked for, traced or not: a tie trace unused for TIE_UNUSED_DAYS is removed
+        # (build/reaches.py prune_ties)
+        "tie_keys_used": sorted(tie_used),
         "dropped_fixtures": dropped,
         # ids a feed names (meta, its row, the alias table) that no registry row has (registry_ids_without_rows)
         "registry_ids_without_row": no_row,
@@ -7430,6 +7824,7 @@ def main() -> None:
           f"water); fixtures {'in' if status['fixtures_included'] else 'out'}")
     print(outlet_basis_summary(status.get("placements")))
     print(point_trace_summary(status["counts"].get("point_trace")))
+    print(farm_ties_summary(status["counts"].get("farm_ties")))
     cov = status.get("outlines") or {}
     print("status: water records with an outline here, by state: "
           + ", ".join(f"{st} {c['with_outline']}/{c['records']}" for st, c in cov.items()))

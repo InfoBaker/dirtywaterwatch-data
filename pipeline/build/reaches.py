@@ -61,14 +61,22 @@ Budget (the hourly refresh runs this with no arguments): NLDI answers 3600 reque
 within them, 1000 navigation requests an hour (X-RateLimit headers, 2026-11-03), one request a
 second here. A run traces in this order: recent discharges with a point but no reach, traces the
 tidal-river rule wants again (owner, 2026-11-16: ahead of the first traces), outfalls never traced,
-failed traces due again, outfalls traced more than 30 days ago (in each group CSO, then plant; the
-last two oldest first within those); it stops at --requests NLDI navigation requests (default 250),
+failed traces due again, outfalls traced more than 30 days ago (in each group CSO, then plant; the last two oldest
+first within those), then older farm records' points with no tie trace yet (tie_points); it stops at --requests NLDI navigation requests (default 250),
 --seconds (default 400), or after 8 traces in a row fail on a service error, and leaves the rest for
 the next run; when NLDI's
 allowance left this hour (shared with anything else on this machine) falls under 100 it goes on with
 the NHDPlus walk. A rate-limited request is never cached as a failure. Only one run traces at a time
 (data/build/reaches.lock); another run refreshes flows only.
 Per outfall state and the last runs' request counts: data/build/reach-outfalls.json.
+
+Tie traces (build/status.py farm_tie): an older farm record that says the waste reached water, gives a point and is
+placed on no water takes the waters of the stretch traced from its point as water ties, a listing with no colour and no
+drawn stretch. Its point (status.json needs_tie) is traced as an event point is, one trace per point (key tie-<sha1 of
+the point to six decimals>), into data/build/reaches/ties/ (TIE_DIR), which load_reaches, the export's paths and the
+rain caution never read. A tie trace is kept while the status build asks for it (NHDPlus V2.1 does not change); one
+no record has asked for in TIE_UNUSED_DAYS is removed (prune_ties); a failed one is retried after 1, 2, 4 ... days, at
+most 30.
 
 Advisory stretches (reach kind "advisory_stretch", ADVISORY_KIND): an authority's advisory for a named stretch of
 a river, an event record whose `stretch` gives both ends a public point (docs/plan.md §3; MDEQ's standing Pearl River
@@ -117,6 +125,10 @@ EPA_ATTRS = "https://watersgeo.epa.gov/arcgis/rest/services/NHDPlus/NHDPlus/MapS
 OGC_LATEST = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items"
 REACH_DIR = BUILD_DIR / "reaches"
 RETIRED_DIR = REACH_DIR / "retired"           # not *.json in REACH_DIR: load_reaches and the export skip it
+# the farm records' tie traces (build/status.py farm_tie): traced as event points are, kept apart so the map's paths,
+# the reach index and the rain caution never read them (load_reaches globs REACH_DIR's own *.json only)
+TIE_DIR = REACH_DIR / "ties"
+TIE_SOURCE = "farm-tie"                       # build/status.py FARM_TIE_SOURCE
 REACH_INDEX = BUILD_DIR / "reach-outfalls.json"
 LOCK_FILE = BUILD_DIR / "reaches.lock"
 GAUGES_BY_RIVER = BUILD_DIR / "gauges-by-river.json"
@@ -1192,6 +1204,84 @@ def event_points() -> list[dict]:
     return out
 
 
+@publication_inputs
+def tie_points() -> list[dict]:
+    """The points of older farm records that say the waste reached water and have no tie trace yet (status.json
+    needs_tie, one entry per point; build/status.py farm_tie): traced from the point as an event point is, written to
+    TIE_DIR/<key>.json. A trace is kept with no expiry (the status build lists a point only while it has no usable
+    trace); a failed one is retried after 1, 2, 4 ... days, at most CACHE_DAYS, as any failure."""
+    st = read_json(BUILD_DIR / "status.json") or {}
+    out = []
+    for n in st.get("needs_tie") or []:
+        if not isinstance(n, dict) or not str(n.get("key") or "").startswith("tie-") or n.get("lat") is None \
+                or n.get("lon") is None:
+            continue
+        out.append({"key": n["key"], "permit": None, "outfall": None, "water_slug": None, "lat": n["lat"],
+                    "lon": n["lon"], "name": None, "sources": [TIE_SOURCE], "event_ids": list(n.get("event_ids") or [])})
+    return out
+
+
+TIE_UNUSED_DAYS = 90
+TIE_USE_FILE = "reach-ties-used.json"       # under BUILD_DIR: tie key -> the last time the status build asked for it
+
+
+def prune_ties(now: datetime | None = None) -> list[str]:
+    """Remove the tie traces (TIE_DIR) that no record has asked for in TIE_UNUSED_DAYS: the status build lists the keys
+    it asked for (status.json tie_keys_used, and needs_tie), and BUILD_DIR/TIE_USE_FILE keeps the last time each was
+    asked for (a trace never seen asked for counts from when it was traced). A status.json without the list (written
+    before it) judges nothing. Returns the keys removed."""
+    now = now or datetime.now(UTC)
+    st = read_json(BUILD_DIR / "status.json") or {}
+    used = st.get("tie_keys_used")
+    if not isinstance(used, list) or not TIE_DIR.exists():
+        return []
+    used = {k for k in used if isinstance(k, str)} | {n.get("key") for n in st.get("needs_tie") or []
+                                                         if isinstance(n, dict) and isinstance(n.get("key"), str)}
+    path = BUILD_DIR / TIE_USE_FILE
+    seen = read_json(path) or {}
+    seen = {k: v for k, v in seen.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(seen, dict) else {}
+    stamp = now.isoformat().replace("+00:00", "Z")
+    for k in used:
+        seen[k] = stamp
+    removed = []
+    for p in sorted(TIE_DIR.glob("*.json")):
+        k = p.stem
+        if k in used:
+            continue
+        last = _t(seen.get(k)) or _t((read_json(p) or {}).get("fetched_at"))
+        if last is not None and now - last >= timedelta(days=TIE_UNUSED_DAYS):
+            p.unlink()
+            seen.pop(k, None)
+            removed.append(k)
+    seen = {k: v for k, v in seen.items() if (TIE_DIR / f"{k}.json").exists() or k in used}
+    write_json(path, dict(sorted(seen.items())))
+    return removed
+
+
+def load_ties() -> dict[str, dict]:
+    """The farm records' tie traces by key (TIE_DIR/*.json), each as its rule-off trace when reach.tidal_river is off,
+    as load_reaches reads a trace."""
+    out = {}
+    if not TIE_DIR.exists():
+        return out
+    rules = load_rules()
+    on = tidal_river_on(rules)
+    for p in sorted(TIE_DIR.glob("*.json")):
+        try:
+            d = read_json(p)
+        except Exception:
+            continue
+        if not d:
+            continue
+        out[d.get("key") or p.stem] = d if on else without_tidal_river(d)
+    return out
+
+
+def trace_path(key: str):
+    """Where a trace record is kept: TIE_DIR for a farm record's tie trace (tie-<hash>), else REACH_DIR."""
+    return (TIE_DIR if str(key).startswith("tie-") else REACH_DIR) / f"{key}.json"
+
+
 def tidal_due_points(cached: dict[str, dict], have: set[str], now: datetime, limit: int = TIDAL_BACKFILL) -> list[dict]:
     """Event points whose own trace was cut at the head of tide before reach.tidal_river, as candidates again, once.
     The status build lists an event for tracing only while it has no trace (needs_reach), so a traced event point
@@ -1366,9 +1456,10 @@ def tidal_due(d: dict | None, tidal_river: bool, now: datetime, rules: dict | No
 def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
          tidal_river: bool = False) -> tuple[list[dict], list[tuple[dict, dict]]]:
     """(the outfalls to trace in order, [(candidate, cached record)] whose fields changed but need no trace).
-    Order: event points, traces the tidal-river rule wants again, never traced or moved, failures due again,
-    traces older than CACHE_DAYS; within each, CSO then plant, and failures and old traces oldest first within
-    those. tidal_river (reach.tidal_river on): a trace cut at "tidal" before the rule is due at once, fresh or
+    Order: event points, traces the tidal-river rule wants again, never traced or moved, failures due again, traces
+    older than CACHE_DAYS, then the older farm records' tie points (tie_points: a listing, never a colour, waits for
+    every trace that draws one); within each, CSO then plant, and failures and old traces oldest first within those.
+    A tie point is traced once; only a failed trace of one is due again. tidal_river (reach.tidal_river on): a trace cut at "tidal" before the rule is due at once, fresh or
     stale, ahead of the first traces (owner, 2026-11-16: a river that stops at the head of tide is redone before
     an outfall that has waited for its first trace). With the rule off the order is the earlier one: a record
     marked by an earlier version of the rule is due with the old traces."""
@@ -1382,6 +1473,10 @@ def plan(cands: list[dict], cached: dict[str, dict], now: datetime,
                 todo.append(((0, 0, ""), c))
             elif tidal_due(d, tidal_river, now, rules):  # a traced point redone under the rule: after the new points
                 todo.append(((0, 1, ""), c))
+            continue
+        if c.get("sources") == [TIE_SOURCE]:      # an older farm record's point: after every outfall trace due
+            if not d or (d.get("cut_reason") == "no_trace" and not fresh_rec(d, now)):
+                todo.append(((5, 0, ""), c))
             continue
         if c.get("kind") == ADVISORY_KIND:        # an advisory's stretch: as an event point, again when an end moves
             if not d or not fresh_rec(d, now) or stretch_moved(c, d):
@@ -2382,7 +2477,7 @@ def run_traces(cands: list[dict], cap: float, budget: Budget, force: bool = Fals
     """Trace the due outfalls of `cands` in plan() order within `budget` (force: every candidate, cache
     ignored). Returns (the run record, the cached records after the run)."""
     now = datetime.now(UTC)
-    cached = load_reaches()
+    cached = {**load_reaches(), **load_ties()}     # a tie point's cached trace is TIE_DIR's (trace_path)
     todo, touch = (list(cands), []) if force else plan(cands, cached, now, tidal_river_on())
     for c, d in touch:                       # water, name, sources or kind changed: no request needed
         d.update({f: c[f] for f in META_FIELDS if f in c})
@@ -2399,7 +2494,8 @@ def run_traces(cands: list[dict], cap: float, budget: Budget, force: bool = Fals
             stopped = f"{errs} traces in a row failed on a service error (left for a later run)"
         if stopped:
             break
-        path = REACH_DIR / f"{c['key']}.json"
+        path = trace_path(c["key"])
+        path.parent.mkdir(parents=True, exist_ok=True)
         prev = cached.get(c["key"]) or read_json(path) or {}
         try:
             rec = trace(c, cap, prev)
@@ -2508,6 +2604,13 @@ def main() -> int:
                     pts += [c for c in rain_sso.trace_points(waters) if c["key"] not in have]
                     # event points traced before the tidal-river rule and cut at the head of tide (tidal_due_points)
                     pts += tidal_due_points(load_reaches(), {c["key"] for c in pts}, datetime.now(UTC))
+                    # older farm records' points with no tie trace yet (status.json needs_tie): plan() puts them after
+                    # the outfalls never traced
+                    pts += tie_points()
+                    pruned = prune_ties()
+                    if pruned:
+                        print(f"reaches: {len(pruned)} tie traces no record asked for in {TIE_UNUSED_DAYS} days removed",
+                              flush=True)
                     lake = [c for c in cands + pts if c.get("model") == SH.MODEL]
                     shore_run = run_shorelines(lake, waters, shore, log=log)
                     run, cached = run_traces([c for c in cands + pts if c.get("model") != SH.MODEL], cap,
