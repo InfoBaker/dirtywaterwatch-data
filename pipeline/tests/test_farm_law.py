@@ -204,7 +204,8 @@ def test_the_farm_entries_name_the_readers_the_site_runs_and_no_other_entry_name
     assert LAW["TX"]["read_by_site"] == ["tx-tceq-spills-farm", "tx-tceq-complaints-livestock"]
     assert LAW["CT"]["read_by_site"] == ["ct-deep-spills-farm"]
     assert LAW["AR"]["read_by_site"] == ["ar-deq-complaints-livestock", "ar-deq-complaints-livestock-legacy"]
-    assert LAW["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", "md-mde-fish-kills-farm"]
+    assert LAW["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", "md-mde-fish-kills-farm",
+                                         "md-mde-afo-inspections-farm", "md-mde-afo-complaints-farm"]
     assert LAW["MD"]["published"] == "enforcement_only"
     assert LAW["KS"]["read_by_site"] == ["ks-kdhe-spills-farm"]
     assert LAW["OR"]["read_by_site"] == ["or-deq-oers-spills-farm"]

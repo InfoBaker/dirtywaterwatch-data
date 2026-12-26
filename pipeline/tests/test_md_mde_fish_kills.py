@@ -530,7 +530,7 @@ def test_the_source_file_step_list_law_and_register_name_the_reader():
     assert "Feb. 18, 2026" in y
     assert "md_mde_fish_kills (MDE's yearly fish kill" in (root / "Makefile").read_text()
     law = json.loads((root / "data" / "farm-reporting-law.json").read_text())
-    assert law["MD"]["read_by_site"] == ["md-mde-afo-violations-farm", F.SOURCE_ID]
+    assert law["MD"]["read_by_site"][:2] == ["md-mde-afo-violations-farm", F.SOURCE_ID]
     reg = json.loads((root / "data" / "notice-channels" / "md.json").read_text())["channels"]
     row = [c for c in reg if F.SOURCE_ID in (c.get("sources") or [])]
     assert [c["id"] for c in row] == ["md-mde-fish-kill-reports"] and row[0]["feed_source_id"] == F.SOURCE_ID

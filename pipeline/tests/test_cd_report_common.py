@@ -99,3 +99,40 @@ def test_earliest_instant_of_a_wall_clock_time():
     assert C.earliest_instant(2026, 3, 8, 2, 30, tz) == datetime(2026, 3, 8, 7, 0, tzinfo=UTC)
     assert C.earliest_instant(2026, 11, 1, 1, 30, tz) == datetime(2026, 11, 1, 5, 30, tzinfo=UTC)
     assert C.earliest_instant(2026, 7, 1, 16, 13, tz) == datetime(2026, 7, 1, 20, 13, tzinfo=UTC)
+
+
+def test_pdf_pages_puts_the_pypdf_loggers_level_back(caplog):
+    """pdf_pages quiets pypdf's warnings for its own read only: the logger's level after it is the level before, and a
+    pypdf logger's warning still reaches the log after a read (another reader's test, run later in the same process,
+    reads it)."""
+    import io as _io
+    import logging
+    log = logging.getLogger("pypdf")
+    before = log.level
+    stream = b"BT /F1 11 Tf 50 750 Td (Example text) Tj ET"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> "
+            b"/Contents 5 0 R >>", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream"]
+    out, offs = _io.BytesIO(), []
+    out.write(b"%PDF-1.4\n")
+    for i, o in enumerate(objs, 1):
+        offs.append(out.tell())
+        out.write(b"%d 0 obj\n" % i + o + b"\nendobj\n")
+    x = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+    for o in offs:
+        out.write(b"%010d 00000 n \n" % o)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x))
+    pages, bad = C.pdf_pages(out.getvalue())
+    assert pages and "Example text" in pages[0] and bad == 0
+    assert log.level == before
+    with caplog.at_level(logging.WARNING):
+        logging.getLogger("pypdf._reader").warning("an example warning after a read")
+    assert any("an example warning after a read" in r.getMessage() for r in caplog.records)
+    # and when the read fails, the level is put back too
+    try:
+        C.pdf_pages(b"not a pdf")
+    except Exception:   # noqa: BLE001 - pypdf's own error on a file that is not a PDF
+        pass
+    assert log.level == before

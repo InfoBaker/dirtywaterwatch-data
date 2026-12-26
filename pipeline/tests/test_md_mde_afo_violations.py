@@ -149,6 +149,75 @@ def test_a_text_with_no_waste_moving_beyond_its_storage_is_left_out(t):
     assert M.row_class(t) not in M.SELECTED
 
 
+# HEDGED and DENIED_AFTER (added 2026-12-26 for the words of MDE's inspection reports, ingest/md_mde_afo_inspections.py)
+@pytest.mark.parametrize("t,moved", [
+    ("During a significant rain event the wastewater is likely to discharge into Basin Run.", False),
+    ("Residual land applications of manure along the adjoining farm fields could have possibly washed into Basin "
+     "Run.", False),
+    ("If his operation is likely to cause a discharge of manure, litter or process wastewater from the production "
+     "area into the ground or surface waters of this State, he will be required to obtain coverage.", False),
+    ("Manure would flow into the ditch during a storm.", False),
+    ("Leachate may enter the wetland.", False),
+    ("Also, based on the observation of the facility operation, a discharge to ground or surface waters of this State "
+     "of manure, litter or process wastewater from the production area under your control was not observed.", False),
+    ("A discharge of manure into the ditch has not been observed.", False),
+    # both ways: a likelihood after the movement, a month named May, and a denial in another clause leave it a movement
+    ("Manure pit #3 shows evidence of a recent overflow which went over the berm and down the hill into the "
+     "wetlands, where it is likely to discharge.", True),
+    ("On May 3, 2026, manure was observed flowing into the ditch.", True),
+    ("Residual wastewater travels along the ditch to the left and eventually discharges into Basin Run.", True),
+    ("No erosion was observed, but leachate was draining into the swale.", True),
+    # a denial after with an adverb, and the word present
+    ("March 10, 2026, liquid manure discharge was not currently present in the field adjacent to the duck pond.",
+     False),
+    # a checklist's question states nothing; its answer after the question mark is read
+    ("37. Any waste / wastewater leaving the application site or entering waters of the State? No Violations "
+     "Observed", False),
+    ("Is there any waste being discharged from the production area that enter waters of the State of Maryland?",
+     False),
+    ("Is there any waste leaving the site? Yes, manure was flowing into the road ditch.", True),
+    # "to drain" with no article is the verb; a drain as the place still counts
+    ("The basin directs the leachate flows to a vertical standpipe, which allows the leachate to drain through the "
+     "holes into a 1000 gallon holding tank.", False),
+    ("Leachate flowed to the storm drain.", True),
+    # out through or from under a structure's walls
+    ("A black compost leachate was observed on the ground that seeped from under the outer perimeter sidewall boards.",
+     True),
+    ("A black compost leachate was observed on the ground on the right side of the structure that seeped through the "
+     "sidewall boards.", True),
+    ("No leachate seeped through the sidewall boards.", False),
+    ("Leachate drains through the curb into the collection tank.", False),
+    # from a side of a structure
+    ("It was also observed that compost leachate was on the ground that seeped from the north side of the structure "
+     "that killed the vegetation.", True),
+    ("Compost leachate did not seep from the north side of the structure.", False),
+    # a road is a place beyond the storage
+    ("Manure and animal debris has been spilled onto the roadway while transporting it to the manure lagoon.", True),
+    ("No manure was spilled onto the road.", False),
+])
+def test_a_likelihood_a_condition_or_a_denial_after_the_movement_names_no_release(t, moved):
+    assert bool(M.release_words(t)) is moved
+
+
+# a hedge after the movement word: between the movement and its place, or after a waste the clause names past it
+@pytest.mark.parametrize("t,moved", [
+    ("This spilling out manure has the potential to mix with stormwater during a rain event and end up discharging "
+     "into Glade creek.", False),
+    ("It was observed that solid bedding pack manure stored on Dry Stack Storage2, located to the northeast of Barn5 "
+     "was exposed to stormwater, which is flows to a drainage ditch, placing the manure in a position likely to "
+     "discharge to discharge from a storm event below the 25-year 24-hour storm event.", False),
+    ("Overflow of manure pit #3 possibly went over the berm and down into the wetlands.", False),
+    ("Manure washed from the pen with the potential to run into the ditch.", False),
+    # both ways: the movement reaches its place before any hedge, or the hedge follows the place with no waste between
+    ("This spilling out manure was discharging into Glade creek.", True),
+    ("Wastewater runs into Basin Run where it is likely to discharge.", True),
+    ("Manure flowed into the ditch, which could carry it to Glade Creek.", True),
+    ("Leachate was draining into the swale; the swale may overflow.", True),
+])
+def test_a_hedge_after_the_movement_word_names_no_release(t, moved):
+    assert bool(M.release_words(t)) is moved
+
+
 # ---------------------------------------------------------------- the records of the whole data set
 
 def test_four_inspections_are_kept_and_every_row_is_counted(first):

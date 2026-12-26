@@ -52,7 +52,20 @@ ia_dnr_focomp_spills.clauses; never a model): row_class
     entered with the place right after it ("Wastewater reached Mud Creek"). A denial, a purpose or a prevention before
     the movement in its clause leaves it out (NOT_MOVED: "No manure was discharged into the stream", "Repair the berm to
     prevent manure from flowing into the ditch"); a number ("barn No. 4") is no denial, and a prevention that failed
-    ("The berm failed to prevent manure from flowing into the ditch") is a movement. Examples of 2026-12-23: "Ongoing
+    ("The berm failed to prevent manure from flowing into the ditch") is a movement. Added 2026-12-26 for the words of
+    MDE's inspection reports (ingest/md_mde_afo_inspections.py imports these rules; this data set's selection is
+    unchanged): a likelihood, a possibility or a condition before the movement (HEDGED: "the wastewater is likely to
+    discharge into Basin Run", "could have possibly washed into Basin Run", "if his operation is likely to cause a
+    discharge of manure ... into the ground"), or one after it: between the movement and its place, or after a waste
+    the clause names past the movement ("This spilling out manure has the potential to mix with stormwater during a rain
+    event and end up discharging into Glade creek"; "... was exposed to stormwater, which is flows to a drainage ditch,
+    placing the manure in a position likely to discharge"), a denial after it (DENIED_AFTER: "a discharge ... of manure
+    ... was not observed", "liquid manure discharge was not currently present"), the words of a question (QUESTION: a
+    checklist's "Is there any waste being discharged from the production area that enter waters of the State of
+    Maryland?") and
+    "to drain" as the verb leave it out; out through or from under a structure's walls or boards, from a side of a
+    structure and a road are places beyond it ("seeped from under the outer perimeter sidewall boards", "seeped from
+    the north side of the structure", "spilled onto the roadway"). Examples of 2026-12-23: "Ongoing
     discharge observed from the Silage Leachate bunkers / Leachate BMP into the adjacent wetlands and waterway" (23560);
     "Liquid manure run-off was also observed in the fields across the stream discharging from the fields onto the farm
     land and into the woods edge" (23560); "Leachate was observed draining outside the north wall of the PWSS" (160796);
@@ -194,13 +207,40 @@ NOT_MOVED = re.compile(r"\bno\b(?!\.?\s*\d)|\b(?:not|never|none|nor|without|prev
 # not stop the manure from flowing"; taken out before NOT_MOVED is read
 FAILED_TO_STOP = re.compile(r"\b(?:fail(?:ed|s|ing)?\s+to|unable\s+to|(?:did|could|was|were)\s+not|(?:did|could)n't|"
                             r"(?:was|were)n't)\s+(?:\w+\s+)?(?:prevent|stop|keep|contain|block|divert|avoid)\w*\b", re.I)
+# a movement told as a likelihood, a possibility or a condition before it in its clause names no release (MDE's
+# inspection reports, read 2026-12-26: "During a significant rain event the wastewater is likely to discharge into Basin
+# Run", "residual land applications of manure ... could have possibly washed into Basin Run", "if his operation is
+# likely to cause a discharge of manure, litter or process wastewater ... into the ground or surface waters"); "may" in
+# lower case only ("May 3, 2026" is the month)
+HEDGED = re.compile(r"\b(?:could|would|might|likely|possibl[ey]|potential(?:ly)?|if)\b|(?-i:\bmay\b)", re.I)
+# a movement denied after it in its clause: "a discharge to ground or surface waters of this State of manure, litter or
+# process wastewater from the production area under your control was not observed", "... has not been observed" (the
+# closing words of MDE's compliance evaluation reports)
+DENIED_AFTER = re.compile(r"\b(?:was|were|is|are|has|have|had)\s*(?:not|never|n['’]t)\s+(?:\w+ly\s+)?(?:been\s+)?"
+                          r"(?:observed|found|noted|seen|documented|detected|evident|identified|witnessed|present)\b",
+                          re.I)
+# the words up to a question mark ask a question (an inspection checklist's item: "Is there any waste being discharged
+# from the production area that enter waters of the State of Maryland?"): they state nothing
+QUESTION = re.compile(r"^[^?]*\?")
 _PLACE = (r"(?:the\s+|a\s+|an\s+|adjacent\s+(?:to\s+)?(?:a\s+|the\s+)?|nearby\s+|stormwater\s+|storm-water\s+|"
           r"diversion\s+)*")
+# a road is beyond a farm's storage as in the shared rules' places beyond (ia_dnr_focomp_spills PLACE_BEYOND): "Manure
+# and animal debris has been spilled onto the roadway while transporting it to the manure lagoon" (MDE, 2026-09-24)
 _TARGET = (rf"(?:{S.WATER}|wetlands?|ditch(?:es)?|drains?|swales?|pipes?|culverts?|woods?|fields?|ground|"
-           r"farm\s+land|outfall)")
-DEST_INTO = re.compile(rf"\b(?:into|in\s+to|onto|to|toward|towards)\s+{_PLACE}(?:[\w-]+\s+){{0,2}}?{_TARGET}\b", re.I)
-DEST = re.compile(rf"{DEST_INTO.pattern}|\b(?:outside|beyond|off[\s-]?site|from\s+the\s+(?:structure|PWSS|bunkers?|BMP|"
-                  r"pond|lagoon|pit|tank|storage))\b", re.I)
+           r"farm\s+land|outfall|roads?|roadways?)")
+# "to drain" with no article is the verb ("... to direct the leachate flows to a vertical standpipe ..., which allows
+# the leachate to drain through the holes into a 1000 gallon holding tank"), never a drain as the place
+DEST_INTO = re.compile(rf"\b(?:into|in\s+to|onto|to(?!\s+drain\b)|toward|towards)\s+{_PLACE}(?:[\w-]+\s+){{0,2}}?"
+                       rf"{_TARGET}\b", re.I)
+# out through or from under a structure's walls (MDE's inspection reports: "A black compost leachate was observed on the
+# ground that seeped from under the outer perimeter sidewall boards", "... that seeped through the sidewall boards")
+_THROUGH_WALL = (r"\b(?:from\s+(?:under|beneath)|through|under|beneath)\s+(?:the\s+|its\s+)?(?:[\w-]+\s+){0,3}?"
+                 r"(?:side\s*walls?|walls?|boards?)\b")
+# from a structure, or from a side of it ("compost leachate was on the ground that seeped from the north side of the
+# structure", MDE's inspection report of 2025-05-29 at site 153783)
+DEST = re.compile(rf"{DEST_INTO.pattern}|{_THROUGH_WALL}|\b(?:outside|beyond|off[\s-]?site|from\s+the\s+(?:[\w-]+\s+)?"
+                  r"(?:(?:side|end|corner|wall|base|bottom)\s+of\s+the\s+)?(?:structure|PWSS|bunkers?|BMP|pond|"
+                  r"lagoon|pit|tank|storage))\b", re.I)
 DEST_NEXT = re.compile(rf"\s+{_PLACE}(?:[\w-]+\s+){{0,2}}?{_TARGET}\b", re.I)
 # stormwater that carries a named livestock waste, moving to a water: "manure-laden stormwater flows to Mill Creek",
 # "stormwater mixed with leachate drains into the creek". Stormwater alone flowing to a water names no release: "dry
@@ -233,15 +273,32 @@ def _norm(text: str | None) -> str:
 def _moved(part: str) -> bool:
     """A clause that moves a waste: a movement (MOVE) with a place after it (DEST), a spill (SPILL) into or toward a
     place (DEST_INTO), or reached or entered (REACH) with the place right after it; none with a denial, a purpose or
-    a prevention before it in the clause (NOT_MOVED)."""
+    a prevention before it in the clause (NOT_MOVED), a likelihood, a possibility or a condition before it (HEDGED),
+    between it and its place, or after a waste the clause names past it (_hedged_after), or a denial after it ("...
+    was not observed", DENIED_AFTER)."""
     for rx, dest, right_after in ((MOVE, DEST, False), (SPILL, DEST_INTO, False), (REACH, DEST_NEXT, True)):
         for m in rx.finditer(part):
-            if NOT_MOVED.search(FAILED_TO_STOP.sub(" ", part[:m.start()])):
+            before = part[:m.start()]
+            if NOT_MOVED.search(FAILED_TO_STOP.sub(" ", before)) or HEDGED.search(before) or \
+                    DENIED_AFTER.search(part[m.end():]):
                 continue
             rest = part[m.end():]
-            if (dest.match(rest) if right_after else dest.search(part[m.start():])):
+            place = dest.match(rest) if right_after else dest.search(part[m.start():])
+            if place and not _hedged_after(rest, "" if right_after else part[m.end():m.start() + place.start()]):
                 return True
     return False
+
+
+def _hedged_after(rest: str, between: str) -> bool:
+    """A movement told as a likelihood after its word: a hedge (HEDGED) between the movement and its place ("This
+    spilling out manure has the potential to mix with stormwater ... and end up discharging into Glade creek"), or
+    after a waste the clause names past the movement ("... stormwater, which is flows to a drainage ditch, placing the
+    manure in a position likely to discharge"). A hedge after the place on its own is a further step and leaves the
+    movement standing ("wastewater runs into Basin Run where it is likely to discharge")."""
+    if HEDGED.search(between):
+        return True
+    hedge, waste = HEDGED.search(rest), WASTE.search(rest)
+    return bool(hedge and waste and waste.start() < hedge.start())
 
 
 def release_words(text: str | None) -> list[str]:
@@ -250,7 +307,9 @@ def release_words(text: str | None) -> list[str]:
     ia_dnr_focomp_spills.parts) that moves it (_moved)."""
     out = []
     for c in S.clauses(_norm(text)):
-        if WASTE.search(c) and any(_moved(p) for p in (S.parts(c) or [c])):
+        asked = QUESTION.match(c)
+        rest = c[asked.end():] if asked else c        # a question states nothing (QUESTION)
+        if WASTE.search(rest) and any(_moved(p) for p in (S.parts(rest) or [rest])):
             out.append(c)
     return out
 

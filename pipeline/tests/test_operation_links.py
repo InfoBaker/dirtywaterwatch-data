@@ -685,6 +685,7 @@ def test_the_repository_declares_the_proven_ties():
     assert found == {
         "ca-swrcb-enforcement-animal": (["raw.facility_id"], "source_key", "facility ID", [], {}),
         "ia-dnr-focomp-spills": (["raw.st_fac_id"], "ia_st_fac_id", "state facility ID", [], {}),
+        "md-mde-afo-inspections-farm": (["raw.ai_id"], "source_key", "site number", [], {}),
         "md-mde-afo-violations-farm": (["raw.ai_id"], "source_key", "site number", [], {}),
         "mi-egle-nsite-cafo-compliance": (["raw.permit_numbers"], "npdes_permit", "permit number", ["MIG010000"], {}),
         "mn-mpca-incidents-farm": (["raw.row.AI_ID_source", "raw.row.AI_ID_Location"], "mn_ai_id",

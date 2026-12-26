@@ -1,0 +1,31 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "md-mde-afo-complaints-farm"
+name: "Maryland MDE animal feeding operation complaints"
+url: "https://opendata.maryland.gov/resource/8shx-3frb.json"
+homepage: "https://opendata.maryland.gov/d/8shx-3frb"
+kind: "api"
+level: "state"
+# Read by ingest/md_mde_afo_complaints.py: the data set 8shx-3frb's description (api/views/8shx-3frb.json) once a day,
+#   then, when its rowsUpdatedAt changed, its count(*) and every row in one answer ($limit 10000, ordered by :id).
+#   One record per complaint number.
+# Measured 2026-12-26: 14 rows, 12 complaint numbers (242409 served twice the same; 222131 twice, received 2024-02-12
+#   and 2024-02-15), received Nov. 14, 2022, to Feb. 4, 2025; none in the twelve months from Dec. 26, 2025. Types:
+#   Agricultural 10 numbers, Odor 1 (242527, Charles County, left out and counted: the farm complaint readers leave an
+#   odour alone out, as a release to the air), Possible Permit Violation 1. Kept: 11 complaints (2022 1, 2024 9,
+#   2025 1). The list gives no site number, no address, no description and no water: each record is a complaint
+#   (complaint, not confirmed) with water not stated, placed by its county; MDE's status as written; the incident
+#   date ("COMPLAINT DATE") stays in the record's data and is never a start (242480 gives a received day after its
+#   closed day).
+# Cost: a day's run 3 requests (the description, about 11 KB; the count; the rows, about 3 KB); other runs none.
+cadence: "the data set's description once a day (1 request); its count and rows when MDE reloads it (2 requests)"
+license: "Public Domain"
+attribution: "Maryland Department of the Environment"
+enabled: true
+role: "events"
+event_types: ["farm_release"]
+states: ["MD"]
+access: ["api", "json"]
+access_detail: "The Maryland Department of the Environment lists the complaints its animal feeding operation division receives, with no sign-in. Each entry gives the complaint's number, the department's type for it, the county, the ZIP code, the day it was received, the incident date, the closing date and the status. We list each complaint as a complaint in its county, with its type and status as the department gives them, and count odor complaints separately."
+machine_readable: true
+legal_basis: "COMAR 26.08.03.09 (animal feeding operation general discharge permit) and 40 CFR 122.23"
+checked: "2026-12-26"
