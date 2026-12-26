@@ -629,3 +629,13 @@ def test_the_workflow_keeps_its_secrets_permissions_and_concurrency_and_the_refr
     sys.path.insert(0, str(ROOT / "scripts"))
     import state_paths
     assert state_paths.job_limit_s(WORKFLOW) == refresh["timeout-minutes"] * 60
+
+
+def test_the_probe_is_not_a_feed_so_no_hourly_refresh_runs_it():
+    """The probe runs only by the workflow's dispatch input: the words "not a feed" keep it off the Makefile's
+    INGEST_MODULES (an hourly run asked a complaint page by it past the reader's 24-hour wait)."""
+    from test_ingest_list_guard import make_ingest_modules
+    assert "not a feed" in Path(P.__file__).read_text()
+    mods = make_ingest_modules()
+    assert "tn_tdec_page_probe" not in mods
+    assert "tn_tdec_complaints_animal_waste" in mods

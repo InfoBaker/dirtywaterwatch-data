@@ -1,7 +1,9 @@
 """A one-off probe of two TDEC Division of Water Resources complaint pages (page 34251, "Complaint Details"), run on
 GitHub's runner by the refresh workflow's dispatch input probe=tn-pages, to learn the page's field labels before a
 reader of those pages is built. No pipeline state is restored or stored and no page is kept; nothing but the lines
-below is printed.
+below is printed. It is not a feed: `make ingest` leaves it out (the words "not a feed" here keep it off the
+Makefile's INGEST_MODULES), so no hourly refresh asks a page by it; the complaint pages are read only by
+tn_tdec_complaints_animal_waste.py, at its pace and with its wait.
 
 What it prints (the workflow's log is public)
   Per page: the HTTP status, the byte count, the route the transport took (direct or a proxy tier's name), whether
