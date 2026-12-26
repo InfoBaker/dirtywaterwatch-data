@@ -137,9 +137,9 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row does not name them yet: read each week and exported nowhere until the row
-# changes over to them, once GitHub's runner has read it (none since Georgia's row named GEOS's applications beside
-# EPA's permit file and the division's list of facilities covered under GAG930000)
-READ_NOT_SHOWN = {}
+# changes over to them, once GitHub's runner has read it (Kansas' row, naming EPA's permit file alone, is to name the
+# department's notices in the Kansas Register beside it)
+READ_NOT_SHOWN = {"KS": ["ks-sos-register-kdhe-livestock"]}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = set()
 
@@ -420,7 +420,7 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
     assert CHANGE_OVER <= waiting
     assert named == {"ga-epd-gag930000", "ga-epd-geos-cafo", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers",
                      "id-isda-feedlots", "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo"}
-    assert waiting - CHANGE_OVER == set()
+    assert waiting - CHANGE_OVER == {"ks-sos-register-kdhe-livestock"}
     assert declared == named | (waiting - CHANGE_OVER)
 
 

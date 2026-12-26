@@ -1,8 +1,13 @@
 """The base of the feeding-operation readers: reading, count checks, the change probe, last good and held reads.
 
 Run (from pipeline/):  python -m operations.base run [--source SOURCE_ID]
+                       python -m operations.base run --mac --source SOURCE_ID [--minutes N] [--stop-file F]
+                                                        [--parts-limit N]   (a reader read on the Mac's runner)
                        python -m operations.base pack FILE      (the state as a .tar.gz, for R2 state/operations.tar.gz)
                        python -m operations.base restore FILE   (the same archive back, every member checked first)
+                       python -m operations.base merge-delivered --source SOURCE_ID [FILE]   (the hourly refresh:
+                                                        a Mac reader's delivered read into the state, below)
+                       python -m operations.base delivered-status --source SOURCE_ID   (one JSON line, below)
 
 Readers (READERS) are modules of this package, each small: SOURCE_ID, STATE, VERSION, probe(ctx) and read(ctx, probed).
 A reader maps the source's fields, statuses, animals, points and ids to records (operations/schema.py); this module
@@ -18,7 +23,10 @@ Reading
   MAX_REQUESTS like any other, and the run's log line counts the requests asked twice. EPA's permit file reader asks
   a range of its archive once more by the same rule, a cut answer from the first byte not yet received
   (operations/us_epa_icis_cafo.py). One request per page, PAUSE_S
-  apart, at most MAX_REQUESTS a source, each answer held to MAX_BYTES while it is received. A bot check ends the
+  apart, at most MAX_REQUESTS a source (or the reader's own MAX_REQUESTS, a whole number from 1 to READER_MAX_REQUESTS,
+  for a reader whose first read walks a whole archive: request_cap), each answer held to MAX_BYTES while it is
+  received. Each request sends HEADERS, or the reader's own REQUEST_HEADERS (reader_headers: the Kansas Register's
+  reader sends the pipeline's own user agent, common.HEADERS). A bot check ends the
   source's read for the run and is recorded as the failure (kind bot_check) with the transport's barrier note.
   - A session: fetch hands the transport the context's getter (requests.get by default), which keeps no cookie and
     opens no session at the transport. A reader of a report whose CSV is given only in the session its page opens (an
@@ -73,8 +81,40 @@ Last good and held reads (data/build/operations/, not in git; R2 state/operation
   A reader may give same_update(stored, probed) to compare the last good read's source_updated with the probe's (a
   time whose stored form changed); else the two are compared as they are. A reader of more than one data set may
   also give source_times ({data set: its own update time}) from its probe and in its ReadResult: the last good read
-  keeps them (the one optional key of a read's file, DOC_OPTIONAL), and the list is unchanged only when every data
+  keeps them (an optional key of a read's file, DOC_OPTIONAL), and the list is unchanged only when every data
   set's own time is the same as at that read, so a change in any one of them makes the read whole.
+  A reader of an archive that only grows (a register's weekly issues) may declare READS_ON_SAVED = True: run_source
+  then hands it its last good read (a copy of <source_id>.json, or None) as ctx.saved, and the reader asks only for the
+  parts it has not read, carrying the others' records from the saved read. Its ReadResult gives parts, the ids of the
+  parts its records rest on, saved in the read's file as parts_read (the other optional key: a list of distinct ids,
+  each text of at most PART_MAX characters, at most PARTS_MAX of them; parts_ok is its check). The reader alone decides
+  when the saved read is not one to build on (another VERSION, no parts_read) and then reads whole.
+
+Readers read on the Mac's own runner (READ_ON = "mac")
+  A source whose host answers GitHub's runner with a bot check and the Mac's own runner without one (the Kansas
+  Register, read there since 2026-12-26) declares READ_ON = "mac". The weekly run on GitHub's runner never reads it
+  (run without --mac skips it with one line, and refuses it by name, exit 2). The private site repository's job on the
+  Mac checks out this repository, restores the source's last delivered read (R2 state/<source_id>.tar.gz: a generation
+  holding that source alone, packed and restored by pack and restore), runs `run --mac --source <id>` and packs and
+  uploads the generation again. The hourly refresh never reads the source: merge-delivered puts the delivered read
+  (its last good read, its held read, its index entry with its own times and failure) into data/build/operations in
+  place of whatever the state held for that source, as a whole new generation (commit_generation), so the export
+  states the read's own time; with no file (nothing delivered yet, or R2 holds none) the source's entry is taken out
+  and the line says "not read yet", and nothing fails. A delivered read older than DELIVERED_STALE_DAYS (eight days:
+  a weekly read one run late, the site's rule for a missed weekly check) is stale: the line says so and the export,
+  which states its own time, shows it as any other source's late read. A delivered file that is not one generation of
+  that source alone, or that fails the checks restore applies, changes nothing (exit 1).
+  A Mac run reads in pieces that fit between the site's publishes: the context's deadline (--minutes), stop file (the
+  job creates it when a publish is waiting) and part limit (--parts-limit, for a dry run) end the read before its next
+  part (stopping); a reader that reads on its saved read keeps the parts it read, so the next run goes on from there.
+  A read that stopped writes the note STOPPED_NOTE. Such a piece never replaces a whole last good read (one whose own
+  notes hold no STOPPED_NOTE, as after a VERSION change): it is held, the next piece is handed that held read as
+  ctx.saved (held_piece: of the current VERSION, with parts_read), and the held read is accepted once a piece built on
+  it reads to the end; until then the whole read stays the one delivered. Each Mac run raises the index entry's
+  pieces. delivered-status prints, in this order, pieces, issues_read, issues_left, volumes_unlisted (the reader's
+  status_counts of the read in progress), stopped (STOP_WORDS), source_id, read_at, complete and failure (one JSON
+  line, unsorted): complete is false while the last good read's own notes say it stopped, while a held read is kept
+  beside it, or with no read kept.
 
 Points for other lists (POINTS)
   A reader may give asked_permits(docs): the permit numbers, taken from the saved reads of the generation as it stands
@@ -127,9 +167,11 @@ READERS = ("ia_dnr_afo", "ca_ciwqs_cafo", "mt_deq_cafo", "mn_mpca_feedlots", "sc
            "il_iepa_afo", "de_dnrec_cafo_notices", "wv_dep_cafo", "me_dep_cafo", "wi_dnr_cafo", "az_deq_afo",
            "or_oda_cafo", "vt_aafm_farms", "pa_dep_cafo", "ga_epd_gag930000", "ga_epd_geos_cafo", "tn_tdec_cafo",
            "nv_ndep_bwpc_cafo", "ct_doag_milk_producers", "id_isda_feedlots", "id_isda_dairies",
-           "ut_ugrc_updes_cafo", "us_epa_frs_al_cafo", "us_epa_icis_cafo")
+           "ut_ugrc_updes_cafo", "us_epa_frs_al_cafo", "ks_sos_register_kdhe_livestock",
+           "us_epa_icis_cafo")
 PAUSE_S = 1.0
 MAX_REQUESTS = 30            # a source's requests in one run (Minnesota needs 22, Iowa 9)
+READER_MAX_REQUESTS = 20_000  # the highest a reader may set its own MAX_REQUESTS (request_cap)
 MAX_BYTES = 60_000_000       # one answer, held to this while it is received
 HOLD_SHARE = 0.90
 ACCEPT_SHARE = 0.02
@@ -235,6 +277,39 @@ class Context:
     asked: frozenset | None = None  # permit numbers whose points a reader is asked for (POINTS: run_source sets it)
     asked_twice: set = field(default_factory=set)    # addresses (fetch) and ranges of EPA's archive asked once more
     #                                                  after a failure of the network
+    saved: dict | None = None       # the read a reader that declares READS_ON_SAVED builds on (run_source sets it)
+    deadline: float | None = None   # a Mac run's piece: no part is started after this time (time.time())
+    stop_file: Path | None = None   # a Mac run's piece: no part is started once this file exists (a publish waits)
+    parts_limit: int | None = None  # a dry run: no part is started after this many
+    mac: bool = False               # a run on the Mac's runner (run --mac): raises the index entry's pieces
+    headers: dict | None = None     # the reader's own request headers (REQUEST_HEADERS: run_source sets them)
+
+
+STOP_TIME = "time limit"
+STOP_ASKED = "a publish is waiting"
+STOP_PARTS = "part limit"
+# the note a reader read in pieces writes when it stops before its end (its count is 1), and the fixed word of each
+# reason in the delivered status
+STOPPED_NOTE = "read stopped before the end ({why})"
+STOP_WORDS = {STOP_TIME: "time_limit", STOP_ASKED: "publish_waiting", STOP_PARTS: "part_limit"}
+
+
+def stopped_reason(notes) -> str | None:
+    """The reason (STOP_TIME, STOP_ASKED, STOP_PARTS) a read's notes say it stopped before its end, or None."""
+    if not isinstance(notes, dict):
+        return None
+    return next((why for why in STOP_WORDS if notes.get(STOPPED_NOTE.format(why=why))), None)
+
+
+def stopping(ctx: Context, parts_done: int = 0, clock=None) -> str | None:
+    """Why a reader read in pieces starts no further part (STOP_TIME, STOP_ASKED, STOP_PARTS), or None to go on."""
+    if ctx.parts_limit is not None and parts_done >= ctx.parts_limit:
+        return STOP_PARTS
+    if ctx.stop_file is not None and Path(ctx.stop_file).exists():
+        return STOP_ASKED
+    if ctx.deadline is not None and (clock or time.time)() >= ctx.deadline:
+        return STOP_TIME
+    return None
 
 
 @dataclass
@@ -248,6 +323,7 @@ class ReadResult:
     withheld: list = field(default_factory=list)     # keys whose rows disagree: not published, named by key only
     source_times: dict | None = None                 # each data set's own update time (module docstring)
     points: dict | None = None                       # {permit number: [lat, lon] or None} for ctx.asked (POINTS)
+    parts: list | None = None                        # the parts read, for a reader that reads on its saved read
 
 
 # ------------------------------------------------------------------ requests
@@ -392,8 +468,8 @@ def _fetch_once(ctx: Context, url: str, redirects: bool, max_bytes: int | None, 
     if again:
         ctx.asked_twice.add(url)        # counted once the second request is taken from the budget
     try:
-        r = http_get(url, get=ctx.get or requests.get, source_id=ctx.source_id, headers=HEADERS, timeout=(20, 180),
-                     stream=True, allow_redirects=redirects, request_budget=ctx.meter)
+        r = http_get(url, get=ctx.get or requests.get, source_id=ctx.source_id, headers=ctx.headers or HEADERS,
+                     timeout=(20, 180), stream=True, allow_redirects=redirects, request_budget=ctx.meter)
     except BotCheck as e:
         raise ReadError("bot_check", "the host answered a bot check; not retried") from e
     except NETWORK_ERRORS as e:
@@ -653,13 +729,23 @@ class StateError(RuntimeError):
 DOC_NAME = re.compile(r"([a-z]{2}-[a-z0-9-]+)(\.held|\.points)?\.json")
 DOC_KEYS = {"source_id", "read_at", "count", "stated_count", "rows_read", "source_updated", "version", "dropped",
             "notes", "operations"}
-DOC_OPTIONAL = {"source_times"}
+DOC_OPTIONAL = {"source_times", "parts_read"}
+PARTS_MAX = 50_000          # parts a read's file may name (READS_ON_SAVED)
+PART_MAX = 200              # characters of one part's id
+
+
+def parts_ok(parts) -> bool:
+    """A list of distinct ids, each non-empty text of at most PART_MAX characters, at most PARTS_MAX of them."""
+    return (isinstance(parts, list) and len(parts) <= PARTS_MAX
+            and all(isinstance(p, str) and 0 < len(p) <= PART_MAX for p in parts) and len(set(parts)) == len(parts))
 
 
 def doc_keys_ok(doc: dict) -> bool:
-    """A read's file holds every key of DOC_KEYS, no other but DOC_OPTIONAL, and source_times, when there, is a map of
-    data set names to times (text)."""
+    """A read's file holds every key of DOC_KEYS, no other but DOC_OPTIONAL, source_times, when there, is a map of
+    data set names to times (text), and parts_read, when there, passes parts_ok."""
     if not DOC_KEYS <= set(doc) <= DOC_KEYS | DOC_OPTIONAL:
+        return False
+    if "parts_read" in doc and not parts_ok(doc["parts_read"]):
         return False
     t = doc.get("source_times", {"": ""})
     return (isinstance(t, dict) and bool(t)
@@ -946,6 +1032,10 @@ def _doc(source_id: str, ctx: Context, res: ReadResult, records: list, version: 
            "dropped": res.dropped, "notes": res.notes, "operations": records}
     if res.source_times is not None:
         doc["source_times"] = dict(res.source_times)
+    if res.parts is not None:
+        if not parts_ok(res.parts):
+            raise ReadError("malformed", "the read's parts are not a list of distinct ids")
+        doc["parts_read"] = list(res.parts)
     return doc
 
 
@@ -970,6 +1060,25 @@ def judge(last: dict | None, held: dict | None, n: int) -> str:
     if last and n < HOLD_SHARE * last["count"]:
         return "hold"
     return "accept"
+
+
+def held_piece(held: dict | None, version) -> bool:
+    """A held read that a stopped piece of the reader's current VERSION left (STOPPED_NOTE, parts_read): the read
+    the next piece goes on from."""
+    return (isinstance(held, dict) and held.get("version") == version and parts_ok(held.get("parts_read"))
+            and stopped_reason(held.get("notes")) is not None)
+
+
+def reader_headers(mod) -> dict | None:
+    """The reader's own request headers (REQUEST_HEADERS: a map of header names to text), else None (HEADERS)."""
+    h = getattr(mod, "REQUEST_HEADERS", None)
+    if isinstance(h, dict) and h and all(isinstance(k, str) and isinstance(v, str) for k, v in h.items()):
+        return dict(h)
+    return None
+
+
+def _count_ok(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
 def _failed(mod, ctx: Context, kind: str, text: str, entry: dict | None = None) -> dict:
@@ -1001,6 +1110,13 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
         ask = getattr(mod, "asked_permits", None)
         asked = ask(docs) if ask else None
         ctx.asked = asked
+        ctx.headers = reader_headers(mod) or ctx.headers
+        # a reader that reads on its saved read (READS_ON_SAVED) is handed a copy of its last good read, or of the held
+        # read of a piece of its current VERSION (held_piece), which the next pieces go on from
+        on_held = getattr(mod, "READS_ON_SAVED", False) is True and held_piece(held, mod.VERSION)
+        if getattr(mod, "READS_ON_SAVED", False) is True:
+            base_read = held if on_held else last
+            ctx.saved = copy.deepcopy(base_read) if base_read else None
         probed = mod.probe(ctx) or {}
         upd = probed.get("source_updated")
         same = getattr(mod, "same_update", None) or (lambda a, b: a == b)    # a reader's own comparison, if it has one
@@ -1025,7 +1141,13 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                     res.notes = {**res.notes, note: n}
             records = check_records(res.records)
             doc = _doc(sid, ctx, res, records, mod.VERSION)
-            verdict = judge(last, held, len(records))
+            stopped = stopped_reason(res.notes)
+            if stopped and last and stopped_reason(last.get("notes")) is None:
+                verdict = "hold"        # a piece never replaces a whole last good read
+            elif on_held and not stopped and len(records) >= held["count"]:
+                verdict = "accept"      # the pieces built on the held read have read to the end
+            else:
+                verdict = judge(last, held, len(records))
             if verdict == "hold":
                 docs[heldname] = doc
                 outcome = "held"
@@ -1043,8 +1165,8 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                 else:
                     docs.pop(pointsname, None)      # points belong to the accepted read they were written with
                 entry.pop("set_aside", None)
-                outcome = ("accepted_after_hold" if held and abs(len(records) - held["count"])
-                           <= ACCEPT_SHARE * held["count"] else "accepted")
+                outcome = ("accepted_after_hold" if held and (on_held or abs(len(records) - held["count"])
+                                                              <= ACCEPT_SHARE * held["count"]) else "accepted")
                 entry["dropped"], entry["notes"], entry["withheld_keys"] = res.dropped, res.notes, res.withheld
             this_read = {"rows_read": res.rows_read, "stated_count": res.stated_count, "count": len(records),
                          "dropped": res.dropped, "notes": res.notes, "withheld_keys": res.withheld}
@@ -1075,6 +1197,8 @@ def run_source(mod, ctx: Context, state_dir: Path = STATE_DIR) -> dict:
                  last_run={"at": ctx.read_at, "outcome": outcome, **this_read, "requests": ctx.meter.requests,
                            "bytes": ctx.meter.bytes,
                            **({"asked_twice": len(ctx.asked_twice)} if ctx.asked_twice else {})})
+    if ctx.mac:
+        entry["pieces"] = (entry.get("pieces") if _count_ok(entry.get("pieces")) else 0) + 1
     index[sid] = entry
     try:
         commit_generation(state_dir, dict(sorted(index.items())), docs)
@@ -1114,6 +1238,15 @@ def log_line(entry: dict) -> str:
     return "; ".join(parts)
 
 
+def request_cap(mod) -> int:
+    """The reader's own MAX_REQUESTS when it declares one (a whole number from 1 to READER_MAX_REQUESTS), else
+    MAX_REQUESTS. Any other value is not a cap: the run uses MAX_REQUESTS."""
+    v = getattr(mod, "MAX_REQUESTS", None)
+    if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= READER_MAX_REQUESTS:
+        return v
+    return MAX_REQUESTS
+
+
 def load(name: str):
     import importlib
     if name not in READERS:
@@ -1121,17 +1254,46 @@ def load(name: str):
     return importlib.import_module(f"operations.{name}")
 
 
-def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=time.sleep) -> int:
-    """Every reader (or one, by module or source id), one after the other. Exit 1 when any failed."""
+def read_on(mod) -> str | None:
+    """"mac" for a reader read on the Mac's own runner (READ_ON = "mac"), else None."""
+    return "mac" if getattr(mod, "READ_ON", None) == "mac" else None
+
+
+def mac_source_ids() -> set[str]:
+    return {m.SOURCE_ID for m in (load(n) for n in READERS) if read_on(m)}
+
+
+MAC_ONLY_LINE = "{sid}: read on the Mac's runner and delivered through R2 (not read here)"
+
+
+def run(only: str | None = None, state_dir: Path = STATE_DIR, get=None, sleep=time.sleep, mac: bool = False,
+        minutes: float | None = None, stop_file: Path | None = None, parts_limit: int | None = None,
+        clock=None) -> int:
+    """Every reader (or one, by module or source id), one after the other. Exit 1 when any failed. A reader read on
+    the Mac's runner (READ_ON) is skipped with one line, and refused by name (exit 2), unless mac is set; a Mac run
+    names one such reader and may end its read in pieces (minutes, stop_file, parts_limit: stopping)."""
     mods = [load(n) for n in READERS]
     if only:
         mods = [m for m in mods if only in (m.SOURCE_ID, m.__name__.rsplit(".", 1)[1])]
         if not mods:
             print("no such source")
             return 2
+    if mac:
+        if not only or len(mods) != 1 or not read_on(mods[0]):
+            print("a Mac run names one source read on the Mac's runner")
+            return 2
+    else:
+        for m in [m for m in mods if read_on(m)]:
+            print(MAC_ONLY_LINE.format(sid=m.SOURCE_ID), flush=True)
+        if only and all(read_on(m) for m in mods):
+            return 2
+        mods = [m for m in mods if not read_on(m)]
+    deadline = (clock or time.time)() + minutes * 60 if mac and minutes is not None else None
     bad = 0
     for m in mods:
-        ctx = Context(source_id=m.SOURCE_ID, read_at=now_iso(), meter=Meter(), get=get, sleep=sleep)
+        ctx = Context(source_id=m.SOURCE_ID, read_at=now_iso(), meter=Meter(request_cap(m)), get=get, sleep=sleep,
+                      deadline=deadline, stop_file=stop_file if mac else None,
+                      parts_limit=parts_limit if mac else None, mac=mac)
         entry = run_source(m, ctx, state_dir)
         print(log_line(entry), flush=True)
         bad += entry["failure"] is not None
@@ -1171,21 +1333,21 @@ def member_problem(m: tarfile.TarInfo) -> str | None:
     return None
 
 
-def restore(src: Path, root: Path = ROOT) -> int:
-    """Restore the archive under root only when every member is an operations state file and together they are a
-    whole, valid generation (an index and the files it names); else restore nothing."""
+def _archive(src: Path) -> tuple[dict, dict] | None:
+    """(index, {file name: document}) of an operations state archive whose every member is an operations state file,
+    read whole; None (the reason printed) for anything else."""
     try:
         raw = gzip.decompress(src.read_bytes())          # the whole stream: a file cut short is refused here
     except (OSError, EOFError, gzip.BadGzipFile):
         print("not restored: the archive could not be read whole")
-        return 1
+        return None
     try:
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
             ms = t.getmembers()
             bad = [why for m in ms if (why := member_problem(m))]
             if bad:
                 print(f"not restored: {len(bad)} members refused ({', '.join(sorted(set(bad)))})")
-                return 1
+                return None
             files = {}
             for m in ms:
                 if m.isfile():
@@ -1193,17 +1355,27 @@ def restore(src: Path, root: Path = ROOT) -> int:
                     files[m.name.rsplit("/", 1)[1]] = _parse(f.read() if f else b"")
     except (OSError, tarfile.TarError, EOFError):
         print("not restored: the archive could not be read")
-        return 1
+        return None
     except StateError as e:
         print(f"not restored: {error_detail(e)}")
-        return 1
+        return None
     if "index.json" not in files:
         print("not restored: the archive holds no index")
-        return 1
+        return None
     index = files.pop("index.json")
     if not isinstance(index, dict) or not index or not files:
         print("not restored: the archive holds no source")
+        return None
+    return index, files
+
+
+def restore(src: Path, root: Path = ROOT) -> int:
+    """Restore the archive under root only when every member is an operations state file and together they are a
+    whole, valid generation (an index and the files it names); else restore nothing."""
+    got = _archive(src)
+    if got is None:
         return 1
+    index, files = got
     try:
         aside = validate_generation(index, files)       # a refused saved read is restored set aside
         commit_generation(root / "data/build/operations", index, files)
@@ -1216,16 +1388,134 @@ def restore(src: Path, root: Path = ROOT) -> int:
     return 0
 
 
+DELIVERED_STALE_DAYS = 8
+NOT_READ_YET = "not read yet"
+
+
+def _age_days(at, now: datetime) -> float | None:
+    try:
+        t = datetime.strptime(str(at), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    return (now - t).total_seconds() / 86400
+
+
+def delivered_line(sid: str, entry: dict | None, now: datetime) -> str:
+    """The refresh's line for a Mac reader's delivered read: "not read yet", or its own time, its count, the latest
+    run's failure, and "stale" past DELIVERED_STALE_DAYS. Counts, times and fixed words only."""
+    lg = (entry or {}).get("last_good")
+    fail = (entry or {}).get("failure")
+    kind = fail.get("kind") if isinstance(fail, dict) else None
+    if not isinstance(lg, dict):
+        return f"{sid}: {NOT_READ_YET}" + (f" (the latest run on the Mac failed: {kind})" if kind else
+                                           " (no read delivered from the Mac's runner)")
+    line = f"{sid}: delivered read of {lg.get('read_at')} ({lg.get('count')} operations)"
+    if kind:
+        line += f"; the latest run on the Mac failed: {kind}, its last good read kept"
+    age = _age_days(lg.get("read_at"), now)
+    if age is None or age > DELIVERED_STALE_DAYS:
+        line += f"; stale: older than its weekly cadence ({DELIVERED_STALE_DAYS} days)"
+    return line
+
+
+def merge_delivered(src: Path | None, sid: str, state_dir: Path = STATE_DIR, now: datetime | None = None) -> int:
+    """Put a Mac reader's delivered read (an archive of a generation holding that source alone) into the state in
+    place of what the state held for it, as one new generation; with no file, take the source's entry out ("not read
+    yet"). Exit 0 merged or not read yet, 1 nothing changed (the reason printed), 2 not a Mac reader's source id."""
+    now = now or datetime.now(UTC)
+    if sid not in mac_source_ids():
+        print("not merged: not a source read on the Mac's runner")
+        return 2
+    delivered_index, delivered = {}, {}
+    if src is not None and Path(src).is_file():
+        got = _archive(Path(src))
+        if got is None:
+            return 1
+        delivered_index, delivered = got
+        if set(delivered_index) != {sid} or any((m := DOC_NAME.fullmatch(n)) is None or m.group(1) != sid
+                                                for n in delivered):
+            print("not merged: the delivered archive holds another source")
+            return 1
+        try:
+            if validate_generation(delivered_index, delivered):
+                print("not merged: the delivered read fails the record check")
+                return 1
+        except StateError as e:
+            print(f"not merged: {error_detail(e)}")
+            return 1
+    try:
+        index, docs = load_generation(state_dir)
+        index = {k: v for k, v in index.items() if k != sid}
+        docs = {n: d for n, d in docs.items() if (DOC_NAME.fullmatch(n) or [None, None])[1] != sid}
+        index.update(delivered_index)
+        docs.update(delivered)
+        validate_generation(index, docs)
+        if index or Path(state_dir).exists():
+            commit_generation(state_dir, index, docs)
+    except StateError as e:
+        print(f"not merged: {error_detail(e)}")
+        return 1
+    print(delivered_line(sid, delivered_index.get(sid), now), flush=True)
+    return 0
+
+
+def delivered_status(sid: str, state_dir: Path = STATE_DIR) -> dict:
+    """A Mac reader's source in the state, in this order: pieces (the Mac runs counted on its index entry), issues_read,
+    issues_left and volumes_unlisted (the reader's status_counts of the read in progress: the held read of a piece
+    where there is one, else the last good read; 0 where it gives none), stopped (the fixed word of the reason that
+    read stopped before its end, STOP_WORDS, or None), source_id, read_at (the last good read's time, None for none),
+    complete (true only with a last good read whose own notes say it read to the end and no held read beside it) and
+    failure (the latest run's kind, or None). Counts, times and fixed words only."""
+    try:
+        index, docs = load_generation(state_dir)
+    except StateError:
+        index, docs = {}, {}
+    e = index.get(sid) if isinstance(index.get(sid), dict) else {}
+    lg = docs.get(f"{sid}.json") if isinstance(e.get("last_good"), dict) else None
+    held = docs.get(f"{sid}.held.json") if isinstance(e.get("held"), dict) else None
+    current = held if isinstance(held, dict) else lg if isinstance(lg, dict) else None
+    counts = {"issues_read": 0, "issues_left": 0, "volumes_unlisted": 0}
+    mod = next((m for m in (load(n) for n in READERS) if m.SOURCE_ID == sid), None)
+    give = getattr(mod, "status_counts", None)
+    if current is not None and callable(give):
+        counts.update({k: v for k, v in (give(current) or {}).items() if k in counts and _count_ok(v)})
+    why = stopped_reason(current.get("notes")) if current is not None else None
+    fail = e.get("failure") if isinstance(e.get("failure"), dict) else None
+    return {"pieces": e.get("pieces") if _count_ok(e.get("pieces")) else 0, **counts,
+            "stopped": STOP_WORDS.get(why), "source_id": sid,
+            "read_at": lg.get("read_at") if isinstance(lg, dict) else None,
+            "complete": isinstance(lg, dict) and stopped_reason(lg.get("notes")) is None and held is None,
+            "failure": fail.get("kind") if fail else None}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="operations.base")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--source", default="")
+    r.add_argument("--mac", action="store_true")
+    r.add_argument("--minutes", type=float, default=None)
+    r.add_argument("--stop-file", type=Path, default=None)
+    r.add_argument("--parts-limit", type=int, default=None)
     for name in ("pack", "restore"):
         sub.add_parser(name).add_argument("file", type=Path)
+    md = sub.add_parser("merge-delivered")
+    md.add_argument("--source", required=True)
+    md.add_argument("file", type=Path, nargs="?", default=None)
+    ds = sub.add_parser("delivered-status")
+    ds.add_argument("--source", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "run":
-        return run(a.source.strip() or None)
+        if a.minutes is not None and not (0 < a.minutes <= 24 * 60):
+            print("--minutes is out of range")
+            return 2
+        return run(a.source.strip() or None, mac=a.mac, minutes=a.minutes, stop_file=a.stop_file,
+                   parts_limit=a.parts_limit)
+    if a.cmd == "merge-delivered":
+        return merge_delivered(a.file, a.source.strip())
+    if a.cmd == "delivered-status":
+        print(json.dumps(delivered_status(a.source.strip())))       # in its own order: the counts first
+        return 0
     return pack(a.file) if a.cmd == "pack" else restore(a.file)
 
 

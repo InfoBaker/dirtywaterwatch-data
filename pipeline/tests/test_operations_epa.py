@@ -1202,7 +1202,8 @@ def test_the_lists_that_ask_run_before_the_reader_that_answers(monkeypatch, tmp_
                                                                           "bytes": 0}}
     monkeypatch.setattr(base, "run_source", fake)
     assert base.run(None, tmp_path / "operations") == 0
-    assert order == sorted(mods, key=mods.get)                   # every reader, in READERS order
+    # every reader GitHub's runner reads, in READERS order (a reader read on the Mac's runner is skipped there)
+    assert order == [s for s in sorted(mods, key=mods.get) if s not in base.mac_source_ids()]
     wf = (Path(__file__).resolve().parents[2] / ".github/workflows/operations.yml").read_text()
     assert 'operations.base run --source "$OPS_SOURCE"' in wf     # one run of every reader, in that order
 

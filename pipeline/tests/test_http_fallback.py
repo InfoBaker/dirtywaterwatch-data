@@ -26,6 +26,15 @@ def response(code=200, body=b'id\n1\n', headers=None, url=URL):
     return r
 
 
+# An invented page of the form AWS WAF serves for its CAPTCHA action (the script address and ids are placeholders).
+AWS_WAF_CAPTCHA = (b'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Human Verification</title>'
+                   b'<script type="text/javascript" src="https://example.token.awswaf.com/example/jsapi.js"></script>'
+                   b'<script>window.awsWafCookieDomainList = [];</script></head><body><div id="captcha-container">'
+                   b'</div><noscript><h1>JavaScript is disabled</h1>In order to continue, we need to verify that '
+                   b"you're not a robot. This requires JavaScript. Enable JavaScript and then reload the page."
+                   b'</noscript></body></html>')
+
+
 @pytest.fixture
 def http(monkeypatch, tmp_path):
     import http_fallback as h
@@ -86,6 +95,10 @@ def test_direct_datacenter_isp_order_and_meta(http, tmp_path):
     # Orrville's and Wooster's archive hosts, 2026-11-29: a verification page that reloads itself
     (200, b'<html><head><title>One moment, please...</title></head><body>Loader Please wait while your request is '
           b'being verified...</body></html>', {}),
+    # AWS WAF's CAPTCHA action: HTTP 405 and a "Human Verification" page (rules.ks.gov to GitHub's runner, probe of
+    # 2026-12-24: 2,547 bytes), with the action header and without it; a bot check, never a refusal to retry
+    (405, AWS_WAF_CAPTCHA, {'x-amzn-waf-action': 'captcha'}),
+    (405, AWS_WAF_CAPTCHA, {}),
 ])
 def test_bot_check_stops_all_requests(http, code, body, headers):
     h, state = http
@@ -908,6 +921,113 @@ def test_403_bot_check_is_final_before_any_proxy_discovery(http, monkeypatch, co
     discover.assert_not_called()
     assert state.used == 0
     assert h.take_barriers('tn-test') == ['bot check at agency.example.gov']
+
+
+@pytest.mark.parametrize('headers', [{'x-amzn-waf-action': 'captcha'}, {}])
+def test_a_405_human_verification_page_is_final_before_any_proxy_discovery(http, monkeypatch, headers):
+    # AWS WAF's CAPTCHA action is a bot check: no tier is asked, no proxy is discovered, the host is not asked again in
+    # the run, and the barrier note names the host only
+    h, state = http
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    get = getter(response(405, AWS_WAF_CAPTCHA, headers), response())
+    with pytest.raises(h.BotCheck, match='bot check at agency.example.gov'):
+        common.http_get(URL, get=get, source_id='ks-test')
+    with pytest.raises(h.BotCheck):
+        common.http_get(URL + '?page=2', get=get, source_id='ks-test')
+    assert get.call_count == 1
+    discover.assert_not_called()
+    assert state.used == 0
+    assert h.take_barriers('ks-test') == ['bot check at agency.example.gov']
+
+
+KS_URL = 'https://rules.ks.gov/api/policy-library-public/collections/example/sections'
+
+
+def test_the_kansas_register_is_read_directly_only_and_never_through_a_proxy_tier(http, monkeypatch):
+    # rules.ks.gov (DIRECT_ONLY_HOSTS): a plain 403 and a failed connection reach the reader as the direct read gave
+    # them, with a proxy plan configured: no tier is engaged, no proxy discovered, no byte of the budget spent
+    h, state = http
+    assert 'rules.ks.gov' in h.DIRECT_ONLY_HOSTS and h.DIRECT_ONLY_HOSTS['rules.ks.gov']
+    discover = Mock(wraps=state.proxy)
+    monkeypatch.setattr(state, 'proxy', discover)
+    direct = response(403, PLAIN_403, url=KS_URL)
+    get = getter(direct, response(url=KS_URL))
+    assert common.http_get(KS_URL, get=get, source_id='ks-test') is direct
+    assert routes(get) == ['direct']
+    get = getter(requests.ConnectionError('no route'), response(url=KS_URL))
+    with pytest.raises(requests.ConnectionError):
+        common.http_get(KS_URL, get=get, source_id='ks-test')
+    assert routes(get) == ['direct']
+    discover.assert_not_called()
+    assert state.used == 0
+
+
+@pytest.mark.parametrize('plan', [True, False])
+def test_a_bot_check_at_the_kansas_register_ends_the_read_with_or_without_a_proxy_plan(http, monkeypatch, plan):
+    # the Mac's runner has no proxy plan: the Register's answer is still checked, and AWS WAF's CAPTCHA page ends the
+    # read with the barrier note naming the host
+    h, state = http
+    if not plan:
+        monkeypatch.delenv('WEBSHARE_API', raising=False)
+    get = getter(response(405, AWS_WAF_CAPTCHA, {'x-amzn-waf-action': 'captcha'}, url=KS_URL), response(url=KS_URL))
+    with pytest.raises(h.BotCheck, match='bot check at rules.ks.gov'):
+        common.http_get(KS_URL, get=get, source_id='ks-test')
+    assert get.call_count == 1 and routes(get) == ['direct']
+    assert h.take_barriers('ks-test') == ['bot check at rules.ks.gov']
+    ok = getter(response(url=KS_URL))
+    assert common.http_get(KS_URL, get=ok, source_id='ks-test').status_code == 200
+
+
+class CountingRaw:
+    """A streamed body that counts the bytes read from it (no urllib3 stream: Requests reads it with read)."""
+
+    def __init__(self, body: bytes):
+        self._body, self.read_bytes = io.BytesIO(body), 0
+
+    def read(self, n=-1, **kw):
+        chunk = self._body.read(n)
+        self.read_bytes += len(chunk)
+        return chunk
+
+    def close(self):
+        pass
+
+
+def streamed(code, body, headers, url=KS_URL):
+    r = requests.Response()
+    r.status_code, r.url = code, url
+    r.headers.update(headers)
+    r.raw = CountingRaw(body)
+    return r
+
+
+def test_a_streamed_register_answer_is_checked_on_its_first_128_kb_and_passed_on_whole(http, monkeypatch):
+    # the bot check reads a prefix of a streamed answer, never the whole body before the reader's own byte cap applies;
+    # the reader then receives every byte as sent
+    h, _state = http
+    monkeypatch.delenv('WEBSHARE_API', raising=False)
+    body = bytes(range(256)) * 20_000                              # 5,120,000 bytes
+    r = streamed(200, body, {'Content-Type': 'application/pdf'})
+    got = common.http_get(KS_URL, get=getter(r), source_id='ks-test', stream=True)
+    assert got is r and r.raw.read_bytes <= 131072 + 65536
+    assert b''.join(got.iter_content(1 << 16)) == body and r.raw.read_bytes == len(body)
+    # a streamed CAPTCHA page is still a bot check
+    page = streamed(405, AWS_WAF_CAPTCHA, {'Content-Type': 'text/html'})
+    with pytest.raises(h.BotCheck, match='bot check at rules.ks.gov'):
+        common.http_get(KS_URL, get=getter(page), source_id='ks-test', stream=True)
+    assert h.take_barriers('ks-test') == ['bot check at rules.ks.gov']
+
+
+def test_the_readers_byte_cap_applies_to_a_streamed_register_answer_while_it_is_received(http, monkeypatch):
+    from operations import base
+    monkeypatch.delenv('WEBSHARE_API', raising=False)
+    r = streamed(200, b'%PDF' + b'x' * 5_000_000, {'Content-Type': 'application/pdf'})
+    ctx = base.Context(source_id='ks-test', read_at='2027-01-20T07:41:00Z', meter=base.Meter(5), get=getter(r),
+                       sleep=lambda s: None)
+    with pytest.raises(base.ReadError) as err:
+        base.fetch(ctx, KS_URL, max_bytes=200_000)
+    assert err.value.kind == 'too_large' and r.raw.read_bytes <= 200_000 + 2 * 65536
 
 
 def test_403_retry_is_bounded_by_the_shared_budget(http, capsys):

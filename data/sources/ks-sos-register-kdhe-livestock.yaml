@@ -1,0 +1,89 @@
+raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
+id: "ks-sos-register-kdhe-livestock"
+name: "Kansas Register: KDHE notices of permits for confined feeding facilities"
+url: "https://rules.ks.gov/api/policy-library-public/collections/29b1a920-facc-44b1-89b2-a5ef675bf1bc/sections"
+homepage: "https://rules.ks.gov/"
+kind: "html"
+level: "state"
+description: "The Kansas Department of Health and Environment publishes its proposed water pollution control permits each week in the Kansas Register, the Secretary of State's official publication. Under the heading \"Pending Permits for Confined Feeding Facilities,\" each entry gives a livestock permit's Kansas number, its federal number where there is one, the legal description of the site (quarter section, township, range and county), the river basin, the proposed action, and head counts and animal units by kind. Each notice proposes an action, such as issuing, reissuing or terminating a permit. We place each permit at the center of the land section its legal description names, using the Bureau of Land Management's survey layer. Each permit is listed from its latest notice, with the date of the Register issue that printed it. We show a permit on the map for the term Kansas law sets (five years, or 10 for a state permit noticed since July 1, 2025), counted by our rule from its latest notice to issue or reissue it."
+# Read by pipeline/operations/ks_sos_register_kdhe_livestock.py on the Mac's own runner (READ_ON "mac"; the private
+#   site repository's job, which delivers the read to R2 state/ks-sos-register-kdhe-livestock.tar.gz), never by the
+#   weekly operations run on GitHub's runner or by the hourly refresh, which merges the delivered read
+#   (operations.base merge-delivered) and states its own time. The Register is a policy library on rules.ks.gov with a public JSON interface (the url above lists its
+#   volumes); the reader walks volumes, issues, each issue's "Notices" section and the department's notices of
+#   proposed water pollution control permits, and reads each notice's accessible HTML or, where there is none, its
+#   Word file. The archive "Kansas Register Archive 1982-2020" holds one PDF a weekly issue; the reader reads each
+#   issue's PDF from Volume 20, Issue 27 (July 5, 2001), the first whose text is the publisher's own.
+# Measured 2026-12-25 from a computer the Register answers (rules.ks.gov/robots.txt allows every path):
+#   - the collection lists six volumes from 2021 (328 issues to Issue 52, Dec. 24, 2026) and the archive's 39 volumes
+#     (2,065 issues from 1982 to 2020);
+#   - archive issues of 1988 to June 28, 2001 sampled (six a year from 1987 to 1995, others from 1996 to 2001) are page
+#     scans with OCR text ("Canon" as creator, one large picture a page); the earliest confined feeding notice seen is
+#     KS-AG-87-34 (issue of Jan. 7, 1988); OCR text misreads names, numbers and counties, so those issues are not read;
+#   - from July 5, 2001, every issue sampled (2001 to 2020) is a PDF of the publisher's own text (Acrobat Distiller,
+#     later Adobe InDesign), 0.4 to 4.5 MB.
+#   The first read asks about 1,300 times for 2021 to 2026 and twice for each archive issue from July 2001 (about
+#   1,040), about 3,400 requests in all at one a second; a weekly read asks about 16 (the collection, the volumes from
+#   2021, the archive folder, each new issue and the issue of the week before, which is read again until it is
+#   14 days old) and a request to BLM's section layer when an entry names a new section.
+# The runner: rules.ks.gov answers GitHub's runner with an AWS WAF CAPTCHA page (HTTP 405, "Human Verification") on
+#   its interface and its documents (probe of 2026-12-24) and answers the Mac; it is read from the Mac's own runner
+#   since 2026-12-26. The shared transport reads the host directly only (http_fallback.DIRECT_ONLY_HOSTS):
+#   no proxy tier, and a bot check met there ends the read and is recorded as the barrier, never solved.
+# The term (ours, from Kansas's rule; the reader's docstring): no notice states its permit's term, so the term the
+#   rule set at the notice decides, from the notice's date, no margin: K.S.A. 65-166a(b), "shall expire five years
+#   from the date of its issuance" until July 1, 2025 and "10 years" since (L. 2025, ch. 20); K.A.R. 28-16-62(d),
+#   "a fixed term not to exceed ten years" since Oct. 30, 2026 (five before); a federal permit five years at most. A
+#   term starts at the latest notice that issues or reissues the permit; a record past its term, with no such notice,
+#   or whose latest notice proposes termination is listed with its last notice date and not drawn.
+# What an entry is, in the department's words (notice KS-AG-26-391, Dec. 17, 2026): under "Public Notice No.
+#   KS-AG-..." and "Pending Permits for Confined Feeding Facilities", the cells "Name and Address of Applicant",
+#   "Legal Description" and "Receiving Water", then "Kansas Permit No. A-...." ("Federal Permit No. KS......." where
+#   there is one) and a paragraph: "The proposed action is to reissue an existing State permit for an existing facility
+#   for 80 head (112 animal units) of mature dairy cows ...". A swine facility's application ("This is notification
+#   KDHE has received a complete permit application ...") sets "Owner of Property Where Facility Will Be Located"
+#   beside the applicant. The department's preamble: the "final action will result in a Federal National Pollutant
+#   Discharge Elimination System Authorization and/or a Kansas Water Pollution Control permit being issued".
+# Status: none. A notice proposes an action (issue, reissue, modify, terminate, approve a plan update) and says
+#   neither that a permit was issued nor that it is in force. Every record's status is not stated and gives_no_status
+#   is true; the proposed action is kept as the permit's kind as written.
+# Name: the applicant cell's first line that reads as a facility or site, where the cell names two or more before
+#   its street line (a facility and its applicant or contact); a cell naming one gives no name (the site prints "Name
+#   not listed"). The applicant's and every contact person's name, the mailing address, the owner of the property and
+#   the town are never read. Archive entries give no name: the PDF's text sets the cell's lines as the page wraps them.
+# Point: the center of the section the legal description names, from BLM's national PLSS layer of sections
+#   (https://gis.blm.gov/arcgis/rest/services/Cadastral/BLM_Natl_PLSS_CadNSDI/MapServer/2; its description, read
+#   2026-12-25: "The PLSS First Division feature class is the sections and other types of divisions that divide the
+#   PLSS Townships", NAD 83), point_basis "section"; kept only inside the named county or within 500 m of it.
+#   A description naming more than one section gets no point (in the 2021 to 2026 notices, about a fifth).
+# Federal numbers: link_ids.npdes_permit where the entry gives one (KS and seven digits); the export leaves out of this
+#   list every record whose federal number EPA's permit file holds for Kansas.
+# Record link: the notice's own document (its accessible HTML, else its PDF copy; an archive entry's issue PDF).
+cadence: "weekly"
+license: "none stated (public records)"
+attribution: "Kansas Department of Health and Environment"
+# listed_as: the department's heading "Pending Permits for Confined Feeding Facilities".
+listed_as: "confined feeding facility"
+note: "The list holds the state livestock permits the Kansas Department of Health and Environment noticed in the Kansas Register since July 5, 2001, each from its latest notice."
+# beside_epa: shown beside EPA's ICIS-NPDES permit file, which Kansas' row also names; the export leaves out of this list
+#   every record whose federal permit number (link_ids.npdes_permit) is one of EPA's records of Kansas.
+beside_epa: true
+gives_no_status: true
+gives_no_status_basis:
+  read: "2026-12-25"
+  list:
+    url: "https://rules.ks.gov/"
+    heading: "Pending Permits for Confined Feeding Facilities"
+    row_form: "Kansas Permit No. <number>, then \"The proposed action is to ...\""
+  status_column: "none"
+enabled: true
+role: "permits"
+event_types: []
+states: ["KS"]
+access: ["api", "html", "pdf"]
+access_detail: "Public JSON interface of the Kansas Register on rules.ks.gov, no login: one HTML or Word document a notice from 2021, one PDF an issue before."
+machine_readable: false
+# legal_basis: the articles' titles as the Kansas Administrative Regulations collection on rules.ks.gov gives them
+#   (agency 28, Department of Health and Environment; read 2026-12-25), and the regulations each notice cites.
+legal_basis: "K.A.R. 28-18 (Animal and Related Waste Control) and K.A.R. 28-18a (Swine and Related Waste Control); each notice cites K.A.R. 28-16-57a through 63, 28-18-1 through 17 and 28-18a-1 through 31 and 33. The term: K.S.A. 65-166a(b), five years from issuance until July 1, 2025 and 10 years since; K.A.R. 28-16-62(d), a fixed term of at most 10 years since Oct. 30, 2026 (five years before)"
+checked: "2026-12-25"

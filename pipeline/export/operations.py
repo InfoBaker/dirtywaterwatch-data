@@ -88,7 +88,13 @@ out/operations/<st>.json  {state, sources, count, operations}
                            (operation_counts.is_drawn). A registry file that
                            sets both keys stops the export, naming the source id (BOTH_FLAGS); so does a source whose
                            file says gives_no_status: true while one of its records gives a status as written, of
-                           its own or on any of its permits (NO_STATUS_GIVEN).
+                           its own or on any of its permits (NO_STATUS_GIVEN). A record whose norm carries a term of
+                           ours (operations/schema.py NORM_TERM_KEYS: the Kansas Register) is drawn only while that
+                           term runs on the export's own day (term_basis "notice" and term_end after that day):
+                           otherwise it is listed with its last notice date and marked outside_term true (below).
+              outside_term only on a record whose norm carries a term: true when the term does not run on the export's
+                           day (past its term_end, a proposed termination, or no notice that issues or reissues the
+                           permit); never drawn (operation_counts.is_drawn); absent while the term runs.
               detail_cell  the half-open 0.5 degree cell holding the point rounded to 5 decimals, named by its signed
                            south-west corner ("n42.5_w096.5": latitude two digits, longitude three, one decimal
                            each); null with no point. A point outside its state's box keeps its own cell.
@@ -124,7 +130,9 @@ out/operations/<st>.json  {state, sources, count, operations}
               and not drawn) and mapped_reason: stale (the last day of the period the list's own date states is more
               than three years before the export: a list dated 2017 is stale once Dec. 31, 2017, is more than three
               years past), unread_90_days (neither a whole read nor an unchanged probe in the 90 days before the
-              export) or not_available (no records could be read); null when mapped.
+              export) or not_available (no records could be read); null when mapped; count_outside_term (only on
+              a source whose records carry a term of ours: how many of its records are marked outside_term, counted
+              from the records that remain, operation_counts.recount_operations).
 out/operations/index.json  {ST: {count_drawn, count_listed, count_not_in_force, count_epa_unpermitted, sources, box,
                            detail_version}}
   count_epa_unpermitted  the state's listings that are EPA's records of an operation without a federal discharge permit
@@ -155,7 +163,7 @@ from pathlib import Path
 from build.removal_inputs import filtered
 from common import BUILD_DIR, DATA_DIR, OUT_DIR
 from export.operation_counts import (check_operation_counts, check_operations_shape, data_date_end, is_drawn,
-                                     recount_operations)
+                                     outside_term_count, recount_operations)
 from operations import counties as COUNTIES
 
 STATE_DIR = BUILD_DIR / "operations"
@@ -788,6 +796,22 @@ def national_wanted(states, sources_of: dict[str, str], rows: dict | None) -> se
     return {sid for st in states for sid in national_sources_of(st, sources_of, rows)}
 
 
+def mark_term(o: dict, day: date) -> None:
+    """outside_term on a record whose norm carries a term (operations/schema.py NORM_TERM_KEYS): true unless its
+    term_basis is "notice" and its term_end is after `day` (the term runs from the notice's date to term_end, no
+    margin); a record with no term keys is left as it is."""
+    n = o.get("norm") if isinstance(o.get("norm"), dict) else {}
+    if "term_basis" not in n:
+        o.pop("outside_term", None)
+        return
+    end = n.get("term_end")
+    running = n.get("term_basis") == "notice" and isinstance(end, str) and end > day.isoformat()
+    if running:
+        o.pop("outside_term", None)
+    else:
+        o["outside_term"] = True
+
+
 def build(states: list[str], loaded: dict, index: dict, registry: dict | None, now: datetime,
           sources_of: dict[str, str], rows: dict | None = None, epa_points: tuple | None = None,
           point_tally: dict | None = None, beside_tally: dict | None = None,
@@ -804,6 +828,8 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
     (export/operation_links.py sets them)."""
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
     kept_of, read_of, all_in_of = {}, {}, {}
+    from operations.base import mac_source_ids
+    mac_sources = mac_source_ids()
     pts, why = epa_points if epa_points is not None else (None, "points file missing")
     for st in states:
         own = own_sources_of(st, sources_of, rows, registry)
@@ -857,6 +883,8 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             kind = no_status_kind(reg, sid)
             if kind == "no_status":
                 check_no_status_given(kept or [], sid)
+            if failure == "state_missing" and index.get(sid) is None and sid in mac_sources:
+                failure = None      # a source read on the Mac's runner with nothing delivered yet: not read yet
             src = filtered(source_entry(sid, index.get(sid), failure, kept is not None, reg, now,
                                         all_in_epa_file=all_in_of.get(sid, False)))
             if not src["mapped"]:
@@ -868,6 +896,7 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
             sources.append(src)
             ops.extend(kept or [])
         for o in ops:
+            mark_term(o, now.date())
             o["drawn"] = is_drawn(o, unmapped, current, no_status)
             o["detail_cell"] = cell(o.get("lat"), o.get("lon"))
             o["releases"] = []

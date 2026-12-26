@@ -1083,7 +1083,9 @@ def test_the_workflow_names_every_reader_as_a_source_to_read_by_hand():
     text = d[True]["workflow_dispatch"]["inputs"]["source"]["description"]
     import importlib
     for name in base.READERS:
-        assert importlib.import_module(f"operations.{name}").SOURCE_ID in text
+        mod = importlib.import_module(f"operations.{name}")
+        # a reader read on the Mac's runner (READ_ON) is read by hand there, never named here
+        assert (mod.SOURCE_ID in text) is (base.read_on(mod) is None)
 
 
 def test_the_source_files_state_each_status_table():

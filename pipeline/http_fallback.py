@@ -58,6 +58,14 @@ after a plain 403 or no connection, and the caller gets the direct answer or err
 host gets no verdict for the run (other readers may still try its tiers); a direct redirect hop it cannot pay for ends
 the read with RequestBudgetSpent. Without a budget the transport is as before.
 
+Hosts read directly only (DIRECT_ONLY_HOSTS, each with its written reason): no proxy tier is ever engaged for them,
+whatever the answer or the error and whether or not a proxy plan is configured, and their answers are checked for a bot
+check even where no plan is configured (a read with no plan otherwise returns the direct answer unchecked). A bot check
+there raises BotCheck with the barrier note "bot check at <host>"; a plain 403, any other answer and a connection
+failure reach the caller as the direct read gave them. rules.ks.gov (the Kansas Register): read from the Mac's own
+runner, which the Register answers, on the rule that a bot check is never solved and never gone round by changing
+addresses (2026-12-26); GitHub's runner meets its CAPTCHA (HTTP 405, "Human Verification").
+
 A host listed there with "session": true (an Oracle APEX report, whose CSV is given only in the session its page opens,
 to the same address with the session's cookie) keeps the exit of whichever proxy tier read the session's first page (a
 data-centre or ISP proxy, whose address is fixed, or the residential session) and the cookies the host set through it:
@@ -96,6 +104,11 @@ from urllib3.util.ssl_match_hostname import CertificateError
 
 API = 'https://proxy.webshare.io/api/v2/'
 TIERS = ('proxy-datacenter', 'proxy-isp')
+# hosts read directly only, with the reason (module docstring): never a proxy tier, every answer checked for a bot check
+DIRECT_ONLY_HOSTS = {
+    'rules.ks.gov': 'the Kansas Register is read from the Mac\'s own runner only; a bot check there is never solved or '
+                    'gone round by another address',
+}
 STATS_DEADLINE_S = 30     # Webshare's day total: the whole answer within this many seconds (plus one idle read), else None
 STATS_MAX_BYTES = 65536   # and no larger than this (the answer is a few hundred bytes)
 TRIES = 3            # proxies of one tier tried after connection-phase failures (one, then up to two others)
@@ -2004,6 +2017,49 @@ def _pinned_get(getter, url, kwargs, shared, host, source_id, pin):
         _report(shared, trace)
 
 
+PEEK_BYTES = 131072      # the prefix of a streamed answer a direct-only host's bot check reads (_bot's own limit)
+
+
+def _peek(r):
+    """(the first PEEK_BYTES of an answer's body, whether that is the whole body). A body already read (a redirect
+    hop, a test's answer) is taken as it is; a streamed one is read only that far, and the chunks read are put back in
+    front of the rest, so the caller's iter_content (and content) gives every byte as sent, with its own byte cap
+    applying while the rest is received."""
+    body = getattr(r, '_content', False)
+    if isinstance(body, (bytes, bytearray)):
+        return bytes(body[:PEEK_BYTES]), len(body) <= PEEK_BYTES
+    it = r.iter_content(1 << 16)
+    head, size, whole = [], 0, True
+    for chunk in it:
+        head.append(chunk)
+        size += len(chunk)
+        if size >= PEEK_BYTES:
+            whole = False
+            break
+
+    def replay(chunk_size=1, decode_unicode=False):
+        yield from head
+        yield from it
+    r.iter_content = replay
+    return b''.join(head)[:PEEK_BYTES], whole and size <= PEEK_BYTES
+
+
+def _direct_only_get(getter, url, kwargs, source_id):
+    """A host of DIRECT_ONLY_HOSTS: the direct read alone, never a proxy tier. Every answer (each redirect hop too) is
+    checked for a bot check on its headers and the first PEEK_BYTES of its body (_peek: a streamed body is never read
+    whole here, so the caller's byte cap applies while it is received), which raises BotCheck with the barrier note
+    "bot check at <host>"; any other answer or error reaches the caller as the direct read gave it."""
+    host = _host(url)
+    r = _direct_get(getter, url, kwargs)
+    for item in [*getattr(r, 'history', ()), r]:
+        body, whole = _peek(item)
+        if _bot(item, body, complete=whole):
+            r.close()
+            _note_barrier(source_id, f'bot check at {host}')
+            raise BotCheck(f'bot check at {host}') from None
+    return r
+
+
 def _get(url, *, get=None, source_id=None, **kwargs):
     """Keep the caller's getter/session, headers, cookies, timeout and status handling.
 
@@ -2013,6 +2069,8 @@ def _get(url, *, get=None, source_id=None, **kwargs):
     """
     getter = get or requests.get
     validate_url(url)
+    if _host(url) in DIRECT_ONLY_HOSTS:
+        return _direct_only_get(getter, url, kwargs, source_id)
     if not (os.environ.get('WEBSHARE_API') or os.environ.get('WEBSHARE_SOCKET')):
         return _direct_get(getter, url, kwargs)
     shared, host = state(), _host(url)

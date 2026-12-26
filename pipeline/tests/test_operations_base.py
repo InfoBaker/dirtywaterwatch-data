@@ -779,7 +779,9 @@ def test_the_state_archive_restores_only_operations_state_files(tmp_path):
 def test_the_run_command_reads_every_reader_and_exits_one_on_a_failure(tmp_path, capsys):
     rc = base.run(None, tmp_path, get=lambda url, **kw: response(url, b"x", 403), sleep=lambda s: None)
     out = capsys.readouterr().out
-    assert rc == 1 and out.count("failure refused") == len(base.READERS) == 38
+    # the Kansas Register is read on the Mac's runner only: skipped here with its line, every other reader asked
+    assert rc == 1 and out.count("failure refused") == len(base.READERS) - 1 == 38
+    assert out.count("read on the Mac's runner and delivered through R2 (not read here)") == 1
     assert base.run("mt-deq-cafo", tmp_path, get=mt_web(), sleep=lambda s: None) == 0
 
 
@@ -811,11 +813,13 @@ def test_the_read_step_reads_the_source_given_by_hand_or_every_source():
 
 
 def test_the_workflows_source_input_names_every_registered_reader():
+    # every reader GitHub's runner reads; a reader read on the Mac's runner (READ_ON) is named nowhere in it
     import importlib
     text = workflow()["on"]["workflow_dispatch"]["inputs"]["source"]["description"]
     for name in base.READERS:
-        assert importlib.import_module(f"operations.{name}").SOURCE_ID in text
-    assert "pa_dep_cafo" in base.READERS
+        mod = importlib.import_module(f"operations.{name}")
+        assert (mod.SOURCE_ID in text) is (base.read_on(mod) is None)
+    assert "pa_dep_cafo" in base.READERS and base.mac_source_ids() == {"ks-sos-register-kdhe-livestock"}
 
 
 def test_the_workflow_writes_only_its_own_r2_object_and_gives_secrets_to_steps():
@@ -1629,3 +1633,106 @@ def test_an_id_that_reads_as_a_telephone_number_fails_the_check_as_contact_text(
     schema, rec = _with_ids([{"label": "Program ID", "number": "402-555-0101"}])
     with pytest.raises(schema.ContactText):
         schema.check_operation(rec)
+
+
+# ------------------------------------------------------------------ a reader that reads on its saved read
+
+class OnSaved(Synthetic):
+    """A reader of an archive that only grows: it is handed its last good read (READS_ON_SAVED) and names the parts
+    its records rest on."""
+    SOURCE_ID = "ia-test-saved"
+    READS_ON_SAVED = True
+
+    def __init__(self, parts, bad=None):
+        super().__init__(len(parts))
+        self.parts, self.bad, self.seen = parts, bad, "unset"
+
+    def read(self, ctx, probed):
+        self.seen = ctx.saved
+        res = super().read(ctx, probed)
+        res.parts = self.bad if self.bad is not None else list(self.parts)
+        return res
+
+
+def on_saved(reader, state, at):
+    c = base.Context(source_id=reader.SOURCE_ID, read_at=at, meter=base.Meter(), sleep=lambda s: None)
+    return base.run_source(reader, c, state)
+
+
+def test_a_reader_that_reads_on_its_saved_read_is_handed_it_and_its_parts_are_kept(tmp_path):
+    state = tmp_path / "ops"
+    first = OnSaved(["issue-a", "issue-b"])
+    assert on_saved(first, state, "2026-12-22T07:41:00Z")["failure"] is None
+    assert first.seen is None                                   # no last good read yet
+    _index, docs = base.load_generation(state)
+    assert docs["ia-test-saved.json"]["parts_read"] == ["issue-a", "issue-b"]
+    second = OnSaved(["issue-a", "issue-b", "issue-c"])
+    e = on_saved(second, state, "2026-12-29T07:41:00Z")
+    assert e["failure"] is None and e["last_run"]["outcome"] == "accepted"
+    assert second.seen["parts_read"] == ["issue-a", "issue-b"] and second.seen["count"] == 2
+    assert second.seen["read_at"] == "2026-12-22T07:41:00Z"
+    second.seen["operations"].clear()                           # a copy: the saved read itself is untouched
+    _index, docs = base.load_generation(state)
+    assert docs["ia-test-saved.json"]["parts_read"] == ["issue-a", "issue-b", "issue-c"]
+    assert docs["ia-test-saved.json"]["count"] == 3
+
+
+def test_only_a_reader_that_declares_it_is_handed_its_saved_read(tmp_path):
+    state = tmp_path / "ops"
+
+    class Plain(OnSaved):
+        READS_ON_SAVED = "yes"                                  # only True declares it
+
+    on_saved(Plain(["p"]), state, "2026-12-22T07:41:00Z")
+    again = Plain(["p"])
+    assert on_saved(again, state, "2026-12-29T07:41:00Z")["failure"] is None
+    assert again.seen is None
+    _index, docs = base.load_generation(state)
+    assert docs["ia-test-saved.json"]["parts_read"] == ["p"]
+
+
+@pytest.mark.parametrize("parts, ok", [(["a"], True), ([], True), (["a", "a"], False), ([""], False), ("a", False),
+                                       ([1], False), (["x" * 201], False), (["x" * 200], True)])
+def test_a_reads_parts_are_distinct_ids_of_bounded_length(tmp_path, parts, ok):
+    assert base.parts_ok(parts) is ok
+    state = tmp_path / "ops"
+    e = on_saved(OnSaved(["a"], bad=parts), state, "2026-12-22T07:41:00Z")
+    assert (e["failure"] is None) is ok
+    if not ok:
+        assert e["failure"]["kind"] == "malformed"
+    syn(20, state)
+    doc = json.loads((state / "ia-test-ops.json").read_text())
+    doc["parts_read"] = parts
+    assert base.doc_keys_ok(doc) is ok
+
+
+def test_a_saved_read_with_malformed_parts_stops_its_source(tmp_path):
+    state = tmp_path / "ops"
+    on_saved(OnSaved(["a", "b"]), state, "2026-12-22T07:41:00Z")
+    p = state / "ia-test-saved.json"
+    doc = json.loads(p.read_text())
+    doc["parts_read"] = ["a", "a"]
+    p.write_text(json.dumps(doc))
+    e = on_saved(OnSaved(["a", "b", "c"]), state, "2026-12-29T07:41:00Z")
+    assert e["failure"]["kind"] == "state_unreadable" and e["saved"] is False
+
+
+@pytest.mark.parametrize("cap, used", [(5000, 5000), (1, 1), (20_000, 20_000), (20_001, 30), (0, 30), (-5, 30),
+                                       (True, 30), ("400", 30), (None, 30), (4.0, 30)])
+def test_a_reader_may_set_its_own_request_cap(monkeypatch, tmp_path, cap, used):
+    import types
+    seen = {}
+    mod = types.SimpleNamespace(SOURCE_ID="ia-test-cap", STATE="IA", VERSION=1, probe=lambda c: {})
+    if cap is not None:
+        mod.MAX_REQUESTS = cap
+
+    def read(c, probed):
+        seen["cap"] = c.meter.cap
+        raise base.ReadError("empty", "the read made no records")
+
+    mod.read = read
+    assert base.request_cap(mod) == used
+    monkeypatch.setattr(base, "READERS", ("ia_test_cap",))
+    monkeypatch.setattr(base, "load", lambda name: mod)
+    assert base.run(None, tmp_path / "ops", sleep=lambda s: None) == 1
+    assert seen["cap"] == used
