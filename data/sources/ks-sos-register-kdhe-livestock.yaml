@@ -67,7 +67,7 @@ license: "none stated (public records)"
 attribution: "Kansas Department of Health and Environment"
 # listed_as: the department's heading "Pending Permits for Confined Feeding Facilities".
 listed_as: "confined feeding facility"
-note: "The list holds the state livestock permits the Kansas Department of Health and Environment noticed in the Kansas Register since July 5, 2001, each from its latest notice."
+note: "The list holds the state livestock permits the Kansas Department of Health and Environment noticed in the Kansas Register since July 5, 2001, each from its latest notice, leaving out archive issues that are page scans."
 # beside_epa: shown beside EPA's ICIS-NPDES permit file, which Kansas' row also names; the export leaves out of this list
 #   every record whose federal permit number (link_ids.npdes_permit) is one of EPA's records of Kansas.
 beside_epa: true
