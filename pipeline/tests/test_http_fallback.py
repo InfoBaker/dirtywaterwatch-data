@@ -1019,6 +1019,43 @@ def test_a_streamed_register_answer_is_checked_on_its_first_128_kb_and_passed_on
     assert h.take_barriers('ks-test') == ['bot check at rules.ks.gov']
 
 
+@pytest.mark.parametrize('size', [1_000, 131_071, 131_072, 300_000])
+def test_a_streamed_register_answer_of_any_size_gives_its_content_text_and_chunks_whole(http, monkeypatch, size):
+    # an answer the bot check read to its end (128 KB or less) keeps content, text and iter_content; a longer one is
+    # replayed from the chunks read; each gives every byte as sent
+    monkeypatch.delenv('WEBSHARE_API', raising=False)
+    body = (b'{"items": []}' + b' ' * size)[:size]
+    r = streamed(200, body, {'Content-Type': 'application/json; charset=utf-8'})
+    got = common.http_get(KS_URL, get=getter(r), source_id='ks-test', stream=True)
+    assert got.content == body and got.text == body.decode('utf-8')
+    assert b''.join(got.iter_content(1 << 16)) == body
+
+
+@pytest.mark.parametrize('size', [1_000, 300_000])
+def test_a_streamed_register_answer_reads_once_and_decodes_like_any_requests_answer(http, monkeypatch, size):
+    # a second read of a streamed answer read once already is Requests' own StreamConsumedError, never a shorter body;
+    # decode_unicode gives the text, across a character split between chunks, before and after content is read
+    monkeypatch.delenv('WEBSHARE_API', raising=False)
+    text = ('é' * size)[: size // 2]
+    body = text.encode('utf-8')
+    once = streamed(200, body, {'Content-Type': 'text/plain; charset=utf-8'})
+    got = common.http_get(KS_URL, get=getter(once), source_id='ks-test', stream=True)
+    assert b''.join(got.iter_content(1001)) == body
+    if len(body) > 131072:
+        with pytest.raises(requests.exceptions.StreamConsumedError):
+            b''.join(got.iter_content(1001))
+    else:
+        assert b''.join(got.iter_content(1001)) == body
+    words = streamed(200, body, {'Content-Type': 'text/plain; charset=utf-8'})
+    words.encoding = 'utf-8'                                     # as Requests' adapter sets it from the header
+    got = common.http_get(KS_URL, get=getter(words), source_id='ks-test', stream=True)
+    assert ''.join(got.iter_content(1001, decode_unicode=True)) == text
+    after = streamed(200, body, {'Content-Type': 'text/plain; charset=utf-8'})
+    after.encoding = 'utf-8'
+    got = common.http_get(KS_URL, get=getter(after), source_id='ks-test', stream=True)
+    assert got.content == body and ''.join(got.iter_content(1001, decode_unicode=True)) == text
+
+
 def test_the_readers_byte_cap_applies_to_a_streamed_register_answer_while_it_is_received(http, monkeypatch):
     from operations import base
     monkeypatch.delenv('WEBSHARE_API', raising=False)

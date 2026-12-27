@@ -137,9 +137,9 @@ def test_every_row_has_its_keys_and_values(row):
 
 
 # registered readers whose state's row does not name them yet: read each week and exported nowhere until the row
-# changes over to them, once GitHub's runner has read it (Kansas' row, naming EPA's permit file alone, is to name the
-# department's notices in the Kansas Register beside it)
-READ_NOT_SHOWN = {"KS": ["ks-sos-register-kdhe-livestock"]}
+# changes over to them, once their runner has read it (none since Kansas' row named the department's notices in the
+# Kansas Register, read on the Mac's runner, beside EPA's permit file)
+READ_NOT_SHOWN = {}
 # of those, the lists that are to replace EPA's file in their state's row (the others are to be named beside it)
 CHANGE_OVER = set()
 
@@ -207,12 +207,13 @@ def test_a_list_named_beside_epas_file_without_the_declaration_fails_the_registr
 
 def test_epas_file_is_named_exactly_where_no_list_of_the_states_own_is_read_and_it_holds_a_permit():
     """A state whose row names a list of its own names EPA's file only beside a list that declares beside_epa (the
-    export shows an operation on both once, as EPA's record): Georgia's, Nevada's, Connecticut's, Idaho's and Utah's;
+    export shows an operation on both once, as EPA's record): Georgia's, Nevada's, Connecticut's, Idaho's, Utah's,
+    Alabama's and Kansas';
     every other jurisdiction the file holds a permit for names it, and an epa_only row always does."""
     named = {r["state"] for r in ROWS if EPA in r["sources"]}
     own = {r["state"] for r in ROWS if r["status"] == "read"}
     beside = {r["state"] for r in ROWS if EPA in r["sources"] and r["status"] == "read"}
-    assert beside == {"AL", "CT", "GA", "ID", "NV", "UT"}
+    assert beside == {"AL", "CT", "GA", "ID", "KS", "NV", "UT"}
     assert named == (EPA_STATES - own) | beside
     assert named & own == beside
     assert {r["state"] for r in ROWS if r["status"] == "epa_only"} <= named
@@ -244,8 +245,13 @@ def test_the_four_states_say_what_the_search_found():
                               "almost all voided, transferred, not issued or withdrawn (checked Dec. 22, 2026).", None)
     assert (rows["OR"]["status"], rows["OR"]["status_text"], rows["OR"]["sources"]) == ("read", None, ["or-oda-cafo"])
     assert (rows["WI"]["status"], rows["WI"]["status_text"], rows["WI"]["sources"]) == ("read", None, ["wi-dnr-cafo"])
-    assert rows["KS"]["barrier_text"] == ("Kansas' livestock waste management pages returned a bot check, and its "
-                                          "permit system opened on a sign-in page (checked Dec. 22, 2026).")
+    # Kansas' list is read from the department's notices in the Kansas Register; the department's own barrier stays
+    # recorded, as its own
+    assert (rows["KS"]["status"], rows["KS"]["status_text"], rows["KS"]["barrier_text"], rows["KS"]["checked"]) == (
+        "read", None, "The Kansas Department of Health and Environment's livestock waste management pages returned a "
+                      "bot check, and its permit system opened on a sign-in page (checked Dec. 22, 2026).",
+        "2026-12-25")
+    assert rows["KS"]["sources"] == [EPA, "ks-sos-register-kdhe-livestock"]
 
 
 def test_each_form_says_what_the_list_gives_and_nothing_a_list_does_not_say():
@@ -366,12 +372,12 @@ def test_an_epa_only_sentence_says_once_that_epas_file_is_read():
         text = rows[st]["status_text"]
         assert rows[st]["status"] == "epa_only" and text.endswith(f" {CHECKED_AP}"), st
         assert "EPA" not in text and "we read" not in text and text.count(CHECKED_AP) == 1, st
-    for st in ("CO", "KS", "NH", "WY"):
+    for st in ("CO", "NH", "WY"):
         assert (rows[st]["status"], rows[st]["status_text"]) == ("epa_only", epa_only_sentence(st)), st
     for st in EPA_JOINED:
         assert (rows[st]["status"], rows[st]["status_text"]) == ("epa_only", epa_only_sentence(st, JOINED_DAY)), st
     epa_only = {r["state"] for r in ROWS if r["status"] == "epa_only"}
-    assert epa_only == own_list | OLDER_EPA_ONLY_FORM | {"CO", "KS", "NH", "WY"} | EPA_JOINED
+    assert epa_only == own_list | OLDER_EPA_ONLY_FORM | {"CO", "NH", "WY"} | EPA_JOINED
     # "we read EPA's permit file" is said by no other row, and never in a barrier sentence
     assert {r["state"] for r in ROWS if "we read EPA" in (r["status_text"] or "")} == OLDER_EPA_ONLY_FORM
     assert not [r["state"] for r in ROWS if "EPA" in (r["barrier_text"] or "")]
@@ -384,7 +390,7 @@ def test_every_row_that_names_epas_file_is_epa_only_and_the_counts_by_status():
     counts = {}
     for r in ROWS:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    assert counts == {"read": 35, "epa_only": 11, "none_found": 5, "list_none_in_force": 1}
+    assert counts == {"read": 36, "epa_only": 10, "none_found": 5, "list_none_in_force": 1}
 
 
 def test_georgias_row_names_epas_file_and_the_divisions_list_beside_it():
@@ -419,8 +425,9 @@ def test_only_the_lists_named_beside_epas_file_declare_beside_epa():
         beside_epa(s) for s in rows[st]["sources"][1:])) for st in READ_NOT_SHOWN)
     assert CHANGE_OVER <= waiting
     assert named == {"ga-epd-gag930000", "ga-epd-geos-cafo", "nv-ndep-bwpc-cafo", "ct-doag-milk-producers",
-                     "id-isda-feedlots", "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo"}
-    assert waiting - CHANGE_OVER == {"ks-sos-register-kdhe-livestock"}
+                     "id-isda-feedlots", "id-isda-dairies", "ut-ugrc-updes-cafo", "us-epa-frs-al-cafo",
+                     "ks-sos-register-kdhe-livestock"}
+    assert waiting - CHANGE_OVER == set()
     assert declared == named | (waiting - CHANGE_OVER)
 
 
