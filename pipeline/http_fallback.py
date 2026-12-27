@@ -2026,13 +2026,16 @@ PEEK_BYTES = 131072      # the prefix of a streamed answer a direct-only host's 
 
 def _peek(r):
     """(the first PEEK_BYTES of an answer's body, whether that is the whole body). A body already read (a redirect
-    hop, a test's answer) is taken as it is; a streamed one is read only that far, and the chunks read are put back in
-    front of the rest, so the caller's iter_content (and content) gives every byte as sent, with its own byte cap
-    applying while the rest is received."""
+    hop, a test's answer) is taken as it is; a streamed one is read only that far. A body read to its end here becomes
+    the answer's content, which Requests then serves to content, text and iter_content alike; otherwise the chunks read
+    are put back in front of the rest for the first read, so the caller's iter_content (and content) gives every byte
+    as sent, decoded when asked, with its own byte cap applying while the rest is received. Every later read is
+    Requests' own: the content once it has been read, else Requests' StreamConsumedError."""
     body = getattr(r, '_content', False)
     if isinstance(body, (bytes, bytearray)):
         return bytes(body[:PEEK_BYTES]), len(body) <= PEEK_BYTES
-    it = r.iter_content(1 << 16)
+    own = r.iter_content
+    it = own(1 << 16)
     head, size, whole = [], 0, True
     for chunk in it:
         head.append(chunk)
@@ -2040,12 +2043,23 @@ def _peek(r):
         if size >= PEEK_BYTES:
             whole = False
             break
+    if whole:
+        r._content = b''.join(head)
+        return r._content[:PEEK_BYTES], len(r._content) <= PEEK_BYTES
+
+    first = [True]
 
     def replay(chunk_size=1, decode_unicode=False):
-        yield from head
-        yield from it
+        if not first[0] or isinstance(getattr(r, '_content', False), (bytes, bytearray)):
+            return own(chunk_size, decode_unicode)
+        first[0] = False
+
+        def chunks():
+            yield from head
+            yield from it
+        return requests.utils.stream_decode_response_unicode(chunks(), r) if decode_unicode else chunks()
     r.iter_content = replay
-    return b''.join(head)[:PEEK_BYTES], whole and size <= PEEK_BYTES
+    return b''.join(head)[:PEEK_BYTES], False
 
 
 def _direct_only_get(getter, url, kwargs, source_id):

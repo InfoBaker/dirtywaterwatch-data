@@ -169,13 +169,13 @@
   },
   {
    "state": "KS",
-   "sources": ["us-epa-icis-cafo"],
-   "status": "epa_only",
+   "sources": ["us-epa-icis-cafo", "ks-sos-register-kdhe-livestock"],
+   "status": "read",
    "barrier": "bot_wall",
-   "barrier_text": "Kansas' livestock waste management pages returned a bot check, and its permit system opened on a sign-in page (checked Dec. 22, 2026).",
-   "status_text": "EPA's permit file is the only public list of feeding operations we have read for Kansas (checked Dec. 22, 2026).",
+   "barrier_text": "The Kansas Department of Health and Environment's livestock waste management pages returned a bot check, and its permit system opened on a sign-in page (checked Dec. 22, 2026).",
+   "status_text": null,
    "request": null,
-   "checked": "2026-12-22"
+   "checked": "2026-12-25"
   },
   {
    "state": "KY",
