@@ -73,6 +73,22 @@ data/build/operation-records/, R2 state/operation-records.tar.gz)
   whole state as a new generation beside the old one (<dir>.next), reads it back and validates it, then swaps it in;
   any failure leaves the old generation and its index as they were (state_write). pack packs only a valid generation
   and restore restores only one, whole.
+  The record check once a process: every record of every saved read is checked (operations.schema.check_operation,
+  or record_schema.check_records for a record reader) each time the state is loaded and each time a new generation
+  is read back, and one process runs every source in turn, so a file is record-checked again only when its bytes are
+  new to the process. _read_generation hashes the exact bytes of each file it reads (sha256) and hands the hashes to
+  validate_generation; a file whose name and bytes were record-checked earlier in the same process (_CHECKED, which
+  lives as long as the process; clear_checked empties it) is not checked record by record again. Its result is the
+  one remembered for those bytes (accepted, set aside for contact text, or a record reader's read set aside out of
+  its shape), so the set-aside and the index entry are the same as a full check's, and the rules the check applies
+  in place (a mail-only address, a placeholder, the outside-the-box mark) are applied again whenever they changed a
+  record of those bytes, and the outside-the-box mark is set again from the present box on every hit. Every check
+  across the files runs on every load: each file belongs to a source of the index,
+  each entry is whole, the last good and held reads are there with the counts and times the index gives, the points
+  files, the set-aside bookkeeping, and each record's id and source. A file whose check raises is never remembered;
+  documents not read from disk (restore, merge-delivered) are checked whole; a commit's read-back hashes the bytes it
+  reads back from <dir>.next, and the memo is never filled from the bytes written or from documents in memory, so no
+  generation is swapped in unless each of its files was record-checked with those exact bytes in the same process.
   index.json carries, for every source: read_at (the last whole read, the last good one's time), probed_at (the last
   time the change probe found the list unchanged, or null), last_good {read_at, count, stated_count, rows_read,
   source_updated}, held {read_at, count} or null, failure {at, kind, text, and for kind error or transport raised:
@@ -177,6 +193,7 @@ import copy
 import csv
 import dataclasses
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -904,9 +921,46 @@ SUMMARY_KEYS = ("read_at", "count", "stated_count", "rows_read", "source_updated
 HELD_KEYS = ("read_at", "count")
 
 
-def _check_doc(doc, sid: str) -> bool:
+# The record check once a process (module docstring): {(kind, file name, sha256 of the exact bytes _read_generation
+# read): result}. kind "list": (set aside for contact text, the in-place rules changed a record); kind "records":
+# True for a read out of its shape (set aside), False for one that passed. Filled only by validate_generation, for a
+# document handed in with the hash of the bytes it was parsed from; a file whose check raises is never remembered.
+_CHECKED: dict[tuple[str, str, str], object] = {}
+_ABSENT = object()
+RULED_KEYS = ("address_as_written", "address_basis", "town_as_written", "point_outside_box")
+
+
+def clear_checked() -> None:
+    """Forget every file the record check has seen in this process."""
+    _CHECKED.clear()
+
+
+def _memo_key(kind: str, name: str, hashes: dict | None) -> tuple[str, str, str] | None:
+    digest = hashes.get(name) if isinstance(hashes, dict) else None
+    return (kind, name, digest) if isinstance(digest, str) else None
+
+
+def _ruled(rec: dict) -> tuple:
+    """The values of a record the in-place rules may change (RULED_KEYS), an absent key told apart from null."""
+    return tuple(rec.get(k, _ABSENT) for k in RULED_KEYS)
+
+
+def _rules_in_place(rec: dict) -> None:
+    # A read saved before a rule on addresses was added (a mail-only address, a placeholder) still loads: the rule is
+    # applied to it here, as it is to every new read, and the record is kept without the value.
+    without_po_box(rec)
+    without_placeholders(rec)
+    # A read saved before a state's box changed still loads: the outside-the-box mark is set from the present box, by
+    # the function every reader's records get it from (operations.schema.mark_outside_box).
+    mark_outside_box(rec)
+
+
+def _check_doc(doc, sid: str, key: tuple | None = None) -> bool:
     """Raise StateError when the file does not hold a whole read; True when it does and a record fails only the last
-    rule (ContactText), so the read is set aside."""
+    rule (ContactText), so the read is set aside. key: the memo's (_memo_key), only for a document parsed from the
+    bytes it names. A file the memo holds is not record-checked again: its result is the remembered one, each
+    record's id and source are checked, and the in-place rules run again when they changed a record of those bytes.
+    A file that passes or is set aside is remembered; one that raises is not."""
     bad = StateError("state_unreadable", "a state file does not hold a whole read")
     if not isinstance(doc, dict) or not doc_keys_ok(doc) or doc["source_id"] != sid:
         raise bad
@@ -915,16 +969,28 @@ def _check_doc(doc, sid: str) -> bool:
         raise bad
     if not isinstance(doc["read_at"], str) or not isinstance(doc["version"], int):
         raise bad
-    refused, ids = False, set()
+    known = _CHECKED.get(key) if key is not None else None
+    if known is not None:
+        refused, ruled = known
+        ids = set()
+        for rec in ops:
+            if not isinstance(rec, dict) or not isinstance(rec.get("operation_id"), str):
+                raise bad
+            if ruled:
+                _rules_in_place(rec)
+            else:
+                # the box may have changed since these bytes were checked: the mark follows the present box
+                mark_outside_box(rec)
+            if rec["operation_id"] in ids or rec.get("source_id") != sid:
+                raise bad
+            ids.add(rec["operation_id"])
+        return refused
+    refused, ruled, ids = False, False, set()
     for rec in ops:
         if isinstance(rec, dict):
-            # A read saved before a rule on addresses was added (a mail-only address, a placeholder) still loads:
-            # the rule is applied to it here, as it is to every new read, and the record is kept without the value.
-            without_po_box(rec)
-            without_placeholders(rec)
-            # A read saved before a state's box changed still loads: the outside-the-box mark is set from the
-            # present box, by the function every reader's records get it from (operations.schema.mark_outside_box).
-            mark_outside_box(rec)
+            before = _ruled(rec)
+            _rules_in_place(rec)
+            ruled = ruled or _ruled(rec) != before
         try:
             check_operation(rec)
         except ContactText:          # every other rule of the record holds
@@ -934,12 +1000,16 @@ def _check_doc(doc, sid: str) -> bool:
         if rec["operation_id"] in ids or rec["source_id"] != sid:
             raise bad
         ids.add(rec["operation_id"])
+    if key is not None:
+        _CHECKED[key] = (refused, ruled)
     return refused
 
 
-def _check_records_doc(doc, sid: str) -> bool:
+def _check_records_doc(doc, sid: str, key: tuple | None = None) -> bool:
     """Raise StateError unless the file holds a record reader's whole read (RECORDS_DOC_KEYS, every record checked);
-    False (a records read is never set aside)."""
+    False (a records read is never set aside). key: the memo's (_memo_key); a file whose exact bytes passed
+    check_records in this process is not checked again but for each record's source and id, and one that passes is
+    remembered."""
     from operations.record_schema import RecordError, check_records
     bad = StateError("state_unreadable", "a state file does not hold a whole read")
     if not isinstance(doc, dict) or set(doc) != RECORDS_DOC_KEYS or doc["source_id"] != sid:
@@ -949,18 +1019,31 @@ def _check_records_doc(doc, sid: str) -> bool:
         raise bad
     if not isinstance(doc["read_at"], str) or not isinstance(doc["version"], int):
         raise bad
+    if key is not None and _CHECKED.get(key) is False:
+        ids = set()
+        for rec in recs:
+            if not isinstance(rec, dict) or not isinstance(rec.get("record_id"), str) \
+                    or rec.get("source_id") != sid or rec["record_id"] in ids:
+                raise bad
+            ids.add(rec["record_id"])
+        return False
     try:
         check_records(recs, sid)
     except RecordError as e:
         raise bad from e
+    if key is not None:
+        _CHECKED[key] = False
     return False
 
 
-def validate_generation(index, docs: dict) -> dict:
+def validate_generation(index, docs: dict, hashes: dict | None = None) -> dict:
     """The index and the files agree: every file belongs to a source the index holds, every last good and held read
     the index names is there whole with the count and time the index gives, and nothing else is. A source whose saved
     read fails only the last record rule is set aside here (module docstring), in index and docs as given; returns
-    {source_id: operations set aside}."""
+    {source_id: operations set aside}. hashes ({file name: sha256 of the exact bytes the document was parsed from})
+    is given by _read_generation alone: a document that comes with its hash is not record-checked again when those
+    bytes were in this process (the record check once a process); every other check runs on every call, and a
+    document without a hash (restore, merge_delivered) is checked whole."""
     if not isinstance(index, dict):
         raise StateError("state_unreadable", "the state index is not an object")
     set_aside = {}
@@ -985,13 +1068,19 @@ def validate_generation(index, docs: dict) -> dict:
             if doc is not None and sid in RECORD_SOURCES:
                 # a record reader's saved read out of its shape (a record check made stricter) is set aside, as a
                 # list's read is for contact text: that source alone is read whole again
+                key = _memo_key("records", name, hashes)
+                if key is not None and _CHECKED.get(key) is True:
+                    refused = True          # these exact bytes were found out of shape in this process
+                    continue
                 try:
-                    _check_records_doc(doc, sid)
+                    _check_records_doc(doc, sid, key)
                 except StateError:
+                    if key is not None:
+                        _CHECKED[key] = True
                     refused = True
                     continue
             elif doc is not None:
-                refused = _check_doc(doc, sid) or refused
+                refused = _check_doc(doc, sid, _memo_key("list", name, hashes)) or refused
             if doc is not None:
                 if not isinstance(summary, dict) or set(summary) != set(keys) \
                         or any(summary[k] != doc[k] for k in keys):
@@ -1017,7 +1106,8 @@ def _set_aside_ok(e: dict) -> bool:
 
 
 def _read_generation(state_dir: Path, set_aside: dict | None = None) -> tuple[dict, dict]:
-    """(index, docs), validated; a saved read set aside is reported in set_aside when given, else refused."""
+    """(index, docs), validated; a saved read set aside is reported in set_aside when given, else refused. Each file's
+    bytes are hashed as they are read, for the record check once a process (validate_generation's hashes)."""
     try:
         if not state_dir.exists():
             return {}, {}
@@ -1027,10 +1117,14 @@ def _read_generation(state_dir: Path, set_aside: dict | None = None) -> tuple[di
         if "index.json" not in files:
             raise StateError("state_unreadable", "state files without an index")
         index = _parse(files.pop("index.json").read_bytes())
-        docs = {name: _parse(p.read_bytes()) for name, p in files.items()}
+        docs, hashes = {}, {}
+        for name, p in files.items():
+            data = p.read_bytes()
+            hashes[name] = hashlib.sha256(data).hexdigest()
+            docs[name] = _parse(data)
     except OSError as e:
         raise StateError("state_unreadable", "the state could not be read") from e
-    aside = validate_generation(index, docs)
+    aside = validate_generation(index, docs, hashes)
     if aside and set_aside is None:
         raise StateError("state_unreadable", "a saved read fails the record check")
     if set_aside is not None:
@@ -1079,7 +1173,9 @@ def load_generation(state_dir: Path, set_aside: dict | None = None) -> tuple[dic
 
 def commit_generation(state_dir: Path, index: dict, docs: dict) -> None:
     """Write the whole generation beside the old one, read it back and validate it, then swap it in. Any failure
-    leaves the old generation as it was."""
+    leaves the old generation as it was. The read-back hashes the bytes it reads back from <dir>.next: a file is
+    record-checked again unless those exact bytes were checked in this process (never the bytes written or the
+    documents given)."""
     nxt = state_dir.with_name(state_dir.name + ".next")
     old = state_dir.with_name(state_dir.name + ".old")
     recover(state_dir)
