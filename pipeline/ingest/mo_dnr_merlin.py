@@ -1230,8 +1230,8 @@ def main(argv=None, session=None) -> int:
                        f"then each page daily to {REREAD_DAILY_DAYS} days after its report and weekly to "
                        f"{REREAD_UNTIL_DAYS} days"}
     if not inc or not (listed_ok or read):
-        write_events(SOURCE_ID, recs, ok=False, partial=bool(recs), error="; ".join(errors[:5]) or "nothing read",
-                     meta=meta, path=out_path)
+        write_events(SOURCE_ID, recs, ok=False, partial=bool(recs), read_failed=True,
+                     error="; ".join(errors[:5]) or "nothing read", meta=meta, path=out_path)
         print(f"{SOURCE_ID}: FAILED {errors[:3]}", file=sys.stderr)
         return 1 if not recs else 0
     if errors:

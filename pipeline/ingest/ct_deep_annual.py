@@ -365,7 +365,7 @@ def main(argv=None) -> int:
                                                    dash, seen_ids))
     except Exception as e:
         print(f"ct_deep_annual: failed: {error_text(e)}", file=sys.stderr)
-        write_events(SOURCE_ID, previous, ok=False, partial=True, error=f"{error_text(e)}")
+        write_events(SOURCE_ID, previous, ok=False, partial=True, read_failed=True, error=f"{error_text(e)}")
         return 1
 
     records.sort(key=lambda r: (r.get("started_at") or "", r["event_id"]), reverse=True)

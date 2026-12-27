@@ -277,11 +277,11 @@ def main(argv=None) -> int:
         state = rescrub(read_json(STATE_PATH, {}) or {})
         if state.get("items"):
             write_json(STATE_PATH, state)
-            write_events(SOURCE_ID, records(state), ok=False, error=error_detail(e), partial=True)
+            write_events(SOURCE_ID, records(state), ok=False, error=error_detail(e), partial=True, read_failed=True)
         else:
             prev = read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
             write_events(SOURCE_ID, rescrub_records(prev.get("records") or []), ok=False, error=error_detail(e),
-                         partial=True)
+                         partial=True, read_failed=True)
         print(f"{SOURCE_ID}: {error_detail(e)}", file=sys.stderr)
         return 1
     state = rescrub(read_json(STATE_PATH, {}) or {})

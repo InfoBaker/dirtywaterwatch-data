@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("no advisories in the file")
         check_rows(rows)
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, OSError) as e:
-        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True)
+        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True, read_failed=True)
         print(f"{SOURCE_ID}: FAILED {error_text(e)}", file=sys.stderr)
         return 1
     raw_path = None
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         records, stats = runner.build(SOURCE_ID, block, rows, fetched_at, prev, None)
         records = [T.scrub_coords_deep(r) for r in records]
     except Exception as e:  # noqa: BLE001 - a run that cannot finish keeps the previous records
-        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True)
+        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True, read_failed=True)
         print(f"{SOURCE_ID}: FAILED {error_text(e)}", file=sys.stderr)
         return 1
     meta = {**stats, **runner.public_meta(block.get("meta") or {}), "platform": "json", "raw_path": raw_path,

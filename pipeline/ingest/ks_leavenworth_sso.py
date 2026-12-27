@@ -463,7 +463,7 @@ def failed(prev: list[dict], e: Exception) -> None:
     except Exception:            # noqa: BLE001 -- never lose the earlier records on the failed path
         kept = None
     if kept is not None:
-        write_events(SOURCE_ID, kept, ok=False, partial=True, error=err)
+        write_events(SOURCE_ID, kept, ok=False, partial=True, read_failed=True, error=err)
     else:
         write_events(SOURCE_ID, [], ok=False, error=err)
     print(f"{SOURCE_ID}: {err}", file=sys.stderr)

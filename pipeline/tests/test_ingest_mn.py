@@ -543,7 +543,8 @@ def test_v2_p3_a_first_seen_error_page_makes_no_record_and_fails_the_run(monkeyp
     monkeypatch.setattr(M, "write_events", lambda sid, recs, **k: calls.append((list(recs), k)) or "x")
     monkeypatch.setattr(M, "fetch", lambda u: idx if u == M.INDEX_URL else "<html><h1>Service unavailable</h1></html>")
     assert M.main([]) == 1
-    assert calls == [([], {"ok": False, "partial": True, "error": calls[0][1]["error"], "meta": None})]
+    assert calls == [([], {"ok": False, "partial": True, "read_failed": True, "error": calls[0][1]["error"],
+                           "meta": None})]
     assert "not read" in calls[0][1]["error"]
 
 

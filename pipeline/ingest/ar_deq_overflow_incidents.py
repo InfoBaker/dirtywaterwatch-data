@@ -347,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     except (requests.RequestException, SearchFailed, ValueError, OSError) as e:
         # the previous records, every one of them, written back with their points cut (partial: health false,
         # last_ok_at kept, the previous meta kept)
-        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True)
+        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True, read_failed=True)
         print(f"{SOURCE_ID}: FAILED {error_text(e)}", file=sys.stderr)
         return 1
     raw_path = None
@@ -362,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
         records, stats = runner.build(SOURCE_ID, block, rows, fetched_at, prev, None)
         records = carried_state(records)
     except Exception as e:  # noqa: BLE001 - a run that cannot finish keeps the previous records
-        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True)
+        write_events(SOURCE_ID, prev, ok=False, error=f"{error_text(e)}", path=path, partial=True, read_failed=True)
         print(f"{SOURCE_ID}: FAILED {error_text(e)}", file=sys.stderr)
         return 1
     if no_id:

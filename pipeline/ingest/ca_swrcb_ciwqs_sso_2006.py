@@ -671,7 +671,7 @@ def main(argv=None) -> int:
             content, modified = L.fetch(sess, state, FILE_URL)
     except Exception as e:  # noqa: BLE001
         write_json(STATE_FILE, state)
-        write_events(SOURCE_ID, prev, ok=False, partial=True, error=f"{error_text(e)}")
+        write_events(SOURCE_ID, prev, ok=False, partial=True, read_failed=True, error=f"{error_text(e)}")
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     if content is None:
@@ -685,7 +685,7 @@ def main(argv=None) -> int:
         records, stats = build(rows, fetched_at, prev, live, file_modified=modified)
     except Exception as e:  # noqa: BLE001 - a read that fails keeps the previous records
         write_json(STATE_FILE, state)
-        write_events(SOURCE_ID, prev, ok=False, partial=True, error=f"{error_text(e)}")
+        write_events(SOURCE_ID, prev, ok=False, partial=True, read_failed=True, error=f"{error_text(e)}")
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     raw_path = state.get("raw_path")

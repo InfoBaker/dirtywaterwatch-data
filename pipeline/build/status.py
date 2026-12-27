@@ -58,6 +58,7 @@ from common import (BUILD_DIR, DATA_DIR, EVENTS_DIR, ROOT, SOURCES_DIR, discharg
                     now_iso, read_json, rules_live_states, write_json)
 from build import beach_reason as BR
 from common import error_detail, no_discharge_notice, monitoring_only
+from common import failing_since as header_failing_since
 from build import shoreline as SH
 from build import site_points as SP
 from build.redact import REDACTED, person_shaped
@@ -929,8 +930,10 @@ def load_events(events_dir: Path = EVENTS_DIR, include_fixtures: bool = False, i
             continue
         sid = d.get("source_id") or p.stem
         files[sid] = {k: d.get(k) for k in ("source_id", "fetched_at", "ok", "error", "last_ok_at", "meta", "count",
-                                            "failed_reads", "failing_since")}
-        files[sid].update(source_id=sid, fixture=fixture, file=p.name, records=len(d.get("records") or []))
+                                            "failed_reads")}
+        # the streak's first failed read only where it is known (common.failing_since); else absent, as None
+        files[sid].update(source_id=sid, fixture=fixture, file=p.name, records=len(d.get("records") or []),
+                          failing_since=header_failing_since(d))
         for r in d.get("records") or []:
             if not isinstance(r, dict) or not r.get("event_id"):
                 problems.append(f"{p.name}: record without event_id")
