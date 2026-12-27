@@ -625,7 +625,7 @@ def main(argv=None) -> int:
         # health stays false and last_ok_at the previous one (partial; verification pass 2 2026-11-15 P1-3)
         kept = [scrub_narrative(json.loads(json.dumps(p))) for p in prev]
         cities = (prev_doc.get("meta") or {}).get("cities_without_county")
-        write_events(SOURCE_ID, kept, ok=False, partial=True, error=f"{error_text(e)}",
+        write_events(SOURCE_ID, kept, ok=False, partial=True, read_failed=True, error=f"{error_text(e)}",
                      meta={"cities_without_county": sorted({scrubbed(c) for c in cities if c})}
                      if isinstance(cities, list) else None)
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)

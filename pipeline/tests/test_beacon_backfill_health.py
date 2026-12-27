@@ -139,3 +139,26 @@ def test_backfill_failure_without_prior_state_is_saved(tmp_path, monkeypatch, re
     assert_incomplete(kw, YEARS)
     assert read_state(kw)["years"] == {}
     assert read_events(kw)["records"] == []
+
+
+def test_a_failed_rolling_pull_counts_as_a_failed_read(tmp_path, monkeypatch, registry):
+    kw = paths(tmp_path, registry)
+    monkeypatch.setattr(B, "pull_year", lambda _session, year, _sleep: reports(year))
+    assert B.run([], now=NOW, sess=object(), **kw) == 0
+    saved = read_events(kw)
+    assert saved["failed_reads"] == 0 and saved["records"]
+
+    def refused(_session, year, _sleep):
+        raise B.requests.HTTPError("synthetic refusal")
+
+    monkeypatch.setattr(B, "pull_year", refused)
+    for n in (1, 2, 3):
+        assert B.run(["--force"], now=NOW + timedelta(hours=n), sess=object(), **kw) == 1
+        doc = read_events(kw)
+        assert doc["ok"] is False and doc["failed_reads"] == n and doc["last_ok_at"] == saved["last_ok_at"]
+        assert len(doc["records"]) == len(saved["records"])
+        if n == 1:
+            first = doc["fetched_at"]
+        assert doc["failing_since"] == first
+    assert B.relink_only(**kw) == 0                  # the hourly relink keeps the count
+    assert read_events(kw)["failed_reads"] == 3

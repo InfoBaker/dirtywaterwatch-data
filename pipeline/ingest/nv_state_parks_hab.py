@@ -179,7 +179,8 @@ def write_refused(source_id: str, error: str, events_dir: Path) -> None:
     they are cleaned (recleaned, deep_clean); the read is not ok and last_ok_at stays the previous one."""
     prev = read_json(events_dir / f"{source_id}.json", {}) or {}
     recs = [recleaned(r) for r in prev.get("records") or [] if isinstance(r, dict)]
-    write_events(source_id, recs, ok=False, partial=True, error=error, meta=deep_clean(prev.get("meta") or {}))
+    write_events(source_id, recs, ok=False, partial=True, read_failed=True, error=error,
+                 meta=deep_clean(prev.get("meta") or {}))
 
 
 def safe_error(e: Exception) -> str:

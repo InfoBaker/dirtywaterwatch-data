@@ -484,7 +484,8 @@ def main(argv=None) -> int:
         # the earlier records are kept, sanitized again on this save path too
         kept = [sanitized(r) for r in (read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", [])
                 if isinstance(r, dict)]
-        write_events(SOURCE_ID, kept, ok=False, partial=True, error=scrub_text(f"{error_text(e)}")[:300])
+        write_events(SOURCE_ID, kept, ok=False, partial=True, read_failed=True,
+                     error=scrub_text(f"{error_text(e)}")[:300])
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     if meta["incomplete"]:

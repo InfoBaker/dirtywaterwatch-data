@@ -808,7 +808,9 @@ def run(argv=None, sess=None, sleep=time.sleep, now: datetime | None = None, eve
                 prev = (read_json(out_path, {}) or {}).get("records") or []
                 records, meta = build(state, load_registry(registry_file), load_files(events_dir), prev)
                 meta["years_not_read"] = sorted(set(meta.get("years_not_read", [])) | set(failed))
-                write_events(SOURCE_ID, records, ok=False, error=err, meta=meta, path=out_path, partial=True)
+                # nothing was read: the read counts as failed (failed_reads, export failing_sources)
+                write_events(SOURCE_ID, records, ok=False, error=err, meta=meta, path=out_path, partial=True,
+                             read_failed=True)
             else:
                 write_events(SOURCE_ID, [], ok=False, error=err, meta=backfill_meta(state), path=out_path)
             print(f"{SOURCE_ID}: FAILED {err}", file=sys.stderr)

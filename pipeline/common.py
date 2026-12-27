@@ -1119,13 +1119,39 @@ if os.environ.get("GITHUB_ACTIONS") == "true":
     threading.excepthook = _safe_thread_hook
 
 
+# The failed-read count began with the data main of 2026-12-26T12:53:50Z: a file written before carries no failed_reads.
+# Until the rule below, a streak's first counted failure took its own time as failing_since even where the read before
+# it had failed too; such a time is not the streak's start. A time this rule writes carries failing_since_checked; one
+# without it was written by the first rule, and failing_since(header) keeps it only where the feed had a good read after
+# the count began (the read before the streak's first failure was then a counted one). The four feeds failing since
+# before the count carried 2026-12-26 14:40Z to 15:10Z.
+FAILED_READS_FROM = "2026-12-26T12:53:50Z"
+
+
+def failing_since(header: dict | None) -> str | None:
+    """The first failed read of the header's current streak, when it is known; None for no streak, for a streak whose
+    start the file does not hold, and for a time the first rule wrote with no good read since the count began."""
+    if not isinstance(header, dict) or not header.get("failed_reads"):
+        return None
+    since = header.get("failing_since")
+    if _iso_time(since) is None:
+        return None
+    if not header.get("failing_since_checked"):
+        last_ok = _iso_time(header.get("last_ok_at"))
+        if last_ok is None or last_ok < _iso_time(FAILED_READS_FROM):
+            return None
+    return since
+
+
 def write_events(source_id: str, records: list[dict], ok: bool = True, error: str | None = None, meta: dict | None = None,
-                 path: Path | None = None, partial: bool = False) -> Path:
+                 path: Path | None = None, partial: bool = False, read_failed: bool = False) -> Path:
     """Write data/build/events/<source>.json (or path). On failure (ok=False) keep the previous records and
     record the error, so a feed outage never empties a water's history. partial=True (with ok=False): a run that read
     some items and failed others, whose records already carry the previous ones for what failed: the given records
     are written, health stays false and last_ok_at stays the previous one (wi_mmsd_storm_updates, Astra re-review
-    2026-11-15 P1-5); the default is unchanged for every other caller."""
+    2026-11-15 P1-5); the default is unchanged for every other caller. read_failed=True (with partial=True): the
+    records given are the saved ones written again because the read failed as a whole; the read counts as failed
+    (failed_reads)."""
     from http_fallback import take_barriers, take_route
     barriers = take_barriers(source_id)
     if barriers:
@@ -1165,17 +1191,32 @@ def write_events(source_id: str, records: list[dict], ok: bool = True, error: st
     # review 2026-11-16 P1-1)
     # failed_reads: the failed reads since the last good one, and failing_since the first of them (export
     # failing_sources). A good read resets the count; a failed read adds one; a partial read leaves both as they were
-    # (it read some of what it asks). A feed that is not due writes no file, and a feed stopped by its time cap writes
-    # none, so neither counts. A file from before this field counts from its next failed read.
+    # (it read some of what it asks), and a partial write with read_failed=True (the saved records written again, as
+    # nothing was read) counts as a failed read. A feed that is not due writes no file, and a feed stopped by its time
+    # cap writes none, so neither counts. A file from before this field counts from its next failed read.
+    # failing_since is written only where the streak's first failed read is known: where the read before it is a
+    # recorded good one (or there was none). Where the read before was itself a failed read from before the count
+    # (no failed_reads, not ok), the streak began earlier at a time the file does not hold: failing_since is left out
+    # for the whole streak and last_ok_at is its bound.
     if ok:
         out["failed_reads"] = 0
-    elif partial:
-        for k in ("failed_reads", "failing_since"):
-            if k in prev:
-                out[k] = prev[k]
+    elif partial and not read_failed:
+        if "failed_reads" in prev:
+            out["failed_reads"] = prev["failed_reads"]
+        elif not prev or prev.get("ok"):
+            out["failed_reads"] = 0                # the read before was good, or there was none: a known zero
+        if since := failing_since(prev):
+            out["failing_since"], out["failing_since_checked"] = since, True
     else:
         out["failed_reads"] = int(prev.get("failed_reads") or 0) + 1
-        out["failing_since"] = prev.get("failing_since") if prev.get("failed_reads") else at
+        if prev.get("failed_reads"):
+            since = failing_since(prev)            # the streak's start as recorded; one left out stays out
+        elif prev and "failed_reads" not in prev and not prev.get("ok"):
+            since = None                           # a failed read from before the count came first
+        else:
+            since = at
+        if since:
+            out["failing_since"], out["failing_since_checked"] = since, True
     if ok:
         out["prev_ok_at"] = prev.get("last_ok_at")
         if prev.get("partial_at"):

@@ -1165,9 +1165,10 @@ def failing_sources(health: dict) -> list[dict]:
     """The feeds whose last FAILING_READS due reads failed (the status build's source health, from each events file's
     failed_reads): each with its source id, the time of its last good read, the failed reads since and the first of
     them, by the count of failed reads, most first. A feed that was not due, or that its time cap stopped, wrote no
-    file and so counts nothing; a sample-data feed is left out."""
+    file and so counts nothing; a sample-data feed is left out. failing_since is left out where the streak's start is
+    not known (common.failing_since): last_ok_at is then its bound."""
     out = [{"source_id": h["source_id"], "last_ok_at": h.get("last_ok_at"), "failed_reads": int(h.get("failed_reads") or 0),
-            "failing_since": h.get("failing_since")}
+            **({"failing_since": h["failing_since"]} if h.get("failing_since") else {})}
            for h in health.values()
            if not h.get("fixture") and int(h.get("failed_reads") or 0) >= FAILING_READS]
     return sorted(out, key=lambda x: (-x["failed_reads"], x["source_id"]))

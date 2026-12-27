@@ -18,6 +18,9 @@ level: "federal"
 #   Act grants to notify the public of exceedances and to report to EPA; EPA's National Beach Guidance and Required
 #   Performance Criteria for Grants (2014), performance criterion 4 (report monitoring results to the public and to
 #   EPA at least annually) and criterion 8 (notification reports to EPA).
+# Barrier since 2026-12-22 11:35Z: beacon.epa.gov answers this machine and GitHub's runner with Cloudflare's challenge
+#   page (HTTP 403, about 5.3 KB, checked 2026-12-26 and 2026-12-27); a bot check, never passed. The saved rows are
+#   written again each hour, and each due pull that fails counts as a failed read (export failing_sources).
 cadence: "31 days (a pull every 7 days from November through March, every 30 days from April through October)"
 license: "U.S. EPA data: public domain."
 attribution: "U.S. EPA BEACON 2.0, as reported by each state's beach program"
