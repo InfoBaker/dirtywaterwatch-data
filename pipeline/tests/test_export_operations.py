@@ -2179,7 +2179,7 @@ def test_the_repository_notes_are_the_sentences_written_and_in_their_form():
                               "feeding operation registrations, with the status EPA's copy records.",
         "ks-sos-register-kdhe-livestock": "The list holds the state livestock permits the Kansas Department of Health "
                                           "and Environment noticed in the Kansas Register since July 5, 2001, each "
-                                          "from its latest notice.",
+                                          "from its latest notice, leaving out archive issues that are page scans.",
     }
     found = {}
     for path in sorted((ROOT / "data" / "sources").glob("*.yaml")):

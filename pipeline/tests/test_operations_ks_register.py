@@ -910,7 +910,8 @@ def test_the_source_file_declares_a_list_beside_epas_file_with_no_status():
     assert reg["beside_epa"] is True and reg["gives_no_status"] is True and "lists_only_current" not in reg
     assert reg["listed_as"] == "confined feeding facility"
     assert reg["note"] == ("The list holds the state livestock permits the Kansas Department of Health and Environment "
-                           "noticed in the Kansas Register since July 5, 2001, each from its latest notice.")
+                           "noticed in the Kansas Register since July 5, 2001, each from its latest notice, leaving out "
+                           "archive issues that are page scans.")
     assert "K.A.R. 28-18" in reg["legal_basis"] and "K.A.R. 28-18a" in reg["legal_basis"]
     assert reg["attribution"] == "Kansas Department of Health and Environment"
     # the term is ours, counted from the notice; the law counts from issuance (K.S.A. 65-166a(b))
@@ -923,7 +924,10 @@ def test_the_source_file_declares_a_list_beside_epas_file_with_no_status():
     assert f"{first:%B} {first.day}, {first.year}" == "July 5, 2001" and KS.ARCHIVE.endswith("-2020")
     assert (" We read the Register's issues since July 5, 2001, and leave out the archive issues of 2001 to 2020 that "
             "are page scans. ") in reg["description"]
-    assert reg["description"].count("page scan") == 1 and "page scan" not in reg["note"]
+    assert reg["description"].count("page scan") == 1
+    # the note, the one the site prints (export.operations note()), names the limit once, within the note's limit
+    assert reg["note"].endswith(", each from its latest notice, leaving out archive issues that are page scans.")
+    assert reg["note"].count("page scan") == 1 and len(reg["note"]) <= 220
 
 
 def test_the_reader_is_registered_with_its_own_request_cap():
