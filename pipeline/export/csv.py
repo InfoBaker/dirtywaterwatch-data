@@ -95,7 +95,10 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            # the listed feeding operation that carries the same number as a farm waste record (the record's
            # listed_operation, export/operation_links.py): its operation id and the number as the record wrote it;
            # last for the same reason, empty on every other row
-           "listed_operation_id", "listed_operation_number"]
+           "listed_operation_id", "listed_operation_number",
+           # a complaint's own date under its source's title (farm.complaint_date, complaint_date_title: Maryland
+           # MDE's COMPLAINT DATE), never a start; last for the same reason, empty on every other row
+           "farm_complaint_date", "farm_complaint_date_title"]
 # the farm block's key behind each farm column, in COLUMNS order
 FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
                     "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill",
@@ -519,6 +522,7 @@ def event_row(e: dict, ctx: _Context) -> tuple[list[str], list[str]]:
             for k in FARM_COLUMN_KEYS]
     listed = e.get("listed_operation") if isinstance(e.get("listed_operation"), dict) else {}
     row += [_text(listed.get("operation_id")), _text(listed.get("number"))]
+    row += [_text(farm.get("complaint_date")), _text(farm.get("complaint_date_title"))]
     return row, ops
 
 

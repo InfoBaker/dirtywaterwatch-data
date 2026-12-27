@@ -36,9 +36,11 @@ Records (one per complaint number; event id md-mde-afo-complaints-farm:<number>;
     gives no finding. water_reached "not stated", animal "not stated". MDE's status as written in
     farm.case_status_as_written; a closed date is never an end.
   - reported_at: the day MDE received the complaint (recieved_date; the earliest of a number's rows), day precision,
-    as Maryland's date (America/New_York). The incident's day ("COMPLAINT DATE") stays in raw as written: it is never
-    the start, and some rows give a received day after the closed day (242480: incident 2023-06-07, closed 2023-06-09,
-    received 2024-04-11).
+    as Maryland's date (America/New_York). The data set's incident_date, which MDE titles "COMPLAINT DATE", is the
+    complaint's date under MDE's own title: farm.complaint_date (the day) with farm.complaint_date_title, for the
+    record to print beside the received day. It is never the start of a release, and some rows give a received day
+    after the closed day (242480: complaint date 2023-06-07, closed 2023-06-09, received 2024-04-11). raw keeps it as
+    written.
   - Place: the county (raw.county "<Name> County") places the record on the state's and the county's lists, as the
     county-only complaint readers do (nc_deq_afo_complaints, tx_tceq_complaints_livestock); the ZIP code stays in raw.
     No point is given and none is determined. The list carries no site number, so a complaint ties to no listed
@@ -92,8 +94,9 @@ TIME_NOTE = ("The data set's dates have no time zone; each is read as Maryland's
 RECORD_NOTE = ("A complaint the Maryland Department of the Environment's animal feeding operation division lists, with "
                "its type and status as the department gives them. The list gives no finding and no description.")
 DATE_BASIS = "recieved_date, the day MDE received the complaint"
-INCIDENT_NOTE = ("MDE's incident date, which the data set titles COMPLAINT DATE, as written. The record's date is the "
-                 "day MDE received the complaint.")
+INCIDENT_NOTE = ("MDE's incident date, which the data set titles COMPLAINT DATE, as written: the complaint's date under "
+                 "MDE's title, never the start of a release. The record is dated by the day MDE received the complaint.")
+COMPLAINT_DATE_TITLE = "COMPLAINT DATE"     # MDE's own title of incident_date (/api/views/8shx-3frb.json columns)
 
 
 class ReadFailed(ValueError):
@@ -210,6 +213,8 @@ def make_record(n: str, c: dict, at: str) -> dict:
     farm = {"record_kind": "complaint", "animal": "not stated", "water_reached": "not stated"}
     if status:
         farm["case_status_as_written"] = status
+    if complaint_day := M.day_of(first.get("incident_date")):
+        farm.update(complaint_date=complaint_day, complaint_date_title=COMPLAINT_DATE_TITLE)
     raw = {"complaint": n, "complaint_type": _norm(first.get("complaint_type")) or None,
            "received_date": first.get("recieved_date"), "incident_date": first.get("incident_date"),
            "incident_date_note": INCIDENT_NOTE, "closed_date": first.get("incident_closed_date"),

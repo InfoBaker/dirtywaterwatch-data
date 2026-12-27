@@ -632,7 +632,8 @@ def test_the_december_page_with_a_notice_before_the_table_is_read_whole():
 def test_the_december_page_continues_the_earlier_closures_under_their_ids():
     prev, _ = D.build(PAGE, T1, [])
     recs, meta = D.build(DEC, "2026-12-26T11:40:00Z", prev)
-    assert {r["event_id"] for r in prev} == {r["event_id"] for r in recs}
+    table = [r for r in recs if r["raw"].get("listed_by") != "notice"]
+    assert {r["event_id"] for r in prev} == {r["event_id"] for r in table}
     assert meta["closed"] == 6 and meta["unread"] == [] and meta["lifted_this_read"] == 0
     a = by_codes(recs)[("1A",)]
     assert a["status"] == "advisory_active" and a["started_at"] == T1 and a["published_at"] == "2026-12-25"
@@ -658,3 +659,143 @@ def test_the_updated_line_is_read_wherever_dem_puts_it_before_the_table():
 def test_the_december_page_still_refuses_a_page_not_read_whole(bad):
     with pytest.raises(ValueError):
         D.parse(bad, "2026-12-26T11:40:00Z")
+
+
+# DEM's emergency-closure notice (December 2026): the areas it names that the table does not list
+NOTICE_CODES = {("1B",): "Upper Bay area 1B", ("3",): "Narragansett Bay area GA3", ("9",): "Narragansett Bay area GA9",
+                ("10PP",): "Salt Pond area GA10PP (Potter Pond)", ("11NG",): "Salt Pond area GA11NG (Ninigret Pond)",
+                ("11Q",): "Salt Pond area GA11Q (Quonochontaug Pond)", ("11W",): "Salt Pond area GA11W (Winnapaug Pond)"}
+DEC_READ, DEC_LATER = "2026-12-26T11:40:00Z", "2026-12-26T12:40:00Z"
+
+
+def notice_of(recs):
+    return {k: r for k, r in by_codes(recs).items() if r["raw"].get("listed_by") == "notice"}
+
+
+def test_the_areas_dems_notice_closes_and_the_table_leaves_out_are_closures():
+    recs, meta = D.build(DEC, DEC_READ, [])
+    n = notice_of(recs)
+    assert {k: r["waterbody_text"] for k, r in n.items()} == NOTICE_CODES
+    assert meta["notice_records"] == 7 and meta["closed"] == 6 and meta["advisory_active"] == 13
+    assert meta["notice_heading"] == "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:"
+    b = n[("1B",)]
+    assert b["status"] == "advisory_active" and b["event_type"] == "shellfish_closure"
+    assert b["started_at"] == "2026-12-25T00:00:00-05:00" and b["time_precision"] == "day"
+    assert b["published_at"] == "2026-12-25" and b["water_slugs"] == [] and b["lat"] is None
+    assert b["raw"]["reason"] == "excess rain" and b["raw"]["notice_close_text"] == "SUNRISE on 12/25/2026"
+    assert b["raw"]["scheduled_reopen"]["at"] == "2027-01-04" and b["raw"]["scheduled_reopen_passed"] is False
+    assert b["raw"]["notice_item"] == "Upper Bay area 1B" and b["raw"]["_placement"] == "listed_only"
+    assert b["advice_text"].startswith("Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for "
+                                       "excess rain): Upper Bay area 1B. DEM's notice gives the closing as sunrise on "
+                                       "12/25/2026 and the reopening as sunrise on 1/4/2027")
+    assert n[("3",)]["raw"]["scheduled_reopen"]["at"] == "2027-01-01"
+    # the areas the table lists (16E, 1A, the GA10PJ of Point Judith Pond) stay the table's records
+    assert not {("16E",), ("1A",), ("10PJ",)} & set(n)
+
+
+def test_a_notice_closure_keeps_its_id_and_ends_when_the_notice_no_longer_names_it():
+    first, _ = D.build(DEC, DEC_READ, [])
+    again, meta = D.build(DEC, DEC_LATER, first)
+    assert {r["event_id"] for r in again} == {r["event_id"] for r in first} and meta["opened"] == 0
+    assert notice_of(again)[("1B",)]["started_at"] == "2026-12-25T00:00:00-05:00"
+    # a later page names only GA3 and GA9: the other five end, the table's six stay
+    later = re.sub(r"<li>Upper Bay area 1B</li>\s*", "", DEC)
+    later = re.sub(r"<li>Salt Pond areas GA10PJ.*?</li>", "<li>Salt Pond areas GA10PJ (Pt. Judith Pond)</li>", later)
+    recs, meta = D.build(later, "2026-12-27T12:40:00Z", again)
+    ended = {k: r for k, r in by_codes(recs).items() if r["status"] == "advisory_lifted"}
+    assert set(ended) == {("1B",), ("10PP",), ("11NG",), ("11Q",), ("11W",)} and meta["lifted_this_read"] == 5
+    assert {r["raw"]["end_seen_as"] for r in ended.values()} == {"no longer named in DEM's notice"}
+    assert {r["ended_at"] for r in ended.values()} == {"2026-12-27T12:40:00Z"}
+    assert set(notice_of([r for r in recs if r["status"] == "advisory_active"])) == {("3",), ("9",)}
+    assert meta["closed"] == 6 and meta["advisory_active"] == 8
+    # no notice at all: every notice closure ends, nothing else
+    gone = re.sub(r'<h3 class="text-align-center"><strong>EXCESS RAIN.*?</ul>\s*(?=<p class="text-align-center">&nbsp;</p>\s*<table)',
+                  "", DEC, flags=re.S)
+    assert "will CLOSE" not in gone
+    recs, meta = D.build(gone, "2026-12-27T12:40:00Z", again)
+    assert meta["lifted_this_read"] == 7 and meta["advisory_active"] == 6 and meta["unread"] == []
+
+
+@pytest.mark.parametrize("bad, reason", [
+    (edit(DEC, "<p>The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on "
+               "1/1/2027:</p>", "<p>The following areas CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at "
+               "sunrise on 1/1/2027:</p>"), "a list of DEM's notice the reader cannot take"),
+    (edit(DEC, "<li>Upper Bay area 1B</li>", "<li>Upper Bay near the bridge</li>"), "no code the reader can take"),
+    (edit(DEC, "are scheduled to reopen at sunrise on 1/1/2027", "are scheduled to reopen soon"), "without its closing"),
+    (edit(DEC, "<strong>EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:</strong>", "<strong>Notice</strong>"), "no notice heading"),
+    (edit(DEC, "<li>Upper Bay area 1B</li>", "<li>Upper Bay areas 1B north of the bridge</li>"), "no code the reader can take"),
+])
+def test_a_notice_not_read_whole_ends_nothing(bad, reason):
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(edit(bad, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert any(reason in u["reason"] for u in meta["unread"]), meta["unread"]
+    assert meta["lifted_this_read"] == 0 and not [r for r in recs if r["status"] == "advisory_lifted"]
+    active = {r["event_id"] for r in recs if r["status"] == "advisory_active"}
+    assert {r["event_id"] for r in first} <= active             # every closure held, the notice's seven included
+
+
+def test_a_table_row_that_later_lists_a_notice_area_carries_its_record():
+    first, _ = D.build(DEC, DEC_READ, [])
+    row = ('<tr>\n<td>Upper Bay Conditional Area (Area 1B)</td>\n<td>CLOSED</td>\n<td>SUNRISE 1/4</td>\n</tr>\n</tbody>')
+    listed = edit(DEC, "</tbody>", row)
+    recs, meta = D.build(listed, DEC_LATER, first)
+    b = by_codes(recs)[("1B",)]
+    assert b["event_id"] == notice_of(first)[("1B",)]["event_id"] and b["status"] == "advisory_active"
+    assert b["raw"].get("listed_by") != "notice" and b["started_at"] == "2026-12-25T00:00:00-05:00"
+    assert meta["notice_records"] == 6 and meta["closed"] == 7 and meta["lifted_this_read"] == 0
+
+
+def test_a_notice_for_a_later_day_makes_no_record_yet():
+    ahead = DEC.replace("CLOSE at SUNRISE on 12/25/2026", "CLOSE at SUNRISE on 12/28/2026")
+    recs, meta = D.build(ahead, "2026-12-27T12:40:00Z", [])
+    # the areas the table lists stay its records; the other seven wait for their day
+    assert meta["notice_records"] == 0 and meta["closed"] == 6
+    assert sorted(meta["notice_not_yet"]) == ["1B", "GA10PP", "GA11NG", "GA11Q", "GA11W", "GA3", "GA9"]
+
+
+PJ_ROW = "(Areas 10PJ-N, 10PJ-E)"
+
+
+def by_sorted_codes(recs):
+    return {tuple(sorted(r["raw"]["area_codes"])): r for r in recs}
+
+
+def test_point_judith_pond_keeps_one_record_as_dem_moves_it_between_notice_and_table():
+    without = drop_row(DEC, PJ_ROW)
+    first, meta = D.build(without, DEC_READ, [])
+    pj = by_sorted_codes(first)[("10PJ-E", "10PJ-N")]
+    assert pj["raw"]["listed_by"] == "notice" and pj["water_slugs"] == ["point-judith-pond-ri"]
+    assert pj["started_at"] == "2026-12-25T00:00:00-05:00" and meta["unread"] == []
+    back, meta = D.build(DEC, DEC_LATER, first)         # the table lists it again: the same record, still open
+    again = by_sorted_codes(back)[("10PJ-E", "10PJ-N")]
+    assert again["event_id"] == pj["event_id"] and again["status"] == "advisory_active"
+    assert again["time_precision"] == "day" and again["raw"]["start_basis"] == D.NOTICE_START_BASIS
+    assert meta["lifted_this_read"] == 0 and meta["unread"] == []
+    # the other way with the same Updated date: the notice carries the table's record, no partial-read warning
+    table_first, _ = D.build(DEC, DEC_READ, [])
+    moved, meta = D.build(without, DEC_LATER, table_first)
+    active = [r for r in moved if r["status"] == "advisory_active" and r["raw"]["area_key"] == pj["raw"]["area_key"]]
+    assert len(active) == 1 and active[0]["event_id"] == by_sorted_codes(table_first)[("10PJ-E", "10PJ-N")]["event_id"]
+    assert meta["unread"] == [] and meta["lifted_this_read"] == 0
+
+
+def test_a_notice_that_moves_its_closing_day_later_keeps_the_closures_it_still_names():
+    first, _ = D.build(DEC, DEC_READ, [])
+    later = DEC.replace("CLOSE at SUNRISE on 12/25/2026", "CLOSE at SUNRISE on 12/28/2026")
+    recs, meta = D.build(later, "2026-12-27T12:40:00Z", first)
+    assert meta["lifted_this_read"] == 0 and meta["notice_not_yet"] == [] and meta["notice_records"] == 7
+    assert notice_of(recs)[("1B",)]["started_at"] == "2026-12-25T00:00:00-05:00"
+
+
+def test_a_table_row_that_carries_a_notice_closure_keeps_its_day_and_basis():
+    first, _ = D.build(DEC, DEC_READ, [])
+    row = ('<tr>\n<td>Upper Bay Conditional Area (Area 1B)</td>\n<td>CLOSED</td>\n<td>SUNRISE 1/4</td>\n'
+           '</tr>\n</tbody>')
+    listed = edit(DEC, "</tbody>", row)
+    recs, _ = D.build(listed, DEC_LATER, first)
+    twice, _ = D.build(listed, "2026-12-26T13:40:00Z", recs)          # and at every later read of the table
+    for got in (recs, twice):
+        b = by_codes(got)[("1B",)]
+        assert b["time_precision"] == "day" and b["raw"]["start_basis"] == D.NOTICE_START_BASIS
+        assert b["raw"]["notice_close_text"] == "SUNRISE on 12/25/2026"
+        assert b["started_at"] == "2026-12-25T00:00:00-05:00" and b["status"] == "advisory_active"

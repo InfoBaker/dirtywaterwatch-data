@@ -591,10 +591,11 @@ def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tm
     farm_cols = ["farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity",
                  "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered",
                  "farm_case_status"]
-    # the listed operation's two columns come after them (export/operation_links.py)
-    assert C.COLUMNS[-len(farm_cols) - 2:-2] == farm_cols
-    assert C.COLUMNS[-2:] == ["listed_operation_id", "listed_operation_number"]
-    assert C.COLUMNS[-len(farm_cols) - 3] == "place_precision_m"
+    # the listed operation's two columns come after them (export/operation_links.py), then a complaint's own date
+    assert C.COLUMNS[-len(farm_cols) - 4:-4] == farm_cols
+    assert C.COLUMNS[-4:] == ["listed_operation_id", "listed_operation_number", "farm_complaint_date",
+                              "farm_complaint_date_title"]
+    assert C.COLUMNS[-len(farm_cols) - 5] == "place_precision_m"
     monkeypatch.setattr(S, "_STATES", {"MA"})
     block = {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "swine",
              "water_reached": "yes", "quantity_as_written": "3,000 gallons", "recovered_as_written": "2,500 gallons",
@@ -1057,3 +1058,28 @@ def test_a_withheld_source_with_farm_words_leaves_no_copy(tmp_path, monkeypatch)
             assert words.lower().encode() not in body.lower(), (name, words)
         assert eid.encode() not in body, name
     assert "events/" + X.event_file_name(eid) not in files
+
+
+def test_a_complaints_own_date_reaches_the_record_the_row_and_the_csv(tmp_path, monkeypatch):
+    from common import check_farm
+    from export import build as X
+    from export import csv as C
+    block = {"record_kind": "complaint", "animal": "not stated", "water_reached": "not stated",
+             "complaint_date": "2025-01-26", "complaint_date_title": "COMPLAINT DATE"}
+    rec = X.public_record(farm("cd", status="unknown", started_at=None, reported_at="2025-02-04T00:00:00-05:00",
+                               farm=dict(block)), {}, PublicRecords())
+    assert rec["farm"]["complaint_date"] == "2025-01-26" and rec["started_at"] is None
+    slim = X.slim_event(rec)
+    assert (slim["farm"]["complaint_date"], slim["farm"]["complaint_date_title"]) == ("2025-01-26", "COMPLAINT DATE")
+    monkeypatch.setattr(S, "_STATES", {"MA"})
+    e = event(source_id="ma-test", source_record_id="9", event_type="farm_release", status="unknown", started_at=None,
+              reported_at="2025-02-04T00:00:00-05:00", water_slugs=[], farm=dict(block))
+    e["fixture"] = False
+    C.write_csvs([e], [], [], tmp_path / "csv", page_ids=set(), as_of="2026-11-03T12:00:00Z")
+    with (tmp_path / "csv" / "all-reports-2025.csv").open(newline="", encoding="utf-8") as f:
+        row = next(std_csv.DictReader(f))
+    assert (row["farm_complaint_date"], row["farm_complaint_date_title"]) == ("2025-01-26", "COMPLAINT DATE")
+    for bad in ({"complaint_date": "2025-02-30"}, {"complaint_date": "2025-13-01"}, {"complaint_date": "0000-01-01"},
+                {"complaint_date_title": ""}, {"record_kind": "agency_record"}):
+        with pytest.raises(ValueError):
+            check_farm({**block, **bad}, "farm_release")
