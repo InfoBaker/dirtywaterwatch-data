@@ -10,7 +10,7 @@ Source
   releases into the bay. The page answers the pipeline's runner (runner probe 43877571236, 2026-11-16).
   December 2026: the heading reads "... Shellfish Closure", and an excess-rain notice (a heading, paragraphs and lists)
   stands beside the "Updated" line before the table. The notice can name areas the table does not list (2026-12-25:
-  Areas 1B, GA3, GA9 and five salt ponds); this reader reads the table.
+  Areas 1B, GA3, GA9 and five salt ponds); the reader reads its lists too (Notice closures below).
 
 Record rules
   - One shellfish_closure record per row DEM lists CLOSED, DEM's own closure (status advisory_active, red: the
@@ -48,8 +48,24 @@ Record rules
     2026-11-29) is a closure: the time is kept as DEM wrote it (raw.closed_time: the text, and the time it names,
     in the table's year), and the start rule above is unchanged. Any other words after CLOSED without a separator
     ("CLOSED pending results") stay unread.
-  - Privacy: only the heading, the Updated line, the rain totals line and the table are read (the contact paragraph
-    below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
+  - Notice closures: DEM's emergency-closure notice between the "Updated" line and the table (2026-12-25: the heading
+    "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:", then paragraphs "The following areas will CLOSE at SUNRISE on
+    12/25/2026 and are scheduled to reopen at sunrise on 1/4/2027:", each followed by a list of areas, "Upper Bay area
+    1B", "Narragansett Bay areas GA3 and GA9"). Each area the notice names and no CLOSED row of the table lists (a code
+    "GA10PJ" is the table's "10PJ-N, 10PJ-E") is a shellfish_closure record of its own (raw.listed_by "notice"),
+    DEM's closure (advisory_active, red): the area as DEM names it in the list, the notice's heading and paragraph
+    quoted, its reason the heading's words (raw.reason "excess rain"). started_at is the day the notice gives for the
+    closing (precision day; "at SUNRISE" kept in raw.notice_close_text); a day after the read makes no record yet
+    (meta.notice_not_yet). The reopening is DEM's schedule (raw.scheduled_reopen), never an end. The area code keys the
+    record (areas-<code>, "GA" dropped), so a table row that later lists the area CLOSED carries the same record. It
+    ends at the first complete read whose notice no longer names the area (advisory_lifted, end_seen_as "no longer
+    named in DEM's notice", an upper bound). A notice that cannot be read whole (a list item with no area code, a
+    paragraph without its dates, a list or a closing paragraph in another form, the closing words with no heading) is
+    an unread row: nothing ends on that read. An area that is one of the table's outlined groups (GA10PJ, Point Judith
+    Pond's two parts) takes that group's key, point and water; the others are listed with DEM's words and placed on no
+    water. A notice that moves a named area's closing to a later day keeps its open record.
+  - Privacy: only the heading, the Updated line, the rain totals line, the notice and the table are read (the contact
+    paragraph below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
 
 Run from pipeline/:  python -m ingest.ri_dem_shellfish [--file saved.html]
 """
@@ -91,6 +107,18 @@ CLOSED = re.compile(r"^CLOSED(?:\s*[-:–(].*)?$", re.I)
 OPEN = re.compile(r"^OPEN$", re.I)
 CLOSED_AT = re.compile(r"^CLOSED\s+(?P<when>(?:Noon\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?)$", re.I)
 REOPEN = re.compile(r"^(?:(?P<when>Noon)\s+)?(?P<m>\d{1,2})/(?P<d>\d{1,2})(?:/(?P<y>\d{2,4}))?$", re.I)
+# DEM's emergency-closure notice (December 2026): a heading that names emergency shellfish closures, then paragraphs
+# that give the closing and reopening days, each followed by a list of areas
+NOTICE_HEADING = re.compile(r"<h[1-6]\b[^>]*>(?P<text>(?:(?!</h[1-6]>).)*?Emergency\s+Shellfish\s+Closures?(?:(?!</h[1-6]>).)*)"
+                            r"</h[1-6]>", re.I | re.S)
+NOTICE_WORDS = re.compile(r"will\s+CLOSE\s+at|scheduled\s+to\s+reopen", re.I)
+NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?will\s+CLOSE\s+at(?:(?!</p>).)*)</p>\s*<ul\b[^>]*>(?P<items>.*?)</ul>",
+                         re.I | re.S)
+NOTICE_DATES = re.compile(r"will\s+CLOSE\s+at\s+(?P<close>[A-Za-z]+)\s+on\s+(?P<cday>\d{1,2}/\d{1,2}/\d{4})\s+and\s+are\s+"
+                          r"scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
+NOTICE_AREA = re.compile(r"^(?P<place>.*?)\s+areas?\s+(?P<codes>.+)$", re.I)
+NOTICE_CODE = re.compile(r"(?P<code>\b(?:GA)?\d{1,2}[A-Z]{0,2})\b(?:\s*\((?P<name>[^)]+)\))?")
+NOTICE_CODE_FORM = re.compile(r"^(?:GA)?\d{1,2}[A-Z]{0,2}$")
 
 # DEM's area codes -> DEM's own Conditional Closure polygons in the Shellfish Harvest Restrictions layer (June 2026
 # edition, layer 0; read by the runner 2026-11-16, probe 43878309194), each the only Conditional Closure polygon(s) of
@@ -138,6 +166,11 @@ POINT_BASIS = ("a point inside the area: the representative point of DEM's own p
                "coloured whole")
 LISTED_ONLY_NOTE = ("an area this site has no outline for: listed with DEM's words and placed on no water, so it "
                     "colours none")
+NOTICE_START_BASIS = ("the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice "
+                      "gives no clock time")
+NOTICE_END_BASIS = ("the first complete read of DEM's page whose notice no longer names the area, an upper bound: the "
+                    "notice gives no reopening time")
+NOTICE_REASON_BASIS = "the heading of DEM's notice, which names the cause for every area it lists"
 
 
 def text_of(fragment: str) -> str:
@@ -225,6 +258,7 @@ def parse(page: str, fetched: str | None = None) -> dict:
     if updated > fetched_day + timedelta(days=1):
         raise ValueError("the 'Updated' date is after the read")
     rain = RAIN.search(section)
+    notice = parse_notice(section)
     body = t.group("body")
     if len(re.findall(r"<table\b", body, re.I)):
         raise ValueError("a table inside the closures table")
@@ -269,7 +303,95 @@ def parse(page: str, fetched: str | None = None) -> dict:
                      "scheduled_reopen": scheduled(P.clean_field(reopen, "place"), updated),
                      **({"closed_time": when} if when else {})})
     return {"updated": updated.isoformat(), "rain_totals_text": P.clean_text(text_of(rain.group("text")))[0]
-            if rain else None, "rows": rows, "unread": unread}
+            if rain else None, "rows": rows, "unread": unread + notice.pop("unread"), "notice": notice}
+
+
+def notice_code(code: str) -> str:
+    """DEM's notice code in the table's form: 'GA10PP' -> '10PP', '1B' -> '1B'."""
+    c = code.upper()
+    return c[2:] if c.startswith("GA") else c
+
+
+def notice_codes(table_code: str) -> list[str]:
+    """The table's codes for a notice code: those of the outline table's (AREAS) group the code names ('10PJ' ->
+    ['10PJ-N', '10PJ-E'], Point Judith Pond's two parts), else the code alone. The record's key is then the one the
+    table's row for the area gives (key_of), so a closure keeps its record as DEM moves it between notice and table."""
+    for group in AREAS:
+        if table_code in group or (group and all(c.startswith(table_code + "-") for c in group)):
+            return sorted(group)
+    return [table_code]
+
+
+def parse_notice(section: str) -> dict:
+    """DEM's emergency-closure notice before the table: {heading, areas, unread}. Each area: its code, the table's form
+    of it, the list's place and name, the location as DEM's list names it, and the notice's closing and reopening words
+    and days. A notice that cannot be read whole leaves unread entries (nothing ends on that read)."""
+    out = {"heading": None, "areas": [], "unread": []}
+    hs = list(NOTICE_HEADING.finditer(section))
+    if not hs:
+        if NOTICE_WORDS.search(text_of(section)):
+            out["unread"].append({"row": None, "reason": "DEM's closing words with no notice heading"})
+        return out
+    if len(hs) > 1:
+        out["unread"].append({"row": None, "reason": "DEM's notice heading is on the page twice"})
+        return out
+    out["heading"] = P.clean_field(text_of(hs[0].group("text")), "place")
+    body = section[hs[0].end():]
+    paras = list(NOTICE_PARA.finditer(body))
+    # every list of the notice and every paragraph that speaks of closing or reopening is one the reader took: a list
+    # or a paragraph in another form would drop its areas, and their closures would end on a read that missed them
+    worded = [x for x in re.findall(r"<p\b[^>]*>(.*?)</p>", body, re.S | re.I)
+              if re.search(r"\bclos(?:e|ed|es|ing|ure|ures)\b|\breopen", text_of(x), re.I)]
+    if not paras or len(re.findall(r"<ul\b", body, re.I)) != len(paras) or len(worded) != len(paras) \
+            or len(re.findall(r"<li\b", body, re.I)) != sum(len(re.findall(r"<li\b", m.group("items"), re.I))
+                                                             for m in paras):
+        out["unread"].append({"row": None, "reason": "a list of DEM's notice the reader cannot take"})
+        return out
+    seen = set()
+    for m in paras:
+        para = re.sub(r"\s+", " ", text_of(m.group("para"))).strip()
+        dm = NOTICE_DATES.search(para)
+        try:
+            cday, rday = us_date(dm.group("cday")), us_date(dm.group("rday"))
+        except (AttributeError, ValueError):
+            out["unread"].append({"row": None, "reason": "a paragraph of DEM's notice without its closing and reopening days"})
+            continue
+        items = re.findall(r"<li\b[^>]*>(.*?)</li>", m.group("items"), re.S | re.I)
+        if not items or len(re.findall(r"<li\b", m.group("items"), re.I)) != len(items):
+            out["unread"].append({"row": None, "reason": "a list of DEM's notice the reader cannot take"})
+            continue
+        for it in items:
+            t = re.sub(r"\s+", " ", text_of(it)).strip()
+            am = NOTICE_AREA.match(t)
+            codes = list(NOTICE_CODE.finditer(am.group("codes"))) if am else []
+            rest = NOTICE_CODE.sub("", am.group("codes")) if am else t
+            if not codes or not re.fullmatch(r"[\s,;&]*(?:and[\s,;&]*)*", rest):
+                out["unread"].append({"row": None, "location": P.clean_field(t, "place"),
+                                      "reason": "an area of DEM's notice with no code the reader can take"})
+                continue
+            place = am.group("place").strip()
+            for c in codes:
+                code, name = c.group("code").upper(), (c.group("name") or "").strip() or None
+                if code in seen:
+                    out["unread"].append({"row": None, "location": P.clean_field(t, "place"),
+                                          "reason": "an area named twice in DEM's notice"})
+                    continue
+                seen.add(code)
+                out["areas"].append({
+                    "code": code, "table_code": notice_code(code), "place": P.clean_field(place, "place"),
+                    "name": P.clean_field(name, "place") if name else None,
+                    "location": P.clean_field(f"{place} area {code}" + (f" ({name})" if name else ""), "place"),
+                    "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(para, "place"),
+                    "close_text": f"{dm.group('close')} on {dm.group('cday')}", "close_day": cday.isoformat(),
+                    "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat()})
+    return out
+
+
+def notice_reason(heading: str | None) -> str | None:
+    """The cause the notice's heading names: 'EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:' -> 'excess rain'."""
+    m = re.match(r"^\s*(?P<cause>.*?)\s*Emergency\s+Shellfish\s+Closures?\b", heading or "", re.I)
+    cause = m.group("cause").strip(" :-").lower() if m else ""
+    return cause or None
 
 
 def key_of(row: dict) -> str:
@@ -316,15 +438,20 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                 or updates[-1].get("scheduled_reopen") != sr.get("text"):
             updates.append({"updated": parsed["updated"], "scheduled_reopen": sr.get("text"), "seen_at": fetched})
         area = AREAS.get(frozenset(row["codes"])) if row["codes"] else None
+        # a closure DEM's notice named first keeps its start's basis at every later read of the table
+        by_notice = praw.get("listed_by") == "notice" or praw.get("start_basis") == NOTICE_START_BASIS
         raw = {"area_key": k, "location": row["location"], "area_codes": row["codes"],
                "footnote_mark": row["footnote_mark"], "status_text": row["status_text"],
                "scheduled_reopen": sr, "scheduled_reopen_passed": passed, "table_updated": parsed["updated"],
                "table_updates": P.deep_clean(updates), "rain_totals_text": parsed["rain_totals_text"],
-               "reason": None, "reason_basis": REASON_BASIS, "start_basis": START_BASIS, "time_zone": "America/New_York",
+               "reason": None, "reason_basis": REASON_BASIS,
+               "start_basis": praw.get("start_basis") if by_notice else START_BASIS, "time_zone": "America/New_York",
                "_first_seen_at": praw.get("_first_seen_at") or fetched, "_last_seen_in_source": fetched,
                "_poll_confirmed": True, "page_url": URL, "state": "RI"}
         if row.get("closed_time"):
             raw["closed_time"] = row["closed_time"]
+        if by_notice and praw.get("notice_close_text"):
+            raw["notice_close_text"] = praw["notice_close_text"]
         if passed:
             raw["scheduled_reopen_note"] = ("DEM's scheduled reopening has passed and DEM's table still lists the area "
                                             "CLOSED: shown as DEM lists it")
@@ -345,16 +472,79 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
             waterbody_text=row["location"], water_slugs=slugs, water_match=match,
             lat=lat, lon=lon, coord_source="source" if lat is not None else None, coord_precision_m=None,
-            started_at=prev["started_at"] if prev else fetched, time_precision="poll",
+            started_at=prev["started_at"] if prev else fetched,
+            time_precision=(prev.get("time_precision") or "poll") if prev else "poll",
             published_at=parsed["updated"], source_updated_at=parsed["updated"], fetched_at=fetched,
             authority=AUTHORITY, source_url=URL, raw=raw,
             advice_text=(f"Shellfish harvest closure (Rhode Island DEM): {row['location']}, {row['status_text']}."
                          f"{reopen} DEM's table updated {parsed['updated']}."))
+    # DEM's notice: each area no CLOSED row of the table lists is a closure record of its own
+    notice = parsed.get("notice") or {}
+    table_codes = {c for r in parsed["rows"] if r["kind"] == "closed" for c in r["codes"]}
+    reason = notice_reason(notice.get("heading"))
+    today = now.astimezone(ZONE).date()
+    not_yet, named = [], set()
+    for a in notice.get("areas") or []:
+        codes = notice_codes(a["table_code"])
+        k = key_of({"codes": codes})
+        named.add(k)
+        if any(c == a["table_code"] or c.startswith(a["table_code"] + "-") for c in table_codes) or k in seen_keys:
+            continue                            # the table lists it: its row is the record
+        prev = open_prev.get(k)
+        if prev is None and date.fromisoformat(a["close_day"]) > today:
+            not_yet.append(a["code"])           # announced for a later day: no record before it
+            continue
+        seen_keys.add(k)
+        praw = (prev or {}).get("raw") or {}
+        srid = prev["source_record_id"] if prev else f"{k}:{P.episode_stamp(fetched)}"
+        opened += prev is None
+        reopen_day = date.fromisoformat(a["reopen_day"])
+        sr = {"text": a["reopen_text"], "at": a["reopen_day"], "precision": "day", "basis": REOPEN_BASIS}
+        passed = datetime(reopen_day.year, reopen_day.month, reopen_day.day, tzinfo=ZONE) + timedelta(days=1) <= now
+        close_day = date.fromisoformat(a["close_day"])
+        started = datetime(close_day.year, close_day.month, close_day.day, tzinfo=ZONE).isoformat()
+        raw = {"area_key": k, "location": a["location"], "area_codes": codes, "notice_code": a["code"],
+               "listed_by": "notice", "notice_heading": notice.get("heading"), "notice_paragraph": a["paragraph"],
+               "notice_item": a["item_text"], "notice_close_text": a["close_text"], "scheduled_reopen": sr,
+               "scheduled_reopen_passed": passed, "table_updated": parsed["updated"],
+               "rain_totals_text": parsed["rain_totals_text"], "reason": reason, "reason_basis": NOTICE_REASON_BASIS,
+               "start_basis": (praw.get("start_basis") or START_BASIS) if prev else NOTICE_START_BASIS,
+               "time_zone": "America/New_York",
+               "_first_seen_at": praw.get("_first_seen_at") or fetched, "_last_seen_in_source": fetched,
+               "_poll_confirmed": True, "page_url": URL, "state": "RI"}
+        if passed:
+            raw["scheduled_reopen_note"] = ("DEM's scheduled reopening has passed and DEM's notice still names the area: "
+                                            "shown as DEM lists it")
+        area = AREAS.get(frozenset(codes))
+        if area:                                # a grouped area of the table (Point Judith Pond): its outline's point
+            lat, lon = area["point"]
+            raw.update(_point_extent_only=True, point_basis=POINT_BASIS,
+                       area_polygon={"layer": LAYER, "objectids": area["objectids"], "sfcid": area["sfcid"],
+                                     "layer_name": area["layer_name"], "edition": "June 2026"},
+                       water_basis=area["water_basis"])
+            slugs, match = [area["water"]], "geometry"
+        else:
+            lat = lon = None
+            raw.update(_placement="listed_only", placement_note=LISTED_ONLY_NOTE)
+            slugs, match = [], "none"
+        cause = f", for {reason}" if reason else ""
+        records[srid] = event(
+            source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
+            waterbody_text=a["location"], water_slugs=slugs, water_match=match, lat=lat, lon=lon,
+            coord_source="source" if lat is not None else None, coord_precision_m=None,
+            started_at=prev["started_at"] if prev else started,
+            time_precision=(prev.get("time_precision") or "poll") if prev else "day", published_at=parsed["updated"],
+            source_updated_at=parsed["updated"], fetched_at=fetched, authority=AUTHORITY, source_url=URL, raw=raw,
+            advice_text=(f"Shellfish harvest closure (Rhode Island DEM's emergency closure notice{cause}): "
+                         f"{a['location']}. DEM's notice gives the closing as {a['close_text'].lower()} and the "
+                         f"reopening as {a['reopen_text'].lower()} (DEM's schedule, not a confirmed reopening). DEM's "
+                         f"page updated {parsed['updated']}."))
     listed_open = {key_of(r) for r in parsed["rows"] if r["kind"] == "open"}
     listed_closed = {key_of(r) for r in parsed["rows"] if r["kind"] == "closed"}
     for p in previous:
         raw = p.get("raw") or {}
-        if p.get("status") == "advisory_active" and raw.get("area_key") not in listed_closed | listed_open \
+        if p.get("status") == "advisory_active" and raw.get("listed_by") != "notice" \
+                and raw.get("area_key") not in listed_closed | listed_open | named \
                 and raw.get("area_key") not in {u.get("area_key") for u in unread} \
                 and raw.get("table_updated") == parsed["updated"]:
             # an area gone from a table DEM has not republished is not a reopening: the read is not complete (Astra
@@ -373,9 +563,12 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                 raw["_held_unread"] = "the read was partial (" + str(len(unread)) + " row(s) unread): held as it was"
                 held += 1
             else:
+                by_notice = raw.get("listed_by") == "notice"
                 p.update(status="advisory_lifted", ended_at=fetched)
-                raw.update(ended_at_precision="poll", end_basis=END_BASIS, _unlisted_since=fetched,
-                           end_seen_as="listed OPEN" if raw.get("area_key") in listed_open else "no longer listed")
+                raw.update(ended_at_precision="poll", end_basis=NOTICE_END_BASIS if by_notice else END_BASIS,
+                           _unlisted_since=fetched,
+                           end_seen_as="listed OPEN" if raw.get("area_key") in listed_open else
+                           "no longer named in DEM's notice" if by_notice else "no longer listed")
                 lifted += 1
         p["raw"] = raw
         records[sid] = p
@@ -389,6 +582,10 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             "listed_only": sorted({r["raw"]["location"] for r in out if r["status"] == "advisory_active"
                                    and (r.get("raw") or {}).get("_placement") == "listed_only"}),
             "advisory_active": sum(1 for r in out if r["status"] == "advisory_active"),
+            "notice_heading": notice.get("heading"), "notice_areas": [a["code"] for a in notice.get("areas") or []],
+            "notice_records": sum(1 for r in out if r["status"] == "advisory_active"
+                                  and (r.get("raw") or {}).get("listed_by") == "notice"),
+            "notice_not_yet": not_yet,
             "cadence": "page read every run; DEM updates the table after each closure and reopening",
             "coverage": "Rhode Island statewide: every conditional-area and emergency shellfish closure DEM's table "
                         "lists"}

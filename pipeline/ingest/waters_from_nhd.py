@@ -4489,46 +4489,31 @@ class Run:
                 queue.append((-n_out, -n, t["key"], lon, lat, t, row))
         queue.sort(key=lambda q: q[:5])
         started, done, found = time.monotonic(), 0, 0
-        for _, _, _, lon, lat, t, row in queue:
-            failed = row.setdefault("places_failed", [])
-            if any(dist_m(g, lon, lat) <= NEAR_M for g in self.place_geoms(row)):
-                continue                        # an earlier place of this name built a record that reaches here
-            if budget is not None and time.monotonic() - started > budget:
-                if len(failed) < 12:
-                    failed.append({"lon": lon, "lat": lat, "reason": f"not tried this run (--place-budget {budget:g} s used)"})
-                continue
-            done += 1
-            try:
-                c, how = resolve_point(self.nhd, t, lon, lat)
-            except BudgetExhausted as ex:       # the run's budget: this place and the rest wait for the next run
-                c, how = None, f"not tried this run ({error_detail(ex)})"
-            except Exception as ex:             # one bad place must not stop the run
-                c, how = None, f"build error ({error_text(ex)})"
-            if c is None:
-                if len(failed) < 12:
-                    failed.append({"lon": lon, "lat": lat, "reason": how})
-                continue
-            k = feature_key(t["state"], c)
-            if k not in self.feats:
-                try:
-                    rec = self.new_record(k, c, t, row)   # fetches the record's geometry: the budget can end here too
-                except BudgetExhausted as ex:
+        # once the pass's time is used (its own --place-budget, or the run's --wall-s before the pass began), no new
+        # request is started, and a place whose answers are in the cache still resolves (2026-12-27: two refreshes
+        # whose target collection took 54 to 64 s left the pass 0 s, and 658 places resolved none, where a run with
+        # time resolved 644 from the cache in 0.3 s); a place that needs a request is "not tried this run"
+        http = getattr(getattr(self, "nhd", None), "http", None)
+        held = (http.deadline, http.deadline_reason) if http is not None else None
+        if http is not None and budget is not None and (http.deadline is None or started + budget < http.deadline):
+            # the pass's end on the client, so that every request of a place, the first or a later one, is checked
+            http.deadline, http.deadline_reason = started + budget, f"--place-budget {budget:g} s used"
+        try:
+            for _, _, _, lon, lat, t, row in queue:
+                failed = row.setdefault("places_failed", [])
+                if any(dist_m(g, lon, lat) <= NEAR_M for g in self.place_geoms(row)):
+                    continue                    # an earlier place of this name built a record that reaches here
+                if http is None and budget is not None and time.monotonic() - started > budget:
                     if len(failed) < 12:
-                        failed.append({"lon": lon, "lat": lat, "reason": f"not tried this run ({error_detail(ex)})"})
+                        failed.append({"lon": lon, "lat": lat,
+                                       "reason": f"not tried this run (--place-budget {budget:g} s used)"})
                     continue
-                if rec is None:
-                    continue
-                self.feats[k] = rec
-            rec = self.feats[k]
-            how = f"{how}; another place of the name ({lat:.5f}, {lon:.5f})"
-            if rec.get("_existing"):
-                if rec["_existing"] not in row["slugs"]:
-                    row["slugs"].append(rec["_existing"])
-                row["how"].append(f"{how}; the same water as existing record {rec['_existing']}")
-            elif not any(r is rec for r in row["_recs"]):
-                self.attach(rec, row, t, how)
-            found += 1
-            row["reason"] = None
+                got = self.place_one(lon, lat, t, row, failed)
+                done += got is not None
+                found += got == 1
+        finally:
+            if http is not None and held is not None:
+                http.deadline, http.deadline_reason = held
         for _, row in pairs:
             if not row.get("places_failed"):
                 row.pop("places_failed", None)
@@ -4536,6 +4521,43 @@ class Run:
                             "seconds": round(time.monotonic() - started, 1)}
         print(f"  other places of a name: {len(queue)} places, {done} resolved, {found} with a record "
               f"({self.place_stats['seconds']} s)", flush=True)
+
+    def place_one(self, lon, lat, t, row, failed) -> int | None:
+        """One place of place_pass: 1 when a record reaches it now, 0 when it was answered with none, None when it was
+        not tried (the time or request budget; the reason in failed)."""
+        try:
+            c, how = resolve_point(self.nhd, t, lon, lat)
+        except BudgetExhausted as ex:       # the run's budget: this place and the rest wait for the next run
+            if len(failed) < 12:
+                failed.append({"lon": lon, "lat": lat, "reason": f"not tried this run ({error_detail(ex)})"})
+            return None
+        except Exception as ex:             # one bad place must not stop the run
+            c, how = None, f"build error ({error_text(ex)})"
+        if c is None:
+            if len(failed) < 12:
+                failed.append({"lon": lon, "lat": lat, "reason": how})
+            return 0
+        k = feature_key(t["state"], c)
+        if k not in self.feats:
+            try:
+                rec = self.new_record(k, c, t, row)   # fetches the record's geometry: the budget can end here too
+            except BudgetExhausted as ex:
+                if len(failed) < 12:
+                    failed.append({"lon": lon, "lat": lat, "reason": f"not tried this run ({error_detail(ex)})"})
+                return None
+            if rec is None:
+                return 0
+            self.feats[k] = rec
+        rec = self.feats[k]
+        how = f"{how}; another place of the name ({lat:.5f}, {lon:.5f})"
+        if rec.get("_existing"):
+            if rec["_existing"] not in row["slugs"]:
+                row["slugs"].append(rec["_existing"])
+            row["how"].append(f"{how}; the same water as existing record {rec['_existing']}")
+        elif not any(r is rec for r in row["_recs"]):
+            self.attach(rec, row, t, how)
+        row["reason"] = None
+        return 1
 
     def osm_pass(self):
         """OSM for the targets NHDPlus could not name, most reports first, at most --osm-max."""

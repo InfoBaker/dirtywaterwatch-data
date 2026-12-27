@@ -650,3 +650,58 @@ def test_a_named_county_drain_is_a_water_name_and_plumbing_is_not(text, ok):
     receiving water can be one (Capac's Lemon Drain). A drain that is plumbing stays 'not a water name'."""
     assert (N.not_water(text) is None) is ok
     assert bool(N.split_names("unnamed tributary to Hamilton Drain", False)) is True
+
+
+@pytest.mark.parametrize("wall_used", [True, False])
+def test_the_place_pass_resolves_cached_places_after_its_time_is_used(monkeypatch, tmp_path, wall_used):
+    import time
+    from types import SimpleNamespace
+    now = time.monotonic()
+    http = N.Http(deadline=now - 1 if wall_used else None, deadline_reason="--wall-s used",
+                  nldi_log=tmp_path / "nldi.json")
+    calls = []
+
+    def resolve(nhd, t, lon, lat):
+        calls.append(lon)
+        if lon == -70.0:                 # its answers are in the cache: no request
+            return {"type": "line", "gnis_id": "9", "gnis_name": "Mill Creek"}, "NLDI (cached)"
+        if lon == -70.5:
+            return None, "no NHDPlus water of the name here"
+        nhd.http.spend("nldi")           # it needs a request
+        return None, "unreachable"
+
+    monkeypatch.setattr(N, "resolve_point", resolve)
+    t = {"key": "pa:mill creek", "name": "Mill Creek", "state": "PA"}
+    row = {"how": ["the first place"], "_recs": [], "slugs": ["mill-creek-pa"], "reason": "x"}
+    run = SimpleNamespace(args=SimpleNamespace(place_budget=120.0 if wall_used else 0.0),
+                          net_end=now - 1 if wall_used else None, nhd=SimpleNamespace(http=http),
+                          feats={("line", "PA", "9"): {"_existing": "mill-creek-pa-2"}}, place_geoms=lambda row: [],
+                          uncovered_places=lambda t, row: [(-70.0, 41.0, 2, 2), (-70.5, 41.5, 1, 1), (-71.0, 42.0, 0, 1)])
+    run.place_one = lambda *a: N.Run.place_one(run, *a)
+    N.Run.place_pass(run, [(t, row)])
+    why = "--wall-s used" if wall_used else "--place-budget 0 s used"
+    assert calls == [-70.0, -70.5, -71.0]
+    assert run.place_stats["resolved"] == 2 and run.place_stats["found"] == 1
+    assert row["slugs"] == ["mill-creek-pa", "mill-creek-pa-2"] and row["reason"] is None
+    assert row["places_failed"] == [{"lon": -70.5, "lat": 41.5, "reason": "no NHDPlus water of the name here"},
+                                    {"lon": -71.0, "lat": 42.0, "reason": f"not tried this run ({why})"}]
+    assert (http.deadline, http.deadline_reason) == ((now - 1) if wall_used else None, "--wall-s used")
+
+
+def test_the_place_pass_deadline_holds_from_its_first_request(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    http = N.Http(nldi_log=tmp_path / "nldi.json")
+
+    def resolve(nhd, t, lon, lat):
+        nhd.http.spend("nldi")           # a request, the first of the place
+        return None, "unreachable"
+
+    monkeypatch.setattr(N, "resolve_point", resolve)
+    row = {"how": ["the first place"], "_recs": [], "slugs": [], "reason": "x"}
+    run = SimpleNamespace(args=SimpleNamespace(place_budget=0.0), net_end=None, nhd=SimpleNamespace(http=http),
+                          feats={}, place_geoms=lambda row: [], uncovered_places=lambda t, row: [(-71.0, 42.0, 0, 1)])
+    run.place_one = lambda *a: N.Run.place_one(run, *a)
+    N.Run.place_pass(run, [({"key": "k", "name": "West Run", "state": "PA"}, row)])
+    assert row["places_failed"] == [{"lon": -71.0, "lat": 42.0,
+                                     "reason": "not tried this run (--place-budget 0 s used)"}]
+    assert http.requests == 0 and http.deadline is None and run.place_stats["resolved"] == 0

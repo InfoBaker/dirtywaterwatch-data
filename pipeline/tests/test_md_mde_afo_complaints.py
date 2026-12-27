@@ -68,6 +68,15 @@ def test_the_received_day_is_the_report_time_and_the_incident_date_is_never_a_st
     assert r["farm"]["case_status_as_written"] == "Incident Closed - No further action"
 
 
+def test_the_complaint_date_is_kept_under_mdes_own_title_and_claims_no_start(first):
+    recs, _ = first
+    r = recs["242480"]
+    assert r["farm"]["complaint_date"] == "2023-06-07" and r["farm"]["complaint_date_title"] == "COMPLAINT DATE"
+    assert r["started_at"] is None and r["reported_at"] == "2024-04-11T00:00:00-04:00"
+    assert "never the start of a release" in r["raw"]["incident_date_note"]
+    assert all(x["farm"].get("complaint_date_title") in (None, "COMPLAINT DATE") for x in recs.values())
+
+
 def test_the_county_places_the_record_and_mdes_type_and_status_are_kept(first):
     recs, _ = first
     r = recs["333638"]

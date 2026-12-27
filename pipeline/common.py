@@ -610,6 +610,9 @@ OPTIONAL_EVENT_FIELDS = {"stretch", "sampled_at", "farm"}  # sampled_at: source 
 #   report_kind          a complaint's kind of report where its source says what its reports are: "caller_report" (a
 #                        caller's report to a center that publishes its reports as received, the National Response
 #                        Center's); only beside record_kind "complaint"; absent on every other record
+#   complaint_date       a complaint's own date as its source titles it (YYYY-MM-DD), with complaint_date_title, the
+#                        source's title for it ("COMPLAINT DATE", Maryland MDE's list): printed beside the received
+#                        day, never the start of a release; only beside record_kind "complaint"
 FARM_RECORD_KINDS = ("agency_record", "complaint")
 FARM_REPORT_KINDS = ("caller_report",)
 FARM_ANIMALS = ("cattle", "swine", "poultry", "horses", "mixed", "not stated")
@@ -617,7 +620,8 @@ FARM_WATER_REACHED = ("yes", "no", "not stated")
 FARM_TEXT_KEYS = ("material_as_written", "animal_basis", "water_reached_words", "quantity_as_written",
                   "recovered_as_written", "cause_as_written", "facility_as_written", "drain_entered_words",
                   "case_status_as_written")
-FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill", "report_kind") + FARM_TEXT_KEYS
+FARM_KEYS = ("record_kind", "animal", "water_reached", "fish_kill", "report_kind", "complaint_date",
+             "complaint_date_title") + FARM_TEXT_KEYS
 
 
 # farm.water_reached and the raw flag every reader of a water answer sets (raw.reached_water): yes is True, no is
@@ -644,7 +648,8 @@ def check_farm(farm, event_type) -> None:
     """Raise ValueError unless `farm` is a valid farm block for a record of event_type: only farm_release records carry
     one; known keys only; record_kind present and one of FARM_RECORD_KINDS; animal and water_reached from their lists;
     fish_kill a boolean; report_kind one of FARM_REPORT_KINDS and only on a complaint; every text a string;
-    drain_entered_words never beside water_reached "no". A null value is the same as an absent key."""
+    drain_entered_words never beside water_reached "no"; complaint_date a day with its title, on a complaint only. A
+    null value is the same as an absent key."""
     if event_type != "farm_release":
         raise ValueError(f"a farm block on a {event_type!r} record")
     if not isinstance(farm, dict):
@@ -667,6 +672,17 @@ def check_farm(farm, event_type) -> None:
             raise ValueError(f"farm.{key} must be text")
     if farm.get("drain_entered_words") and farm.get("water_reached") == "no":
         raise ValueError("farm.drain_entered_words beside water_reached 'no': a no is final")
+    day, title = farm.get("complaint_date"), farm.get("complaint_date_title")
+    if day is not None or title is not None:
+        if farm.get("record_kind") != "complaint":
+            raise ValueError("farm.complaint_date on a record that is not a complaint")
+        try:
+            real = isinstance(day, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) is not None \
+                and datetime.strptime(day, "%Y-%m-%d").year >= 1900
+        except ValueError:
+            real = False
+        if not real or not (isinstance(title, str) and title.strip()):
+            raise ValueError("farm.complaint_date must be a calendar day (YYYY-MM-DD) with the source's title for it")
 
 
 def system_wide_advisory(ev: dict) -> bool:

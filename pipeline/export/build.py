@@ -187,7 +187,7 @@ def linked_notices_cell(v):
 # water answer, the material and the quantity as the source wrote them, the fish kill, and the facility named where the
 # record names no discharger; the event's own file has the whole block
 SLIM_FARM = ("record_kind", "report_kind", "water_reached", "material_as_written", "quantity_as_written", "fish_kill",
-             "facility_as_written")
+             "facility_as_written", "complaint_date", "complaint_date_title")
 SLIM_KEEP = {"event_id", "source_id", "event_type", "status", "water_slugs", "started_at", "ended_at", "sampled_at", "fixture", "file"}
 
 

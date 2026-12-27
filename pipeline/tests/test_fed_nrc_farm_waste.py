@@ -750,10 +750,10 @@ def test_the_reader_runs_after_the_sewage_reader():
     assert names.index("fed_nrc") < names.index("fed_nrc_farm_waste")
 
 
-def test_the_farm_exemption_names_the_agency_each_row_names():
+def test_the_farm_exemption_names_the_agency_that_keeps_each_row():
     text = json.loads((ROOT / "data" / "rules.json").read_text())["farm"]["exemption"]["text"]
-    assert text.endswith("The releases listed here are those reported to the agency each row names.")
-    assert "reported to the state" not in text
+    assert text.endswith(" Each farm waste row is a record kept by the agency it names.")
+    assert "reported to the state" not in text and "releases listed here" not in text
 
 
 def test_the_record_page_detail_carries_the_callers_description_and_no_coded_water_answer():
