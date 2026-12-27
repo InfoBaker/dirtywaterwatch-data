@@ -5,7 +5,7 @@ url: "https://rules.ks.gov/api/policy-library-public/collections/29b1a920-facc-4
 homepage: "https://rules.ks.gov/"
 kind: "html"
 level: "state"
-description: "The Kansas Department of Health and Environment publishes its proposed water pollution control permits each week in the Kansas Register, the Secretary of State's official publication. Under the heading \"Pending Permits for Confined Feeding Facilities,\" each entry gives a livestock permit's Kansas number, its federal number where there is one, the legal description of the site (quarter section, township, range and county), the river basin, the proposed action, and head counts and animal units by kind. Each notice proposes an action, such as issuing, reissuing or terminating a permit. We place each permit at the center of the land section its legal description names, using the Bureau of Land Management's survey layer. Each permit is listed from its latest notice, with the date of the Register issue that printed it. We show a permit on the map for the term Kansas law sets (five years, or 10 for a state permit noticed since July 1, 2025), counted by our rule from its latest notice to issue or reissue it."
+description: "The Kansas Department of Health and Environment publishes its proposed water pollution control permits each week in the Kansas Register, the Secretary of State's official publication. Under the heading \"Pending Permits for Confined Feeding Facilities,\" each entry gives a livestock permit's Kansas number, its federal number where there is one, the legal description of the site (quarter section, township, range and county), the river basin, the proposed action, and head counts and animal units by kind. Each notice proposes an action, such as issuing, reissuing or terminating a permit. We place each permit at the center of the land section its legal description names, using the Bureau of Land Management's survey layer. Each permit is listed from its latest notice, with the date of the Register issue that printed it. We read the Register's issues since July 5, 2001, and leave out the archive issues of 2001 to 2020 that are page scans. We show a permit on the map for the term Kansas law sets (five years, or 10 for a state permit noticed since July 1, 2025), counted by our rule from its latest notice to issue or reissue it."
 # Read by pipeline/operations/ks_sos_register_kdhe_livestock.py on the Mac's own runner (READ_ON "mac"; the private
 #   site repository's job, which delivers the read to R2 state/ks-sos-register-kdhe-livestock.tar.gz), never by the
 #   weekly operations run on GitHub's runner or by the hourly refresh, which merges the delivered read
@@ -22,6 +22,9 @@ description: "The Kansas Department of Health and Environment publishes its prop
 #     KS-AG-87-34 (issue of Jan. 7, 1988); OCR text misreads names, numbers and counties, so those issues are not read;
 #   - from July 5, 2001, every issue sampled (2001 to 2020) is a PDF of the publisher's own text (Acrobat Distiller,
 #     later Adobe InDesign), 0.4 to 4.5 MB.
+#   The first whole read (2026-12-27) found 18 archive issues of 2001 to 2020 that are page scans (most pages one large
+#   picture: the reader's SCAN_SHARE); each is counted ("archive issues of page scans (not read)") and not read. The
+#   description names the limit; every five-year term from those years ended by 2025.
 #   The first read asks about 1,300 times for 2021 to 2026 and twice for each archive issue from July 2001 (about
 #   1,040), about 3,400 requests in all at one a second; a weekly read asks about 16 (the collection, the volumes from
 #   2021, the archive folder, each new issue and the issue of the week before, which is read again until it is

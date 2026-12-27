@@ -918,6 +918,12 @@ def test_the_source_file_declares_a_list_beside_epas_file_with_no_status():
         " We show a permit on the map for the term Kansas law sets (five years, or 10 for a state permit noticed since "
         "July 1, 2025), counted by our rule from its latest notice to issue or reissue it.")
     assert "counted from the date of its latest notice" not in reg["description"]
+    # the limit of the read, named once: the first issue read and the archive's last year come from the reader itself
+    first = KS.FIRST_ARCHIVE_ISSUE
+    assert f"{first:%B} {first.day}, {first.year}" == "July 5, 2001" and KS.ARCHIVE.endswith("-2020")
+    assert (" We read the Register's issues since July 5, 2001, and leave out the archive issues of 2001 to 2020 that "
+            "are page scans. ") in reg["description"]
+    assert reg["description"].count("page scan") == 1 and "page scan" not in reg["note"]
 
 
 def test_the_reader_is_registered_with_its_own_request_cap():
