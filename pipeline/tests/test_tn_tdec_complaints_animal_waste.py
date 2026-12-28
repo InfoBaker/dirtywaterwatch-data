@@ -894,3 +894,14 @@ def test_the_fixtures_carry_no_real_contact_and_no_session_or_token():
         assert not re.findall(r"2005(?::|&#x3A;)\d+(?::|&#x3A;)(?!1000000000001)\d{6,}", t), p.name
         assert not re.search(r"cs(?:=|&#x3D;)(?!DUMMY-CHECKSUM)[A-Za-z0-9_-]{8,}", t), p.name
         assert not re.search(r'nonce="(?!DUMMY-NONCE")', t), p.name
+
+
+def test_the_complaint_reader_runs_after_the_generic_feeds_and_so_after_the_events_report():
+    import re as _re
+    mk = (Path(__file__).resolve().parents[2] / "Makefile").read_text()
+    snaps = _re.search(r"^INGEST_SNAPSHOTS = (.*)$", mk, _re.M).group(1).split("#")[0].split()
+    assert snaps[0] == "tn_tdec_complaints_animal_waste"               # first of the snapshots
+    body = mk[mk.index("\ningest:"):]
+    assert body.index("ingest.generic $$g") < body.index("for m in $(INGEST_SNAPSHOTS)")
+    # the module loop leaves the snapshots out, so the reader runs once, after the generic feeds
+    assert "$(filter-out $(INGEST_SKIP) $(INGEST_PRE) $(INGEST_SNAPSHOTS),$(INGEST_MODULES))" in body

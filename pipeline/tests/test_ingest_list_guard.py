@@ -33,6 +33,9 @@ EXCLUDED = {
                           "have refreshed so its records link to theirs; it writes its events file there",
     "us_epa_icis_farm_sev_link": "INGEST_SNAPSHOTS: ties EPA's farm violation records to the Michigan department's own "
                                  "records after the feeds; its feed, us_epa_icis_farm_sev, is in the ingest list",
+    "tn_tdec_complaints_animal_waste": "INGEST_SNAPSHOTS, first: TDEC's complaint list, run after the generic feeds so "
+                                       "the sewage Events Report on the same host is read before any challenge its "
+                                       "requests may meet; it writes its events file there",
     "rainfall": "INGEST_EXTRA (make rainfall), after the feeds; writes no events file",
     "waters_from_nhd": "INGEST_SKIP: runs as waters-nhd (INGEST_EXTRA) with a time budget",
     "waters_extra": "INGEST_SKIP: a water-record builder, no events file",
