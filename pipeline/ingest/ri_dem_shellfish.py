@@ -52,8 +52,9 @@ Record rules
   - Notice closures: DEM's emergency-closure notice between the "Updated" line and the table (2026-12-25: the heading
     "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:", then paragraphs "The following areas will CLOSE at SUNRISE on
     12/25/2026 and are scheduled to reopen at sunrise on 1/4/2027:", each followed by a list of areas, "Upper Bay area
-    1B", "Narragansett Bay areas GA3 and GA9"). Each area the notice names and no CLOSED row of the table lists (a code
-    "GA10PJ" is the table's "10PJ-N, 10PJ-E") is a shellfish_closure record of its own (raw.listed_by "notice"),
+    1B", "Narragansett Bay areas GA3 and GA9"). Each area the notice names and no CLOSED row of the table lists under
+    the same code ("GA3" is the table's "3"; "GA10PJ", the pond's open water, is not the table's conditional pair
+    "10PJ-N, 10PJ-E") is a shellfish_closure record of its own (raw.listed_by "notice"),
     DEM's closure (advisory_active, red): the area as DEM names it in the list, the notice's heading and paragraph
     quoted, its reason the heading's words (raw.reason "excess rain"). started_at is the day the notice gives for the
     closing (precision day; "at SUNRISE" kept in raw.notice_close_text); a day after the read makes no record yet
@@ -62,10 +63,11 @@ Record rules
     ends at the first complete read whose notice no longer names the area (advisory_lifted, end_seen_as "no longer
     named in DEM's notice", an upper bound). A notice that cannot be read whole (a list item with no area code, a
     paragraph without its dates, a list or a closing paragraph in another form, the closing words with no heading) is
-    an unread row: nothing ends on that read. An area in the outline table (AREAS) takes its key, point and water: a
-    table group (GA10PJ, Point Judith Pond's two parts), or one of the seven open-water areas the notice of 2026-12-25
-    closes (1B, GA3, GA9, GA10PP, GA11NG, GA11Q, GA11W: DEM's own polygons classed Approved, read from RIGIS's
-    publication of DEM's layer); an area not in the table is listed with DEM's words and placed on no water. A notice
+    an unread row: nothing ends on that read. An area in the outline table (AREAS) takes its key, point and water: one
+    of the open-water areas the notice of 2026-12-25 closes (1B, GA3, GA9, GA10PP, GA11NG, GA11Q, GA11W: DEM's own
+    polygons classed Approved, read from RIGIS's publication of DEM's layer), and GA10PJ, Point Judith Pond's open
+    water (polygon 31), an area of its own beside the table's conditional pair; an area not in the table is listed
+    with DEM's words and placed on no water. A notice
     that moves a named area's closing to a later day keeps its open record.
   - Privacy: only the heading, the Updated line, the rain totals line, the notice and the table are read (the contact
     paragraph below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
@@ -126,6 +128,9 @@ NOTICE_CODE_FORM = re.compile(r"^(?:GA)?\d{1,2}[A-Z]{0,2}$")
 # DEM's shellfish restriction areas as published by RIGIS, the State of Rhode Island's geographic data distribution:
 # the same layer, fields and polygons as DEM's host (risegis.ri.gov), which reset every connection from GitHub's runner,
 # this machine and both proxy plans on 2026-12-28 (host down; last good read 2026-11-16).
+SUCCOTASH_NOTE = ("DEM's open-water polygon 'Succotash Pond' in growing area 10 (46.6 acres), between Potter Pond and "
+                  "Point Judith Pond, is not drawn: DEM's notice names the two ponds, and DEM's growing-area text "
+                  "does not place Succotash Pond in either")
 RIGIS = {"layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/"
                   "FeatureServer/0",
          "published_by": "RIGIS", "layer_title": "Shellfishing Restriction Areas (June 2026)",
@@ -178,9 +183,20 @@ AREAS = {
                        "water": "narragansett-bay-ri", **RIGIS,
                        "water_basis": "West Middle Bay has no record here; 99.9 percent of the area lies in the "
                                       "Narragansett Bay record"},
+    # GA10PJ: the notice names "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), ..." in one list, and
+    # Potter Pond's area is its open-water polygon (29), so Point Judith Pond's is its open-water polygon (31), apart
+    # from the table's conditional pair (GA10-8, GA10-9). DEM's open-water polygon 25 "Succotash Pond" (growing area
+    # 10, 46.6 acres) lies between the two ponds and touches neither (70 m from 29, 96 m from 31); DEM's text (its
+    # shellfish closure regulation of May 2026: "Growing Area 10 - Point Judith and Potters Pond") names it under
+    # neither pond, so neither area takes it.
+    frozenset({"10PJ"}): {"objectids": [31], "sfcid": "GA10", "layer_name": "Point Judith Pond",
+                          "point": (41.394, -71.508), "water": "point-judith-pond-ri", **RIGIS,
+                          "water_basis": "DEM names Point Judith Pond; 97.3 percent of the area lies in its record",
+                          "area_note": SUCCOTASH_NOTE},
     frozenset({"10PP"}): {"objectids": [29], "sfcid": "GA10", "layer_name": "Potter Pond", "point": (41.387, -71.53),
                           "water": "potter-pond-ri", **RIGIS,
-                          "water_basis": "DEM names Potter Pond; 98.1 percent of the area lies in its record"},
+                          "water_basis": "DEM names Potter Pond; 98.1 percent of the area lies in its record",
+                          "area_note": SUCCOTASH_NOTE},
     frozenset({"11NG"}): {"objectids": [96], "sfcid": "GA11NG", "layer_name": "Ninigret and Greenhill Ponds",
                           "point": (41.362, -71.652), "water": "ninigret-pond-ri", **RIGIS,
                           "water_basis": "DEM names Ninigret and Greenhill Ponds; Green Hill Pond has no record here, "
@@ -372,13 +388,24 @@ def notice_code(code: str) -> str:
 
 
 def notice_codes(table_code: str) -> list[str]:
-    """The table's codes for a notice code: those of the outline table's (AREAS) group the code names ('10PJ' ->
-    ['10PJ-N', '10PJ-E'], Point Judith Pond's two parts), else the code alone. The record's key is then the one the
-    table's row for the area gives (key_of), so a closure keeps its record as DEM moves it between notice and table."""
+    """The table's codes for a notice code: those of the outline table's (AREAS) entry that holds the code, else the
+    code alone. The record's key is then the one a table row for the same area gives (key_of), so a closure keeps its
+    record as DEM moves it between notice and table. Only the same code is the same area: the notice's GA10PJ ('Pt.
+    Judith Pond', the pond's open water) is not the table's conditional pair 10PJ-N and 10PJ-E."""
     for group in AREAS:
-        if table_code in group or (group and all(c.startswith(table_code + "-") for c in group)):
+        if table_code in group:
             return sorted(group)
     return [table_code]
+
+
+def notice_born(raw: dict) -> bool:
+    """A record the notice's own area keys: listed by the notice under the key its notice code maps to now. A record
+    of a table area the notice carried under an earlier rule (2026-12-28: GA10PJ once took the key of the table's
+    pair 10PJ-N and 10PJ-E) is the table's: it is held on a table that drops it with the same Updated date, and ends as
+    no longer listed, never as no longer named in the notice."""
+    if raw.get("listed_by") != "notice" or not raw.get("notice_code"):
+        return False
+    return raw.get("area_key") == key_of({"codes": notice_codes(notice_code(raw["notice_code"]))})
 
 
 def parse_notice(section: str) -> dict:
@@ -518,7 +545,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             lat, lon = area["point"]
             raw.update(_point_extent_only=True, point_basis=point_basis(area),
                        area_polygon=area_polygon(area),
-                       water_basis=area["water_basis"])
+                       water_basis=area["water_basis"],
+                       **({"area_note": area["area_note"]} if area.get("area_note") else {}))
             slugs, match = [area["water"]], "geometry"
         else:
             lat = lon = None
@@ -546,7 +574,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         codes = notice_codes(a["table_code"])
         k = key_of({"codes": codes})
         named.add(k)
-        if any(c == a["table_code"] or c.startswith(a["table_code"] + "-") for c in table_codes) or k in seen_keys:
+        if a["table_code"] in table_codes or k in seen_keys:
             continue                            # the table lists it: its row is the record
         prev = open_prev.get(k)
         if prev is None and date.fromisoformat(a["close_day"]) > today:
@@ -578,7 +606,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             lat, lon = area["point"]
             raw.update(_point_extent_only=True, point_basis=point_basis(area),
                        area_polygon=area_polygon(area),
-                       water_basis=area["water_basis"])
+                       water_basis=area["water_basis"],
+                       **({"area_note": area["area_note"]} if area.get("area_note") else {}))
             slugs, match = [area["water"]], "geometry"
         else:
             lat = lon = None
@@ -600,7 +629,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
     listed_closed = {key_of(r) for r in parsed["rows"] if r["kind"] == "closed"}
     for p in previous:
         raw = p.get("raw") or {}
-        if p.get("status") == "advisory_active" and raw.get("listed_by") != "notice" \
+        if p.get("status") == "advisory_active" and not notice_born(raw) \
                 and raw.get("area_key") not in listed_closed | listed_open | named \
                 and raw.get("area_key") not in {u.get("area_key") for u in unread} \
                 and raw.get("table_updated") == parsed["updated"]:
@@ -620,7 +649,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                 raw["_held_unread"] = "the read was partial (" + str(len(unread)) + " row(s) unread): held as it was"
                 held += 1
             else:
-                by_notice = raw.get("listed_by") == "notice"
+                by_notice = notice_born(raw)
                 p.update(status="advisory_lifted", ended_at=fetched)
                 raw.update(ended_at_precision="poll", end_basis=NOTICE_END_BASIS if by_notice else END_BASIS,
                            _unlisted_since=fetched,
