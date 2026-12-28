@@ -640,9 +640,22 @@ def test_the_workflow_keeps_its_secrets_permissions_and_concurrency_and_the_refr
 
 def test_the_probe_is_not_a_feed_so_no_hourly_refresh_runs_it():
     """The probe runs only by the workflow's dispatch input: the words "not a feed" keep it off the Makefile's
-    INGEST_MODULES (an hourly run asked a complaint page by it past the reader's 24-hour wait)."""
+    INGEST_MODULES (an hourly run asked a complaint page by it past the reader's 24-hour wait), and it is in no
+    snapshot list either. The complaint reader itself does run in the hourly refresh, as the first of the
+    snapshots, after the generic feeds."""
     from test_ingest_list_guard import make_ingest_modules
     assert "not a feed" in Path(P.__file__).read_text()
     mods = make_ingest_modules()
     assert "tn_tdec_page_probe" not in mods
-    assert "tn_tdec_complaints_animal_waste" in mods
+    assert "tn_tdec_complaints_animal_waste" not in mods             # out of the module loop, so it runs once
+    mk = (ROOT / "Makefile").read_text()
+    snaps = re.search(r"^INGEST_SNAPSHOTS = (.*)$", mk, re.M).group(1).split("#")[0].split()
+    assert "tn_tdec_page_probe" not in snaps
+    assert snaps[0] == "tn_tdec_complaints_animal_waste"
+    # and the hourly run's own commands: the snapshot loop asks the reader, nothing asks the probe
+    if shutil.which("make"):
+        r = subprocess.run(["make", "--no-print-directory", "-n", "-C", str(ROOT), "ingest", "PYTHON=python"],
+                           capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, r.stderr
+        assert "tn_tdec_page_probe" not in r.stdout
+        assert "tn_tdec_complaints_animal_waste" in r.stdout
