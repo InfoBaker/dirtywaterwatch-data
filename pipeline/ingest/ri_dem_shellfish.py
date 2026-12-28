@@ -31,6 +31,8 @@ Record rules
     raw._poll_confirmed (the status build's rule for a polled list): the colour runs to 14 days after the last read
     that listed the closure, so an end seen late never colours the unread time red, and a long unread gap is shown as
     unconfirmed (common.mark_unread_gaps).
+  - The point's source is "area_point" (coord_source): the point is ours, placed inside the area DEM outlines; DEM's
+    record names the area and DEM publishes its outline, and gives no point.
   - Placement: a growing area is part of a water. DEM's area codes ("Area 1A", "Areas 8A, 8C") are joined by a
     reviewed table (AREAS) to DEM's own Conditional Closure polygons in the Shellfish Harvest Restrictions layer
     (June 2026; runner probe 43878309194; since 2026-12-28 read from RIGIS's publication of the same layer, as DEM's
@@ -239,6 +241,9 @@ def point_basis(area: dict) -> str:
     return ("a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish "
             f"restriction areas as published by RIGIS, '{area['layer_title']}', last edited {area['layer_last_edit']}, "
             f"read {area['read']}), 0.001 degree; the marker of a part of the water, which is never coloured whole")
+# the point's source: a point we place inside the area DEM outlines (the representative point of DEM's polygon), not a
+# point DEM's record gives; no precision is stated, as the closure covers the whole area and the point stands for it
+COORD_SOURCE = "area_point"
 LISTED_ONLY_NOTE = ("an area this site has no outline for: listed with DEM's words and placed on no water, so it "
                     "colours none")
 NOTICE_START_BASIS = ("the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice "
@@ -557,7 +562,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         records[srid] = event(
             source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
             waterbody_text=row["location"], water_slugs=slugs, water_match=match,
-            lat=lat, lon=lon, coord_source="source" if lat is not None else None, coord_precision_m=None,
+            lat=lat, lon=lon, coord_source=COORD_SOURCE if lat is not None else None, coord_precision_m=None,
             started_at=prev["started_at"] if prev else fetched,
             time_precision=(prev.get("time_precision") or "poll") if prev else "poll",
             published_at=parsed["updated"], source_updated_at=parsed["updated"], fetched_at=fetched,
@@ -617,7 +622,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         records[srid] = event(
             source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
             waterbody_text=a["location"], water_slugs=slugs, water_match=match, lat=lat, lon=lon,
-            coord_source="source" if lat is not None else None, coord_precision_m=None,
+            coord_source=COORD_SOURCE if lat is not None else None, coord_precision_m=None,
             started_at=prev["started_at"] if prev else started,
             time_precision=(prev.get("time_precision") or "poll") if prev else "day", published_at=parsed["updated"],
             source_updated_at=parsed["updated"], fetched_at=fetched, authority=AUTHORITY, source_url=URL, raw=raw,

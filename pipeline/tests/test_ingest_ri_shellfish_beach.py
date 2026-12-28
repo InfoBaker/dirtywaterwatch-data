@@ -908,3 +908,11 @@ def test_each_notice_closure_is_one_red_marker_and_no_water_is_coloured_whole(ri
     for r in n.values():
         assert pts[r["event_id"]]["status"] == "red", r["event_id"]
         assert st["placements"][r["event_id"]]["water_slugs"] == r["water_slugs"]
+
+
+def test_every_point_inside_a_dem_area_is_labelled_as_ours():
+    recs, _ = D.build(DEC, DEC_READ, [])
+    placed = [r for r in recs if r["lat"] is not None]
+    assert placed and {r["coord_source"] for r in placed} == {"area_point"}
+    assert all(r["coord_precision_m"] is None for r in placed)
+    assert all(r["coord_source"] is None for r in recs if r["lat"] is None)
