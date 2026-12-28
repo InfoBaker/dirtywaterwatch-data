@@ -1116,6 +1116,14 @@ US_JURISDICTIONS = frozenset("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS
                              "NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU AS MP".split())
 
 
+def adds_only_out(events: list[dict]) -> tuple[list[dict], int]:
+    """(the records less the e-mail notices that only add to another source's record, how many were left out): such a
+    notice (build.status.adds_only_notice: Springfield's, data/mail-lists.json platform.adds_to) makes no record of its
+    own; its publication time is on the record it joined (linked_notices), and nothing else of it is published."""
+    kept = [e for e in events if not status_mod.adds_only_notice(e)]
+    return kept, len(events) - len(kept)
+
+
 def live_jurisdiction_events(events: list[dict], live: set[str]) -> tuple[list[dict], int]:
     """Every public output is the live states' (rules.json live_states): a record whose state the status build
     could place (status.event_state reads the live list) stays; one it could not, from a feed whose id opens with
@@ -1908,6 +1916,10 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     dropped = set(st.get("dropped_fixtures") or [])
     placements = st.get("placements") or {}
     events = [e for e in events if e["event_id"] not in dropped]
+    events, n_added = adds_only_out(events)
+    if n_added:
+        print(f"export: {n_added} e-mail notice(s) that only add their publication time to another source's record "
+              f"left out as records of their own")
     events, n_foreign = live_jurisdiction_events(events, status_mod.states())
     if n_foreign:
         print(f"export: {n_foreign} record(s) of feeds whose jurisdiction is not live left out of every public output")

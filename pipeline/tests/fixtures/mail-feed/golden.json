@@ -521,6 +521,7 @@
        "_received_at": "2026-11-06T16:31:00Z",
        "_sent_at": "2026-11-06T16:30:00Z",
        "_subject_kind": "cso",
+       "volume_method": "Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average discharge per event, which its map shows for every event at the outfall; not a measurement of this event",
        "_trust": "operator",
        "_tz_assumed": "America/New_York (the notice's local clock)",
        "_water": {
@@ -1205,6 +1206,7 @@
        "_received_at": "2026-11-06T16:31:00Z",
        "_sent_at": "2026-11-06T16:30:00Z",
        "_subject_kind": "cso",
+       "volume_method": "Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average discharge per event, which its map shows for every event at the outfall; not a measurement of this event",
        "_trust": "operator",
        "_tz_assumed": "America/New_York (the notice's local clock)",
        "_water": {
@@ -1269,6 +1271,7 @@
        "_received_at": "2026-11-06T19:20:00Z",
        "_sent_at": "2026-11-06T19:19:00Z",
        "_subject_kind": "cso",
+       "volume_method": "Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average discharge per event, which its map shows for every event at the outfall; not a measurement of this event",
        "_trust": "operator",
        "_tz_assumed": "America/New_York (the notice's local clock)",
        "_water": {
@@ -1953,6 +1956,7 @@
        "_received_at": "2026-11-06T16:31:00Z",
        "_sent_at": "2026-11-06T16:30:00Z",
        "_subject_kind": "cso",
+       "volume_method": "Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average discharge per event, which its map shows for every event at the outfall; not a measurement of this event",
        "_trust": "operator",
        "_tz_assumed": "America/New_York (the notice's local clock)",
        "_water": {
@@ -2017,6 +2021,7 @@
        "_received_at": "2026-11-06T19:20:00Z",
        "_sent_at": "2026-11-06T19:19:00Z",
        "_subject_kind": "cso",
+       "volume_method": "Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average discharge per event, which its map shows for every event at the outfall; not a measurement of this event",
        "_trust": "operator",
        "_tz_assumed": "America/New_York (the notice's local clock)",
        "_water": {

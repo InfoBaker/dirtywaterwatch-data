@@ -31,6 +31,11 @@ One event, not two
   A message proven only by a shared sending platform (raw._trust "platform", Holyoke's Everbridge) may add to another
   source's record of the same discharge and never stands alone: its chain is held back unless linked as a duplicate;
   except on a list whose platform entry sets stands_alone (with at least one mark of the operator), where it does.
+  A list whose platform entry names adds_to (Springfield, 2026-12-28: its notices come from the vendor that runs its
+  CSO map) only adds: each notice, whatever its sender check proved, joins the record of the same outfall (number and
+  suffix) and the same start, to the minute, that the first of those sources holds (link_exact), as that record's
+  duplicate; it adds its publication time and its citation, never a start, an end, a volume or a status
+  (build.status.linked_notices). A notice no record matches is held and counted, and joins when the record appears.
 
 A list that goes quiet (meta.quiet; the status build lists it as a stale reason)
   Lists that send only when something happens are checked against another source that sees the same operator: a
@@ -232,6 +237,66 @@ def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> 
     return n
 
 
+def _minute(t: datetime | None) -> datetime | None:
+    return t.astimezone(UTC).replace(second=0, microsecond=0) if t is not None else None
+
+
+def adds_to(spec: dict) -> list[str]:
+    """The sources a list's notices only add to (spec.platform.adds_to), in order; [] for a list whose notices may
+    stand as records."""
+    v = (spec.get("platform") or {}).get("adds_to")
+    return [s for s in v if isinstance(s, str) and s] if isinstance(v, list) else []
+
+
+def link_exact(records: list[dict], others: dict, spec: dict) -> int:
+    """An add-only list's notices to the record of the same discharge: same permit, the same outfall id (number and
+    suffix: the notice's CSO015A is the map's SPR015A) and the same start to the minute, in the first source of
+    spec.platform.adds_to that holds one (no tolerance: on Dec. 24 and 25, 2026, all 48 notices met their map record at
+    the same minute). A source record that is itself another's duplicate (a map row linked to MassDEP's portal) is
+    followed to the record shown. For MassDEP's portal the family's root start and shown record are used
+    (portal_families). Twins, re-sends and the end notice of one discharge all join the same record. Returns the
+    number linked; the others keep duplicate_of None and are held by build_list."""
+    permit = spec.get("npdes_permit")
+    every = {}
+    for sid in adds_to(spec):
+        for r in others.get(sid) or []:
+            if isinstance(r, dict) and isinstance(r.get("event_id"), str):
+                every.setdefault(r["event_id"], r)
+
+    def shown(r):
+        seen = set()
+        while r.get("duplicate_of") in every and r["event_id"] not in seen and len(seen) < 50:
+            seen.add(r["event_id"])
+            r = every[r["duplicate_of"]]
+        return r
+    targets: dict = {}
+    for sid in adds_to(spec):
+        src = [r for r in others.get(sid) or [] if isinstance(r, dict) and r.get("npdes_permit") == permit]
+        if sid == "ma-massdep":
+            by_id = {r["event_id"]: r for r in src if isinstance(r.get("event_id"), str)}
+            cands = [(by_id[f["root"]].get("outfall_id"), f["start"], f["target"], by_id[f["root"]])
+                     for f in portal_families(src, permit) if f["root"] in by_id]
+        else:
+            cands = [(r.get("outfall_id"), _t(r, "started_at"), shown(r), r) for r in src]
+        for oid, start, target, own in cands:
+            oid = str(oid or "").strip().upper()
+            if oid and start is not None:
+                targets.setdefault((oid, _minute(start)), (sid, target, own))
+    n = 0
+    for r in records:
+        r["raw"]["_adds_only"] = True
+        key = (str(r.get("outfall_id") or "").strip().upper(), _minute(_t(r, "started_at")))
+        hit = targets.get(key) if key[0] and key[1] else None
+        if hit is None:
+            continue
+        sid, target, own = hit
+        r["duplicate_of"] = target["event_id"]
+        r["raw"]["_link_basis"] = (f"the same outfall and start, to the minute, as the {sid} record "
+                                   f"{own.get('source_record_id') or own.get('event_id')}")
+        n += 1
+    return n
+
+
 # ---------------------------------------------------------------- quiet lists
 
 def quiet_check(spec: dict, entries: list[dict], others: dict, now: datetime) -> dict | None:
@@ -298,6 +363,18 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
             if (r.get("raw") or {}).get("_outfall_key") is not None:
                 apply_place(r, spec, ctx)
     stats = {}
+    if adds_to(spec):
+        # an add-only list: no chains (each notice carries its own start and joins its own record), no stand-alone
+        # record, whatever the sender check proved; held notices are counted, twins and re-sends once
+        for r in recs:
+            r["raw"]["_chain"] = r["event_id"]
+        stats["linked_exact"] = link_exact(recs, others, spec)
+        held = [r for r in recs if not r.get("duplicate_of")]
+        recs = [r for r in recs if r.get("duplicate_of")]
+        stats["held_no_record"] = len(held)
+        stats["held_notices"] = len({(r.get("outfall_id"), r.get("started_at"), r.get("ended_at"),
+                                      r["raw"].get("_notice_state")) for r in held})
+        return recs, list_meta(lid, spec, entries, others, now, recs, stats)
     if spec.get("parser") == "manchester":
         PARSERS["manchester"].pair(recs)
         stats["linked_to_page"] = PARSERS["manchester"].link_page(recs, others.get("nh-permittees") or [])
@@ -340,6 +417,11 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         held = [r for r in recs if (r["raw"].get("_chain") or r["event_id"]) in held_chains]
         recs = [r for r in recs if (r["raw"].get("_chain") or r["event_id"]) not in held_chains]
     stats["held_platform_only"] = len(held)
+    return recs, list_meta(lid, spec, entries, others, now, recs, stats)
+
+
+def list_meta(lid: str, spec: dict, entries: list[dict], others: dict, now: datetime, recs: list[dict],
+              stats: dict) -> dict:
     res = Counter(e.get("result") for e in entries)
     received = [e.get("received_at") for e in entries if e.get("received_at")]
     meta = {
@@ -354,7 +436,7 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         "statewide": False,
     }
     meta["quiet"] = quiet_check(spec, entries, others, now)
-    return recs, meta
+    return meta
 
 
 
@@ -438,7 +520,8 @@ def run(lists: dict, events_dir: Path = EVENTS_DIR, now: datetime | None = None,
     A list whose file cannot be used, or whose linking fails, keeps its previous records; the other lists go on."""
     now = now or datetime.now(UTC)
     notice_lists = {k: v for k, v in lists.items() if v.get("kind") == "notices" and v.get("source_id")}
-    others = {sid: read_events(sid, events_dir) for sid in ("ma-massdep", "nh-permittees")}
+    wanted = {"ma-massdep", "nh-permittees"} | {s for v in notice_lists.values() for s in adds_to(v)}
+    others = {sid: read_events(sid, events_dir) for sid in sorted(wanted)}
     ctx = ma_context(notice_lists)
     kept = 0
     for lid, spec in sorted(notice_lists.items()):

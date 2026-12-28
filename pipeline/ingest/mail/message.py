@@ -140,9 +140,17 @@ def verified(mail: Mail, spec: dict) -> tuple[str | None, str]:
     passed for that platform, the From domain is the operator's or the platform's, and every mark the binding names
     (spec.platform.body_marks in the text, header_marks in the List-Id, List-Unsubscribe, Sender, Return-Path or
     X- headers) is present; a platform's customers can all send from its domain, so such a message proves less, and
-    operator_mail lets it only add to another source's record of the same discharge. None: neither."""
+    operator_mail lets it only add to another source's record of the same discharge. None: neither. A list whose
+    platform entry sets marks_every_message (Springfield, 2026-12-28) requires every mark of every message, whoever
+    sent it, the operator's own domain included."""
     if not mail.auth_found:
         return None, "no Authentication-Results from the receiving host"
+    plat = spec.get("platform") or {}
+    if plat.get("marks_every_message"):
+        missing = [m for m in plat.get("body_marks") or [] if m not in mail.text]
+        missing += [m for m in plat.get("header_marks") or [] if m not in mail.marks]
+        if missing:
+            return None, "a mark the list requires of every message is missing"
     own = spec.get("senders") or []
     if _matches(mail.from_domain, own):
         if mail.dmarc_pass_from and mail.dmarc_pass_from == mail.from_domain:
