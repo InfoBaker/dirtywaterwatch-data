@@ -3571,6 +3571,30 @@ HAND: list[dict] = [
              "Park, the course the Tippecanoe County Historical Association gives for Durkee's Run "
              "(https://tippecanoehistory.org/finding-aids/enchanting-mysterious-durkees-run/). It holds NHDPlus V2.1's "
              "unnamed flowline 10204849, the same stream."),
+    # Rhode Island's salt ponds that DEM's emergency shellfish closure notice names (2026-12-25: "Salt Pond areas GA10PJ
+    # (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug
+    # Pond)"; ingest/ri_dem_shellfish.py AREAS). Point Judith Pond and Ninigret Pond are records on file; these three
+    # had none. Each is the Census TIGER/Line area water polygon the Census names so (TIGERweb Hydro layer 1, read
+    # 2026-12-28). Built by a --names run on research/ri/receiving-waters-shellfish-notice.json (names_file: that run
+    # builds these three only) and by every other Rhode Island run as the state's other hand records are.
+    dict(name="Potter Pond", state="RI", kind="pond", source="census", service="tiger", oids=["110468262102"],
+         names_file="research/ri/receiving-waters-shellfish-notice.json",
+         why="Rhode Island DEM's emergency shellfish closure notice names Potter Pond (growing area GA10PP) among the "
+             "salt ponds it closes; no record held the pond. This record is the Census TIGER/Line area water polygon "
+             "the Census names Potter Pond (MTFCC H2030, 1.38 square km), the salt pond between Point Judith Pond and "
+             "Charlestown in South Kingstown."),
+    dict(name="Quonochontaug Pond", state="RI", kind="pond", source="census", service="tiger", oids=["110468262273"],
+         names_file="research/ri/receiving-waters-shellfish-notice.json",
+         why="Rhode Island DEM's emergency shellfish closure notice names Quonochontaug Pond (growing area GA11Q) among "
+             "the salt ponds it closes; the record on file is only its breachway (quonochontaug-breachway-ri, 0.04 "
+             "square km). This record is the Census TIGER/Line area water polygon the Census names Quonochontaug Pond "
+             "(MTFCC H2030, 3.12 square km), the salt pond on the Charlestown and Westerly line."),
+    dict(name="Winnapaug Pond", state="RI", kind="pond", source="census", service="tiger", gnis_id="1217592",
+         oids=["11027717057201"], names_file="research/ri/receiving-waters-shellfish-notice.json",
+         why="Rhode Island DEM's emergency shellfish closure notice names Winnapaug Pond (growing area GA11W) among the "
+             "salt ponds it closes; no record held the pond. This record is the Census TIGER/Line area water polygon "
+             "the Census names Winnapaug Pond (MTFCC H2030, 1.89 square km) in Westerly, the water USGS GNIS feature "
+             "1217592 names (the NHD high-resolution waterbody of that name, 1.93 square km)."),
 ]
 
 

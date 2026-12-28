@@ -705,3 +705,17 @@ def test_the_place_pass_deadline_holds_from_its_first_request(monkeypatch, tmp_p
     assert row["places_failed"] == [{"lon": -71.0, "lat": 42.0,
                                      "reason": "not tried this run (--place-budget 0 s used)"}]
     assert http.requests == 0 and http.deadline is None and run.place_stats["resolved"] == 0
+
+
+def test_the_salt_ponds_dems_notice_names_are_census_hand_records_on_file():
+    import json as _json
+    rows = {w["slug"]: w for w in _json.loads((Path(__file__).resolve().parents[2] / "data" / "waters-nhd.json")
+                                              .read_text())["waters"]}
+    specs = {s["name"]: s for s in N.HAND if s["state"] == "RI"}
+    for slug, name, oid in (("potter-pond-ri", "Potter Pond", "110468262102"),
+                            ("quonochontaug-pond-ri", "Quonochontaug Pond", "110468262273"),
+                            ("winnapaug-pond-ri", "Winnapaug Pond", "11027717057201")):
+        spec, row = specs[name], rows[slug]
+        assert spec["source"] == "census" and spec["service"] == "tiger" and spec["oids"] == [oid]
+        assert spec["names_file"] == "research/ri/receiving-waters-shellfish-notice.json"
+        assert row["name"] == name and row["kind"] == "pond" and row["tiger_ids"] == [oid] and row["geometry"]

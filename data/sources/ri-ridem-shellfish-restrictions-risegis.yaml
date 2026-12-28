@@ -14,6 +14,15 @@ level: "state"
 # Can fill: geometry (official affected area, by classification)
 # Cannot fill: current open/closed status of conditional areas; events
 # History: annual versions
+# Host down since 2026-12-28: risegis.ri.gov reset every connection that day from GitHub's runner (runner probe
+#   52192354609, the layer description and its query), from this machine (the host's root included) and through both
+#   proxy plans (data centre and ISP: no connection); the last good read was 2026-11-16 (runner probe 43878309194).
+#   While that holds, the polygons are read from RIGIS's publication of DEM's layer, the State of Rhode Island's
+#   geographic data distribution and the item owner named below: DEM's shellfish restriction areas as published by
+#   RIGIS, https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer
+#   layer 0 "Shellfishing Restriction Areas (June 2026)", last edited 2026-12-23, read 2026-12-28: the same five layers
+#   and fields, and areas 1A and 17 read again there gave the points and shares saved from DEM's host. The shellfish
+#   closure reader (ingest/ri_dem_shellfish.py AREAS) cites each polygon where it was read.
 cadence: "annual (May/June notice)"
 license: "none stated on item (RIGIS_ADMIN)"
 attribution: "RIDEM / RIGIS"

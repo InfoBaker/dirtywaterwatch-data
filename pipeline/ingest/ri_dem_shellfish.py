@@ -33,9 +33,10 @@ Record rules
     unconfirmed (common.mark_unread_gaps).
   - Placement: a growing area is part of a water. DEM's area codes ("Area 1A", "Areas 8A, 8C") are joined by a
     reviewed table (AREAS) to DEM's own Conditional Closure polygons in the Shellfish Harvest Restrictions layer
-    (June 2026; runner probe 43878309194): the marker is a point inside the area (the representative point of the
-    polygon or of the union of its parts, 0.001 degree), placed on the water whose record holds the area, and never
-    colours that whole water (raw._point_extent_only). A row whose codes are not in the table (an emergency closure
+    (June 2026; runner probe 43878309194; since 2026-12-28 read from RIGIS's publication of the same layer, as DEM's
+    host is down, and cited so in raw.area_polygon): the marker is a point inside the area (the representative point
+    of the polygon or of the union of its parts, 0.001 degree), placed on the water whose record holds the area, and
+    never colours that whole water (raw._point_extent_only). A row whose codes are not in the table (an emergency closure
     elsewhere) is listed with DEM's words and placed on no water (raw._placement listed_only).
   - A bad read changes nothing: a failed request, a page without its closing tag, the heading, the "Updated" line or
     the table's three headings as expected, a table not read whole or with no row writes ok=False and keeps the
@@ -61,9 +62,11 @@ Record rules
     ends at the first complete read whose notice no longer names the area (advisory_lifted, end_seen_as "no longer
     named in DEM's notice", an upper bound). A notice that cannot be read whole (a list item with no area code, a
     paragraph without its dates, a list or a closing paragraph in another form, the closing words with no heading) is
-    an unread row: nothing ends on that read. An area that is one of the table's outlined groups (GA10PJ, Point Judith
-    Pond's two parts) takes that group's key, point and water; the others are listed with DEM's words and placed on no
-    water. A notice that moves a named area's closing to a later day keeps its open record.
+    an unread row: nothing ends on that read. An area in the outline table (AREAS) takes its key, point and water: a
+    table group (GA10PJ, Point Judith Pond's two parts), or one of the seven open-water areas the notice of 2026-12-25
+    closes (1B, GA3, GA9, GA10PP, GA11NG, GA11Q, GA11W: DEM's own polygons classed Approved, read from RIGIS's
+    publication of DEM's layer); an area not in the table is listed with DEM's words and placed on no water. A notice
+    that moves a named area's closing to a later day keeps its open record.
   - Privacy: only the heading, the Updated line, the rain totals line, the notice and the table are read (the contact
     paragraph below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
 
@@ -120,6 +123,14 @@ NOTICE_AREA = re.compile(r"^(?P<place>.*?)\s+areas?\s+(?P<codes>.+)$", re.I)
 NOTICE_CODE = re.compile(r"(?P<code>\b(?:GA)?\d{1,2}[A-Z]{0,2})\b(?:\s*\((?P<name>[^)]+)\))?")
 NOTICE_CODE_FORM = re.compile(r"^(?:GA)?\d{1,2}[A-Z]{0,2}$")
 
+# DEM's shellfish restriction areas as published by RIGIS, the State of Rhode Island's geographic data distribution:
+# the same layer, fields and polygons as DEM's host (risegis.ri.gov), which reset every connection from GitHub's runner,
+# this machine and both proxy plans on 2026-12-28 (host down; last good read 2026-11-16).
+RIGIS = {"layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/"
+                  "FeatureServer/0",
+         "published_by": "RIGIS", "layer_title": "Shellfishing Restriction Areas (June 2026)",
+         "layer_last_edit": "2026-12-23", "read": "2026-12-28"}
+
 # DEM's area codes -> DEM's own Conditional Closure polygons in the Shellfish Harvest Restrictions layer (June 2026
 # edition, layer 0; read by the runner 2026-11-16, probe 43878309194), each the only Conditional Closure polygon(s) of
 # that growing area. point: the representative point of the polygon (or of the union of its parts), 0.001 degree.
@@ -151,6 +162,35 @@ AREAS = {
                                       "water": "point-judith-pond-ri",
                                       "water_basis": "DEM names Point Judith Pond; 94 and 91 percent of its two parts "
                                                      "lie in its record"},
+    # The areas DEM's emergency-closure notice closes beyond the table (December 2026): normally open waters, each
+    # DEM's own polygon classed Approved in the same layer, read from RIGIS's publication of it (RIGIS below: DEM's
+    # host reset every connection on 2026-12-28). The six areas above, read again from RIGIS's copy that day, gave the
+    # same points and shares (1A and 17 checked). 1B: the only open-water polygon of growing area 1 apart from Area A.
+    frozenset({"1B"}): {"objectids": [88], "sfcid": "GA1", "layer_name": "Upper Narragansett Bay",
+                        "point": (41.669, -71.341), "water": "narragansett-bay-ri", **RIGIS,
+                        "water_basis": "growing area 1's open water outside Area A (DEM's polygon 'Upper Narragansett "
+                                       "Bay'); 99.9 percent of it lies in the Narragansett Bay record"},
+    frozenset({"3"}): {"objectids": [76], "sfcid": "GA3", "layer_name": "East Middle Bay", "point": (41.619, -71.29),
+                       "water": "narragansett-bay-ri", **RIGIS,
+                       "water_basis": "East Middle Bay has no record here; 99.8 percent of the area lies in the "
+                                      "Narragansett Bay record"},
+    frozenset({"9"}): {"objectids": [101], "sfcid": "GA9", "layer_name": "West Middle Bay", "point": (41.623, -71.367),
+                       "water": "narragansett-bay-ri", **RIGIS,
+                       "water_basis": "West Middle Bay has no record here; 99.9 percent of the area lies in the "
+                                      "Narragansett Bay record"},
+    frozenset({"10PP"}): {"objectids": [29], "sfcid": "GA10", "layer_name": "Potter Pond", "point": (41.387, -71.53),
+                          "water": "potter-pond-ri", **RIGIS,
+                          "water_basis": "DEM names Potter Pond; 98.1 percent of the area lies in its record"},
+    frozenset({"11NG"}): {"objectids": [96], "sfcid": "GA11NG", "layer_name": "Ninigret and Greenhill Ponds",
+                          "point": (41.362, -71.652), "water": "ninigret-pond-ri", **RIGIS,
+                          "water_basis": "DEM names Ninigret and Greenhill Ponds; Green Hill Pond has no record here, "
+                                         "and 93.1 percent of the area lies in the Ninigret Pond record"},
+    frozenset({"11Q"}): {"objectids": [10], "sfcid": "GA11QW", "layer_name": "Quonochontaug Pond",
+                         "point": (41.34, -71.726), "water": "quonochontaug-pond-ri", **RIGIS,
+                         "water_basis": "DEM names Quonochontaug Pond; 98.9 percent of the area lies in its record"},
+    frozenset({"11W"}): {"objectids": [9], "sfcid": "GA11QW", "layer_name": "Winnapaug Pond",
+                         "point": (41.331, -71.789), "water": "winnapaug-pond-ri", **RIGIS,
+                         "water_basis": "DEM names Winnapaug Pond; 98.6 percent of the area lies in its record"},
 }
 START_BASIS = ("this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its "
                "'Updated' date is the table's publication, not the closure's start")
@@ -164,6 +204,25 @@ REASON_BASIS = ("DEM's table gives no cause per area; its heading lists conditio
 POINT_BASIS = ("a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest "
                "Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never "
                "coloured whole")
+
+
+def area_polygon(area: dict) -> dict:
+    """raw.area_polygon: DEM's polygon for the area, cited where it was read (DEM's host, or RIGIS's publication)."""
+    out = {"layer": area.get("layer", LAYER), "objectids": area["objectids"], "sfcid": area["sfcid"],
+           "layer_name": area["layer_name"], "edition": "June 2026"}
+    if area.get("published_by"):
+        out.update(published_by=area["published_by"], layer_title=area["layer_title"],
+                   layer_last_edit=area["layer_last_edit"], read=area["read"])
+    return out
+
+
+def point_basis(area: dict) -> str:
+    """raw.point_basis: POINT_BASIS, with RIGIS's publication named where the polygon was read there."""
+    if not area.get("published_by"):
+        return POINT_BASIS
+    return ("a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish "
+            f"restriction areas as published by RIGIS, '{area['layer_title']}', last edited {area['layer_last_edit']}, "
+            f"read {area['read']}), 0.001 degree; the marker of a part of the water, which is never coloured whole")
 LISTED_ONLY_NOTE = ("an area this site has no outline for: listed with DEM's words and placed on no water, so it "
                     "colours none")
 NOTICE_START_BASIS = ("the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice "
@@ -457,9 +516,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
                                             "CLOSED: shown as DEM lists it")
         if area:
             lat, lon = area["point"]
-            raw.update(_point_extent_only=True, point_basis=POINT_BASIS,
-                       area_polygon={"layer": LAYER, "objectids": area["objectids"], "sfcid": area["sfcid"],
-                                     "layer_name": area["layer_name"], "edition": "June 2026"},
+            raw.update(_point_extent_only=True, point_basis=point_basis(area),
+                       area_polygon=area_polygon(area),
                        water_basis=area["water_basis"])
             slugs, match = [area["water"]], "geometry"
         else:
@@ -518,9 +576,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         area = AREAS.get(frozenset(codes))
         if area:                                # a grouped area of the table (Point Judith Pond): its outline's point
             lat, lon = area["point"]
-            raw.update(_point_extent_only=True, point_basis=POINT_BASIS,
-                       area_polygon={"layer": LAYER, "objectids": area["objectids"], "sfcid": area["sfcid"],
-                                     "layer_name": area["layer_name"], "edition": "June 2026"},
+            raw.update(_point_extent_only=True, point_basis=point_basis(area),
+                       area_polygon=area_polygon(area),
                        water_basis=area["water_basis"])
             slugs, match = [area["water"]], "geometry"
         else:

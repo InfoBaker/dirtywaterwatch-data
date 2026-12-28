@@ -681,10 +681,11 @@ def test_the_areas_dems_notice_closes_and_the_table_leaves_out_are_closures():
     b = n[("1B",)]
     assert b["status"] == "advisory_active" and b["event_type"] == "shellfish_closure"
     assert b["started_at"] == "2026-12-25T00:00:00-05:00" and b["time_precision"] == "day"
-    assert b["published_at"] == "2026-12-25" and b["water_slugs"] == [] and b["lat"] is None
+    assert b["published_at"] == "2026-12-25" and b["water_slugs"] == ["narragansett-bay-ri"]
+    assert (b["lat"], b["lon"]) == (41.669, -71.341) and b["raw"]["_point_extent_only"] is True
     assert b["raw"]["reason"] == "excess rain" and b["raw"]["notice_close_text"] == "SUNRISE on 12/25/2026"
     assert b["raw"]["scheduled_reopen"]["at"] == "2027-01-04" and b["raw"]["scheduled_reopen_passed"] is False
-    assert b["raw"]["notice_item"] == "Upper Bay area 1B" and b["raw"]["_placement"] == "listed_only"
+    assert b["raw"]["notice_item"] == "Upper Bay area 1B" and "_placement" not in b["raw"]
     assert b["advice_text"].startswith("Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for "
                                        "excess rain): Upper Bay area 1B. DEM's notice gives the closing as sunrise on "
                                        "12/25/2026 and the reopening as sunrise on 1/4/2027")
@@ -799,3 +800,68 @@ def test_a_table_row_that_carries_a_notice_closure_keeps_its_day_and_basis():
         assert b["time_precision"] == "day" and b["raw"]["start_basis"] == D.NOTICE_START_BASIS
         assert b["raw"]["notice_close_text"] == "SUNRISE on 12/25/2026"
         assert b["started_at"] == "2026-12-25T00:00:00-05:00" and b["status"] == "advisory_active"
+
+
+# The seven open-water areas DEM's notice closes, drawn from DEM's polygons as RIGIS publishes them
+RIGIS_AREAS = json.loads((FIX / "ri_dem_shellfish_areas_rigis_2026-12-28.json").read_text())["features"]
+NOTICE_AREAS = {("1B",): (88, "narragansett-bay-ri", 99.9), ("3",): (76, "narragansett-bay-ri", 99.8),
+                ("9",): (101, "narragansett-bay-ri", 99.9), ("10PP",): (29, "potter-pond-ri", 98.1),
+                ("11NG",): (96, "ninigret-pond-ri", 93.1), ("11Q",): (10, "quonochontaug-pond-ri", 98.9),
+                ("11W",): (9, "winnapaug-pond-ri", 98.6)}
+
+
+def _polygon(oid):
+    from shapely.geometry import shape
+    return shape(next(f for f in RIGIS_AREAS if f["objectid"] == oid))
+
+
+@pytest.mark.parametrize("codes", sorted(NOTICE_AREAS))
+def test_each_notice_area_is_dems_polygon_on_its_water(ri_waters_real_all, codes):
+    from shapely.geometry import Point
+    S, waters = ri_waters_real_all
+    oid, slug, share = NOTICE_AREAS[codes]
+    area = D.AREAS[frozenset(codes)]
+    assert area["objectids"] == [oid] and area["water"] == slug and area["published_by"] == "RIGIS"
+    assert area["layer_title"] == "Shellfishing Restriction Areas (June 2026)" and area["read"] == "2026-12-28"
+    assert f"{share} percent" in area["water_basis"]
+    poly, water = _polygon(oid), S.water_geometry(slug, waters)
+    lat, lon = area["point"]
+    assert poly.contains(Point(lon, lat)) and water.contains(Point(lon, lat))        # inside DEM's area and the water
+    assert abs(poly.intersection(water).area / poly.area * 100 - share) < 1.0        # the stated share, about 20 m
+    # the notice's code takes the area's key: one record id however DEM lists it
+    assert D.notice_codes(codes[0]) == list(codes) and D.key_of({"codes": list(codes)}) == "areas-" + codes[0].lower()
+
+
+def test_the_table_areas_read_again_from_rigis_give_the_saved_points():
+    for codes, oid in ((("1A",), 104), (("17",), 117)):
+        lat, lon = D.AREAS[frozenset(codes)]["point"]
+        from shapely.geometry import Point
+        assert _polygon(oid).contains(Point(lon, lat))
+        assert "published_by" not in D.AREAS[frozenset(codes)]          # still cited as read from DEM's host
+
+
+@pytest.fixture(scope="module")
+def ri_waters_real_all():
+    from build import status as S
+    allw = S.load_waters()
+    return S, {k: allw[k] for k in ("narragansett-bay-ri", "mount-hope-bay-ri", "point-judith-pond-ri",
+                                     "providence-river-ri", "potter-pond-ri", "ninigret-pond-ri",
+                                     "quonochontaug-pond-ri", "winnapaug-pond-ri")}
+
+
+def test_each_notice_closure_is_one_red_marker_and_no_water_is_coloured_whole(ri_waters_real_all, tmp_path):
+    S, waters = ri_waters_real_all
+    recs, _ = D.build(DEC, DEC_READ, [])
+    n = notice_of(recs)
+    assert set(n) == set(NOTICE_AREAS)
+    for codes, r in n.items():
+        assert r["water_slugs"] == [NOTICE_AREAS[codes][1]] and r["raw"]["_point_extent_only"] is True
+        assert r["raw"]["area_polygon"]["published_by"] == "RIGIS" and "RIGIS" in r["raw"]["point_basis"]
+        assert "_placement" not in r["raw"]
+    st = _status(S, tmp_path, {D.SOURCE_ID: recs}, waters, now=datetime(2026, 12, 26, 17, 0, tzinfo=UTC))
+    for slug in waters:
+        assert st["waters"][slug]["status"] != "red", slug          # a part of the water never colours it whole
+    pts = {p["event_id"]: p for p in st["advisory_points"]}
+    for r in n.values():
+        assert pts[r["event_id"]]["status"] == "red", r["event_id"]
+        assert st["placements"][r["event_id"]]["water_slugs"] == r["water_slugs"]
