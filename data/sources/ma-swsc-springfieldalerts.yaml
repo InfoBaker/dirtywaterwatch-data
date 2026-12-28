@@ -11,6 +11,8 @@ level: "utility"
 #   Notification - Public' (not subscribed). CSO page embeds the Aquasight map. SSO and blending
 #   pages are blank templates (modified 2022). WP REST page list saved. RSS holds only the 2021
 #   default post. Per-outfall estimate table at /index.php/cso-public-advisory-notice/
+# 2026-12-28: the Commission's email notices arrive through Aquasight's alert service since 2026-12-24 (data/sources/
+#   ma-swsc-cso-email.yaml); the research quote above predates them.
 # Can fill: authority, waterbody, location_text, advice_text
 # Cannot fill: started_at; ended_at; measured volume (estimates are 3-yr averages); coordinates;
 #   history
@@ -27,7 +29,7 @@ role: "events"
 event_types: ["cso", "sso", "partially_treated"]
 states: ["MA"]
 access: ["html", "email", "map_only"]
-access_detail: "WordPress. Email sign-up via Constant Contact list 'CSO Notification - Public' (not subscribed). CSO page embeds the Aquasight map. SSO and blending pages are blank templates (modified 2022). WP REST page list saved. RSS holds only the 2021 default post. Per-outfall estimate table at /index.php/cso-public-advisory-notice/"
+access_detail: "WordPress. The Commission's email notices arrive through Aquasight's alert service, received since Dec. 24, 2026 (read as ma-swsc-cso-email). CSO page embeds the Aquasight map. SSO and blending pages are blank templates (modified 2022). WP REST page list saved. RSS holds only the 2021 default post. Per-outfall estimate table at /index.php/cso-public-advisory-notice/"
 machine_readable: false
 legal_basis: "314 CMR 16.00"
 checked: "2026-11-01"

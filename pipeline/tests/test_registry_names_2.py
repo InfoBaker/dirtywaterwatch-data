@@ -256,6 +256,11 @@ RENAMED = {
 AT_MAIN = json.loads((Path(__file__).resolve().parent / "fixtures" / "renamed-rows-at-22ea55bd.json").read_text())
 # rows renamed again after this pass -> the test that pins their name now
 SUPERSEDED = {"vt-dec-sewage-overflow-public-alerts": "tests/test_vt_dec_citations.py"}
+# rows whose fields changed on purpose after this pass (the name is still this pass's): the fields changed, and the
+# sha256 of every other field but the name as main had them at 22ea55bd (so any other change is still caught); the
+# changed field's new text is held by tests/test_last_notice_received.py
+EDITED_SINCE = {"ma-swsc-springfieldalerts": (("access_detail",),
+                                              "7d56f707f56bd29bcb432eae5a4b097981b5ac1e451cc6328c652e5deab94b43")}
 
 
 def _without_name_line(text: str) -> str:
@@ -301,6 +306,11 @@ def test_only_the_name_line_of_each_renamed_row_changed(rid):
     text = (ROOT / "data" / "sources" / f"{rid}.yaml").read_text()
     row = yaml.safe_load(text)
     assert row["name"] == RENAMED[rid][0] or rid in SUPERSEDED
+    if rid in EDITED_SINCE:
+        changed, rest = EDITED_SINCE[rid]
+        assert hashlib.sha256(json.dumps({k: v for k, v in row.items() if k != "name" and k not in changed},
+                                         sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest() == rest
+        return
     assert _fields_sha256(row) == was["fields_sha256"]
     assert hashlib.sha256(_without_name_line(text).encode()).hexdigest() == was["text_sha256"]
 

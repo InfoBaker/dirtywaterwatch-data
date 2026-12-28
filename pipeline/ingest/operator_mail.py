@@ -424,10 +424,14 @@ def list_meta(lid: str, spec: dict, entries: list[dict], others: dict, now: date
               stats: dict) -> dict:
     res = Counter(e.get("result") for e in entries)
     received = [e.get("received_at") for e in entries if e.get("received_at")]
+    # the last message read as a notice (result "notice": not a sign-up message, a copy, an unverified or a failed
+    # one): what the Sources page prints as the list's last notice; None while the list has delivered none
+    noticed = [e.get("received_at") for e in entries if e.get("result") == "notice" and e.get("received_at")]
     meta = {
         "channel": "email", "list_id": lid, "signed_up": spec.get("since"),      # the sign-up address is not published
         "messages": len(entries), "results": dict(sorted(res.items())), "records": len(recs), **stats,
         "last_message_at": max(received) if received else None,
+        "last_notice_at": max(noticed) if noticed else None,
         "failures": [{"inbound_id": mid, "received_at": e.get("received_at"), "result": e.get("result"),
                       "note": e.get("note")} for mid, e in sorted(((e["_id"], e) for e in entries),
                                                                   key=lambda x: x[1].get("received_at") or "")
