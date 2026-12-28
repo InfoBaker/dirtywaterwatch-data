@@ -137,9 +137,10 @@ def _isolated(monkeypatch):
 
 
 def run(tmp_path, at=AT, *extra):
+    # the list and the pages in one run, as the reader ran them before the pages became a step of their own
     out = tmp_path / "out.json"
     rc = T.main(["--at", at, "--state", str(tmp_path / "s.json"), "--out", str(out), "--raw-dir",
-                 str(tmp_path / "raw"), *extra])
+                 str(tmp_path / "raw"), "--with-pages", *extra])
     return rc, json.loads(out.read_text()) if out.exists() else None
 
 
@@ -355,7 +356,7 @@ def test_the_runs_between_list_reads_ask_only_the_pages_due(tmp_path, monkeypatc
     h = Host(monkeypatch)
     run(tmp_path)
     h.seen.clear()
-    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")
+    rc, d = run(tmp_path, "2026-12-26T21:00:00Z")
     assert rc == 0 and d["ok"] is True and d["meta"]["list_read"] is False and d["meta"]["mode"] is None
     assert all(":34251:" in u for u in h.seen) and len(h.seen) == 4
     assert d["meta"]["pages"]["saved"] == 8 and d["meta"]["requests"] == 4 and len(d["records"]) == 768
@@ -422,7 +423,7 @@ def test_the_pages_stop_at_their_time_and_an_answer_after_it_is_not_kept(tmp_pat
     assert "page" not in state(tmp_path)["complaints"][h.pages()[2]]
     h.seen.clear()
     monkeypatch.setattr(T, "PAGES_WALL_S", -1)          # past the pages' time before a page is asked
-    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")
+    rc, d = run(tmp_path, "2026-12-26T21:00:00Z")
     assert h.seen == [] and d["meta"]["pages"]["stopped"] == "time" and d["meta"]["pages"]["asked"] == 0
 
 
@@ -511,13 +512,13 @@ def test_ten_pages_a_minute_apart_in_one_run(tmp_path, monkeypatch, tick, capsys
     assert tick.now[0] == asked[-1] + 2 == T.PAUSE_S + 60 + 9 * 62 + 2 == 621    # about ten minutes
     assert tick.now[0] < T.PAGES_WALL_S
     line = run_line(capsys)
-    assert line.endswith("pages, one every 60 s and at most 10 a run: 10 read, 0 failed, 758 due (stopped: count); "
-                         "12 requests")
+    assert line.endswith("pages, one every 60 s and at most 10 a run: 10 read, 0 failed, 758 due (stopped: count; "
+                         "about 12 days to the end at 10 every 3.5 hours); 12 requests")
     values = [v for v in T.read_detail(page("144777"), "144777").values() if len(v.strip()) > 4]
     assert values and not any(v in line for v in values)          # the line never carries a page's value
     h.seen.clear()
     asked.clear()
-    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run: ten more, the first at once
+    rc, d = run(tmp_path, "2026-12-26T21:00:00Z")        # the next run past the page clock: ten more, the first at once
     assert len(h.pages()) == 10 and d["meta"]["pages"]["left"] == 748 and asked[0] == tick.now[0] - 9 * 62 - 2
     assert [b - a for a, b in zip(asked, asked[1:])] == [62.0] * 9
 
@@ -578,7 +579,8 @@ def test_a_challenge_on_the_fourth_page_switches_the_pages_off_until_the_source_
     assert rc == 0 and h.pages()[0] == fourth and len(h.pages()) == 10 and m["read"] == 10
     assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 9 and m["stopped"] == "count" and m["wait"] is None
     assert "page_failure" not in state(tmp_path)["complaints"][fourth]
-    assert run_line(capsys).endswith("10 read, 0 failed, 755 due (stopped: count); 12 requests")
+    assert run_line(capsys).endswith("10 read, 0 failed, 755 due (stopped: count; about 12 days to the end at 10 "
+                                     "every 3.5 hours); 12 requests")
 
 
 # ---------------------------------------------------------------- failed pages
@@ -725,7 +727,7 @@ def test_a_host_error_or_an_answer_cut_short_ends_the_runs_pages_with_no_days_wa
     assert m["wait"] is None and m["wait_until"] is None and "pages_wait_until" not in state(tmp_path)
     assert state(tmp_path)["complaints"][third]["page_failure"] == {"kind": kind, "at": AT, "count": 1}
     h.seen.clear()
-    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run asks pages again; that page after a day
+    rc, d = run(tmp_path, "2026-12-26T21:00:00Z")        # past the page clock: pages again; that page after a day
     assert rc == 0 and len(h.pages()) == 4 and third not in h.pages() and d["meta"]["pages"]["read"] == 4
 
 
@@ -836,7 +838,7 @@ def test_a_page_the_residential_tier_carried_ends_the_runs_pages_with_no_days_wa
     assert d["meta"]["fetch_route"] == "proxy-residential" and "pages_wait_until" not in state(tmp_path)
     h.seen.clear()
     h.route = "proxy-isp"
-    rc, d = run(tmp_path, "2026-12-26T17:00:00Z")        # the next hourly run asks pages again
+    rc, d = run(tmp_path, "2026-12-26T21:00:00Z")        # the next run past the page clock asks pages again
     assert rc == 0 and len(h.pages()) == 4
 
 
@@ -960,7 +962,7 @@ def run_through(tmp_path, monkeypatch, adapter, at):
         return s
     out = tmp_path / "out.json"
     rc = T.main(["--at", at, "--state", str(tmp_path / "s.json"), "--out", str(out), "--raw-dir",
-                 str(tmp_path / "raw")], get_session=session)
+                 str(tmp_path / "raw"), "--with-pages"], get_session=session)
     return rc, json.loads(out.read_text())
 
 
@@ -1199,16 +1201,67 @@ def test_the_fixture_carries_invented_contacts_only():
 
 # ---------------------------------------------------------------- the source file's setting (2026-12-28)
 
-def test_the_source_file_sets_the_pages_off_and_the_list_read_goes_on(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(T, "page_setting", _real_setting)              # the committed source file, not the fixture's
-    assert _real_setting() == {"per_run": 0, "on_from": None}       # the file as committed: off
+ON_FROM = "2026-12-28T19:50:49Z"       # the source file's pages_on_from
+
+
+def test_the_source_file_turns_two_pages_on_after_the_switch_off_and_a_later_challenge_holds():
+    got = _real_setting()
+    assert got == {"per_run": 2, "on_from": ON_FROM}
+    old = {"pages_off": {"at": "2026-12-28T01:46:39Z", "reason": "challenge"}}
+    assert T.pages_switched_off(old, got) is None                     # the switch-off before it no longer holds
+    for at in (ON_FROM, "2026-12-29T09:10:00Z"):                      # a challenge at or after it holds for good
+        later = {"pages_off": {"at": at, "reason": "challenge"}}
+        assert T.pages_switched_off(later, got) == later["pages_off"], at
+    assert T.pages_not_yet(got, "2026-12-28T19:50:48Z") == ON_FROM     # no page before it
+    assert T.pages_not_yet(got, ON_FROM) is None and T.pages_not_yet(got, "2026-12-29T02:00:00Z") is None
+    assert T.pages_not_yet({"per_run": 2, "on_from": None}, AT) is None
+
+
+def _two_runs(tmp_path, at=AT):
+    out = tmp_path / "out.json"
+    args = ["--at", at, "--state", str(tmp_path / "s.json"), "--out", str(out), "--raw-dir", str(tmp_path / "raw")]
+    return args, out
+
+
+def test_the_lists_run_asks_no_page_and_the_page_step_reads_no_list(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
     h = Host(monkeypatch)
-    rc, d = run(tmp_path)
-    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True and d["count"] == 768
-    assert d["meta"]["pages"]["per_run"] == 0 and d["meta"]["pages"]["asked"] == 0
-    assert "complaint's page" not in d["meta"]["cadence"]      # the cadence promises no page while they are off
-    assert all(r["farm"]["record_kind"] == "complaint" for r in d["records"])
-    assert run_line(capsys).endswith("768 due (off (pages_per_run 0 in the source file)); 2 requests")
+    args, out = _two_runs(tmp_path)
+    assert T.main(args) == 0                                   # the list's run, among the modules
+    assert h.pages() == [] and json.loads(out.read_text())["meta"]["list_read"] is True
+    listed = len(h.seen)
+    h.seen.clear()
+    from ingest import tn_tdec_complaint_pages_step as step
+    assert step.run(args[:]) == 0                              # the page step, after the generic feeds
+    d = json.loads(out.read_text())
+    assert len(h.pages()) == 2 and len(h.seen) == 2 and listed == 2     # two pages, no list request
+    assert d["meta"]["pages"]["read"] == 2 and d["count"] == 768
+    assert run_line(capsys).endswith("2 read, 0 failed, 766 due (stopped: count; about 56 days to the end at 2 every "
+                                     "3.5 hours); 2 requests")
+
+
+def test_the_page_step_runs_after_the_generic_feeds_in_the_makefile():
+    mk = (Path(__file__).resolve().parents[2] / "Makefile").read_text()
+    snaps = re.search(r"^INGEST_SNAPSHOTS = (.*)$", mk, re.M).group(1).split("#")[0].split()   # a comment is no module
+    assert "tn_tdec_complaint_pages_step" in snaps
+    body = mk[mk.index("\ningest:"):]
+    assert body.index("ingest.generic $$g") < body.index("for m in $(INGEST_SNAPSHOTS)")
+
+
+def test_after_a_challenge_the_page_step_asks_nothing_and_the_list_run_goes_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"},
+                                                  url=FINAL_PAGE.format(cid=cid)))
+    args, out = _two_runs(tmp_path)
+    T.main(args)
+    from ingest import tn_tdec_complaint_pages_step as step
+    step.run(args[:])
+    assert state(tmp_path)["pages_off"]["reason"] == "challenge" and len(h.pages()) == 1
+    h.seen.clear()
+    later = ["--at", "2026-12-29T16:00:00Z"] + args[2:]
+    step.run(later[:])
+    assert h.pages() == []                                     # off for good: no further trial
+    assert T.main(later) == 0 and json.loads(out.read_text())["meta"]["list_read"] is True
 
 
 def test_page_setting_reads_the_file_and_refuses_what_is_not_a_count(tmp_path):
@@ -1250,3 +1303,198 @@ def test_an_older_states_day_wait_for_a_challenge_counts_as_switched_off():
 
 
 _real_setting = T.page_setting
+
+
+def test_the_page_step_keeps_a_failed_list_reads_health(tmp_path, monkeypatch):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
+    h = Host(monkeypatch)
+    args, out = _two_runs(tmp_path)
+    T.main(args)                                               # a good list read: the complaints saved
+    doc = json.loads(out.read_text())
+    doc.update(ok=False, error="ValueError: the CSV's header is not the list's", failed_reads=1,
+               failing_since="2026-12-26T16:00:00Z")
+    out.write_text(json.dumps(doc))                            # as a later failed list read left the file
+    from ingest import tn_tdec_complaint_pages_step as step
+    h.seen.clear()
+    assert step.run(["--at", "2026-12-26T17:00:00Z"] + args[2:]) == 0
+    after = json.loads(out.read_text())
+    assert len(h.pages()) == 2 and after["meta"]["pages"]["read"] == 2
+    for k in ("ok", "error", "last_ok_at", "failed_reads", "failing_since", "fetched_at"):
+        assert after.get(k) == doc.get(k), k
+    assert sum(1 for r in after["records"] if (r.get("raw") or {}).get("page")) == 2
+
+
+def test_the_page_step_with_no_saved_list_asks_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
+    h = Host(monkeypatch)
+    args, out = _two_runs(tmp_path)
+    from ingest import tn_tdec_complaint_pages_step as step
+    assert step.run(args[:]) == 0 and h.seen == [] and not out.exists()
+    assert "page step" in capsys.readouterr().out
+
+
+def test_the_page_step_asks_two_pages_only_3_h_30_min_after_the_last_page(tmp_path, monkeypatch, tick):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
+    h = Host(monkeypatch)
+    args, out = _two_runs(tmp_path)
+    T.main(args)                                               # the list
+    from ingest import tn_tdec_complaint_pages_step as step
+    at0 = "2026-12-26T16:10:00Z"
+    step.run(["--at", at0] + args[2:])
+    # the clock is the second page's own time: a minute after the step began (the fake clock)
+    assert len(h.pages()) == 2 and state(tmp_path)["pages_last_asked_at"] == "2026-12-26T16:11:00Z"
+    first = h.pages()[:]
+    for at, n in (("2026-12-26T17:35:00Z", 0), ("2026-12-26T19:40:00Z", 0), ("2026-12-26T19:41:00Z", 2)):
+        h.seen.clear()
+        assert step.run(["--at", at] + args[2:]) == 0
+        assert len(h.pages()) == n, at
+    assert state(tmp_path)["pages_last_asked_at"] == "2026-12-26T19:42:00Z"
+    # newest received first: the later pages are older complaints than the first two
+    assert first == T.pages_due({"complaints": {k: {**v, "page": None} for k, v in
+                                                state(tmp_path)["complaints"].items()}}, at0)[:2]
+
+
+def test_a_state_from_before_the_clock_reads_it_from_its_saved_pages():
+    st = {"complaints": {"1": {"page": {"read_at": "2026-12-28T01:46:39Z"}},
+                         "2": {"page_failure": {"kind": "challenge", "at": "2026-12-28T01:49:47Z", "count": 1}},
+                         "3": {}}}
+    assert T.page_clock(st) == "2026-12-28T01:49:47Z"
+    assert T.page_clock({**st, "pages_last_asked_at": "2026-12-28T05:00:00Z"}) == "2026-12-28T05:00:00Z"
+    assert T.page_clock({"complaints": {}}) is None
+    mixed = {"complaints": {"1": {"page": {"read_at": "2026-12-28T05:00:00+02:00"}},
+                            "2": {"page_failure": {"kind": "challenge", "at": "2026-12-28T04:00:00Z", "count": 1}}}}
+    assert T.page_clock(mixed) == "2026-12-28T04:00:00Z"               # 04:00Z is later than 03:00Z
+
+
+# ---------------------------------------------------------------- turned on again from pages_on_from (2026-12-28)
+
+def _as_left(tmp_path, args):
+    """The list read, then the saved state as the challenge of 2026-12-28 left it: switched off at 01:46:39Z with a
+    day's wait, the fourth page failed at 01:49:47Z (an old complaint here), no page clock of its own."""
+    assert T.main(args) == 0
+    st = state(tmp_path)
+    oldest = sorted(st["complaints"],
+                    key=lambda k: (T.day_of(st["complaints"][k]["row"].get("Received")) or "", int(k)))[0]
+    st.update(pages_off={"at": "2026-12-28T01:46:39Z", "reason": "challenge"},
+              pages_wait_until="2026-12-29T01:46:39Z", pages_wait_reason="challenge")
+    st["complaints"][oldest]["page_failure"] = {"kind": "challenge", "at": "2026-12-28T01:49:47Z", "count": 1}
+    (tmp_path / "s.json").write_text(json.dumps(st))
+    return oldest
+
+
+def test_from_pages_on_from_two_pages_every_3_h_30_min_newest_first_until_a_challenge_ends_them_for_good(
+        tmp_path, monkeypatch, tick, capsys):
+    f = tmp_path / "source.yaml"
+    f.write_text(f"pages_per_run: 2\npages_on_from: '{ON_FROM}'\n")
+    monkeypatch.setattr(T, "page_setting", lambda path=None: _real_setting(f))
+    challenge = []
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"},
+                                                  url=FINAL_PAGE.format(cid=cid)) if challenge else None)
+    args, out = _two_runs(tmp_path, "2026-12-28T00:30:00Z")
+    _as_left(tmp_path, args)
+    from ingest import tn_tdec_complaint_pages_step as step
+
+    def at(when):
+        h.seen.clear()
+        assert step.run(["--at", when] + args[2:]) == 0
+        return h.pages()
+    assert at("2026-12-28T19:00:00Z") == []                         # before pages_on_from: none, and why
+    assert run_line(capsys).endswith(f"pages: off until {ON_FROM} (pages_on_from in the source file)")
+    assert at("2026-12-28T20:00:00Z") == []                         # on, but the challenge's day's wait holds
+    assert run_line(capsys).endswith("pages: none asked until 2026-12-29T01:46:39Z (challenge)")
+    order = T.pages_due(state(tmp_path), "2026-12-29T02:00:00Z")
+    assert order[:2] == NEWEST
+    assert at("2026-12-29T02:00:00Z") == order[:2]                  # two, newest received first
+    assert state(tmp_path)["pages_last_asked_at"] == "2026-12-29T02:01:00Z"
+    d = json.loads(out.read_text())
+    assert d["meta"]["pages"]["on_from"] == ON_FROM and d["meta"]["pages"]["off"] is None
+    assert d["meta"]["barriers"] == [{"barrier": "Complaint pages: the host's challenge", "documents": 766,
+                                      "first_seen": "2026-12-25", "note": (
+        "On Dec. 26, 27 and 28, the host's challenge met the fourth complaint page asked in a run. Two pages are "
+        "read a minute apart, then none for 3 hours 30 minutes: about 14 a day, newest received first.")}]
+    assert run_line(capsys).endswith("2 read, 0 failed, 766 due (stopped: count; about 56 days to the end at 2 every "
+                                     "3.5 hours); 2 requests")
+    assert at("2026-12-29T05:30:00Z") == []                         # the clock across runs: 3 h 29 min after
+    assert at("2026-12-29T05:31:00Z") == order[2:4]                 # 3 h 30 min after the last page: the next two
+    assert state(tmp_path)["pages_last_asked_at"] == "2026-12-29T05:32:00Z"
+    challenge.append(True)
+    assert len(at("2026-12-29T09:10:00Z")) == 1                     # the challenge: off for good at that run's time
+    assert state(tmp_path)["pages_off"] == {"at": "2026-12-29T09:10:00Z", "reason": "challenge"}
+    challenge.clear()
+    for when in ("2026-12-30T09:10:00Z", "2027-01-05T09:10:00Z"):   # the same pages_on_from turns nothing on again
+        assert at(when) == [], when
+    assert run_line(capsys).endswith("pages: off since 2026-12-29T09:10:00Z (challenge; the source file turns them on)")
+    d = json.loads(out.read_text())
+    assert d["meta"]["pages"]["off"] == {"at": "2026-12-29T09:10:00Z", "reason": "challenge"}
+    assert d["meta"]["barriers"][0]["note"] == ("The host's challenge met a complaint page again on 2026-12-29. The "
+                                                "pages are off until another route is found; the list is read as "
+                                                "before.")
+    h.seen.clear()
+    assert T.main(["--at", "2027-01-05T09:20:00Z"] + args[2:]) == 0  # the list's run goes on, asking no page
+    assert h.pages() == [] and json.loads(out.read_text())["meta"]["list_read"] is True
+
+
+def test_a_challenge_in_a_run_before_pages_on_from_cannot_happen_and_one_at_it_holds(tmp_path, monkeypatch, tick):
+    f = tmp_path / "source.yaml"
+    f.write_text("pages_per_run: 2\npages_on_from: '2026-12-30T00:00:00Z'\n")     # a time ahead of the run
+    monkeypatch.setattr(T, "page_setting", lambda path=None: _real_setting(f))
+    h = Host(monkeypatch, answer=lambda cid: Resp(b"", 202, {"x-amzn-waf-action": "challenge"},
+                                                  url=FINAL_PAGE.format(cid=cid)))
+    args, out = _two_runs(tmp_path, "2026-12-29T12:00:00Z")
+    T.main(args)
+    from ingest import tn_tdec_complaint_pages_step as step
+    step.run(["--at", "2026-12-29T12:00:00Z"] + args[2:])
+    assert h.pages() == [] and "pages_off" not in state(tmp_path)    # nothing asked before the time
+    step.run(["--at", "2026-12-30T00:00:00Z"] + args[2:])
+    assert len(h.pages()) == 1 and state(tmp_path)["pages_off"]["at"] == "2026-12-30T00:00:00Z"
+    h.seen.clear()
+    step.run(["--at", "2027-01-02T00:00:00Z"] + args[2:])
+    assert h.pages() == []                                           # a challenge at the time itself holds
+
+
+@pytest.mark.parametrize("per_run, off, not_yet, words", [
+    (2, None, None, "about 14 a day, newest received first"),
+    (2, {"at": "2026-12-29T09:10:00Z", "reason": "challenge"}, None, "again on 2026-12-29"),
+    (0, None, None, "off in the source file"),
+    (2, None, "2026-12-30T00:00:00Z", "off in the source file"),
+])
+def test_the_barrier_fits_the_tallys_line_and_says_the_pace_or_why_the_pages_are_off(per_run, off, not_yet, words):
+    (b,) = T.pages_barrier(per_run, off, not_yet, 766)
+    assert len(b["barrier"]) <= 60 and len(b["note"]) <= 240 and words in b["note"]      # the tally's clips
+    assert b["documents"] == 766 and b["first_seen"] == "2026-12-25"
+    assert b["note"].endswith(".") and not re.search(r"[_/]|\.(py|yaml|json|md)\b", b["note"] + b["barrier"])  # no file
+
+
+def test_with_pages_keeps_the_page_clock_too(tmp_path, monkeypatch, tick):
+    monkeypatch.setattr(T, "PAGES_PER_RUN", 2)
+    h = Host(monkeypatch)
+    assert run(tmp_path)[0] == 0 and len(h.pages()) == 2                # the list and two pages
+    last = state(tmp_path)["pages_last_asked_at"]
+    h.seen.clear()
+    assert run(tmp_path, T._later(last, 1 / 60))[0] == 0 and h.pages() == []      # a minute on: no page
+    assert run(tmp_path, T._later(last, 3.5))[0] == 0 and len(h.pages()) == 2      # 3 h 30 min on: two
+
+
+def test_the_runs_time_is_read_as_an_instant_against_the_days_wait(tmp_path, monkeypatch, tick, capsys):
+    f = tmp_path / "source.yaml"
+    f.write_text(f"pages_per_run: 2\npages_on_from: '{ON_FROM}'\n")
+    monkeypatch.setattr(T, "page_setting", lambda path=None: _real_setting(f))
+    h = Host(monkeypatch)
+    args, out = _two_runs(tmp_path, "2026-12-28T00:30:00Z")
+    _as_left(tmp_path, args)
+    from ingest import tn_tdec_complaint_pages_step as step
+    h.seen.clear()
+    assert step.run(["--at", "2026-12-29T02:00:00+02:00"] + args[2:]) == 0   # 00:00Z, inside the day's wait
+    assert h.pages() == [] and run_line(capsys).endswith("pages: none asked until 2026-12-29T01:46:39Z (challenge)")
+    assert step.run(["--at", "2026-12-29T03:50:00+02:00"] + args[2:]) == 0   # 01:50Z, after it
+    assert len(h.pages()) == 2 and state(tmp_path)["pages_last_asked_at"] == "2026-12-29T01:51:00Z"
+    assert step.run(["--at", "soon"] + args[2:]) == 2                          # a time or nothing
+
+
+def test_the_barrier_counts_a_failed_page_waiting_for_its_retry():
+    st = {"complaints": {"1": {"row": {"Status": "Closed"},
+                               "page_failure": {"kind": "challenge", "at": "2026-12-29T09:10:00Z", "count": 1}},
+                         "2": {"row": {"Status": "Closed"}, "page": {"status_at_read": "Closed"}},
+                         "3": {"row": {"Status": "NOV"}, "page": {"status_at_read": "Closed"}}}}
+    assert T.pages_due(st, "2026-12-29T09:11:00Z") == ["3"]                    # the failed page waits a day
+    assert T.pages_outstanding(st) == 2                                        # still to read: 1 and 3

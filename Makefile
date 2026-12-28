@@ -480,8 +480,9 @@ INGEST_SKIP ?= outfalls waters_extra waters_from_nhd   # waters_from_nhd runs as
 INGEST_PRE = nj_outfalls             # registries the feeds join (not feeds), run before them
 # tn_tdec_complaints_animal_waste runs first among the snapshots, so after the generic feeds (2026-12-28): its host
 # is the one TDEC's sewage Events Report (generic block tn-tdec-events-report) is read from, and a challenge met by
-# its requests bars the host for the rest of the run, so the Events Report is read before it
-INGEST_SNAPSHOTS = tn_tdec_complaints_animal_waste ca_caloes ca_esmr_link nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link pa_dcnr_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations pa_dep_link fed_nrc_link ca_sewage_link us_epa_icis_farm_sev_link   # snapshots read by build/ and links across feeds (not feeds), run after them
+# its requests bars the host for the rest of the run, so the Events Report is read before it; its complaint pages are
+# read last, by tn_tdec_complaint_pages_step, at the pace the source file sets
+INGEST_SNAPSHOTS = tn_tdec_complaints_animal_waste ca_caloes ca_esmr_link nj_cso_likely tx_houston_tceq_link ca_local_beach_link ca_county_beach_link pa_dcnr_link fed_beacon_beach_link oh_msdgc_cso pa_echo_violations pa_dep_link fed_nrc_link ca_sewage_link us_epa_icis_farm_sev_link tn_tdec_complaint_pages_step   # snapshots read by build/ and links across feeds (not feeds), run after them
 # PA ECHO checks its archive validators hourly, then links after PWD, ALCOSAN and Erie have refreshed.
 INGEST_EXTRA = waters-nhd conditions rainfall   # not feeds (no events file), run after them
 # the NHD receiving-water build in the hourly run: new targets from this hour's reports, within a time budget (it stops
