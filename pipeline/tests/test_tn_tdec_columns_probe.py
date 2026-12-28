@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import requests
 from requests.structures import CaseInsensitiveDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -182,7 +183,6 @@ def test_the_hosts_one_redirect_into_a_new_session_is_followed_within_the_first_
 @pytest.mark.parametrize("location", [
     SESSION_AT.replace("::NO:RIR", ":CSV::RIR"),                      # another request (the CSV)
     SESSION_AT.replace("RIR", "CIR"),                                  # other items
-    "https://dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250:5000000000003",
     SESSION_AT + "&p_instance=1",
     "https://example.org/dataviewers/f?p=2005:34250:5000000000003::NO:RIR",
 ])
@@ -319,3 +319,172 @@ def test_a_control_break_row_is_withheld_and_counted(monkeypatch, capsys, cell):
     assert "Example Unique Break Value" not in text and "Status :" not in text
     assert "report page: 1 group header rows, withheld" in out
     assert "report page: 5 visible column headers" in out
+
+
+# ---------------------------------------------------------------- the host's redirect into a session, by rule
+
+ASKED = R.page_url("window")                    # .../f?p=2005:34250:::NO:RIR:IR_ROWFILTER:Ag%20%2F%20Animal%20Waste
+
+
+def at(fields: str) -> str:
+    """The asked address with p's fields after the page replaced (session:request:debug:clear cache:names:values)."""
+    return ASKED.split("p=2005:34250:")[0] + "p=2005:34250:" + fields
+
+
+ITEMS = ASKED.split("RIR:")[1]                  # IR_ROWFILTER:Ag%20%2F%20Animal%20Waste
+
+
+@pytest.mark.parametrize("location", [
+    at(f"5000000000003::NO:RIR:{ITEMS}"),       # the session number added, nothing else
+    at(f"5000000000003:::RIR:{ITEMS}"),         # the debug field emptied (the reader's own FINAL)
+    at("5000000000003:::::"),                   # every later field emptied
+    at("5000000000003"),                        # the later fields left out
+])
+def test_the_hosts_own_redirect_into_a_session_passes_the_rule(location):
+    assert P.redirect_differences(ASKED, location) == []
+
+
+@pytest.mark.parametrize("location,word", [
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("https://", "http://"), "scheme"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("dataviewers.tdec.tn.gov", "example.org"), "host"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("dataviewers.tdec.tn.gov", "dataviewers.tdec.tn.gov:8443"), "host"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("https://", "https://user@"), "host"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("/dataviewers/f", "/dataviewers/wwv_flow.ajax"), "path"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}") + "&cs=3ABCDEF", "arguments besides p"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}") + "#x", "arguments besides p"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("p=2005:34250:", "p=2005:34251:"), "application or page"),
+    (at(f"::NO:RIR:{ITEMS}"), "session number missing or malformed"),
+    (at(f"12345::NO:RIR:{ITEMS}"), "session number missing or malformed"),
+    (at(f"ABCDEFGHIJ::NO:RIR:{ITEMS}"), "session number missing or malformed"),
+    (at(f"5000000000003:CSV:NO:RIR:{ITEMS}"), "request"),
+    (at(f"5000000000003::YES:RIR:{ITEMS}"), "debug"),
+    (at(f"5000000000003::NO:CIR:{ITEMS}"), "clear cache"),
+    (at("5000000000003::NO:RIR:IR_OTHER:Ag%20%2F%20Animal%20Waste"), "item names"),
+    (at("5000000000003::NO:RIR:IR_ROWFILTER:Other"), "item values"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}:YES"), "more fields than asked"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}:"), "more fields than asked"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}%3A"), "more fields than asked"),
+    (at(f"5000000000003::NO:RIR:{ITEMS}").replace("dataviewers.tdec.tn.gov", "dataviewers.tdec.tn.gov:PORT"), "host"),
+    (None, "no Location header"),
+])
+def test_each_difference_is_named_in_its_fixed_word(location, word):
+    got = P.redirect_differences(ASKED, location)
+    assert word in got and set(got) <= set(P.DIFFERS)
+
+
+def test_a_refused_redirect_says_why_and_never_a_part_of_the_address(monkeypatch, capsys):
+    hop = Resp(b"", status=302, headers={"Location": at(f"5000000000003::NO:CIR:{ITEMS}") + "&cs=3SECRETCHECKSUM"},
+               url=ASKED)
+    rc, out, calls = run(capsys, hop, monkeypatch=monkeypatch)
+    assert rc == 1 and len(calls) == 1
+    assert "report page: HTTP 302: redirect not followed; differs in: arguments besides p, clear cache" in out
+    text = "\n".join(out)
+    assert "5000000000003" not in text and "SECRETCHECKSUM" not in text and "CIR" not in text
+
+
+def test_a_redirect_with_no_location_says_so(monkeypatch, capsys):
+    rc, out, _ = run(capsys, Resp(b"", status=302, url=ASKED), monkeypatch=monkeypatch)
+    assert "report page: HTTP 302: redirect not followed; differs in: no Location header" in out
+
+
+def test_the_debug_field_emptied_is_followed_and_read(monkeypatch, capsys):
+    final = at(f"5000000000003:::RIR:{ITEMS}")
+    hop = Resp(b"", status=302, headers={"Location": final}, url=ASKED)
+    rc, out, calls = run(capsys, hop, ok(report_page(reports=(("Default", "1. Primary Report", True),)), final),
+                         monkeypatch=monkeypatch)
+    assert rc == 0 and [c["url"] for c in calls] == [ASKED, final]
+
+
+def test_a_redirect_on_the_second_page_says_it_follows_none(monkeypatch, capsys):
+    away = Resp(b"", status=302, headers={"Location": OTHER_FINAL}, url=OTHER_FINAL)
+    rc, out, calls = run(capsys, ok(report_page(alias=True)), away, monkeypatch=monkeypatch)
+    assert rc == 1 and "other report: HTTP 302: redirect not followed: a redirect on a page that follows none" in out
+
+
+# ---------------------------------------------------------------- the hop through the real transport
+
+from test_http_fallback import http  # noqa: E402,F401  (the transport's fixture)
+from test_http_fallback_residential import PLAIN_403, res, streamed  # noqa: E402,F401
+
+SESSION_FINAL = at(f"5000000000003:::RIR:{ITEMS}")
+COOKIE = "ORA_WWV_APP_2005=ORA_WWV-synthetic"
+
+
+class Host302(requests.adapters.BaseAdapter):
+    """The host as the probe met it (run 52313575160): the runner refused (plain 403), the data-centre proxy answered
+    the report address with a 302 into a new session; with cookie, the session's page only to the same cookie."""
+
+    def __init__(self, cookie: bool):
+        self.cookie, self.calls = cookie, []
+
+    def send(self, request, **kwargs):
+        proxy = str((kwargs.get("proxies") or {}).get("https"))
+        kind = "datacenter" if "192.0.2.90" in proxy else "isp" if "192.0.2.91" in proxy else "direct"
+        self.calls.append((kind, request.url, request.headers.get("Cookie")))
+        if kind != "datacenter":
+            return streamed(request, 403, PLAIN_403)
+        if request.url == ASKED:
+            headers = {"Location": SESSION_FINAL}
+            if self.cookie:
+                headers["Set-Cookie"] = f"{COOKIE}; Path=/; Secure"
+            return streamed(request, 302, b"", headers)
+        if request.url == SESSION_FINAL and (not self.cookie or request.headers.get("Cookie") == COOKIE):
+            return streamed(request, 200, report_page(reports=(("Default", "1. Primary Report", True),)).encode())
+        return streamed(request, 404, b"")
+
+    def close(self):
+        pass
+
+
+def run_wire(monkeypatch, capsys, adapter):
+    monkeypatch.setattr(requests.Session, "get_adapter", lambda self, url: adapter)
+    rc = P.main(["columns"], session=requests.Session())
+    return rc, capsys.readouterr().out.splitlines()
+
+
+def test_the_hop_rides_the_tier_and_cookies_that_answered_the_302(res, monkeypatch, capsys):
+    # (a) the 302 through the data-centre proxy set the session's cookie: the transport pins the host to that exit
+    # with that cookie ("session"), so the hop goes there, carrying it, and is no new start from the direct route
+    a = Host302(cookie=True)
+    rc, out = run_wire(monkeypatch, capsys, a)
+    assert rc == 0
+    assert a.calls == [("direct", ASKED, None), ("datacenter", ASKED, None), ("datacenter", SESSION_FINAL, COOKIE)]
+    assert any(ln.startswith("fallback: dataviewers.tdec.tn.gov session; proxy-datacenter HTTP 200") for ln in out)
+    # three requests on the wire; the count says 4, as the transport counts a pinned read's request twice (its
+    # docstring: the caller's take and its own, there being no direct request for a pinned read): never fewer
+    assert out[-1] == f"{P.COLUMNS_PREFIX} done: pages asked 1; requests made: 4; no other report listed"
+
+
+def test_without_a_cookie_the_hop_starts_again_from_the_direct_route_and_every_request_is_counted(res, monkeypatch,
+                                                                                                 capsys):
+    # (b) no cookie, no pin: the hop is a new read from the direct route; its tier tries are counted and printed
+    a = Host302(cookie=False)
+    rc, out = run_wire(monkeypatch, capsys, a)
+    assert [k for k, *_ in a.calls] == ["direct", "datacenter", "direct", "datacenter"]
+    assert all(c is None for *_, c in a.calls)            # the caller's own cookies never ride through a proxy
+    assert out[-1].endswith("requests made: 4; no other report listed") and rc == 0
+
+
+@pytest.mark.parametrize("location,words", [
+    (ASKED.replace("2005:34250:::NO:", "2005:34250:5000000000003::\t:"), "debug"),     # a tab is sent as %09
+    ("../f?p=2005:34250:5000000000003", "path"),                                      # resolves to /f
+    ("https://[dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250:5000000000003", "host"),
+])
+def test_a_location_is_judged_as_requests_would_ask_it(monkeypatch, capsys, location, words):
+    hop = Resp(b"", status=302, headers={"Location": location}, url=ASKED)
+    rc, out, calls = run(capsys, hop, monkeypatch=monkeypatch)
+    assert rc == 1 and len(calls) == 1
+    assert any(ln.startswith("report page: HTTP 302: redirect not followed; differs in: ") and words in ln for ln in out)
+
+
+@pytest.mark.parametrize("location", [
+    "?p=2005:34250:5000000000003:::RIR:" + ITEMS,                                      # query-relative
+    "//dataviewers.tdec.tn.gov/dataviewers/f?p=2005:34250:5000000000003:::RIR:" + ITEMS,  # protocol-relative
+    "f?p=2005:34250:5000000000003:::RIR:" + ITEMS,                                     # path-relative
+])
+def test_relative_forms_of_the_session_redirect_are_followed(monkeypatch, capsys, location):
+    final = at(f"5000000000003:::RIR:{ITEMS}")
+    hop = Resp(b"", status=302, headers={"Location": location}, url=ASKED)
+    rc, out, calls = run(capsys, hop, ok(report_page(reports=(("Default", "1. Primary Report", True),)), final),
+                         monkeypatch=monkeypatch)
+    assert rc == 0 and calls[1]["url"] == final
