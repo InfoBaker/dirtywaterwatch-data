@@ -1932,7 +1932,12 @@ def export(include_fixtures: bool = False, include_restricted: bool = False) -> 
     # files as committed: a request never reaches them
     ties = links_mod.load_declarations(DATA_DIR / "sources")
     before_events, before_st = events, st           # as read, before the requests (operation_links)
+    n_events_read = len(events)
     files, events, st, hist, waters, outfalls, registry, dis = [filtered(v) for v in inputs]
+    # what the requested removals did, counted in the private build state only (export/removal_counts.py): nothing in
+    # the public run log, where a number beside the public sources would tie a request to a record
+    from export import removal_counts
+    removal_counts.record("events", n_events_read, len(events))
     # each tie is decided on the records as read, and kept only when no request changed the record or its placement
     farm_as_read = links_mod.records_as_read(before_events, ties)
     changed_farm = links_mod.changed_records(before_events, (before_st or {}).get("placements"), events,

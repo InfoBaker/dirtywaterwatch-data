@@ -834,6 +834,7 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
     before the requests, as (operation_id, source_key, link_ids): a farm waste record's tie is decided on the lists
     as read, so a request never makes one (export/operation_links.py). Every listing's releases is [] here
     (export/operation_links.py sets them)."""
+    listed_in = left_out = 0                # listings before the requested removals, and those they left out
     payloads, out_index, unmapped, current, no_status = {}, {}, set(), set(), set()
     kept_of, read_of, all_in_of = {}, {}, {}
     from operations.base import mac_source_ids
@@ -874,6 +875,9 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                 # requests first: nothing is counted or derived from a removed record or field
                 kept = filtered(records) if records is not None else None
                 kept_of[sid] = [o for o in kept or [] if isinstance(o, dict)] if kept is not None else None
+                if records is not None:          # a list the filter withdrew whole (None) counts every listing
+                    listed_in += len(records)
+                    left_out += max(len(records) - len(kept_of[sid] or []), 0)
                 if changed is not None and records is not None and kept is not records:
                     # a listing a request changed ties to no farm waste record (export/operation_links.py)
                     from export.operation_links import changed_operations
@@ -915,6 +919,8 @@ def build(states: list[str], loaded: dict, index: dict, registry: dict | None, n
                          "box": box_of(ops), "detail_version": detail_version(ops, sources)}
     recount_operations(payloads, out_index, unmapped, current, no_status)
     check_operation_counts(payloads, out_index, unmapped, current, no_status)
+    from export import removal_counts           # private build state only (export/removal_counts.py); no log line
+    removal_counts.record("operation_listings", listed_in, listed_in - left_out)
     return payloads, out_index, unmapped
 
 
