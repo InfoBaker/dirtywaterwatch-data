@@ -69,7 +69,7 @@ import sys
 import time
 import unicodedata
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import requests
 from requests.structures import CaseInsensitiveDict
@@ -853,20 +853,62 @@ def report_address(href: str, session: str) -> str | None:
     return R.BASE + f"f?p=2005:34250:{session}:{m.group(2)}"
 
 
-def into_session(asked: str, location: str) -> bool:
-    """Whether a redirect is the host's own into a new session: to this host's /dataviewers/f with the p argument
-    alone, the same page, request and items as asked, a session number added where the asked address had none."""
+# the fields of APEX's f?p argument after the session, in order, by the words a refused redirect names them with
+P_FIELDS = ("request", "debug", "clear cache", "item names", "item values")
+DIFFERS = ("scheme", "host", "path", "arguments besides p", "application or page", "session number missing or malformed",
+           "request", "debug", "clear cache", "item names", "item values", "more fields than asked",
+           "no Location header")
+
+
+def redirect_differences(asked: str, location: str | None) -> list[str]:
+    """[] when a redirect is the host's own into a new session, else what differs, in DIFFERS' fixed words (never a
+    part of the address). The rule: https, this host, no port, no user, no fragment, path /dataviewers/f, the argument
+    p alone; p's application and page 2005 and 34250; a session number of 6 to 20 digits where the asked address had
+    none; every later field the asked one or empty; no field the asked address lacks. So a debug field going from NO to
+    empty passes (the reader's own test models the host's final address so: ":::CIR:" where page_url writes
+    "::NO:CIR:"); a request added, another page, another clear cache word, other item names or values do not."""
     from urllib.parse import parse_qsl
-    a, b = urlsplit(asked), urlsplit(location)
-    if b.scheme != "https" or (b.hostname or "").lower() != R.HOST or b.port is not None or b.username \
-            or b.password or b.fragment or b.path != "/dataviewers/f":
-        return False
+    if not location:
+        return ["no Location header"]
+    try:
+        a, b = urlsplit(asked), urlsplit(location)
+    except ValueError:                   # an authority urlsplit cannot read (an open bracket): another host
+        return ["host"]
+    out = []
+    if b.scheme != "https":
+        out.append("scheme")
+    try:
+        port = b.port
+    except ValueError:                   # a port that is no number: another host, said in the fixed word
+        port = -1
+    if (b.hostname or "").lower() != R.HOST or port is not None or b.username or b.password:
+        out.append("host")
+    if b.path != "/dataviewers/f":
+        out.append("path")
     qa, qb = parse_qsl(a.query, keep_blank_values=True), parse_qsl(b.query, keep_blank_values=True)
-    if len(qa) != 1 or len(qb) != 1 or qa[0][0] != "p" or qb[0][0] != "p":
-        return False
-    fa, fb = qa[0][1].split(":"), qb[0][1].split(":")
-    return (len(fa) == len(fb) and len(fa) >= 3 and fa[:2] == ["2005", "34250"] and fb[:2] == fa[:2]
-            and fa[2] == "" and re.fullmatch(r"\d{6,20}", fb[2]) is not None and fa[3:] == fb[3:])
+    if b.fragment or len(qb) != 1 or qb[0][0] != "p":
+        out.append("arguments besides p")
+    pa = qa[0][1] if len(qa) == 1 and qa[0][0] == "p" else ""
+    pb = next((v for k, v in qb if k == "p"), "")
+    fa, fb = pa.split(":"), pb.split(":")
+    if fb[:2] != ["2005", "34250"] or fa[:2] != ["2005", "34250"]:
+        out.append("application or page")
+    if len(fa) < 3 or fa[2] != "" or len(fb) < 3 or re.fullmatch(r"\d{6,20}", fb[2]) is None:
+        out.append("session number missing or malformed")
+    for i, word in enumerate(P_FIELDS, 3):
+        got = fb[i] if i < len(fb) else ""
+        want = fa[i] if i < len(fa) else ""
+        if got and got != want:
+            out.append(word)
+    # any field past the asked address's, an empty one included (a trailing ":" or "%3A"), or past the five named
+    if len(fb) > max(len(fa), 3) or len(fb) > 3 + len(P_FIELDS):
+        out.append("more fields than asked")
+    return [w for w in DIFFERS if w in out]
+
+
+def into_session(asked: str, location: str) -> bool:
+    """Whether a redirect is the host's own into a new session (redirect_differences finds nothing)."""
+    return not redirect_differences(asked, location)
 
 
 def report_lines(r: _Report, where: str, values: set[str]) -> list[str]:
@@ -901,9 +943,18 @@ def columns_main(session=None) -> int:
                 status, headers, final_at, body = ask(url, sess, counter, deadline, redirects=False)
                 if status in (301, 302, 303, 307, 308):
                     loc = (headers.get("location") or "").strip()
-                    nxt = loc if loc.startswith("https://") else f"https://{R.HOST}{loc}" if loc.startswith("/") \
-                        else R.BASE + loc.lstrip("./") if loc else ""
-                    if hop >= hops or not into_session(url, nxt):
+                    # the address as Requests would ask it: resolved against the asked address as a browser does, its
+                    # characters quoted as Requests quotes them (a tab is sent as %09, so it is judged as %09)
+                    # (quoted first: urljoin itself drops a tab or a line break, which Requests would send quoted)
+                    try:
+                        nxt = urljoin(url, requests.utils.requote_uri(loc)) if loc else ""
+                    except ValueError:           # an address urljoin cannot read: judged as written ("host")
+                        nxt = loc
+                    why = ["a second redirect" if hops else "a redirect on a page that follows none"] \
+                        if hop >= hops else redirect_differences(url, nxt or None)
+                    if why:
+                        csay(f"{where}: HTTP {status}: redirect not followed; differs in: {', '.join(why)}"
+                             if hop < hops else f"{where}: HTTP {status}: redirect not followed: {why[0]}")
                         stop = "redirect"
                         break
                     url = nxt
