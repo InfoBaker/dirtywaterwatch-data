@@ -462,7 +462,7 @@ def test_a_page_that_cannot_be_read_for_labels_says_so_in_fixed_words(monkeypatc
 
 def test_the_probe_takes_no_arguments(capsys):
     assert P.main(["--page", "1"]) == 2
-    assert capsys.readouterr().out == "tn-page-probe: takes no arguments\n"
+    assert capsys.readouterr().out == "tn-page-probe: takes no arguments but columns\n"
 
 
 def test_an_unexpected_error_prints_fixed_words_and_no_traceback(monkeypatch, capsys):
@@ -597,7 +597,7 @@ def test_the_probe_step_runs_the_module_under_the_supervisor_filtered_with_the_r
     run = st["run"]
     assert "${{" not in run and "inputs." not in run                  # the input reaches the shell through env
     assert "set -o pipefail" in run and "2>&1 | python3 -I scripts/log_redact.py" in run
-    assert "(cd pipeline && .venv/bin/python proxy_run.py .venv/bin/python -m ingest.tn_tdec_page_probe)" in run
+    assert "(cd pipeline && .venv/bin/python proxy_run.py .venv/bin/python -m ingest.tn_tdec_page_probe $MODE)" in run
 
 
 def test_the_steps_residential_bytes_keep_the_residential_tier_off(monkeypatch, tmp_path):
@@ -610,15 +610,15 @@ def test_the_steps_residential_bytes_keep_the_residential_tier_off(monkeypatch, 
 
 
 @pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
-@pytest.mark.parametrize("probe,rc", [("tn-pages", 0), ("", 2), ("tn-pages ", 2), ("x; echo leaked", 2),
-                                      ("$(echo leaked)", 2)])
+@pytest.mark.parametrize("probe,rc", [("tn-pages", 0), ("tn-columns", 0), ("", 2), ("tn-pages ", 2),
+                                      ("tn-columns;", 2), ("x; echo leaked", 2), ("$(echo leaked)", 2)])
 def test_the_probe_step_takes_only_tn_pages_and_never_echoes_the_input(probe, rc):
     run = workflow()["jobs"]["probe"]["steps"][3]["run"]
     case = run[:run.index("esac") + len("esac")]
     p = subprocess.run(["bash", "-e", "-c", case], env={"PROBE": probe, "PATH": "/usr/bin:/bin"}, text=True,
                        capture_output=True)
     assert p.returncode == rc and "leaked" not in p.stdout + p.stderr
-    assert p.stdout == ("" if rc == 0 else "::error::unknown probe: the one probe is tn-pages\n")
+    assert p.stdout == ("" if rc == 0 else "::error::unknown probe: the probes are tn-pages and tn-columns\n")
 
 
 def test_the_workflow_keeps_its_secrets_permissions_and_concurrency_and_the_refresh_job_stays_first(monkeypatch):
