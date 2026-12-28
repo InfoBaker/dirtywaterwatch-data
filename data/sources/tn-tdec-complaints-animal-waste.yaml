@@ -33,10 +33,20 @@ level: "state"
 #   and every record stays a complaint with water "not stated". The division's staff write the comments, in the first
 #   person where they report what they found ("We found ...", "I observed ..."). About 43 KB a page, asked one a
 #   minute and at most ten a run (refresh 51868699424, 2026-12-26: asked a second apart, the fourth page met the
-#   host's challenge); the history's 768 pages, about 33 MB, in about 77 hourly runs. After a bot check, a sign-in
-#   page, a refusal or three failed pages in a row, no page is asked for a day: TDEC's Events Report is read from the
-#   same host.
-cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week; each complaint's page once, and again when its status changes"
+#   host's challenge); the history's 768 pages, about 33 MB, in about 77 hourly runs. After a sign-in page, a refusal
+#   or three failed pages in a row, no page is asked for a day, and a bot check switches the pages off (below): TDEC's
+#   Events Report is read from the same host.
+# Complaint pages, a barrier since 2026-12-28: on Dec. 26, 27 and 28 the reader asked three pages and the fourth met
+#   the host's challenge each time, and asking one page a minute (from Dec. 27) made no difference. After a challenge
+#   the transport asks the host nothing more in that run, so on Dec. 28 that run's read of TDEC's sewage Events Report
+#   on this host was not made; the next run read it. The pages are off (pages_per_run 0): the list read goes on, the
+#   pages read before stay with their records, and every record stays a complaint. A challenge met by the pages
+#   switches them off for good in the saved state; only this file turns them on again (pages_per_run above 0 and
+#   pages_on_from, a time after the switch-off). Routes: a records request to TDEC for the complaint files, and a slow
+#   read (pages asked after the Events Report's read, two a run, off at the first challenge), not built.
+pages_per_run: 0
+pages_on_from: null
+cadence: "once a day: the concern's complaints of the last three months (two requests); every complaint under the concern in the first run and once a week"
 license: "none stated (public records)"
 attribution: "Tennessee Department of Environment and Conservation, Division of Water Resources"
 enabled: true

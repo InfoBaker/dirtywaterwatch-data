@@ -125,6 +125,8 @@ def _isolated(monkeypatch):
     slept = []
     monkeypatch.setattr(T.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setattr(T, "PAGES_PER_RUN", 4)
+    # the source file sets the pages off (pages_per_run 0); these tests read them as the reader did, four a run
+    monkeypatch.setattr(T, "page_setting", lambda path=None: {"per_run": T.PAGES_PER_RUN, "on_from": None})
     for k in ("WEBSHARE_API", "WEBSHARE_SOCKET"):
         monkeypatch.delenv(k, raising=False)
     HF.take_route(T.SOURCE_ID)
@@ -529,7 +531,7 @@ def test_no_page_is_asked_whose_minute_would_end_past_the_pages_time(tmp_path, m
     assert tick.now[0] == T.PAUSE_S + 3 * 60                     # no fourth minute was waited
 
 
-def test_a_challenge_on_the_fourth_page_stops_the_run_waits_a_day_and_the_next_run_reads_at_the_same_pace(
+def test_a_challenge_on_the_fourth_page_switches_the_pages_off_until_the_source_file_turns_them_on(
         tmp_path, monkeypatch, tick, capsys):
     asked, challenge = [], [4]
 
@@ -545,28 +547,38 @@ def test_a_challenge_on_the_fourth_page_stops_the_run_waits_a_day_and_the_next_r
     assert rc == 0 and len(h.pages()) == 4 and m["read"] == 3 and m["failed"] == {"challenge": 1}
     assert m["stopped"] == m["wait"] == m["wait_reason"] == "challenge" and m["wait_until"] == "2026-12-27T16:00:00Z"
     assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 3
-    assert run_line(capsys).endswith("3 read, 1 failed, 764 due (stopped: challenge; none asked until "
-                                     "2026-12-27T16:00:00Z); 6 requests")
+    assert run_line(capsys).endswith("3 read, 1 failed, 764 due (stopped: challenge; off since 2026-12-26T16:00:00Z "
+                                     "(challenge; the source file turns them on)); 6 requests")
+    assert state(tmp_path)["pages_off"] == {"at": AT, "reason": "challenge"}
     c = state(tmp_path)["complaints"][fourth]
     assert "page" not in c and c["page_failure"] == {"kind": "challenge", "at": AT, "count": 1}
     for at in ("2026-12-26T17:00:00Z", "2026-12-27T15:00:00Z"):  # within the day: no page (the list read at 15:00)
         h.seen.clear()
         rc, d = run(tmp_path, at)
         assert rc == 0 and h.pages() == []
-    assert run_line(capsys).endswith("(stopped: challenge; none asked until 2026-12-27T16:00:00Z); 2 requests")
+    assert run_line(capsys).endswith("(off since 2026-12-26T16:00:00Z (challenge; the source file turns them on)); "
+                                     "2 requests")
     h.seen.clear()
-    rc, d = run(tmp_path, "2026-12-27T15:30:00Z")        # the list not due, the pages waiting: nothing asked
+    rc, d = run(tmp_path, "2026-12-27T15:30:00Z")        # the list not due, the pages off: nothing asked
     assert rc == 0 and h.seen == [] and run_line(capsys).endswith(
-        "the next read after 20 hours; pages: none asked until 2026-12-27T16:00:00Z (challenge)")
+        "the next read after 20 hours; pages: off since 2026-12-26T16:00:00Z (challenge; the source file turns them on)")
     challenge.clear()
     asked.clear()
+    for at in ("2026-12-27T17:00:00Z", "2026-12-29T17:00:00Z"):    # a day on, and two: still off, nothing by itself
+        h.seen.clear()
+        rc, d = run(tmp_path, at)
+        assert rc == 0 and h.pages() == []
+    # a person turns them on in the source file, with a time after the switch-off: ten pages, the fourth first
+    monkeypatch.setattr(T, "page_setting", lambda path=None: {"per_run": T.PAGES_PER_RUN,
+                                                              "on_from": "2026-12-30T00:00:00Z"})
+    asked.clear()
     h.seen.clear()
-    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")        # a day on: ten pages, a minute apart, the fourth first
+    rc, d = run(tmp_path, "2026-12-30T17:00:00Z")
     m = d["meta"]["pages"]
     assert rc == 0 and h.pages()[0] == fourth and len(h.pages()) == 10 and m["read"] == 10
     assert [b - a for a, b in zip(asked, asked[1:])] == [60.0] * 9 and m["stopped"] == "count" and m["wait"] is None
     assert "page_failure" not in state(tmp_path)["complaints"][fourth]
-    assert run_line(capsys).endswith("10 read, 0 failed, 755 due (stopped: count); 10 requests")
+    assert run_line(capsys).endswith("10 read, 0 failed, 755 due (stopped: count); 12 requests")
 
 
 # ---------------------------------------------------------------- failed pages
@@ -611,6 +623,7 @@ def _refused_after_a_bot_check(cid):
 ])
 def test_after_a_challenge_a_sign_in_a_refusal_or_three_failures_no_page_is_asked_for_a_day(tmp_path, monkeypatch,
                                                                                              answer, reason, asked):
+    # a challenge switches the pages off for good (test_a_challenge_on_the_fourth_page...); the others wait a day
     h = Host(monkeypatch, answer=answer)
     rc, d = run(tmp_path)
     m = d["meta"]["pages"]
@@ -625,11 +638,18 @@ def test_after_a_challenge_a_sign_in_a_refusal_or_three_failures_no_page_is_aske
         assert rc == 0 and h.seen == []
     h.seen.clear()
     rc, d = run(tmp_path, "2026-12-27T15:00:00Z")                  # the list's daily read, still within the day
-    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True and d["meta"]["pages"]["stopped"] == reason
+    pg = d["meta"]["pages"]
+    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True
+    assert pg.get("stopped") == reason or (reason == "challenge" and pg["off"]["reason"] == "challenge")
     h.answer, h.seen = None, []
-    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")                  # a day later the pages are asked again
+    rc, d = run(tmp_path, "2026-12-27T17:00:00Z")                  # a day later
     m = d["meta"]["pages"]
-    assert len(h.pages()) == 4 and m["read"] == 4 and m["wait"] is None and m["wait_reason"] == reason
+    if reason == "challenge":                                     # a challenge: off for good, nothing asked
+        assert h.pages() == [] and m["off"]["reason"] == "challenge" and s["pages_off"]["reason"] == "challenge"
+        assert state(tmp_path)["pages_off"]["reason"] == "challenge"
+    else:                                                          # the others: asked again after the day
+        assert len(h.pages()) == 4 and m["read"] == 4 and m["wait"] is None and m["wait_reason"] == reason
+        assert "pages_off" not in state(tmp_path)
 
 
 def _host_error_after_a_bot_check(cid):
@@ -1175,3 +1195,58 @@ def test_the_fixture_carries_invented_contacts_only():
     assert all(m.endswith("@example.org") for m in re.findall(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", t))
     assert all(m.startswith("(555)") for m in re.findall(r"\(\d{3}\)\s*\d{3}-\d{4}", t))
     assert not re.findall(r"2005(?::|&#x3A;)\d+(?::|&#x3A;)(?!4000000000001)\d{6,}", t)
+
+
+# ---------------------------------------------------------------- the source file's setting (2026-12-28)
+
+def test_the_source_file_sets_the_pages_off_and_the_list_read_goes_on(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(T, "page_setting", _real_setting)              # the committed source file, not the fixture's
+    assert _real_setting() == {"per_run": 0, "on_from": None}       # the file as committed: off
+    h = Host(monkeypatch)
+    rc, d = run(tmp_path)
+    assert rc == 0 and h.pages() == [] and d["meta"]["list_read"] is True and d["count"] == 768
+    assert d["meta"]["pages"]["per_run"] == 0 and d["meta"]["pages"]["asked"] == 0
+    assert "complaint's page" not in d["meta"]["cadence"]      # the cadence promises no page while they are off
+    assert all(r["farm"]["record_kind"] == "complaint" for r in d["records"])
+    assert run_line(capsys).endswith("768 due (off (pages_per_run 0 in the source file)); 2 requests")
+
+
+def test_page_setting_reads_the_file_and_refuses_what_is_not_a_count(tmp_path):
+    f = tmp_path / "s.yaml"
+    for text, want in (("pages_per_run: 10\npages_on_from: '2026-12-30T00:00:00Z'\n", (10, "2026-12-30T00:00:00Z")),
+                       ("pages_per_run: 0\n", (0, None)), ("id: x\n", (0, None)), ("pages_per_run: -3\n", (0, None)),
+                       ("pages_per_run: true\n", (0, None)), ("pages_per_run: '5'\n", (0, None)), (": [\n", (0, None))):
+        f.write_text(text)
+        got = _real_setting(f)
+        assert (got["per_run"], got["on_from"]) == want, text
+    assert _real_setting(tmp_path / "missing.yaml") == {"per_run": 0, "on_from": None}
+    for text, want in (("- pages_per_run: 3\n", (0, None)), ("true\n", (0, None)),          # not a mapping
+                       ("pages_per_run: 2\npages_on_from: 2026-12-28T02:00:00Z\n", (2, "2026-12-28T02:00:00Z")),
+                       ("pages_per_run: 2\npages_on_from: '2026-12-28T02:00:00+02:00'\n", (2, "2026-12-28T00:00:00Z")),
+                       ("pages_per_run: 2\npages_on_from: 2026-12-29\n", (2, "2026-12-29T00:00:00Z")),
+                       ("pages_per_run: 2\npages_on_from: true\n", (2, None)),
+                       ("pages_per_run: 2\npages_on_from: 'soon'\n", (2, None)),
+                       ("pages_per_run: 0\npages_on_from: '0001-01-01T00:00:00+01:00'\n", (0, None))):
+        f.write_text(text)
+        got = _real_setting(f)
+        assert (got["per_run"], got["on_from"]) == want, text
+
+
+def test_the_switch_on_time_is_compared_as_a_time():
+    off = {"pages_off": {"at": "2026-12-28T01:46:39Z", "reason": "challenge"}}
+    for on, held in (("2026-12-28T02:00:00Z", False), ("2026-12-28T02:00:00+02:00", True),
+                     ("2026-12-28T01:46:39Z", True), (None, True), ("2026-12-28T01:46:39.500Z", False),
+                     ("0001-01-01T00:00:00+01:00", True)):
+        assert (T.pages_switched_off(off, {"per_run": 3, "on_from": on}) is not None) is held, on
+
+
+def test_an_older_states_day_wait_for_a_challenge_counts_as_switched_off():
+    old = {"pages_wait_until": "2026-12-29T01:46:39Z", "pages_wait_reason": "challenge"}
+    off = T.pages_switched_off(old, {"per_run": 10, "on_from": None})
+    assert off == {"at": "2026-12-28T01:46:39Z", "reason": "challenge"}
+    assert T.pages_switched_off(old, {"per_run": 10, "on_from": "2026-12-28T02:00:00Z"}) is None
+    assert T.pages_switched_off({"pages_wait_until": "2026-12-29T01:00:00Z", "pages_wait_reason": "refused"},
+                                {"per_run": 10, "on_from": None}) is None
+
+
+_real_setting = T.page_setting
