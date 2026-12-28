@@ -62,6 +62,7 @@ the proxy key out of this process).
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -399,15 +400,17 @@ def named_complaint_details(page: str) -> bool:
 
 # ---------------------------------------------------------------- the reads
 
-def ask(url: str, sess, counter, deadline: float) -> tuple[int, CaseInsensitiveDict, str, bytes]:
+def ask(url: str, sess, counter, deadline: float, redirects: bool = True
+        ) -> tuple[int, CaseInsensitiveDict, str, bytes]:
     """(status, headers, final address, body) of one GET by the reader's route; the body (an answer under 400 only)
-    held to the reader's page bound while it is received."""
+    held to the reader's page bound while it is received. redirects False: a redirect is answered, not followed (the
+    columns probe follows only a redirect to the report page on this host itself)."""
     if time.monotonic() > deadline:
         raise _Stop("time")
     if not counter.take():
         raise _Stop("budget")
     r = http_get(url, get=sess.get, source_id=R.SOURCE_ID, headers=R.HEADERS, timeout=(20, 120), stream=True,
-                 allow_redirects=True, request_budget=counter, residential=False)
+                 allow_redirects=redirects, request_budget=counter, residential=False)
     try:
         status = int(r.status_code)
         headers = CaseInsensitiveDict(dict(r.headers or {}))
@@ -473,12 +476,550 @@ def failure(e: BaseException) -> tuple[str, int | None, str]:
     return "failed", None, kind if kind in CATEGORIES else "failed"
 
 
+# ---------------------------------------------------------------- tn-columns: the complaint list's report page
+
+# The columns probe (probe=tn-columns, `python -m ingest.tn_tdec_page_probe columns`): what the complaint list's own
+# report page (page 34250, the reader's window address) tells of its columns, by the reader's route, before a ruling
+# on whether a bulk read can replace the complaint pages. One page, a second only as below, never a third. A page
+# is asked by common.http_get, whose tier tries for a plain refusal (direct, data centre, ISP; never residential) are
+# the transport's; a redirect is followed only to page 34250 of this host itself, at most REDIRECT_HOPS times for the
+# first page, never for the second.
+#   - the CSV's columns are known from the daily read (the reader's COLUMNS): printed as known, never asked again;
+#   - from the one answer: the report's visible column headers; whether its markup carries a column chooser entry
+#     (present, absent, not determinable); the saved or alternative reports its selector lists, with their number;
+#     the download formats its settings name; whether its settings list columns beyond the visible ones, and their
+#     labels if they do. Every label passes shown() against the page's values (its cells, terms' values, text areas,
+#     list values, options outside the report selector, input values) and against every other string of the
+#     report's settings (an identifier, a token), so a value or a token is withheld in fixed words;
+#   - the report's settings are the object the page passes to its interactiveReport(...) call, read as JSON from the
+#     script's code with its comments taken out; a setting that cannot be read so is "not determinable";
+#   - a second page only when the selector lists a report other than the default (the option marked selected, else
+#     the first, as HTML shows it) AND the page links that report by name with a request in the form APEX documents
+#     (IR_REPORT_<alias> or IR[<region>]_REPORT_<alias>), on this host's /dataviewers/f, with the p argument alone and
+#     the reader's own session or none. The address asked is built here from that request and the reader's session;
+#     nothing else of the link is used;
+#   - the column chooser's own call (the report's AJAX call with values the page's script carries) is never made;
+#     where the chooser is present and the settings list no columns, the probe says so in fixed words.
+COLUMNS_PREFIX = "tn-columns-probe:"
+COLUMNS_ASKS = 2                 # pages of the probe's own: the report page, and one alternative report at most
+REDIRECT_HOPS = 1                # the host's one redirect into its new session (the reader's REPORT read, step 1)
+REPORT_PAGE = re.compile(r"[?&]p=2005:34250(?::|&|$)")
+FORMATS = ("CSV", "HTML", "XLSX", "XLS", "PDF", "RTF", "XML", "JSON", "EMAIL")
+IR_REQUEST = re.compile(r"IR(?:\[[A-Za-z0-9_]{1,64}\])?_REPORT_[A-Za-z0-9_]{1,64}")
+ALIAS_P = re.compile(r"2005:34250:(\d{6,20})?:(" + IR_REQUEST.pattern + r")(?::*)")
+CHOOSER_KEYS = ("selectColumns", "columnChooser", "showColumns", "columnsMenu", "columns")
+CHOOSER_ID = re.compile(r"(?i)_(?:column_chooser|select_columns|columns_dialog)$|^apexir_COLUMNS$")
+FORMAT_KEYS = ("download", "downloadFormats", "dlFormats", "formats")
+NUMBERED = re.compile(r"^\s*\d{1,3}\.\s+")       # APEX numbers its saved reports ("1. Primary Report")
+REPORT_CALL = re.compile(r"\binteractiveReport\s*\(\s*")
+STOPS_COLUMNS = {**STOPS, "elsewhere": "another page of the application answered, not the complaint list's report; "
+                                       "nothing is retried another way",
+                 "redirect": "the host answered with a redirect away from the report page; it is not followed and "
+                             "nothing is retried another way",
+                 "third": "the probe asks two pages at most; nothing more is asked"}
+VALUE_TEXT_TAGS = {"td", "dd", "textarea", "pre", "li"}
+DISPLAY_ONLY = re.compile(r"(?:^|\s)(?:display_only|apex-item-display-only)(?:\s|$)")
+
+
+def csay(line: str) -> None:
+    print(f"{COLUMNS_PREFIX} {line}", flush=True)
+
+
+def js_code(text: str) -> str:
+    """A script's code with its comments taken out (/* ... */ and // to the line's end, outside strings)."""
+    out, i, n, quote = [], 0, len(text), None
+    while i < n:
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            i += 1
+        elif c in "\"'`":
+            quote = c
+            out.append(c)
+            i += 1
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            out.append(" ")
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def js_strings(code: str) -> tuple[str, list[str]]:
+    """(the code with every string literal's contents blanked, same length; the string literals' contents)."""
+    out, lits, i, n, quote, cur = [], [], 0, len(code), None, []
+    while i < n:
+        c = code[i]
+        if quote:
+            if c == "\\" and i + 1 < n:
+                cur.append(code[i:i + 2])
+                out.append("  ")
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+                lits.append("".join(cur))
+                out.append(c)
+            else:
+                cur.append(c)
+                out.append(" " if c != "\n" else "\n")
+            i += 1
+        elif c in "\"'`":
+            quote, cur = c, []
+            out.append(c)
+            i += 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), lits
+
+
+class _Report(HTMLParser):
+    """The report page's visible column headers, the values it shows, its saved-report selector, the links with a
+    documented report request (their address and text), the ids of its elements, and its scripts' code."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.headers: list[str] = []
+        self.groups = 0           # control break rows: a header cell over the row, "Column : Value"; never printed
+        self.values: list[str] = []
+        self.reports: list[tuple[str, str, bool]] = []        # (group label, option text, marked selected)
+        self.links: list[tuple[str, str]] = []                # (href, text) of a link with a report request
+        self.ids: set[str] = set()
+        self.scripts: list[str] = []
+        self.actions = False
+        self._th: list[str] | None = None
+        self._group_th = False
+        self._value: list[tuple[str, list[str]]] = []
+        self._script: list[str] | None = None
+        self._select = 0          # 1 inside the saved-report selector, 2 inside another select
+        self._group = ""
+        self._option: tuple[list[str], bool] | None = None
+        self._link: tuple[str, list[str]] | None = None
+        self._hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if a.get("id"):
+            self.ids.add(a["id"])
+        if tag == "script":
+            self._script = []
+            return
+        if tag in ("style", "template", "noscript", "title"):
+            self._hidden += 1
+            return
+        cls = a.get("class", "")
+        if "a-IRR-button--actions" in cls:
+            self.actions = True
+        if tag == "input" and a.get("value") and (a.get("type") or "").lower() not in ("submit", "button", "reset"):
+            self.values.append(" ".join(a["value"].split()))
+        if tag in ("option", "optgroup") and self._option is not None:
+            self._end_option()                       # an option's end tag may be left out
+        if tag == "th" and re.search(r"(?:^|\s)a-IRR-header(?:\s|$)", cls):
+            # a control break's row is a header cell too, over the row ("Column : Value"): a value, never a header
+            try:
+                span = int((a.get("colspan") or "1").strip() or "1")
+            except ValueError:
+                span = 2
+            self._group_th = bool(re.search(r"(?i)group|break", cls)) or span > 1
+            self._th = []
+        elif tag in VALUE_TEXT_TAGS or (tag not in VOID and (DISPLAY_ONLY.search(cls)
+                                                               or a.get("id", "").endswith("_DISPLAY"))):
+            self._value.append((tag, []))
+        elif tag == "select":
+            self._select = 1 if a.get("id", "").endswith("_saved_reports") else 2
+        elif tag == "optgroup" and self._select == 1:
+            self._group = " ".join(a.get("label", "").split())
+        elif tag == "option" and self._select:
+            self._option = ([], "selected" in a)
+        elif tag == "a" and "href" in a:
+            self._link = (a["href"], [])
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._script is not None:
+            self.scripts.append("".join(self._script))
+            self._script = None
+        elif tag in ("style", "template", "noscript", "title"):
+            self._hidden = max(0, self._hidden - 1)
+        elif tag == "th" and self._th is not None:
+            text = " ".join("".join(self._th).split())
+            if self._group_th:
+                self.groups += 1
+                if text:
+                    self.values.append(text)     # held against every label, printed nowhere
+            else:
+                self.headers.append(text)
+            self._th, self._group_th = None, False
+        elif self._value and self._value[-1][0] == tag:
+            v = " ".join("".join(self._value.pop()[1]).split())
+            if v:
+                self.values.append(v)
+        elif tag == "option" and self._option is not None:
+            self._end_option()
+        elif tag == "select":
+            if self._option is not None:
+                self._end_option()
+            self._select, self._group = 0, ""
+        elif tag == "a" and self._link is not None:
+            href, text = self._link
+            if IR_REQUEST.search(href):
+                self.links.append((href, " ".join("".join(text).split())))
+            self._link = None
+
+    def _end_option(self):
+        text = " ".join("".join(self._option[0]).split())
+        if self._select == 1:
+            self.reports.append((self._group, text, self._option[1]))
+        elif text:
+            self.values.append(text)
+        self._option = None
+
+    def close(self):
+        super().close()
+        if self._option is not None:
+            self._end_option()
+
+    def handle_data(self, data):
+        if self._script is not None:
+            self._script.append(data)
+            return
+        if self._hidden:
+            return
+        if self._option is not None:
+            self._option[0].append(data)
+        if self._th is not None:
+            self._th.append(data)
+        for _, parts in self._value:
+            parts.append(data)
+        if self._link is not None:
+            self._link[1].append(data)
+
+
+def read_report(page: str) -> _Report:
+    r = _Report()
+    r.feed(page)
+    r.close()
+    return r
+
+
+def report_settings(r: _Report) -> dict | None:
+    """The object the page passes to its interactiveReport(...) call, read as JSON from the script's code (comments
+    out); None when there is none or it cannot be read so."""
+    for s in r.scripts:
+        code = js_code(s)
+        masked, _ = js_strings(code)
+        for m in REPORT_CALL.finditer(masked):
+            if code[m.end():m.end() + 1] != "{":
+                continue
+            try:
+                obj, _ = json.JSONDecoder().raw_decode(code, m.end())
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                return obj
+    return None
+
+
+def _walk(obj):
+    """Every (key, value) pair of a settings object, at any depth."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield k, v
+            yield from _walk(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _walk(v)
+
+
+def chooser_words(r: _Report, settings: dict | None) -> str:
+    """Whether the page carries a column chooser entry, in fixed words: an element of the chooser's id or a setting
+    true (present), a setting false or no Actions menu at all (absent), else not determinable."""
+    if any(CHOOSER_ID.search(i) for i in r.ids):
+        return "present"
+    flags = [v for k, v in _walk(settings or {}) if k in CHOOSER_KEYS and isinstance(v, bool)]
+    if True in flags:
+        return "present"
+    if False in flags or not r.actions:
+        return "absent"
+    return "not determinable"
+
+
+def download_formats(settings: dict | None) -> list[str] | None:
+    """The download formats the report's settings name, in FORMATS' words and order; None when there are no
+    settings to read."""
+    if settings is None:
+        return None
+    found = set()
+    for k, v in _walk(settings):
+        if k in FORMAT_KEYS:
+            for x in (v if isinstance(v, list) else [v] if isinstance(v, str) else []):
+                if isinstance(x, str) and x.strip().upper() in FORMATS:
+                    found.add(x.strip().upper())
+    return [f for f in FORMATS if f in found]
+
+
+def listed_columns(settings: dict | None) -> list[str] | None:
+    """The labels of the "columns" list in the report's settings, or None when the settings list none."""
+    labels = []
+    for k, v in _walk(settings or {}):
+        if k == "columns" and isinstance(v, list):
+            for c in v:
+                if isinstance(c, dict):
+                    lab = c.get("label", c.get("heading"))
+                    if isinstance(lab, str):
+                        labels.append(" ".join(lab.split()))
+    return labels or None
+
+
+def setting_strings(settings: dict | None) -> set[str]:
+    """Every string of the settings but the column labels themselves: an identifier or a token a label must not
+    repeat."""
+    out = set()
+
+    def walk(obj, key=None, in_column=False):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                walk(v, k, in_column)
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v, key, in_column or key == "columns")
+        elif isinstance(obj, str) and not (in_column and key in ("label", "heading")):
+            if len(obj.strip()) >= 3:
+                out.add(obj.strip().casefold())
+    walk(settings or {})
+    return out
+
+
+def script_strings(r: _Report, settings: dict | None) -> set[str]:
+    """Every string literal of the page's scripts (comments out) that is used for something besides a column label of
+    the report's settings: a string written as often as it is a listed label is that label; one written more often is
+    also something else (a token, an identifier) and is withheld wherever a label repeats it."""
+    from collections import Counter
+    lits = Counter()
+    for s in r.scripts:
+        for x in js_strings(js_code(s))[1]:
+            try:
+                x = json.loads(f'"{x}"')
+            except ValueError:
+                pass
+            x = " ".join(str(x).split()).casefold()
+            if len(x) >= 3:
+                lits[x] += 1
+    labels = Counter(" ".join(x.split()).casefold() for x in listed_columns(settings) or [])
+    return {x for x, n in lits.items() if n > labels.get(x, 0)}
+
+
+def report_verdict(status: int, headers, final: str, body: bytes) -> str | None:
+    """None for the complaint list's report page; else the kind of stop (as verdict(), page 34250)."""
+    v = verdict(status, headers, final, body)
+    if v not in (None, "elsewhere"):        # a challenge, a sign-in or a refusal, as for the complaint pages
+        return v
+    parts = urlsplit(final)
+    return None if (parts.hostname or "").lower() == R.HOST and REPORT_PAGE.search("?" + parts.query) else "elsewhere"
+
+
+def report_address(href: str, session: str) -> str | None:
+    """The address of another report as the probe asks it: built from the link's request in the form APEX documents
+    (IR_REPORT_<alias>, IR[<region>]_REPORT_<alias>) and the reader's own session, only when the link is this host's
+    /dataviewers/f with the p argument alone and carries the reader's session or none; else None."""
+    parts = urlsplit(href.strip())
+    if parts.scheme or parts.netloc:
+        if parts.scheme != "https" or (parts.hostname or "").lower() != R.HOST or parts.port is not None \
+                or parts.username or parts.password:
+            return None
+        path = parts.path
+    else:
+        path = "/dataviewers/" + parts.path if not parts.path.startswith("/") else parts.path
+    if path not in ("/dataviewers/f",) or parts.fragment:
+        return None
+    from urllib.parse import parse_qsl
+    q = parse_qsl(parts.query, keep_blank_values=True)
+    if len(q) != 1 or q[0][0] != "p":
+        return None
+    m = ALIAS_P.fullmatch(q[0][1])
+    if not m or (m.group(1) and m.group(1) != session) or not session:
+        return None
+    return R.BASE + f"f?p=2005:34250:{session}:{m.group(2)}"
+
+
+def into_session(asked: str, location: str) -> bool:
+    """Whether a redirect is the host's own into a new session: to this host's /dataviewers/f with the p argument
+    alone, the same page, request and items as asked, a session number added where the asked address had none."""
+    from urllib.parse import parse_qsl
+    a, b = urlsplit(asked), urlsplit(location)
+    if b.scheme != "https" or (b.hostname or "").lower() != R.HOST or b.port is not None or b.username \
+            or b.password or b.fragment or b.path != "/dataviewers/f":
+        return False
+    qa, qb = parse_qsl(a.query, keep_blank_values=True), parse_qsl(b.query, keep_blank_values=True)
+    if len(qa) != 1 or len(qb) != 1 or qa[0][0] != "p" or qb[0][0] != "p":
+        return False
+    fa, fb = qa[0][1].split(":"), qb[0][1].split(":")
+    return (len(fa) == len(fb) and len(fa) >= 3 and fa[:2] == ["2005", "34250"] and fb[:2] == fa[:2]
+            and fa[2] == "" and re.fullmatch(r"\d{6,20}", fb[2]) is not None and fa[3:] == fb[3:])
+
+
+def report_lines(r: _Report, where: str, values: set[str]) -> list[str]:
+    out = [f"{where}: {len(r.headers)} visible column headers"]
+    if r.groups:
+        out.append(f"{where}: {r.groups} group header rows, withheld")
+    out += [f"  column: {shown(h, values)}" for h in r.headers]
+    return out
+
+
+def columns_main(session=None) -> int:
+    from http_fallback import BotCheck, Deferred, RequestBudgetSpent, take_barriers, take_route
+    from ingest.echo_pacing import Requests
+    csay(f"the complaint list's report page of {R.HOST} (page 34250) by the hourly reader's route; labels only")
+    csay("known from the daily read, not asked: the CSV's columns: " + ", ".join(R.COLUMNS))
+    counter, deadline = Requests(MAX_REQUESTS), time.monotonic() + WALL_S
+    sess = session if session is not None else requests.Session()
+    sess.headers.update(R.HEADERS)
+    asks = 0
+
+    def one(url: str, where: str, hops: int):
+        """One page of the probe's own: its answer's text and final address, or None after a stop in fixed words.
+        A redirect is followed only to page 34250 of this host, at most hops times."""
+        nonlocal asks
+        if asks >= COLUMNS_ASKS:             # never a third page, whatever a page lists
+            csay(f"{where}: stopped: " + STOPS_COLUMNS["third"])
+            return None
+        asks += 1
+        status, kind, stop, page, final = None, "", None, None, url
+        try:
+            for hop in range(hops + 1):
+                status, headers, final_at, body = ask(url, sess, counter, deadline, redirects=False)
+                if status in (301, 302, 303, 307, 308):
+                    loc = (headers.get("location") or "").strip()
+                    nxt = loc if loc.startswith("https://") else f"https://{R.HOST}{loc}" if loc.startswith("/") \
+                        else R.BASE + loc.lstrip("./") if loc else ""
+                    if hop >= hops or not into_session(url, nxt):
+                        stop = "redirect"
+                        break
+                    url = nxt
+                    continue
+                final = final_at or url
+                stop = report_verdict(status, headers, final, body)
+                page = body
+                break
+        except BotCheck:
+            stop = "challenge"
+        except Deferred:
+            stop = "deferred"
+        except RequestBudgetSpent:
+            stop = "budget"
+        except _Stop as e:
+            stop = e.kind
+        except (requests.RequestException, OSError, ValueError) as e:
+            stop, status, kind = failure(e)
+        route = take_route(R.SOURCE_ID)
+        if stop:
+            notes = take_barriers(R.SOURCE_ID)
+            if stop == "refused" and any(str(n).startswith("bot check") for n in notes):
+                stop = "challenge"
+            if stop == "refused" and counter.spent:
+                stop = "budget"
+            csay(f"{where}: " + (f"HTTP {status}: " if isinstance(status, int) else "") + "stopped: "
+                 + STOPS_COLUMNS[stop].format(kind=kind or "failed"))
+            csay(f"stopped: pages asked {asks}; requests made: {counter.made}")
+            return None
+        csay(f"{where}: HTTP {status}, {len(page)} bytes, route {route if route in TIERS else 'direct'}, "
+             f"whole page {'yes' if b'</html>' in page.lower() else 'no'}")
+        return page.decode("utf-8", errors="replace"), final
+
+    got = one(R.page_url("window"), "report page", REDIRECT_HOPS)
+    if got is None:
+        return 1
+    text, final = got
+    try:
+        r = read_report(text)
+        settings = report_settings(r)
+    except Exception:  # noqa: BLE001 - fixed words only; the page's text never reaches the log
+        csay("report page: the page could not be read for labels")
+        take_barriers(R.SOURCE_ID)
+        return 1
+    values = {v.casefold() for v in r.values if len(v) >= 3} | setting_strings(settings) | script_strings(r, settings)
+    for line in report_lines(r, "report page", values):
+        csay(line)
+    chooser = chooser_words(r, settings)
+    csay(f"report page: column chooser entry: {chooser}")
+    named = [(g, NUMBERED.sub("", o), sel) for g, o, sel in r.reports]
+    default = next((i for i, x in enumerate(named) if x[2]), 0)     # as HTML shows a list: the marked option, else the first
+    csay(f"report page: saved or alternative reports listed: {len(named)}")
+    for i, (g, o, _) in enumerate(named):
+        csay(f"  report: {shown(o, values)}" + (f" (group: {shown(g, values)})" if g else "")
+             + (" (the one shown)" if i == default else ""))
+    formats = download_formats(settings)
+    csay("report page: download formats named: " + ("not determinable (no report settings read)" if formats is None
+                                                    # a format is a word of FORMATS, read from the settings it
+                                                    # is written in: held against the page's own values
+                                                    else ", ".join(shown(f, {v.casefold() for v in r.values
+                                                                             if len(v) >= 3}) for f in formats)
+                                                    if formats
+                                                    else "none in the settings"))
+    listed = listed_columns(settings)
+    if listed is None:
+        csay("report page: a list of the report's columns beyond the visible ones: "
+             + ("none in the settings" if settings is not None else "not determinable (no report settings read)"))
+        if chooser == "present":
+            csay("report page: the column chooser's own call (the report's AJAX call with values the page's script "
+                 "carries) is the only way to its list; not made")
+    else:
+        csay(f"report page: a list of the report's columns in its settings: {len(listed)}")
+        for label in listed:
+            csay(f"  listed column: {shown(label, values)}")
+    others = {o.casefold() for i, (_, o, _) in enumerate(named) if i != default and o}
+    if not others:
+        csay(f"done: pages asked {asks}; requests made: {counter.made}; no other report listed")
+        take_barriers(R.SOURCE_ID)
+        return 0
+    sm = R.SESSION.search(final)
+    session_id = sm.group(1) if sm else ""
+    url = next((u for u in (report_address(h, session_id) for h, txt in r.links
+                            if NUMBERED.sub("", txt).casefold() in others) if u), None)
+    if url is None:
+        csay("report page: another report is listed; the page links none of them by name with a request in the form "
+             "APEX documents (IR_REPORT_<alias>) on this host and the reader's session; not asked")
+        csay(f"done: pages asked {asks}; requests made: {counter.made}")
+        take_barriers(R.SOURCE_ID)
+        return 0
+    time.sleep(R.PAUSE_S)
+    got = one(url, "other report", 0)
+    if got is None:
+        return 1
+    try:
+        r2 = read_report(got[0])
+        s2 = report_settings(r2)
+    except Exception:  # noqa: BLE001
+        csay("other report: the page could not be read for labels")
+        take_barriers(R.SOURCE_ID)
+        return 1
+    for line in report_lines(r2, "other report", {v.casefold() for v in r2.values if len(v) >= 3} | setting_strings(s2)
+                             | script_strings(r2, s2)):
+        csay(line)
+    take_barriers(R.SOURCE_ID)
+    csay(f"done: pages asked {asks}; requests made: {counter.made}")
+    return 0
+
+
 # ---------------------------------------------------------------- the run
 
 def main(argv=None, session=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["columns"]:
+        return columns_main(session)
     if argv:
-        say("takes no arguments")
+        say("takes no arguments but columns")
         return 2
     from http_fallback import BotCheck, Deferred, RequestBudgetSpent, take_barriers, take_route
     from ingest.echo_pacing import Requests

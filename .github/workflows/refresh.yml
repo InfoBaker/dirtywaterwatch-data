@@ -39,7 +39,7 @@ on:
         options: ['yes', 'no', 'daily']
         default: 'yes'
       probe:
-        description: "A one-off probe in place of the refresh (the probe job below): tn-pages, two TDEC complaint pages read by the Tennessee complaints reader's route, their HTTP status, size and field labels only. Empty (the default): the refresh"
+        description: "A one-off probe in place of the refresh (the probe job below): tn-pages, two TDEC complaint pages read by the Tennessee complaints reader's route, their HTTP status, size and field labels only; tn-columns, the complaint list's report page by the same route, its column, report and download-format labels only (a second page only for another report the page gives a documented address for). Empty (the default): the refresh"
         required: false
         default: ''
   schedule:
@@ -542,7 +542,10 @@ jobs:
 
   probe:
     # A dispatch with the probe input runs this job and not the refresh job above: nothing is restored, ingested,
-    # exported, published or saved, no R2 object is read or written, and the job holds no storage key. tn-pages
+    # exported, published or saved, no R2 object is read or written, and the job holds no storage key. tn-columns
+    # reads the complaint list's report page (page 34250) by the same route and prints its column, report and
+    # download-format labels only, with at most one more page (another report the page gives a documented address
+    # for). tn-pages
     # (pipeline/ingest/tn_tdec_page_probe.py) reads two TDEC complaint pages (page 34251) by the Tennessee complaints
     # reader's own route and prints, per page, the HTTP status, the byte count and the page's field labels and item
     # names only, never a value (the log is public). The workflow's concurrency group keeps it apart from a refresh.
@@ -574,8 +577,9 @@ jobs:
           WEBSHARE_RESIDENTIAL_RUN_BYTES: '0'
         run: |
           case "$PROBE" in
-            tn-pages) ;;
-            *) echo "::error::unknown probe: the one probe is tn-pages"; exit 2 ;;
+            tn-pages) MODE= ;;
+            tn-columns) MODE=columns ;;
+            *) echo "::error::unknown probe: the probes are tn-pages and tn-columns"; exit 2 ;;
           esac
           set -o pipefail
-          (cd pipeline && .venv/bin/python proxy_run.py .venv/bin/python -m ingest.tn_tdec_page_probe) 2>&1 | python3 -I scripts/log_redact.py
+          (cd pipeline && .venv/bin/python proxy_run.py .venv/bin/python -m ingest.tn_tdec_page_probe $MODE) 2>&1 | python3 -I scripts/log_redact.py
