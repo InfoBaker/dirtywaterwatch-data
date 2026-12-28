@@ -6674,7 +6674,11 @@ def source_health(sid: str, f: dict, reg: dict, now: datetime) -> dict:
             "published_in_batches": bool((f.get("meta") or {}).get("published_in_batches")),
             "cadence_from": "frozen" if frozen else "registry" if reg_cad is not None else "default",
             "registry_ids": reg.get("ids") or [],
-            "stale": bool(reasons), "stale_reason": "; ".join(reasons) or None}
+            "stale": bool(reasons), "stale_reason": "; ".join(reasons) or None,
+            # an e-mail notice list's last message read as a notice (ingest/operator_mail.py meta.last_notice_at); only
+            # where the list has delivered one
+            **({"last_notice_at": (f.get("meta") or {}).get("last_notice_at")}
+               if isinstance((f.get("meta") or {}).get("last_notice_at"), str) else {})}
 
 
 # ---------------------------------------------------------------- build
