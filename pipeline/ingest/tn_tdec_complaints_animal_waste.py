@@ -124,6 +124,12 @@ Complaint pages (page 34251, DETAIL_URL: it opens with no session; refresh.yml p
       application or another complaint's page ("elsewhere"); a page cut short before </html> ("short"); a page that
       does not name itself Complaint Details or gives no value for one of the REQUIRED items ("re-laid out", the
       missing items counted by name in meta.pages.items_missing); an answer over its bound ("too large") or not text.
+  - On or off (2026-12-28): the source file sets the pages (pages_per_run: pages a run asks, 0 or absent none;
+    page_setting), and a challenge met by the pages switches them off for good in the state (state.pages_off;
+    pages_switched_off): nothing asks a page again by itself, and only the source file turns them on (pages_on_from,
+    a time after the switch-off). The pages met the host's challenge after three pages on 2026-12-26, 27 and 28, and
+    the pace made no difference; after the challenge the transport asked the host nothing more in that run, so that
+    run's read of the sewage Events Report was not made (the next run read it). The pages are off.
   - The wait (WAIT_REASONS): after a challenge, a sign-in page, the host's refusal or STOP_AFTER failed pages in a
     row (a list read that meets a bot check too), no page is asked for PAGES_WAIT_H hours (state.pages_wait_until and
     pages_wait_reason; meta.pages.wait_until, wait_reason, and wait for the run's own); the first run after it reads
@@ -194,7 +200,7 @@ import json
 import re
 import sys
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
@@ -815,9 +821,75 @@ def _bot_check_noted() -> bool:
 
 
 def _wait(state: dict, at: str, reason: str) -> None:
-    """No page is asked for PAGES_WAIT_H hours, for the reason (WAIT_REASONS)."""
+    """No page is asked for PAGES_WAIT_H hours, for the reason (WAIT_REASONS); a challenge switches the pages off for
+    good (state.pages_off): only the source file turns them on again (page_setting)."""
     # a failed refresh saves no state, so the next run asks one page again and stops at the first challenge
     state.update(pages_wait_until=_later(at, PAGES_WAIT_H), pages_wait_reason=reason)
+    if reason == "challenge":
+        state["pages_off"] = {"at": at, "reason": reason}
+
+
+SOURCE_FILE = Path(__file__).resolve().parents[2] / "data" / "sources" / f"{SOURCE_ID}.yaml"
+
+
+def page_setting(path: Path | None = None) -> dict:
+    """The complaint pages as the source file sets them: pages_per_run (pages a run asks; 0 or absent: none) and
+    pages_on_from (an ISO time a person writes when turning the pages on again: a switch-off by a challenge before it
+    no longer holds). A file that cannot be read asks no page."""
+    import yaml
+    try:
+        d = yaml.safe_load(Path(path or SOURCE_FILE).read_text()) or {}
+    except (OSError, ValueError, yaml.YAMLError):
+        return {"per_run": 0, "on_from": None}
+    if not isinstance(d, dict):                       # a file that parses to a list or a word: no page
+        return {"per_run": 0, "on_from": None}
+    n = d.get("pages_per_run")
+    return {"per_run": n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0,
+            "on_from": _instant(d.get("pages_on_from"))}
+
+
+def _instant(v) -> str | None:
+    """pages_on_from as a UTC time (YYYY-MM-DDTHH:MM:SS[.ffffff]Z): a time with its zone (YAML's own or an ISO text), a
+    time with none read as UTC, a day as its start in UTC; anything else (true, a number, a bad or out-of-range text)
+    is none."""
+    t = _instant_time(v)
+    return t.isoformat().replace("+00:00", "Z") if t else None
+
+
+def _instant_time(v) -> datetime | None:
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        if isinstance(v, datetime):
+            t = v
+        elif isinstance(v, date):
+            t = datetime(v.year, v.month, v.day)
+        elif isinstance(v, str):
+            t = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+        else:
+            return None
+        return t.replace(tzinfo=UTC) if t.tzinfo is None else t.astimezone(UTC)
+    except (ValueError, OverflowError):
+        return None
+
+
+def pages_switched_off(state: dict, setting: dict) -> dict | None:
+    """The switch-off that holds ({at, reason}), or None: a challenge met by the pages (state.pages_off, or an older
+    state's day's wait for a challenge) holds until the source file's pages_on_from is later than it."""
+    off = state.get("pages_off")
+    if not off and state.get("pages_wait_reason") == "challenge" and state.get("pages_wait_until"):
+        off = {"at": _later(state["pages_wait_until"], -PAGES_WAIT_H), "reason": "challenge"}
+    if not off:
+        return None
+    on, at = _instant_time(setting.get("on_from")), _instant_time(off.get("at"))
+    return None if on and at and on > at else off
+
+
+def pages_word(per_run: int, off: dict | None) -> str:
+    """The run line's word for pages switched off: by a challenge (for good) or by the source file's setting."""
+    if off:
+        return f"off since {off['at']} ({off['reason']}; the source file turns them on)"
+    return "off (pages_per_run 0 in the source file)"
 
 
 def status_kind(code: int) -> str:
@@ -844,7 +916,7 @@ def failure_kind(e: BaseException) -> str:
 
 
 def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool, save=None,
-               files: dict | None = None, hold: str | None = None) -> dict:
+               files: dict | None = None, hold: str | None = None, per_run: int = PAGES_PER_RUN) -> dict:
     """Read the due complaint pages into state (module docstring, Complaint pages), or with files ({ID: saved page})
     those pages instead of the network; returns the run's tally for meta.pages. hold: the reason this run asks no
     page (a list read through the residential tier), with no day's wait."""
@@ -867,7 +939,7 @@ def read_pages(state: dict, at: str, counter, deadline: float, sess, asked: bool
             # one page a minute: PAGE_EVERY_S after the request before it (the list's or the page's) ended; no page
             # whose minute would end past the pages' time
             pause = PAGE_EVERY_S if asked else 0
-            stop = "count" if tally["asked"] >= PAGES_PER_RUN else "bytes" if tally["bytes"] >= PAGE_BYTES_RUN \
+            stop = "count" if tally["asked"] >= per_run else "bytes" if tally["bytes"] >= PAGE_BYTES_RUN \
                 else "time" if time.monotonic() + pause > deadline else None
             if stop:
                 tally["stopped"] = stop
@@ -1049,12 +1121,16 @@ def main(argv=None, get_session=None) -> int:
     state = read_json(state_path, {}) or {}
     list_due = list_offline or (not offline and ("--force" in argv or not out.exists()
                                                  or _hours_since(state.get("last_read_at"), at) >= EVERY_HOURS))
-    pages_on = not offline and PAGES_PER_RUN > 0 and (state.get("pages_wait_until") or "") <= at \
+    setting = page_setting()
+    per_run = setting["per_run"]
+    off = pages_switched_off(state, setting)
+    pages_on = not offline and per_run > 0 and not off and (state.get("pages_wait_until") or "") <= at \
         and bool(pages_due(state, at))
     if not offline and not list_due and not pages_on:
         until = state.get("pages_wait_until") if (state.get("pages_wait_until") or "") > at else None
         print(f"{SOURCE_ID}: read at {state['last_read_at']}; the next read after {EVERY_HOURS} hours"
-              + (f"; pages: none asked until {until} ({state.get('pages_wait_reason') or 'waiting'})" if until else ""))
+              + (f"; pages: {pages_word(per_run, off)}" if per_run <= 0 or off else
+                 f"; pages: none asked until {until} ({state.get('pages_wait_reason') or 'waiting'})" if until else ""))
         return 0
     from http_fallback import BotCheck, Deferred, take_barriers, take_route
     from ingest.echo_pacing import Requests
@@ -1111,9 +1187,9 @@ def main(argv=None, get_session=None) -> int:
                 hold = "residential"
     if detail_files:
         pages = read_pages(state, at, counter, float("inf"), None, False, files=detail_files)
-    elif not offline and PAGES_PER_RUN > 0 and not challenged:
+    elif not offline and per_run > 0 and not off and not challenged:
         pages = read_pages(state, at, counter, t0 + PAGES_WALL_S, sess, counter.made > 0,
-                           save=lambda: write_json(state_path, state), hold=hold)
+                           save=lambda: write_json(state_path, state), hold=hold, per_run=per_run)
         routes.append(pages["route"])
     if not errors and list_due and not list_offline and body:
         digest = hashlib.sha256(body).hexdigest()
@@ -1144,11 +1220,14 @@ def main(argv=None, get_session=None) -> int:
             "pages": {**(pages or {"asked": 0, "read": 0}), "saved": sum(1 for c in comps.values() if c.get("page")),
                       "failing": sum(1 for c in comps.values() if c.get("page_failure")),
                       "wait_until": state.get("pages_wait_until"), "wait_reason": state.get("pages_wait_reason"),
-                      "per_run": PAGES_PER_RUN, "every_s": PAGE_EVERY_S, "bytes_per_run": PAGE_BYTES_RUN,
+                      "per_run": per_run, "off": pages_switched_off(state, setting),
+                      "last_switch_off": state.get("pages_off"), "every_s": PAGE_EVERY_S,
+                      "bytes_per_run": PAGE_BYTES_RUN,
                       "wall_s": PAGES_WALL_S, "timeout_s": list(PAGE_TIMEOUT)},
             "cadence": ("once a day: the report page and its CSV, the concern's complaints of the last three months, "
-                        "and every complaint under the concern in the first run and once a week; each complaint's "
-                        "page once, and again when its status changes")}
+                        "and every complaint under the concern in the first run and once a week"
+                        + ("; each complaint's page once, and again when its status changes"
+                           if per_run > 0 and not pages_switched_off(state, setting) else ""))}
     route = None
     for r in routes:
         route = _higher(route, r)
@@ -1166,10 +1245,11 @@ def main(argv=None, get_session=None) -> int:
             f"list read at {state.get('last_read_at')}")
     # the pages' status and counts only (module docstring, Complaint pages): never a page's value
     until = state.get("pages_wait_until") if (state.get("pages_wait_until") or "") > at else None
+    off = pages_switched_off(state, setting)
     stop = [f"stopped: {p['stopped']}"] if p.get("stopped") else []
-    stop += [f"none asked until {until}"] if until else []
+    stop += [pages_word(per_run, off)] if per_run <= 0 or off else [f"none asked until {until}"] if until else []
     print(f"{SOURCE_ID}: {said}, {len(recs)} complaints ({added} new, {len(meta['no_longer_listed'])} no longer "
-          f"listed); pages, one every {PAGE_EVERY_S:g} s and at most {PAGES_PER_RUN} a run: {p.get('read', 0)} read, "
+          f"listed); pages, one every {PAGE_EVERY_S:g} s and at most {per_run} a run: {p.get('read', 0)} read, "
           f"{sum((p.get('failed') or {}).values())} failed, {p.get('left', len(pages_due(state, at)))} due"
           + (f" ({'; '.join(stop)})" if stop else "") + f"; {counter.made} requests"
           + (f"; failed: {errors[0]}" if errors else ""))
