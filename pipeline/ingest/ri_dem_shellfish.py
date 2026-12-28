@@ -63,9 +63,17 @@ Record rules
     (meta.notice_not_yet). The reopening is DEM's schedule (raw.scheduled_reopen), never an end. The area code keys the
     record (areas-<code>, "GA" dropped), so a table row that later lists the area CLOSED carries the same record. It
     ends at the first complete read whose notice no longer names the area (advisory_lifted, end_seen_as "no longer
-    named in DEM's notice", an upper bound). A notice that cannot be read whole (a list item with no area code, a
-    paragraph without its dates, a list or a closing paragraph in another form, the closing words with no heading) is
-    an unread row: nothing ends on that read. An area in the outline table (AREAS) takes its key, point and water: one
+    named in DEM's notice", an upper bound). Each closing paragraph of the notice in the form above with its list
+    (an empty paragraph between them is no part of it) is a part, taken on its own only when it is whole: both days,
+    a list of items only, inline markup only, every item's area code read, no area twice (an area named in two
+    parts, or in words of the notice not taken, leaves every part that names it untaken).
+    A part not taken, and every other word of the notice (another list, a paragraph or text in another form, the
+    closing words with no heading), is an unread row that keeps DEM's words (meta.unread text, part "notice"): the
+    barrier "part of DEM's notice in a form we do not read yet" quotes them in each item's label (cut at 240
+    characters, the cut shown) and in its note, which the source tally shows; the run's log keeps counts only. The
+    parts taken are read, nothing ends on that read, and no record takes a day from a part not taken. The "Updated"
+    line and the rain totals line are read wherever they stand. An area in the outline table
+    (AREAS) takes its key, point and water: one
     of the open-water areas the notice of 2026-12-25 closes (1B, GA3, GA9, GA10PP, GA11NG, GA11Q, GA11W: DEM's own
     polygons classed Approved, read from RIGIS's publication of DEM's layer), and GA10PJ, Point Judith Pond's open
     water (polygon 31), an area of its own beside the table's conditional pair; an area not in the table is listed
@@ -78,6 +86,7 @@ Run from pipeline/:  python -m ingest.ri_dem_shellfish [--file saved.html]
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -119,8 +128,23 @@ REOPEN = re.compile(r"^(?:(?P<when>Noon)\s+)?(?P<m>\d{1,2})/(?P<d>\d{1,2})(?:/(?
 NOTICE_HEADING = re.compile(r"<h[1-6]\b[^>]*>(?P<text>(?:(?!</h[1-6]>).)*?Emergency\s+Shellfish\s+Closures?(?:(?!</h[1-6]>).)*)"
                             r"</h[1-6]>", re.I | re.S)
 NOTICE_WORDS = re.compile(r"will\s+CLOSE\s+at|scheduled\s+to\s+reopen", re.I)
-NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?will\s+CLOSE\s+at(?:(?!</p>).)*)</p>\s*<ul\b[^>]*>(?P<items>.*?)</ul>",
-                         re.I | re.S)
+# a paragraph with no words (DEM's editor leaves "<p>&nbsp;</p>" between a paragraph and its list) is no part of the
+# notice
+EMPTY_PARAS = r"(?:<p\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*/?>)*</p>\s*)*"
+NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?will\s+CLOSE\s+at(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS +
+                         r"<ul\b[^>]*>(?P<items>.*?)</ul>", re.I | re.S)
+# any other list of the notice, with the paragraph right before it when there is one: a part the reader cannot take
+NOTICE_PART = re.compile(r"(?:<p\b[^>]*>(?P<para>(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS + r")?<(?P<tag>ul|ol)\b[^>]*>"
+                         r"(?P<items>.*?)</(?P=tag)>", re.I | re.S)
+NOTICE_WORDED = re.compile(r"\bclos(?:e|ed|es|ing|ure|ures)\b|\breopen", re.I)
+# a notice part not taken: the barrier's label (ours), each item's reason, and the cut of DEM's words in the item's
+# label and in the barrier's note (the source tally shows the note)
+NOTICE_BARRIER = "part of DEM's notice in a form we do not read yet"
+NOTICE_GAP_REASON = "No earlier closure ends on this read."
+WORDS_LABEL_MAX = 240
+NOTE_MAX = 240
+# the markup a whole part may carry inside its paragraph and its items: inline only
+INLINE_TAGS = {"a", "b", "strong", "em", "i", "u", "span", "br", "sup", "sub", "font", "abbr"}
 NOTICE_DATES = re.compile(r"will\s+CLOSE\s+at\s+(?P<close>[A-Za-z]+)\s+on\s+(?P<cday>\d{1,2}/\d{1,2}/\d{4})\s+and\s+are\s+"
                           r"scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
 NOTICE_AREA = re.compile(r"^(?P<place>.*?)\s+areas?\s+(?P<codes>.+)$", re.I)
@@ -413,68 +437,135 @@ def notice_born(raw: dict) -> bool:
     return raw.get("area_key") == key_of({"codes": notice_codes(notice_code(raw["notice_code"]))})
 
 
+def notice_words(fragment: str) -> str:
+    """DEM's words of a part of the notice, as DEM wrote them, with the markup and runs of spaces taken out."""
+    return P.clean_field(re.sub(r"\s+", " ", text_of(fragment or "")).strip(), "place")
+
+
+def part_words(para: str | None, items: str | None) -> str:
+    """DEM's words of a paragraph and the list after it: the paragraph, then every word of the list, each item begun
+    with " | " (an item without its closing tag, or text between items, is kept too)."""
+    listed = notice_words(re.sub(r"<li\b[^>]*>", " | ", items or "", flags=re.I)).strip(" |")
+    return " ".join(w for w in (notice_words(para or ""), listed) if w)
+
+
+def notice_part(para: str, items_html: str) -> tuple[list[dict] | None, str | None]:
+    """One closing paragraph and its list, taken only when whole: (areas, None), else (None, the reason). Whole: both
+    days in the paragraph, a list of items only, each item's text one place and the area codes the reader takes, no
+    code twice."""
+    text = re.sub(r"\s+", " ", text_of(para)).strip()
+    dm = NOTICE_DATES.search(text)
+    try:
+        cday, rday = us_date(dm.group("cday")), us_date(dm.group("rday"))
+    except (AttributeError, ValueError):
+        return None, "a paragraph of DEM's notice without its closing and reopening days"
+    items = re.findall(r"<li\b[^>]*>(.*?)</li>", items_html, re.S | re.I)
+    between = re.sub(r"<li\b[^>]*>.*?</li>", " ", items_html, flags=re.S | re.I)
+    tags = {t.lower() for t in re.findall(r"</?\s*([A-Za-z][A-Za-z0-9]*)", para + "".join(items))}
+    if not items or len(re.findall(r"<li\b", items_html, re.I)) != len(items) or between.strip() \
+            or tags - INLINE_TAGS:
+        return None, "a list of DEM's notice the reader cannot take"
+    areas = []
+    for it in items:
+        t = re.sub(r"\s+", " ", text_of(it)).strip()
+        am = NOTICE_AREA.match(t)
+        codes = list(NOTICE_CODE.finditer(am.group("codes"))) if am else []
+        left = NOTICE_CODE.sub("", am.group("codes")) if am else t
+        if not codes or not re.fullmatch(r"[\s,;&]*(?:and[\s,;&]*)*", left):
+            return None, "an area of DEM's notice with no code the reader can take"
+        place = am.group("place").strip()
+        for c in codes:
+            code, name = c.group("code").upper(), (c.group("name") or "").strip() or None
+            areas.append({
+                "code": code, "table_code": notice_code(code), "place": P.clean_field(place, "place"),
+                "name": P.clean_field(name, "place") if name else None,
+                "location": P.clean_field(f"{place} area {code}" + (f" ({name})" if name else ""), "place"),
+                "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(text, "place"),
+                "close_text": f"{dm.group('close')} on {dm.group('cday')}", "close_day": cday.isoformat(),
+                "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat()})
+    if len({area_key_of(a["code"]) for a in areas}) != len(areas):
+        return None, "an area named twice in DEM's notice"
+    return areas, None
+
+
+def area_key_of(code: str) -> str:
+    """The record key a notice code takes ('GA1B' and '1B' are one area)."""
+    return key_of({"codes": notice_codes(notice_code(code.upper()))})
+
+
+def mentioned_keys(words: str | None) -> set[str]:
+    """The area keys that DEM's words of a part not taken may name: each code with a letter ('1B', 'GA3', '10PJ') and
+    each number right after "area" or "areas"; a part taken that names one of them is not taken either."""
+    t = words or ""
+    codes = set(re.findall(r"\b(?:GA)?\d{1,2}[A-Z]{1,2}\b|\bGA\d{1,2}\b", t))
+    for m in re.finditer(r"\bareas?\s+((?:(?:GA)?\d{1,2}[A-Z]{0,2}\b(?:\s*\([^)]*\))?[\s,;&]*(?:and\s+)?)+)", t, re.I):
+        codes |= {c.group("code") for c in NOTICE_CODE.finditer(m.group(1))}
+    return {area_key_of(c) for c in codes}
+
+
 def parse_notice(section: str) -> dict:
     """DEM's emergency-closure notice before the table: {heading, areas, unread}. Each area: its code, the table's form
     of it, the list's place and name, the location as DEM's list names it, and the notice's closing and reopening words
-    and days. A notice that cannot be read whole leaves unread entries (nothing ends on that read)."""
+    and days. Each closing paragraph ("will CLOSE at ... scheduled to reopen at ...") with its list is a part, taken
+    on its own when it is whole (notice_part); an area named in two parts, or in words not taken (mentioned_keys),
+    leaves every part that names it untaken. Every part not taken,
+    and every other word of the notice (another list, a paragraph or any text in another form; the "Updated" line and
+    the rain totals line are read as such), is an unread entry that keeps DEM's words (part "notice", text): nothing
+    ends on that read, and no record takes a day from a part not taken."""
     out = {"heading": None, "areas": [], "unread": []}
+    unread = out["unread"]
+
+    def not_taken(reason: str, words: str | None):
+        unread.append({"row": None, "part": "notice", "text": words or None, "reason": reason})
+
     hs = list(NOTICE_HEADING.finditer(section))
+    words = notice_words(RAIN.sub(" ", UPDATED.sub(" ", section)))     # every word but the Updated and rain lines
     if not hs:
         if NOTICE_WORDS.search(text_of(section)):
-            out["unread"].append({"row": None, "reason": "DEM's closing words with no notice heading"})
+            not_taken("DEM's closing words with no notice heading", words)
         return out
     if len(hs) > 1:
-        out["unread"].append({"row": None, "reason": "DEM's notice heading is on the page twice"})
+        not_taken("DEM's notice heading is on the page twice", words)
         return out
     out["heading"] = P.clean_field(text_of(hs[0].group("text")), "place")
     body = section[hs[0].end():]
-    paras = list(NOTICE_PARA.finditer(body))
-    # every list of the notice and every paragraph that speaks of closing or reopening is one the reader took: a list
-    # or a paragraph in another form would drop its areas, and their closures would end on a read that missed them
-    worded = [x for x in re.findall(r"<p\b[^>]*>(.*?)</p>", body, re.S | re.I)
-              if re.search(r"\bclos(?:e|ed|es|ing|ure|ures)\b|\breopen", text_of(x), re.I)]
-    if not paras or len(re.findall(r"<ul\b", body, re.I)) != len(paras) or len(worded) != len(paras) \
-            or len(re.findall(r"<li\b", body, re.I)) != sum(len(re.findall(r"<li\b", m.group("items"), re.I))
-                                                             for m in paras):
-        out["unread"].append({"row": None, "reason": "a list of DEM's notice the reader cannot take"})
-        return out
-    seen = set()
-    for m in paras:
-        para = re.sub(r"\s+", " ", text_of(m.group("para"))).strip()
-        dm = NOTICE_DATES.search(para)
-        try:
-            cday, rday = us_date(dm.group("cday")), us_date(dm.group("rday"))
-        except (AttributeError, ValueError):
-            out["unread"].append({"row": None, "reason": "a paragraph of DEM's notice without its closing and reopening days"})
-            continue
-        items = re.findall(r"<li\b[^>]*>(.*?)</li>", m.group("items"), re.S | re.I)
-        if not items or len(re.findall(r"<li\b", m.group("items"), re.I)) != len(items):
-            out["unread"].append({"row": None, "reason": "a list of DEM's notice the reader cannot take"})
-            continue
-        for it in items:
-            t = re.sub(r"\s+", " ", text_of(it)).strip()
-            am = NOTICE_AREA.match(t)
-            codes = list(NOTICE_CODE.finditer(am.group("codes"))) if am else []
-            rest = NOTICE_CODE.sub("", am.group("codes")) if am else t
-            if not codes or not re.fullmatch(r"[\s,;&]*(?:and[\s,;&]*)*", rest):
-                out["unread"].append({"row": None, "location": P.clean_field(t, "place"),
-                                      "reason": "an area of DEM's notice with no code the reader can take"})
-                continue
-            place = am.group("place").strip()
-            for c in codes:
-                code, name = c.group("code").upper(), (c.group("name") or "").strip() or None
-                if code in seen:
-                    out["unread"].append({"row": None, "location": P.clean_field(t, "place"),
-                                          "reason": "an area named twice in DEM's notice"})
-                    continue
-                seen.add(code)
-                out["areas"].append({
-                    "code": code, "table_code": notice_code(code), "place": P.clean_field(place, "place"),
-                    "name": P.clean_field(name, "place") if name else None,
-                    "location": P.clean_field(f"{place} area {code}" + (f" ({name})" if name else ""), "place"),
-                    "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(para, "place"),
-                    "close_text": f"{dm.group('close')} on {dm.group('cday')}", "close_day": cday.isoformat(),
-                    "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat()})
+    taken = []
+    for m in NOTICE_PARA.finditer(body):
+        areas, why = notice_part(m.group("para"), m.group("items"))
+        if why:
+            not_taken(why, part_words(m.group("para"), m.group("items")))
+        else:
+            taken.append((m, areas))
+    # every other word of the notice is a part the reader does not take: listed unread with DEM's words, as a list or a
+    # paragraph in another form would drop its areas, and their closures would end on a read that missed them
+    rest = NOTICE_PARA.sub(" ", body)
+    for m in NOTICE_PART.finditer(rest):
+        not_taken("a list of DEM's notice the reader cannot take", part_words(m.group("para"), m.group("items")))
+    rest = RAIN.sub(" ", UPDATED.sub(" ", NOTICE_PART.sub(" ", rest)))   # the Updated and rain lines are read as such
+    for x in re.findall(r"<p\b[^>]*>(.*?)</p>", rest, re.S | re.I):
+        if notice_words(x):
+            not_taken("a paragraph of DEM's notice the reader cannot take", notice_words(x))
+    left = notice_words(re.sub(r"<p\b[^>]*>.*?</p>", " ", rest, flags=re.S | re.I))
+    if left:
+        not_taken("words of DEM's notice in a form the reader cannot take", left)
+    # an area named in two parts taken, or in DEM's words of anything not taken, leaves every part taken that names it
+    # untaken, so no record takes a day from a notice that names the area twice (until nothing more changes)
+    named = [area_key_of(a["code"]) for _, areas in taken for a in areas]
+    blocked = {k for k in named if named.count(k) > 1}
+    for u in unread:
+        blocked |= mentioned_keys(u.get("text"))
+    while True:
+        moved = [(m, areas) for m, areas in taken if blocked & {area_key_of(a["code"]) for a in areas}]
+        if not moved:
+            break
+        for m, areas in moved:
+            taken.remove((m, areas))
+            not_taken("an area named twice in DEM's notice", part_words(m.group("para"), m.group("items")))
+            blocked |= {area_key_of(a["code"]) for a in areas}
+    for _, areas in taken:
+        out["areas"].extend(areas)
+    if not out["areas"] and not unread:
+        not_taken("a list of DEM's notice the reader cannot take", out["heading"])
     return out
 
 
@@ -684,7 +775,47 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
 
 
 def unread_key(u: dict) -> str:
-    return u.get("area_key") or (P.slug(u["location"]) if u.get("location") else f"row {u.get('row')}")
+    """The ledger key of an unread entry: the area's key or its name, else a digest of DEM's words of the notice part
+    (two parts that differ anywhere are two gaps; an unchanged part keeps its history)."""
+    if u.get("area_key"):
+        return u["area_key"]
+    if u.get("location"):
+        return P.slug(u["location"])
+    if u.get("text"):
+        return "notice " + hashlib.sha256(u["text"].encode("utf-8")).hexdigest()[:16]
+    return f"row {u.get('row')}"
+
+
+def quoted(t: str, n: int) -> str:
+    """DEM's words in quotation marks, cut at n characters with the cut shown (" ...")."""
+    return f'"{t}"' if len(t) <= n else f'"{t[:n].rstrip()} ..."'
+
+
+def words_label(u: dict) -> str | None:
+    """The public label of an unread entry: the area as DEM names it, else DEM's words of the notice part, quoted and
+    cut at WORDS_LABEL_MAX characters (the label says so; the whole text is in meta.unread)."""
+    if u.get("location"):
+        return u["location"]
+    t = u.get("text")
+    if not t:
+        return None
+    return quoted(t, WORDS_LABEL_MAX) + (f" (first {WORDS_LABEL_MAX} characters)" if len(t) > WORDS_LABEL_MAX else "")
+
+
+def notice_note(unread: list[dict]) -> str | None:
+    """The barrier's note for the notice parts not taken, shown in the source tally: DEM's words of each part, quoted,
+    cut evenly to fit NOTE_MAX characters."""
+    words = list(dict.fromkeys(u["text"] for u in unread if u.get("part") == "notice" and u.get("text")))
+    if not words:
+        return None
+    head = "DEM's words: "
+    for k in range(len(words), 0, -1):          # as many parts as fit with at least 20 characters each
+        left = len(words) - k
+        more = f" | {left} more part{'s' if left > 1 else ''}" if left else ""
+        room = (NOTE_MAX - len(head) - len(more) - 3 * (k - 1)) // k - 6
+        if room >= 20 or k == 1:
+            return head + " | ".join(quoted(t, room) for t in words[:k]) + more
+    return None
 
 
 def unread_cause(reason: str) -> str:
@@ -697,7 +828,10 @@ def unread_cause(reason: str) -> str:
 
 def unread_gap(u: dict) -> dict:
     cause = unread_cause(u.get("reason"))
-    return {"key": unread_key(u), "url": URL, "cause": cause, "unit": "row", "label": u.get("location") or None,
+    if u.get("part") == "notice":
+        return {"key": unread_key(u), "url": URL, "cause": cause, "unit": "row", "label": words_label(u),
+                "barrier": NOTICE_BARRIER, "reason": NOTICE_GAP_REASON}
+    return {"key": unread_key(u), "url": URL, "cause": cause, "unit": "row", "label": words_label(u),
             "barrier": "status in a wording we do not read yet" if cause == "unknown-status" else "row we could not read",
             "reason": ("DEM's table gives this area's status in a wording we do not read yet, so it makes no record and "
                        "no earlier closure ends on this read." if cause == "unknown-status" else
@@ -727,9 +861,11 @@ def main(argv=None) -> int:
     verdict = G.reconcile(prev_meta, [unread_gap(u) for u in meta["unread"]], fetched,
                           legacy={unread_key(u): unread_cause(u.get("reason")) for u in prev_meta.get("unread") or []
                                   if isinstance(u, dict)}, legacy_seen=prev_doc.get("fetched_at"))
-    meta.update(G.meta_fields(verdict))
+    note = notice_note(meta["unread"])
+    meta.update(G.meta_fields(verdict, notes={NOTICE_BARRIER: note} if note else None))
     if meta["unread"]:
-        why = "; ".join(f"row {u['row']}: {u['reason']}" for u in meta["unread"])
+        why = "; ".join(f"DEM's notice: {u['reason']}" if u.get("part") == "notice"
+                        else f"row {u['row']}: {u['reason']}" for u in meta["unread"])
         path = write_events(SOURCE_ID, recs, ok=False, partial=True, error=f"unread rows: {why}", meta=meta)
         print(f"{SOURCE_ID}: PARTIAL {len(meta['unread'])} row(s) unread ({verdict.summary()}) -> {path}",
               file=sys.stderr)

@@ -737,6 +737,250 @@ def test_a_notice_not_read_whole_ends_nothing(bad, reason):
     assert {r["event_id"] for r in first} <= active             # every closure held, the notice's seven included
 
 
+# Each part of DEM's notice on its own (2026-12-28: a run read the table, Updated 12/28/2026, and listed the notice
+# unread as "a list of DEM's notice the reader cannot take", keeping none of DEM's words). Edited copies of the page of
+# 2026-12-26: DEM's own words moved, cut or put in another form; no word is invented. A part is a closing paragraph
+# and its list; P1 is the 1/4/2027 paragraph with its list, P2 the 1/1/2027 paragraph with GA3 and GA9 alone, and
+# P3 the same paragraph with the salt ponds, so the notice can hold three parts.
+DEC_P1 = re.search(r"<p>The following areas will CLOSE[^<]*1/4/2027:</p>\s*<ul>.*?</ul>\n", DEC, re.S).group(0)
+DEC_P2P3 = re.search(r"<p>The following areas will CLOSE[^<]*1/1/2027:</p>\s*<ul>.*?</ul>\n", DEC, re.S).group(0)
+DEC_P2_HEAD = re.match(r"<p>.*?</p>\n", DEC_P2P3).group(0)
+DEC_SALT = re.search(r"<li>Salt Pond areas.*?</li>\n", DEC_P2P3).group(0)
+DEC_P2 = DEC_P2P3.replace(DEC_SALT, "")
+DEC_P3 = DEC_P2_HEAD + "<ul>\n" + DEC_SALT + "</ul>\n"
+DEC_RAIN = re.search(r'<p class="text-align-center">Closure rain totals:.*?</p>\n', DEC).group(0)
+SALT = {("10PJ",), ("10PP",), ("11NG",), ("11Q",), ("11W",)}
+
+
+def other_form(part):
+    """A part in a form the reader does not take: DEM's paragraph without "will"."""
+    return part.replace("will CLOSE", "CLOSE", 1)
+
+
+def with_notice(*parts):
+    """The page of 2026-12-26 with its notice's parts in the order given."""
+    return edit(DEC, DEC_P1 + DEC_P2P3, "".join(parts))
+
+
+def words_of(part):
+    return D.part_words(re.match(r"<p>(.*?)</p>", part).group(1), re.search(r"<ul>(.*?)</ul>", part, re.S).group(1))
+
+
+def test_the_december_25_notice_is_read_record_for_record_as_before():
+    gold = json.loads((FIX / "ri_dem_shellfish_2026-12-26_records.json").read_text())
+    first, m1 = D.build(DEC, DEC_READ, [])
+    again, m2 = D.build(DEC, DEC_LATER, first)
+    assert json.loads(json.dumps({"first": {"records": first, "meta": m1}, "again": {"records": again, "meta": m2}},
+                                 ensure_ascii=False)) == gold
+    # the three parts the tests below move are the same notice
+    assert with_notice(DEC_P1, DEC_P2, DEC_P3) != DEC
+    assert D.parse(with_notice(DEC_P1, DEC_P2, DEC_P3), DEC_READ)["notice"]["areas"] == \
+        D.parse(DEC, DEC_READ)["notice"]["areas"]
+
+
+@pytest.mark.parametrize("order", ["before", "between", "after"])
+def test_a_part_in_another_form_before_between_or_after_the_parts_read(order):
+    unknown = other_form(DEC_P2)
+    parts = {"before": (unknown, DEC_P1, DEC_P3), "between": (DEC_P1, unknown, DEC_P3),
+             "after": (DEC_P1, DEC_P3, unknown)}[order]
+    page = with_notice(*parts)
+    parsed = D.parse(page, DEC_READ)
+    assert sorted(a["code"] for a in parsed["notice"]["areas"]) == sorted(
+        ["16E", "1A", "1B", "GA10PJ", "GA10PP", "GA11NG", "GA11Q", "GA11W"])
+    assert parsed["unread"] == [{"row": None, "part": "notice", "text": words_of(unknown),
+                                 "reason": "a list of DEM's notice the reader cannot take"}]
+    assert words_of(unknown) == ("The following areas CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at "
+                                 "sunrise on 1/1/2027: Narragansett Bay areas GA3 and GA9")
+    # the parts read make their records; nothing ends, and the areas only the unknown part names are held as they were
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(edit(page, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert meta["lifted_this_read"] == 0 and meta["opened"] == 0
+    held = {k for k, r in notice_of(recs).items() if r["raw"].get("_held_unread")}
+    assert held == {("3",), ("9",)}
+    assert {r["event_id"] for r in first} == {r["event_id"] for r in recs if r["status"] == "advisory_active"}
+    # no record takes a day from the unknown part
+    assert {r["raw"]["scheduled_reopen"]["at"] for k, r in notice_of(recs).items() if k in {("3",), ("9",)}} == \
+        {"2027-01-01"}
+
+
+def test_a_closure_in_a_part_read_is_shown_while_another_part_is_not():
+    without_1b = edit(DEC, "<li>Upper Bay area 1B</li>\n", "")
+    first, _ = D.build(without_1b, DEC_READ, [])
+    page = with_notice(DEC_P1, other_form(DEC_P2), DEC_P3)
+    recs, meta = D.build(edit(page, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert meta["opened"] == 1 and set(notice_of(recs)) == set(notice_of(first)) | {("1B",)}
+    assert notice_of(recs)[("1B",)]["status"] == "advisory_active" and meta["lifted_this_read"] == 0
+
+
+def test_two_parts_in_another_form_are_two_entries_with_their_own_words():
+    page = with_notice(other_form(DEC_P1), other_form(DEC_P2P3))
+    parsed = D.parse(page, DEC_READ)
+    assert parsed["notice"]["areas"] == []
+    assert [u["text"] for u in parsed["unread"]] == [words_of(other_form(DEC_P1)), words_of(other_form(DEC_P2P3))]
+    keys = {D.unread_key(u) for u in parsed["unread"]}
+    assert len(keys) == 2 and all(k.startswith("notice ") for k in keys)
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(page, DEC_LATER, first)
+    assert meta["lifted_this_read"] == 0 and meta["held_unread"] == 8 and meta["advisory_active"] == 14
+
+
+@pytest.mark.parametrize("page, reason, words", [
+    # a closing paragraph whose list is cut: the paragraph alone
+    (with_notice(DEC_P1, DEC_P2_HEAD), "a paragraph of DEM's notice the reader cannot take",
+     "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:"),
+    # a list without its paragraph
+    (with_notice(DEC_P1, DEC_P2P3.replace(DEC_P2_HEAD, "")), "a list of DEM's notice the reader cannot take",
+     "Narragansett Bay areas GA3 and GA9 | Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG "
+     "(Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)"),
+    # the list numbered
+    (with_notice(DEC_P1, DEC_P2P3.replace("<ul>", "<ol>").replace("</ul>", "</ol>")),
+     "a list of DEM's notice the reader cannot take", words_of(DEC_P2P3)),
+    # one item the reader cannot take: the whole part, its other items included
+    (with_notice(DEC_P1, DEC_P2P3.replace("Narragansett Bay areas GA3 and GA9", "Narragansett Bay")),
+     "an area of DEM's notice with no code the reader can take", words_of(DEC_P2P3).replace(
+         "Narragansett Bay areas GA3 and GA9", "Narragansett Bay")),
+    # an item in a paragraph inside the list
+    (with_notice(DEC_P1, DEC_P2P3.replace("<li>Narragansett Bay areas GA3 and GA9</li>",
+                                          "<p>Narragansett Bay areas GA3 and GA9</p>")),
+     "a list of DEM's notice the reader cannot take", words_of(DEC_P2P3)),
+    # an item without its closing tag: every word kept
+    (with_notice(DEC_P1, DEC_P2P3.replace("GA3 and GA9</li>", "GA3 and GA9")),
+     "a list of DEM's notice the reader cannot take", words_of(DEC_P2P3)),
+    # the paragraph in a <div>: the list without its paragraph, and the paragraph's words
+    (with_notice(DEC_P1, DEC_P2P3.replace("<p>", "<div>", 1).replace("</p>", "</div>", 1)),
+     "words of DEM's notice in a form the reader cannot take",
+     "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:"),
+    # an area named in two parts: both parts
+    (with_notice(DEC_P1, DEC_P2P3.replace("<li>Narragansett", "<li>Upper Bay area 1B</li>\n<li>Narragansett")),
+     "an area named twice in DEM's notice", words_of(DEC_P1)),
+])
+def test_a_part_not_whole_is_unread_with_all_its_words_and_ends_nothing(page, reason, words):
+    parsed = D.parse(page, DEC_READ)
+    texts = [(u["reason"], u["text"]) for u in parsed["unread"]]
+    assert (reason, words) in texts, texts
+    assert all(u["part"] == "notice" for u in parsed["unread"])
+    assert not {"GA3", "GA9"} & {a["code"] for a in parsed["notice"]["areas"]}
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(edit(page, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert meta["lifted_this_read"] == 0 and meta["advisory_active"] == 14
+
+
+@pytest.mark.parametrize("part", [
+    # an item in a block of its own, and the part's reopening moved to Jan. 2
+    DEC_P2P3.replace("<li>Narragansett Bay areas GA3 and GA9</li>",
+                     "<li><section>Narragansett Bay areas GA3 and GA9</section></li>").replace("1/1/2027", "1/2/2027"),
+    # an empty paragraph inside the list
+    DEC_P2P3.replace("<ul>", "<ul>\n<p></p>").replace("1/1/2027", "1/2/2027"),
+])
+def test_a_part_with_block_markup_in_its_list_is_not_taken_and_changes_no_day(part):
+    page = with_notice(DEC_P1, part)
+    parsed = D.parse(page, DEC_READ)
+    assert [u["reason"] for u in parsed["unread"]] == ["a list of DEM's notice the reader cannot take"]
+    assert not {"GA3", "GA9"} & {a["code"] for a in parsed["notice"]["areas"]}
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(edit(page, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert meta["lifted_this_read"] == 0 and meta["advisory_active"] == 14
+    assert {notice_of(recs)[k]["raw"]["scheduled_reopen"]["at"] for k in (("3",), ("9",))} == {"2027-01-01"}
+
+
+@pytest.mark.parametrize("p1, p2, reason", [
+    # the first part's reopening moved to Jan. 5; the second names 1B too, beside an item the reader cannot take
+    (DEC_P1.replace("1/4/2027", "1/5/2027"),
+     DEC_P2P3.replace("<li>Narragansett", "<li>Upper Bay area 1B</li>\n<li>Narragansett Bay</li>\n<li>Narragansett"),
+     "an area of DEM's notice with no code the reader can take"),
+    # the second part names 1B as GA1B, the same area
+    (DEC_P1.replace("1/4/2027", "1/5/2027"),
+     DEC_P2P3.replace("<li>Narragansett", "<li>Upper Bay area GA1B</li>\n<li>Narragansett"),
+     "an area named twice in DEM's notice"),
+])
+def test_an_area_named_in_two_parts_leaves_both_untaken_and_keeps_its_day(p1, p2, reason):
+    page = with_notice(p1, p2)
+    parsed = D.parse(page, DEC_READ)
+    assert sorted(u["reason"] for u in parsed["unread"]) == sorted([reason, "an area named twice in DEM's notice"])
+    assert parsed["notice"]["areas"] == []
+    first, _ = D.build(DEC, DEC_READ, [])
+    recs, meta = D.build(edit(page, "Updated 12/25/2026", "Updated 12/26/2026"), DEC_LATER, first)
+    assert meta["lifted_this_read"] == 0 and meta["advisory_active"] == 14
+    assert notice_of(recs)[("1B",)]["raw"]["scheduled_reopen"]["at"] == "2027-01-04"
+
+
+def test_with_no_notice_heading_or_two_every_word_of_the_notice_is_kept():
+    heading = re.search(r'<h3 class="text-align-center"><strong>EXCESS RAIN.*?</h3>\n', DEC).group(0)
+    none = edit(edit(DEC, heading, ""), DEC_P1, DEC_P1.replace("<p>", "<div>", 1).replace("</p>", "</div>", 1))
+    (u,) = D.parse(none, DEC_READ)["unread"]
+    assert u["reason"] == "DEM's closing words with no notice heading"
+    assert "Upper Bay area 1B" in u["text"] and "Winnapaug Pond" in u["text"]
+    assert "Updated" not in u["text"] and "rain totals" not in u["text"]
+    twice = edit(DEC, DEC_P2P3, heading + DEC_P2P3)
+    (u,) = D.parse(twice, DEC_READ)["unread"]
+    assert u["reason"] == "DEM's notice heading is on the page twice"
+    assert "Upper Bay area 1B" in u["text"] and "Winnapaug Pond" in u["text"]
+
+
+def test_the_barriers_note_fits_however_many_parts_are_unread():
+    texts = [words_of(other_form(DEC_P2P3)).replace("1/1/2027", f"1/{n}/2027") for n in range(1, 10)]
+    for k in range(1, 10):
+        note = D.notice_note([{"part": "notice", "text": t} for t in texts[:k]])
+        assert len(note) <= D.NOTE_MAX and note.startswith("DEM's words: \"The following areas"), (k, note)
+    assert note.endswith(" | 2 more parts") and note.count('"') // 2 < 9
+
+
+def test_an_empty_paragraph_between_a_notice_paragraph_and_its_list_is_read():
+    spaced = edit(DEC, DEC_P2_HEAD + "<ul>", DEC_P2_HEAD + '<p>&nbsp;</p>\n<ul>')
+    parsed = D.parse(spaced, DEC_READ)
+    assert parsed["unread"] == [] and parsed["notice"] == D.parse(DEC, DEC_READ)["notice"]
+
+
+def test_the_rain_totals_and_updated_lines_after_the_notice_are_read_as_such():
+    moved = edit(edit(edit(DEC, DEC_RAIN, ""), DEC_UPDATED, ""), DEC_P2P3, DEC_P2P3 + DEC_UPDATED + DEC_RAIN)
+    parsed = D.parse(moved, DEC_READ)
+    assert parsed["unread"] == [] and parsed["updated"] == "2026-12-25"
+    assert parsed["rain_totals_text"].startswith("Closure rain totals: TF Green Airport")
+
+
+def test_a_run_with_a_part_unread_quotes_dems_words_in_the_barrier_and_keeps_them_out_of_the_log(run_dem, capsys):
+    page = with_notice(other_form(DEC_P1), other_form(DEC_P2P3))
+    code, doc = run_dem(page, DEC_READ)
+    assert code == 1 and doc["ok"] is False
+    w1, w2 = words_of(other_form(DEC_P1)), words_of(other_form(DEC_P2P3))
+    assert [u["text"] for u in doc["meta"]["unread"]] == [w1, w2]
+    (b,) = doc["meta"]["barriers"]
+    assert b["barrier"] == "part of DEM's notice in a form we do not read yet" and len(b["barrier"]) <= 60
+    assert [i["label"] for i in b["items"]] == [
+        f'"{w1}"', '"' + w2[:D.WORDS_LABEL_MAX].rstrip() + f' ..." (first {D.WORDS_LABEL_MAX} characters)']
+    assert len(w1) <= D.WORDS_LABEL_MAX < len(w2)
+    assert {i["reason"] for i in b["items"]} == {"No earlier closure ends on this read."}
+    assert doc["error"] == ("unread rows: DEM's notice: a list of DEM's notice the reader cannot take; "
+                            "DEM's notice: a list of DEM's notice the reader cannot take")
+    assert b["note"].startswith("DEM's words: \"The following areas CLOSE at SUNRISE on 12/25/2026") \
+        and len(b["note"]) <= D.NOTE_MAX and b["note"].count(' ..."') == 2 and ' | "' in b["note"]
+    # our words say what the barrier is; no sentence of ours says an area is open, closed or safe
+    ours = " ".join([b["barrier"], *{i["reason"] for i in b["items"]}, b["note"].split(":", 1)[0]])
+    assert not re.search(r"\b(open|opened|closed|safe|clean)\b", ours, re.I)
+    # the run's log keeps counts only
+    err = capsys.readouterr().err
+    assert "PARTIAL 2 row(s) unread" in err and "CLOSE at" not in err and "Narragansett" not in err
+    assert json.loads(run_dem.saved[-1][1])["unread"][1]["text"] == w2
+    # the same parts on the next run stand as the same two gaps
+    code, doc = run_dem(page, DEC_LATER)
+    assert sorted(g["runs"] for g in doc["meta"]["gap_ledger"].values()) == [2, 2]
+
+
+def test_the_source_tally_shows_the_barrier_with_dems_words(run_dem, tmp_path):
+    from test_source_tally import NOW, T, make_project, sections
+    code, doc = run_dem(with_notice(DEC_P1, other_form(DEC_P2P3)), DEC_READ)
+    root = tmp_path / "proj"
+    obl = make_project(root)
+    sources = json.loads((root / "out/sources.json").read_text())
+    sources["feeds"][0]["meta"] = {"barriers": doc["meta"]["barriers"]}
+    (root / "out/sources.json").write_text(json.dumps(sources))
+    assert T.main(["--root", str(root), "--now", NOW, "--obl-dir", str(obl)]) == 0
+    (line,) = [x for x in sections((root / "docs/source-tally.md").read_text())["MA"].splitlines()
+               if "DEM's notice" in x]
+    assert line == ("- Feed A name: part of DEM's notice in a form we do not read yet (since 2026-12-26): DEM's words: "
+                    + D.quoted(words_of(other_form(DEC_P2P3)), D.NOTE_MAX - len("DEM's words: ") - 6))
+
+
 def test_a_table_row_that_later_lists_a_notice_area_carries_its_record():
     first, _ = D.build(DEC, DEC_READ, [])
     row = ('<tr>\n<td>Upper Bay Conditional Area (Area 1B)</td>\n<td>CLOSED</td>\n<td>SUNRISE 1/4</td>\n</tr>\n</tbody>')
