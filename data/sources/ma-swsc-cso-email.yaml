@@ -1,6 +1,6 @@
 raw_fields: {reporter_contact: [], customer_identifier: [], description: []}
 id: "ma-swsc-cso-email"
-name: "Springfield Water and Sewer Commission public advisories by e-mail (list CSO Notification - Public)"
+name: "Springfield Water and Sewer Commission public advisories by email"
 url: "https://springfieldalerts.com/Suez/"
 homepage: "https://springfieldalerts.com/Suez/"
 kind: "email"
@@ -9,8 +9,11 @@ level: "utility"
 #   (data/mail-lists.json "springfield"), read from the project's mail intake (address springfield@dirtywaterwatch.org).
 # Built 2026-11-17. The advisory 314 CMR 16.04 requires within two hours of discovery: outfall, start, estimated volume,
 #   waters, towns, cessation. Signed up 2026-11-02 and again 2026-11-17; no message had arrived by 2026-11-17 although the
-#   portal shows Springfield notices from 2026-11-06, so the list is checked against ma-massdep (meta.quiet). The parser
-#   is written from the rule and the portal's records and fails loudly until checked against a real notice.
+#   portal shows Springfield notices from 2026-11-06, so the list is checked against ma-massdep (meta.quiet).
+# 2026-12-28: notices arrive since 2026-12-24, through Aquasight's alert service (aquasight.io, by Amazon SES), the
+#   vendor of the Commission's CSO map, at springfield@ and its alias springfieldalerts@. Parser checked against them
+#   (VERSION 2). Trust and use in data/mail-lists.json: both marks in every message, add-only (each notice adds its
+#   publication time to the map's or MassDEP's record of the same outfall and start; none stands alone).
 cadence: "per event"
 license: "none stated"
 attribution: "Springfield Water and Sewer Commission"
@@ -19,7 +22,7 @@ role: "events"
 event_types: ["cso", "sso", "blended"]
 states: ["MA"]
 access: ["email"]
-access_detail: "Constant Contact list 'CSO Notification - Public', sign-up form on springfieldalerts.com (a script check before the page)."
+access_detail: "Email notices sent through Aquasight's alert service, which also runs the Commission's CSO map, delivered since Dec. 24, 2026. Each notice is matched to the map's or MassDEP's record of the same outfall and start."
 machine_readable: false
 legal_basis: "M.G.L. c. 21 s. 43A; 314 CMR 16.04"
-checked: "2026-11-17"
+checked: "2026-12-28"

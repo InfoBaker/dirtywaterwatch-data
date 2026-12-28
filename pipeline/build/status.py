@@ -867,6 +867,9 @@ def canonical_dischargers(events: list[dict], aliases: dict[str, str]) -> list[d
 
 
 OUTAGE_HELD: set = set()     # (source id, event id) held through a source outage by the last build (outage_hold)
+# the e-mail notices the last load_events read from an add-only list (adds_only_notice): never events, only the
+# publication time each adds to the record it joined (linked_notices)
+ADDED_NOTICES: list[dict] = []
 NOT_LIVE: list[str] = []      # (source id, state) of the records left out by the last load_events with `live` given
 _US_CODES = frozenset("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM "
                       "NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU AS MP".split())
@@ -908,6 +911,7 @@ def load_events(events_dir: Path = EVENTS_DIR, include_fixtures: bool = False, i
     dropped_notices: set = set()
     WITHHELD.clear()
     NOT_LIVE.clear()
+    ADDED_NOTICES.clear()
     live_up = {str(x).upper() for x in live} if live is not None else None
     for p in sorted(events_dir.glob("*.json")):
         try:
@@ -944,6 +948,14 @@ def load_events(events_dir: Path = EVENTS_DIR, include_fixtures: bool = False, i
                 files[sid]["no_discharge_notices"] = files[sid].get("no_discharge_notices", 0) + 1
                 files[sid]["records"] -= 1
                 dropped_notices.add(r["event_id"])
+                continue
+            if adds_only_notice(r):
+                # an add-only list's notice (ingest/operator_mail.link_exact): never an event, a window, a place, a rain
+                # start or a count; only its publication time, carried to the record it joined (linked_notices)
+                files[sid]["records"] -= 1
+                files[sid]["added_notices"] = files[sid].get("added_notices", 0) + 1
+                if isinstance(r.get("duplicate_of"), str):
+                    ADDED_NOTICES.append(added_notice(r))
                 continue
             r = dict(r)
             r["_fixture"] = fixture
@@ -2111,10 +2123,27 @@ def retained_water_contributions(events: list[dict], duplicates: dict) -> set[st
             and (ev.get("raw") or {}).get("_miami_water_contribution") == target}
 
 
-def linked_notices(events: list[dict], duplicates: dict) -> dict:
+def adds_only_notice(ev: dict) -> bool:
+    """An e-mail notice of a list that only adds to another source's record (data/mail-lists.json platform.adds_to;
+    raw._adds_only, set by ingest/operator_mail.link_exact): never a public record of its own."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    return raw.get("_channel") == "email" and raw.get("_adds_only") is True
+
+
+def added_notice(ev: dict) -> dict:
+    """What an add-only notice gives the record it joined: its publication time and its citation (record and source),
+    and which notice it was, start or end; never its start, end, volume or status."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    return {"event_id": ev.get("event_id"), "source_id": ev.get("source_id"), "published_at": ev.get("published_at"),
+            "notice": "end" if raw.get("_notice_state") == "ceased" else "start", "duplicate_of": ev.get("duplicate_of")}
+
+
+def linked_notices(events: list[dict], duplicates: dict, added: list[dict] | None = None) -> dict:
     """{kept event_id: [the e-mail notices linked to it as duplicates, oldest first]}: each with its own source, times
     and estimated volume, so a page can show the operator's figure next to the record it repeats, cited to the
-    notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried."""
+    notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried. added: the add-only
+    notices load_events kept out of the events (ADDED_NOTICES), each joined to the record shown for its duplicate_of,
+    with its publication time only, once per source and kind of notice (the earliest of twins and re-sends)."""
     by_id = {e.get("event_id"): e for e in events}
     out = defaultdict(list)
     for eid, keep in duplicates.items():
@@ -2122,10 +2151,33 @@ def linked_notices(events: list[dict], duplicates: dict) -> dict:
         raw = ev.get("raw") if ev and isinstance(ev.get("raw"), dict) else {}
         if not ev or raw.get("_channel") != "email" or keep not in by_id:
             continue
+        if adds_only_notice(ev):
+            out[keep].append({k: v for k, v in added_notice(ev).items() if k != "duplicate_of"})
+            continue
         item = {k: ev.get(k) for k in LINKED_NOTICE_FIELDS}
         item["volume_method"] = raw.get("volume_method")
         out[keep].append(item)
-    return {k: sorted(v, key=lambda x: (x.get("published_at") or "", x["event_id"])) for k, v in out.items()}
+    for n in added or []:
+        keep, seen = n.get("duplicate_of"), set()
+        while keep in duplicates and keep not in seen and len(seen) < 50:     # to the record shown
+            seen.add(keep)
+            keep = duplicates[keep]
+        if keep in by_id:
+            out[keep].append({k: v for k, v in n.items() if k != "duplicate_of"})
+    res = {}
+    for k, v in out.items():
+        v = sorted(v, key=lambda x: (x.get("published_at") or "", x["event_id"]))
+        # an add-only notice sent twice (to two of the project's addresses) or sent again counts once, at its first
+        # publication: one start notice and one end notice per record at most
+        seen, kept = set(), []
+        for x in v:
+            if "notice" in x:
+                if (x["source_id"], x["notice"]) in seen:
+                    continue
+                seen.add((x["source_id"], x["notice"]))
+            kept.append(x)
+        res[k] = kept
+    return res
 
 
 def own_place_only(ev: dict) -> bool:
@@ -6759,6 +6811,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
     registry = load_registry() if registry is None else registry
     files, events, problems = load_events(events_dir, include_fixtures, include_restricted,
                                           live=rules_live_states(rules if rules is not None else load_rules()) if live_only else None)
+    added = list(ADDED_NOTICES)
     policy = ACTIVE.get()
     if ties is None:
         from build import reaches as reaches_mod
@@ -6894,7 +6947,7 @@ def build(include_fixtures: bool = False, now: datetime | None = None, events_di
             duplicates[ev["event_id"]] = ev["duplicate_of"]
     duplicates = shown_over_links(events, duplicates)
     water_contributions = retained_water_contributions(events, duplicates)
-    linked = linked_notices(events, duplicates)
+    linked = linked_notices(events, duplicates, added)
     beach_reason = annotate_beach_reasons(events, by_id, duplicates, rules)
     for sid, n in (beach_reason.get("unlisted_sources") or {}).items():
         problems.append(f"beach_reason: {sid} has no entry in data/rules.json; its {n} beach closures and advisories "

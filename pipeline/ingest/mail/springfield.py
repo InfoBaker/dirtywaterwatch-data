@@ -1,17 +1,24 @@
-"""Springfield Water and Sewer Commission's public advisories by e-mail (Constant Contact list "CSO Notification -
-Public"), the advisory 314 CMR 16.04 requires (not a feed).
+"""Springfield Water and Sewer Commission's public advisories by e-mail, the advisory 314 CMR 16.04 requires (not a
+feed).
 
-No message from this list has reached the project yet (signed up 2026-11-02 and again 2026-11-17), so this parser is
-built from what 16.04(10) says a notice must carry and from the portal's record of the same notices: the permittee,
-the outfall (SPR012 in the portal), the start and, when it has stopped, the approximate cessation time, the estimated
-volume, the affected waters and towns, the untreated-sewage statement and the required advice. The subject is
-bilingual ("CSO Public Advisory - Notice Aviso de aviso público de CSO"); only the English part is read.
+What arrives (since Dec. 24, 2026): one message per outfall and notice, sent through Aquasight's alert service (the
+vendor that runs the Commission's CSO map) from aquasight.io by Amazon SES, to two of the project's addresses (the list
+springfield and its alias springfieldalerts, a few seconds apart). The text gives the permittee and permit, the outfall
+("Location: CSO012", the map's and the portal's SPR012), the start ("Time of discharge"), on an end notice the end ("End
+of discharge"), the estimated volume with the Commission's sentence on how it is computed (its three-year average per
+event), the affected waters and towns, a status sentence (ongoing, or stopped) and the required advice; then the same
+in Spanish, which is not read. A start notice may be sent again hours later unchanged.
 
-It reads labelled lines ("Outfall: SPR012", "Start: 11/06/2026 11:10 AM", "Estimated Volume: 1,234,000 gallons") in a
-block per outfall, with the value on the label's line or the next. Strict on purpose: a notice whose outfall, start
-or status it cannot read, or that names several outfalls in a layout it does not know, is a failure with its reason,
-kept and counted for a person to see, never a guess. When the first real notice arrives, check the parse against it
-and raise VERSION.
+The list's trust and use are in data/mail-lists.json (platform aquasight.io, both of its marks in every message,
+adds_to): each notice only adds its publication time to the map's or MassDEP's portal's record of the same outfall and
+start (ingest/operator_mail.link_exact). The record's own volume keeps its basis in the map reader's words
+(VOLUME_METHOD).
+
+It reads labelled lines (also the forms of the rule: "Outfall: SPR012", "Start: 11/06/2026 11:10 AM", "Estimated
+Volume: 1,234,000 gallons") in a block per outfall, with the value on the label's line or the next. Strict on purpose:
+a notice whose outfall, start or status it cannot read, or that names several outfalls in a layout it does not know, is
+a failure with its reason, kept and counted for a person to see, never a guess. VERSION 2 (2026-12-28): the end
+notice's own label, the volume's basis.
 """
 from __future__ import annotations
 
@@ -23,8 +30,13 @@ from .ma_common import ma_record
 from .message import Mail, Result, outfall_number
 
 NAME = "springfield"
-VERSION = 1
+VERSION = 2
 TZ = ZoneInfo("America/New_York")
+# the Commission's figure is its three-year average per event, in the words of the map reader
+# (ingest/ma_springfield_aquasight.VOLUME_METHOD; tests/test_springfield_aquasight_notices.py keeps the two the same)
+VOLUME_METHOD = ("Springfield Water and Sewer Commission's estimate for its notice: the outfall's three-year average "
+                 "discharge per event, which its map shows for every event at the outfall; not a measurement of this "
+                 "event")
 
 L_OUTFALL = (r"(?:CSO\s+)?(?:Outfall|Discharge Location|Location of (?:the )?Discharge|Location|CSO)"
              r"(?:\s+(?:ID|Number|No\.?|#|Location))?")
@@ -32,7 +44,7 @@ L_START = (r"(?:Date (?:and|&) Time (?:of )?(?:the )?(?:Discharge|Overflow)(?: (
            r"(?:Discharge|Overflow|Event) (?:Start|Began|Started)(?: Date(?: (?:and|&) Time)?| Time)?|"
            r"Start(?:ed)?(?: Date(?: (?:and|&) Time)?| Time)?|Time of (?:the )?(?:Discharge|Overflow)(?: Start)?|"
            r"Date/Time (?:Discharge|Overflow) (?:Began|Started))")
-L_END = (r"(?:(?:Approximate )?(?:Date (?:and|&) )?Time (?:of )?(?:Cessation|(?:the )?(?:Discharge|Overflow) "
+L_END = (r"(?:End of (?:the )?(?:Discharge|Overflow)|(?:Approximate )?(?:Date (?:and|&) )?Time (?:of )?(?:Cessation|(?:the )?(?:Discharge|Overflow) "
          r"(?:Ceased|Ended|Stopped))|(?:Discharge|Overflow|Event) (?:End|Ended|Ceased|Stopped)(?: Date(?: (?:and|&) "
          r"Time)?| Time)?|Ceased(?: at)?|End(?:ed)?(?: Date(?: (?:and|&) Time)?| Time)?|Cessation(?: Time)?)")
 L_VOLUME = (r"(?:Estimated (?:Discharge |Overflow )?Volume(?: of (?:the )?(?:Discharge|Overflow))?(?: \(gallons\))?|"
@@ -186,6 +198,8 @@ def parse(mail: Mail, spec: dict, ctx: dict) -> Result:
             "sso" if re.search(r"(?i)\bSSO\b|sanitary sewer overflow", mail.subject + " " + both) else "cso")
         vol = labelled(b, L_VOLUME, True) or labelled(head, L_VOLUME, True)
         extra = {"_subject_kind": etype}
+        if vol:
+            extra["volume_method"] = VOLUME_METHOD
         towns = labelled(b, L_TOWNS) or labelled(head, L_TOWNS)
         if towns:
             extra["affected_communities"] = towns
