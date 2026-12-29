@@ -546,6 +546,105 @@ def test_safe_location_forms():
     assert S.streets("41ST ST and AMES ST NE") == {"41ST STREET NE", "AMES STREET NE"}
 
 
+# a comma the file escapes with a backslash, in Location as well as Description
+SSO_ESCAPED = ("PremiseNo,Date Reported,SpillVolInGal,Location,Description\r\n"
+               "9999981,2026-12-28 16:34:23.4900000,,@TEST AVE @TRIAL BLVD\\, SAMPLE BN,SSO occurred at the "
+               "intersection of Test Ave and Trial Blvd\r\n"
+               "9999982,2026-12-08 08:21:46.0000000,,@TEST AVE @TRIAL BLVD\\, SAMPLE BN,SSO occurred at the "
+               "intersection of Test Ave and Trial Blvd\r\n"
+               "9999983,2026-12-01 10:00:00.0000000,25,@TEST AVE @TRIAL BLVD\\, SAMPLE BN,SSO @ Test Ave\\, "
+               "Trial Blvd\\, NE\r\n"
+               "9999984,2026-11-30 10:00:00.0000000,,@TEST AVE\\, @TRIAL BLVD\\, SAMPLE BN,SSO @ Test Ave\r\n")
+
+
+def test_sso_an_escaped_comma_is_read_in_any_column_and_kept_as_written():
+    rows, bad = S.parse(SSO_ESCAPED)
+    assert bad == 0 and len(rows) == 4
+    by = {r["reported_at"]: r for r in rows}
+    a = by["2026-12-28T16:34"]
+    assert a["location"] == "@TEST AVE @TRIAL BLVD\\, SAMPLE BN"
+    assert a["Description"] == "SSO occurred at the intersection of Test Ave and Trial Blvd"
+    assert a["PremiseNo"] == "9999981" and a["volume_gal"] is None and a["volume_as_given"] is None
+    both = by["2026-12-01T10:00"]
+    assert both["location"] == "@TEST AVE @TRIAL BLVD\\, SAMPLE BN"
+    assert both["Description"] == "SSO @ Test Ave\\, Trial Blvd\\, NE" and both["volume_gal"] == 25
+    two = by["2026-11-30T10:00"]
+    assert two["location"] == "@TEST AVE\\, @TRIAL BLVD\\, SAMPLE BN" and two["Description"] == "SSO @ Test Ave"
+
+
+def test_sso_an_escaped_comma_in_description_alone_keeps_its_value():
+    rows, bad = S.parse(SSO_CSV)
+    assert bad == 0
+    [r] = [x for x in rows if x["reported_at"] == "2024-04-03T13:30"]
+    assert r["Description"] == "SSO @ Test Avenue & Trial Street\\,NE"
+    assert r["location"] == "@TEST AVE @TRIAL ST NE"
+
+
+def test_sso_rows_with_an_escaped_comma_in_location_keep_distinct_ids_and_a_short_row_stays_unread():
+    rows, _ = S.parse(SSO_ESCAPED)
+    recs = S.to_records(rows, "2026-12-29T00:00:00Z")
+    assert len({r["source_record_id"] for r in recs}) == 4
+    by = {r["reported_at"]: r for r in recs}
+    a, b = by["2026-12-28T16:34"], by["2026-12-08T08:21"]
+    # the id key holds no street names for such a Location: the Date Reported tells the two rows apart
+    assert S.identity_location(a["raw"]["location_streets"]) == (None, "the location is not only street names and "
+                                                                      "is withheld")
+    assert a["source_record_id"] == "2026-12-28T16:34:23.49-" + __import__("hashlib").sha1(b"|").hexdigest()[:8]
+    assert a["source_record_id"] != b["source_record_id"]
+    assert a["raw"]["location_streets"] == "@TEST AVE @TRIAL BLVD\\, SAMPLE BN"
+    assert "location_withheld" not in a["raw"]
+
+
+# five cells as the file gives them, the Location ending in a backslash: read as they are
+SSO_FIVE_BACKSLASH = ("9999985,2026-12-02 10:00:00.0000000,,@TEST AVE @TRIAL BLVD\\,SSO @ Test Ave\r\n"
+                      '9999986,2026-12-03 10:00:00.0000000,,"@TEST AVE\\",SSO occurred\r\n')
+# an escaped and an unescaped comma in Location: six cells after the join
+SSO_MIXED_LOCATION = "9999987,2026-12-04 10:00:00.0000000,,@TEST AVE\\, @TRIAL BLVD, NE,SSO occurred\r\n"
+
+
+def test_sso_five_cells_with_a_location_ending_in_a_backslash_are_read_as_they_are():
+    rows, bad = S.parse(SSO_ESCAPED + SSO_FIVE_BACKSLASH)
+    assert bad == 0 and len(rows) == 6
+    by = {r["reported_at"]: r for r in rows}
+    assert by["2026-12-02T10:00"]["location"] == "@TEST AVE @TRIAL BLVD\\"
+    assert by["2026-12-02T10:00"]["Description"] == "SSO @ Test Ave"
+    assert by["2026-12-03T10:00"]["location"] == "@TEST AVE\\"
+    assert by["2026-12-03T10:00"]["Description"] == "SSO occurred"
+
+
+def test_sso_rows_whose_escaped_commas_do_not_give_five_cells_stay_unread():
+    rows, bad = S.parse(SSO_ESCAPED + SSO_MIXED_LOCATION)
+    assert bad == 1 and len(rows) == 4
+    # an escaped comma in Location and an unescaped one in Description
+    rows, bad = S.parse(SSO_ESCAPED + "9999988,2026-12-05 10:00:00.0000000,,@TEST AVE\\, SAMPLE BN,SSO x, y\r\n")
+    assert bad == 1 and len(rows) == 4
+
+
+def test_sso_main_reads_a_file_with_an_escaped_comma_in_location(tmp_path, monkeypatch):
+    import common
+    monkeypatch.setattr(common, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(S, "EVENTS_DIR", tmp_path)
+    monkeypatch.setattr(S, "ECHO_FILE", tmp_path / "echo-sewer-overflow.json")
+
+    class Good:
+        status_code = 200
+        content = SSO_ESCAPED.encode()
+
+        def raise_for_status(self):
+            return None
+    monkeypatch.setattr(S.requests, "get", lambda *a, **k: Good())
+    assert S.main([]) == 0
+    out = json.loads((tmp_path / f"{S.SOURCE_ID}.json").read_text())
+    assert out["ok"] is True and out["count"] == 4 and not out.get("error")
+
+    class Short(Good):
+        content = (SSO_ESCAPED + SSO_MIXED_LOCATION).encode()
+    monkeypatch.setattr(S.requests, "get", lambda *a, **k: Short())
+    assert S.main([]) == 1
+    out = json.loads((tmp_path / f"{S.SOURCE_ID}.json").read_text())
+    assert out["ok"] is False and out["count"] == 4 and "1 rows" in out["error"]
+
+
 # ---------------------------------------------------------------- review fixes (Astra, 2026-11-16)
 
 def test_review_sso_location_and_volume_keep_only_validated_text():

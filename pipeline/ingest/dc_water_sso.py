@@ -28,8 +28,11 @@ Rows that leave the file, failures
   "DC Water, Sanitary Sewer dashboard data file"). It is in no id or dedupe key (row_id hashes the street names and
   gallons only); status.record_hash, the placement cache's key, covers the whole record, so a relabel is one cache
   miss per record, placed again by rules alone. A file that cannot be fetched, has no rows, or whose header differs from COLUMNS fails the
-  run (ok=False) and keeps every earlier record; a row whose date cannot be read is skipped, listed by count only, and
-  the run is ok=False (partial).
+  run (ok=False) and keeps every earlier record. The file writes a comma inside a cell as a backslash and a comma
+  instead of quoting it. A row of five cells is read as it is. A row of more than five is read when none of its first
+  four cells ends with a backslash (the cells after the fourth are the Description), or when joining each cell that
+  ends with a backslash to the next, the backslash and comma kept as written, gives exactly five cells. Any other row,
+  or one whose date cannot be read, is skipped, listed by count only, and the run is ok=False (partial).
 
 Duplicates
   An EPA Sewer Overflow and Bypass Event row of DC0021199 (data/build/events/echo-sewer-overflow.json) whose
@@ -166,10 +169,21 @@ def parse(text: str) -> tuple[list[dict], int]:
     for cells in reader:
         if not any(c.strip() for c in cells):
             continue
-        if len(cells) > len(COLUMNS) and not any(c.endswith("\\") for c in cells[:len(COLUMNS) - 1]):
-            # a comma the file escapes with a backslash ('Street\,') inside the last column, Description, which is
-            # retained: the cells after the fourth are all Description's
-            cells = cells[:len(COLUMNS) - 1] + [",".join(cells[len(COLUMNS) - 1:])]
+        # the file escapes a comma inside a cell with a backslash ('Street\,') instead of quoting it. Five cells are
+        # taken as they are. With more than five: when none of the first four ends with a backslash, the cells after
+        # the fourth are all Description's; otherwise each cell that ends with a backslash is joined with the next,
+        # the comma between them, kept as written, and the row is read only if that gives exactly five cells
+        if len(cells) > len(COLUMNS):
+            if not any(c.endswith("\\") for c in cells[:len(COLUMNS) - 1]):
+                cells = cells[:len(COLUMNS) - 1] + [",".join(cells[len(COLUMNS) - 1:])]
+            else:
+                joined = []
+                for c in cells:
+                    if joined and joined[-1].endswith("\\"):
+                        joined[-1] += "," + c
+                    else:
+                        joined.append(c)
+                cells = joined
         if len(cells) != len(COLUMNS):
             bad += 1
             continue
