@@ -11,7 +11,9 @@ the backfill read 12 of 210 partitions per run). A live run whose only incomplet
 runs by the read budget exits 0, health false (partial: last_ok_at stays) until every partition is read. A partition
 whose read fails is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in meta.barriers: the run
 exits 1 while the failure is new and 0 once the same partition has failed with the same cause in three consecutive
-runs; health stays false. A replay that cannot read a partition, or a failed read of the whole snapshot, exits 1.
+runs; health stays false. Its cause is the read's class (pa_dep_common.failure_cause: a timeout or a connection
+failure is asked again 30 minutes on, doubling; a refusal or a report that fails its checks keeps the longer waits),
+and its public sentence says what happened and when we ask again (pa_dep_common.failure_reason). A replay that cannot read a partition, or a failed read of the whole snapshot, exits 1.
 The older months (30-day re-reads) are read again 30 to 37 days after their last read, a fixed offset per partition,
 so a history read in one day does not fall due again on one day.
 """
@@ -269,27 +271,13 @@ def latest_observations(records):
     return latest
 
 
-def failure_cause(error):
-    """The stable class of a partition's failure, for the standing-gap ledger."""
-    m=re.search(r'\bHTTP (\d{3})\b',error or '')
-    if m:
-        return f'http-{m.group(1)}'
-    if re.search(r'timeout|timed out',error or '',re.I):
-        return 'timeout'
-    if re.search(r'connect|refused|reset|resolve',error or '',re.I):
-        return 'connection'
-    return 'read-failed'
-
-
 def failure_gap(item):
+    """A partition not read, as a gap: labelled by month and region, with the public sentence of
+    pa_dep_common.failure_reason (what happened, and when we ask again)."""
     key=item.get('partition') or ''
     m=re.fullmatch(r'edmr-(\d{4})-(\d{2})-(\d+)',key)
     label=(f"{calendar.month_name[int(m.group(2))]} {m.group(1)}, {REGIONS.get(m.group(3),m.group(3))}" if m else key)
-    cause=failure_cause(item.get('error'))
-    return {'key':key,'url':report_url(int(m.group(1)),m.group(3),int(m.group(2))) if m else C.BASE+'EDMR',
-            'cause':cause,'source_side':cause in ('http-404','http-410'),'barrier':'report partition not read',
-            'unit':'page','label':label,
-            'reason':"DEP's report server did not return this region's monthly report; the next runs try again."}
+    return C.failure_gap(item,label,report_url(int(m.group(1)),m.group(3),int(m.group(2))) if m else C.BASE+'EDMR')
 
 
 def main(argv=None):
@@ -312,17 +300,18 @@ def main(argv=None):
         meta.update(monitoring_records=len(records),positive_months=sum(r['raw'].get('discharged') is True for r in records),
                     latest_month_by_outfall=latest_observations(records))
         verdict=G.reconcile(prev.get('meta'),[failure_gap(f) for f in snapshot['failures']],now_iso())
-        meta.update(G.meta_fields(verdict))
+        meta.update(G.meta_fields(verdict,{C.BARRIER:C.barrier_note('monthly regional reports')}))
         pending=snapshot['pending']
         # partitions left for later runs by the read budget: the backfill goes on, health false, not a failure
         budget_only=bool(pending) and not snapshot['replay'] and snapshot.get('reads',0)>0
         parts=[]
         if pending:
-            parts.append(f"{len(pending)} DEP report partitions are left for the next runs" if budget_only else
-                         f"{len(pending)} DEP report partitions have not been read")
+            parts.append(f"{len(pending)} of DEP's monthly reports are left for the next runs" if budget_only else
+                         f"{len(pending)} of DEP's monthly reports have not been read")
         if snapshot['failures']:
-            parts.append('Some DEP report partitions have not been read successfully: '+'; '.join(verdict.problems()
-                         or [f"{len(snapshot['failures'])} failed partitions"]))
+            lead="Some of DEP's monthly reports were not read. "
+            room=C.ERROR_FIELD-len(lead)-sum(len(x)+2 for x in parts)
+            parts.append(lead+C.failure_summary(snapshot['failures'],failure_gap,verdict,room))
         write_events(SOURCE_ID,records,ok=snapshot['complete'],partial=not snapshot['complete'],meta=meta,
                      error='; '.join(parts) or None)
     except Exception as exc:
@@ -331,7 +320,11 @@ def main(argv=None):
         print(f'{SOURCE_ID}: FAILED {err}',file=sys.stderr)
         return 1
     print(f"{SOURCE_ID}: {len(records)} outfall-month monitoring records; {snapshot.get('reads',0)} partitions read, "
-          f"{len(pending)} left for later runs, {len(snapshot['failures'])} failed ({verdict.summary()})")
+          f"{len(pending)} left for later runs, {len(snapshot['failures'])} failed"
+          + (f", {snapshot['held']} of them not asked after {C.STOP_AFTER} failures in a row" if snapshot.get('held') else '')
+          + f" ({verdict.summary()})")
+    if snapshot['replay'] and (pending or snapshot['failures']):
+        return 1                         # a replay that cannot read a report fails, standing or not
     if pending and not budget_only:
         return 1
     return verdict.exit_code

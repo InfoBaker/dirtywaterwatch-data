@@ -41,7 +41,7 @@ def test_partitions_left_by_the_read_budget_do_not_fail_the_run(tmp_path, monkey
     run = setup(tmp_path, monkeypatch, [snap(pending=['edmr-2024-01-155', 'edmr-2024-01-162'])])
     code, doc = run()
     assert code == 0 and doc['ok'] is False and doc['count'] > 0
-    assert '2 DEP report partitions are left for the next runs' in doc['error']
+    assert "2 of DEP's monthly reports are left for the next runs" in doc['error']
     assert doc['meta']['pending_partitions'] == ['edmr-2024-01-155', 'edmr-2024-01-162']
 
 
@@ -57,7 +57,13 @@ def test_a_failed_partition_fails_three_runs_then_stands_and_health_stays_false(
     doc = codes[-1][1]
     assert doc['ok'] is False and doc['meta']['gap_ledger']['edmr-2025-03-155']['cause'] == 'http-500'
     (b,) = doc['meta']['barriers']
-    assert b['barrier'] == 'report partition not read' and b['items'][0]['label'] == 'March 2025, SERO'
+    assert b['barrier'] == 'DEP report not read' and b['items'][0]['label'] == 'March 2025, SERO'
+    assert b['items'][0]['reason'] == ("DEP's report server returned an error (HTTP 500). We ask again after 03:00 UTC "
+                                       "on Nov. 30.")
+    assert b['note'] == ("1 of DEP's monthly regional reports was not read. Each is listed with what happened and when "
+                         "we ask again.")
+    assert doc['error'] == ("Some of DEP's monthly reports were not read. DEP's report server returned an error "
+                            "(HTTP 500): March 2025, SERO. We ask again after 03:00 UTC on Nov. 30.")
 
 
 def test_a_new_failure_beside_a_standing_one_fails_the_run(tmp_path, monkeypatch):

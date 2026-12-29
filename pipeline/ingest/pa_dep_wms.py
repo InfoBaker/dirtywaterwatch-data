@@ -3,15 +3,22 @@
 Default history starts in 2024. --file-dir replays approved downloaded annual CSVs;
 --from-raw replays validated caches. No generic pollution or CSO management codes
 are presented as individual sewage discharges. Complete original rows are retained.
+
+A yearly report whose read fails is a gap counted in meta.gap_ledger (ingest/standing_gaps.py) and listed in
+meta.barriers with its cause and when we ask again (pa_dep_common.failure_gap), as the eDMR reader does: the run exits
+1 while the failure is new and 0 once the same report has failed with the same cause in three consecutive runs;
+health stays false, and the error names each report and what happened.
 """
 from __future__ import annotations
 import argparse
 import copy
+import re
 import sys
 from datetime import datetime
 from urllib.parse import urlencode
 from common import EVENTS_DIR, error_detail, event, now_iso, read_json, write_events
 from ingest import pa_dep_common as C
+from ingest import standing_gaps as G
 from ingest.pa_echo_violations import registry
 
 SOURCE_ID = 'pa-dep-wms-violations'
@@ -51,6 +58,14 @@ def validate(key, rows):
             continue  # retained with a parse error
         if stamp and int(stamp[:4]) != year:
             raise ValueError('DEP violation date is outside requested year')
+
+
+def failure_gap(item):
+    """A yearly report not read, as a gap labelled by its year."""
+    key = item.get('partition') or ''
+    m = re.fullmatch(r'wms-(\d{4})', key)
+    return C.failure_gap(item, f'{m.group(1)} violations report' if m else key,
+                         report_url(int(m.group(1))) if m else C.BASE + 'WMS_Violations_ext')
 
 
 def fetch_snapshot(args):
@@ -143,7 +158,8 @@ def main(argv=None):
     parser.add_argument('--file-dir')
     parser.add_argument('--refresh',action='store_true')
     args=parser.parse_args(argv)
-    old=(read_json(EVENTS_DIR/f'{SOURCE_ID}.json',{}) or {}).get('records',[])
+    prev=read_json(EVENTS_DIR/f'{SOURCE_ID}.json',{}) or {}
+    old=prev.get('records',[])
     try:
         snapshot=fetch_snapshot(args)
         records=normalize(C.rows_of(snapshot),now_iso(),{r['event_id']:r for r in old},registry())
@@ -151,15 +167,35 @@ def main(argv=None):
         from ingest.pa_dep_link import link_records, targets
         link_records(records,targets())
         meta=C.source_meta(snapshot,records)
+        verdict=G.reconcile(prev.get('meta'),[failure_gap(f) for f in snapshot['failures']],now_iso())
+        meta.update(G.meta_fields(verdict,{C.BARRIER:C.barrier_note('yearly violations reports')}))
+        pending=snapshot['pending']
+        budget_only=bool(pending) and not snapshot['replay'] and snapshot.get('reads',0)>0
+        parts=[]
+        if pending:
+            parts.append(f"{len(pending)} of DEP's yearly violations reports are left for the next runs" if budget_only
+                         else f"{len(pending)} of DEP's yearly violations reports have not been read")
+        if snapshot['failures']:
+            lead="Some of DEP's yearly violations reports were not read. "
+            room=C.ERROR_FIELD-len(lead)-sum(len(x)+2 for x in parts)
+            parts.append(lead+C.failure_summary(snapshot['failures'],failure_gap,verdict,room))
         write_events(SOURCE_ID,records,ok=snapshot['complete'],partial=not snapshot['complete'],meta=meta,
-                     error=None if snapshot['complete'] else 'Some DEP report partitions have not been read successfully.')
+                     error='; '.join(parts) or None)
     except Exception as exc:
         err=error_detail(exc)
         write_events(SOURCE_ID,[],ok=False,error=err)
         print(f'{SOURCE_ID}: FAILED {err}',file=sys.stderr)
         return 1
-    print(f'{SOURCE_ID}: {len(records)} records; {sum(bool(r.get("duplicate_of")) for r in records)} linked copies')
-    return 0 if snapshot['complete'] else 1
+    print(f'{SOURCE_ID}: {len(records)} records; {sum(bool(r.get("duplicate_of")) for r in records)} linked copies; '
+          f"{snapshot.get('reads',0)} reports read, {len(pending)} left for later runs, "
+          f"{len(snapshot['failures'])} failed"
+          + (f", {snapshot['held']} of them not asked after {C.STOP_AFTER} failures in a row" if snapshot.get('held') else '')
+          + f" ({verdict.summary()})")
+    if snapshot['replay'] and (pending or snapshot['failures']):
+        return 1                         # a replay that cannot read a report fails, standing or not
+    if pending and not budget_only:
+        return 1
+    return verdict.exit_code
 
 
 if __name__ == '__main__':
