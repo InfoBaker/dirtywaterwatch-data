@@ -79,6 +79,17 @@ Record rules
     water (polygon 31), an area of its own beside the table's conditional pair; an area not in the table is listed
     with DEM's words and placed on no water. A notice
     that moves a named area's closing to a later day keeps its open record.
+    DEM's later form of the same notice (2026-12-28: "The following areas are CLOSED and are scheduled to reopen at
+    sunrise on 1/1/2027:", with the same lists) gives the reopening day and no closing day. A part in that form is
+    taken under the same tests. An area it names that an open record holds keeps that record's start, its precision
+    and DEM's earlier closing words (raw.notice_close_text), and takes DEM's current paragraph, item and scheduled
+    reopening (a changed day is DEM's schedule, never an end, so no start or end moves). An area no open record holds
+    starts at our first read that listed it (time_precision poll, raw.start_basis), with no closing words and no day
+    from the page's "Updated" date. DEM's earlier paragraphs and items are kept in raw.notice_updates, each with DEM's
+    "Updated" date and our first read of it. A reopening day before the start of the closure it would continue (for
+    an area no open record holds, before the day of the read) leaves the whole part unread. In either form, an area
+    a CLOSED row of the table lists under another grouping of codes leaves the part unread, so no closure that the
+    notice still names ends.
   - Privacy: only the heading, the Updated line, the rain totals line, the notice and the table are read (the contact
     paragraph below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
 
@@ -131,7 +142,10 @@ NOTICE_WORDS = re.compile(r"will\s+CLOSE\s+at|scheduled\s+to\s+reopen", re.I)
 # a paragraph with no words (DEM's editor leaves "<p>&nbsp;</p>" between a paragraph and its list) is no part of the
 # notice
 EMPTY_PARAS = r"(?:<p\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*/?>)*</p>\s*)*"
-NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?will\s+CLOSE\s+at(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS +
+# a closing paragraph in either of DEM's two forms: "will CLOSE at ..." (2026-12-25) and "are CLOSED and are
+# scheduled to reopen ..." (2026-12-28, the same notice once the closing day has passed)
+NOTICE_LEAD = r"(?:will\s+CLOSE\s+at|are\s+CLOSED\s+and\s+are\s+scheduled\s+to\s+reopen)"
+NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?" + NOTICE_LEAD + r"(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS +
                          r"<ul\b[^>]*>(?P<items>.*?)</ul>", re.I | re.S)
 # any other list of the notice, with the paragraph right before it when there is one: a part the reader cannot take
 NOTICE_PART = re.compile(r"(?:<p\b[^>]*>(?P<para>(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS + r")?<(?P<tag>ul|ol)\b[^>]*>"
@@ -147,6 +161,11 @@ NOTE_MAX = 240
 INLINE_TAGS = {"a", "b", "strong", "em", "i", "u", "span", "br", "sup", "sub", "font", "abbr"}
 NOTICE_DATES = re.compile(r"will\s+CLOSE\s+at\s+(?P<close>[A-Za-z]+)\s+on\s+(?P<cday>\d{1,2}/\d{1,2}/\d{4})\s+and\s+are\s+"
                           r"scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
+NOTICE_CLOSED_DATES = re.compile(r"are\s+CLOSED\s+and\s+are\s+scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+"
+                                 r"(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
+# a whole paragraph gives no more than one closing statement and one scheduled reopening (one with none lacks its days)
+NOTICE_CLOSINGS = re.compile(r"\bwill\s+CLOSE\b|\bare\s+CLOSED\b", re.I)
+NOTICE_REOPENS = re.compile(r"\bscheduled\s+to\s+reopen\b", re.I)
 NOTICE_AREA = re.compile(r"^(?P<place>.*?)\s+areas?\s+(?P<codes>.+)$", re.I)
 NOTICE_CODE = re.compile(r"(?P<code>\b(?:GA)?\d{1,2}[A-Z]{0,2})\b(?:\s*\((?P<name>[^)]+)\))?")
 NOTICE_CODE_FORM = re.compile(r"^(?:GA)?\d{1,2}[A-Z]{0,2}$")
@@ -272,6 +291,8 @@ LISTED_ONLY_NOTE = ("an area this site has no outline for: listed with DEM's wor
                     "colours none")
 NOTICE_START_BASIS = ("the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice "
                       "gives no clock time")
+NOTICE_FIRST_READ_BASIS = ("our first read of DEM's notice that listed the closure: the notice in this form gives no "
+                           "closing day, and its 'Updated' date is the page's publication, not the closure's start")
 NOTICE_END_BASIS = ("the first complete read of DEM's page whose notice no longer names the area, an upper bound: the "
                     "notice gives no reopening time")
 NOTICE_REASON_BASIS = "the heading of DEM's notice, which names the cause for every area it lists"
@@ -337,8 +358,9 @@ def closed_time(text: str, updated: date) -> dict | None:
     return {"text": text, "at": day.isoformat(), "precision": "day", "basis": CLOSED_TIME_BASIS}
 
 
-def parse(page: str, fetched: str | None = None) -> dict:
-    """{updated, rain_totals_text, rows, unread}; ValueError for a page that is not a complete reading."""
+def parse(page: str, fetched: str | None = None, starts: dict | None = None) -> dict:
+    """{updated, rain_totals_text, rows, unread}; ValueError for a page that is not a complete reading. starts: the open
+    records, area key to the local day each started (parse_notice)."""
     if not re.search(r"</html\s*>", page or "", re.I):
         raise ValueError("the page is not complete (no closing html tag)")
     hs = list(HEADING.finditer(page))
@@ -362,7 +384,6 @@ def parse(page: str, fetched: str | None = None) -> dict:
     if updated > fetched_day + timedelta(days=1):
         raise ValueError("the 'Updated' date is after the read")
     rain = RAIN.search(section)
-    notice = parse_notice(section)
     body = t.group("body")
     if len(re.findall(r"<table\b", body, re.I)):
         raise ValueError("a table inside the closures table")
@@ -406,6 +427,9 @@ def parse(page: str, fetched: str | None = None) -> dict:
                      "codes": area_codes(loc), "status_text": P.clean_field(status, "place"), "kind": kind,
                      "scheduled_reopen": scheduled(P.clean_field(reopen, "place"), updated),
                      **({"closed_time": when} if when else {})})
+    closed = [r for r in rows if r["kind"] == "closed"]
+    notice = parse_notice(section, starts, {c for r in closed for c in r["codes"]}, {key_of(r) for r in closed},
+                          fetched_day.isoformat())
     return {"updated": updated.isoformat(), "rain_totals_text": P.clean_text(text_of(rain.group("text")))[0]
             if rain else None, "rows": rows, "unread": unread + notice.pop("unread"), "notice": notice}
 
@@ -450,15 +474,24 @@ def part_words(para: str | None, items: str | None) -> str:
 
 
 def notice_part(para: str, items_html: str) -> tuple[list[dict] | None, str | None]:
-    """One closing paragraph and its list, taken only when whole: (areas, None), else (None, the reason). Whole: both
-    days in the paragraph, a list of items only, each item's text one place and the area codes the reader takes, no
-    code twice."""
+    """One closing paragraph and its list, taken only when whole: (areas, None), else (None, the reason). Whole: one
+    closing statement and one "scheduled to reopen" in the paragraph, with both days ("will CLOSE at ...") or, in
+    DEM's form for a closing day past ("are CLOSED and are scheduled to reopen at ..."), the reopening day (form
+    "closed", no closing day: parse_notice checks the day against the closure's start); a list of items only, each item's text one place and the area
+    codes the reader takes, no code twice."""
     text = re.sub(r"\s+", " ", text_of(para)).strip()
-    dm = NOTICE_DATES.search(text)
+    if len(NOTICE_CLOSINGS.findall(text)) > 1 or len(NOTICE_REOPENS.findall(text)) > 1:
+        return None, "a paragraph of DEM's notice with more than one closing or scheduled reopening"
+    dm, cm = NOTICE_DATES.search(text), NOTICE_CLOSED_DATES.search(text)
     try:
-        cday, rday = us_date(dm.group("cday")), us_date(dm.group("rday"))
+        if cm:
+            cday, rday, form = None, us_date(cm.group("rday")), "closed"
+            dm = cm
+        else:
+            cday, rday, form = us_date(dm.group("cday")), us_date(dm.group("rday")), "close"
     except (AttributeError, ValueError):
-        return None, "a paragraph of DEM's notice without its closing and reopening days"
+        return None, ("a paragraph of DEM's notice without its reopening day" if re.search(r"\bare\s+CLOSED\b", text, re.I)
+                      else "a paragraph of DEM's notice without its closing and reopening days")
     items = re.findall(r"<li\b[^>]*>(.*?)</li>", items_html, re.S | re.I)
     between = re.sub(r"<li\b[^>]*>.*?</li>", " ", items_html, flags=re.S | re.I)
     tags = {t.lower() for t in re.findall(r"</?\s*([A-Za-z][A-Za-z0-9]*)", para + "".join(items))}
@@ -480,8 +513,9 @@ def notice_part(para: str, items_html: str) -> tuple[list[dict] | None, str | No
                 "code": code, "table_code": notice_code(code), "place": P.clean_field(place, "place"),
                 "name": P.clean_field(name, "place") if name else None,
                 "location": P.clean_field(f"{place} area {code}" + (f" ({name})" if name else ""), "place"),
-                "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(text, "place"),
-                "close_text": f"{dm.group('close')} on {dm.group('cday')}", "close_day": cday.isoformat(),
+                "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(text, "place"), "form": form,
+                "close_text": f"{dm.group('close')} on {dm.group('cday')}" if cday else None,
+                "close_day": cday.isoformat() if cday else None,
                 "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat()})
     if len({area_key_of(a["code"]) for a in areas}) != len(areas):
         return None, "an area named twice in DEM's notice"
@@ -503,10 +537,33 @@ def mentioned_keys(words: str | None) -> set[str]:
     return {area_key_of(c) for c in codes}
 
 
-def parse_notice(section: str) -> dict:
+def part_checks(areas: list[dict], starts: dict | None, table_codes: set, table_keys: set, read_day: str) -> str | None:
+    """The checks a whole part meets against the read and the records: None, else the reason it is not taken. An area
+    a CLOSED row of the table lists under another grouping of codes (the row's key is not the notice's) is not taken,
+    in either form: the notice's record would end while the notice still names it. In DEM's "are CLOSED" form, a
+    reopening day before the start of the closure the area continues (starts: area key to the local day an open record
+    started, the table's rows included; an area no open record holds starts at this read, read_day) is not taken."""
+    for a in areas:
+        k = key_of({"codes": notice_codes(a["table_code"])})
+        if a["table_code"] in table_codes and k not in table_keys:
+            return "an area of DEM's notice the table lists in another group of areas"
+    for a in areas:
+        k = key_of({"codes": notice_codes(a["table_code"])})
+        if a["form"] != "closed":
+            continue
+        if a["reopen_day"] < ((starts or {}).get(k) or read_day):
+            return "a reopening day of DEM's notice before the closure's start"
+    return None
+
+
+def parse_notice(section: str, starts: dict | None = None, table_codes: set = frozenset(),
+                 table_keys: set = frozenset(), read_day: str = "") -> dict:
     """DEM's emergency-closure notice before the table: {heading, areas, unread}. Each area: its code, the table's form
     of it, the list's place and name, the location as DEM's list names it, and the notice's closing and reopening words
-    and days. Each closing paragraph ("will CLOSE at ... scheduled to reopen at ...") with its list is a part, taken
+    and days. Each closing paragraph ("will CLOSE at ... scheduled to reopen at ...", or "are CLOSED and are scheduled
+    to reopen at ...") with its list is a part, taken when it is whole (notice_part) and meets part_checks (starts:
+    the open records, area key to the local day each started; table_codes and table_keys: the table's CLOSED rows;
+    read_day: the local day of the read). A part is taken
     on its own when it is whole (notice_part); an area named in two parts, or in words not taken (mentioned_keys),
     leaves every part that names it untaken. Every part not taken,
     and every other word of the notice (another list, a paragraph or any text in another form; the "Updated" line and
@@ -532,6 +589,8 @@ def parse_notice(section: str) -> dict:
     taken = []
     for m in NOTICE_PARA.finditer(body):
         areas, why = notice_part(m.group("para"), m.group("items"))
+        if not why:
+            why = part_checks(areas, starts, table_codes, table_keys, read_day)
         if why:
             not_taken(why, part_words(m.group("para"), m.group("items")))
         else:
@@ -585,8 +644,42 @@ def saved_form(parsed: dict) -> str:
     return json.dumps(P.deep_clean({"url": URL, **parsed}), ensure_ascii=False, indent=1)
 
 
+def starts_of(previous: list[dict]) -> dict:
+    """The open records: area key to the local day each started (the record build() continues for that key)."""
+    out = {}
+    for p in previous:
+        raw = p.get("raw") or {}
+        if p.get("status") == "advisory_active" and raw.get("area_key") and p.get("started_at"):
+            at = datetime.fromisoformat(p["started_at"].replace("Z", "+00:00"))
+            out[raw["area_key"]] = (at.astimezone(ZONE) if at.tzinfo else at).date().isoformat()
+    return out
+
+
+def notice_entry(raw: dict) -> dict:
+    """DEM's notice words a record holds, as one entry of raw.notice_updates. Our first read of them is the record's
+    first read only when DEM's notice started the record; otherwise it is not on record (None)."""
+    born = raw.get("start_basis") in (NOTICE_START_BASIS, NOTICE_FIRST_READ_BASIS)
+    return {"updated": raw.get("table_updated"), "paragraph": raw.get("notice_paragraph"),
+            "item": raw.get("notice_item"), "scheduled_reopen": (raw.get("scheduled_reopen") or {}).get("text"),
+            "seen_at": raw.get("_first_seen_at") if born else None}
+
+
+def notice_updates(praw: dict, a: dict, updated: str, fetched: str) -> list[dict] | None:
+    """DEM's words for a record of the notice, each paragraph and item in turn with DEM's "Updated" date and the first
+    read that showed them; None while the words have not changed."""
+    ups = list(praw.get("notice_updates") or [])
+    now = {"updated": updated, "paragraph": a["paragraph"], "item": a["item_text"], "scheduled_reopen": a["reopen_text"],
+           "seen_at": fetched}
+    if not ups and praw.get("notice_paragraph") and \
+            (praw["notice_paragraph"], praw.get("notice_item")) != (a["paragraph"], a["item_text"]):
+        ups.append(notice_entry(praw))
+    if ups and (ups[-1]["paragraph"], ups[-1]["item"]) != (now["paragraph"], now["item"]):
+        ups.append(now)
+    return P.deep_clean(ups) if ups else None
+
+
 def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], dict]:
-    parsed = parse(page, fetched)
+    parsed = parse(page, fetched, starts_of(previous))
     unread = parsed["unread"]
     open_prev = {}
     for p in previous:
@@ -621,7 +714,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             updates.append({"updated": parsed["updated"], "scheduled_reopen": sr.get("text"), "seen_at": fetched})
         area = AREAS.get(frozenset(row["codes"])) if row["codes"] else None
         # a closure DEM's notice named first keeps its start's basis at every later read of the table
-        by_notice = praw.get("listed_by") == "notice" or praw.get("start_basis") == NOTICE_START_BASIS
+        by_notice = praw.get("listed_by") == "notice" or \
+            praw.get("start_basis") in (NOTICE_START_BASIS, NOTICE_FIRST_READ_BASIS)
         raw = {"area_key": k, "location": row["location"], "area_codes": row["codes"],
                "footnote_mark": row["footnote_mark"], "status_text": row["status_text"],
                "scheduled_reopen": sr, "scheduled_reopen_passed": passed, "table_updated": parsed["updated"],
@@ -634,6 +728,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             raw["closed_time"] = row["closed_time"]
         if by_notice and praw.get("notice_close_text"):
             raw["notice_close_text"] = praw["notice_close_text"]
+        if praw.get("notice_updates") or praw.get("notice_paragraph"):     # DEM's notice words, kept as the table takes over
+            raw["notice_updates"] = P.deep_clean(list(praw.get("notice_updates") or [notice_entry(praw)]))
         if passed:
             raw["scheduled_reopen_note"] = ("DEM's scheduled reopening has passed and DEM's table still lists the area "
                                             "CLOSED: shown as DEM lists it")
@@ -673,7 +769,7 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         if a["table_code"] in table_codes or k in seen_keys:
             continue                            # the table lists it: its row is the record
         prev = open_prev.get(k)
-        if prev is None and date.fromisoformat(a["close_day"]) > today:
+        if prev is None and a["close_day"] and date.fromisoformat(a["close_day"]) > today:
             not_yet.append(a["code"])           # announced for a later day: no record before it
             continue
         seen_keys.add(k)
@@ -683,17 +779,25 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         reopen_day = date.fromisoformat(a["reopen_day"])
         sr = {"text": a["reopen_text"], "at": a["reopen_day"], "precision": "day", "basis": REOPEN_BASIS}
         passed = datetime(reopen_day.year, reopen_day.month, reopen_day.day, tzinfo=ZONE) + timedelta(days=1) <= now
-        close_day = date.fromisoformat(a["close_day"])
-        started = datetime(close_day.year, close_day.month, close_day.day, tzinfo=ZONE).isoformat()
+        started = None
+        if a["close_day"]:
+            close_day = date.fromisoformat(a["close_day"])
+            started = datetime(close_day.year, close_day.month, close_day.day, tzinfo=ZONE).isoformat()
+        # DEM's closing words: this part's, or, in the "are CLOSED" form, those the record kept from DEM's earlier notice
+        close_text = a["close_text"] or praw.get("notice_close_text")
         raw = {"area_key": k, "location": a["location"], "area_codes": codes, "notice_code": a["code"],
                "listed_by": "notice", "notice_heading": notice.get("heading"), "notice_paragraph": a["paragraph"],
-               "notice_item": a["item_text"], "notice_close_text": a["close_text"], "scheduled_reopen": sr,
+               "notice_item": a["item_text"], "notice_close_text": close_text, "scheduled_reopen": sr,
                "scheduled_reopen_passed": passed, "table_updated": parsed["updated"],
                "rain_totals_text": parsed["rain_totals_text"], "reason": reason, "reason_basis": NOTICE_REASON_BASIS,
-               "start_basis": (praw.get("start_basis") or START_BASIS) if prev else NOTICE_START_BASIS,
+               "start_basis": (praw.get("start_basis") or START_BASIS) if prev else
+               NOTICE_START_BASIS if a["close_day"] else NOTICE_FIRST_READ_BASIS,
                "time_zone": "America/New_York",
                "_first_seen_at": praw.get("_first_seen_at") or fetched, "_last_seen_in_source": fetched,
                "_poll_confirmed": True, "page_url": URL, "state": "RI"}
+        history = notice_updates(praw, a, parsed["updated"], fetched)
+        if history:
+            raw["notice_updates"] = history
         if passed:
             raw["scheduled_reopen_note"] = ("DEM's scheduled reopening has passed and DEM's notice still names the area: "
                                             "shown as DEM lists it")
@@ -710,16 +814,23 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
             raw.update(_placement="listed_only", placement_note=LISTED_ONLY_NOTE)
             slugs, match = [], "none"
         cause = f", for {reason}" if reason else ""
+        reopens = a["reopen_text"].lower()
+        if a["close_text"]:
+            said = f"DEM's notice gives the closing as {a['close_text'].lower()} and the reopening as {reopens}"
+        elif close_text:
+            said = f"DEM's notice gave the closing as {close_text.lower()} and now gives the reopening as {reopens}"
+        else:
+            said = f"DEM's notice lists the area as CLOSED and gives the reopening as {reopens}"
         records[srid] = event(
             source_id=SOURCE_ID, source_record_id=srid, event_type="shellfish_closure", status="advisory_active",
             waterbody_text=a["location"], water_slugs=slugs, water_match=match, lat=lat, lon=lon,
             coord_source=COORD_SOURCE if lat is not None else None, coord_precision_m=None,
-            started_at=prev["started_at"] if prev else started,
-            time_precision=(prev.get("time_precision") or "poll") if prev else "day", published_at=parsed["updated"],
+            started_at=prev["started_at"] if prev else (started or fetched),
+            time_precision=(prev.get("time_precision") or "poll") if prev else "day" if started else "poll",
+            published_at=parsed["updated"],
             source_updated_at=parsed["updated"], fetched_at=fetched, authority=AUTHORITY, source_url=URL, raw=raw,
             advice_text=(f"Shellfish harvest closure (Rhode Island DEM's emergency closure notice{cause}): "
-                         f"{a['location']}. DEM's notice gives the closing as {a['close_text'].lower()} and the "
-                         f"reopening as {a['reopen_text'].lower()} (DEM's schedule, not a confirmed reopening). DEM's "
+                         f"{a['location']}. {said} (DEM's schedule, not a confirmed reopening). DEM's "
                          f"page updated {parsed['updated']}."))
     listed_open = {key_of(r) for r in parsed["rows"] if r["kind"] == "open"}
     listed_closed = {key_of(r) for r in parsed["rows"] if r["kind"] == "closed"}
@@ -852,7 +963,7 @@ def main(argv=None) -> int:
         prev = (read_json(EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("records", [])
         recs, meta = build(page, fetched, prev)
         if "--file" not in argv:
-            save_raw(SOURCE_ID, saved_form(parse(page, fetched)), "json")   # the parsed table only, never the page
+            save_raw(SOURCE_ID, saved_form(parse(page, fetched, starts_of(prev))), "json")   # the parsed table only
     except Exception as e:  # noqa: BLE001 (any failure keeps the previous records)
         P.write_refused(SOURCE_ID, P.safe_error(e), EVENTS_DIR)
         print(f"{SOURCE_ID}: FAILED {P.safe_error(e)}", file=sys.stderr)
