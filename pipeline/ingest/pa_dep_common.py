@@ -18,6 +18,149 @@ from common import BUILD_DIR, HEADERS, error_detail, now_iso, read_json, save_ra
 
 BASE = 'http://cedatareporting.pa.gov/ReportServer?/Public/DEP/CW/SSRS/'
 TZ = ZoneInfo('America/New_York')
+# A read that timed out or could not connect is asked again SHORT_RETRY seconds after it failed, the wait doubling
+# with each further failure to MAX_RETRY; any other failure (a refusal, a page that is not the report, a report that
+# fails its checks) keeps the longer waits (6 h for a recent partition, 24 h for an older one, doubling to MAX_RETRY).
+# After STOP_AFTER timeouts or connection failures in a row, a step asks nothing more in that run: each partition it
+# would still have asked is held to the third failure's retry time and counted as a failure with the same cause.
+SHORT_RETRY = 1800
+MAX_RETRY = 604800
+STOP_AFTER = 3
+SHORT_CAUSES = ('timeout', 'connection')
+BARRIER = 'DEP report not read'
+CAUSE_WORDS = {'timeout': "DEP's report server did not answer in time",
+               'connection': "DEP's report server could not be reached",
+               'tls': "The secure connection to DEP's report server failed",
+               'proxy': "The request to DEP's report server could not be sent",
+               'read-failed': "DEP's report server did not return a report we could read"}
+ERROR_FIELD = 1000       # the events error's length (common.write_events, common.public_error)
+MONTHS = ('Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.')
+
+
+def failure_cause(exc):
+    """The class of a failed read: 'timeout', 'connection', 'tls', 'proxy', 'http-<status>' or 'read-failed' (any
+    other error: a page that is not the report, a report that fails its checks). A proxy's or a certificate's refusal
+    is not a connection that failed: it keeps the longer waits."""
+    if isinstance(exc, requests.exceptions.ProxyError):
+        return 'proxy'
+    if isinstance(exc, requests.exceptions.SSLError):
+        return 'tls'
+    if isinstance(exc, requests.Timeout):
+        return 'timeout'
+    if isinstance(exc, requests.ConnectionError):
+        return 'connection'
+    status = getattr(getattr(exc, 'response', None), 'status_code', None)
+    if isinstance(exc, requests.HTTPError) and status:
+        return f'http-{status}'
+    return 'read-failed'
+
+
+def cause_of(item):
+    """A failure entry's cause: its own, or for an entry written before causes were kept, the class its error names."""
+    if item.get('cause'):
+        return item['cause']
+    import re
+    error = item.get('error') or ''
+    m = re.search(r'\bHTTP (\d{3})\b', error)
+    if m:
+        return f'http-{m.group(1)}'
+    if re.search(r'timeout|timed out', error, re.I):
+        return 'timeout'
+    if re.search(r'\btls\b', error, re.I):
+        return 'tls'
+    if re.search(r'\b(?:refused|reset|dns|unreachable)\b|connect|resolve', error, re.I):
+        return 'connection'
+    return 'read-failed'
+
+
+def retry_delay(cause, attempts, max_age):
+    """Seconds from a failed read to the next ask (attempts: the failures in a row, this one included)."""
+    if cause in SHORT_CAUSES:
+        return min(MAX_RETRY, SHORT_RETRY * 2 ** min(attempts - 1, 12))
+    return min(MAX_RETRY, (21600 if max_age <= 21600 else 86400) * 2 ** min(attempts - 1, 5))
+
+
+def ap_time(value):
+    """A UTC time as the public text gives it: '05:36 UTC on Dec. 29'."""
+    t = instant(value).astimezone(timezone.utc)
+    return f"{t:%H:%M} UTC on {MONTHS[t.month - 1]} {t.day}"
+
+
+def failure_what(item):
+    """What happened to a report not read, in plain words (no closing period)."""
+    cause = cause_of(item)
+    if item.get('not_asked'):
+        return f"Not asked after DEP's report server did not answer {STOP_AFTER} requests in a row"
+    if cause.startswith('http-'):
+        code = cause[5:]
+        if code in ('404', '410'):           # the server answers that the report is not at that address
+            return f"DEP's report server did not find the report (HTTP {code})"
+        return (f"DEP's report server refused the request (HTTP {code})" if code.startswith('4') else
+                f"DEP's report server returned an error (HTTP {code})")
+    return CAUSE_WORDS.get(cause, CAUSE_WORDS['read-failed'])
+
+
+def failure_next(item):
+    nxt = item.get('next_retry_at')
+    return f"We ask again after {ap_time(nxt)}." if nxt else ''
+
+
+def failure_reason(item):
+    """The public sentence for a report not read: what happened, then when we ask again."""
+    return (failure_what(item) + '. ' + failure_next(item)).strip()
+
+
+def barrier_note(reports):
+    """The note under the barrier (the source tally shows it): how many of DEP's reports of this kind were not read."""
+    return lambda n: (f"{n} of DEP's {reports} {'was' if n == 1 else 'were'} not read. Each is listed with what "
+                      "happened and when we ask again.")
+
+
+def failure_summary(failures, gap_of, verdict, limit=ERROR_FIELD):
+    """The events error's words for the reports not read, standing or new, at most `limit` characters: grouped by what
+    happened ("DEP's report server did not answer in time (new): November 2026, SCRO; October 2026, SERO. We ask again
+    after 05:36 UTC on Dec. 29."), the next ask the group's earliest ("at the earliest" when they differ). Where the
+    reports do not fit, each group names as many as fit and the number left out, or only its count."""
+    groups = {}
+    for f in failures:
+        g = gap_of(f)
+        mark = ' (a new cause)' if g['key'] in verdict.changed else ' (new)' if g['key'] in verdict.new else ''
+        e = groups.setdefault((failure_what(f), mark), {'labels': [], 'next': []})
+        e['labels'].append(g['label'])
+        if f.get('next_retry_at'):
+            e['next'].append(f['next_retry_at'])
+
+    def next_words(times):
+        if not times:
+            return ''
+        words = {ap_time(x) for x in times}
+        first = ap_time(min(times, key=instant))
+        return f" We ask again after {first}" + ('' if len(words) == 1 else ' at the earliest') + '.'
+
+    def render(n):
+        out = []
+        for (what, mark), e in groups.items():
+            labels = e['labels']
+            if n == 0:
+                shown = [f"{len(labels)} report{'' if len(labels) == 1 else 's'}"]
+            else:
+                shown = labels if len(labels) <= n else labels[:n] + [f'and {len(labels) - n} more']
+            out.append(f"{what}{mark}: {'; '.join(shown)}.{next_words(e['next'])}")
+        return ' '.join(out)
+    n = max((len(e['labels']) for e in groups.values()), default=0)
+    text = render(n)
+    while len(text) > limit and n > 0:
+        n -= 1
+        text = render(n)
+    return text if len(text) <= limit else f"{len(failures)} reports were not read."
+
+
+def failure_gap(item, label, url):
+    """A partition not read, as a gap of the standing-gap ledger (ingest/standing_gaps.py)."""
+    cause = cause_of(item)
+    return {'key': item.get('partition') or label, 'url': url, 'cause': cause,
+            'source_side': cause in ('http-404', 'http-410'), 'barrier': BARRIER, 'unit': 'page', 'label': label,
+            'reason': failure_reason(item)}
 
 
 def csv_rows(content, required):
@@ -58,11 +201,14 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
 
     A budget limits new requests, not cached evidence. Reserve half the requests
     for due recent periods, then fill unread history. Failed reads have persisted
-    backoff; neither a failed read nor an older replay replaces a good cache.
-    --file-dir replays approved development downloads, never bypassing access controls.
+    backoff (retry_delay, from each request's own time); neither a failed read nor an older replay replaces a good
+    cache. After STOP_AFTER timeouts or connection failures in a row the step asks nothing more: each partition it
+    would still have asked within the budget is held to the third failure's retry time and listed as a failure with
+    that cause (not_asked). --file-dir replays approved development downloads, never bypassing access controls.
     """
     cache_dir = BUILD_DIR / source_id
-    available, pending, failures, reads = [], [], [], 0
+    available, pending, failures, reads, held_now = [], [], [], 0, 0
+    in_a_row, stopped = 0, None
     deadline = time.monotonic() + 360
     jobs = list(jobs)
     if file_dir:
@@ -91,8 +237,17 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
         if cached.get('read_at'):
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['read_at'].replace('Z', '+00:00'))).total_seconds()
         needed = not cached or refresh or age >= max_age
-        if file_dir or (needed and not from_raw and retry_due((key, url, max_age))
-                        and reads < budget and time.monotonic() < deadline):
+        asks = file_dir or (needed and not from_raw and retry_due((key, url, max_age))
+                            and reads + held_now < budget and time.monotonic() < deadline)
+        if asks and stopped and not file_dir:
+            # the host did not answer STOP_AFTER requests in a row: this partition is held, not asked
+            held_now += 1
+            retries[key] = {'partition': key, 'error': f'not asked after {STOP_AFTER} failures in a row',
+                            'cause': stopped['cause'], 'not_asked': True,
+                            'attempts': retries.get(key, {}).get('attempts', 0), 'failed_at': stopped['failed_at'],
+                            'next_retry_at': stopped['next_retry_at']}
+            failures.append(retries[key])
+        elif asks:
             try:
                 if file_dir:
                     path = Path(file_dir) / (key + '.csv')
@@ -113,12 +268,19 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
                     snap = {'key': key, 'url': url, 'read_at': at, 'rows': selected, 'returned_rows': len(rows)}
                     write_json(cache_path, snap)
                 retries.pop(key, None)
+                in_a_row = 0
             except Exception as exc:
+                failed = datetime.now(timezone.utc)          # this request's own time
+                cause = failure_cause(exc)
                 attempts = retries.get(key, {}).get('attempts', 0) + 1
-                delay = min(604800, (21600 if max_age <= 21600 else 86400) * 2 ** min(attempts - 1, 5))
-                retries[key] = {'partition': key, 'error': error_detail(exc), 'attempts': attempts,
-                                'failed_at': now.isoformat(), 'next_retry_at': (now + timedelta(seconds=delay)).isoformat()}
+                delay = retry_delay(cause, attempts, max_age)
+                retries[key] = {'partition': key, 'error': error_detail(exc), 'cause': cause, 'attempts': attempts,
+                                'failed_at': failed.isoformat(),
+                                'next_retry_at': (failed + timedelta(seconds=delay)).isoformat()}
                 failures.append(retries[key])
+                in_a_row = in_a_row + 1 if cause in SHORT_CAUSES and not file_dir else 0
+                if in_a_row >= STOP_AFTER:
+                    stopped = retries[key]
         elif needed and key in retries:
             failures.append(retries[key])
         elif not cached or (needed and not from_raw):
@@ -129,7 +291,7 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
         write_json(retry_path, retries)
     return {'partitions': available, 'pending': pending, 'failures': failures,
             'complete': not pending and not failures, 'replay': bool(file_dir or from_raw),
-            'requested_partitions': len(jobs), 'reads': reads}
+            'requested_partitions': len(jobs), 'reads': reads, 'held': held_now}
 
 
 def rows_of(snapshot):
