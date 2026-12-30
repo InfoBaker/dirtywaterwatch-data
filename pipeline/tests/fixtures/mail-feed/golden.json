@@ -10,6 +10,7 @@
     "meta": {
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -48,6 +49,7 @@
     "meta": {
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -393,6 +395,7 @@
     "meta": {
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -489,6 +492,7 @@
     "meta": {
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -595,6 +599,7 @@
     "meta": {
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"
@@ -742,6 +747,7 @@
     "meta": {
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -780,6 +786,7 @@
     "meta": {
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -1125,6 +1132,7 @@
     "meta": {
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -1221,6 +1229,7 @@
     "meta": {
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -1384,6 +1393,7 @@
     "meta": {
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"
@@ -1531,6 +1541,7 @@
     "meta": {
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -1569,6 +1580,7 @@
     "meta": {
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -1914,6 +1926,7 @@
     "meta": {
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -2010,6 +2023,7 @@
     "meta": {
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -2173,6 +2187,7 @@
     "meta": {
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
+     "averages_without_figure": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"

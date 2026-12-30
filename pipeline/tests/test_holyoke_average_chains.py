@@ -171,19 +171,19 @@ def test_cso_020_dec_28_to_30_is_two_discharges_not_sixty_eight():
     assert b["started_at"] == utc("12-30 07:15") and b["raw"]["_notice_time"] == utc("12-30 12:45")
     # every notice stays: as the record shown or as a record it replaces
     assert len(out) == 71 and all(r["volume_gal"] is None for r in out)
-    # linking afresh on its own output gives the same records
+    # linking again on the full record set the linking produced (the Ceased notice included) gives the same records
     again, _ = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
     assert again == out
 
 
 def test_a_notice_more_than_12_hours_after_the_chains_latest_starts_a_new_chain():
     a = notice("CSO 020", "active", "12-28 10:15", 190186, received=utc("12-28 10:20"))
-    b = notice("CSO 020", "active", "12-28 22:20", 190186)          # 12 h after a's receipt: joins
-    c = notice("CSO 020", "active", "12-29 10:21", 190186)          # 12 h 1 min after b: a new chain
+    b = notice("CSO 020", "active", "12-28 22:15", 190186)          # 12 h after a's stated time: joins
+    c = notice("CSO 020", "active", "12-29 10:16", 190186)          # 12 h 1 min after b: a new chain
     recs = [a, b, c]
     O.link_chains(recs)
     assert b["parent_event_id"] == a["event_id"] and b["started_at"] == utc("12-28 10:15")
-    assert c["parent_event_id"] is None and c["raw"]["_chain"] == c["event_id"] and c["started_at"] == utc("12-29 10:21")
+    assert c["parent_event_id"] is None and c["raw"]["_chain"] == c["event_id"] and c["started_at"] == utc("12-29 10:16")
     assert "_notice_time" not in c["raw"]
 
 
@@ -283,8 +283,10 @@ def test_the_detail_field_is_checked_like_a_rate():
                 {"gallons": 10, "years": 0}, {"gallons": 10, "years": 2.5}, {"gallons": 10, "method": 7}):
         r["raw"]["average_volume"] = bad
         assert "average_volume" not in D.detail_of(r), bad
+    r["raw"]["average_volume"] = {"gallons": 10}
+    assert D.detail_of(r) == {"average_volume": {"gallons": 10}}          # years, text and method may be absent
     r["raw"]["average_volume"] = {"gallons": 10, "extra": "x"}
-    assert D.detail_of(r) == {"average_volume": {"gallons": 10}}          # years absent is allowed; unknown keys go
+    assert "average_volume" not in D.detail_of(r)                         # an unknown key refuses the object
 
 
 def test_a_linked_notices_average_texts_pass_the_records_redaction():
@@ -383,8 +385,12 @@ def test_notices_after_the_portal_records_end_stand_as_their_own_chain():
     red = [iv for iv in S.event_intervals({**b, "water_slugs": ["connecticut-river-ma"]}, "MA", later,
                                           rules=S.load_rules()) if iv["color"] == "red"]
     assert red[0]["end"].astimezone(UTC).strftime("%Y-%m-%dT%H:%M") == "2027-01-05T12:00"   # Dec. 29 07:00 + 7 d
-    # relinking the output gives the same records
-    again, _ = O.build_list("holyoke", SPEC, entries(copy.deepcopy(out)), {"ma-massdep": [portal_hol020()]}, NOW, None)
+    # linking again on the full record set the linking produced gives the same records (build_list's returned
+    # records are not an input: each run links the inbox's records)
+    full = copy.deepcopy(recs)
+    O.link_chains(full)
+    O.link_portal(full, [portal_hol020()], PERMIT)
+    again, _ = O.build_list("holyoke", SPEC, entries(full), {"ma-massdep": [portal_hol020()]}, NOW, None)
     assert again == out
 
 
@@ -407,3 +413,250 @@ def test_a_stated_end_is_used_before_the_bound():
     recs = run_020(["12-28 10:15", "12-28 17:20", "12-28 19:00"])
     out, _ = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [p]}, NOW, None)
     assert [r["duplicate_of"] is None for r in out] == [False, False, True]
+
+
+# ---------------------------------------------------------------- Astra review 2026-12-30
+
+def test_p1_1_a_late_delivered_active_notice_never_absorbs_a_later_discharge():
+    """Active stating Dec. 1 10:00 but received Dec. 10; Active stating and received Dec. 5 10:00; MassDEP's family
+    runs Dec. 1 to Dec. 6: the Dec. 5 notice stands, ongoing."""
+    a = notice("CSO 020", "active", "12-01 10:00", 190186, received=utc("12-10 10:00"))
+    b = notice("CSO 020", "active", "12-05 10:00", 190186)
+    p = portal_hol020(started_at="2026-12-01T10:00:00-05:00", published_at="2026-12-06T10:00:00-05:00",
+                      raw={"_ended_before": "2026-12-06T10:00:00-05:00"})
+    out, meta = O.build_list("holyoke", SPEC, entries([a, b]), {"ma-massdep": [p]}, NOW, None)
+    got = {r["raw"]["_inbound_id"]: r for r in out}
+    assert got[a["raw"]["_inbound_id"]]["duplicate_of"] == p["event_id"]
+    bb = got[b["raw"]["_inbound_id"]]
+    assert bb["duplicate_of"] is None and bb["parent_event_id"] is None and bb["status"] == "ongoing"
+    assert bb["started_at"] == utc("12-05 10:00")
+
+
+def test_p1_1_a_late_received_plain_active_does_not_stretch_a_chain():
+    a = notice("CSO 020", "active", "12-28 10:00", 190186, received=utc("12-29 09:00"))
+    b = notice("CSO 020", "active", "12-29 08:00", 190186)          # 22 h after a's stated time
+    O.link_chains([a, b])
+    assert b["parent_event_id"] is None and b["raw"]["_chain"] == b["event_id"]
+
+
+def test_p1_1_an_updates_receipt_still_holds_a_chain_open():
+    a = notice("CSO 020", "active", "12-28 10:00", 190186)
+    u = notice("CSO 020", "update", "12-28 10:00", 190186, received=utc("12-28 18:00"))
+    b = notice("CSO 020", "active", "12-29 05:00", 190186)          # 19 h after the start, 11 h after the update
+    O.link_chains([a, u, b])
+    assert b["parent_event_id"] == u["event_id"] and b["started_at"] == utc("12-28 10:00")
+
+
+def test_p1_1_a_receipt_minutes_before_the_stated_time_is_harmless():
+    a = notice("CSO 020", "active", "12-28 10:00", 190186)
+    u = notice("CSO 020", "update", "12-28 18:00", 190186, received=utc("12-28 17:57"))
+    b = notice("CSO 020", "active", "12-29 05:30", 190186)
+    O.link_chains([a, u, b])
+    assert u["parent_event_id"] == a["event_id"] and b["parent_event_id"] == u["event_id"]
+
+
+def test_an_update_received_after_mass_deps_end_stands_with_the_later_notices():
+    a = notice("CSO 020", "active", "12-28 10:15", 190186)
+    u = notice("CSO 020", "update", "12-28 10:15", 190186, received=utc("12-29 06:20"))   # after the bound 06:00
+    b = notice("CSO 020", "active", "12-29 06:40", 190186)
+    out, _ = O.build_list("holyoke", SPEC, entries([a, u, b]), {"ma-massdep": [portal_hol020()]}, NOW, None)
+    got = {r["raw"]["_inbound_id"]: r for r in out}
+    assert got[a["raw"]["_inbound_id"]]["duplicate_of"] == "ma-massdep:p20"
+    uu, bb = got[u["raw"]["_inbound_id"]], got[b["raw"]["_inbound_id"]]
+    assert uu["duplicate_of"] is None and uu["parent_event_id"] is None
+    assert uu["raw"]["_link_basis"] == O.AFTER_PORTAL_END_BASIS and bb["parent_event_id"] == uu["event_id"]
+    assert bb["duplicate_of"] is None and bb["status"] == "ongoing"
+
+
+def test_p1_2_an_operator_proven_ceased_notice_ends_the_whole_run_a_platform_one_is_held():
+    """Declined finding, the intended behaviour: Active 10:00, Active 12:00, Ceased 13:00, no portal record."""
+    def run(trust):
+        a = notice("CSO 020", "active", "12-28 10:00", 190186)
+        b = notice("CSO 020", "active", "12-28 12:00", 190186)
+        c = notice("CSO 020", "ceased", "12-28 13:00", 190186, trust=trust)
+        return O.build_list("holyoke", SPEC, entries([a, b, c]), {}, NOW, None)
+    out, meta = run("operator")
+    tops = shown(out)
+    assert len(tops) == 1 and tops[0]["raw"]["_notice_state"] == "ceased" and tops[0]["status"] == "ended"
+    assert tops[0]["started_at"] == utc("12-28 10:00") and meta["held_platform_only"] == 0
+    out, meta = run("platform")
+    tops = shown(out)
+    assert len(tops) == 1 and tops[0]["status"] == "ongoing" and meta["held_platform_only"] == 1
+    assert tops[0]["raw"]["_notice_time"] == utc("12-28 12:00")
+
+
+def test_p2_5_a_chain_wholly_after_the_end_leaves_the_family_free():
+    """MassDEP start 10:00, end 10:15; chains at 9:00 and 10:30 parted by a Ceased notice: the 9:00 chain joins."""
+    p = portal_hol020(started_at="2026-12-28T10:00:00-05:00", ended_at="2026-12-28T10:15:00-05:00",
+                      time_precision="minute", raw={})
+    a = notice("CSO 020", "active", "12-28 09:00", 190186)
+    c = notice("CSO 020", "ceased", "12-28 09:30", 190186, trust="operator")
+    b = notice("CSO 020", "active", "12-28 10:30", 190186)
+    recs = [a, c, b]
+    O.link_chains(recs)
+    assert O.link_portal(recs, [p], PERMIT) == 2
+    assert a["duplicate_of"] == c["duplicate_of"] == p["event_id"] and b["duplicate_of"] is None
+    assert b["parent_event_id"] is None and "_link_basis" not in b["raw"]
+
+
+def test_p2_5_a_rejected_nearest_family_lets_the_chain_try_the_next():
+    near = portal_hol020(event_id="ma-massdep:near", source_record_id="near",
+                         started_at="2026-12-28T10:30:00-05:00", ended_at="2026-12-28T10:35:00-05:00",
+                         time_precision="minute", raw={})
+    far = portal_hol020(event_id="ma-massdep:far", source_record_id="far",
+                        started_at="2026-12-28T12:00:00-05:00", status="ongoing", time_precision="minute", raw={})
+    a = notice("CSO 020", "active", "12-28 11:00", 190186)
+    recs = [a]
+    O.link_chains(recs)
+    assert O.link_portal(recs, [near, far], PERMIT) == 1 and a["duplicate_of"] == "ma-massdep:far"
+
+
+def test_p2_7_a_recognised_average_always_leaves_the_volume_and_only_a_figure_above_zero_is_carried():
+    for gal, text in ((0, "0"), (None, "about two"), (None, None)):
+        r = notice("CSO 020", "active", "12-28 10:15", 1)
+        r.update(volume_gal=gal, volume_text=text)
+        assert apply_average_volume(r) == "average_no_figure"
+        assert (r["volume_gal"], r["volume_text"], r["estimate_flag"]) == (None, None, "unknown")
+        assert "average_volume" not in r["raw"]
+        assert r["raw"].get("_average_figure_text") == (text if text else None)
+        once = copy.deepcopy(r)
+        assert apply_average_volume(r) == "average_no_figure" and r == once         # idempotent
+    zero = notice("CSO 020", "active", "12-28 10:15", 1)
+    zero.update(volume_gal=0, volume_text="0")
+    out, meta = O.build_list("holyoke", SPEC, entries([zero, notice("CSO 020", "active", "12-28 10:30", 190186)]),
+                             {}, NOW, None)
+    assert meta["averages_without_figure"] == 1 and meta["average_volumes"] == 1
+    assert meta["volumes_without_average_method"] == 0 and all(r["volume_gal"] is None for r in out)
+
+
+BAD_AVERAGES = [{"gallons": float("inf")}, {"gallons": float("nan")}, {"gallons": 10, "years": "3"},
+                {"gallons": 10, "method": {"x": 1}}, {"gallons": 0}, {"gallons": True}, {"gallons": 10, "years": 0},
+                {"gallons": 10, "zzz": 1}, "190186", None]
+
+
+def test_p2_8_one_validator_refuses_a_bad_average_whole_on_every_path():
+    from build import status as S
+    from common import checked_average_volume
+    from export import build as X
+    from export import csv as C
+    from export import detail as D
+    for bad in BAD_AVERAGES:
+        assert checked_average_volume(bad) is None, bad
+        r = notice("CSO 020", "active", "12-28 10:15", 190186)
+        r.update(volume_gal=None, volume_text=None)
+        r["raw"]["average_volume"] = bad
+        assert "average_volume" not in D.detail_of(r), bad                            # the detail field
+        keep = {"event_id": "ma-massdep:k", "source_id": "ma-massdep", "raw": {}}
+        (n,) = S.linked_notices([keep, r], {r["event_id"]: keep["event_id"]})[keep["event_id"]]
+        assert n["average_volume"] is None, bad                                       # the status build's notice
+        cell = X.linked_notices_cell([{"event_id": "x", "average_volume": bad}])
+        assert "average_volume" not in cell[0], bad                                   # the export's cell
+        assert C.average_of({"linked_notices": [{"event_id": "x", "average_volume": bad}]}) == {}, bad
+        assert C.average_of({"detail": {"average_volume": bad}}) == {}, bad
+    good = {"gallons": 190186, "text": "190,186", "years": 3, "method": METHOD}
+    assert checked_average_volume(good) == good
+
+
+# ---------------------------------------------------------------- P1-3: records kept by a failed read
+
+def _old_holyoke_file(path):
+    """An events file written before 2026-12-30: the notice's average as the volume."""
+    import json
+    r = notice("CSO 020", "active", "12-28 10:15", 190186)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"source_id": "ma-holyoke-everbridge", "ok": True, "last_ok_at": "2026-12-30T10:00:00Z",
+                                "meta": {}, "count": 1, "records": [r]}))
+    return r
+
+
+def _old_springfield_file(path):
+    import json
+
+    from ingest import ma_springfield_aquasight as SA
+    r = {"event_id": "ma-springfield-aquasight:70970", "source_id": SA.SOURCE_ID, "volume_gal": 2009573,
+         "volume_text": "2,009,573 gallons", "estimate_flag": "estimated", "status": "ended",
+         "raw": {"volume_method": SA.VOLUME_METHOD, "volume_basis": "the map's average for this outfall"}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"source_id": SA.SOURCE_ID, "ok": True, "last_ok_at": "2026-12-30T10:00:00Z",
+                                "meta": {}, "count": 3,
+                                "records": [r, dict(r, event_id="x:2"), dict(r, event_id="x:3")]}))
+
+
+def _check_kept(doc, why_words):
+    assert doc["ok"] is False and why_words in doc["error"] and doc["last_ok_at"] == "2026-12-30T10:00:00Z"
+    for r in doc["records"]:
+        assert r["volume_gal"] is None and r["volume_text"] is None and r["estimate_flag"] == "unknown"
+        assert r["raw"]["average_volume"]["gallons"] > 0
+
+
+def test_p1_3_a_holyoke_list_that_keeps_its_records_writes_them_with_the_average_apart(tmp_path, monkeypatch):
+    import json
+
+    import inbox
+    lists = {"holyoke": SPEC}
+    monkeypatch.setattr(O, "ma_context", lambda lists: {})
+    path = tmp_path / "ma-holyoke-everbridge.json"
+    _old_holyoke_file(path)
+    assert O.run(lists, tmp_path, now=NOW, reader=lambda key: (None, inbox.ABSENT)) == 1      # no file
+    _check_kept(json.loads(path.read_text()), "no file from the mail feed")
+    # a linking failure keeps the records the same way
+    _old_holyoke_file(path)
+    doc = {"schema": 1, "list_id": "holyoke", "source_id": "ma-holyoke-everbridge", "ok": True, "error": None,
+           "stats": {}, "written_at": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "entries": []}
+
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(O, "build_list", boom)
+    assert O.run(lists, tmp_path, now=NOW, reader=lambda key: (doc, None)) == 1
+    _check_kept(json.loads(path.read_text()), "could not be linked")
+
+
+def test_p1_3_springfields_map_records_kept_by_a_failed_read_carry_the_average_apart(tmp_path, monkeypatch):
+    import json
+
+    from ingest import ma_springfield_aquasight as SA
+    out = tmp_path / f"{SA.SOURCE_ID}.json"
+    row = {"id": 1, "asset": "CSO010", "start_timestamp": "2026-12-28 10:00:00", "end_timestamp": None}
+    cases = [("empty log", [], "answered no rows"),
+             ("shrunken log", [row], "records held"),     # one row against three held
+             ]
+    for name, log, words in cases:
+        _old_springfield_file(out)
+        assert SA.run([], [], log, NOW, events_dir=tmp_path, out=out, ctx={})[0] == 1, name
+        _check_kept(json.loads(out.read_text()), words)
+    # too many rows that do not build
+    _old_springfield_file(out)
+    monkeypatch.setattr(SA, "to_record", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
+    assert SA.run([], [], [row, dict(row, id=2)], NOW, events_dir=tmp_path, out=out, ctx={})[0] == 1
+    _check_kept(json.loads(out.read_text()), "did not build")
+    # the fetch fails
+    _old_springfield_file(out)
+    monkeypatch.setattr(SA, "fetch_all", lambda sess, now: (_ for _ in ()).throw(RuntimeError("down")))
+    assert SA.live(None, NOW, events_dir=tmp_path, ctx={}) == 1
+    doc = json.loads(out.read_text())
+    assert doc["ok"] is False and all(r["volume_gal"] is None and r["raw"]["average_volume"] for r in doc["records"])
+
+
+# ---------------------------------------------------------------- P2-6: days of activity unchanged by chaining
+
+def test_p2_6_rain_history_days_coverage_and_notices_are_those_of_each_notice():
+    from datetime import date
+
+    from build import rain_history as RH
+    from build import rain_likely as RL
+    recs = sequence("CSO 020", CSO_020, 190186)
+    before = [r for r in copy.deepcopy(recs) if r["raw"]["_notice_state"] != "ceased"]   # each notice its own record
+    for r in before:
+        apply_average_volume(r)
+    after, _ = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    assert {r["started_at"] for r in after} == {utc("12-28 10:15"), utc("12-30 07:15")}       # the rewrite happened
+
+    def days(rs):
+        spans = RH.report_spans(rs, lambda r: r.get("npdes_permit"))[PERMIT]
+        return sorted({s["first"] + __import__("datetime").timedelta(days=i)
+                       for s in spans for i in range((s["last"] - s["first"]).days + 1)})
+    assert days(after) == days(before) and days(before)[:2] == [date(2026, 12, 28), date(2026, 12, 29)]
+    today = date(2026, 12, 31)
+    assert RH.source_coverage(after, today) == RH.source_coverage(before, today) == date(2026, 12, 30)
+    starts = lambda rs: sorted(t for t, _ in RL.discharge_starts(rs)[PERMIT])      # noqa: E731
+    assert starts(after) == starts(before)

@@ -106,22 +106,41 @@ AVERAGE_METHOD_RE = re.compile(
 
 
 def apply_average_volume(rec: dict) -> str | None:
-    """A notice figure the notice itself calls an average per overflow (raw.volume_method holds the sentence,
-    AVERAGE_METHOD_RE) leaves the volume: raw.average_volume = {gallons, text, years, method} (method the notice's
-    sentence as kept, years the N it names), and volume_gal and volume_text become None, estimate_flag "unknown".
-    raw.volume_method stays as the notice gave it. Idempotent (a record already moved is left as it is).
+    """A notice the notice itself says gives an average per overflow (raw.volume_method holds the sentence,
+    AVERAGE_METHOD_RE) carries no volume of this discharge: volume_gal and volume_text become None and estimate_flag
+    "unknown", whatever its figure. The figure goes to raw.average_volume = {gallons, text, years, method} (method the
+    notice's sentence as kept, years the N it names) only when it is a finite number above zero; a zero, missing or
+    unreadable figure is not carried, and the notice's own words for it stay in raw._average_figure_text.
+    raw.volume_method stays as the notice gave it. Idempotent.
 
     Applied by the refresh to every e-mail record of a list (ingest.operator_mail.build_list), afresh each run, on the
     records the inbox already holds: no parser VERSION changes, so no stored message is read again; and by ma_record
     when it places at once, so a one-step read and the private read plus the refresh give the same record.
 
-    Returns "average" when the record carries an average (moved now or before), "volume" when it carries a figure
-    without the sentence (it stays a volume and is counted: a change in the operator's wording is seen), else None."""
+    Returns "average" when the record carries an average (moved now or before), "average_no_figure" when the sentence
+    is there without a usable figure (Astra 2026-12-30 P2-7), "volume" when it carries a figure without the sentence
+    (it stays a volume and is counted: a change in the operator's wording is seen), else None."""
+    from common import checked_average_volume
     raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else None
     if raw is None:
         return None
-    if isinstance(raw.get("average_volume"), dict) and rec.get("volume_gal") is None:
-        return "average"
+    method = raw.get("volume_method")
+    m = AVERAGE_METHOD_RE.search(method) if isinstance(method, str) else None
+    gal, text = rec.get("volume_gal"), rec.get("volume_text")
+    if m is None:
+        return "volume" if gal is not None or text else None
+    if gal is None and not text:
+        rec["estimate_flag"] = "unknown"
+        return "average" if checked_average_volume(raw.get("average_volume")) else "average_no_figure"
+    av = checked_average_volume({"gallons": gal, "text": text, "years": int(m.group(1)), "method": method})
+    if av:
+        raw["average_volume"] = av
+    else:
+        raw.pop("average_volume", None)
+        if text or gal is not None:
+            raw["_average_figure_text"] = str(text if text else gal)
+    rec.update(volume_gal=None, volume_text=None, estimate_flag="unknown")
+    return "average" if av else "average_no_figure"
     if rec.get("volume_gal") is None and not rec.get("volume_text"):
         return None
     method = raw.get("volume_method")

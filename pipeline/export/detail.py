@@ -780,31 +780,12 @@ def _rate_checked(v) -> dict | None:
     return out if ("low" in out or "high" in out) else None
 
 
-AVERAGE_KEYS = ("gallons", "text", "years", "method", "note")
-
-
 def _average_checked(v) -> dict | None:
-    """An average-volume object with its known keys only: gallons a positive number, years a positive whole number
-    or absent, text, method and note strings (as the source wrote them; our note is ours)."""
-    if not isinstance(v, dict):
-        return None
-    g = v.get("gallons")
-    if not isinstance(g, (int, float)) or isinstance(g, bool) or not g > 0:
-        return None
-    out = {"gallons": g}
-    y = v.get("years")
-    if y is not None:
-        if not isinstance(y, int) or isinstance(y, bool) or y <= 0:
-            return None
-        out["years"] = y
-    for k in ("text", "method", "note"):
-        x = v.get(k)
-        if x is None or x == "":
-            continue
-        if not isinstance(x, str):
-            return None
-        out[k] = _clean(x)
-    return {k: out[k] for k in AVERAGE_KEYS if k in out}
+    """common.checked_average_volume (the one validator for the detail field, the linked notices and the CSV), its
+    texts through _clean."""
+    from common import checked_average_volume
+    out = checked_average_volume(v)
+    return {k: (_clean(x) if isinstance(x, str) else x) for k, x in out.items()} if out else None
 
 
 def cell_detail(d: dict | None) -> dict:

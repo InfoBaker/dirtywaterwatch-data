@@ -556,7 +556,7 @@ def run(config: list[dict], status: list[dict] | None, log: list[dict], now: dat
     else:
         why = None
     if why:
-        write_events(SOURCE_ID, [], ok=False, error=why, path=out)
+        write_events(SOURCE_ID, [], ok=False, error=why, path=out, keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {why}", file=sys.stderr)
         return 1, [], {}
     if ctx is None:
@@ -577,7 +577,8 @@ def run(config: list[dict], status: list[dict] | None, log: list[dict], now: dat
                 kept += 1
     if len(unread) > len(log) * MAX_UNBUILT:
         why = (f"{len(unread)} of {len(log)} overflow-log rows did not build; the previous records are kept")
-        write_events(SOURCE_ID, [], ok=False, error=why, meta={"unread": unread[:50]}, path=out)
+        write_events(SOURCE_ID, [], ok=False, error=why, meta={"unread": unread[:50]}, path=out,
+                     keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {why}", file=sys.stderr)
         return 1, [], {}
     links = link(recs, read_portal(events_dir))
@@ -637,7 +638,7 @@ def live(sess, now: datetime, events_dir: Path = EVENTS_DIR, ctx: dict | None = 
     try:
         config, status, log, serr = fetch_all(sess, now)
     except Exception as e:  # noqa: BLE001
-        write_events(SOURCE_ID, [], ok=False, error=error_text(e), path=out)
+        write_events(SOURCE_ID, [], ok=False, error=error_text(e), path=out, keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     for name, rows in (("config", config), ("status", status), ("log", log)):

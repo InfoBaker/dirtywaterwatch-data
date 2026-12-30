@@ -1159,15 +1159,59 @@ def failing_since(header: dict | None) -> str | None:
     return since
 
 
+def activity_time(r: dict):
+    """The time a record shows the discharge active, as stored: an operator's e-mail notice that a chain gave its run's
+    first start keeps its own stated time in raw._notice_time (ingest/operator_mail.link_chains), and that is the
+    time of its activity; every other record's started_at. Rain history, rain thresholds and the rain caution read
+    days and notices of activity through this, so chaining leaves them as they were (Astra 2026-12-30 P2-6)."""
+    raw = r.get("raw") if isinstance(r.get("raw"), dict) else {}
+    if raw.get("_channel") == "email" and raw.get("_notice_time"):
+        return raw["_notice_time"]
+    return r.get("started_at")
+
+
+AVERAGE_VOLUME_KEYS = ("gallons", "text", "years", "method", "note")
+
+
+def checked_average_volume(v) -> dict | None:
+    """An operator's average volume per overflow (raw.average_volume; detail.average_volume; a linked notice's
+    average_volume) checked whole: gallons a finite number above zero, years a positive whole number or absent, text,
+    method and note strings or absent, no other key. Anything else refuses the object whole (None). Empty strings and
+    None count as absent. One validator for the detail field, the linked notices and the CSV (Astra 2026-12-30 P2-8)."""
+    import math
+    if not isinstance(v, dict) or any(k not in AVERAGE_VOLUME_KEYS for k in v):
+        return None
+    g = v.get("gallons")
+    if not isinstance(g, (int, float)) or isinstance(g, bool) or not math.isfinite(g) or g <= 0:
+        return None
+    out = {"gallons": g}
+    y = v.get("years")
+    if y is not None:
+        if not isinstance(y, int) or isinstance(y, bool) or y <= 0:
+            return None
+        out["years"] = y
+    for k in ("text", "method", "note"):
+        x = v.get(k)
+        if x is None or x == "":
+            continue
+        if not isinstance(x, str):
+            return None
+        out[k] = x
+    return {k: out[k] for k in AVERAGE_VOLUME_KEYS if k in out}
+
+
 def write_events(source_id: str, records: list[dict], ok: bool = True, error: str | None = None, meta: dict | None = None,
-                 path: Path | None = None, partial: bool = False, read_failed: bool = False) -> Path:
+                 path: Path | None = None, partial: bool = False, read_failed: bool = False,
+                 keep=None) -> Path:
     """Write data/build/events/<source>.json (or path). On failure (ok=False) keep the previous records and
     record the error, so a feed outage never empties a water's history. partial=True (with ok=False): a run that read
     some items and failed others, whose records already carry the previous ones for what failed: the given records
     are written, health stays false and last_ok_at stays the previous one (wi_mmsd_storm_updates, Astra re-review
     2026-11-15 P1-5); the default is unchanged for every other caller. read_failed=True (with partial=True): the
     records given are the saved ones written again because the read failed as a whole; the read counts as failed
-    (failed_reads)."""
+    (failed_reads). keep (with ok=False, not partial): a function each retained previous record passes through before
+    it is written again (a source whose record shape changed normalises its saved records the same way; health, error
+    and the failure counts are unchanged); the default keeps them as they are."""
     from http_fallback import take_barriers, take_route
     barriers = take_barriers(source_id)
     if barriers:
@@ -1184,6 +1228,8 @@ def write_events(source_id: str, records: list[dict], ok: bool = True, error: st
         # distribution_discouraged); only fetch health changes. A caller's meta adds to it.
         if not partial:
             records = prev.get("records", [])
+            if keep is not None:
+                records = [keep(r) if isinstance(r, dict) else r for r in records]
         prev_meta = prev.get("meta") or {}
         meta = {**prev_meta, **(meta or {})}
         if prev_meta.get("distribution_discouraged"):

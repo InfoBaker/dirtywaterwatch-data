@@ -41,7 +41,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-from common import BUILD_DIR, DATA_DIR, load_outfall_registry, public_error, read_json, system_wide_advisory
+from common import activity_time, BUILD_DIR, DATA_DIR, load_outfall_registry, public_error, read_json, system_wide_advisory
 from ingest.outfall_water_corrections import stated_off_water
 
 RULE = "rain_likely"
@@ -586,7 +586,7 @@ def discharge_starts(events: list[dict], skip: set[tuple[str, str]] | None = Non
         et = ev.get("event_type")
         if et not in DISCHARGE_TYPES and not (et == "unknown" and ev.get("status") == "ongoing"):
             continue
-        t = parse_t(ev.get("started_at"))
+        t = parse_t(activity_time(ev))
         if t is not None:
             out[ev["npdes_permit"]].append((t, ev["event_id"]))
     return out

@@ -2126,21 +2126,14 @@ def shown_over_links(events: list[dict], duplicates: dict) -> dict:
 # the notice's outlet (outfall_id: a portal record of CSO 018 can carry notices of CSO 018, 018B and 018_1)
 LINKED_NOTICE_FIELDS = ("event_id", "source_id", "published_at", "started_at", "ended_at", "status", "volume_gal",
                         "volume_text", "estimate_flag", "advice_text", "advice_window_hours", "outfall_id")
-AVERAGE_VOLUME_KEYS = ("gallons", "text", "years", "method", "note")
-
-
 def average_volume_of(ev: dict) -> dict | None:
     """The operator's average volume per overflow a record carries apart from its volume (raw.average_volume, set by
-    ingest/mail/ma_common.apply_average_volume and ingest/ma_springfield_aquasight.py), its known keys only; None
-    when it carries none or the gallons are not a positive number. Never this discharge's volume."""
+    ingest/mail/ma_common.apply_average_volume and ingest/ma_springfield_aquasight.py), checked whole by
+    common.checked_average_volume (the detail field's validator); None when it carries none or it fails the check.
+    Never this discharge's volume."""
+    from common import checked_average_volume
     raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
-    av = raw.get("average_volume")
-    if not isinstance(av, dict):
-        return None
-    g = av.get("gallons")
-    if not isinstance(g, (int, float)) or isinstance(g, bool) or g <= 0:
-        return None
-    return {k: av[k] for k in AVERAGE_VOLUME_KEYS if av.get(k) is not None}
+    return checked_average_volume(raw.get("average_volume"))
 
 
 def retained_water_contributions(events: list[dict], duplicates: dict) -> set[str]:

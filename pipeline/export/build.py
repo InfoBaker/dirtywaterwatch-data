@@ -180,7 +180,19 @@ LINKED_NOTICE_CELL = ("event_id", "source_id", "published_at", "ended_at", "volu
 def linked_notices_cell(v):
     if not isinstance(v, list):
         return None
-    out = [{k: n.get(k) for k in LINKED_NOTICE_CELL if n.get(k) is not None} for n in v if isinstance(n, dict)]
+    from common import checked_average_volume
+    out = []
+    for n in v:
+        if not isinstance(n, dict):
+            continue
+        cell = {k: n.get(k) for k in LINKED_NOTICE_CELL if n.get(k) is not None}
+        if "average_volume" in cell:        # checked whole, as the detail field is
+            av = checked_average_volume(cell["average_volume"])
+            if av:
+                cell["average_volume"] = av
+            else:
+                del cell["average_volume"]
+        out.append(cell)
     return out or None
 
 

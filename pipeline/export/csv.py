@@ -547,20 +547,23 @@ def linked_notice(e: dict) -> dict | None:
 def average_of(e: dict) -> dict:
     """The operator's average per overflow for the average_volume columns: the record's own (detail.average_volume),
     else the latest linked e-mail notice's (build.status.linked_notices); {} when neither gives one."""
+    from common import checked_average_volume
     d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
-    if isinstance(d.get("average_volume"), dict):
-        return d["average_volume"]
-    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and isinstance(n.get("average_volume"), dict)]
-    return ns[-1]["average_volume"] if ns else {}
+    own = checked_average_volume(d.get("average_volume"))
+    if own:
+        return own
+    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and checked_average_volume(n.get("average_volume"))]
+    return checked_average_volume(ns[-1]["average_volume"]) if ns else {}
 
 
 def average_notice(e: dict) -> dict | None:
     """The linked notice the average_volume columns come from, when they come from one (the record has no average of
     its own): its id fills notice_record_id where no notice gives a volume."""
+    from common import checked_average_volume
     d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
-    if isinstance(d.get("average_volume"), dict):
+    if checked_average_volume(d.get("average_volume")):
         return None
-    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and isinstance(n.get("average_volume"), dict)]
+    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and checked_average_volume(n.get("average_volume"))]
     return ns[-1] if ns else None
 
 

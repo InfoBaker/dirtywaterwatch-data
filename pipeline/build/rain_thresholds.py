@@ -57,7 +57,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from common import BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, RAW_DIR, now_iso, read_json, write_json
+from common import activity_time, BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, RAW_DIR, now_iso, read_json, write_json
 from common import error_text
 
 OUT_JSON = BUILD_DIR / "rain-thresholds.json"
@@ -138,7 +138,7 @@ def history(records: list[dict], no_events: list[dict], today: date) -> dict[str
         permit = r.get("npdes_permit")
         if not permit or r.get("event_type") not in DISCHARGE_TYPES:
             continue
-        d0 = local_date(r.get("started_at"))
+        d0 = local_date(activity_time(r))
         if d0 is None or d0 >= today:
             continue
         h = row(permit)
@@ -411,7 +411,7 @@ def radar_discharge_days(records: list[dict], state: str, types, by_discharger: 
         if not permit or not permit.upper().startswith(state):
             continue
         try:
-            d0 = date.fromisoformat(str(r.get("started_at") or "")[:10])
+            d0 = date.fromisoformat(str(activity_time(r) or "")[:10])
         except ValueError:
             continue
         if d0 >= today or (since and d0 < since):
