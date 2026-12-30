@@ -271,7 +271,8 @@ def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> 
     of its outfall number (the portal's HOL018 holds one report per storm for the city's CSO 018, CSO 018B and
     CSO 018_1 alike) and a chain joins one family only, so a second overflow at the same location is never folded into
     the first (Astra mail review 2026-11-17 P1-7, P1-8). Every record of a linked chain becomes duplicate_of the
-    family's shown record."""
+    family's shown record, except notices later than the end that record gives (after_portal_end), which stand as a
+    chain of their own (coordinator, 2026-12-30)."""
     if not permit:
         return 0
     fams = portal_families(portal, permit)
@@ -298,13 +299,75 @@ def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> 
         used_c.add(cid)
         used_f.add((frid, loc))
         best = f["target"]
+        late = after_portal_end(chains[cid], best)
         for r in chains[cid]:
+            if r["event_id"] in late:
+                continue
             r["duplicate_of"] = best["event_id"]
             r["raw"]["_link_basis"] = "; ".join(x for x in (r["raw"].get("_link_basis"), (
                 f"the same overflow as the MassDEP portal record {best.get('source_record_id')}: same permit and "
                 f"outfall number, starts {round(gap / 60)} min apart")) if x)
             n += 1
     return n
+
+
+AFTER_PORTAL_END_BASIS = "a notice later than the end in MassDEP's record of this discharge"
+
+
+def portal_end(target: dict) -> datetime | None:
+    """The moment MassDEP's shown record gives for the end of the discharge: its ended_at, else the bound the status
+    build uses for an ended portal record with no end time (raw._ended_before with time_precision "bound": the ceased
+    report's publication, ingest.ma_massdep.bound_ceased; build.status event windows); None when the record is not
+    ended or gives neither."""
+    if target.get("status") != "ended":
+        return None
+    end = _t(target, "ended_at")
+    if end is None and target.get("time_precision") == "bound":
+        end = parse_iso((target.get("raw") or {}).get("_ended_before"))
+    return end
+
+
+def _notice_moment(r: dict) -> datetime | None:
+    """A notice's own time: an Active or update notice's stated start (raw._notice_time or started_at), a Ceased
+    notice's end."""
+    if r["raw"].get("_notice_state") == "ceased":
+        return _t(r, "ended_at") or (None if r["raw"].get("_started_at_basis") else _t(r, "started_at"))
+    return _own_start(r)
+
+
+def after_portal_end(chain: list[dict], target: dict) -> set[str]:
+    """The notices of a chain later than the end in MassDEP's record it would join (portal_end): a run can still be
+    going when the portal's ceased report is published. They are not made duplicates; they stand as a chain of their
+    own: the first has no parent, its own id as raw._chain, its own time as started_at and the basis
+    AFTER_PORTAL_END_BASIS; the later ones take its start, as in any chain. Returns their ids (empty when the record
+    is ongoing or gives no end and no bound)."""
+    end = portal_end(target)
+    if end is None:
+        return set()
+    late = [r for r in chain if (_notice_moment(r) or datetime.min.replace(tzinfo=UTC)) > end]
+    if not late:
+        return set()
+    late.sort(key=lambda r: (_notice_moment(r), r["raw"].get("_received_at") or "", r["event_id"]))
+    ids = {r["event_id"] for r in late}
+    first = late[0]
+    unlink_starts(first)
+    first["parent_event_id"] = None
+    first["raw"]["_chain"] = first["event_id"]
+    first["raw"]["_link_basis"] = AFTER_PORTAL_END_BASIS
+    for r in late[1:]:
+        r["raw"]["_chain"] = first["event_id"]
+        if r.get("parent_event_id") not in ids:
+            r["parent_event_id"] = first["event_id"]
+        unlink_starts(r)
+        if r["raw"].get("_notice_state") == "ceased":
+            if not r.get("started_at") and first.get("started_at"):
+                r["started_at"] = first["started_at"]
+                r["raw"]["_started_at_basis"] = CEASED_START_BASIS.format(r["parent_event_id"])
+        elif first.get("started_at") and _t(r, "started_at") != _t(first, "started_at"):
+            r["raw"]["_notice_time"] = r["started_at"]
+            r["started_at"] = first["started_at"]
+            r["raw"]["_started_at_basis"] = CHAIN_START_BASIS.format(first["event_id"])
+    return ids
 
 
 def _minute(t: datetime | None) -> datetime | None:

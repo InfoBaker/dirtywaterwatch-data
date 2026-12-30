@@ -347,3 +347,63 @@ def test_the_newest_notice_keeps_its_own_seven_days_of_red_with_the_runs_first_s
     plain = {**a, "raw": {k: v for k, v in a["raw"].items() if k != "_notice_time"}}
     assert z([iv for iv in S.event_intervals(plain, "MA", later, rules=rules) if iv["color"] == "red"][0]["end"]) \
         == "2027-01-04T15:15"                                # what the first start alone would give
+
+
+# ---------------------------------------------------------------- 4. notices after the end in MassDEP's record
+
+def portal_hol020(**kw) -> dict:
+    """MassDEP's Initial-Ceased report of a CSO 020 overflow of Dec. 28, published (its end bound) Dec. 29 06:00."""
+    return {"event_id": "ma-massdep:p20", "source_record_id": "p20", "npdes_permit": PERMIT, "outfall_id": "HOL020",
+            "started_at": "2026-12-28T10:15:00-05:00", "published_at": "2026-12-29T06:00:00-05:00",
+            "parent_event_id": None, "status": "ended", "time_precision": "bound",
+            "raw": {"_ended_before": "2026-12-29T06:00:00-05:00"}, **kw}
+
+
+def run_020(times: list[str]) -> list[dict]:
+    return [notice("CSO 020", "active", t, 190186) for t in times]
+
+
+def test_notices_after_the_portal_records_end_stand_as_their_own_chain():
+    recs = run_020(["12-28 10:15", "12-28 17:20", "12-28 23:00", "12-29 06:30", "12-29 07:00"])
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [portal_hol020()]}, NOW, None)
+    by = {r["raw"].get("_notice_time") or r["started_at"]: r for r in out}
+    early = [by[utc(t)] for t in ("12-28 10:15", "12-28 17:20", "12-28 23:00")]
+    assert all(r["duplicate_of"] == "ma-massdep:p20" for r in early) and meta["linked_to_portal"] == 3
+    a, b = by[utc("12-29 06:30")], by[utc("12-29 07:00")]
+    assert a["duplicate_of"] is None and a["parent_event_id"] is None and a["raw"]["_chain"] == a["event_id"]
+    assert a["started_at"] == utc("12-29 06:30") and "_notice_time" not in a["raw"]
+    assert a["raw"]["_link_basis"] == "a notice later than the end in MassDEP's record of this discharge"
+    assert b["parent_event_id"] == a["event_id"] and b["raw"]["_chain"] == a["event_id"]
+    assert b["started_at"] == utc("12-29 06:30") and b["raw"]["_notice_time"] == utc("12-29 07:00")
+    tops = shown(out)
+    assert [t["event_id"] for t in tops] == [b["event_id"]] and b["status"] == "ongoing"
+    # red from its own time (build.status counts the windows from the notice's own time)
+    from build import status as S
+    later = datetime(2027, 1, 5, 12, 0, tzinfo=UTC)
+    red = [iv for iv in S.event_intervals({**b, "water_slugs": ["connecticut-river-ma"]}, "MA", later,
+                                          rules=S.load_rules()) if iv["color"] == "red"]
+    assert red[0]["end"].astimezone(UTC).strftime("%Y-%m-%dT%H:%M") == "2027-01-05T12:00"   # Dec. 29 07:00 + 7 d
+    # relinking the output gives the same records
+    again, _ = O.build_list("holyoke", SPEC, entries(copy.deepcopy(out)), {"ma-massdep": [portal_hol020()]}, NOW, None)
+    assert again == out
+
+
+def test_a_run_wholly_before_the_bound_all_joins():
+    recs = run_020(["12-28 10:15", "12-28 11:55", "12-28 20:00", "12-29 05:59"])
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [portal_hol020()]}, NOW, None)
+    assert meta["linked_to_portal"] == 4 and all(r["duplicate_of"] == "ma-massdep:p20" for r in out)
+
+
+def test_an_ongoing_portal_record_or_one_with_no_end_and_no_bound_takes_every_notice():
+    for p in (portal_hol020(status="ongoing", time_precision="minute", raw={}),
+              portal_hol020(time_precision="minute", raw={})):
+        recs = run_020(["12-28 10:15", "12-28 20:00", "12-29 06:30", "12-29 07:00"])
+        out, meta = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [p]}, NOW, None)
+        assert meta["linked_to_portal"] == 4 and all(r["duplicate_of"] == "ma-massdep:p20" for r in out)
+
+
+def test_a_stated_end_is_used_before_the_bound():
+    p = portal_hol020(ended_at="2026-12-28T18:00:00-05:00", time_precision="minute")
+    recs = run_020(["12-28 10:15", "12-28 17:20", "12-28 19:00"])
+    out, _ = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [p]}, NOW, None)
+    assert [r["duplicate_of"] is None for r in out] == [False, False, True]
