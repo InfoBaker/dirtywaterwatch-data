@@ -581,7 +581,7 @@ def test_a_late_removal_takes_the_link_away_and_keeps_the_record_and_its_csv_row
                                "listed_operation_id": "", "listed_operation_number": ""}
     kept = json.loads((out / "events" / f"{IA}~3A1.json").read_text())
     assert kept == record(1, "310000001")                                        # the record, without its link
-    assert C.COLUMNS[-4:-2] == ["listed_operation_id", "listed_operation_number"]
+    assert C.COLUMNS[-7:-5] == ["listed_operation_id", "listed_operation_number"]    # the average columns follow
 
 
 def test_the_link_is_the_records_own_field_for_every_request():

@@ -574,11 +574,31 @@ def end_of_local_day(dt: datetime, tz: ZoneInfo | None = None) -> datetime:
 
 def latest_start_for_windows(ev: dict, start: datetime, state: str | None = None) -> datetime:
     """NY SPRTK's date-only start can be the stored date or the next day. Windows count from the
-    end of that later calendar day; the record and the beginning of the interval retain the stored date."""
+    end of that later calendar day; the record and the beginning of the interval retain the stored date.
+
+    An operator's e-mail notice that a chain gave the first notice's start (ingest/operator_mail.link_chains:
+    raw._notice_time, the time the notice itself states, later than the start): windows count from its own time, so
+    the newest notice of a discharge keeps the period it had as a record of its own; the interval still begins at the
+    discharge's first start."""
     if ev.get("source_id") == "ny-dec-sprtk" and ev.get("time_precision") == "day" and ev.get("started_at"):
         tz = event_zone(ev, state)
         return end_of_local_day(end_of_local_day(start, tz), tz)
+    own = notice_time(ev)
+    if own is not None and own > start:
+        return own
     return start
+
+
+NOTICE_TIME_BASIS = "The operator's latest notice reported this outlet active. We count the period from that notice."
+
+
+def notice_time(ev: dict) -> datetime | None:
+    """The stated time of an operator's e-mail notice whose record carries its discharge's first start
+    (raw._notice_time, ingest/operator_mail.link_chains); None for every other record."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    if raw.get("_channel") != "email" or not raw.get("_notice_time"):
+        return None
+    return parse_time(raw["_notice_time"])
 
 
 @functools.lru_cache(maxsize=64)
@@ -2102,9 +2122,18 @@ def shown_over_links(events: list[dict], duplicates: dict) -> dict:
 
 
 # the facts of an operator's e-mail notice shown on the record it repeats (ingest/operator_mail.py: a Massachusetts
-# notice and the MassDEP portal's record of the same overflow are one event; the portal leaves the volume blank)
+# notice and the MassDEP portal's record of the same overflow are one event; the portal leaves the volume blank), and
+# the notice's outlet (outfall_id: a portal record of CSO 018 can carry notices of CSO 018, 018B and 018_1)
 LINKED_NOTICE_FIELDS = ("event_id", "source_id", "published_at", "started_at", "ended_at", "status", "volume_gal",
-                        "volume_text", "estimate_flag", "advice_text", "advice_window_hours")
+                        "volume_text", "estimate_flag", "advice_text", "advice_window_hours", "outfall_id")
+def average_volume_of(ev: dict) -> dict | None:
+    """The operator's average volume per overflow a record carries apart from its volume (raw.average_volume, set by
+    ingest/mail/ma_common.apply_average_volume and ingest/ma_springfield_aquasight.py), checked whole by
+    common.checked_average_volume (the detail field's validator); None when it carries none or it fails the check.
+    Never this discharge's volume."""
+    from common import checked_average_volume
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    return checked_average_volume(raw.get("average_volume"))
 
 
 def retained_water_contributions(events: list[dict], duplicates: dict) -> set[str]:
@@ -2139,9 +2168,10 @@ def added_notice(ev: dict) -> dict:
 
 
 def linked_notices(events: list[dict], duplicates: dict, added: list[dict] | None = None) -> dict:
-    """{kept event_id: [the e-mail notices linked to it as duplicates, oldest first]}: each with its own source, times
-    and estimated volume, so a page can show the operator's figure next to the record it repeats, cited to the
-    notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried. added: the add-only
+    """{kept event_id: [the e-mail notices linked to it as duplicates, oldest first]}: each with its own source, times,
+    outlet (outfall_id), estimated volume and the operator's average per overflow (average_volume, never a volume of
+    this discharge; volume_gal is None where the notice's figure is an average), so a page can show the operator's
+    figure next to the record it repeats, cited to the notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried. added: the add-only
     notices load_events kept out of the events (ADDED_NOTICES), each joined to the record shown for its duplicate_of,
     with its publication time only, once per source and kind of notice (the earliest of twins and re-sends)."""
     by_id = {e.get("event_id"): e for e in events}
@@ -2156,6 +2186,7 @@ def linked_notices(events: list[dict], duplicates: dict, added: list[dict] | Non
             continue
         item = {k: ev.get(k) for k in LINKED_NOTICE_FIELDS}
         item["volume_method"] = raw.get("volume_method")
+        item["average_volume"] = average_volume_of(ev)
         out[keep].append(item)
     for n in added or []:
         keep, seen = n.get("duplicate_of"), set()
@@ -4906,8 +4937,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
             for iv in out:
                 iv["rule_applied"]["start_bound"] = {
                     "at": iso(latest_start),
-                    "basis": "DEC's stored start date can be one day early. We count the window from the end "
-                             "of the next day."}
+                    "basis": NOTICE_TIME_BASIS if notice_time(ev) == latest_start else
+                    "DEC's stored start date can be one day early. We count the window from the end of the next day."}
         return out
 
     if st == "ongoing" and end is None:

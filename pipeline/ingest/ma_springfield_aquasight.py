@@ -34,10 +34,13 @@ Records (one cso record per log row, in ingest.ma_massdep's shape)
     garbled date (one row ends in the year 0023) is not read: parse_error, and an unread end leaves ended_at null.
   - status ended with ended_at from end_timestamp; ongoing when the row has no end. reported_at is the row's checked
     time (the map's own check time); published_at null (the map states none).
-  - Volume: the map's pop-up prints the outfall's avg_volume for every event. The commission calls it its three-year
-    average discharge per event, an estimate for its notice, not a measurement. It is carried (estimate_flag
-    "estimated", raw.volume_method) only on events that started on or after the config row's row_create_time (the
-    averages now shown date from 2026-01-12); an earlier event gets no volume, since another average applied then.
+  - Volume: the map gives none for an event. Its pop-up prints the outfall's avg_volume for every event, which the
+    commission calls its three-year average discharge per event, an estimate for its notice, not a measurement. Since
+    2026-12-30 it is carried apart, never as the event's volume: raw.average_volume {gallons, text, years 3, note (our
+    sentence, AVERAGE_NOTE)}, with raw.volume_basis naming the map's figure; volume_gal and volume_text stay empty
+    and estimate_flag "unknown". It is carried only on events that started on or after the config row's
+    row_create_time (the averages now shown date from 2026-01-12); an earlier event gets none, since another average
+    applied then.
   - Place: ingest.mail.ma_common.place (the MassDEP CSOs layer as ma_massdep last cached it, the ECHO outfall registry,
     the portal waterbody crosswalk), as the e-mail notices and Somerville's rows are placed; else the map's own point.
   - advice_text: the map's own pop-up wording (the 314 CMR 16.04(10)(g) wording), 48 hours from the end.
@@ -139,6 +142,27 @@ VOLUME_METHOD = ("Springfield Water and Sewer Commission's estimate for its noti
                  "discharge per event, which its map shows for every event at the outfall; not a measurement of this "
                  "event")
 PERSONAL_CONFIG_KEYS = re.compile(r"(?i)(_user|user_|^user$|created_by|modified_by|email|phone)")
+
+
+AVERAGE_NOTE = "Springfield Water and Sewer Commission's map shows this figure for every overflow at the outlet."
+
+
+def average_volume(gallons: int) -> dict:
+    """raw.average_volume of a map event: the outfall's three-year average per event, as the map gives it, with our
+    note (AVERAGE_NOTE); never the event's volume."""
+    return {"gallons": gallons, "text": f"{gallons:,} gallons", "years": 3, "note": AVERAGE_NOTE}
+
+
+def average_out_of_volume(rec: dict) -> dict:
+    """A record built before 2026-12-30 (kept when its row does not build) carried the average as its volume: moved to
+    raw.average_volume as to_record now writes it. Idempotent; a record without the average is left as it is."""
+    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else None
+    gal = rec.get("volume_gal")
+    if raw is not None and raw.get("volume_method") == VOLUME_METHOD and isinstance(gal, int) and gal > 0:
+        raw["average_volume"] = average_volume(gal)
+        raw.pop("volume_method", None)
+        rec.update(volume_gal=None, volume_text=None, estimate_flag="unknown")
+    return rec
 
 
 class ReadError(Exception):
@@ -360,19 +384,18 @@ def to_record(row: dict, cfg: dict | None, ctx: dict, fetched_at: str) -> dict:
         raw["_end_note"] = "the map gives an end that is not read: ended, end time not confirmed"
     checked, _ = local_time(row.get("checked"))
 
-    # volume: the outfall's current three-year average, only on events since that average was set
-    vol = vol_text = None
+    # the outfall's current three-year average per event, carried apart from the volume (the map gives no volume of
+    # this event), only on events since that average was set
     avg = (cfg or {}).get("avg_volume")
     since, _ = local_time((cfg or {}).get("row_create_time"))
     if isinstance(avg, (int, float)) and not isinstance(avg, bool) and avg > 0 and since is not None and start is not None:
         if utc(start) >= utc(since):
-            vol, vol_text = int(avg), f"{int(avg):,} gallons"
-            raw["volume_method"] = VOLUME_METHOD
+            raw["average_volume"] = average_volume(int(avg))
             raw["volume_basis"] = (f"the map's average for this outfall (note \"{(cfg or {}).get('note')}\", set "
                                    f"{cfg.get('row_create_time')} local time)")
         else:
             raw["_volume_note"] = (f"the map's three-year average for this outfall was set {cfg.get('row_create_time')}, "
-                                   "after this event; the average shown then is not on the map, so no volume is carried")
+                                   "after this event; the average shown then is not on the map, so none is carried")
 
     lay = echo = None
     slugs, wmatch, wnote = [], "none", {}
@@ -408,7 +431,7 @@ def to_record(row: dict, cfg: dict | None, ctx: dict, fetched_at: str) -> dict:
         lat=lat, lon=lon, coord_source=coord_source,
         started_at=iso(start), ended_at=iso(end), time_precision="minute" if start else None,
         reported_at=iso(checked), published_at=None, source_updated_at=None, fetched_at=fetched_at,
-        volume_gal=vol, volume_text=vol_text, estimate_flag="estimated" if vol is not None else "unknown",
+        volume_gal=None, volume_text=None, estimate_flag="unknown",
         authority=AUTHORITY, advice_text=ADVICE if start else None, advice_window_hours=48 if start else None,
         advice_window_basis=ADVICE_BASIS if start else None,
         source_url=PAGE_URL, raw=raw, parse_error="; ".join(problems) or None,
@@ -536,7 +559,7 @@ def run(config: list[dict], status: list[dict] | None, log: list[dict], now: dat
     else:
         why = None
     if why:
-        write_events(SOURCE_ID, [], ok=False, error=why, path=out)
+        write_events(SOURCE_ID, [], ok=False, error=why, path=out, keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {why}", file=sys.stderr)
         return 1, [], {}
     if ctx is None:
@@ -553,11 +576,12 @@ def run(config: list[dict], status: list[dict] | None, log: list[dict], now: dat
             old = before.get(str(row.get("id")))
             if old is not None:             # the previous version of the record stays
                 old["raw"] = {**(old.get("raw") or {}), "_kept_previous_since": fetched_at}
-                recs.append(old)
+                recs.append(average_out_of_volume(old))
                 kept += 1
     if len(unread) > len(log) * MAX_UNBUILT:
         why = (f"{len(unread)} of {len(log)} overflow-log rows did not build; the previous records are kept")
-        write_events(SOURCE_ID, [], ok=False, error=why, meta={"unread": unread[:50]}, path=out)
+        write_events(SOURCE_ID, [], ok=False, error=why, meta={"unread": unread[:50]}, path=out,
+                     keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {why}", file=sys.stderr)
         return 1, [], {}
     links = link(recs, read_portal(events_dir))
@@ -569,6 +593,7 @@ def run(config: list[dict], status: list[dict] | None, log: list[dict], now: dat
             "crosswalk": crosswalk_check(ctx), "outfalls": outfalls, "status_note": STATUS_NOTE,
             "data_not_received": [o["outfall_id"] or o["asset"] for o in outfalls if o["map_status"] == "notActive"],
             "with_volume": sum(r["volume_gal"] is not None for r in recs),
+            "with_average_volume": sum(isinstance((r.get("raw") or {}).get("average_volume"), dict) for r in recs),
             "parse_errors": sum(bool(r["parse_error"]) for r in recs),
             "time_note": "the map's times have no zone; read as America/New_York",
             "volume_note": VOLUME_METHOD, "covers_permits": [PERMIT], "statewide": False}
@@ -616,7 +641,7 @@ def live(sess, now: datetime, events_dir: Path = EVENTS_DIR, ctx: dict | None = 
     try:
         config, status, log, serr = fetch_all(sess, now)
     except Exception as e:  # noqa: BLE001
-        write_events(SOURCE_ID, [], ok=False, error=error_text(e), path=out)
+        write_events(SOURCE_ID, [], ok=False, error=error_text(e), path=out, keep=average_out_of_volume)
         print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
         return 1
     for name, rows in (("config", config), ("status", status), ("log", log)):

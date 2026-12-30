@@ -25,7 +25,11 @@ One event, not two
   A Massachusetts notice and MassDEP's portal record of the same overflow (same permit, same outfall number, starts
   within 3 hours) are one event: every e-mail record of that notice chain becomes duplicate_of the portal's shown
   record (the one no later portal record replaces), so the portal's record keeps the map and the e-mail's facts it
-  lacks (the estimated volume, the cessation time) are attached to it by the status build (linked_notices).
+  lacks (the cessation time, an estimated volume, the operator's average per overflow) are attached to it by the status
+  build (linked_notices). A chain is one overflow at one notice location: the Active notices an outlet sends each time
+  it activates again, with no Ceased notice between them and none more than ACTIVE_AGAIN_HOURS after the one before,
+  are one chain (link_chains); a portal family may take one chain per location of its outfall number (link_portal).
+  A figure the notice calls an average per overflow is carried apart from the volume (ma_common.apply_average_volume).
   Manchester's e-mails repeat the city's page posts (ingest.nh_permittees): each becomes the duplicate of its post.
   This module runs after ma_massdep and nh_permittees (sorted order) and reads their events files of the same run.
   A message proven only by a shared sending platform (raw._trust "platform", Holyoke's Everbridge) may add to another
@@ -58,7 +62,7 @@ from pathlib import Path
 import inbox
 from common import DATA_DIR, EVENTS_DIR, read_json, write_events
 from ingest.mail import PARSERS
-from ingest.mail.ma_common import apply_place
+from ingest.mail.ma_common import apply_average_volume, apply_place
 from ingest.mail.message import outfall_number, parse_iso
 
 LISTS_FILE = DATA_DIR / "mail-lists.json"
@@ -103,38 +107,109 @@ def _t(r: dict, *keys) -> datetime | None:
 
 
 RESEND_MINUTES = 10             # two notices of one outfall this close in their stated time are one notice sent twice
+ACTIVE_AGAIN_HOURS = 12         # a later Active notice of an open chain within this of its latest notice is the same discharge
+ACTIVE_AGAIN_BASIS = "a later notice for this outlet, grouped with the earlier one: we received no end notice between them"
+CHAIN_START_BASIS = "the time of the first notice we grouped for this outlet, {}"
+CEASED_START_BASIS = "the start of the earlier notice {}"
+
+
+def _own_start(r: dict) -> datetime | None:
+    """The time a notice itself states as the start: raw._notice_time when a chain gave the record its first start
+    (link_chains), else started_at."""
+    return parse_iso((r.get("raw") or {}).get("_notice_time")) or _t(r, "started_at")
 
 
 def _activity(r: dict) -> datetime | None:
     """The latest moment a record shows the overflow still going: its stated start or, for an update, its receipt."""
-    ts = [t for t in (_t(r, "started_at"), parse_iso((r.get("raw") or {}).get("_received_at"))) if t]
+    ts = [t for t in (_own_start(r), parse_iso((r.get("raw") or {}).get("_received_at"))) if t]
     return max(ts) if ts else None
 
 
+def _chain_moment(r: dict) -> datetime | None:
+    """The moment a notice shows its discharge going, for the 12-hour rule: its own stated time; for an update ("Active
+    for 8 hours", which restates the start) the later of that and its receipt, since an update says the discharge is
+    active when it is sent. A plain Active notice received late counts by its stated time (Astra 2026-12-30 P1-1)."""
+    s = _own_start(r)
+    if r["raw"].get("_notice_state") == "update":
+        rec = parse_iso(r["raw"].get("_received_at"))
+        return max(x for x in (s, rec) if x) if (s or rec) else None
+    return s
+
+
+def notice_location(r: dict) -> tuple | None:
+    """The notice location a chain is kept per: the permit, the outfall number and suffix, the location as the notice
+    names it (outfall_id: "CSO 018_1" reads as number 18 with no suffix, the same as "CSO 018", so the name tells them
+    apart) and the "Partly Treated" mark (raw.partly_treated). None for a record with no outfall number."""
+    raw = r.get("raw") or {}
+    if raw.get("_outfall_key") is None:
+        return None
+    name = re.sub(r"\s+", " ", str(r.get("outfall_id") or "")).strip().upper()
+    return (r.get("npdes_permit"), raw.get("_outfall_key"), raw.get("_outfall_suffix") or "", name,
+            bool(raw.get("partly_treated")))
+
+
+def unlink_starts(r: dict) -> None:
+    """Undo what link_chains wrote to a record's start (a chain's first start, a Ceased notice's inherited start), so
+    linking the full record set it produced again gives the same result."""
+    raw = r.get("raw") or {}
+    basis = str(raw.get("_started_at_basis") or "")
+    if raw.get("_notice_time"):
+        r["started_at"] = raw.pop("_notice_time")
+        raw.pop("_started_at_basis", None)
+    elif basis.startswith(CEASED_START_BASIS.format("")) and raw.get("_notice_state") == "ceased":
+        r["started_at"] = None
+        raw.pop("_started_at_basis", None)
+
+
 def link_chains(records: list[dict]) -> None:
-    """Within one list: the notices of one outfall's overflow form a chain (Active, its 8-hour updates and re-sends,
-    then Ceased and any re-send of the Ceased), each the child of the one before, so the newest is the record shown.
-    A Ceased notice takes the chain's start from the earlier notice (the operator's own start). A Ceased notice closes
-    the open chain when its end is no earlier than the chain's start and within CHAIN_HOURS of the chain's latest
-    notice; a second Ceased notice with the same end (RESEND_MINUTES) joins the closed chain. raw._chain names the
-    chain's first record. (Astra mail review 2026-11-17 P1-9.)"""
+    """Within one list: the notices of one overflow at one notice location (notice_location) form a chain (Active, the
+    Active notices sent each time the outlet activates again, its 8-hour updates and re-sends, then Ceased and any
+    re-send of the Ceased), each the child of the one before, so the newest is the record shown.
+
+    An Active notice or an update joins the location's open chain (no Ceased notice closed it) when its stated time is
+    within RESEND_MINUTES of the newest notice's (a re-send or an update) or within ACTIVE_AGAIN_HOURS, before or
+    after, of the chain's latest moment (_chain_moment: the latest stated time, or an update's receipt; a notice
+    stating a time more than 12 hours before it, a late-delivered message, starts a chain of its own): Holyoke sends an Active notice with a new "Time of
+    discharge" each time an outlet activates again, and one Ceased notice when it stops. Basis for 12 hours: the
+    regulation's eight-hour update (314 CMR 16.04) is the longest a continuing discharge goes without a notice by rule;
+    over the city's 534 notices to Dec. 30, 2026 (105 runs from a first Active notice to a Ceased notice), the 293 gaps
+    between consecutive Active notices inside a run have a median of 40 minutes, a 90th percentile of 180, a 99th of
+    485 (the eight-hour update) and a largest of 590; 12 hours is one and a half update intervals. A notice later
+    than that starts a new chain, so a lost Ceased notice does not merge two storms. MassDEP's portal holds one Public
+    Notification Report per outlet number per storm, its start the first Active notice's time to the minute (Dec. 5
+    and Dec. 7, 2026).
+
+    A joined notice whose own time is not the chain's first start takes the first start as started_at; its own time is
+    kept in raw._notice_time and raw._started_at_basis names the first notice. A Ceased notice takes the chain's start
+    from the earlier notice (the operator's own start). A Ceased notice closes the open chain when its end is no
+    earlier than the newest notice's own time and within CHAIN_HOURS of that notice's latest moment; a second Ceased
+    notice with the same end (RESEND_MINUTES) joins the closed chain. raw._chain names the chain's first record.
+    A Ceased notice proven by the operator's own domain ends the whole run it closes, every Active notice of it
+    included (intended, coordinator 2026-12-30: the run is one discharge and that notice is its end); one proven only
+    by a shared platform is held by build_list and ends nothing. (Astra mail review 2026-11-17 P1-9.)
+
+    Linking is made afresh each run from the inbox's records (build_list resets the links and the starts it wrote,
+    unlink_starts): run on the full record set it produced, link_chains and link_portal give the same result.
+    build_list's returned records are not an input (the notices it holds back are not among them)."""
     groups = defaultdict(list)
     for r in records:
-        groups[(r.get("npdes_permit"), (r.get("raw") or {}).get("_outfall_key"))].append(r)
-    for (_, key), rs in groups.items():
+        groups[notice_location(r)].append(r)
+    for key, rs in groups.items():
         if key is None:
             for r in rs:
                 r["raw"]["_chain"] = r["event_id"]
             continue
-        rs.sort(key=lambda r: (_t(r, "started_at", "ended_at") or datetime.max.replace(tzinfo=UTC),
+        rs.sort(key=lambda r: (_own_start(r) or _t(r, "ended_at") or datetime.max.replace(tzinfo=UTC),
                                r["raw"].get("_received_at") or "", r["event_id"]))
         head = None                  # the newest record of the open chain
         closed = None                # the newest record of the chain a Ceased notice closed last
+        first = None                 # the open chain's first record
+        latest = None                # the open chain's latest moment (_chain_moment)
         for r in rs:
             st = r["raw"].get("_notice_state")
-            s, e = _t(r, "started_at"), _t(r, "ended_at")
+            s, e = _own_start(r), _t(r, "ended_at")
             open_ = head is not None and head["status"] == "ongoing"
-            hs = _t(head, "started_at") if head else None
+            hs = _own_start(head) if head else None
             act = _activity(head) if head else None
 
             def join(parent, why):
@@ -143,12 +218,21 @@ def link_chains(records: list[dict]) -> None:
                 r["raw"]["_link_basis"] = why
                 if not r.get("started_at") and parent.get("started_at"):
                     r["started_at"] = parent["started_at"]
-                    r["raw"]["_started_at_basis"] = f"the start of the earlier notice {parent['event_id']}"
+                    r["raw"]["_started_at_basis"] = CEASED_START_BASIS.format(parent["event_id"])
             if st in ("active", "update") and s is not None:
                 if open_ and hs and abs((s - hs).total_seconds()) <= RESEND_MINUTES * 60:
                     join(head, "the same outfall and start as the earlier notice (an update or a re-send)")
+                elif open_ and latest and abs((s - latest).total_seconds()) <= ACTIVE_AGAIN_HOURS * 3600:
+                    join(head, ACTIVE_AGAIN_BASIS)
                 else:
                     r["raw"]["_chain"] = r["event_id"]
+                    first, latest = r, None
+                if first is not r and first.get("started_at") and _t(first, "started_at") != s:
+                    r["raw"]["_notice_time"] = r["started_at"]
+                    r["started_at"] = first["started_at"]
+                    r["raw"]["_started_at_basis"] = CHAIN_START_BASIS.format(first["event_id"])
+                a = _chain_moment(r)
+                latest = max(x for x in (latest, a) if x) if (latest or a) else None
                 head = r
             elif st == "ceased" and e is not None and open_ and hs and hs <= e \
                     and act and e <= act + timedelta(hours=CHAIN_HOURS):
@@ -165,6 +249,8 @@ def link_chains(records: list[dict]) -> None:
                 head = r if st != "ceased" else None
                 if st == "ceased":
                     closed = r
+                else:
+                    first, latest = r, _chain_moment(r)
 
 
 def portal_families(portal: list[dict], permit: str) -> list[dict]:
@@ -198,10 +284,13 @@ def portal_families(portal: list[dict], permit: str) -> list[dict]:
 
 
 def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> int:
-    """Each e-mail chain to MassDEP's record of the same overflow, one to one: same permit and outfall number,
-    starts within PORTAL_LINK_HOURS; the closest pairs are taken first and a portal overflow is given to one chain only,
-    so a second overflow of the same outfall is never folded into the first (Astra mail review 2026-11-17 P1-7, P1-8).
-    Every record of a linked chain becomes duplicate_of the family's shown record."""
+    """Each e-mail chain to MassDEP's record of the same overflow: same permit and outfall number, starts within
+    PORTAL_LINK_HOURS; the closest pairs are taken first. A portal family takes at most one chain per notice location
+    of its outfall number (the portal's HOL018 holds one report per storm for the city's CSO 018, CSO 018B and
+    CSO 018_1 alike) and a chain joins one family only, so a second overflow at the same location is never folded into
+    the first (Astra mail review 2026-11-17 P1-7, P1-8). Every record of a linked chain becomes duplicate_of the
+    family's shown record, except notices later than the end that record gives (after_portal_end), which stand as a
+    chain of their own (coordinator, 2026-12-30)."""
     if not permit:
         return 0
     fams = portal_families(portal, permit)
@@ -219,22 +308,109 @@ def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> 
             if f["num"] == key:
                 gap = abs((f["start"] - s).total_seconds())
                 if gap <= PORTAL_LINK_HOURS * 3600:
-                    pairs.append((gap, cid, f["root"], f))
+                    pairs.append((gap, cid, f["root"], f, notice_location(root)))
     pairs.sort(key=lambda x: (x[0], x[1], x[2]))
     used_c, used_f, n = set(), set(), 0
-    for gap, cid, frid, f in pairs:
-        if cid in used_c or frid in used_f:
+    for gap, cid, frid, f, loc in pairs:
+        if cid in used_c or (frid, loc) in used_f:
             continue
+        if len(late_notices(chains[cid], f["target"])) == len(chains[cid]):
+            continue        # every notice is later than the family's end: no slot is taken, the chain tries its next
+            #                 family and the family stays free (Astra 2026-12-30 P2-5)
         used_c.add(cid)
-        used_f.add(frid)
+        used_f.add((frid, loc))
         best = f["target"]
+        late = after_portal_end(chains[cid], best)
         for r in chains[cid]:
+            if r["event_id"] in late:
+                continue
             r["duplicate_of"] = best["event_id"]
             r["raw"]["_link_basis"] = "; ".join(x for x in (r["raw"].get("_link_basis"), (
                 f"the same overflow as the MassDEP portal record {best.get('source_record_id')}: same permit and "
                 f"outfall number, starts {round(gap / 60)} min apart")) if x)
             n += 1
     return n
+
+
+AFTER_PORTAL_END_BASIS = "a notice for this outlet after the end in MassDEP's record"
+
+
+def portal_end(target: dict) -> datetime | None:
+    """The moment MassDEP's shown record gives for the end of the discharge: its ended_at, else the bound the status
+    build uses for an ended portal record with no end time (raw._ended_before with time_precision "bound": the ceased
+    report's publication, ingest.ma_massdep.bound_ceased; build.status event windows); None when the record is not
+    ended or gives neither."""
+    if target.get("status") != "ended":
+        return None
+    end = _t(target, "ended_at")
+    if end is None and target.get("time_precision") == "bound":
+        end = parse_iso((target.get("raw") or {}).get("_ended_before"))
+    return end
+
+
+def _notice_moment(r: dict) -> datetime | None:
+    """A notice's own time: an Active notice's stated start (raw._notice_time or started_at); an update's receipt
+    when later (it says the discharge is active when it is sent; coordinator 2026-12-30); a Ceased notice's end."""
+    if r["raw"].get("_notice_state") == "ceased":
+        return _t(r, "ended_at") or (None if r["raw"].get("_started_at_basis") else _t(r, "started_at"))
+    return _chain_moment(r)
+
+
+def late_notices(chain: list[dict], target: dict) -> list[dict]:
+    """The notices of a chain later than the end the portal record gives (portal_end); [] when it gives none. Pure."""
+    end = portal_end(target)
+    if end is None:
+        return []
+    return [r for r in chain if (_notice_moment(r) or datetime.min.replace(tzinfo=UTC)) > end]
+
+
+def after_portal_end(chain: list[dict], target: dict) -> set[str]:
+    """The notices of a chain later than the end in MassDEP's record it would join (portal_end): a run can still be
+    going when the portal's ceased report is published. They are not made duplicates; they stand as a chain of their
+    own: the first has no parent, its own id as raw._chain, its own time as started_at and the basis
+    AFTER_PORTAL_END_BASIS; the later ones take its start, as in any chain. Parent links never cross the split
+    either way. Returns their ids (empty when the record is ongoing or gives no end and no bound)."""
+    late = late_notices(chain, target)
+    if not late:
+        return set()
+    late.sort(key=lambda r: (_notice_moment(r), r["raw"].get("_received_at") or "", r["event_id"]))
+    ids = {r["event_id"] for r in late}
+    # the notices that join keep no link into the ones kept out (Astra pass 2, P1): a joining notice whose parent is
+    # kept out points to its nearest earlier joining notice, else none, so no joining notice replaces a standing one;
+    # if the chain's first notice is kept out, the earliest joining notice names the joining part
+    by_id = {r["event_id"]: r for r in chain}
+    joining = [r for r in chain if r["event_id"] not in ids]
+    for r in joining:
+        par, seen = r.get("parent_event_id"), set()
+        while par in ids and par not in seen:
+            seen.add(par)
+            par = by_id[par].get("parent_event_id")
+        r["parent_event_id"] = par
+    if joining and joining[0]["raw"].get("_chain") in ids:
+        root = min(joining, key=lambda r: (_notice_moment(r) or datetime.max.replace(tzinfo=UTC), r["event_id"]))
+        for r in joining:
+            r["raw"]["_chain"] = root["event_id"]
+            if r is root:
+                r["parent_event_id"] = None
+    first = late[0]
+    unlink_starts(first)
+    first["parent_event_id"] = None
+    first["raw"]["_chain"] = first["event_id"]
+    first["raw"]["_link_basis"] = AFTER_PORTAL_END_BASIS
+    for r in late[1:]:
+        r["raw"]["_chain"] = first["event_id"]
+        if r.get("parent_event_id") not in ids:
+            r["parent_event_id"] = first["event_id"]
+        unlink_starts(r)
+        if r["raw"].get("_notice_state") == "ceased":
+            if not r.get("started_at") and first.get("started_at"):
+                r["started_at"] = first["started_at"]
+                r["raw"]["_started_at_basis"] = CEASED_START_BASIS.format(r["parent_event_id"])
+        elif first.get("started_at") and _t(r, "started_at") != _t(first, "started_at"):
+            r["raw"]["_notice_time"] = r["started_at"]
+            r["started_at"] = first["started_at"]
+            r["raw"]["_started_at_basis"] = CHAIN_START_BASIS.format(first["event_id"])
+    return ids
 
 
 def _minute(t: datetime | None) -> datetime | None:
@@ -358,11 +534,16 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         r["parent_event_id"] = None
         for k in ("_chain", "_link_basis"):
             r["raw"].pop(k, None)
+        unlink_starts(r)
     if spec.get("outfall_prefix") and ctx is not None:
         for r in recs:              # placed with this run's lookups (the private read does not place)
             if (r.get("raw") or {}).get("_outfall_key") is not None:
                 apply_place(r, spec, ctx)
-    stats = {}
+    # a figure the notice calls an average per overflow is not this discharge's volume (ma_common.apply_average_volume);
+    # done here, afresh each run, so no parser VERSION changes and no stored message is read again
+    kinds = Counter(apply_average_volume(r) for r in recs)
+    stats = {"average_volumes": kinds.get("average", 0), "averages_without_figure": kinds.get("average_no_figure", 0),
+             "volumes_without_average_method": kinds.get("volume", 0)}
     if adds_to(spec):
         # an add-only list: no chains (each notice carries its own start and joins its own record), no stand-alone
         # record, whatever the sender check proved; held notices are counted, twins and re-sends once
@@ -519,6 +700,14 @@ def read_inbox(source_id: str, now: datetime, reader=None, list_id: str | None =
     return doc, None, about
 
 
+def kept_record(r: dict) -> dict:
+    """A list's previous record kept when this run cannot use its file: a figure its notice calls an average per
+    overflow leaves the volume (apply_average_volume, idempotent), as a fresh run would make it."""
+    if isinstance(r.get("raw"), dict):
+        apply_average_volume(r)
+    return r
+
+
 def run(lists: dict, events_dir: Path = EVENTS_DIR, now: datetime | None = None, reader=None) -> int:
     """Each notice list's file from the inbox -> its events file. 0 when every list was written from a usable file.
     A list whose file cannot be used, or whose linking fails, keeps its previous records; the other lists go on."""
@@ -541,7 +730,8 @@ def run(lists: dict, events_dir: Path = EVENTS_DIR, now: datetime | None = None,
             except Exception as e:  # noqa: BLE001 - one list's failure never stops the others
                 why = f"the mail feed's file could not be linked ({type(e).__name__})"
         if why:
-            write_events(sid, [], ok=False, error=why, meta={"inbox": about}, path=path)
+            # the kept records take this run's shape too (an average leaves the volume), health still false
+            write_events(sid, [], ok=False, error=why, meta={"inbox": about}, path=path, keep=kept_record)
             print(f"  {lid}: {why}; the list keeps its previous records", file=sys.stderr)
             kept += 1
             continue

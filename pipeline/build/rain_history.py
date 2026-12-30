@@ -69,7 +69,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from common import BUILD_DIR, DATA_DIR, read_json
+from common import activity_time, BUILD_DIR, DATA_DIR, read_json
 from common import error_detail
 
 METHOD_VERSION = 2       # 2: the review fixes of 2026-11-14 (gaps keep followed storms, observed days, lag from
@@ -187,7 +187,7 @@ def report_spans(records: list[dict], permit_of, skip=frozenset(), cfg: dict | N
         if (permit.upper(), oid) in skip:
             left[permit]["not_rain_driven"] += 1
             continue
-        d0 = rain_day(r.get("started_at"), prec)
+        d0 = rain_day(activity_time(r), prec)
         if d0 is None:
             left[permit]["no_start"] += 1
             continue
@@ -656,7 +656,7 @@ def source_coverage(records: list[dict], today: date) -> date | None:
     for r in records:
         if r.get("event_type") not in WET_TYPES or r.get("time_precision") in ("month", "year") or is_advisory(r):
             continue
-        d = rain_day(r.get("started_at"), r.get("time_precision"))
+        d = rain_day(activity_time(r), r.get("time_precision"))
         if d is not None and (best is None or d > best):
             best = d
     return min(best, today) if best else None

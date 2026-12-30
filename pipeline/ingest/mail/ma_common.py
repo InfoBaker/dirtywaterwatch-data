@@ -4,7 +4,12 @@ placed with its lookups (the MassDEP CSOs layer, the ECHO outfall registry, the 
 Placement is a step of its own (apply_place), since 2026-11-18: the private mail job reads and parses the mail with
 ctx None (no placement; it has none of the lookups), and the public refresh places each record with ma_massdep's
 lookups of that run (ingest.operator_mail.build_list). ma_record with a ctx places at once, as before; both give the
-same record (tests/test_mail_feed_split.py)."""
+same record (tests/test_mail_feed_split.py).
+
+An average is not a volume (2026-12-30): a figure the notice calls the outlet's average per overflow (Holyoke's
+"calculated by taking the total overflow volume for the last 3 years and dividing by the total number of overflow
+event ...") is moved by apply_average_volume to raw.average_volume, on the refresh side like placement, and the
+record's volume_gal and volume_text are left empty."""
 from __future__ import annotations
 
 import re
@@ -88,7 +93,65 @@ def ma_record(mail: Mail, spec: dict, ctx: dict | None, n: int, *, permit: str, 
     )
     if ctx is not None:
         apply_place(rec, spec, ctx)
+        apply_average_volume(rec)       # the one-step read gives the record the refresh makes (build_list)
     return rec
+
+
+# The operator's own sentence that its figure is an average per overflow, not this discharge's volume (Holyoke: "The
+# estimated volume is calculated by taking the total overflow volume for the last 3 years and dividing by the total
+# number of overflow event for the last 3 years."; 534 of 534 notices on 2026-12-30)
+AVERAGE_METHOD_RE = re.compile(
+    r"(?i)calculated by taking the total (?:overflow )?volume for the (?:last|past) (\d{1,2}) years? and dividing by "
+    r"the total number of (?:overflow )?events?")
+
+
+def apply_average_volume(rec: dict) -> str | None:
+    """A notice the notice itself says gives an average per overflow (raw.volume_method holds the sentence,
+    AVERAGE_METHOD_RE) carries no volume of this discharge: volume_gal and volume_text become None and estimate_flag
+    "unknown", whatever its figure. The figure goes to raw.average_volume = {gallons, text, years, method} (method the
+    notice's sentence as kept, years the N it names) only when it is a finite number above zero; a zero, missing or
+    unreadable figure is not carried, and the notice's own words for it stay in raw._average_figure_text.
+    raw.volume_method stays as the notice gave it. Idempotent.
+
+    Applied by the refresh to every e-mail record of a list (ingest.operator_mail.build_list), afresh each run, on the
+    records the inbox already holds: no parser VERSION changes, so no stored message is read again; and by ma_record
+    when it places at once, so a one-step read and the private read plus the refresh give the same record.
+
+    Returns "average" when the record carries an average (moved now or before), "average_no_figure" when the sentence
+    is there without a usable figure (Astra 2026-12-30 P2-7), "volume" when it carries a figure without the sentence
+    (it stays a volume and is counted: a change in the operator's wording is seen), else None."""
+    from common import checked_average_volume
+    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else None
+    if raw is None:
+        return None
+    method = raw.get("volume_method")
+    m = AVERAGE_METHOD_RE.search(method) if isinstance(method, str) else None
+    gal, text = rec.get("volume_gal"), rec.get("volume_text")
+    if m is None:
+        return "volume" if gal is not None or text else None
+    if gal is None and not text:
+        rec["estimate_flag"] = "unknown"
+        return "average" if checked_average_volume(raw.get("average_volume")) else "average_no_figure"
+    av = checked_average_volume({"gallons": gal, "text": text, "years": int(m.group(1)), "method": method})
+    if av:
+        raw["average_volume"] = av
+    else:
+        raw.pop("average_volume", None)
+        if text or gal is not None:
+            raw["_average_figure_text"] = str(text if text else gal)
+    rec.update(volume_gal=None, volume_text=None, estimate_flag="unknown")
+    return "average" if av else "average_no_figure"
+    if rec.get("volume_gal") is None and not rec.get("volume_text"):
+        return None
+    method = raw.get("volume_method")
+    m = AVERAGE_METHOD_RE.search(method) if isinstance(method, str) else None
+    gal = rec.get("volume_gal")
+    if m is None or not isinstance(gal, (int, float)) or isinstance(gal, bool) or gal <= 0:
+        return "volume"
+    raw["average_volume"] = {"gallons": gal, "text": rec.get("volume_text"), "years": int(m.group(1)),
+                             "method": method}
+    rec.update(volume_gal=None, volume_text=None, estimate_flag="unknown")
+    return "average"
 
 
 PLACE_RAW = ("_water", "_fields_set_aside", "_coords")      # the raw notes placement writes, in ma_record's order

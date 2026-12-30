@@ -148,8 +148,12 @@ def test_holyoke_active_notice_reads_every_fact_and_no_contact():
     assert r["started_at"] == "2026-01-10T23:55:00Z"            # 18:55 Holyoke time in January
     assert r["ended_at"] is None and r["reported_at"] is None
     assert r["published_at"] == "2026-01-11T00:05:00Z"          # the receipt: publication, never a start
-    assert (r["volume_gal"], r["volume_text"], r["estimate_flag"]) == (225192, "225,192", "estimated")
+    # the figure is the city's three-year average per overflow, by the notice's own sentence: not this discharge's
+    # volume (ma_common.apply_average_volume; a read with a ctx places and moves it at once, as the refresh does)
+    assert (r["volume_gal"], r["volume_text"], r["estimate_flag"]) == (None, None, "unknown")
     assert "3 years" in r["raw"]["volume_method"]
+    assert r["raw"]["average_volume"] == {"gallons": 225192, "text": "225,192", "years": 3,
+                                          "method": r["raw"]["volume_method"]}
     assert r["advice_window_hours"] == 48 and r["advice_text"].startswith("Avoid contact")
     assert r["waterbody_text"] == "Connecticut River" and r["material"].startswith("rainwater and untreated sewage")
     s = json.dumps(r)
@@ -179,7 +183,7 @@ def test_holyoke_ceased_gives_the_end_not_a_start_and_joins_the_open_notice():
 def test_holyoke_html_and_html_tables_read_alike():
     raw = eml("C <n@everbridge.net>", "holyoke@x", "CSO", HOLYOKE_ACTIVE, auth=cf("everbridge.net"), html=True)
     r = holyoke.parse(mail_of(raw, "holyoke"), LISTS["holyoke"], {}).records[0]
-    assert r["volume_gal"] == 225192 and r["started_at"] == "2026-01-10T23:55:00Z"
+    assert r["raw"]["average_volume"]["gallons"] == 225192 and r["started_at"] == "2026-01-10T23:55:00Z"
 
 
 @pytest.mark.parametrize("body, why", [

@@ -64,7 +64,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, timedelta
 
 from build import rain_history as rh
-from common import BUILD_DIR, DATA_DIR, read_json
+from common import activity_time, BUILD_DIR, DATA_DIR, read_json
 from common import error_detail
 
 METHOD_VERSION = 1
@@ -182,7 +182,7 @@ def sso_spans(records: list[dict], operator_of, cfg: dict, placements: dict | No
         if prec not in DATED:
             left[op]["not_dated_to_the_day"] += 1
             continue
-        d0 = rh.rain_day(r.get("started_at"), prec)
+        d0 = rh.rain_day(activity_time(r), prec)
         if d0 is None:
             left[op]["no_start"] += 1
             continue
@@ -209,7 +209,7 @@ def source_figures(records: list[dict], today: date) -> dict:
     for r in records:
         if r.get("event_type") not in SEWAGE or r.get("duplicate_of"):
             continue
-        d = rh.rain_day(r.get("started_at"), r.get("time_precision") if r.get("time_precision") in DATED else "day")
+        d = rh.rain_day(activity_time(r), r.get("time_precision") if r.get("time_precision") in DATED else "day")
         if d is None or not since <= d <= today:
             continue
         n += 1
@@ -521,7 +521,7 @@ def build(offline: bool = False, budget: int = 600, today: date | None = None, n
                 r["source_id"] = sid
         fig = source_figures(recs, today)
         for r in recs:      # each source's newest published report, by state (the 12-month rule's anchor)
-            d0 = rh.rain_day(r.get("started_at"), r.get("time_precision") if r.get("time_precision") in DATED else "day")
+            d0 = rh.rain_day(activity_time(r), r.get("time_precision") if r.get("time_precision") in DATED else "day")
             # the record's state from its own fields (build/status.py own_state: raw.state, the permit's prefix, the
             # source's prefix); the ingesters write no top-level state (first run, 2026-11-16: every key was "")
             st = own_state(r, sid) or ""

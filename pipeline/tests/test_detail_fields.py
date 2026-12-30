@@ -25,6 +25,7 @@ WRITERS_ELSEWHERE = {
     "ca-swrcb-ciwqs-plsd": "pipeline/ingest/ca_swrcb_private_laterals.py",
     "nc-dwr-sso-2022-2025": "pipeline/ingest/nc_dwr_sso.py",          # HIST_ID, the --backfill history layer
     "tx-tceq-sso-opendata": "pipeline/ingest/tx_transforms.py",       # the generic reader's tx_tceq_record transform
+    "ma-holyoke-everbridge": "data/mail-lists.json",                  # the e-mail list (ingest/operator_mail.py)
 }
 
 
@@ -137,7 +138,8 @@ def test_new_fields_are_named_plainly_and_reach_the_csv_as_its_last_columns():
     i = csv_export.COLUMNS.index("listed_without_colour")
     assert csv_export.COLUMNS[i + 1:i + 3] == ["resolution", "notes"]
     # every field has a column, a few under a CSV name of their own
-    csv_name = {"rate": "rate_text", "sample_results": "sample_results_json", "town": "town_named"}
+    csv_name = {"rate": "rate_text", "sample_results": "sample_results_json", "town": "town_named",
+                "average_volume": "average_volume_gal"}
     assert [f for f in D.FIELDS if csv_name.get(f, f) not in csv_export.COLUMNS] == []
 
 

@@ -47,6 +47,10 @@ see docs/requested-removals.md. The raw record retains the source text until tha
                         source field/URL/record and observation time; missing counts/units stay null
   rate                  a rate the source states in place of a volume, as a value (export/estimates.py rate_of):
                         {text, unit, low, high, bound?, qualifier?}; the source's own figure, never a volume
+  average_volume        the operator's average volume per overflow at the outlet, as its notice or map gives it
+                        (raw.average_volume): {gallons, text?, years?, method?, note?}; method is the source's own
+                        sentence, note is ours; never the volume of this discharge (volume_gal stays empty unless the
+                        source also reports one). Holyoke's e-mail notices and Springfield's CSO map.
 
 Our own figures, apart from the source's (export/estimates.py; site docs/decisions.md items 47 and 48), are written
 beside `detail`, never inside it: `volume_estimate` (rate x duration, both from the record) and `end_estimate` (the
@@ -83,16 +87,16 @@ LIFT_FIELDS = ('confirmation_method', 'source_end_date', 'source_end_text', 'sou
 
 FIELDS = ("report_kind", "cause", "weather", "rainfall_in", "rainfall_label", "duration_text", "volume_qualifier",
           "volume_method", "volume_to_water_gal", "water_reach", "overflow_point", "town", "resolution", "notes",
-          "description", "location_description", "rate") + LIFT_FIELDS + ("toxin", "release_url", "result_source_url", "result_observed_at", "sample_results")
+          "description", "location_description", "rate", "average_volume") + LIFT_FIELDS + ("toxin", "release_url", "result_source_url", "result_observed_at", "sample_results")
 NUMBER_FIELDS = {"volume_to_water_gal"}
 QUALIFIERS = ("estimated", "measured", "modeled", "verified by the operator")
 # fields whose values describe places (their source text is preserved)
 ADDRESS_FIELDS = {"location_description", "description", "overflow_point"}
 # fields whose value is an object the reader builds and checks itself (not a source string)
-OBJECT_FIELDS = {"rate"}
+OBJECT_FIELDS = {"rate", "average_volume"}
 # the fields the report tables carry (slim rows): the cell's cause, description and duration, the qualifier of its
-# volume, and a rate given in place of a volume
-CELL_FIELDS = ("cause", "description", "duration_text", "volume_qualifier", "rate") + LIFT_FIELDS + ("toxin", "release_url", "result_source_url", "result_observed_at", "sample_results")
+# volume, a rate given in place of a volume and the operator's average per overflow
+CELL_FIELDS = ("cause", "description", "duration_text", "volume_qualifier", "rate", "average_volume") + LIFT_FIELDS + ("toxin", "release_url", "result_source_url", "result_observed_at", "sample_results")
 DISCHARGE_TYPES = {"cso", "sso", "bypass", "blended", "plant_bypass", "unknown"}
 MAX_TEXT = 300          # a field longer than this is cut at a word with "…" (the record's raw keeps the whole text)
 MAX_LINKED = 12
@@ -650,10 +654,12 @@ SOURCES: dict[str, dict] = {
                                 "rainfall_label": lambda raw: "Event rainfall" if plain_inches("row.rainfall_in")(raw) else None,
                                 "duration_text": text("row.duration"),
                                 "volume_qualifier": lambda raw: "estimated" if text("row.volume_mg")(raw) else None},
-    # Springfield's CSO map (ingest/ma_springfield_aquasight.py): the volume is the outfall's three-year average per
-    # event, the commission's estimate for its notice; the log's remarks as written
-    "ma-springfield-aquasight": {"volume_qualifier": lambda raw: "estimated" if raw.get("volume_method") else None,
-                                 "volume_method": text("volume_method"), "notes": text("row.remarks")},
+    # Springfield's CSO map (ingest/ma_springfield_aquasight.py): no volume of the event; the outfall's three-year
+    # average per event, the commission's estimate for its notice, carried apart with our note; the log's remarks
+    "ma-springfield-aquasight": {"average_volume": lambda raw: raw.get("average_volume"), "notes": text("row.remarks")},
+    # Holyoke's e-mail notices (ingest/mail/holyoke.py, ingest/mail/ma_common.apply_average_volume): the figure each
+    # notice prints is the outlet's three-year average per overflow, with the notice's own sentence
+    "ma-holyoke-everbridge": {"average_volume": lambda raw: raw.get("average_volume")},
     # Springfield's monthly CSO reports, 2019 to 2023 (ingest/ma_springfield_archive.py): the duration as printed under
     # the report's own heading; for October 2021 (no report online) where the figure is printed and why no outfall
     "ma-springfield-archive": {"report_kind": text("report_kind"), "duration_text": text("duration_text"),
@@ -739,7 +745,7 @@ def detail_of(e: dict, *, clean=None) -> dict:
             if not isinstance(v, list) or not v:
                 continue
         elif f in OBJECT_FIELDS:
-            v = _rate_checked(v)
+            v = _rate_checked(v) if f == "rate" else _average_checked(v)
             if not v:
                 continue
         else:
@@ -772,6 +778,14 @@ def _rate_checked(v) -> dict | None:
             return None
         out[k] = _clean(x) if k == "text" else x
     return out if ("low" in out or "high" in out) else None
+
+
+def _average_checked(v) -> dict | None:
+    """common.checked_average_volume (the one validator for the detail field, the linked notices and the CSV), its
+    texts through _clean."""
+    from common import checked_average_volume
+    out = checked_average_volume(v)
+    return {k: (_clean(x) if isinstance(x, str) else x) for k, x in out.items()} if out else None
 
 
 def cell_detail(d: dict | None) -> dict:
