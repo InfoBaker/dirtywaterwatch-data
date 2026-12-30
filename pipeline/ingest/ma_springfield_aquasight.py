@@ -37,7 +37,7 @@ Records (one cso record per log row, in ingest.ma_massdep's shape)
   - Volume: the map gives none for an event. Its pop-up prints the outfall's avg_volume for every event, which the
     commission calls its three-year average discharge per event, an estimate for its notice, not a measurement. Since
     2026-12-30 it is carried apart, never as the event's volume: raw.average_volume {gallons, text, years 3, note (our
-    sentence, VOLUME_METHOD)}, with raw.volume_basis naming the map's figure; volume_gal and volume_text stay empty
+    sentence, AVERAGE_NOTE)}, with raw.volume_basis naming the map's figure; volume_gal and volume_text stay empty
     and estimate_flag "unknown". It is carried only on events that started on or after the config row's
     row_create_time (the averages now shown date from 2026-01-12); an earlier event gets none, since another average
     applied then.
@@ -144,10 +144,13 @@ VOLUME_METHOD = ("Springfield Water and Sewer Commission's estimate for its noti
 PERSONAL_CONFIG_KEYS = re.compile(r"(?i)(_user|user_|^user$|created_by|modified_by|email|phone)")
 
 
+AVERAGE_NOTE = "Springfield Water and Sewer Commission's map shows this figure for every overflow at the outlet."
+
+
 def average_volume(gallons: int) -> dict:
     """raw.average_volume of a map event: the outfall's three-year average per event, as the map gives it, with our
-    note (VOLUME_METHOD); never the event's volume."""
-    return {"gallons": gallons, "text": f"{gallons:,} gallons", "years": 3, "note": VOLUME_METHOD}
+    note (AVERAGE_NOTE); never the event's volume."""
+    return {"gallons": gallons, "text": f"{gallons:,} gallons", "years": 3, "note": AVERAGE_NOTE}
 
 
 def average_out_of_volume(rec: dict) -> dict:

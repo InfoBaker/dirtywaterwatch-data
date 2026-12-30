@@ -589,7 +589,7 @@ def latest_start_for_windows(ev: dict, start: datetime, state: str | None = None
     return start
 
 
-NOTICE_TIME_BASIS = "The operator's latest notice of this discharge reported it active. We count the period from that notice."
+NOTICE_TIME_BASIS = "The operator's latest notice reported this outlet active. We count the period from that notice."
 
 
 def notice_time(ev: dict) -> datetime | None:

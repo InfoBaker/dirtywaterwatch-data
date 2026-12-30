@@ -108,8 +108,8 @@ def _t(r: dict, *keys) -> datetime | None:
 
 RESEND_MINUTES = 10             # two notices of one outfall this close in their stated time are one notice sent twice
 ACTIVE_AGAIN_HOURS = 12         # a later Active notice of an open chain within this of its latest notice is the same discharge
-ACTIVE_AGAIN_BASIS = "a later notice of the same discharge at this outlet: no end notice between them"
-CHAIN_START_BASIS = "the start of the first notice of this discharge, {}"
+ACTIVE_AGAIN_BASIS = "a later notice for this outlet, grouped with the earlier one: we received no end notice between them"
+CHAIN_START_BASIS = "the time of the first notice we grouped for this outlet, {}"
 CEASED_START_BASIS = "the start of the earlier notice {}"
 
 
@@ -332,7 +332,7 @@ def link_portal(records: list[dict], portal: list[dict], permit: str | None) -> 
     return n
 
 
-AFTER_PORTAL_END_BASIS = "a notice later than the end in MassDEP's record of this discharge"
+AFTER_PORTAL_END_BASIS = "a notice for this outlet after the end in MassDEP's record"
 
 
 def portal_end(target: dict) -> datetime | None:
@@ -368,13 +368,30 @@ def after_portal_end(chain: list[dict], target: dict) -> set[str]:
     """The notices of a chain later than the end in MassDEP's record it would join (portal_end): a run can still be
     going when the portal's ceased report is published. They are not made duplicates; they stand as a chain of their
     own: the first has no parent, its own id as raw._chain, its own time as started_at and the basis
-    AFTER_PORTAL_END_BASIS; the later ones take its start, as in any chain. Returns their ids (empty when the record
-    is ongoing or gives no end and no bound)."""
+    AFTER_PORTAL_END_BASIS; the later ones take its start, as in any chain. Parent links never cross the split
+    either way. Returns their ids (empty when the record is ongoing or gives no end and no bound)."""
     late = late_notices(chain, target)
     if not late:
         return set()
     late.sort(key=lambda r: (_notice_moment(r), r["raw"].get("_received_at") or "", r["event_id"]))
     ids = {r["event_id"] for r in late}
+    # the notices that join keep no link into the ones kept out (Astra pass 2, P1): a joining notice whose parent is
+    # kept out points to its nearest earlier joining notice, else none, so no joining notice replaces a standing one;
+    # if the chain's first notice is kept out, the earliest joining notice names the joining part
+    by_id = {r["event_id"]: r for r in chain}
+    joining = [r for r in chain if r["event_id"] not in ids]
+    for r in joining:
+        par, seen = r.get("parent_event_id"), set()
+        while par in ids and par not in seen:
+            seen.add(par)
+            par = by_id[par].get("parent_event_id")
+        r["parent_event_id"] = par
+    if joining and joining[0]["raw"].get("_chain") in ids:
+        root = min(joining, key=lambda r: (_notice_moment(r) or datetime.max.replace(tzinfo=UTC), r["event_id"]))
+        for r in joining:
+            r["raw"]["_chain"] = root["event_id"]
+            if r is root:
+                r["parent_event_id"] = None
     first = late[0]
     unlink_starts(first)
     first["parent_event_id"] = None

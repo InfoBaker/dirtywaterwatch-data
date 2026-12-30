@@ -290,8 +290,8 @@ def test_the_average_only_after_it_was_set_and_never_as_the_volume(ctx):
     after, before = recs["70970"], recs["60001"]
     assert (after["volume_gal"], after["volume_text"], after["estimate_flag"]) == (None, None, "unknown")
     av = after["raw"]["average_volume"]
-    assert av == {"gallons": 2009573, "text": "2,009,573 gallons", "years": 3, "note": S.VOLUME_METHOD}
-    assert "three-year average" in av["note"] and "not a measurement" in av["note"]
+    assert av == {"gallons": 2009573, "text": "2,009,573 gallons", "years": 3, "note": S.AVERAGE_NOTE}
+    assert av["note"] == "Springfield Water and Sewer Commission's map shows this figure for every overflow at the outlet."
     assert "the map's average for this outfall" in after["raw"]["volume_basis"] and "volume_method" not in after["raw"]
     assert (before["volume_gal"], before["volume_text"], before["estimate_flag"]) == (None, None, "unknown")
     assert "average_volume" not in before["raw"] and "none is carried" in before["raw"]["_volume_note"]
@@ -461,13 +461,12 @@ def test_the_average_reaches_the_public_detail_and_the_csv_never_as_a_volume(ctx
     assert "volume_qualifier" not in det and "volume_method" not in det
     av = det["average_volume"]
     assert (av["gallons"], av["years"], av["text"]) == (2009573, 3, "2,009,573 gallons")
-    for words in ("Springfield Water and Sewer Commission", "three-year average", "not a measurement of this event"):
-        assert words in av["note"], words
+    assert av["note"] == S.AVERAGE_NOTE
     e = {**r, "detail": det}
     row_ = dict(zip(C.COLUMNS, C.event_row(e, C._Context([], [], {}, C.SiteLinks([e], [], [], set())))[0]))
     assert row_["volume_gal"] == "" and row_["volume_qualifier"] == "" and row_["volume_method"] == ""
     assert (row_["average_volume_gal"], row_["average_volume_years"]) == ("2009573", "3")
-    assert "three-year average" in row_["average_volume_method"]
+    assert row_["average_volume_method"] == S.AVERAGE_NOTE
     assert "average_volume" not in D.detail_of(build(ctx)["60001"])       # before the average was set: none
 
 

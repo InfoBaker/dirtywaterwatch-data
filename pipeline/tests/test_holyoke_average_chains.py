@@ -166,8 +166,9 @@ def test_cso_020_dec_28_to_30_is_two_discharges_not_sixty_eight():
     assert len(tops) == 2 and all(r["status"] == "ongoing" for r in tops)
     a, b = tops
     assert a["started_at"] == utc("12-28 10:15") and a["raw"]["_notice_time"] == utc("12-30 00:40")
-    assert a["raw"]["_started_at_basis"] == f"the start of the first notice of this discharge, {first}"
-    assert a["raw"]["_link_basis"] == "a later notice of the same discharge at this outlet: no end notice between them"
+    assert a["raw"]["_started_at_basis"] == f"the time of the first notice we grouped for this outlet, {first}"
+    assert a["raw"]["_link_basis"] == ("a later notice for this outlet, grouped with the earlier one: we received no "
+                                       "end notice between them")
     assert b["started_at"] == utc("12-30 07:15") and b["raw"]["_notice_time"] == utc("12-30 12:45")
     # every notice stays: as the record shown or as a record it replaces
     assert len(out) == 71 and all(r["volume_gal"] is None for r in out)
@@ -374,7 +375,7 @@ def test_notices_after_the_portal_records_end_stand_as_their_own_chain():
     a, b = by[utc("12-29 06:30")], by[utc("12-29 07:00")]
     assert a["duplicate_of"] is None and a["parent_event_id"] is None and a["raw"]["_chain"] == a["event_id"]
     assert a["started_at"] == utc("12-29 06:30") and "_notice_time" not in a["raw"]
-    assert a["raw"]["_link_basis"] == "a notice later than the end in MassDEP's record of this discharge"
+    assert a["raw"]["_link_basis"] == "a notice for this outlet after the end in MassDEP's record"
     assert b["parent_event_id"] == a["event_id"] and b["raw"]["_chain"] == a["event_id"]
     assert b["started_at"] == utc("12-29 06:30") and b["raw"]["_notice_time"] == utc("12-29 07:00")
     tops = shown(out)
@@ -660,3 +661,82 @@ def test_p2_6_rain_history_days_coverage_and_notices_are_those_of_each_notice():
     assert RH.source_coverage(after, today) == RH.source_coverage(before, today) == date(2026, 12, 30)
     starts = lambda rs: sorted(t for t, _ in RL.discharge_starts(rs)[PERMIT])      # noqa: E731
     assert starts(after) == starts(before)
+
+
+# ---------------------------------------------------------------- Astra pass 2
+
+def _resolved(out):
+    """The records the status build shows: no duplicate, not superseded (build.status.resolve_revisions)."""
+    from build import status as S
+    by_id = {r["event_id"]: r for r in out}
+    superseded, _ = S.resolve_revisions(out, by_id)
+    return [r for r in out if not r.get("duplicate_of") and r["event_id"] not in superseded]
+
+
+def test_pass2_p1_a_joining_notice_never_replaces_a_kept_out_update():
+    """Active A 10:00; update U restating 10:00, received 18:00; Active B 11:00; MassDEP 10:00 to 12:00. U is kept
+    out (its receipt is after the end), B joins: B must not keep U as its parent."""
+    from build import status as S
+    p = portal_hol020(started_at="2026-12-28T10:00:00-05:00", ended_at="2026-12-28T12:00:00-05:00",
+                      time_precision="minute", raw={})
+    a = notice("CSO 020", "active", "12-28 10:00", 190186)
+    u = notice("CSO 020", "update", "12-28 10:00", 190186, received=utc("12-28 18:00"))
+    b = notice("CSO 020", "active", "12-28 11:00", 190186)
+    out, _ = O.build_list("holyoke", SPEC, entries([a, u, b]), {"ma-massdep": [p]}, NOW, None)
+    got = {r["raw"]["_inbound_id"]: r for r in out}
+    aa, uu, bb = (got[x["raw"]["_inbound_id"]] for x in (a, u, b))
+    assert aa["duplicate_of"] == bb["duplicate_of"] == p["event_id"] and uu["duplicate_of"] is None
+    assert bb["parent_event_id"] == aa["event_id"] and uu["parent_event_id"] is None
+    shown_ = _resolved(out)
+    assert [r["event_id"] for r in shown_] == [uu["event_id"]] and uu["status"] == "ongoing"
+    later = datetime(2026, 12, 28, 23, 30, tzinfo=UTC)               # 18:30 Holyoke time, after the receipt
+    red = [iv for iv in S.event_intervals({**uu, "water_slugs": ["connecticut-river-ma"]}, "MA", later,
+                                          rules=S.load_rules()) if iv["color"] == "red"]
+    assert red and red[0]["start"] <= datetime(2026, 12, 28, 23, 0, tzinfo=UTC) <= red[0]["end"]   # red at receipt
+
+
+def test_pass2_p1_kept_out_notices_at_the_tail_and_on_both_sides_of_a_joining_one():
+    from build import status as S  # noqa: F401
+    p = portal_hol020(started_at="2026-12-28T10:00:00-05:00", ended_at="2026-12-28T12:00:00-05:00",
+                      time_precision="minute", raw={})
+    # tail: A 10:00, B 11:00 join; C 12:30, D 13:00 kept out
+    recs = run_020(["12-28 10:00", "12-28 11:00", "12-28 12:30", "12-28 13:00"])
+    out, _ = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": [p]}, NOW, None)
+    tops = _resolved(out)
+    assert len(tops) == 1 and tops[0]["raw"].get("_notice_time") == utc("12-28 13:00")
+    assert tops[0]["started_at"] == utc("12-28 12:30")
+    # two kept-out updates on both sides of a joining Active: A 10:00; U1 (10:00, received 13:00); B 11:00;
+    # U2 (11:00, received 14:00); every joining notice's parent joins, every kept-out one's is kept out
+    a = notice("CSO 020", "active", "12-28 10:00", 190186)
+    u1 = notice("CSO 020", "update", "12-28 10:00", 190186, received=utc("12-28 13:00"))
+    b = notice("CSO 020", "active", "12-28 11:00", 190186)
+    u2 = notice("CSO 020", "update", "12-28 11:00", 190186, received=utc("12-28 14:00"))
+    out, _ = O.build_list("holyoke", SPEC, entries([a, u1, b, u2]), {"ma-massdep": [p]}, NOW, None)
+    by = {r["event_id"]: r for r in out}
+    for r in out:
+        par = by.get(r.get("parent_event_id"))
+        if par is not None:
+            assert bool(par.get("duplicate_of")) == bool(r.get("duplicate_of")), r["event_id"]
+    tops = _resolved(out)
+    assert len(tops) == 1 and tops[0]["raw"]["_notice_state"] == "update" and tops[0]["status"] == "ongoing"
+    assert sum(bool(r.get("duplicate_of")) for r in out) == 2
+
+
+def test_pass2_p2_the_negative_12_hour_boundary_and_latest_stays_the_maximum():
+    """Active Dec. 28 10:00; an update restating it, received Dec. 29 10:00 (the chain's latest moment); an Active
+    stating Dec. 28 22:00 is exactly 12 hours before it and joins; one stating 21:59:59 starts its own chain. After the
+    22:00 notice (an earlier moment) the latest stays Dec. 29 10:00, so an Active of Dec. 29 21:00 (11 hours after it,
+    23 hours after 22:00) still joins."""
+    def chain(t, then=None):
+        a = notice("CSO 020", "active", "12-28 10:00", 190186)
+        u = notice("CSO 020", "update", "12-28 10:00", 190186, received=utc("12-29 10:00"))
+        x = notice("CSO 020", "active", "12-28 10:00", 190186)
+        x["started_at"] = t
+        recs = [a, u, x] + ([notice("CSO 020", "active", then, 190186)] if then else [])
+        O.link_chains(recs)
+        return recs
+    a, u, x, y = chain(utc("12-28 22:00"), "12-29 21:00")
+    assert u["parent_event_id"] == a["event_id"] and x["parent_event_id"] == u["event_id"]    # exactly minus 12 h
+    assert y["parent_event_id"] == x["event_id"] and y["raw"]["_chain"] == a["event_id"]       # latest kept its max
+    a, u, z = chain("2026-12-29T02:59:59Z")                              # 21:59:59 Holyoke time: 12 h 1 s before
+    assert z["parent_event_id"] is None and z["raw"]["_chain"] == z["event_id"]

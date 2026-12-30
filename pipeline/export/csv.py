@@ -99,9 +99,11 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            # a complaint's own date under its source's title (farm.complaint_date, complaint_date_title: Maryland
            # MDE's COMPLAINT DATE), never a start; last for the same reason, empty on every other row
            "farm_complaint_date", "farm_complaint_date_title",
-           # the operator's average volume per overflow at the outlet, as its notice or map gives it (export/detail.py
-           # average_volume; else the latest linked e-mail notice's): never the volume of this discharge, and never in
-           # notice_volume_gal; the method is the source's own sentence, else our note. Last for the same reason.
+           # average_volume_gal: the operator's average volume per overflow at the outlet, as its notice or map gives
+           # it (not this discharge's volume); average_volume_years gives the period. volume_gal holds this
+           # discharge's reported volume, if provided; otherwise it is empty. From export/detail.py average_volume,
+           # else the latest linked e-mail notice's; never in notice_volume_gal; average_volume_method is the source's
+           # own sentence, else our note. Last for the same reason.
            "average_volume_gal", "average_volume_years", "average_volume_method"]
 # the farm block's key behind each farm column, in COLUMNS order
 FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
