@@ -574,11 +574,31 @@ def end_of_local_day(dt: datetime, tz: ZoneInfo | None = None) -> datetime:
 
 def latest_start_for_windows(ev: dict, start: datetime, state: str | None = None) -> datetime:
     """NY SPRTK's date-only start can be the stored date or the next day. Windows count from the
-    end of that later calendar day; the record and the beginning of the interval retain the stored date."""
+    end of that later calendar day; the record and the beginning of the interval retain the stored date.
+
+    An operator's e-mail notice that a chain gave the first notice's start (ingest/operator_mail.link_chains:
+    raw._notice_time, the time the notice itself states, later than the start): windows count from its own time, so
+    the newest notice of a discharge keeps the period it had as a record of its own; the interval still begins at the
+    discharge's first start."""
     if ev.get("source_id") == "ny-dec-sprtk" and ev.get("time_precision") == "day" and ev.get("started_at"):
         tz = event_zone(ev, state)
         return end_of_local_day(end_of_local_day(start, tz), tz)
+    own = notice_time(ev)
+    if own is not None and own > start:
+        return own
     return start
+
+
+NOTICE_TIME_BASIS = "The operator's latest notice of this discharge reported it active. We count the period from that notice."
+
+
+def notice_time(ev: dict) -> datetime | None:
+    """The stated time of an operator's e-mail notice whose record carries its discharge's first start
+    (raw._notice_time, ingest/operator_mail.link_chains); None for every other record."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    if raw.get("_channel") != "email" or not raw.get("_notice_time"):
+        return None
+    return parse_time(raw["_notice_time"])
 
 
 @functools.lru_cache(maxsize=64)
@@ -4924,8 +4944,8 @@ def _event_intervals(ev: dict, state: str | None, now: datetime, water: dict | N
             for iv in out:
                 iv["rule_applied"]["start_bound"] = {
                     "at": iso(latest_start),
-                    "basis": "DEC's stored start date can be one day early. We count the window from the end "
-                             "of the next day."}
+                    "basis": NOTICE_TIME_BASIS if notice_time(ev) == latest_start else
+                    "DEC's stored start date can be one day early. We count the window from the end of the next day."}
         return out
 
     if st == "ongoing" and end is None:

@@ -591,11 +591,15 @@ def test_csv_keeps_every_column_in_place_and_adds_the_farm_columns_at_the_end(tm
     farm_cols = ["farm_record_kind", "farm_material", "farm_animal", "farm_water_reached", "farm_quantity",
                  "farm_recovered", "farm_cause", "farm_facility", "farm_fish_kill", "farm_drain_entered",
                  "farm_case_status"]
-    # the listed operation's two columns come after them (export/operation_links.py), then a complaint's own date
-    assert C.COLUMNS[-len(farm_cols) - 4:-4] == farm_cols
-    assert C.COLUMNS[-4:] == ["listed_operation_id", "listed_operation_number", "farm_complaint_date",
-                              "farm_complaint_date_title"]
-    assert C.COLUMNS[-len(farm_cols) - 5] == "place_precision_m"
+    # the listed operation's two columns come after them (export/operation_links.py), then a complaint's own date,
+    # then the operator's average per overflow (2026-12-30)
+    avg = ["average_volume_gal", "average_volume_years", "average_volume_method"]
+    assert C.COLUMNS[-3:] == avg
+    cols = C.COLUMNS[:-3]
+    assert cols[-len(farm_cols) - 4:-4] == farm_cols
+    assert cols[-4:] == ["listed_operation_id", "listed_operation_number", "farm_complaint_date",
+                         "farm_complaint_date_title"]
+    assert cols[-len(farm_cols) - 5] == "place_precision_m"
     monkeypatch.setattr(S, "_STATES", {"MA"})
     block = {"record_kind": "agency_record", "material_as_written": "Manure", "animal": "swine",
              "water_reached": "yes", "quantity_as_written": "3,000 gallons", "recovered_as_written": "2,500 gallons",

@@ -325,3 +325,25 @@ def test_the_yearly_volume_chart_never_sums_an_average():
     vol = doc["charts"]["volume_by_year"]
     assert vol["series"][0]["values"][-1] == 1000 and vol["events_with_volume"] == 1
     assert vol["events_without_volume"] == 1
+
+
+def test_the_newest_notice_keeps_its_own_seven_days_of_red_with_the_runs_first_start():
+    """A chain gives the newest notice the run's first start; the ongoing windows still count from the notice's own
+    time (build.status.latest_start_for_windows), so no discharge goes from red to end not confirmed sooner than
+    when each notice stood as a record of its own."""
+    from build import status as S
+    recs = sequence("CSO 020", CSO_020, 190186)
+    out, _ = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    a = next(r for r in shown(out) if r["started_at"] == utc("12-28 10:15"))
+    a = {**a, "water_slugs": ["connecticut-river-ma"]}
+    rules = S.load_rules()
+    later = datetime(2027, 1, 5, 12, 0, tzinfo=UTC)          # 7 days after Dec. 28, within 7 days of Dec. 30
+    ivs = S.event_intervals(a, "MA", later, rules=rules)
+    red = [iv for iv in ivs if iv["color"] == "red"]
+    z = lambda d: d.astimezone(UTC).strftime("%Y-%m-%dT%H:%M")      # noqa: E731
+    assert red and z(red[0]["start"]) == "2026-12-28T15:15"
+    assert z(red[0]["end"]) == "2027-01-06T05:40"             # Dec. 30 00:40 Holyoke time plus 7 days
+    assert red[0]["rule_applied"]["start_bound"]["basis"] == S.NOTICE_TIME_BASIS
+    plain = {**a, "raw": {k: v for k, v in a["raw"].items() if k != "_notice_time"}}
+    assert z([iv for iv in S.event_intervals(plain, "MA", later, rules=rules) if iv["color"] == "red"][0]["end"]) \
+        == "2027-01-04T15:15"                                # what the first start alone would give
