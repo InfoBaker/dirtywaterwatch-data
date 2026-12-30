@@ -58,7 +58,7 @@ from pathlib import Path
 import inbox
 from common import DATA_DIR, EVENTS_DIR, read_json, write_events
 from ingest.mail import PARSERS
-from ingest.mail.ma_common import apply_place
+from ingest.mail.ma_common import apply_average_volume, apply_place
 from ingest.mail.message import outfall_number, parse_iso
 
 LISTS_FILE = DATA_DIR / "mail-lists.json"
@@ -362,7 +362,10 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         for r in recs:              # placed with this run's lookups (the private read does not place)
             if (r.get("raw") or {}).get("_outfall_key") is not None:
                 apply_place(r, spec, ctx)
-    stats = {}
+    # a figure the notice calls an average per overflow is not this discharge's volume (ma_common.apply_average_volume);
+    # done here, afresh each run, so no parser VERSION changes and no stored message is read again
+    kinds = Counter(apply_average_volume(r) for r in recs)
+    stats = {"average_volumes": kinds.get("average", 0), "volumes_without_average_method": kinds.get("volume", 0)}
     if adds_to(spec):
         # an add-only list: no chains (each notice carries its own start and joins its own record), no stand-alone
         # record, whatever the sender check proved; held notices are counted, twins and re-sends once
