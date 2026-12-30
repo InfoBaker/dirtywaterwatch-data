@@ -38,8 +38,24 @@ Records (a supplementary source)
     start or end, the waterway mostly empty). advice_text null: the layer gives no advice.
   Privacy: only the fields above are requested; the raw save holds only them; common.event runs strip_personal.
 
-Failures: a failed request writes ok=False and keeps the previous records.
-Run from pipeline/: python -m ingest.oh_epa_spills [--file layer0.json --file layer1.json --out events.json]
+Second address (from 2026-12-30, when Ohio EPA's server answered that Spills2_OpenData was not started)
+  https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_Public/MapServer layer 1, "Spill Sites and
+  Products": the same rows and fields, all years in one layer, with object ids of its own. When Spills2_OpenData does
+  not answer (an error in its answer, an HTTP error, a timeout, an answer that is not JSON, on any page of either
+  layer), we read this layer with the same filter and fields, and nothing of the first address's answer is used. When
+  Spills2_OpenData answers, this layer is not asked. The records stay the same: the same source, case numbers and
+  fields; source_url stays the first address. Where a case has more than one row, a case we hold keeps the row its
+  record was made from: the first row with the held record's product, amount and unit (among several, the one with its
+  recovered amount too); any other case, or one with no such row, takes its first row in the layer's own order.
+  raw._read_from names the service and layer read (never shown, as every underscore key). A case we hold that this
+  layer does not list keeps its record as it was, counted in the reader's line and in meta.held_not_listed. An answer
+  with no case, or with fewer cases than half the records we hold, is a failed read, as is a page of either address
+  without a features list or an empty page that says more rows remain. One second passes before each request
+  (PAUSE_S).
+
+Failures: a failed read of both addresses writes ok=False and keeps the previous records (exit 1).
+Run from pipeline/: python -m ingest.oh_epa_spills [--out events.json] [--file layer0.json --file layer1.json --out
+  events.json]
 Cadence: daily (with the refresh; the layer is updated daily).
 """
 from __future__ import annotations
@@ -48,6 +64,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -55,12 +72,16 @@ from zoneinfo import ZoneInfo
 import requests
 
 from common import http_get
-from common import DATA_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
-from common import error_detail, error_text
+from common import DATA_DIR, EVENTS_DIR, HEADERS, event, now_iso, read_json, save_raw, write_events
+from common import answer_error, error_category, error_text
 
 SOURCE_ID = "oh-epa-spills-opendata"
 SERVICE = "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer"
 LAYERS = (0, 1)
+FIRST_NAME = "Spills2_OpenData"
+SIBLING = "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_Public/MapServer"
+SIBLING_LAYER = 1
+SIBLING_NAME = "Spills2_Public layer 1"
 SAFE_FIELDS = ["objectid", "casenumber", "reportedproduct", "reportedamount", "reporteduom", "recovamount", "recovunit",
                "spilldom", "spillmonthnum", "spillyear", "county", "reporteddate", "latitude", "longitude", "oepadist",
                "city_twn", "waterway"]
@@ -80,6 +101,7 @@ TIME_NOTE = ("reporteddate read as Ohio's wall clock: the layer stores the Easte
              "early, before Ohio's office hours)")
 TZ_NAME = "America/New_York"
 PAGE_SIZE = 1000
+PAUSE_S = 1.0               # before each request to the host: pages, layers and the step to the second address
 CREDIT = "Office of Emergency Response, Ohio Environmental Protection Agency"
 AUTHORITY = "Ohio EPA, Office of Emergency Response (a spill called in to the state)"
 LIMITS = ("A spill called in to Ohio EPA's emergency response line. The layer gives the spill's day, the report time "
@@ -109,26 +131,68 @@ def place_name(v) -> str | None:
     return re.sub(r"^\d{1,2}/", "", s).title() if s else None
 
 
+class AnswerError(ValueError):
+    """A layer that answered with an error object; `err` is that object (only its code and a fixed label are kept:
+    why_not)."""
+
+    def __init__(self, msg: str, err):
+        super().__init__(msg)
+        self.err = err
+
+
+def fetch_layer(sess, service: str, lid: int) -> list[dict]:
+    """Every row of one layer that WHERE selects, page by page in the layer's own object id order. A page without a
+    features list, or an empty page that says the transfer limit was exceeded, is a failed read."""
+    feats, last = [], 0
+    while True:
+        time.sleep(PAUSE_S)
+        r = http_get(f"{service}/{lid}/query", get=sess.get, timeout=(20, 300),
+                     params={"where": f"({WHERE}) AND objectid > {last}", "outFields": ",".join(SAFE_FIELDS),
+                             "orderByFields": "objectid ASC", "resultRecordCount": PAGE_SIZE,
+                             "returnGeometry": "false", "f": "json"})
+        r.raise_for_status()
+        d = r.json()
+        if not isinstance(d, dict):
+            raise ValueError(f"layer {lid} answered something other than an object")
+        if "error" in d:
+            raise AnswerError(f"layer {lid} answered an error: {d['error']}", d["error"])
+        got = d.get("features")
+        if not isinstance(got, list):
+            raise ValueError(f"layer {lid} answered a page without a features list")
+        if not got and d.get("exceededTransferLimit"):
+            raise ValueError(f"layer {lid} answered an empty page that says more rows remain")
+        feats += got
+        if not got or (len(got) < PAGE_SIZE and not d.get("exceededTransferLimit")):
+            break
+        last = max(f["attributes"]["objectid"] for f in got)
+    return [{k: (f.get("attributes") or {}).get(k) for k in SAFE_FIELDS} for f in feats]
+
+
 def fetch(sess) -> dict[int, list[dict]]:
-    out = {}
-    for lid in LAYERS:
-        feats, last = [], 0
-        while True:
-            r = http_get(f"{SERVICE}/{lid}/query", get=sess.get, timeout=(20, 300),
-                         params={"where": f"({WHERE}) AND objectid > {last}", "outFields": ",".join(SAFE_FIELDS),
-                                 "orderByFields": "objectid ASC", "resultRecordCount": PAGE_SIZE,
-                                 "returnGeometry": "false", "f": "json"})
-            r.raise_for_status()
-            d = r.json()
-            if "error" in d:
-                raise ValueError(f"layer {lid} answered an error: {d['error']}")
-            got = d.get("features") or []
-            feats += got
-            if not got or (len(got) < PAGE_SIZE and not d.get("exceededTransferLimit")):
-                break
-            last = max(f["attributes"]["objectid"] for f in got)
-        out[lid] = [{k: (f.get("attributes") or {}).get(k) for k in SAFE_FIELDS} for f in feats]
-    return out
+    return {lid: fetch_layer(sess, SERVICE, lid) for lid in LAYERS}
+
+
+def fetch_sibling(sess) -> list[dict]:
+    return fetch_layer(sess, SIBLING, SIBLING_LAYER)
+
+
+def why_not(e: BaseException) -> str:
+    """A short fixed label for a failed read: "service not started", the answer's error code, or the kind of failure
+    ("HTTP 500", "timeout", "not JSON"). No words of the answer itself."""
+    if isinstance(e, ShortAnswer):
+        return "short answer"
+    if isinstance(getattr(e, "label", None), str):
+        return e.label
+    if "JSONDecodeError" in {c.__name__ for c in type(e).__mro__}:
+        return "not JSON"
+    err = getattr(e, "err", None)
+    if isinstance(err, dict):
+        msg = err.get("message")
+        if isinstance(msg, str) and "not started" in msg.lower():
+            return "service not started"
+        return answer_error(err)
+    cat = error_category(e)
+    return cat if cat != "failed" else "no usable answer"
 
 
 def rows_of(doc) -> list[dict]:
@@ -199,7 +263,16 @@ def point_county(lat, lon) -> str | None:
     return next((n for n, g in _OUTLINES if g.covers(pt)), None)
 
 
-def to_record(a: dict, now: str, rows: int = 1, products: list | None = None) -> dict | None:
+def recovered(a: dict) -> str | None:
+    """The recovered amount with its unit ("15 gal"), or None for none above zero."""
+    amt = a.get("recovamount")
+    if isinstance(amt, (int, float)) and amt > 0:
+        return f"{amt:g} {(clean(a.get('recovunit')) or '').lower()}".strip()
+    return None
+
+
+def to_record(a: dict, now: str, rows: int = 1, products: list | None = None,
+              read_from: str | None = None) -> dict | None:
     case = clean(a.get("casenumber"))
     if not case:
         return None
@@ -217,14 +290,14 @@ def to_record(a: dict, now: str, rows: int = 1, products: list | None = None) ->
             # the point is kept in raw only, and the report is placed by its county and named water
             off_county = {"lat": lat, "lon": lon, "point_county": here or "outside Ohio"}
             lat = lon = None
-    rec_amt = a.get("recovamount")
     raw = {"case": case, "product": product, "county": county, "district": clean(a.get("oepadist")),
            "place": place_name(a.get("city_twn")), "waterway": clean(a.get("waterway")),
            "reported_amount": a.get("reportedamount"), "reported_unit": clean(a.get("reporteduom")),
-           "recovered": (f"{rec_amt:g} {(clean(a.get('recovunit')) or '').lower()}".strip()
-                         if isinstance(rec_amt, (int, float)) and rec_amt > 0 else None),
+           "recovered": recovered(a),
            "time_zone": TZ_NAME, "time_note": TIME_NOTE, "state": "OH", "limits": LIMITS, "_last_seen_in_source": now,
            "start_basis": start_basis, "end_note": "the layer gives no end"}
+    if read_from:
+        raw["_read_from"] = read_from
     if rows > 1:
         raw["case_rows"] = rows
         raw["case_products"] = products
@@ -253,13 +326,16 @@ def to_record(a: dict, now: str, rows: int = 1, products: list | None = None) ->
 
 def run(layers: dict[int, list[dict]], now: str) -> tuple[list[dict], dict]:
     cases: dict[str, list[dict]] = {}
+    where: dict[str, int] = {}
     for lid in LAYERS:          # a case can have a row per product line: one record per case, the first row's fields
         for a in layers.get(lid, []):
-            cases.setdefault(clean(a.get("casenumber")) or "", []).append(a)
+            case = clean(a.get("casenumber")) or ""
+            cases.setdefault(case, []).append(a)
+            where.setdefault(case, lid)
     recs = []
     for case, rows in cases.items():
         prods = sorted({clean(a.get("reportedproduct")) or "" for a in rows})
-        r = to_record(rows[0], now, len(rows), prods) if case else None
+        r = to_record(rows[0], now, len(rows), prods, f"{FIRST_NAME} layer {where[case]}") if case else None
         if r:
             recs.append(r)
     recs.sort(key=lambda r: (r["started_at"] or "", r["event_id"]), reverse=True)
@@ -268,10 +344,70 @@ def run(layers: dict[int, list[dict]], now: str) -> tuple[list[dict], dict]:
     return recs, meta
 
 
+def _published(r: dict) -> dict:
+    """A record without the read's own facts: fetched_at and the underscore keys of raw."""
+    out = {k: v for k, v in r.items() if k != "fetched_at"}
+    out["raw"] = {k: v for k, v in (r.get("raw") or {}).items() if not str(k).startswith("_")}
+    return out
+
+
+def held_row(rows: list[dict], old: dict | None) -> dict:
+    """The row a case's record is made from at a read of the second address: for a case we hold, the first row with
+    the held record's product, amount and unit (raw.product, raw.reported_amount, raw.reported_unit), and among
+    several such rows the first with its recovered amount too (raw.recovered), so a case keeps its product whatever
+    the order of its rows; otherwise, or with no such row, the first row in the layer's order."""
+    raw = (old or {}).get("raw") or {}
+    if old is not None and len(rows) > 1 and "product" in raw:
+        same = [a for a in rows if (clean(a.get("reportedproduct")) or "") == raw.get("product")
+                and a.get("reportedamount") == raw.get("reported_amount")
+                and clean(a.get("reporteduom")) == raw.get("reported_unit")]
+        if same:
+            return next((a for a in same if recovered(a) == raw.get("recovered")), same[0])
+    return rows[0]
+
+
+def held_records(path: Path | None) -> list[dict]:
+    """The records of the events file we hold (none when it is missing or unreadable)."""
+    doc = read_json(path if path is not None else EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}
+    recs = doc.get("records") if isinstance(doc, dict) else None
+    return [r for r in recs or [] if isinstance(r, dict) and r.get("source_record_id")]
+
+
+class ShortAnswer(ValueError):
+    """A second-address answer with no case, or with fewer cases than half the records we hold."""
+
+
+def run_sibling(rows: list[dict], held: list[dict], now: str, why: str) -> tuple[list[dict], dict, int]:
+    """(records, meta, held cases not listed) of a read of the second address (module docstring). ShortAnswer when the
+    answer lists no case or fewer than half the records we hold."""
+    cases: dict[str, list[dict]] = {}
+    for a in rows:
+        case = clean(a.get("casenumber"))
+        if case:
+            cases.setdefault(case, []).append(a)
+    if not cases or len(cases) * 2 < len(held):
+        raise ShortAnswer(f"{SIBLING_NAME} lists {len(cases)} cases where {len(held)} records are held: a short answer")
+    by_case = {r["source_record_id"]: r for r in held}
+    recs = []
+    for case, rs in cases.items():
+        prods = sorted({clean(a.get("reportedproduct")) or "" for a in rs})
+        pick = to_record(held_row(rs, by_case.get(case)), now, len(rs), prods, SIBLING_NAME)
+        if pick:
+            recs.append(pick)
+    listed = {r["source_record_id"] for r in recs}
+    kept = [r for r in held if r["source_record_id"] not in listed]
+    recs += kept
+    recs.sort(key=lambda r: (r["started_at"] or "", r["event_id"]), reverse=True)
+    meta = {"registry_ids": [SOURCE_ID], "service": SERVICE, "where": WHERE, "credit": CREDIT, "limits": LIMITS,
+            "rows": {SIBLING_NAME: len(rows)}, "read_from": SIBLING, "read_from_name": SIBLING_NAME,
+            "first_address": f"{FIRST_NAME} did not answer: {why}", "held_not_listed": len(kept)}
+    return recs, meta, len(kept)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", action="append", help="saved answers, layer 0 then layer 1 (needs --out)")
-    ap.add_argument("--out")
+    ap.add_argument("--out", help="the events file to write (and, for a network read, the one whose records we hold)")
     a = ap.parse_args(argv)
     now = now_iso()
     if a.file:
@@ -282,18 +418,37 @@ def main(argv=None) -> int:
         write_events(SOURCE_ID, recs, meta=meta, path=Path(a.out))
         print(f"{SOURCE_ID}: {len(recs)} records (file) -> {a.out}")
         return 0
+    out = Path(a.out) if a.out else None
     sess = requests.Session()
     sess.headers.update(HEADERS)
     try:
         layers = fetch(sess)
-    except (requests.RequestException, ValueError, KeyError) as e:
-        write_events(SOURCE_ID, [], ok=False, error=f"layers: {error_text(e)}")
-        print(f"{SOURCE_ID}: FAILED {error_detail(e)}", file=sys.stderr)
-        return 1
+    except (requests.RequestException, ValueError, KeyError) as first:
+        return read_sibling(sess, first, now, out)
     save_raw(SOURCE_ID, json.dumps(layers), "json")
     recs, meta = run(layers, now)
-    path = write_events(SOURCE_ID, recs, meta=meta)
+    path = write_events(SOURCE_ID, recs, meta=meta, path=out)
     print(f"{SOURCE_ID}: {len(recs)} records -> {path}")
+    return 0
+
+
+def read_sibling(sess, first: BaseException, now: str, out: Path | None) -> int:
+    """The read of the second address after the first did not answer; both failing writes ok=False (exit 1)."""
+    why = why_not(first)
+    try:
+        rows = fetch_sibling(sess)
+        held = held_records(out)
+        recs, meta, kept = run_sibling(rows, held, now, why)
+    except (requests.RequestException, ValueError, KeyError) as e:
+        write_events(SOURCE_ID, [], ok=False, error=f"layers: {error_text(first)}; {SIBLING_NAME}: {error_text(e)}",
+                     path=out)
+        print(f"{SOURCE_ID}: FAILED {FIRST_NAME} did not answer: {why}; {SIBLING_NAME}: {why_not(e)}",
+              file=sys.stderr)
+        return 1
+    save_raw(SOURCE_ID, json.dumps({"read_from": SIBLING_NAME, "rows": rows}), "json")
+    write_events(SOURCE_ID, recs, meta=meta, path=out)
+    print(f"{SOURCE_ID}: {len(recs)} records ({SIBLING_NAME}; {FIRST_NAME} did not answer: {why}); {kept} held cases "
+          "not listed")
     return 0
 
 

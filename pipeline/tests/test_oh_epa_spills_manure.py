@@ -54,9 +54,10 @@ class Service:
     def __init__(self, monkeypatch, data=None):
         self.data, self.seen = data or answers(), []
 
-        def get(layer, params, counter):
+        def get(layer, params, counter, service=O.SERVICE):
             O.take(counter)
             kind = "count" if params.get("returnCountOnly") == "true" else "rows"
+            layer = layer if service == O.SERVICE else "sib"
             self.seen.append((layer, kind))
             assert params["where"] == O.WHERE
             got = self.data[layer][kind]
@@ -64,9 +65,10 @@ class Service:
                 raise got
             return copy.deepcopy(got)
 
-        def post(layer, data, counter, session=None):
+        def post(layer, data, counter, session=None, service=O.SERVICE):
             O.take(counter)
             kind = "other_count" if data.get("returnCountOnly") == "true" else "other"
+            layer = layer if service == O.SERVICE else "sib"
             self.seen.append((layer, kind))
             assert data["where"].startswith("casenumber IN ('") and data["where"].endswith(f"AND NOT ({O.WHERE})")
             got = self.data[layer][kind]
@@ -261,7 +263,7 @@ def test_a_first_run_reads_both_layers_and_a_second_within_a_day_only_layer_0(tm
     assert code == 0 and out["ok"] is True and out["count"] == 289
     one = ["count", "rows", "other_count", "other"]
     assert svc.seen == [("0", k) for k in one] + [("1", k) for k in one]
-    assert out["meta"]["requests"] == 8 and out["meta"]["request_budget"] == 8
+    assert out["meta"]["requests"] == 8 and out["meta"]["request_budget"] == 12
     assert out["meta"]["left_out"]["an odour call (AIR ODOR MANURE)"] == 7
     assert list((tmp_path / "raw").iterdir())
     svc.seen.clear()
