@@ -21,11 +21,31 @@ Requests (each counted in meta.requests; at most MAX_REQUESTS a run; PAUSE_S bet
   manure case). Layer 0 is read every run; layer 1 once in LAYER1_EVERY_H hours, counted from each attempt, and on the
   first run. So an hourly run makes 4 requests and a daily one 8. The GETs go through the shared transport.
 
+Second address (from 2026-12-30, when Ohio EPA's server answered that Spills2_OpenData was not started)
+  https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_Public/MapServer layer 1, "Spill Sites and
+  Products": the same rows, all years in one layer, with 4 fields more (countynum, costrecov, assignedto and the
+  shape) and object ids of its own. When a request to Spills2_OpenData fails in a run (an error in its answer, an
+  HTTP error, a timeout, an answer that is not JSON, at any of its requests), nothing it answered in that run is
+  folded and the run reads this layer instead: the same four requests with the same WHERE and the 21 fields of
+  Spills2_OpenData asked by name (FIELDS), a read that stands for both layers. An answer the checks below refuse
+  fails that layer, as before, and does not send the run here. When Spills2_OpenData answers, this layer is not
+  asked. Each case it lists is folded into the layer its record is held from (case_lines), also when that layer no
+  longer lists it; a case we do not hold goes to layer 0 when it was reported in the run's year, else to layer 1. So
+  its event id, source_url and raw.layer stay as they are. A case whose
+  rows and other product lines are the same as those we hold, object ids aside, keeps the rows we hold (and their
+  object ids, Spills2_OpenData's); any other takes the rows as this layer serves them. A case we hold that it does not
+  list keeps its record (raw._not_in_layer_since), counted in the reader's line and meta.held_not_listed. An answer
+  with no case, or with fewer cases than half the cases we hold, or that either layer's own check refuses, is a failed
+  read, and nothing of it is folded. raw._read_from names the service and layer read (never shown, as every
+  underscore key). A run then makes 5 requests (one failed request and four), at most MAX_REQUESTS.
+
   WHERE is UPPER(reportedproduct) LIKE '%MANURE%'. The product is a coded list (right-padded to 75 characters; read
   stripped): MANURE NOS (NOT SPECIFIED), MANURE DAIRY, MANURE SWINE, MANURE CATTLE, MANURE CHICKEN, MANURE HORSE,
   MANURE TURKEY and AIR ODOR MANURE.
 
-Failed reads (the saved cases stay; meta.errors, meta.layers.<n>.last_failure; the feed's health is false)
+Failed reads (the saved cases stay; meta.errors, meta.layers.<n>.last_failure; the feed's health is false; a run
+that folds no read counts as a failed read in the events file's failure count, one that folds a layer as a partial
+read)
   A layer read fails, and nothing of it is folded, when a request fails or answers an error; when the rows are fewer
   than the service's own count, or the answer says the transfer limit was exceeded, or the count is above one page;
   when an answer lacks a field the reader needs (NEEDED: a re-laid-out layer), or a row lacks one of those attributes,
@@ -113,6 +133,11 @@ from ingest.left_out_words import LeftOutLabels
 
 SOURCE_ID = "oh-epa-spills-manure"
 SERVICE = "https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer"
+FIRST_NAME = SEWAGE.FIRST_NAME          # Spills2_OpenData
+SIBLING = SEWAGE.SIBLING                # Spills2_Public
+SIBLING_LAYER = str(SEWAGE.SIBLING_LAYER)
+SIBLING_NAME = SEWAGE.SIBLING_NAME
+SIBLING_PAGE_MAX = 2000     # the second address's maxRecordCount
 LAYERS = ("0", "1")
 LAYER_NAMES = {"0": "Spills_CurrentYear", "1": "Spills_PreviousYears"}
 STATE_PATH = BUILD_DIR / "oh-epa-spills-manure-state.json"
@@ -120,7 +145,7 @@ AUTHORITY = "Ohio EPA, Office of Emergency Response (a spill called in to the st
 CREDIT = "Office of Emergency Response, Ohio Environmental Protection Agency"
 WHERE = "UPPER(reportedproduct) LIKE '%MANURE%'"
 PAGE_MAX = 3600             # the service's maxRecordCount: a count above it is a failed read, never a partial one
-MAX_REQUESTS = 8            # a run's budget: four for each layer read
+MAX_REQUESTS = 12           # a run's budget: four for each layer read, and four for a read of the second address
 LAYER1_EVERY_H = 20         # layer 1 once in this many hours (a daily read on an hourly run)
 PAUSE_S = 1.0               # between two requests to the host
 ODOUR = "AIR ODOR MANURE"
@@ -128,6 +153,11 @@ FISH_KILL = "FISH KILL"
 NEEDED = ("objectid", "casenumber", "reportedproduct", "reportedamount", "reporteduom", "recovamount", "recovunit",
           "recovproducttype", "spilldom", "spillmonthnum", "spillyear", "county", "reporteddate", "locatedxy",
           "latitude", "longitude", "oepadist", "city_twn", "waterway")
+# the 21 fields of Spills2_OpenData's layers, asked by name of the second address (which has countynum, costrecov,
+# assignedto and the shape besides)
+FIELDS = ("objectid", "casenumber", "reportedproduct", "reportedamount", "reporteduom", "recovamount", "recovunit",
+          "recovproducttype", "spillmonth", "spilldom", "spillyear", "spillmonthnum", "spilldoy", "county",
+          "reporteddate", "locatedxy", "latitude", "longitude", "oepadist", "city_twn", "waterway")
 # the finding (recovproducttype) that leaves a case out when every manure line carries it, with the reason
 LEFT_OUT_FINDINGS = LeftOutLabels({
     "no spill/no release/no evidence": "Ohio EPA's finding: no spill, no release or no evidence",
@@ -174,18 +204,33 @@ def is_manure(product: str) -> bool:
 # ---------------------------------------------------------------- the network
 
 class LayerError(ValueError):
-    """A layer read that cannot be folded (module docstring, Failed reads)."""
+    """A layer read that cannot be folded (module docstring, Failed reads); `err`, the error object of an answer that
+    carried one (only its code and a fixed label are kept: oh_epa_spills.why_not)."""
+
+    def __init__(self, msg: str, err=None):
+        super().__init__(msg)
+        self.err = err
+
+
+class NoAnswer(LayerError):
+    """The address gave no usable answer: an error object, an answer that is not JSON or not an object, a redirect.
+    With a transport or HTTP error, the failures that send a run to the second address; `label`, a short fixed name
+    of the failure for the reader's line."""
+
+    def __init__(self, msg: str, err=None, label: str | None = None):
+        super().__init__(msg, err)
+        self.label = label
 
 
 def _json(r) -> dict:
     try:
         d = r.json()
     except ValueError as e:
-        raise LayerError("the layer did not answer JSON") from e
+        raise NoAnswer("the layer did not answer JSON", label="not JSON") from e
     if not isinstance(d, dict):
-        raise LayerError("the layer's answer is not an object")
+        raise NoAnswer("the layer's answer is not an object", label="not an object")
     if "error" in d:
-        raise LayerError("the layer answered an error")
+        raise NoAnswer("the layer answered an error", d["error"])
     return d
 
 
@@ -194,24 +239,24 @@ def take(counter: Requests) -> None:
         raise LayerError("the run's request budget is spent")
 
 
-def get_query(layer: str, params: dict, counter: Requests) -> dict:
+def get_query(layer: str, params: dict, counter: Requests, service: str = SERVICE) -> dict:
     """One GET of the layer's query by the shared transport, counted."""
     time.sleep(PAUSE_S)
     take(counter)
-    r = http_get(f"{SERVICE}/{layer}/query", get=requests.get, source_id=SOURCE_ID, headers=HEADERS,
+    r = http_get(f"{service}/{layer}/query", get=requests.get, source_id=SOURCE_ID, headers=HEADERS,
                  timeout=(20, 180), params=params, request_budget=counter)
     r.raise_for_status()
     return _json(r)
 
 
-def post_query(layer: str, data: dict, counter: Requests, session=None) -> dict:
+def post_query(layer: str, data: dict, counter: Requests, session=None, service: str = SERVICE) -> dict:
     """One POST of the layer's query (a long where clause), counted; a redirect is a failed read."""
     time.sleep(PAUSE_S)
     take(counter)
-    r = (session or requests).post(f"{SERVICE}/{layer}/query", data=data, headers=HEADERS, timeout=(20, 180),
+    r = (session or requests).post(f"{service}/{layer}/query", data=data, headers=HEADERS, timeout=(20, 180),
                                    allow_redirects=False)
     if r.is_redirect:
-        raise LayerError("the layer answered with a redirect")
+        raise NoAnswer("the layer answered with a redirect", label="redirect")
     r.raise_for_status()
     return _json(r)
 
@@ -250,17 +295,20 @@ def check_answer(d: dict, what: str) -> list[dict]:
     return feats
 
 
-def read_layer(layer: str, counter: Requests, session=None) -> dict:
+def read_layer(layer: str, counter: Requests, session=None, service: str = SERVICE) -> dict:
     """{count, rows, other} of one layer: the count, the manure rows and the cases' other product lines (module
-    docstring); LayerError when any part is not whole."""
-    c = get_query(layer, {"where": WHERE, "returnCountOnly": "true", "f": "json"}, counter)
+    docstring); LayerError when any part is not whole. The second address is asked for FIELDS by name, the first for
+    every field, and each by its own page size."""
+    first = service == SERVICE
+    fields, page_max = ("*", PAGE_MAX) if first else (",".join(FIELDS), SIBLING_PAGE_MAX)
+    c = get_query(layer, {"where": WHERE, "returnCountOnly": "true", "f": "json"}, counter, service=service)
     count = c.get("count")
     if not isinstance(count, int) or count < 0:
         raise LayerError(f"layer {layer} gave no count")
-    if count > PAGE_MAX:
+    if count > page_max:
         raise LayerError(f"layer {layer} counts {count} rows, more than one page")
-    d = get_query(layer, {"where": WHERE, "outFields": "*", "outSR": "4326", "orderByFields": "objectid",
-                          "returnGeometry": "true", "f": "json"}, counter)
+    d = get_query(layer, {"where": WHERE, "outFields": fields, "outSR": "4326", "orderByFields": "objectid",
+                          "returnGeometry": "true", "f": "json"}, counter, service=service)
     rows = check_answer(d, f"layer {layer}'s rows")
     if len(rows) != count:
         raise LayerError(f"layer {layer} answered {len(rows)} rows where it counts {count}: a short answer")
@@ -268,12 +316,13 @@ def read_layer(layer: str, counter: Requests, session=None) -> dict:
     other = []
     if cases:
         where = other_where(cases)
-        oc = post_query(layer, {"where": where, "returnCountOnly": "true", "f": "json"}, counter, session)
+        oc = post_query(layer, {"where": where, "returnCountOnly": "true", "f": "json"}, counter, session,
+                        service=service)
         n = oc.get("count")
-        if not isinstance(n, int) or isinstance(n, bool) or n < 0 or n > PAGE_MAX:
+        if not isinstance(n, int) or isinstance(n, bool) or n < 0 or n > page_max:
             raise LayerError(f"layer {layer} gave no usable count of the other product lines")
-        o = post_query(layer, {"where": where, "outFields": "*", "outSR": "4326", "returnGeometry": "true",
-                               "f": "json"}, counter, session)
+        o = post_query(layer, {"where": where, "outFields": fields, "outSR": "4326", "returnGeometry": "true",
+                               "f": "json"}, counter, session, service=service)
         other = check_answer(o, f"layer {layer}'s other product lines")
         if len(other) != n:
             raise LayerError(f"layer {layer} answered {len(other)} other product lines where it counts {n}: a short "
@@ -321,7 +370,7 @@ def _by_case(feats: list[dict]) -> dict[str, list[dict]]:
     return out
 
 
-def fold_layer(state: dict, layer: str, read: dict, at: str) -> None:
+def fold_layer(state: dict, layer: str, read: dict, at: str, read_from: str | None = None) -> None:
     """Merge a whole layer read into state (module docstring); LayerError, before anything is folded, when the layer
     answers fewer than half the cases saved from it (layer 0: those reported in the run's year)."""
     cases = state.setdefault("cases", {})
@@ -336,6 +385,8 @@ def fold_layer(state: dict, layer: str, read: dict, at: str) -> None:
     for k, lines in rows.items():
         c = cases.setdefault(k, {"first_seen_at": at})
         c.setdefault("by_layer", {})[layer] = {"rows": lines, "other": other.get(k, []), "read_at": at}
+        if read_from:
+            c["by_layer"][layer]["read_from"] = read_from
         c["last_seen_at"] = at
         (c.get("gone") or {}).pop(layer, None)
         if not c.get("gone"):
@@ -347,6 +398,46 @@ def fold_layer(state: dict, layer: str, read: dict, at: str) -> None:
     info.pop("last_failure", None)
     info.update(read_at=at, count=read["count"], rows=len(read["rows"]), cases=len(rows),
                 other_lines=len(read["other"]))
+
+
+def _content(f: dict) -> str:
+    """A row as served, its object id aside (the two addresses number their rows each in their own way)."""
+    a = {k: v for k, v in (f.get("attributes") or {}).items() if k != "objectid"}
+    return json.dumps([a, f.get("geometry")], sort_keys=True, default=str)
+
+
+def same_lines(a: list[dict], b: list[dict]) -> bool:
+    return sorted(map(_content, a)) == sorted(map(_content, b))
+
+
+def fold_sibling(state: dict, read: dict, at: str) -> int:
+    """Fold a read of the second address, which stands for both layers (module docstring, Second address); the
+    number of cases we hold that it does not list. LayerError, before anything is folded, when it lists no case or
+    fewer than half the cases we hold, or when a layer's own check refuses its part."""
+    cases = state.get("cases") or {}
+    rows, other = _by_case(read["rows"]), _by_case(read["other"])
+    if not rows or len(rows) * 2 < len(cases):
+        raise LayerError(f"{SIBLING_NAME} holds {len(rows)} manure cases where {len(cases)} are saved: a short answer, "
+                         "the saved cases stay")
+    parts = {L: {"rows": [], "other": []} for L in LAYERS}
+    for k, lines in rows.items():
+        c = cases.get(k) or {}
+        by = c.get("by_layer") or {}
+        layer = case_lines(c)[0]        # a held case stays in the layer its record is held from, gone or not
+        if layer is None:
+            layer = "0" if any(report_year(r) == at[:4] for r in lines) else "1"
+        mine, more = lines, other.get(k, [])
+        old = by.get(layer)
+        if old and same_lines(old.get("rows") or [], mine) and same_lines(old.get("other") or [], more):
+            mine, more = old.get("rows") or [], old.get("other") or []
+        parts[layer]["rows"] += mine
+        parts[layer]["other"] += more
+    work = json.loads(json.dumps(state))
+    for L in LAYERS:
+        fold_layer(work, L, {"count": len(parts[L]["rows"]), **parts[L]}, at, read_from=SIBLING_NAME)
+    state.clear()
+    state.update(work)
+    return sum(1 for k in cases if k not in rows)
 
 
 def case_lines(c: dict) -> tuple[str | None, dict, str | None]:
@@ -523,7 +614,7 @@ def record(case: str, c: dict, at: str, sewage_ids: set | frozenset = frozenset(
                           "same date, and the layer gives no time of the release and no end"),
            "point_basis": POINT_BASIS if lat is not None else "the layer gives no point for this case",
            "limits": LIMITS, "first_seen_at": c.get("first_seen_at"), "_last_seen_in_source": c.get("last_seen_at"),
-           "_read_at": read.get("read_at") or at}
+           "_read_at": read.get("read_at") or at, "_read_from": read.get("read_from") or f"{FIRST_NAME} layer {layer}"}
     if w["note"]:
         raw["waterway_note"] = w["note"]
     elif w["waterbody_text"]:
@@ -620,6 +711,7 @@ def main(argv=None, session=None) -> int:
     offline = any(files.values())
     state = read_json(state_path, {}) or {}
     counter, errors, saved, notes = Requests(MAX_REQUESTS), [], {}, {}
+    reads, due, first, fallback, refused = {}, [], None, None, {}
     for layer in LAYERS:
         info = state.setdefault("layers", {}).setdefault(layer, {})
         if offline:
@@ -630,8 +722,18 @@ def main(argv=None, session=None) -> int:
             notes[layer] = "not due"
             continue
         info["checked_at"] = at             # the attempt: a layer that fails is tried again after the interval
+        due.append(layer)
+        if not offline:
+            if first is None:               # after a failed request the first address is not asked again this run
+                try:
+                    reads[layer] = read_layer(layer, counter, session)
+                except (requests.RequestException, NoAnswer) as e:
+                    first = (layer, e)
+                except (ValueError, OSError) as e:      # an answer the checks refuse: that layer fails, as before
+                    refused[layer] = e
+            continue
         try:
-            read = saved_answer(files[layer], others[layer]) if offline else read_layer(layer, counter, session)
+            read = saved_answer(files[layer], others[layer])
             fold_layer(state, layer, read, at)
             saved[layer] = read
             notes[layer] = f"read: {read['count']} manure rows"
@@ -639,6 +741,35 @@ def main(argv=None, session=None) -> int:
             notes[layer] = "failed"
             errors.append(f"layer {layer}: {error_text(e)}")
             info["last_failure"] = {"at": at, "reason": error_text(e)}
+    if not offline and first is None:
+        for layer in due:
+            try:
+                if layer in refused:
+                    raise refused[layer]
+                read = reads[layer]
+                fold_layer(state, layer, read, at)
+                saved[layer] = read
+                notes[layer] = f"read: {read['count']} manure rows"
+            except (ValueError, OSError) as e:
+                notes[layer] = "failed"
+                errors.append(f"layer {layer}: {error_text(e)}")
+                state["layers"][layer]["last_failure"] = {"at": at, "reason": error_text(e)}
+    elif not offline:
+        fallback = {"why": SEWAGE.why_not(first[1])}
+        try:
+            sib = read_layer(SIBLING_LAYER, counter, session, service=SIBLING)
+            fallback["held_not_listed"] = fold_sibling(state, sib, at)
+            saved[SIBLING_NAME] = sib
+            for layer in LAYERS:
+                notes[layer] = f"read from {SIBLING_NAME}: {sib['count']} manure rows"
+        except (requests.RequestException, ValueError, OSError) as e:
+            fallback["failed"] = SEWAGE.why_not(e)
+            for layer in due:
+                why = error_text(refused.get(layer) or first[1])
+                notes[layer] = "failed"
+                errors.append(f"layer {layer}: {why}")
+                state["layers"][layer]["last_failure"] = {"at": at, "reason": why}
+            errors.append(f"{SIBLING_NAME}: {error_text(e)}")
     if saved and not offline:
         raw_dir.mkdir(parents=True, exist_ok=True)
         (raw_dir / f"{stamp()}.json").write_text(json.dumps({"fetched_at": at, "layers": saved}))
@@ -660,16 +791,30 @@ def main(argv=None, session=None) -> int:
             "duplicates_of_sewage_records": sum(1 for r in recs if r.get("duplicate_of")),
             "not_in_layer": sorted(r["source_record_id"] for r in recs if r["raw"].get("_not_in_layer_since")),
             "time_reading": "Ohio's wall clock (America/New_York)",
+            "read_from": (SIBLING_NAME if fallback and "failed" not in fallback else
+                          None if fallback or offline else FIRST_NAME),
             "errors": errors[:10],
             "cadence": f"layer 0 each run (4 requests), layer 1 once in {LAYER1_EVERY_H} hours (4 requests)"}
+    if fallback:
+        meta["first_address"] = f"{FIRST_NAME} did not answer: {fallback['why']}"
+        if "held_not_listed" in fallback:
+            meta["held_not_listed"] = fallback["held_not_listed"]
     if not state.get("cases"):
         write_events(SOURCE_ID, [], ok=False, error="; ".join(errors[:5]) or "no layer read yet", meta=meta, path=out)
     elif errors:
-        write_events(SOURCE_ID, recs, ok=False, partial=True, error="; ".join(errors[:5]), meta=meta, path=out)
+        # a run that folded no read writes the saved records again as a failed read (the failure count advances)
+        write_events(SOURCE_ID, recs, ok=False, partial=True, read_failed=not saved, error="; ".join(errors[:5]),
+                     meta=meta, path=out)
     else:
         write_events(SOURCE_ID, recs, meta=meta, path=out)
-    print(f"{SOURCE_ID}: layer 0 {notes.get('0')}, layer 1 {notes.get('1')}; {len(recs)} records, "
-          f"{sum(left.values())} cases left out; {counter.made} requests")
+    if fallback and "failed" not in fallback:
+        print(f"{SOURCE_ID}: {len(recs)} records, {sum(left.values())} cases left out ({SIBLING_NAME}; {FIRST_NAME} "
+              f"did not answer: {fallback['why']}); {fallback['held_not_listed']} held cases not listed; "
+              f"{counter.made} requests")
+    else:
+        also = f", {SIBLING_NAME} failed: {fallback['failed']}" if fallback else ""
+        print(f"{SOURCE_ID}: layer 0 {notes.get('0')}, layer 1 {notes.get('1')}{also}; {len(recs)} records, "
+              f"{sum(left.values())} cases left out; {counter.made} requests")
     return 0 if state.get("cases") else 1
 
 

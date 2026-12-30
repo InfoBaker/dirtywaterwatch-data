@@ -24,6 +24,11 @@ level: "state"
 #   https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_OpenData/MapServer/0/query?where=reportedproduct%20LIKE%20%27SEWAGE%25%27&outFields=*&f=json.
 #   Sewage rows this year: 100 (SEWAGE HUMAN 70, SEWAGE SLUDGE / BIOSOLIDS 30); previous years 786
 #   since 2017. Also Spills2_Public MapServer (sites and products).
+# Second address, read when the first does not answer (from 2026-12-30, when Ohio EPA's server answered that the
+#   Spills2_OpenData service was not started):
+#   https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_Public/MapServer layer 1 (Spill Sites and
+#   Products, all years in one layer). Measured 2026-12-30: 22,178 rows; the sewage filter gives 1,154 rows and
+#   1,129 cases, the cases held from the first address.
 # Can fill: source_record_id, event_type, reported_at, coordinates, volume, units, location_text,
 #   waterbody, raw_record
 # Cannot fill: started_at; ended_at; authority; advice_text; source_status

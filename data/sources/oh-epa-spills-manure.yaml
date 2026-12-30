@@ -16,6 +16,11 @@ level: "state"
 #   60 records and reads UNNAMED or NULL on the rest. The service defines no field: the waterway is the name of a water,
 #   never a statement that the waste reached it. reporteddate holds Ohio's clock time in its UTC fields (no zone is
 #   given; read as UTC the calls fall in Ohio's office hours): read as America/New_York, minute or day precision.
+# Second address, read when the first does not answer (from 2026-12-30, when Ohio EPA's server answered that the
+#   Spills2_OpenData service was not started):
+#   https://geo.epa.ohio.gov/arcgis/rest/services/EmergResponse/Spills2_Public/MapServer layer 1 (Spill Sites and
+#   Products, all years in one layer; the 21 fields of the first address asked by name). Measured 2026-12-30: the
+#   manure filter gives 327 rows and 314 cases, the cases held from the first address.
 # Cost: 4 requests for layer 0 each run, 4 more for layer 1 once in 20 hours.
 cadence: "layer 0 each run (4 requests), layer 1 once a day (4 requests)"
 license: "Copyright text: 'Office of Emergency Response, Ohio Environmental Protection Agency'; no licence statement."
