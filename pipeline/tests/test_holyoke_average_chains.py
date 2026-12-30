@@ -106,3 +106,146 @@ def test_build_list_moves_every_average_and_counts_both_kinds():
     again, meta2 = O.build_list("holyoke", SPEC, entries(out), {}, NOW, None)
     assert meta2["average_volumes"] == 2 and [r["raw"].get("average_volume") for r in again] == \
         [r["raw"].get("average_volume") for r in out]
+
+
+# ---------------------------------------------------------------- 2. one discharge, one chain, per notice location
+
+# CSO 020, Dec. 28 to 30, 2026: (state, Holyoke time of the notice, receipt); 60 Active notices and 7 updates, one
+# Ceased notice at 4:45 a.m. on Dec. 30, then a new run from 7:15 a.m. with no Ceased notice by the last read
+CSO_020 = """a 12-28 10:15 12-28 10:49|a 12-28 11:55 12-28 12:24|a 12-28 17:20 12-28 17:34|a 12-28 17:50 12-28 18:03
+a 12-28 18:25 12-28 18:59|u 12-28 18:25 12-28 19:00|a 12-29 00:35 12-29 00:54|a 12-29 01:00 12-29 01:19
+a 12-29 01:25 12-29 01:59|u 12-29 02:35 12-29 02:51|a 12-29 03:25 12-29 03:44|a 12-29 03:50 12-29 04:04
+a 12-29 04:15 12-29 04:30|a 12-29 04:40 12-29 04:54|a 12-29 05:05 12-29 05:19|a 12-29 05:30 12-29 05:44
+a 12-29 05:55 12-29 06:09|a 12-29 06:20 12-29 06:34|a 12-29 06:45 12-29 06:59|a 12-29 07:10 12-29 07:24
+a 12-29 07:35 12-29 07:49|a 12-29 08:00 12-29 08:14|a 12-29 08:20 12-29 08:39|a 12-29 08:45 12-29 09:03
+a 12-29 09:10 12-29 09:29|a 12-29 09:35 12-29 09:54|a 12-29 10:00 12-29 10:44|u 12-29 10:05 12-29 10:44
+a 12-29 10:25 12-29 10:44|u 12-29 10:25 12-29 10:44|a 12-29 10:55 12-29 11:09|a 12-29 11:15 12-29 11:34
+a 12-29 11:40 12-29 11:59|a 12-29 12:10 12-29 12:24|a 12-29 12:35 12-29 12:49|a 12-29 13:00 12-29 13:14
+a 12-29 13:25 12-29 13:39|a 12-29 13:55 12-29 14:09|a 12-29 14:20 12-29 14:34|a 12-29 14:45 12-29 14:59
+a 12-29 15:15 12-29 15:29|a 12-29 15:40 12-29 15:54|a 12-29 16:05 12-29 16:19|a 12-29 16:35 12-29 16:49
+a 12-29 17:00 12-29 17:15|a 12-29 17:25 12-29 17:39|a 12-29 17:55 12-29 18:09|a 12-29 18:25 12-29 18:39
+u 12-29 18:30 12-29 18:39|a 12-29 18:50 12-29 19:04|a 12-29 19:20 12-29 19:34|a 12-29 19:50 12-29 19:59
+a 12-29 20:15 12-29 20:29|a 12-29 20:45 12-29 20:59|a 12-29 21:15 12-29 21:29|a 12-29 21:40 12-29 21:54
+a 12-29 22:15 12-29 22:44|a 12-29 22:40 12-29 22:49|a 12-29 23:10 12-29 23:19|a 12-30 00:40 12-30 00:49
+c 12-30 04:45 12-30 05:03|a 12-30 07:15 12-30 08:29|u 12-30 07:15 12-30 08:29|a 12-30 08:25 12-30 08:59
+a 12-30 08:55 12-30 09:09|a 12-30 09:30 12-30 09:40|a 12-30 10:00 12-30 10:14|a 12-30 10:30 12-30 10:44
+a 12-30 11:05 12-30 11:34|a 12-30 11:40 12-30 11:49|a 12-30 12:10 12-30 12:19|a 12-30 12:45 12-30 13:24"""
+STATE = {"a": "active", "u": "update", "c": "ceased"}
+
+
+def sequence(loc: str, text: str, gal: int) -> list[dict]:
+    out = []
+    for item in text.replace("\n", "|").split("|"):
+        st, d1, t1, d2, t2 = item.split()
+        out.append(notice(loc, STATE[st], f"{d1} {t1}", gal, received=utc(f"{d2} {t2}")))
+    return out
+
+
+def shown(recs: list[dict]) -> list[dict]:
+    """The records no other record replaces (the newest of each chain) and that are no one's duplicate."""
+    parents = {r.get("parent_event_id") for r in recs}
+    return [r for r in recs if r["event_id"] not in parents and not r.get("duplicate_of")]
+
+
+def test_cso_020_dec_28_to_30_is_two_discharges_not_sixty_eight():
+    recs = sequence("CSO 020", CSO_020, 190186)
+    assert len(recs) == 72 and sum(r["raw"]["_notice_state"] == "ceased" for r in recs) == 1
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    recs = copy.deepcopy(recs)
+    O.link_chains(recs)
+    chains = {r["raw"]["_chain"] for r in recs}
+    assert len(chains) == 2
+    first = recs[0]["event_id"]
+    run1 = [r for r in recs if r["raw"]["_chain"] == first]
+    assert len(run1) == 61 and sum(r["raw"]["_notice_state"] == "active" for r in run1) == 55
+    assert {r["started_at"] for r in run1} == {utc("12-28 10:15")}      # the Ceased notice takes it too
+    # the platform-proven Ceased notice is held (owner 2026-11-27): the run's newest Active notice stays the record
+    # shown, ongoing, with the run's first start and its own time kept apart
+    assert meta["held_platform_only"] == 1
+    tops = sorted(shown(out), key=lambda r: r["started_at"])
+    assert len(tops) == 2 and all(r["status"] == "ongoing" for r in tops)
+    a, b = tops
+    assert a["started_at"] == utc("12-28 10:15") and a["raw"]["_notice_time"] == utc("12-30 00:40")
+    assert a["raw"]["_started_at_basis"] == f"the start of the first notice of this discharge, {first}"
+    assert a["raw"]["_link_basis"] == "a later notice of the same discharge at this outlet: no end notice between them"
+    assert b["started_at"] == utc("12-30 07:15") and b["raw"]["_notice_time"] == utc("12-30 12:45")
+    # every notice stays: as the record shown or as a record it replaces
+    assert len(out) == 71 and all(r["volume_gal"] is None for r in out)
+    # linking afresh on its own output gives the same records
+    again, _ = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    assert again == out
+
+
+def test_a_notice_more_than_12_hours_after_the_chains_latest_starts_a_new_chain():
+    a = notice("CSO 020", "active", "12-28 10:15", 190186, received=utc("12-28 10:20"))
+    b = notice("CSO 020", "active", "12-28 22:20", 190186)          # 12 h after a's receipt: joins
+    c = notice("CSO 020", "active", "12-29 10:21", 190186)          # 12 h 1 min after b: a new chain
+    recs = [a, b, c]
+    O.link_chains(recs)
+    assert b["parent_event_id"] == a["event_id"] and b["started_at"] == utc("12-28 10:15")
+    assert c["parent_event_id"] is None and c["raw"]["_chain"] == c["event_id"] and c["started_at"] == utc("12-29 10:21")
+    assert "_notice_time" not in c["raw"]
+
+
+def test_an_active_notice_after_a_ceased_notice_starts_a_new_chain():
+    a = notice("CSO 020", "active", "12-28 10:15", 190186)
+    c = notice("CSO 020", "ceased", "12-28 11:00", 190186)
+    b = notice("CSO 020", "active", "12-28 11:30", 190186)
+    recs = [a, c, b]
+    O.link_chains(recs)
+    assert c["parent_event_id"] == a["event_id"] and c["started_at"] == a["started_at"]
+    assert b["parent_event_id"] is None and b["raw"]["_chain"] == b["event_id"]
+
+
+def test_a_re_send_with_the_same_start_is_unchanged():
+    a = notice("CSO 020", "active", "12-28 10:15", 190186)
+    u = notice("CSO 020", "update", "12-28 10:15", 190186, received=utc("12-28 18:20"))
+    O.link_chains([a, u])
+    assert u["parent_event_id"] == a["event_id"] and u["started_at"] == a["started_at"]
+    assert "_notice_time" not in u["raw"] and "re-send" in u["raw"]["_link_basis"]
+
+
+# CSO 018, CSO 018B and CSO 018_1 on Dec. 5, 2026, and MassDEP's portal record HOL018 of that storm (start 2:05 a.m.)
+DEC_5 = [("CSO 018", "a", "12-05 02:05", 294889), ("CSO 018_1", "a", "12-05 02:05", 419050),
+         ("CSO 018B", "a", "12-05 02:10", 419050), ("CSO 018", "a", "12-05 04:00", 294889),
+         ("CSO 018_1", "a", "12-05 04:00", 419050), ("CSO 018B", "a", "12-05 04:00", 419050),
+         ("CSO 018", "a", "12-05 05:00", 294889), ("CSO 018_1", "c", "12-05 06:55", 294889),
+         ("CSO 018B", "c", "12-05 07:15", 294889), ("CSO 018", "c", "12-05 09:15", 294889)]
+HOL018 = {"event_id": "ma-massdep:b64c6b7f-58", "source_record_id": "b64c6b7f-58", "npdes_permit": PERMIT,
+          "outfall_id": "HOL018", "started_at": "2026-12-05T02:05:00-05:00", "published_at": "2026-12-07T15:40:00-05:00",
+          "parent_event_id": None, "status": "ended"}
+
+
+def test_the_018_group_of_dec_5_is_three_chains_and_all_join_mass_deps_hol018():
+    recs = [notice(loc, STATE[st], t, gal) for loc, st, t, gal in DEC_5]
+    O.link_chains(recs)
+    chains = {}
+    for r in recs:
+        chains.setdefault(r["raw"]["_chain"], set()).add(r["outfall_id"])
+    assert sorted(len(v) for v in chains.values()) == [1, 1, 1] and len(chains) == 3     # one per location
+    # each location's Ceased notice closes its own multi-notice run, with the run's first start
+    for r in recs:
+        if r["raw"]["_notice_state"] == "ceased":
+            root = next(x for x in recs if x["event_id"] == r["raw"]["_chain"])
+            assert r["started_at"] == root["started_at"] and r["parent_event_id"]
+    assert O.link_portal(recs, [HOL018], PERMIT) == 10
+    assert {r["duplicate_of"] for r in recs} == {HOL018["event_id"]}
+    b = next(r for r in recs if r["outfall_id"] == "CSO 018B")
+    assert "starts 5 min apart" in b["raw"]["_link_basis"]
+
+
+def test_a_portal_family_takes_one_chain_per_location_never_two_storms_at_one():
+    a = notice("CSO 018", "active", "12-05 02:05", 294889)
+    c = notice("CSO 018", "ceased", "12-05 02:30", 294889)
+    b = notice("CSO 018", "active", "12-05 03:00", 294889)         # after a Ceased notice: another chain, same location
+    recs = [a, c, b]
+    O.link_chains(recs)
+    assert O.link_portal(recs, [HOL018], PERMIT) == 2
+    assert a["duplicate_of"] == c["duplicate_of"] == HOL018["event_id"] and b["duplicate_of"] is None
+
+
+def test_partly_treated_is_its_own_location():
+    a = notice("CSO 009", "active", "12-28 10:15", 5246440, partly=True)
+    b = notice("CSO 009", "active", "12-28 10:45", 5246440)
+    O.link_chains([a, b])
+    assert b["parent_event_id"] is None and b["raw"]["_chain"] == b["event_id"]
