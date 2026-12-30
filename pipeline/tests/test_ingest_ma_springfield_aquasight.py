@@ -283,17 +283,34 @@ def test_the_clock_changes(ctx):
     assert "second occurrence" in recs["4"]["raw"]["_time_note"] and recs["4"]["parse_error"] is None
 
 
-def test_volume_only_after_the_average_was_set(ctx):
+def test_the_average_only_after_it_was_set_and_never_as_the_volume(ctx):
+    """2026-12-30: the map's figure is the outfall's three-year average per event, not this event's volume: carried
+    apart (raw.average_volume), volume_gal empty."""
     recs = build(ctx)
     after, before = recs["70970"], recs["60001"]
-    assert (after["volume_gal"], after["volume_text"], after["estimate_flag"]) == (2009573, "2,009,573 gallons", "estimated")
-    assert "three-year average" in after["raw"]["volume_method"] and "not a measurement" in after["raw"]["volume_method"]
+    assert (after["volume_gal"], after["volume_text"], after["estimate_flag"]) == (None, None, "unknown")
+    av = after["raw"]["average_volume"]
+    assert av == {"gallons": 2009573, "text": "2,009,573 gallons", "years": 3, "note": S.VOLUME_METHOD}
+    assert "three-year average" in av["note"] and "not a measurement" in av["note"]
+    assert "the map's average for this outfall" in after["raw"]["volume_basis"] and "volume_method" not in after["raw"]
     assert (before["volume_gal"], before["volume_text"], before["estimate_flag"]) == (None, None, "unknown")
-    assert "no volume is carried" in before["raw"]["_volume_note"]
+    assert "average_volume" not in before["raw"] and "none is carried" in before["raw"]["_volume_note"]
     # the boundary itself: an event that starts the minute the average was set carries it
     edge = build(ctx, log=[row(5, "CSO010", "2026-01-12 14:25:00", "2026-01-12 14:40:00"),
                            row(6, "CSO010", "2026-01-12 14:20:00", "2026-01-12 14:40:00")])
-    assert edge["5"]["volume_gal"] == 2009573 and edge["6"]["volume_gal"] is None
+    assert edge["5"]["raw"]["average_volume"]["gallons"] == 2009573 and "average_volume" not in edge["6"]["raw"]
+    assert edge["5"]["volume_gal"] is None
+
+
+def test_a_kept_record_from_before_takes_the_average_out_of_its_volume():
+    old = {"volume_gal": 2009573, "volume_text": "2,009,573 gallons", "estimate_flag": "estimated",
+           "raw": {"volume_method": S.VOLUME_METHOD, "volume_basis": "the map's average"}}
+    S.average_out_of_volume(old)
+    assert (old["volume_gal"], old["volume_text"], old["estimate_flag"]) == (None, None, "unknown")
+    assert old["raw"]["average_volume"]["gallons"] == 2009573 and "volume_method" not in old["raw"]
+    assert S.average_out_of_volume(dict(old)) == old                      # idempotent
+    other = {"volume_gal": 5, "raw": {}}
+    assert S.average_out_of_volume(other)["volume_gal"] == 5
 
 
 # ---------------------------------------------------------------- the shrink guard
@@ -434,20 +451,24 @@ def test_many_rows_that_do_not_build_are_a_failed_read(tmp_path, ctx, monkeypatc
     assert doc["ok"] is False and doc["records"] == before and "did not build" in doc["error"]
 
 
-def test_the_volume_basis_reaches_the_public_detail_and_the_csv(ctx):
-    """P5: the reader is told the figure is the outfall's three-year average, the operator's estimate."""
+def test_the_average_reaches_the_public_detail_and_the_csv_never_as_a_volume(ctx):
+    """P5, as of 2026-12-30: the reader is told the figure is the outfall's three-year average, the operator's
+    estimate, and it is never this event's volume."""
     from export import csv as C
     from export import detail as D
     r = build(ctx)["70970"]
     det = D.detail_of(r)
-    assert det["volume_qualifier"] == "estimated"
+    assert "volume_qualifier" not in det and "volume_method" not in det
+    av = det["average_volume"]
+    assert (av["gallons"], av["years"], av["text"]) == (2009573, 3, "2,009,573 gallons")
     for words in ("Springfield Water and Sewer Commission", "three-year average", "not a measurement of this event"):
-        assert words in det["volume_method"], words
+        assert words in av["note"], words
     e = {**r, "detail": det}
     row_ = dict(zip(C.COLUMNS, C.event_row(e, C._Context([], [], {}, C.SiteLinks([e], [], [], set())))[0]))
-    assert row_["volume_gal"] == "2009573" and row_["volume_qualifier"] == "estimated"
-    assert "three-year average" in row_["volume_method"] and "not a measurement" in row_["volume_method"]
-    assert "volume_method" not in D.detail_of(build(ctx)["60001"])       # no volume, no method
+    assert row_["volume_gal"] == "" and row_["volume_qualifier"] == "" and row_["volume_method"] == ""
+    assert (row_["average_volume_gal"], row_["average_volume_years"]) == ("2009573", "3")
+    assert "three-year average" in row_["average_volume_method"]
+    assert "average_volume" not in D.detail_of(build(ctx)["60001"])       # before the average was set: none
 
 
 # ---------------------------------------------------------------- the map's end on the portal record (build/status.py)

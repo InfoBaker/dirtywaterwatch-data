@@ -249,3 +249,79 @@ def test_partly_treated_is_its_own_location():
     b = notice("CSO 009", "active", "12-28 10:45", 5246440)
     O.link_chains([a, b])
     assert b["parent_event_id"] is None and b["raw"]["_chain"] == b["event_id"]
+
+
+# ---------------------------------------------------------------- 3. the record, the linked notice and the export
+
+def test_a_linked_notice_carries_its_outlet_and_average_and_no_volume():
+    from build import status as S
+    recs = [notice(loc, STATE[st], t, gal) for loc, st, t, gal in DEC_5]
+    for r in recs:
+        apply_average_volume(r)
+    O.link_chains(recs)
+    O.link_portal(recs, [HOL018], PERMIT)
+    portal = {**HOL018, "source_id": "ma-massdep", "raw": {}}
+    linked = S.linked_notices([portal] + recs, {r["event_id"]: r["duplicate_of"] for r in recs})[HOL018["event_id"]]
+    assert len(linked) == 10 and {n["outfall_id"] for n in linked} == {"CSO 018", "CSO 018B", "CSO 018_1"}
+    assert all(n["volume_gal"] is None and n["average_volume"]["years"] == 3 for n in linked)
+    assert {n["average_volume"]["gallons"] for n in linked} == {294889, 419050}
+    # the report tables' cell keeps the outlet and the average
+    from export import build as X
+    cell = X.linked_notices_cell(linked)
+    assert cell[0]["outfall_id"] and cell[0]["average_volume"]["gallons"] in (294889, 419050)
+    assert "volume_gal" not in cell[0]                    # None is left out of the cell
+
+
+def test_the_detail_field_is_checked_like_a_rate():
+    from export import detail as D
+    r = notice("CSO 020", "active", "12-28 10:15", 190186)
+    apply_average_volume(r)
+    det = D.detail_of(r)
+    assert det == {"average_volume": {"gallons": 190186, "text": "190,186", "years": 3, "method": METHOD}}
+    assert D.cell_detail(det) == det
+    for bad in ({"gallons": 0}, {"gallons": -5}, {"gallons": True}, {"gallons": "190186"},
+                {"gallons": 10, "years": 0}, {"gallons": 10, "years": 2.5}, {"gallons": 10, "method": 7}):
+        r["raw"]["average_volume"] = bad
+        assert "average_volume" not in D.detail_of(r), bad
+    r["raw"]["average_volume"] = {"gallons": 10, "extra": "x"}
+    assert D.detail_of(r) == {"average_volume": {"gallons": 10}}          # years absent is allowed; unknown keys go
+
+
+def test_a_linked_notices_average_texts_pass_the_records_redaction():
+    from export import build as X
+
+    class R:
+        def note(self, v, swaps=()):
+            return v.replace("Holyoke", "[name]")
+    pl = {"linked_notices": [{"event_id": "x", "volume_text": "Holyoke", "average_volume": {
+        "gallons": 5, "text": "5", "method": "Holyoke's sentence", "years": 3}}]}
+    out = X.public_placement(pl, R())
+    av = out["linked_notices"][0]["average_volume"]
+    assert av == {"gallons": 5, "text": "5", "method": "[name]'s sentence", "years": 3}
+    assert out["linked_notices"][0]["volume_text"] == "[name]"
+
+
+def test_the_yearly_volume_chart_never_sums_an_average():
+    import types
+
+    from build import charts
+    av = notice("CSO 020", "active", "12-28 10:15", 190186)
+    apply_average_volume(av)
+    real = notice("CSO 021B", "active", "12-28 11:15", 1000, method=None)
+    apply_average_volume(real)
+    for e in (av, real):
+        e.update(water_slugs=["example"], ended_at=None, _basis="single",
+                 _group=charts.GROUP_OF.get("cso", "other"))      # as charts.gather tags the events of a bucket
+    b = charts.Bucket("discharger", "example")
+    b.state = "MA"
+    b.events = [av, real]
+    waters = {"example": {"slug": "example", "name": "Example River", "kind": "river", "state": "MA"}}
+    data = types.SimpleNamespace(history={}, status={}, waters=waters, by_id={e["event_id"]: e for e in b.events},
+                                 dropped={}, effective={}, placements={}, now=NOW, rules={}, events=b.events,
+                                 dischargers={})
+    b.cov = {"ma-holyoke-everbridge"}
+    spans = {"ma-holyoke-everbridge": (datetime(2026, 11, 17, tzinfo=UTC), NOW)}
+    doc = charts.build_entity(b, data, spans, {}, "Example")
+    vol = doc["charts"]["volume_by_year"]
+    assert vol["series"][0]["values"][-1] == 1000 and vol["events_with_volume"] == 1
+    assert vol["events_without_volume"] == 1

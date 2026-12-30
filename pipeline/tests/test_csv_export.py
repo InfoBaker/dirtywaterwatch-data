@@ -29,7 +29,8 @@ HEADER = ("event_id,water,water_slug,state,operator,operator_id,outlet_id,outlet
           "volume_estimate_high_gal,volume_estimate_bound,volume_estimate_basis,end_estimate_at,end_estimate_basis,water_reach,confirmation_method,source_end_date,source_end_text,source_status,sample_analyte,sample_result_text,sample_unit,sample_qualifier,sample_date,toxin,release_url,result_source_url,result_observed_at,sample_results_json,place_basis,place_tier,place_method,place_precision_m,"
           "farm_record_kind,farm_material,farm_animal,farm_water_reached,farm_quantity,farm_recovered,farm_cause,"
           "farm_facility,farm_fish_kill,farm_drain_entered,farm_case_status,listed_operation_id,"
-          "listed_operation_number,farm_complaint_date,farm_complaint_date_title").split(",")
+          "listed_operation_number,farm_complaint_date,farm_complaint_date_title,"
+          "average_volume_gal,average_volume_years,average_volume_method").split(",")
 AS_OF = "2026-11-02T12:00:00Z"
 
 
@@ -536,6 +537,41 @@ def test_an_operators_notice_volume_fills_its_own_columns(tmp_path):
     assert (rows["1"]["volume_gal"], rows["1"]["notice_volume_gal"], rows["1"]["notice_record_id"]) == \
         ("", "225192", "ma-holyoke-everbridge:m1:1")
     assert rows["2"]["notice_volume_gal"] == "" and rows["2"]["volume_gal"] == "35500000"   # its own volume first
+
+
+METHOD = ("The estimated volume is calculated by taking the total overflow volume for the last 3 years and dividing "
+          "by the total number of overflow event for the last 3 years.")
+
+
+def test_an_operators_average_per_overflow_fills_its_own_columns_never_a_volume(tmp_path):
+    """2026-12-30: the operator's average per overflow (detail.average_volume, or a linked notice's) goes to the three
+    average_volume columns, appended last; never to volume_gal or notice_volume_gal."""
+    av = {"gallons": 190186, "text": "190,186", "years": 3, "method": METHOD}
+    own = ev("own", source_id="ma-holyoke-everbridge", volume_gal=None, volume_text=None)
+    own["detail"] = {"average_volume": av}                     # the public record's field (export.detail)
+    mapped = ev("map", source_id="ma-springfield-aquasight", volume_gal=None, volume_text=None)
+    mapped["detail"] = {"average_volume": {"gallons": 2009573, "text": "2,009,573 gallons", "years": 3,
+                                           "note": "the map's three-year average"}}
+    portal = ev("portal", volume_gal=None, volume_text=None)
+    portal["linked_notices"] = [
+        {"event_id": "ma-holyoke-everbridge:m1:1", "volume_gal": None, "outfall_id": "CSO 018",
+         "average_volume": {"gallons": 294889, "years": 3, "method": METHOD}},
+        {"event_id": "ma-holyoke-everbridge:m2:1", "volume_gal": None, "outfall_id": "CSO 018_1",
+         "average_volume": {"gallons": 419050, "years": 3, "method": METHOD}}]
+    plain = ev("plain")
+    out, _ = write(tmp_path, [own, mapped, portal, plain])
+    path = out / "all-reports-2026.csv"
+    assert header_of(path)[-3:] == ["average_volume_gal", "average_volume_years", "average_volume_method"]
+    rows = {r["record_id"]: r for r in read(path)}
+    r = rows["own"]
+    assert (r["volume_gal"], r["notice_volume_gal"]) == ("", "")
+    assert (r["average_volume_gal"], r["average_volume_years"], r["average_volume_method"]) == ("190186", "3", METHOD)
+    assert rows["map"]["average_volume_gal"] == "2009573" and \
+        rows["map"]["average_volume_method"] == "the map's three-year average"           # our note when no method
+    p = rows["portal"]
+    assert (p["volume_gal"], p["notice_volume_gal"], p["average_volume_gal"]) == ("", "", "419050")   # the latest
+    assert p["notice_record_id"] == "ma-holyoke-everbridge:m2:1"
+    assert rows["plain"]["average_volume_gal"] == rows["plain"]["average_volume_method"] == ""
 
 
 def test_operator_coordinate_basis_in_download(tmp_path):

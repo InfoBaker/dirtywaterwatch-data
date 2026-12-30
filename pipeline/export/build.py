@@ -171,8 +171,10 @@ WATER_EVENT_EXTRA = ["source_id", "waterbody_text", "outfall_name", "volume_text
                      "duplicate_of", "file", "estimate_flag", "detail", "later_volume", "linked_notices",
                      "volume_estimate", "end_estimate", "ended_at_ours"]
 # the report tables' part of an operator's e-mail notice linked to a record (build.status.linked_notices); the event's
-# own file carries the notice whole (its advice and how the volume was estimated)
-LINKED_NOTICE_CELL = ("event_id", "source_id", "published_at", "ended_at", "volume_gal", "volume_text", "estimate_flag")
+# own file carries the notice whole (its advice and how the volume was estimated); the cell names the notice's outlet
+# and the operator's average per overflow (never a volume of the discharge)
+LINKED_NOTICE_CELL = ("event_id", "source_id", "published_at", "ended_at", "volume_gal", "volume_text", "estimate_flag",
+                      "outfall_id", "average_volume")
 
 
 def linked_notices_cell(v):
@@ -919,6 +921,18 @@ def note_wording(rec: dict) -> list[str]:
 # receiving-water, outfall or volume text, so each goes through the record's redaction (public_record)
 PLACEMENT_TEXT_KEYS = ("note", "unplaced_reason", "no_receiving_water", "reach_basis_note")
 LINKED_TEXT_KEYS = ("advice_text", "volume_text", "volume_method")     # build.status.linked_notices
+LINKED_AVERAGE_TEXT_KEYS = ("text", "method", "note")                    # ... and in its average_volume
+
+
+def _linked_texts(n: dict, r, swaps) -> dict:
+    """An e-mail notice linked to a record with its own texts through the record's redaction (LINKED_TEXT_KEYS and
+    the texts of its average_volume)."""
+    out = {**n, **{k: r.note(n[k], swaps) for k in LINKED_TEXT_KEYS if isinstance(n.get(k), str)}}
+    av = n.get("average_volume")
+    if isinstance(av, dict):
+        out["average_volume"] = {**av, **{k: r.note(av[k], swaps) for k in LINKED_AVERAGE_TEXT_KEYS
+                                          if isinstance(av.get(k), str)}}
+    return out
 
 
 def band_fields(bands: list[dict], pl: dict) -> dict:
@@ -943,8 +957,7 @@ def public_placement(pl: dict, r: Redactor, swaps=()) -> dict:
         out["set_aside"] = [{**a, "reason": public_note(r.note(a.get("reason"), swaps))} if isinstance(a, dict) else a
                             for a in out["set_aside"]]
     if out.get("linked_notices"):           # an e-mail notice's own texts, through the same redaction
-        out["linked_notices"] = [{**n, **{k: r.note(n[k], swaps) for k in LINKED_TEXT_KEYS if isinstance(n.get(k), str)}}
-                                 for n in out["linked_notices"] if isinstance(n, dict)]
+        out["linked_notices"] = [_linked_texts(n, r, swaps) for n in out["linked_notices"] if isinstance(n, dict)]
     return out
 
 

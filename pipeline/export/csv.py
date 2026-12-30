@@ -98,7 +98,11 @@ COLUMNS = ["event_id", "water", "water_slug", "state", "operator", "operator_id"
            "listed_operation_id", "listed_operation_number",
            # a complaint's own date under its source's title (farm.complaint_date, complaint_date_title: Maryland
            # MDE's COMPLAINT DATE), never a start; last for the same reason, empty on every other row
-           "farm_complaint_date", "farm_complaint_date_title"]
+           "farm_complaint_date", "farm_complaint_date_title",
+           # the operator's average volume per overflow at the outlet, as its notice or map gives it (export/detail.py
+           # average_volume; else the latest linked e-mail notice's): never the volume of this discharge, and never in
+           # notice_volume_gal; the method is the source's own sentence, else our note. Last for the same reason.
+           "average_volume_gal", "average_volume_years", "average_volume_method"]
 # the farm block's key behind each farm column, in COLUMNS order
 FARM_COLUMN_KEYS = ("record_kind", "material_as_written", "animal", "water_reached", "quantity_as_written",
                     "recovered_as_written", "cause_as_written", "facility_as_written", "fish_kill",
@@ -498,7 +502,7 @@ def event_row(e: dict, ctx: _Context) -> tuple[list[str], list[str]]:
     links = e.get("linked_records") if isinstance(e.get("linked_records"), list) else []
     row.append(_text(LIST_SEP.join(f"{r['relation']}:{r['event_id']}" for r in links
                                    if isinstance(r, dict) and isinstance(r.get("event_id"), str) and r.get("relation"))))
-    row += [_number((notice or {}).get("volume_gal")), _text((notice or {}).get("event_id"))]
+    row += [_number((notice or {}).get("volume_gal")), _text((notice or average_notice(e) or {}).get("event_id"))]
     nsr = e.get("no_stated_reason") if isinstance(e.get("no_stated_reason"), dict) else {}
     row.append(_text(nsr.get("label")))
     row += [_text(d.get(k)) for k in LATER_DETAIL_COLUMNS]
@@ -523,16 +527,40 @@ def event_row(e: dict, ctx: _Context) -> tuple[list[str], list[str]]:
     listed = e.get("listed_operation") if isinstance(e.get("listed_operation"), dict) else {}
     row += [_text(listed.get("operation_id")), _text(listed.get("number"))]
     row += [_text(farm.get("complaint_date")), _text(farm.get("complaint_date_title"))]
+    av = average_of(e)
+    row += [_number(av.get("gallons")), _number(av.get("years")), _text(av.get("method") or av.get("note"))]
     return row, ops
 
 
 def linked_notice(e: dict) -> dict | None:
     """The operator's e-mail notice linked to this record (build.status.linked_notices) that gives a volume, newest
     last, when the record gives none of its own: its gallons and its record id fill notice_volume_gal and
-    notice_record_id."""
+    notice_record_id. A notice whose figure is the operator's average per overflow gives no volume (its average is in
+    the average_volume columns; where no notice gives a volume, notice_record_id names the notice the average came
+    from)."""
     if e.get("volume_gal") is not None:
         return None
     ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and isinstance(n.get("volume_gal"), (int, float))]
+    return ns[-1] if ns else None
+
+
+def average_of(e: dict) -> dict:
+    """The operator's average per overflow for the average_volume columns: the record's own (detail.average_volume),
+    else the latest linked e-mail notice's (build.status.linked_notices); {} when neither gives one."""
+    d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+    if isinstance(d.get("average_volume"), dict):
+        return d["average_volume"]
+    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and isinstance(n.get("average_volume"), dict)]
+    return ns[-1]["average_volume"] if ns else {}
+
+
+def average_notice(e: dict) -> dict | None:
+    """The linked notice the average_volume columns come from, when they come from one (the record has no average of
+    its own): its id fills notice_record_id where no notice gives a volume."""
+    d = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+    if isinstance(d.get("average_volume"), dict):
+        return None
+    ns = [n for n in (e.get("linked_notices") or []) if isinstance(n, dict) and isinstance(n.get("average_volume"), dict)]
     return ns[-1] if ns else None
 
 

@@ -2102,9 +2102,25 @@ def shown_over_links(events: list[dict], duplicates: dict) -> dict:
 
 
 # the facts of an operator's e-mail notice shown on the record it repeats (ingest/operator_mail.py: a Massachusetts
-# notice and the MassDEP portal's record of the same overflow are one event; the portal leaves the volume blank)
+# notice and the MassDEP portal's record of the same overflow are one event; the portal leaves the volume blank), and
+# the notice's outlet (outfall_id: a portal record of CSO 018 can carry notices of CSO 018, 018B and 018_1)
 LINKED_NOTICE_FIELDS = ("event_id", "source_id", "published_at", "started_at", "ended_at", "status", "volume_gal",
-                        "volume_text", "estimate_flag", "advice_text", "advice_window_hours")
+                        "volume_text", "estimate_flag", "advice_text", "advice_window_hours", "outfall_id")
+AVERAGE_VOLUME_KEYS = ("gallons", "text", "years", "method", "note")
+
+
+def average_volume_of(ev: dict) -> dict | None:
+    """The operator's average volume per overflow a record carries apart from its volume (raw.average_volume, set by
+    ingest/mail/ma_common.apply_average_volume and ingest/ma_springfield_aquasight.py), its known keys only; None
+    when it carries none or the gallons are not a positive number. Never this discharge's volume."""
+    raw = ev.get("raw") if isinstance(ev.get("raw"), dict) else {}
+    av = raw.get("average_volume")
+    if not isinstance(av, dict):
+        return None
+    g = av.get("gallons")
+    if not isinstance(g, (int, float)) or isinstance(g, bool) or g <= 0:
+        return None
+    return {k: av[k] for k in AVERAGE_VOLUME_KEYS if av.get(k) is not None}
 
 
 def retained_water_contributions(events: list[dict], duplicates: dict) -> set[str]:
@@ -2139,9 +2155,10 @@ def added_notice(ev: dict) -> dict:
 
 
 def linked_notices(events: list[dict], duplicates: dict, added: list[dict] | None = None) -> dict:
-    """{kept event_id: [the e-mail notices linked to it as duplicates, oldest first]}: each with its own source, times
-    and estimated volume, so a page can show the operator's figure next to the record it repeats, cited to the
-    notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried. added: the add-only
+    """{kept event_id: [the e-mail notices linked to it as duplicates, oldest first]}: each with its own source, times,
+    outlet (outfall_id), estimated volume and the operator's average per overflow (average_volume, never a volume of
+    this discharge; volume_gal is None where the notice's figure is an average), so a page can show the operator's
+    figure next to the record it repeats, cited to the notice. Only records an ingester marks as e-mail notices (raw._channel "email") are carried. added: the add-only
     notices load_events kept out of the events (ADDED_NOTICES), each joined to the record shown for its duplicate_of,
     with its publication time only, once per source and kind of notice (the earliest of twins and re-sends)."""
     by_id = {e.get("event_id"): e for e in events}
@@ -2156,6 +2173,7 @@ def linked_notices(events: list[dict], duplicates: dict, added: list[dict] | Non
             continue
         item = {k: ev.get(k) for k in LINKED_NOTICE_FIELDS}
         item["volume_method"] = raw.get("volume_method")
+        item["average_volume"] = average_volume_of(ev)
         out[keep].append(item)
     for n in added or []:
         keep, seen = n.get("duplicate_of"), set()
