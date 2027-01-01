@@ -196,7 +196,7 @@ def retain(records, previous, at):
 
 
 def partitions(source_id, jobs, required, select, validate, *, from_raw=False, file_dir=None,
-               refresh=False, budget=12):
+               refresh=False, budget=12, ask_again=None, stale=None):
     """Return available evidence and incomplete coverage; only validated reads replace caches.
 
     A budget limits new requests, not cached evidence. Reserve half the requests
@@ -204,7 +204,11 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
     backoff (retry_delay, from each request's own time); neither a failed read nor an older replay replaces a good
     cache. After STOP_AFTER timeouts or connection failures in a row the step asks nothing more: each partition it
     would still have asked within the budget is held to the third failure's retry time and listed as a failure with
-    that cause (not_asked). --file-dir replays approved development downloads, never bypassing access controls.
+    that cause (not_asked). ask_again(key, entry): a saved failure for which it is true is asked at this run, whatever
+    its retry time (a reader's rule for a failure saved under a check it no longer makes). stale(key, cache): a saved
+    read for which it is true is needed at this run, whatever its age (a reader's rule for a read its checks would no
+    longer pass), and is never counted as a complete read until it is read again. --file-dir replays approved
+    development downloads, never bypassing access controls.
     """
     cache_dir = BUILD_DIR / source_id
     available, pending, failures, reads, held_now = [], [], [], 0, 0
@@ -219,10 +223,16 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
     retry_path = cache_dir / '_failures.json'
     retries = read_json(retry_path, {}) or {}
     caches = {j[0]: read_json(cache_dir / (j[0] + '.json'), {}) or {} for j in jobs}
+    def is_stale(key):
+        return bool(stale and caches[key] and stale(key, caches[key]))
+
     def due(job):
-        return refresh or (now - instant(caches[job[0]].get('read_at'))).total_seconds() >= job[2]
+        return (refresh or is_stale(job[0])
+                or (now - instant(caches[job[0]].get('read_at'))).total_seconds() >= job[2])
     def retry_due(job):
-        return refresh or now >= instant(retries.get(job[0], {}).get('next_retry_at'))
+        saved = retries.get(job[0], {})
+        return (refresh or now >= instant(saved.get('next_retry_at'))
+                or bool(saved and ask_again and ask_again(job[0], saved)))
     recent = sorted((j for j in jobs if j[2] <= 21600 and due(j) and retry_due(j)),
                     key=lambda j: instant(caches[j[0]].get('read_at')))
     reserved = recent[:max(1, budget // 2)]
@@ -236,7 +246,7 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
         age = float('inf')
         if cached.get('read_at'):
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['read_at'].replace('Z', '+00:00'))).total_seconds()
-        needed = not cached or refresh or age >= max_age
+        needed = not cached or refresh or age >= max_age or is_stale(key)
         asks = file_dir or (needed and not from_raw and retry_due((key, url, max_age))
                             and reads + held_now < budget and time.monotonic() < deadline)
         if asks and stopped and not file_dir:
@@ -283,7 +293,7 @@ def partitions(source_id, jobs, required, select, validate, *, from_raw=False, f
                     stopped = retries[key]
         elif needed and key in retries:
             failures.append(retries[key])
-        elif not cached or (needed and not from_raw):
+        elif not cached or (needed and not from_raw) or is_stale(key):
             pending.append(key)
         if snap:
             available.append(snap)

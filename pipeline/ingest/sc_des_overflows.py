@@ -87,11 +87,25 @@ Reading and failure
   next year), halved by query_window while a year holds TOP or more. A failed request, an answer that is not the list's
   JSON, a row that is not a record or lacks any requested field, a report answered twice, no rows at all, or more than
   MAX_DROP rows (or MAX_DROP_SHARE) fewer than the last complete read (meta.completeness) is a failed read: ok false,
-  nothing saved, every record kept as it was, exit 1. A row whose start, end or receipt is not a time keeps its earlier
+  nothing saved, every record kept as it was, exit 1, unless the drop is the list's window moving (window_move).
+  A row whose start, end or receipt is not a time keeps its earlier
   record as it was; the others are updated, the run's health is false (meta.unread) and exit 1 until it reads. A report missing
   from a complete healthy read keeps its record (reports are records, not standing listings), with
-  raw._missing_from_list_since. Records kept from earlier runs are rebuilt from their raw fields under the current
-  rules.
+  raw._missing_from_list_since. A record this read does not give is carried forward as it was held, with nothing
+  changed but that mark: it is not rebuilt, so every saved field and its operator stay as they were.
+
+The list's window (measured 2027-01-01)
+  DES's list holds the reports it received in a window of calendar years. On 2027-01-01 the list went from 1,840 rows
+  to 1,374: the 466 reports that left were every report DES received in 2023 (starts from 2022-09-26), and every
+  report received from 2024-01-02 on was still listed. A drop larger than MAX_DROP is read as the window moving when
+  every report held from the last complete read that the list no longer gives has a receipt (or, failing that, a
+  start) in a year before the earliest year of that field on the list, and that year is no later than last year. The
+  read is then whole: each report that left keeps its record with raw._missing_from_list_since, as any report DES
+  removes does, the window's first year and the earliest value on the list go into meta.window, and the next reads
+  are checked against the new count. Any other drop, an answer of TOP rows or a changed shape is still a failed read.
+  Each complete read keeps, in the state, an index of every row the list gave (its key and the years of its receipt
+  and start: row_index), so rows the site does not publish (left out or withdrawn) count in the cut as they count in
+  the total. Before the first such read, the cut is judged on the records held.
 
 History (`--backfill`)
   The list's whole history (from 2022) is read by every run, so the first hourly run loads it; `--backfill` (the
@@ -104,6 +118,7 @@ Run from pipeline/:  python -m ingest.sc_des_overflows [--file saved.json] [--ba
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import re
@@ -396,8 +411,8 @@ def link_copies(records: list[dict]) -> int:
 def build(rows: list[dict], fetched_at: str, prev_records: list[dict], permits: dict | None = None,
           complete_read: bool = True, left_state: dict | None = None,
           unread: set | None = None) -> tuple[list[dict], dict]:
-    """rows: the list's rows read this run. Earlier records not read again are rebuilt from their raw fields and kept
-    (raw._missing_from_list_since when this was a complete read). unread: keys of rows read with a time that could
+    """rows: the list's rows read this run. Earlier records not read again are kept as held, a copy with nothing
+    changed but raw._missing_from_list_since (added when this was a complete read). unread: keys of rows read with a time that could
     not be read: an earlier record of such a report is kept as it was (lessons from reviews, 5)."""
     unread = unread or set()
     permits = permit_index() if permits is None else permits
@@ -426,21 +441,11 @@ def build(rows: list[dict], fetched_at: str, prev_records: list[dict], permits: 
     for eid, r in prev.items():
         if eid in seen:
             continue
-        raw = r.get("raw") or {}
-        row = {k: raw.get(k) for k in FIELDS if k in raw}
-        key = row_key(row)
-        rec = build_record(row, r.get("fetched_at") or fetched_at, r, permits) if key else r
-        if isinstance(rec, tuple):
-            left_state[key] = rec[1]
-            continue
-        rec["fetched_at"] = r.get("fetched_at") or rec["fetched_at"]
-        rec["raw"]["_first_seen_at"] = raw.get("_first_seen_at") or rec["raw"].get("_first_seen_at")
-        if raw.get("_revisions"):
-            rec["raw"]["_revisions"] = raw["_revisions"]
-        else:
-            rec["raw"].pop("_revisions", None)
+        # a report this read does not give is carried forward as held, never rebuilt: only the mark is added
+        rec = copy.deepcopy(r)
+        raw = rec.setdefault("raw", {})
         if raw.get("_missing_from_list_since") or complete_read:
-            rec["raw"]["_missing_from_list_since"] = raw.get("_missing_from_list_since") or fetched_at
+            raw["_missing_from_list_since"] = raw.get("_missing_from_list_since") or fetched_at
         records.append(rec)
         kept += 1
     dups = link_copies(records)
@@ -550,8 +555,54 @@ def fetch_all(sess, today: date) -> tuple[list[dict], str]:
     return rows, "by year of start"
 
 
-def check_read(rows: list[dict], last_complete: int | None) -> None:
-    """A read that is not the whole list raises BadRead (module docstring, Reading and failure)."""
+WINDOW_FIELDS = ("submissionReceivedDate", "eventStartDate")
+
+
+def year_of(value) -> int | None:
+    t = parse_ts(value)
+    return t.year if t else None
+
+
+def row_index(rows: list[dict]) -> dict[str, list]:
+    """Every row of a complete read: its key and the years of its receipt and start (WINDOW_FIELDS order)."""
+    return {row_key(r): [year_of(r.get(f)) for f in WINDOW_FIELDS] for r in rows if row_key(r)}
+
+
+def window_move(rows: list[dict], held: list[dict], today: date, index: dict | None = None) -> dict | None:
+    """Whether the reports missing from this read left the list's window (module docstring, The list's window): every
+    report held from the last complete read that the list no longer gives has a receipt (or a start) in a year before
+    the earliest year of that field among the rows read, and that year is no later than last year. index: the last
+    complete read's row_index, which counts every row the list gave; without it, the records held. Returns the window
+    (the field, its first year, the earliest value as the list gives it, how many rows left) or None."""
+    listed = {row_key(r) for r in rows}
+    if index:
+        departed = [years for key, years in index.items() if key not in listed]
+    else:
+        departed = []
+        for r in held or []:
+            raw = (r or {}).get("raw") or {}
+            key = row_key({k: raw.get(k) for k in FIELDS if k in raw})
+            if key and key not in listed and not raw.get("_missing_from_list_since"):
+                departed.append([year_of(raw.get(f)) for f in WINDOW_FIELDS])
+    if not departed:
+        return None
+    for i, field in enumerate(WINDOW_FIELDS):
+        served = [(parse_ts(r.get(field)), r.get(field)) for r in rows]
+        gone = [years[i] if i < len(years) else None for years in departed]
+        if any(t is None for t, _ in served) or any(y is None for y in gone):
+            continue
+        first_t, first_text = min(served, key=lambda x: x[0])
+        first = first_t.year
+        if max(gone) < first <= today.year - 1:
+            return {"field": field, "first_year": first, "first_served": first_text, "left": len(departed)}
+    return None
+
+
+def check_read(rows: list[dict], last_complete: int | None, held: list[dict] | None = None,
+               today: date | None = None, index: dict | None = None) -> dict | None:
+    """A read that is not the whole list raises BadRead (module docstring, Reading and failure). A drop that is the
+    list's window moving (window_move, with the last read's row index or the records held) returns the window;
+    otherwise None."""
     if not rows:
         raise BadRead("the list answered no rows at all: read as an outage")
     bad = [i for i, r in enumerate(rows) if not isinstance(r, dict) or any(k not in r for k in REQUIRED_FIELDS)
@@ -563,8 +614,13 @@ def check_read(rows: list[dict], last_complete: int | None) -> None:
     if twice:
         raise BadRead(f"{len(twice)} reports answered twice in one read: the answer is not the list")
     if last_complete and len(rows) < last_complete - max(MAX_DROP, MAX_DROP_SHARE * last_complete):
-        raise BadRead(f"the list answered {len(rows)} rows against {last_complete} in the last complete read: read "
-                      "as cut short")
+        window = (window_move(rows, held, today or datetime.now(UTC).date(), index) if (held or index) else None)
+        remain = last_complete - window["left"] if window else 0
+        if window is None or len(rows) < remain - max(MAX_DROP, MAX_DROP_SHARE * remain):
+            raise BadRead(f"the list answered {len(rows)} rows against {last_complete} in the last complete read: "
+                          "read as cut short")
+        return window
+    return None
 
 
 def session() -> requests.Session:
@@ -605,7 +661,8 @@ def main(argv=None) -> int:
             rows, how = load_file(args.file), "file"
         else:
             rows, how = fetch_all(session(), today)
-        check_read(rows, None if args.file else state.get("last_complete_rows"))
+        window = check_read(rows, None if args.file else state.get("last_complete_rows"), prev, today,
+                            state.get("row_index"))
     except Exception as e:  # noqa: BLE001
         msg = scrub_text(error_text(e))
         write_events(SOURCE_ID, [], ok=False, error=msg,
@@ -632,6 +689,9 @@ def main(argv=None) -> int:
     state["fetched_at"] = fetched_at
     if not args.file:
         state["last_complete_rows"] = len(rows)
+        state["row_index"] = row_index(scrubbed)
+    if window:
+        state["window"] = {**window, "moved_at": fetched_at}
     if args.backfill:
         starts = sorted(r["started_at"] for r in records if r.get("started_at"))
         state["backfill"] = {"at": fetched_at, "how": how, "rows": len(rows), "seconds": took,
@@ -646,7 +706,7 @@ def main(argv=None) -> int:
             "left_out_note": ("Reports on the list that are not sewage records (spills of biosolids or sludge onto "
                               "land) or that DES marks withdrawn are counted here, not shown."),
             "completeness": {"rows_this_read": len(rows), "max_drop": [MAX_DROP, MAX_DROP_SHARE]},
-            "epa_pairing": dict(pairing), "backfill": state.get("backfill")}
+            "epa_pairing": dict(pairing), "backfill": state.get("backfill"), "window": state.get("window")}
     path_notes_to_meta(records, meta)
     unread_error = (f"{len(unread)} report(s) on the list give a start, end or receipt that is not a time; an earlier "
                     "record of each is kept as it was and read again next run" if unread else None)
@@ -657,7 +717,9 @@ def main(argv=None) -> int:
         write_json(EPA_EVENTS, epa_doc)
     print(f"{SOURCE_ID}: {stats['rows_read']} rows read ({how}, {took} s), {stats['kept_from_earlier_runs']} kept; "
           f"status {stats['by_status']}; operator row {stats['with_operator_row']}; copies {stats['copies']}; "
-          f"EPA {dict(pairing)} -> {path}")
+          f"EPA {dict(pairing)}"
+          + (f"; {window['left']} left the list's window ({window['field']} before {window['first_year']})"
+             if window else "") + f" -> {path}")
     return 1 if unread else 0
 
 

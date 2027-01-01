@@ -7,12 +7,19 @@ No start is inferred from a publication date. Explicit lifting dates end beach a
 sewage advisory ends are labelled closure ends, never discharge cessation times.
 Current-year archive pages are traversed and checked against their published total.
 Older cached releases and prior events survive year rollover and failed reads.
+
+On 2027-01-01, from midnight Pacific time, the archive index answered with the listing's title, a "2027 Health
+Advisories" heading and the words "No New Health Alerts at this time", with no total line and no notice. An index
+for the current year that holds no notice (those words or a total of 0, no notice row, no next page) is an empty
+year: no fault, every release and record of earlier years kept. The same page for any other year, a page without
+the listing's title or heading, and notices without a total stay faults.
 """
 from __future__ import annotations
 
 import argparse
 import copy
 import html
+from html.parser import HTMLParser
 import json
 import re
 import sys
@@ -201,9 +208,67 @@ def mark_undated(maps, fetched):
     return maps
 
 
+LISTING_TITLE = 'HEALTH ADVISORY PRESS RELEASES'
+NO_NOTICES = 'No New Health Alerts at this time'
+
+
+def current_year():
+    """The year in the county's time zone."""
+    return datetime.now(ZoneInfo(C.TZ)).year
+
+
+class IndexMarks(HTMLParser):
+    """The notices and the next-page link an index page holds, read from its parsed tags, whatever the quoting and
+    spacing: an input named prid or a link to a release (prid=) is a notice; a link whose text is Next is the next
+    page."""
+
+    def __init__(self, body):
+        super().__init__(convert_charrefs=True)
+        self.notices, self.next_page, self._link = 0, False, None
+        self.feed(body)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        a = {k.lower(): (v or '') for k, v in attrs}
+        if tag == 'input' and a.get('name', '').strip().lower() == 'prid':
+            self.notices += 1
+        if tag == 'a':
+            if re.search(r'prid\s*=', a.get('href', ''), re.I):
+                self.notices += 1
+            self._link = ''
+
+    def handle_data(self, data):
+        if self._link is not None:
+            self._link += data
+
+    def handle_endtag(self, tag):
+        if tag == 'a' and self._link is not None:
+            if self._link.strip().lower() == 'next':
+                self.next_page = True
+            self._link = None
+
+
+def empty_year(body, year, total):
+    """Whether the index is the current year's holding no notice yet: the listing's title, the current year's
+    heading, no notice and no next page (IndexMarks), with the county's words for no notice or a total of 0."""
+    if not (LISTING_TITLE in body and year and int(year[1]) == current_year()):
+        return False
+    marks = IndexMarks(body)
+    return bool(not marks.notices and not marks.next_page
+                and (NO_NOTICES in body if total is None else int(total[1]) == 0))
+
+
+def empty_index(body):
+    """Whether an index page is the current year's holding no notice yet (empty_year)."""
+    return empty_year(body, re.search(r'(\d{4}) Health Advisories', body),
+                      re.search(r'Total number of Records:\s*(\d+)', body))
+
+
 def parse_index(body):
     year = re.search(r'(\d{4}) Health Advisories', body)
     total = re.search(r'Total number of Records:\s*(\d+)', body)
+    if empty_year(body, year, total):
+        return [], 0, None
     if not year or not total:
         raise ValueError('Missing LA archive year or total')
     rows = []
@@ -218,12 +283,14 @@ def parse_index(body):
 
 
 def fetch_index(get):
-    url, seen, result, total = INDEX, set(), {}, None
+    url, seen, result, total, empty = INDEX, set(), {}, None, False
     while url:
         if url in seen or len(seen) >= 100 or urlparse(url).netloc != urlparse(INDEX).netloc:
             raise ValueError('Loop or unexpected link in LA archive pagination')
         seen.add(url)
-        rows, count, nxt = parse_index(get(url))
+        body = get(url)
+        rows, count, nxt = parse_index(body)
+        empty = len(seen) == 1 and empty_index(body)        # the first page
         if total is not None and count != total:
             raise ValueError('LA archive count changed during paging')
         total = count
@@ -231,7 +298,8 @@ def fetch_index(get):
             raise ValueError('Repeated records in LA archive pagination')
         result.update({r['id']: r for r in rows})
         url = nxt
-    if not result or len(result) != total:
+    # an index with no notice is read only as the current year's empty index (empty_index); any other is a fault
+    if (not result and not empty) or len(result) != total:
         raise ValueError('LA archive pagination did not return its published total')
     return list(result.values())
 
