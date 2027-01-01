@@ -238,7 +238,8 @@ def test_a_refusal_part_way_keeps_the_unread_operators_previous_entries(world):
         if len(calls) > 1:
             raise ServiceRefused("429")
         return dict(DAILY)
-    d = run(reader=reader, have=lambda *a: False, prev=full, offline=False)
+    # the cache holds the years of the one point that was read (the pass checks them after an online read)
+    d = run(reader=reader, have=lambda lat, lon, years: (lat, lon) == calls[0], prev=full, offline=False)
     assert d["run"]["stopped"].startswith("ServiceRefused at ct-wet")
     assert d["operators"]["al-wet"].get("carried") is None and d["operators"]["al-wet"]["qualifies"] is True
     for op in ("ct-wet", "fl-wet"):
@@ -389,7 +390,8 @@ def test_review_p2_4_rain_not_read_with_nothing_to_keep(world, monkeypatch):
     when some are read, those not read are named and the pass runs again the next hour."""
     with pytest.raises(SS.MissingInput, match="rain record"):
         run(reader=lambda *a: {}, have=lambda *a: False, offline=False)
-    d = run(reader=lambda lat, lon, *a: dict(DAILY) if lat > 30 else {}, have=lambda *a: False, offline=False)
+    d = run(reader=lambda lat, lon, *a: dict(DAILY) if lat > 30 else {}, have=lambda lat, *a: lat > 30,
+            offline=False)
     assert d["run"]["unread"] == ["fl-wet"] and d["operators"]["al-wet"]["qualifies"] is True
     rules = rules_on()
     monkeypatch.setattr(SS, "read_json", lambda p, dflt=None: rules if p.name == "rules.json" else common.read_json(p, dflt))

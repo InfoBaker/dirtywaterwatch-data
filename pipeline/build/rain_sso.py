@@ -48,8 +48,10 @@ no mark until one is. A model or a guess never supplies a place.
 A required input that is missing (no events files with records, or none of the approved operators in them) stops
 the pass with MissingInput: nothing is written, main exits 1 and the refresh keeps the previous file (its `|| echo`
 line); a run never writes a file in which nobody qualifies for want of an input. An operator whose rain record was not
-read this pass (the service refused part-way, or the budget ran out) keeps its previous entry (the build copy, else the
-seed), marked "carried"; a pass that stopped is run again the next hour.
+read this pass (the service refused part-way, the budget ran out, or a request for one of its years failed) keeps its
+previous entry (the build copy, else the seed), marked "carried"; a pass that stopped is run again the next hour. The
+rain record is read as build/rain_history.py reads it (build/rain_thresholds.py iem_daily), with the same rules at the
+turn of the year.
 
 The file: data/build/rain-levels-sso.json (the repository's seed copy is data/rain-levels-sso.json, built from the
 site's saved yearly exports by scripts/rain_sso_seed.py; load_levels reads the build copy first).
@@ -604,18 +606,25 @@ def build(offline: bool = False, budget: int = 600, today: date | None = None, n
         years = list(range(first.year, today.year + 1))
         cover = max((date.fromisoformat(s["coverage_end"]) for s in sp if s.get("coverage_end")), default=today)
         series = []
+        failed = False
         if stopped is None and not offline:
+            f0 = bud.failures
             try:
                 series = [reader(lat, lon, years, False, bud) for lat, lon in pts]
             except (BudgetSpent, ServiceRefused) as e:
                 stopped = f"{type(e).__name__} at {op}: {error_detail(e)}"
                 series = []
-        if not series and all(have(lat, lon, years) for lat, lon in pts):
-            series = [reader(lat, lon, years, True, None) for lat, lon in pts]
+            failed = bud.failures > f0
+        if not series:
+            if all(have(lat, lon, years) for lat, lon in pts):
+                series = [reader(lat, lon, years, True, None) for lat, lon in pts]
+        elif not all(have(lat, lon, years) for lat, lon in pts):
+            series = []             # a year at a point not held after the read (no value of its own year): not used
         period_last = min(cover, today) - timedelta(days=int(hist_cfg["lag_days"]))
-        if not series or rh.short_years(series, years, period_last, today):
-            # never computed from a rain record short of a year it needs: the previous entry stays (the build copy,
-            # else the seed), so a service that refuses part-way never takes the caution away for a day
+        if failed or not series or rh.short_years(series, years, period_last, today):
+            # never computed from a rain record short of a year it needs, or from one with a year whose request
+            # failed this pass: the previous entry stays (the build copy, else the seed), so a service that refuses
+            # part-way never takes the caution away for a day
             if op in prev_ops:
                 was = prev_ops[op].get("carried") or {}
                 ops[op] = {**prev_ops[op], "carried": {"from": was.get("from") or (prev or {}).get("built"),
