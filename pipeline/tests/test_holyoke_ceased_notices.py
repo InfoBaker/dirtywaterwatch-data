@@ -493,3 +493,49 @@ def test_p1_3_a_later_ceased_notice_beyond_72_hours_of_the_runs_newest_own_time_
     assert c2["parent_event_id"] == c1["event_id"] and c2["raw"]["_link_basis"] == O.LATER_CEASED_BASIS
     c1, c2 = seq("12-08 07:01")                                       # one minute more: alone
     assert c2["parent_event_id"] is None and c2["raw"]["_chain"] == c2["event_id"]
+
+
+# ---------------------------------------------------------------- Astra pass 2: boundaries
+
+def test_pass2_condition_3_at_equality_with_the_runs_latest_moment():
+    """Active Dec. 7 05:00; update restating 05:00, received 13:00 (the run's latest moment); platform Ceased 09:00;
+    an operator-proven Ceased notice one second before 13:00 stands alone, at 13:00 and one second after it joins."""
+    for second, joins in (("2026-12-07T17:59:59Z", False), ("2026-12-07T18:00:00Z", True),
+                          ("2026-12-07T18:00:01Z", True)):
+        a = notice("CSO 020", "active", "12-07 05:00", 190186)
+        u = notice("CSO 020", "update", "12-07 05:00", 190186, received=utc("12-07 13:00"))
+        c1 = notice("CSO 020", "ceased", "12-07 09:00", 190186)
+        c2 = notice("CSO 020", "ceased", "12-07 09:00", 190186, trust="operator")
+        c2["ended_at"] = second
+        O.link_chains([a, u, c1, c2])
+        assert c1["parent_event_id"] == u["event_id"], second
+        if joins:
+            assert c2["parent_event_id"] == c1["event_id"], second
+            assert c2["raw"]["_link_basis"] == O.LATER_CEASED_BASIS, second
+        else:
+            assert c2["parent_event_id"] is None and "_link_basis" not in c2["raw"], second
+            assert c2["raw"]["_chain"] == c2["event_id"]
+
+
+def test_pass2_the_run_guards_reset_when_a_ceased_notice_closes_no_run():
+    """Active Dec. 1 05:00; update restating it, received Dec. 7 05:00; platform Ceased Dec. 7 06:00 (closes the run),
+    07:00 (beyond 72 hours of the run's newest own time: alone) and 08:00 (joins the lone 07:00 one, which closed no
+    run, and replaces it)."""
+    def seq(with_last=True):
+        a = notice("CSO 020", "active", "12-01 05:00", 190186)
+        u = notice("CSO 020", "update", "12-01 05:00", 190186, received=utc("12-07 05:00"))
+        cs = [notice("CSO 020", "ceased", t, 190186) for t in ("12-07 06:00", "12-07 07:00", "12-07 08:00")]
+        return [a, u] + (cs if with_last else cs[:2])
+    recs = seq()
+    linked = copy.deepcopy(recs)
+    O.link_chains(linked)
+    a, u, c6, c7, c8 = linked
+    assert c6["parent_event_id"] == u["event_id"]
+    assert c7["parent_event_id"] is None and c7["raw"]["_chain"] == c7["event_id"]
+    assert c8["parent_event_id"] == c7["event_id"] and c8["raw"]["_link_basis"] == O.LATER_CEASED_BASIS
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    tops = {t["event_id"]: t for t in _resolved(out)}
+    assert c8["event_id"] in tops and c7["event_id"] not in tops and meta["held_platform_only"] == 1
+    assert tops[c8["event_id"]]["ended_at"] == utc("12-07 08:00")
+    without, _ = O.build_list("holyoke", SPEC, entries(seq(False)), {}, NOW, None)
+    assert _red_end(out) >= _red_end(without)
