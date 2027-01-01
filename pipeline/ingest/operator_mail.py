@@ -62,7 +62,7 @@ from pathlib import Path
 import inbox
 from common import DATA_DIR, EVENTS_DIR, read_json, write_events
 from ingest.mail import PARSERS
-from ingest.mail.ma_common import apply_average_volume, apply_place
+from ingest.mail.ma_common import apply_average_volume, apply_ceased_time, apply_place
 from ingest.mail.message import outfall_number, parse_iso
 
 LISTS_FILE = DATA_DIR / "mail-lists.json"
@@ -109,6 +109,8 @@ def _t(r: dict, *keys) -> datetime | None:
 RESEND_MINUTES = 10             # two notices of one outfall this close in their stated time are one notice sent twice
 ACTIVE_AGAIN_HOURS = 12         # a later Active notice of an open chain within this of its latest notice is the same discharge
 ACTIVE_AGAIN_BASIS = "a later notice for this outlet, grouped with the earlier one: we received no end notice between them"
+LATER_CEASED_BASIS = ("a later Ceased notice for this outlet, grouped with the earlier one: we received no Active notice "
+                      "between them")
 CHAIN_START_BASIS = "the time of the first notice we grouped for this outlet, {}"
 CEASED_START_BASIS = "the start of the earlier notice {}"
 
@@ -184,6 +186,20 @@ def link_chains(records: list[dict]) -> None:
     from the earlier notice (the operator's own start). A Ceased notice closes the open chain when its end is no
     earlier than the newest notice's own time and within CHAIN_HOURS of that notice's latest moment; a second Ceased
     notice with the same end (RESEND_MINUTES) joins the closed chain. raw._chain names the chain's first record.
+
+    A later Ceased notice (2027-01-01): a Ceased notice that finds no open chain and is no re-send joins the chain a
+    Ceased notice closed last (that notice or one that joined it being the location's latest notice in the order of
+    work: no Active notice or update between them) when its end is later than that notice's end by at most
+    ACTIVE_AGAIN_HOURS, as its child (raw._link_basis LATER_CEASED_BASIS), so the newest is the record shown and the
+    run's end is the later time: the later end keeps the post-discharge period longer, never shorter. Measured on the
+    city's 540 notices to Jan. 1, 2027: eight times at other locations than CSO 009 (CSO 007 twice, CSO 018B, CSO 018_1
+    three times, CSO 021, CSO 021B) a second Ceased notice stated an end 10 to 175 minutes after the Ceased notice that
+    closed the run, received later (up to a day), the same figure, no Active notice between; a run's Ceased time follows
+    its last Active notice by a median of 245 minutes over 96 runs (the same median over 106 once CSO 009's Ceased
+    times are read as ends), so 12 hours (the limit a notice already has for belonging to a run) adds no new number. The order of work is by stated time (an end for a Ceased notice), so of two
+    Ceased notices the one stating the earlier end closes the run whichever was received first. A Ceased notice further
+    than 12 hours after the earlier one, or with an Active notice or update between, stands alone (or closes the new
+    run) as before.
     A Ceased notice proven by the operator's own domain ends the whole run it closes, every Active notice of it
     included (intended, coordinator 2026-12-30: the run is one discharge and that notice is its end); one proven only
     by a shared platform is held by build_list and ends nothing. (Astra mail review 2026-11-17 P1-9.)
@@ -205,6 +221,7 @@ def link_chains(records: list[dict]) -> None:
         closed = None                # the newest record of the chain a Ceased notice closed last
         first = None                 # the open chain's first record
         latest = None                # the open chain's latest moment (_chain_moment)
+        prev = None                  # the location's previous notice in the order of work
         for r in rs:
             st = r["raw"].get("_notice_state")
             s, e = _own_start(r), _t(r, "ended_at")
@@ -244,6 +261,13 @@ def link_chains(records: list[dict]) -> None:
                 closed = r
                 if head is not None and head["raw"].get("_chain") == r["raw"]["_chain"]:
                     head = r
+            elif st == "ceased" and e is not None and closed is not None and prev is closed \
+                    and _t(closed, "ended_at") and timedelta(0) < e - _t(closed, "ended_at") \
+                    <= timedelta(hours=ACTIVE_AGAIN_HOURS):
+                join(closed, LATER_CEASED_BASIS)
+                closed = r
+                if head is not None and head["raw"].get("_chain") == r["raw"]["_chain"]:
+                    head = r
             else:
                 r["raw"]["_chain"] = r["event_id"]
                 head = r if st != "ceased" else None
@@ -251,6 +275,7 @@ def link_chains(records: list[dict]) -> None:
                     closed = r
                 else:
                     first, latest = r, _chain_moment(r)
+            prev = r
 
 
 def portal_families(portal: list[dict], permit: str) -> list[dict]:
@@ -544,6 +569,11 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
     kinds = Counter(apply_average_volume(r) for r in recs)
     stats = {"average_volumes": kinds.get("average", 0), "averages_without_figure": kinds.get("average_no_figure", 0),
              "volumes_without_average_method": kinds.get("volume", 0)}
+    # a Ceased notice whose time line gives its time for the Ceased state: that time is the end (apply_ceased_time),
+    # before linking, afresh each run in the same way
+    ceased = Counter(apply_ceased_time(r) for r in recs)
+    stats.update(ceased_times_from_state_line=ceased.get("ceased_time", 0),
+                 ceased_activated_other=ceased.get("activated_other", 0))
     if adds_to(spec):
         # an add-only list: no chains (each notice carries its own start and joins its own record), no stand-alone
         # record, whatever the sender check proved; held notices are counted, twins and re-sends once
@@ -575,9 +605,13 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         # stays ongoing until the portal's record of the same overflow (duplicate_of) or an operator-proven notice
         # ends it. A forged notice can then only add red, never clear it. A Ceased notice that closes nothing stands.
         by_id = {r["event_id"]: r for r in recs}
+        # A later Ceased notice grouped with a Ceased notice that stands (link_chains, LATER_CEASED_BASIS) closes
+        # nothing open: it is not held on its own account, so it replaces the earlier Ceased notice and the later end
+        # is shown; it is held with the earlier one when that one is held (2027-01-01)
         closing = {r["event_id"] for r in recs
                    if r["raw"].get("_trust") == "platform" and not r.get("duplicate_of")
-                   and r["raw"].get("_notice_state") == "ceased" and r.get("parent_event_id") in by_id}
+                   and r["raw"].get("_notice_state") == "ceased" and r.get("parent_event_id") in by_id
+                   and not str(r["raw"].get("_link_basis") or "").startswith(LATER_CEASED_BASIS)}
         grew = True
         while grew:                              # re-sends of a held Ceased notice are its children
             more = {r["event_id"] for r in recs if r.get("parent_event_id") in closing and r["event_id"] not in closing
@@ -702,9 +736,11 @@ def read_inbox(source_id: str, now: datetime, reader=None, list_id: str | None =
 
 def kept_record(r: dict) -> dict:
     """A list's previous record kept when this run cannot use its file: a figure its notice calls an average per
-    overflow leaves the volume (apply_average_volume, idempotent), as a fresh run would make it."""
+    overflow leaves the volume (apply_average_volume, idempotent) and a Ceased notice's time given for its Ceased state
+    is its end (apply_ceased_time, idempotent), as a fresh run would make them."""
     if isinstance(r.get("raw"), dict):
         apply_average_volume(r)
+        apply_ceased_time(r)
     return r
 
 

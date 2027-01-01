@@ -9,7 +9,11 @@ same record (tests/test_mail_feed_split.py).
 An average is not a volume (2026-12-30): a figure the notice calls the outlet's average per overflow (Holyoke's
 "calculated by taking the total overflow volume for the last 3 years and dividing by the total number of overflow
 event ...") is moved by apply_average_volume to raw.average_volume, on the refresh side like placement, and the
-record's volume_gal and volume_text are left empty."""
+record's volume_gal and volume_text are left empty.
+
+A Ceased time is not a start (2027-01-01): a Ceased notice whose time line gives its time for the Ceased state
+("[Ceased] ACTIVATED at", Holyoke's CSO 009) has that time moved to ended_at by apply_ceased_time, on the refresh side
+in the same way."""
 from __future__ import annotations
 
 import re
@@ -94,6 +98,7 @@ def ma_record(mail: Mail, spec: dict, ctx: dict | None, n: int, *, permit: str, 
     if ctx is not None:
         apply_place(rec, spec, ctx)
         apply_average_volume(rec)       # the one-step read gives the record the refresh makes (build_list)
+        apply_ceased_time(rec)
     return rec
 
 
@@ -152,6 +157,50 @@ def apply_average_volume(rec: dict) -> str | None:
                              "method": method}
     rec.update(volume_gal=None, volume_text=None, estimate_flag="unknown")
     return "average"
+
+
+# A time line whose bracket before "ACTIVATED at" names the Ceased state (Holyoke's CSO 009, the "Partly Treated"
+# location: "ed].[Ceased] ACTIVATED at 12/24/26 21:20:00 EST"; its Active notices read "[Active CSO] ACTIVATED at",
+# its updates "[Active for 8 hours] ACTIVATED at"; the bracket agrees with the status line on all 33, 2027-01-01)
+CEASED_BRACKET_RE = re.compile(r"(?i)\[\s*ceased\s*\]\s*activated\s+at\b")
+ACTIVATED_RE = re.compile(r"(?i)\bactivated\s+at\b")
+CEASED_STATE_BASIS = 'the notice gives this time for its "Ceased" state'
+
+
+def apply_ceased_time(rec: dict) -> str | None:
+    """A Ceased notice whose time line gives its time for the Ceased state ("[Ceased] ACTIVATED at", case and spacing
+    free) states the time the discharge ceased, not a start: the parser (ingest/mail/holyoke.py, which reads
+    "ACTIVATED at" as a start) left it in started_at with no end; that time becomes ended_at, started_at None,
+    raw._time_note goes and raw._ended_at_basis is CEASED_STATE_BASIS. Only a record with raw._notice_state "ceased",
+    no ended_at and a start is changed. Idempotent.
+
+    Applied like apply_average_volume: by the refresh to every e-mail record of a list before linking
+    (ingest.operator_mail.build_list), to a list's records kept after a failed read (operator_mail.kept_record), and
+    by ma_record when it places at once; no parser VERSION changes, so no stored message is read again.
+
+    Returns "ceased_time" when the record carries a Ceased time taken from its state line (now or before),
+    "activated_other" for a Ceased notice whose time line reads "ACTIVATED at" after another bracket or none (left as
+    it is, counted), else None."""
+    raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else None
+    if raw is None or raw.get("_notice_state") != "ceased":
+        return None
+    if raw.get("_ended_at_basis") == CEASED_STATE_BASIS and rec.get("ended_at"):
+        return "ceased_time"
+    line = raw.get("_time_line")
+    line = line if isinstance(line, str) else ""
+    if not ACTIVATED_RE.search(line):
+        return None
+    if not CEASED_BRACKET_RE.search(line):
+        return "activated_other"
+    own = raw.get("_notice_time") or rec.get("started_at")
+    if rec.get("ended_at") or not own:
+        return None
+    rec["ended_at"] = own
+    rec["started_at"] = None
+    for k in ("_time_note", "_notice_time", "_started_at_basis"):
+        raw.pop(k, None)
+    raw["_ended_at_basis"] = CEASED_STATE_BASIS
+    return "ceased_time"
 
 
 PLACE_RAW = ("_water", "_fields_set_aside", "_coords")      # the raw notes placement writes, in ma_record's order

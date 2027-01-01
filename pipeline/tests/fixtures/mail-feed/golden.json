@@ -11,6 +11,8 @@
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -50,6 +52,8 @@
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -396,6 +400,8 @@
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -493,6 +499,8 @@
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -600,6 +608,8 @@
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"
@@ -748,6 +758,8 @@
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -787,6 +799,8 @@
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -1133,6 +1147,8 @@
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -1230,6 +1246,8 @@
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -1394,6 +1412,8 @@
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"
@@ -1542,6 +1562,8 @@
      "address": "ct-deep-press@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [],
      "failures": [
@@ -1581,6 +1603,8 @@
      "address": "holyoke@dirtywaterwatch.org",
      "average_volumes": 5,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101630"
@@ -1927,6 +1951,8 @@
      "address": "somerville@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101982"
@@ -2024,6 +2050,8 @@
      "address": "springfield@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "MA0101613"
@@ -2188,6 +2216,8 @@
      "address": "manchester@dirtywaterwatch.org",
      "average_volumes": 0,
      "averages_without_figure": 0,
+     "ceased_activated_other": 0,
+     "ceased_times_from_state_line": 0,
      "channel": "email",
      "covers_permits": [
       "NH0100447"
