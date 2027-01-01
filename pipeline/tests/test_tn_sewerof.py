@@ -600,6 +600,15 @@ def _script():
 
 def _backfill(monkeypatch, tmp_path, canned, records, *extra, split_at=3):
     S = _script()
+
+    class December2026(S.datetime):
+        """The script's clock: its month searches run to today's month, and these tests' months end in 2026-12."""
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 15, 12, 0, tzinfo=tz)
+
+    monkeypatch.setattr(S, "datetime", December2026)
     monkeypatch.setattr(S, "PAUSE_S", 0)
     monkeypatch.setattr(S, "RETRY_PAUSE_S", 0)
     monkeypatch.setattr(S, "SPLIT_AT", split_at)             # a full answer is asked again by ten-day prefix
