@@ -110,12 +110,12 @@ Affected communities: Springfield, West Springfield, Agawam
 
 def test_the_one_step_read_equals_the_private_read_plus_the_refresh():
     from ingest.mail.ma_common import apply_average_volume, apply_place
-    from tests.test_operator_mail import LISTS, cf, eml, mail_of
-    spec = LISTS["holyoke"]
+    from ingest.mail.message import Mail
+    spec = SPEC
 
-    def mail():
-        return mail_of(eml("C <n@everbridge.net>", "holyoke@x", "CSO", CSO_009_BODY, auth=cf("everbridge.net")),
-                       "holyoke", "c9", "2026-12-25T02:34:00Z")
+    def mail():         # the parsed message itself: no sender, no address (the sender check is not under test)
+        return Mail(inbound_id="c9", received_at="2026-12-25T02:34:00Z", list_id="holyoke", subject="CSO",
+                    text=CSO_009_BODY)
     one = holyoke.parse(mail(), spec, {}).records[0]
     two = holyoke.parse(mail(), spec, None).records[0]
     assert two["started_at"] == utc("12-24 21:20") and two["ended_at"] is None     # the private read, unchanged
@@ -373,3 +373,123 @@ def test_linking_again_on_the_records_it_produced_gives_the_same_result():
     assert full[-1]["raw"]["_link_basis"] == O.LATER_CEASED_BASIS
     again, _ = O.build_list("holyoke", SPEC, entries(full), {}, NOW, None)
     assert again == out
+
+
+# ---------------------------------------------------------------- Astra review 2027-01-01
+
+def test_p2_5_the_ceased_bracket_must_govern_the_one_time_on_the_line():
+    for text in ("ed].[Active CSO] ACTIVATED at 12/24/26 09:15:00 EST [Ceased] ACTIVATED at 12/24/26 21:20:00 EST",
+                 "ed].[Ceased] ACTIVATED at 12/24/26 21:20:00 EST [Active CSO] ACTIVATED at 12/24/26 09:15:00 EST",
+                 "ed].[Ceased] ACTIVATED at 12/24/26 09:15:00 EST 12/24/26 21:20:00 EST",
+                 "12/24/26 09:15:00 EST ed].[Ceased] ACTIVATED at 12/24/26 21:20:00 EST"):
+        r = c009("ceased", "12-24 09:15")
+        r["raw"]["_time_line"] = text
+        before = copy.deepcopy(r)
+        assert apply_ceased_time(r) == "activated_other", text
+        assert r == before
+    out, meta = O.build_list("holyoke", SPEC, entries([r]), {}, NOW, None)
+    assert meta["ceased_activated_other"] == 1 and meta["ceased_times_from_state_line"] == 0
+
+
+def _red_end(out: list[dict], portal: list[dict] = ()) -> datetime | None:
+    """The latest time red reaches at the location: build.status intervals of every record shown (MassDEP's
+    included), evaluated on Dec. 7, 2026 at 10:00 Holyoke time."""
+    from build import status as S
+    every = list(out) + [{**p, "source_id": "ma-massdep", "event_type": "cso"} for p in portal]
+    by_id = {r["event_id"]: r for r in every}
+    sup, eff = S.resolve_revisions(every, by_id)
+    now, rules, ends = datetime(2026, 12, 7, 15, 0, tzinfo=UTC), S.load_rules(), []
+    for r in every:
+        if r.get("duplicate_of") or r["event_id"] in sup:
+            continue
+        ev = {**eff.get(r["event_id"], r), "water_slugs": ["connecticut-river-ma"]}
+        ends += [iv["end"] for iv in S.event_intervals(ev, "MA", now, rules=rules) if iv["color"] == "red"]
+    assert all(e is not None for e in ends)
+    return max(ends) if ends else None
+
+
+def _astra(case: str):
+    """Astra's sequences (times Holyoke's clock, Dec. 2026), all platform-proven unless said: "split2" and "split3"
+    (P1-1, two and three Ceased notices, MassDEP 05:00 to 10:00), "update" (P1-2), "week" (P1-3)."""
+    if case == "week":
+        a = notice("CSO 020", "active", "12-01 05:00", 190186)
+        u = notice("CSO 020", "update", "12-01 05:00", 190186, received=utc("12-07 05:00"))
+        return [a, u, notice("CSO 020", "ceased", "12-07 06:00", 190186),
+                notice("CSO 020", "ceased", "12-07 07:00", 190186)], []
+    a = notice("CSO 020", "active", "12-07 05:00", 190186)
+    u = notice("CSO 020", "update", "12-07 05:00", 190186, received=utc("12-07 13:00"))
+    if case == "update":
+        return [a, u, notice("CSO 020", "ceased", "12-07 09:00", 190186),
+                notice("CSO 020", "ceased", "12-07 10:00", 190186, trust="operator")], []
+    p = portal_hol020(started_at="2026-12-07T05:00:00-05:00", ended_at="2026-12-07T10:00:00-05:00",
+                      time_precision="minute", raw={})
+    n = int(case[-1])
+    cs = [notice("CSO 020", "ceased", t, 190186) for t in ("12-07 09:00", "12-07 14:00", "12-07 15:00")[:n]]
+    return [a, u] + cs, [p]
+
+
+# main's reading (data main 99ab53e8, run on the same sequences): the latest red at the location, UTC
+MAIN_RED_END = {"split2": "2026-12-14T10:00", "split3": "2026-12-14T10:00", "update": "2026-12-14T10:00",
+                "week": "2026-12-09T12:00"}
+
+
+def test_p1_1_a_later_ceased_notice_re_parented_to_an_update_after_the_split_is_held():
+    """Active 05:00; update restating 05:00, received 13:00; Ceased 09:00; later Ceased 14:00 (and 15:00); MassDEP 05:00
+    to 10:00: the update and the later Ceased notices are after MassDEP's end; the update stays shown and ongoing."""
+    for n in (2, 3):
+        recs, portal = _astra(f"split{n}")
+        out, meta = O.build_list("holyoke", SPEC, entries(recs), {"ma-massdep": portal}, NOW, None)
+        u = recs[1]
+        tops = _resolved(out)
+        assert [t["event_id"] for t in tops] == [u["event_id"]] and tops[0]["status"] == "ongoing", n
+        assert meta["held_platform_only"] == n - 1                     # the later Ceased notices, held
+        # the re-parented notice says what it now is: a Ceased notice closing the update's run
+        full = copy.deepcopy(recs)
+        O.link_chains(full)
+        O.link_portal(full, portal, SPEC["npdes_permit"])
+        c2 = full[3]
+        assert c2["parent_event_id"] == u["event_id"] and c2["raw"]["_link_basis"] == O.CLOSING_BASIS
+        assert full[2]["raw"]["_link_basis"].startswith(O.CLOSING_BASIS) and full[2]["duplicate_of"]
+        if n == 3:
+            assert full[4]["parent_event_id"] == c2["event_id"]
+            assert full[4]["raw"]["_link_basis"] == O.LATER_CEASED_BASIS
+        assert _red_end(out, portal).strftime("%Y-%m-%dT%H:%M") >= MAIN_RED_END[f"split{n}"]
+
+
+def test_p1_2_a_later_ceased_notice_never_ends_activity_an_update_showed():
+    """Active 05:00; update restating 05:00, received 13:00; platform Ceased 09:00; operator-proven Ceased 10:00; no
+    MassDEP record: 10:00 is before the update's receipt, so the second Ceased notice stands alone and the run stays
+    ongoing."""
+    recs, _ = _astra("update")
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    got = {r["event_id"]: r for r in out}
+    c2 = got[recs[3]["event_id"]]
+    assert c2["parent_event_id"] is None and c2["raw"]["_chain"] == c2["event_id"] and "_link_basis" not in c2["raw"]
+    tops = {t["event_id"]: t for t in _resolved(out)}
+    assert recs[1]["event_id"] in tops and tops[recs[1]["event_id"]]["status"] == "ongoing"
+    assert c2["event_id"] in tops and meta["held_platform_only"] == 1
+    assert _red_end(out).strftime("%Y-%m-%dT%H:%M") >= MAIN_RED_END["update"]
+
+
+def test_p1_3_a_later_ceased_notice_beyond_72_hours_of_the_runs_newest_own_time_stands_alone():
+    """Active Dec. 1 05:00; update restating it, received Dec. 7 05:00; platform Ceased Dec. 7 06:00 and 07:00: the
+    ongoing record's red counts from Dec. 1, so the second Ceased notice stands alone with its end."""
+    recs, _ = _astra("week")
+    out, meta = O.build_list("holyoke", SPEC, entries(recs), {}, NOW, None)
+    got = {r["event_id"]: r for r in out}
+    c2 = got[recs[3]["event_id"]]
+    assert c2["parent_event_id"] is None and c2["ended_at"] == utc("12-07 07:00") and meta["held_platform_only"] == 1
+    assert c2["event_id"] in {t["event_id"] for t in _resolved(out)}
+    assert _red_end(out).strftime("%Y-%m-%dT%H:%M") >= MAIN_RED_END["week"]
+    # within 72 hours of the newest notice's own time it joins (and the ongoing record's red outlasts it)
+    def seq(second):
+        a = notice("CSO 020", "active", "12-05 07:00", 190186)
+        u = notice("CSO 020", "update", "12-05 07:00", 190186, received=utc("12-07 05:00"))
+        c1 = notice("CSO 020", "ceased", "12-07 20:00", 190186)
+        c2 = notice("CSO 020", "ceased", second, 190186)
+        O.link_chains([a, u, c1, c2])
+        return c1, c2
+    c1, c2 = seq("12-08 07:00")                                       # 72 h exactly after Dec. 5 07:00
+    assert c2["parent_event_id"] == c1["event_id"] and c2["raw"]["_link_basis"] == O.LATER_CEASED_BASIS
+    c1, c2 = seq("12-08 07:01")                                       # one minute more: alone
+    assert c2["parent_event_id"] is None and c2["raw"]["_chain"] == c2["event_id"]

@@ -109,6 +109,9 @@ def _t(r: dict, *keys) -> datetime | None:
 RESEND_MINUTES = 10             # two notices of one outfall this close in their stated time are one notice sent twice
 ACTIVE_AGAIN_HOURS = 12         # a later Active notice of an open chain within this of its latest notice is the same discharge
 ACTIVE_AGAIN_BASIS = "a later notice for this outlet, grouped with the earlier one: we received no end notice between them"
+CLOSING_BASIS = "a Ceased notice for the outfall's open notice"
+RESEND_BASIS = "the same outfall and start as the earlier notice (an update or a re-send)"
+CEASED_RESEND_BASIS = "the same cessation as the earlier Ceased notice (a re-send)"
 LATER_CEASED_BASIS = ("a later Ceased notice for this outlet, grouped with the earlier one: we received no Active notice "
                       "between them")
 CHAIN_START_BASIS = "the time of the first notice we grouped for this outlet, {}"
@@ -163,6 +166,26 @@ def unlink_starts(r: dict) -> None:
         raw.pop("_started_at_basis", None)
 
 
+def rebasis(r: dict, parent: dict | None) -> None:
+    """After a record is re-parented (after_portal_end, the platform hold in build_list), its raw._link_basis says
+    what it now is to its new parent, in link_chains' words; none when it has no parent (Astra 2027-01-01 P1-1)."""
+    raw = r["raw"]
+    if parent is None:
+        raw.pop("_link_basis", None)
+        return
+    st, pst = raw.get("_notice_state"), (parent.get("raw") or {}).get("_notice_state")
+    if st == "ceased" and pst == "ceased":
+        e, pe = _t(r, "ended_at"), _t(parent, "ended_at")
+        resend = e is not None and pe is not None and abs((e - pe).total_seconds()) <= RESEND_MINUTES * 60
+        raw["_link_basis"] = CEASED_RESEND_BASIS if resend else LATER_CEASED_BASIS
+    elif st == "ceased":
+        raw["_link_basis"] = CLOSING_BASIS
+    else:
+        s, ps = _own_start(r), _own_start(parent)
+        same = s is not None and ps is not None and abs((s - ps).total_seconds()) <= RESEND_MINUTES * 60
+        raw["_link_basis"] = RESEND_BASIS if same else ACTIVE_AGAIN_BASIS
+
+
 def link_chains(records: list[dict]) -> None:
     """Within one list: the notices of one overflow at one notice location (notice_location) form a chain (Active, the
     Active notices sent each time the outlet activates again, its 8-hour updates and re-sends, then Ceased and any
@@ -188,10 +211,18 @@ def link_chains(records: list[dict]) -> None:
     notice with the same end (RESEND_MINUTES) joins the closed chain. raw._chain names the chain's first record.
 
     A later Ceased notice (2027-01-01): a Ceased notice that finds no open chain and is no re-send joins the chain a
-    Ceased notice closed last (that notice or one that joined it being the location's latest notice in the order of
-    work: no Active notice or update between them) when its end is later than that notice's end by at most
-    ACTIVE_AGAIN_HOURS, as its child (raw._link_basis LATER_CEASED_BASIS), so the newest is the record shown and the
-    run's end is the later time: the later end keeps the post-discharge period longer, never shorter. Measured on the
+    Ceased notice closed last, as the child of that notice (raw._link_basis LATER_CEASED_BASIS), so the newest is the
+    record shown and the run's end is the later time, when all four hold:
+      1. the earlier Ceased notice (or one that joined it) is the location's previous notice in the order of work (no
+         Active notice or update between them);
+      2. its end is later than the earlier Ceased notice's end by more than nothing and at most ACTIVE_AGAIN_HOURS;
+      3. its end is no earlier than the run's latest moment (_chain_moment: an update counted by its receipt), so it
+         never ends activity an update showed (Astra 2027-01-01 P1-2);
+      4. its end is within CHAIN_HOURS of the own stated time of the run's newest Active notice or update (the time the
+         status windows of the ongoing record count from), so the ongoing record's seven days of red outlast the
+         48 hours after that end when the platform hold keeps the run ongoing (Astra P1-3).
+    A lone earlier Ceased notice (one that closed no run) has no run: 3 and 4 do not apply. Otherwise the later
+    Ceased notice stands alone as before; the later end keeps the post-discharge period longer, never shorter. Measured on the
     city's 540 notices to Jan. 1, 2027: eight times at other locations than CSO 009 (CSO 007 twice, CSO 018B, CSO 018_1
     three times, CSO 021, CSO 021B) a second Ceased notice stated an end 10 to 175 minutes after the Ceased notice that
     closed the run, received later (up to a day), the same figure, no Active notice between; a run's Ceased time follows
@@ -222,6 +253,7 @@ def link_chains(records: list[dict]) -> None:
         first = None                 # the open chain's first record
         latest = None                # the open chain's latest moment (_chain_moment)
         prev = None                  # the location's previous notice in the order of work
+        run_latest = run_newest = None  # the closed run's latest moment and its newest Active/update's own time
         for r in rs:
             st = r["raw"].get("_notice_state")
             s, e = _own_start(r), _t(r, "ended_at")
@@ -238,7 +270,7 @@ def link_chains(records: list[dict]) -> None:
                     r["raw"]["_started_at_basis"] = CEASED_START_BASIS.format(parent["event_id"])
             if st in ("active", "update") and s is not None:
                 if open_ and hs and abs((s - hs).total_seconds()) <= RESEND_MINUTES * 60:
-                    join(head, "the same outfall and start as the earlier notice (an update or a re-send)")
+                    join(head, RESEND_BASIS)
                 elif open_ and latest and abs((s - latest).total_seconds()) <= ACTIVE_AGAIN_HOURS * 3600:
                     join(head, ACTIVE_AGAIN_BASIS)
                 else:
@@ -253,17 +285,20 @@ def link_chains(records: list[dict]) -> None:
                 head = r
             elif st == "ceased" and e is not None and open_ and hs and hs <= e \
                     and act and e <= act + timedelta(hours=CHAIN_HOURS):
-                join(head, "a Ceased notice for the outfall's open notice")
+                join(head, CLOSING_BASIS)
+                run_latest, run_newest = latest, hs
                 head, closed = r, r
             elif st == "ceased" and e is not None and closed is not None and _t(closed, "ended_at") \
                     and abs((e - _t(closed, "ended_at")).total_seconds()) <= RESEND_MINUTES * 60:
-                join(closed, "the same cessation as the earlier Ceased notice (a re-send)")
+                join(closed, CEASED_RESEND_BASIS)
                 closed = r
                 if head is not None and head["raw"].get("_chain") == r["raw"]["_chain"]:
                     head = r
             elif st == "ceased" and e is not None and closed is not None and prev is closed \
                     and _t(closed, "ended_at") and timedelta(0) < e - _t(closed, "ended_at") \
-                    <= timedelta(hours=ACTIVE_AGAIN_HOURS):
+                    <= timedelta(hours=ACTIVE_AGAIN_HOURS) \
+                    and (run_latest is None or e >= run_latest) \
+                    and (run_newest is None or e - run_newest <= timedelta(hours=CHAIN_HOURS)):
                 join(closed, LATER_CEASED_BASIS)
                 closed = r
                 if head is not None and head["raw"].get("_chain") == r["raw"]["_chain"]:
@@ -273,6 +308,7 @@ def link_chains(records: list[dict]) -> None:
                 head = r if st != "ceased" else None
                 if st == "ceased":
                     closed = r
+                    run_latest = run_newest = None
                 else:
                     first, latest = r, _chain_moment(r)
             prev = r
@@ -410,6 +446,8 @@ def after_portal_end(chain: list[dict], target: dict) -> set[str]:
         while par in ids and par not in seen:
             seen.add(par)
             par = by_id[par].get("parent_event_id")
+        if par != r.get("parent_event_id"):
+            rebasis(r, by_id.get(par))
         r["parent_event_id"] = par
     if joining and joining[0]["raw"].get("_chain") in ids:
         root = min(joining, key=lambda r: (_notice_moment(r) or datetime.max.replace(tzinfo=UTC), r["event_id"]))
@@ -426,6 +464,7 @@ def after_portal_end(chain: list[dict], target: dict) -> set[str]:
         r["raw"]["_chain"] = first["event_id"]
         if r.get("parent_event_id") not in ids:
             r["parent_event_id"] = first["event_id"]
+            rebasis(r, first)
         unlink_starts(r)
         if r["raw"].get("_notice_state") == "ceased":
             if not r.get("started_at") and first.get("started_at"):
@@ -605,13 +644,18 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
         # stays ongoing until the portal's record of the same overflow (duplicate_of) or an operator-proven notice
         # ends it. A forged notice can then only add red, never clear it. A Ceased notice that closes nothing stands.
         by_id = {r["event_id"]: r for r in recs}
-        # A later Ceased notice grouped with a Ceased notice that stands (link_chains, LATER_CEASED_BASIS) closes
-        # nothing open: it is not held on its own account, so it replaces the earlier Ceased notice and the later end
-        # is shown; it is held with the earlier one when that one is held (2027-01-01)
+        # A later Ceased notice grouped with a Ceased notice (link_chains, LATER_CEASED_BASIS) whose current parent
+        # is itself a Ceased notice closes nothing open: it is not held on its own account, so when that parent
+        # stands it replaces it and the later end is shown; when that parent is held it is held with it (below).
+        # The parent's state decides, never the basis alone (Astra 2027-01-01 P1-1)
+        def later_of_ceased(r):
+            par = by_id.get(r.get("parent_event_id"))
+            return (par is not None and par["raw"].get("_notice_state") == "ceased"
+                    and str(r["raw"].get("_link_basis") or "").startswith(LATER_CEASED_BASIS))
         closing = {r["event_id"] for r in recs
                    if r["raw"].get("_trust") == "platform" and not r.get("duplicate_of")
                    and r["raw"].get("_notice_state") == "ceased" and r.get("parent_event_id") in by_id
-                   and not str(r["raw"].get("_link_basis") or "").startswith(LATER_CEASED_BASIS)}
+                   and not later_of_ceased(r)}
         grew = True
         while grew:                              # re-sends of a held Ceased notice are its children
             more = {r["event_id"] for r in recs if r.get("parent_event_id") in closing and r["event_id"] not in closing
@@ -625,6 +669,8 @@ def build_list(lid: str, spec: dict, entries: list[dict], others: dict, now: dat
             p = r.get("parent_event_id")
             while p in closing:
                 p = by_id[p].get("parent_event_id")
+            if p != r.get("parent_event_id") and not r.get("duplicate_of"):
+                rebasis(r, by_id.get(p))
             r["parent_event_id"] = p
     else:
         held_chains = {r["raw"].get("_chain") or r["event_id"] for r in recs

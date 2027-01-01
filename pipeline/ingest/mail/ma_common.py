@@ -164,12 +164,14 @@ def apply_average_volume(rec: dict) -> str | None:
 # its updates "[Active for 8 hours] ACTIVATED at"; the bracket agrees with the status line on all 33, 2027-01-01)
 CEASED_BRACKET_RE = re.compile(r"(?i)\[\s*ceased\s*\]\s*activated\s+at\b")
 ACTIVATED_RE = re.compile(r"(?i)\bactivated\s+at\b")
+LINE_TIME_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)\s+(\d{1,2}):(\d{2})")   # holyoke.TIME_RE's date and time
 CEASED_STATE_BASIS = 'the notice gives this time for its "Ceased" state'
 
 
 def apply_ceased_time(rec: dict) -> str | None:
     """A Ceased notice whose time line gives its time for the Ceased state ("[Ceased] ACTIVATED at", case and spacing
-    free) states the time the discharge ceased, not a start: the parser (ingest/mail/holyoke.py, which reads
+    free; the line holding exactly one "ACTIVATED at" and exactly one date and time, after it, so the bracket governs
+    the time the parser read: Astra 2027-01-01 P2-5) states the time the discharge ceased, not a start: the parser (ingest/mail/holyoke.py, which reads
     "ACTIVATED at" as a start) left it in started_at with no end; that time becomes ended_at, started_at None,
     raw._time_note goes and raw._ended_at_basis is CEASED_STATE_BASIS. Only a record with raw._notice_state "ceased",
     no ended_at and a start is changed. Idempotent.
@@ -179,8 +181,8 @@ def apply_ceased_time(rec: dict) -> str | None:
     by ma_record when it places at once; no parser VERSION changes, so no stored message is read again.
 
     Returns "ceased_time" when the record carries a Ceased time taken from its state line (now or before),
-    "activated_other" for a Ceased notice whose time line reads "ACTIVATED at" after another bracket or none (left as
-    it is, counted), else None."""
+    "activated_other" for a Ceased notice whose time line reads "ACTIVATED at" after another bracket or none, or
+    holds two "ACTIVATED at" clauses or two times (left as it is, counted), else None."""
     raw = rec.get("raw") if isinstance(rec.get("raw"), dict) else None
     if raw is None or raw.get("_notice_state") != "ceased":
         return None
@@ -190,7 +192,10 @@ def apply_ceased_time(rec: dict) -> str | None:
     line = line if isinstance(line, str) else ""
     if not ACTIVATED_RE.search(line):
         return None
-    if not CEASED_BRACKET_RE.search(line):
+    acts, times = list(ACTIVATED_RE.finditer(line)), list(LINE_TIME_RE.finditer(line))
+    brk = CEASED_BRACKET_RE.search(line)
+    if len(acts) != 1 or len(times) != 1 or brk is None or brk.end() != acts[0].end() \
+            or times[0].start() < acts[0].end():
         return "activated_other"
     own = raw.get("_notice_time") or rec.get("started_at")
     if rec.get("ended_at") or not own:
