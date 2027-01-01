@@ -50,12 +50,14 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import os
 import re
 import statistics
 import time
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from common import activity_time, BUILD_DIR, DATA_DIR, EVENTS_DIR, HEADERS, RAW_DIR, now_iso, read_json, write_json
 from common import error_text
@@ -233,10 +235,13 @@ class ServiceRefused(Exception):
 
 
 class RequestBudget:
-    """At most `limit` requests to the point service in one run; counts what was asked."""
+    """At most `limit` requests to the point service in one run; counts what was asked (by_year: requests by the
+    year asked; completed: past years whose answer became final this run)."""
 
     def __init__(self, limit: int):
         self.limit, self.used, self.failures_in_a_row, self.failures = limit, 0, 0, 0
+        self.by_year: dict[int, int] = defaultdict(int)
+        self.completed = 0
 
     def take(self) -> None:
         if self.used >= self.limit:
@@ -256,38 +261,159 @@ def compact_iem(text: str, url: str, fetched_at: str) -> str:
     return json.dumps({"source": url, "fetched_at": fetched_at, "data": rows}, separators=(",", ":"))
 
 
+RECORD_ZONE = ZoneInfo("America/Chicago")     # the point service's days run midnight to midnight Chicago time
+
+
+def utc_now() -> datetime:
+    """The clock the point-service reader reads (UTC)."""
+    return datetime.now(UTC)
+
+
+def record_today(now: datetime | None = None) -> date:
+    """Today on the record's calendar (America/Chicago): the last complete day of the record is the day before."""
+    return (now or utc_now()).astimezone(RECORD_ZONE).date()
+
+
+def iem_range(y: int, today: date) -> tuple[date, date] | None:
+    """The days of year y the point service is asked for: Jan. 1 to the earlier of Dec. 31 and the last complete day
+    (today on the record's calendar, record_today, less one). None when the year has no complete day yet (through
+    Jan. 1 Chicago time the range would end the day before it starts)."""
+    d1, d2 = date(y, 1, 1), min(date(y, 12, 31), today - timedelta(days=1))
+    return (d1, d2) if d2 >= d1 else None
+
+
+def iem_values(d, y: int) -> dict[date, float]:
+    """{date: MRMS daily inches} from a cached answer for year y: the rows dated in that year with a value. A row
+    dated in another year is never read, with or without a value (on 2027-01-01 the service answered the 2027
+    request with one row dated 2026-12-31 and no value)."""
+    out = {}
+    for row in (d.get("data") or [] if isinstance(d, dict) else []):
+        if not isinstance(row, dict) or row.get("mrms_precip_in") is None:
+            continue
+        try:
+            day = date.fromisoformat(str(row["date"]))
+            v = float(row["mrms_precip_in"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if day.year == y:
+            out[day] = v
+    return out
+
+
+def year_cutoff(y: int) -> datetime:
+    """When the past year y may be asked through its end: Jan. 2, 00:00 Chicago time, of the next year (06:00 UTC),
+    one whole record day after Dec. 31 ended, so no part-day value of Dec. 31 is kept for good."""
+    return datetime(y + 1, 1, 2, tzinfo=RECORD_ZONE)
+
+
+def iem_final(d, y: int) -> bool:
+    """Whether a cached answer for the past year y is final (never asked again): it holds a row dated Dec. 31 of
+    that year, with a value or the service's own empty value, and was fetched at or after year_cutoff(y); or, in the
+    older form of the cache that carries no fetch time, it holds a value for Dec. 31. An answer whose rows stop
+    before Dec. 31, or that has no row, is not final whenever it was fetched."""
+    if not isinstance(d, dict):
+        return False
+    if not d.get("fetched_at"):
+        return date(y, 12, 31) in iem_values(d, y)
+    if not any(isinstance(r, dict) and str(r.get("date")) == f"{y}-12-31" for r in d.get("data") or []):
+        return False
+    try:
+        fetched = datetime.fromisoformat(str(d["fetched_at"]).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if fetched.tzinfo is None:
+        fetched = fetched.replace(tzinfo=UTC)
+    return fetched >= year_cutoff(y)
+
+
+def _iem_file(p: Path) -> dict:
+    try:
+        d = read_json(p, {}) if p.exists() else {}
+    except ValueError:          # an unreadable cached file is no answer (the next run asks again)
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def iem_held(lat: float, lon: float, years: list[int], today: date | None = None) -> bool:
+    """Every year the point service can answer is in the cache with real content: a readable answer holding at
+    least one value dated in its own year (an empty or unreadable file, or one holding only a row of another year,
+    is no record). A year with no complete day yet (through Jan. 1 Chicago time) has nothing to hold and counts as
+    held."""
+    today = today or record_today()
+    for y in years:
+        if iem_range(y, today) is None:
+            continue
+        if not iem_values(_iem_file(IEM_DIR / f"{lat:.2f}_{lon:.2f}_{y}.json"), y):
+            return False
+    return True
+
+
 def iem_daily(lat: float, lon: float, years: list[int], offline: bool = False, session=None,
               budget: RequestBudget | None = None, fresh_s: float = 86400) -> dict[date, float]:
-    """{date: MRMS daily inches} at the point; per-year files cached in data/raw/iem-iemre/, the
-    current year refetched when older than fresh_s seconds (a day; build/rain_history.py asks weekly). Missing values are left out. With a budget (the
-    one-off radar thresholds, radar_build): every request counts against it (BudgetSpent when it is
-    used up), and a refusal (HTTP 403, 429 or 5xx) or IEM_MAX_FAILURES failures in a row raise
-    ServiceRefused instead of being printed and passed over."""
+    """{date: MRMS daily inches} at the point; per-year files cached in data/raw/iem-iemre/. Missing values are left
+    out, and so is any row dated outside its file's year.
+
+    What is asked (measured at the turn of the year, 2027-01-01). A complete day is a day of the record's calendar
+    (America/Chicago) that has ended: between 00:00 and 06:00 UTC (05:00 in daylight time) the asked end is one day
+    earlier than a UTC date would give, on every day of the year, because that day has not ended in Chicago.
+      a past year    with no file: asked. With a file: it serves as it is until year_cutoff (Jan. 2, 00:00 Chicago
+                     time, of the next year); from then on it is asked through Dec. 31 until its answer is final
+                     (iem_final), and a final answer is never asked again;
+      this year      when its file is older than fresh_s seconds (a day; build/rain_history.py asks weekly), and at
+                     once, whatever its age, when the file holds no value dated in this year;
+      no request     for a year with no complete day yet (iem_range None: through Jan. 1 Chicago time): no file is
+                     written, no budget is spent, and nothing of that year is read.
+    An answer holding fewer valued days of its year than the file on hand does not replace it (a cut-short answer
+    never shortens the record); the next pass asks again.
+
+    With a budget (the daily passes, and the one-off radar thresholds, radar_build): every request counts against it
+    (BudgetSpent when it is used up), and a refusal (HTTP 403, 429 or 5xx) or IEM_MAX_FAILURES failures in a row
+    raise ServiceRefused instead of being printed and passed over; a refusal counts as a failure."""
     import requests
     IEM_DIR.mkdir(parents=True, exist_ok=True)
-    this_year = datetime.now(UTC).year
+    now = utc_now()
+    today = record_today(now)
     out = {}
     for y in years:
+        span = iem_range(y, today)
+        if span is None:
+            continue
         p = IEM_DIR / f"{lat:.2f}_{lon:.2f}_{y}.json"
-        fresh = p.exists() and (y < this_year or time.time() - p.stat().st_mtime < fresh_s)
-        if not fresh and not offline:
-            d1 = date(y, 1, 1)
-            d2 = min(date(y, 12, 31), datetime.now(UTC).date() - timedelta(days=1))
+        d = _iem_file(p)
+        if not p.exists():
+            ask = True
+        elif y < today.year:
+            ask = now >= year_cutoff(y) and not iem_final(d, y)
+        else:
+            ask = not iem_values(d, y) or now.timestamp() - p.stat().st_mtime >= fresh_s
+        if ask and not offline:
+            d1, d2 = span
             session = session or requests.Session()
             if budget is not None:
                 budget.take()
+                budget.by_year[y] += 1
             url = IEM_URL.format(d1=d1, d2=d2, lat=lat, lon=lon)
             try:
                 resp = session.get(url, headers=HEADERS, timeout=90)
                 code = getattr(resp, "status_code", 200)
                 if budget is not None and (code in (403, 429) or code >= 500):
+                    budget.failures += 1
                     raise ServiceRefused(f"IEM {lat:.2f},{lon:.2f} {y}: HTTP {code}")
                 resp.raise_for_status()
-                tmp = p.with_suffix(".part")      # a full disk or a stop mid-write never leaves half a file
-                tmp.write_text(compact_iem(resp.text, url, now_iso()))
-                tmp.replace(p)
+                stamp = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+                text = compact_iem(resp.text, url, stamp)
+                if len(iem_values(json.loads(text), y)) < len(iem_values(d, y)):
+                    print(f"rain_thresholds: IEM {lat:.2f},{lon:.2f} {y}: answer shorter than the file on hand, "
+                          "file kept")
+                else:
+                    tmp = p.with_suffix(".part")      # a full disk or a stop mid-write never leaves half a file
+                    tmp.write_text(text)
+                    os.utime(tmp, (now.timestamp(), now.timestamp()))     # the file's age is read on the same clock
+                    tmp.replace(p)
                 if budget is not None:
                     budget.failures_in_a_row = 0
+                    if y < today.year and iem_final(_iem_file(p), y):
+                        budget.completed += 1
             except ServiceRefused:
                 raise
             except Exception as e:  # noqa: BLE001  the cached copy (if any) still serves
@@ -298,18 +424,8 @@ def iem_daily(lat: float, lon: float, years: list[int], offline: bool = False, s
                     if budget.failures_in_a_row >= IEM_MAX_FAILURES:
                         raise ServiceRefused(f"{IEM_MAX_FAILURES} failures in a row, the last: {error_text(e)}") from e
             time.sleep(IEM_PAUSE_S)
-        try:
-            d = read_json(p, {}) if p.exists() else {}
-        except ValueError:          # an unreadable cached file is no answer (the next run asks again)
-            d = {}
-        for row in (d or {}).get("data") or []:
-            v = row.get("mrms_precip_in")
-            if v is None:
-                continue
-            try:
-                out[date.fromisoformat(row["date"])] = float(v)
-            except (KeyError, ValueError, TypeError):
-                continue
+            d = _iem_file(p)
+        out.update(iem_values(d, y))
     return out
 
 

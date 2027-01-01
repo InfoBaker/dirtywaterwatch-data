@@ -56,8 +56,14 @@ The safety guarantee: a history removes a caution the fallback would show only o
 one reported overflow in that range moves possible_in down to it. A usable history needs min_report_storms storms
 followed by a report, min_total_storms storms and min_period_days of observed days; anything less leaves the operator on
 the fallback, with the reason written beside its counts. An operator is computed only from a rain record that covers
-every year it needs at every rain point (short_years); otherwise its previous entry of this method version stays, else
-it reads "not read yet" and the status build falls back to the cautious rule.
+every year it needs at every rain point (short_years) and in which no request failed this pass; otherwise its previous
+entry of this method version stays, else it reads "not read yet" and the status build falls back to the cautious rule.
+
+The turn of the year (measured 2027-01-01): from Jan. 2, 00:00 Chicago time, a past year at a point is asked through
+Dec. 31 until its answer is final, then never (the year just ended had been read only up to each point's last
+request, most of them with a newest value between Dec. 22 and Dec. 30); until the new year has a complete day on the
+record's calendar nothing is asked for it and it counts as held; an answer holding no value dated in its own year is
+never read as that year's record and is asked again at the next pass. A refusal counts as a failed request.
 """
 from __future__ import annotations
 
@@ -681,18 +687,10 @@ def _iem_reader(lat, lon, years, offline, budget):
 
 
 def _iem_have(lat, lon, years) -> bool:
-    """Every point-year is in the cache with real content: a readable answer holding at least one day's MRMS value
-    (an empty or unreadable file is no record)."""
-    from build.rain_thresholds import IEM_DIR
-    for y in years:
-        p = IEM_DIR / f"{lat:.2f}_{lon:.2f}_{y}.json"
-        try:
-            rows = (json.loads(p.read_text()) or {}).get("data") or []
-        except (OSError, ValueError, AttributeError):
-            return False
-        if not any(isinstance(r, dict) and r.get("mrms_precip_in") is not None for r in rows):
-            return False
-    return True
+    """Every point-year is in the cache with real content (build/rain_thresholds.py iem_held: a readable answer
+    holding at least one MRMS value dated in its own year; a year with no complete day yet counts as held)."""
+    from build.rain_thresholds import iem_held
+    return iem_held(lat, lon, years)
 
 
 PAST_YEAR_MIN_DAYS = 360      # a past year at a point counts with at least this many dated values
@@ -822,6 +820,7 @@ def build(offline: bool = False, budget: int = DEFAULT_BUDGET, only=None, today:
     permits: dict[str, dict] = {}
     daily_by_permit: dict[str, dict[date, float]] = {}
     not_read = 0
+    not_read_by: dict[str, int] = defaultdict(int)
     for p in order:
         rows = reg[p]
         name = next((o.get("name") for o in rows if o.get("name")), None)
@@ -847,13 +846,16 @@ def build(offline: bool = False, budget: int = DEFAULT_BUDGET, only=None, today:
         years = list(range(min(first.year, today.year), today.year + 1))
         cover = max((date.fromisoformat(s["coverage_end"]) for s in base["sources"] if s["coverage_end"]), default=today)
         series = []
+        failed = False
         if stopped is None and not offline:
+            f0 = bud.failures
             try:
                 series = [reader(lat, lon, years, False, bud) for lat, lon in pts]
             except (BudgetSpent, ServiceRefused) as e:
                 stopped = f"{type(e).__name__} at {p}: {error_detail(e)}"
                 print(f"rain_history: stopped asking the point service ({stopped}); the next run continues from the cache")
                 series = []
+            failed = bud.failures > f0
         if not series:
             if all(have(lat, lon, years) for lat, lon in pts):
                 series = [reader(lat, lon, years, True, None) for lat, lon in pts]
@@ -861,9 +863,13 @@ def build(offline: bool = False, budget: int = DEFAULT_BUDGET, only=None, today:
             series = []             # a year at a point not read (a failed request): incomplete, not used
         daily = daily_max(series) if series else {}
         period_last = min(cover, today) - timedelta(days=int(cfg["lag_days"]))
-        if not series or short_years(series, years, period_last, today):
-            # never computed from a rain record short of a year it needs: the previous entry stays, else "not read"
+        why_nr = ("request_failed" if failed else "year_not_held" if not series
+                  else "year_short" if short_years(series, years, period_last, today) else None)
+        if why_nr:
+            # never computed from a rain record short of a year it needs, or from one with a year whose request
+            # failed this pass (the file on hand may stop short of it): the previous entry stays, else "not read"
             not_read += 1
+            not_read_by[why_nr] += 1
             permits[p] = prev_permits[p] if p in prev_permits else {**base, "why_not": NOT_READ}
             continue
         daily_by_permit[p] = daily
@@ -886,7 +892,9 @@ def build(offline: bool = False, budget: int = DEFAULT_BUDGET, only=None, today:
                                               and (e.get("quiet") or {}).get("enough")),
                       "never_likely": sum(1 for e in entries.values() if e.get("usable") and e.get("likely_in") is None)},
            "run": {"requests": bud.used, "budget": budget, "failures": bud.failures, "stopped": stopped,
-                   "not_read": not_read, "offline": offline},
+                   "not_read": not_read, "offline": offline, "not_read_by": dict(sorted(not_read_by.items())),
+                   "requests_by_year": {str(y): n for y, n in sorted(bud.by_year.items())},
+                   "past_years_completed": bud.completed},
            "permits": entries}
     out = _round(out)
     if write:
@@ -933,7 +941,8 @@ def main(argv=None) -> int:
     c, r, x = d["counts"], d["run"], d["crosscheck"]
     print(f"rain_history: {c['permits']} permits, {c['usable']} usable ({c['with_quiet_range']} with a quiet range, "
           f"{c['never_likely']} never likely); {r['requests']} requests, {r['not_read']} not read"
-          + (f"; stopped: {r['stopped']}" if r["stopped"] else ""))
+          + (f"; stopped: {r['stopped']}" if r["stopped"] else "")
+          + (f"; {r['past_years_completed']} past years completed" if r.get("past_years_completed") else ""))
     print(f"rain_history: cross-check {x['comparisons']} comparisons at {x['operators']} operators, live higher in "
           f"{x['live_higher']}, median live/record {x['median_live_over_record']}")
     return 0

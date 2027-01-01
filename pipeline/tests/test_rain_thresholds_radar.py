@@ -124,7 +124,15 @@ def test_iem_daily_keeps_a_compact_cache_and_counts_requests(iem_dir):
     assert out == {date(2016, 1, 1): 0.25} and b.used == 1
     saved = json.loads((iem_dir / "42.00_-83.00_2016.json").read_text())
     assert saved["data"] == [{"date": "2016-01-01", "mrms_precip_in": 0.25, "prism_precip_in": 0.2}]
-    assert RT.iem_daily(42.0, -83.0, [2016], session=FakeSession([]), budget=b) == out and b.used == 1   # cached
+    # an answer whose rows stop before Dec. 31 is not final: asked again
+    assert RT.iem_daily(42.0, -83.0, [2016], session=FakeSession([200]), budget=b) == out and b.used == 2
+    # one that runs to Dec. 31 (the service's empty value there) is final: cached, never asked again
+    full = json.dumps({"data": [{"date": "2016-01-01", "mrms_precip_in": 0.25},
+                                {"date": "2016-12-31", "mrms_precip_in": None}]})
+    s = FakeSession([200])
+    s.get = lambda url, **kw: FakeResp(200, full)
+    assert RT.iem_daily(42.0, -83.0, [2016], session=s, budget=b) == out and b.used == 3
+    assert RT.iem_daily(42.0, -83.0, [2016], session=FakeSession([]), budget=b) == out and b.used == 3   # cached
 
 
 def test_iem_daily_stops_at_the_budget_and_on_a_refusal(iem_dir):
