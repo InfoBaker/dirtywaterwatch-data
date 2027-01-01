@@ -15,7 +15,10 @@ joined under a strong ETag that resume where an interrupted body stopped, throug
 (common.http_get: the proxy fallback only after a connection failure before any response, decision 65). A
 connection failure (a refused or reset connection, a timeout, HTTP 429 or 5xx) is retried at the next hourly run,
 then with doubling waits up to a day, and never sooner than a valid Retry-After; an HTTP refusal (403) or an answer
-that is not a workbook waits a week.
+that is not a workbook waits a week. Until the Center posts the current year's workbook it answers HTTP 404 or, as
+measured on 2027-01-01, HTTP 200 with a placeholder of three default worksheets dated 2024-04-18 and none of the
+Center's. For the current year, while it has never been read complete, either answer means not posted yet: no fault
+and no missing year, and the year is asked again the next day (NOT_POSTED_RETRY).
 """
 from __future__ import annotations
 import argparse
@@ -30,6 +33,7 @@ import json
 from pathlib import Path
 import re
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 
 import requests
@@ -52,6 +56,10 @@ BODY_RETRIES = 2                       # more tries of one part after a connecti
 TRANSIENT_FIRST = timedelta(minutes=50)   # the next hourly run
 TRANSIENT_MAX = timedelta(hours=24)
 FAILED_RETRY = timedelta(days=7)       # an answer that is not a readable workbook
+NOT_POSTED_RETRY = timedelta(days=1)   # the current year's workbook before the Center posts it (not_posted)
+# The placeholder CY27.xlsx of 2027-01-01 held, in all three worksheets together, one row with one cell ("No Data").
+PLACEHOLDER_ROWS = 1
+PLACEHOLDER_CELLS = 1
 # The workbooks never leave an incident time blank and use no recurring sentinel (2014-2026, checked 2026-11-29):
 # an unknown time is entered as some early date (12/31/1979 12:00 for a report received in 2017).
 STALE_START_YEARS = 5
@@ -84,7 +92,8 @@ def read_workbook(content):
     populated = set()
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         ss = _shared_strings(z)
-        for name, path in _sheets(z):
+        sheets = _sheets(z)
+        for name, path in sheets:
             name = name.strip().upper()
             if name not in SHEETS:
                 continue
@@ -106,12 +115,35 @@ def read_workbook(content):
                     raise ValueError('NRC worksheet repeats an identity')
                 else:
                     grouped[seq][name] = row
+        empty = not found and placeholder(z, sheets)
     if set(SHEETS) - found or set(SHEETS) - populated or not grouped:
-        raise ValueError('NRC workbook is incomplete or empty')
+        exc = ValueError('NRC workbook is incomplete or empty')
+        exc.worksheets_found = len(found)      # how many of the Center's worksheets it holds
+        exc.placeholder = empty                # the placeholder served before a year is posted (not_posted)
+        raise exc
     # Reject broken joins, rather than treating a corrupt worksheet as an empty sewage year.
     if any(not r.get('INCIDENT_COMMONS') or not r.get('CALLS') for r in grouped.values()):
         raise ValueError('NRC workbook has unmatched incident identities')
     return [grouped[k] for k in sorted(grouped, key=int)]
+
+
+def placeholder(z, sheets):
+    """Whether a workbook holding none of the Center's worksheets is the placeholder the Center serves before it posts
+    a year: every worksheet the workbook names is present and reads as XML, and all of them together hold at most
+    PLACEHOLDER_ROWS rows and PLACEHOLDER_CELLS cells. The placeholder CY27.xlsx of 2027-01-01 named three worksheets
+    holding one row with one cell in all. A worksheet missing or unreadable, or more rows or cells, makes the workbook
+    a fault."""
+    rows = cells = 0
+    for _name, path in sheets:
+        try:
+            root = ET.fromstring(z.read(path))
+        except (KeyError, ET.ParseError, zipfile.BadZipFile, EOFError):
+            return False
+        if root.tag != NS + 'worksheet':
+            return False
+        rows += sum(1 for _ in root.iter(NS + 'row'))
+        cells += sum(1 for _ in root.iter(NS + 'c'))
+    return bool(sheets) and rows <= PLACEHOLDER_ROWS and cells <= PLACEHOLDER_CELLS
 
 
 def source_time(value):
@@ -703,6 +735,40 @@ def retry_time(cache):
     return retry
 
 
+def not_posted(exc, year, cache, now):
+    """Whether a failed read means the Center has not posted the year's workbook yet: the current year, never read
+    complete, answered with HTTP 404 or with the placeholder workbook (placeholder). On 2027-01-01 the Center
+    answered CY27 with HTTP 200 and a placeholder of three default worksheets dated 2024-04-18. Either answer for a
+    past year or for a year read complete before is a fault, as is a workbook with some of the Center's worksheets
+    and any other workbook with none of them."""
+    return bool(year == now.year and not cache.get('complete')
+                and (error_category(exc) == 'HTTP 404' or getattr(exc, 'placeholder', False) is True))
+
+
+def mark_not_posted(cache, now, at):
+    """A year not posted yet: no error, asked again after NOT_POSTED_RETRY, not_posted_at kept until a read."""
+    cache.update(not_posted_at=at, retry_after=(now + NOT_POSTED_RETRY).isoformat())
+    for k in ('error', 'transport_failures', 'worksheets_found'):
+        cache.pop(k, None)
+
+
+def note_worksheets(cache, exc):
+    """Keep, beside a saved fault, how many of the Center's worksheets the refused workbook held."""
+    found = getattr(exc, 'worksheets_found', None)
+    if found is None:
+        cache.pop('worksheets_found', None)
+    else:
+        cache['worksheets_found'] = found
+
+
+def saved_before_not_posted(cache, year, now):
+    """A fault saved on the current year, never read complete, in the words of an incomplete workbook or of HTTP 404,
+    with no count of the worksheets found: it was saved before those answers could mean not posted yet, so the year
+    is asked again at the next run."""
+    return bool(year == now.year and not cache.get('complete') and 'worksheets_found' not in cache
+                and re.search(r'NRC workbook is incomplete or empty|HTTP 404', cache.get('error') or ''))
+
+
 def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, sleep=time.sleep):
     if fetch is None:
         with requests.Session() as session:
@@ -729,7 +795,7 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
         cache=years.setdefault(str(year),{})
         checked=_when(cache.get('checked_at'))
         retry=retry_time(cache)
-        if retry and now < retry and not (args.force or args.from_dir):
+        if retry and now < retry and not (args.force or args.from_dir or saved_before_not_posted(cache, year, now)):
             continue
         due=(args.force or args.from_dir or checked is None or not out_path.exists() or (retry is not None and now >= retry)
              or ((year==now.year or (year==now.year-1 and now.month==1))
@@ -763,7 +829,7 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
                 # reads a copy only when it is the one recorded here (fed_nrc_farm_waste.sewage_copy).
                 for k in ('raw_file','bytes','sha256'): cache.pop(k,None)
                 if kept: cache.update(raw_file=kept.name,bytes=len(content),sha256=hashlib.sha256(content).hexdigest())
-            for k in ('retry_after','error','transport_failures'): cache.pop(k,None)
+            for k in ('retry_after','error','transport_failures','not_posted_at','worksheets_found'): cache.pop(k,None)
             cache['checked_at']=at; read.append(year)
             # Checkpoint records before validators so a process cap cannot skip
             # an annual file whose records were never saved.
@@ -771,6 +837,9 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
                          meta={'registry_ids':[SOURCE_ID],'years':years},path=out_path,partial=True)
             write_json(state_path,saved)
         except Exception as exc:
+            if not_posted(exc, year, cache, now):
+                mark_not_posted(cache, now, at); write_json(state_path, saved)
+                continue
             soon=transient(exc)
             try: failures=max(0,int(cache.get('transport_failures') or 0))+1 if soon else 0
             except (TypeError, ValueError): failures=1
@@ -781,6 +850,7 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
             cache.update(last_attempt_at=at, error=error_text(exc), retry_after=(now+wait).isoformat())
             if soon: cache['transport_failures']=failures
             else: cache.pop('transport_failures',None)
+            note_worksheets(cache, exc)
             errors.append(f'{year}: {cache["error"]}')
             write_json(state_path,saved)
             # The host is not answering: the other years wait for the next run.
@@ -788,7 +858,10 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
     if not attempted: return 0
     errors=[f'{year}: {cache["error"]}' for year,cache in years.items() if cache.get('error')]
     saved.update(last_attempt_at=at,errors=errors); write_json(state_path,saved)
-    missing=[y for y in range(args.since_year,now.year+1) if not years.get(str(y),{}).get('complete')]
+    # A year with a current error is missing, whatever it answered before.
+    waiting=[y for y in [now.year] if not years.get(str(y),{}).get('complete') and years.get(str(y),{}).get('not_posted_at')
+             and not years.get(str(y),{}).get('error')]
+    missing=[y for y in range(args.since_year,now.year+1) if not years.get(str(y),{}).get('complete') and y not in waiting]
     unread=[y for y in missing if not years.get(str(y),{}).get('error')]
     meta={'registry_ids':[SOURCE_ID], 'years':years,'counts':counts(records), 'time_basis':NOTE,
           'scope':'Sewage/wastewater materials reported reaching or threatening water; not a complete overflow inventory.',
@@ -797,7 +870,7 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, slee
     write_events(SOURCE_ID,records,ok=not problems,error='; '.join(problems) or None,meta=meta,path=out_path,
                  partial=bool(problems and read))
     print(f'{SOURCE_ID}: {len(records)} reports; years read {read}; {len(errors)} errors; '
-          f'{len(missing)} annual files missing')
+          f'{len(missing)} annual files missing'+''.join(f'; {y} not posted yet' for y in waiting))
     return int(bool(problems))
 
 

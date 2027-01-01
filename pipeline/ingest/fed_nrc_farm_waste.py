@@ -33,9 +33,11 @@ How the workbooks are read (run; the sewage reader fed_nrc runs just before this
     Last-Modified of the last read: a year never read; the current year (and the year before, in January) once
     CURRENT_DUE (8 days, a day after the sewage reader's weekly check, so its copy normally comes first) has passed
     since the last read; every other year once RECHECK_DUE (30 days) has passed, since the Center corrects past years
-    (CY25 was rewritten on 2026-05-21). A 304 answer is a read with nothing new. The new year's workbook answers 404
-    until the Center posts it (CY27 on 2027-01-02 in a run with the clock set ahead): that year is asked again the
-    next day (NOT_POSTED_RETRY) and is no fault and no missing year.
+    (CY25 was rewritten on 2026-05-21). A 304 answer is a read with nothing new. Until the Center posts the new
+    year's workbook it answers HTTP 404 or, as measured on 2027-01-01, HTTP 200 with a placeholder of three default
+    worksheets dated 2024-04-18 and none of the Center's (fed_nrc.not_posted). For the current year, while it has
+    never been read complete, either answer means not posted yet: that year is asked again the next day
+    (NOT_POSTED_RETRY) and is no fault and no missing year.
   - One request at a time to the host: GAP_SECONDS (fed_nrc's 10) after a workbook, PAUSE_S (1) after a 304. A run
     starts no year after RUN_LIMIT_S (25 minutes) less YEAR_RESERVE_S (2 minutes); the years left follow at the next
     run (the whole history took one run from this Mac: see the source file for the cost).
@@ -200,7 +202,7 @@ from pathlib import Path
 import requests
 
 from cadence import US_CODES
-from common import BUILD_DIR, EVENTS_DIR, RAW_DIR, error_category, error_text, event, read_json, write_events, write_json
+from common import BUILD_DIR, EVENTS_DIR, RAW_DIR, error_text, event, read_json, write_events, write_json
 from ingest import fed_nrc as N
 from ingest import ia_dnr_focomp_spills as S
 from ingest.left_out_words import LeftOutLabels, public_counts
@@ -217,7 +219,7 @@ YEAR_RESERVE_S = 120          # the time a year's read takes at most on a slow d
 GAP_SECONDS = N.GAP_SECONDS   # after a whole workbook (the host resets connections after several large files)
 PAUSE_S = 1.0                 # after an answer with no body (304)
 CURRENT_DUE = timedelta(days=8)
-NOT_POSTED_RETRY = timedelta(days=1)   # the new year's workbook before the Center posts it (HTTP 404 in January)
+NOT_POSTED_RETRY = N.NOT_POSTED_RETRY   # the new year's workbook before the Center posts it (one day)
 RECHECK_DUE = timedelta(days=30)
 SHORT_SHARE = 0.9             # a workbook with fewer incident rows than this share of the last good read is refused
 EARLIER_KEPT = 3
@@ -902,7 +904,7 @@ def _when(value) -> datetime | None:
 def due(year: int, cache: dict, now: datetime) -> bool:
     """Whether a year is read from the host this run (module docstring)."""
     retry = _when(cache.get("retry_after"))
-    if retry and now < retry:
+    if retry and now < retry and not N.saved_before_not_posted(cache, year, now):
         return False
     if not cache.get("complete"):
         return True
@@ -1005,7 +1007,7 @@ def read_year(state: dict, year: int, content: bytes, at: str, headers: dict, or
             cache["document_modified_at"] = parsedate_to_datetime(modified).astimezone(UTC).isoformat()
         except (TypeError, ValueError):
             pass
-    for k in ("retry_after", "error", "transport_failures"):
+    for k in ("retry_after", "error", "transport_failures", "not_posted_at", "worksheets_found"):
         cache.pop(k, None)
     return got
 
@@ -1027,6 +1029,7 @@ def note_failure(cache: dict, exc: Exception, now: datetime, at: str) -> bool:
         cache["transport_failures"] = failures
     else:
         cache.pop("transport_failures", None)
+    N.note_worksheets(cache, exc)
     return soon
 
 
@@ -1109,10 +1112,9 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, raw_
                 read.append(year)
             write_json(state_path, state)
         except Exception as exc:
-            if year == now.year and not cache.get("complete") and error_category(exc) == "HTTP 404":
+            if N.not_posted(exc, year, cache, now):
                 # the new year's workbook is not posted yet: asked again the next day, no fault of the source
-                cache.update(not_posted_at=at, retry_after=(now + NOT_POSTED_RETRY).isoformat())
-                cache.pop("error", None)
+                N.mark_not_posted(cache, now, at)
                 write_json(state_path, state)
                 continue
             soon = note_failure(cache, exc, now, at)
@@ -1121,8 +1123,10 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, raw_
             if soon:
                 break                   # the host is not answering: the other years wait for the next run
     seconds = round(clock() - start, 1)
-    missing = [y for y in wanted if not years.get(str(y), {}).get("complete")
-               and not (y == now.year and years.get(str(y), {}).get("not_posted_at"))]
+    # A year with a current error is missing, whatever it answered before.
+    waiting = [y for y in [now.year] if not years.get(str(y), {}).get("complete")
+               and years.get(str(y), {}).get("not_posted_at") and not years.get(str(y), {}).get("error")]
+    missing = [y for y in wanted if not years.get(str(y), {}).get("complete") and y not in waiting]
     recs, found = records(state, at, sewage_ids(Path(sewage_path or SEWAGE_EVENTS)))
     errors = [f"{y}: {c['error']}" for y, c in sorted(years.items()) if c.get("error")]
     state["last_run"] = {"at": at, "requests": counter.requests, "bytes": counter.bytes, "seconds": seconds,
@@ -1142,7 +1146,8 @@ def run(argv=None, *, fetch=None, now=None, out_path=None, state_path=None, raw_
         write_events(SOURCE_ID, recs, meta=meta, path=out_path)
     print(f"{SOURCE_ID}: {len(recs)} records ({found['counts']['callers_reports']} callers' reports); years read "
           f"{read}, from the sewage reader's copies {copies}; {counter.requests} requests, {counter.bytes} bytes, "
-          f"{seconds} s; {len(missing)} years missing{'; stopped at the run limit' if stopped else ''}")
+          f"{seconds} s; {len(missing)} years missing{''.join(f'; {y} not posted yet' for y in waiting)}"
+          f"{'; stopped at the run limit' if stopped else ''}")
     return int(bool(problems))
 
 
